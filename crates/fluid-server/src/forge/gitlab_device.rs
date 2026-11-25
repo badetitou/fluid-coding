@@ -47,9 +47,9 @@ fn random_id() -> Result<String, PluginError> {
 
 impl ForgeService {
     fn gitlab_oauth(&self) -> Result<&GitLabOAuth, PluginError> {
-        self.gitlab.as_ref().ok_or_else(|| {
-            forge_error("GitLab sign-in is not configured: set FLUID_GITLAB_CLIENT_ID")
-        })
+        self.gitlab
+            .as_ref()
+            .ok_or_else(|| forge_error("GitLab sign-in is not configured for this build"))
     }
 
     pub(crate) async fn start_gitlab_device(&self) -> Result<DeviceStart, PluginError> {
@@ -62,7 +62,18 @@ impl ForgeService {
             .await
             .map_err(|_| forge_error("GitLab sign-in request failed"))?;
         if !response.status().is_success() {
-            return Err(forge_error("GitLab refused the sign-in request"));
+            // A 400 here usually means the registered application does not allow the device grant
+            // or the requested scope. Surface that hint instead of a bare "refused" message.
+            let detail = response
+                .json::<Value>()
+                .await
+                .ok()
+                .and_then(|value| text(&value, "error_description"))
+                .unwrap_or_else(|| "unknown reason".into());
+            let detail: String = detail.chars().take(160).collect();
+            return Err(forge_error(&format!(
+                "GitLab refused the sign-in request: {detail}. Check that the application allows the Device grant and the read_api scope"
+            )));
         }
         let value: Value = response
             .json()

@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-25
-- Amended by: [ADR-0018](./ADR-0018-forge-device-flow-and-issue-sync.md)
+- Amended by: [ADR-0018](./ADR-0018-forge-device-flow-and-issue-sync.md),
+  [ADR-0019](./ADR-0019-bundled-forge-client-ids.md)
 
 ## Context
 
@@ -30,8 +31,8 @@ is the right fit: the user types a short code on github.com, and the server poll
 
 ## Consequences
 
-- Without `FLUID_GITHUB_CLIENT_ID`, sign-in reports how to configure it. Someone has to register an
-  OAuth App on GitHub (device flow enabled) and set its client id.
+- An OAuth App with device flow enabled had to be registered on GitHub. [ADR-0019](./ADR-0019-bundled-forge-client-ids.md)
+  supersedes the environment-variable configuration: its public client id is now bundled in the app.
 - The task board calls GitHub on every `/api/tasks` read while connected. There is no cache yet.
 - Issue briefs for GitHub tasks are not generated (`/api/tasks/{key}/brief` only knows local tasks).
 - Starting work on a GitHub issue uses its branch name only if the issue carries one: GitHub issues

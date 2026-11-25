@@ -15,7 +15,7 @@ use fluid_core::{
 };
 use serde_json::Value;
 
-use super::{ForgeService, ensure_pat, parse_review_id};
+use super::{ForgeService, ensure_pat, forge_home_in, parse_review_id};
 
 fn temp_home() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -54,6 +54,15 @@ async fn add(service: &ForgeService, input: ForgeAccountInput) -> String {
 
 fn json(response: &ForgeResponse) -> String {
     serde_json::to_string(response).expect("forge response is serializable")
+}
+
+#[test]
+fn forge_secrets_live_in_the_users_fluid_home() {
+    let base = temp_home();
+    assert_eq!(
+        forge_home_in(&base),
+        base.join(".fluid-coding").join("forge")
+    );
 }
 
 #[tokio::test]

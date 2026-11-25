@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use fluid_core::{ForgeAccount, ForgeKind, PluginError};
+use fluid_core::{ForgeAccount, PluginError};
 use reqwest::header::ACCEPT;
 use serde::Serialize;
 use serde_json::Value;
@@ -76,9 +76,9 @@ fn text(value: &Value, field: &str) -> Option<String> {
 
 impl ForgeService {
     fn github_oauth(&self) -> Result<&GitHubOAuth, PluginError> {
-        self.github.as_ref().ok_or_else(|| {
-            forge_error("GitHub sign-in is not configured: set FLUID_GITHUB_CLIENT_ID")
-        })
+        self.github
+            .as_ref()
+            .ok_or_else(|| forge_error("GitHub sign-in is not configured for this build"))
     }
 
     pub(crate) async fn start_github_device(&self) -> Result<DeviceStart, PluginError> {
@@ -246,46 +246,6 @@ impl ForgeService {
             entry.interval = interval;
         }
         Ok(())
-    }
-
-    /// Stores the OAuth token as a GitHub account. A second sign-in as the same user replaces the
-    /// token of that account instead of creating a duplicate.
-    async fn store_github_account(
-        &self,
-        oauth: &GitHubOAuth,
-        token: &str,
-    ) -> Result<ForgeAccount, PluginError> {
-        let api = oauth
-            .api_base
-            .clone()
-            .unwrap_or_else(|| "https://api.github.com".into());
-        let response = self
-            .client
-            .get(format!("{api}/user"))
-            .bearer_auth(token)
-            .header(ACCEPT, "application/vnd.github+json")
-            .send()
-            .await
-            .map_err(|_| forge_error("could not read the GitHub account"))?;
-        if !response.status().is_success() {
-            return Err(forge_error("could not read the GitHub account"));
-        }
-        let user: Value = response
-            .json()
-            .await
-            .map_err(|_| forge_error("could not read the GitHub account"))?;
-        let login =
-            text(&user, "login").ok_or_else(|| forge_error("could not read the GitHub account"))?;
-
-        self.store_oauth_account(
-            ForgeKind::GitHub,
-            "GitHub",
-            oauth.api_base.clone(),
-            login,
-            vec![DEVICE_SCOPE.into()],
-            token,
-        )
-        .await
     }
 }
 

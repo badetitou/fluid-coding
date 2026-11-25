@@ -49,8 +49,15 @@ Updated: 2026-11-25
 - `crates/fluid-server`: axum app with health, matrix, impact, tags and `/api/tasks*` routes
   (list, create-local, get/patch, providers, brief, `local.md`).
 - GitHub and GitLab OAuth device flows keep tokens server-side and load the active repository's open
-  issues into the normalized task board when that provider is configured. Remote issues are
-  read-only; GitHub pull requests are excluded.
+  issues into the normalized task board when that provider is configured. The public OAuth client ids
+  are bundled ([ADR-0019](./docs/decisions/ADR-0019-bundled-forge-client-ids.md)), so the sign-in
+  buttons work without environment variables; `FLUID_*` variables remain optional overrides. Remote
+  issues are read-only; GitHub pull requests are excluded.
+- Forge secrets live under `~/.fluid-coding/forge` by default, outside every checkout
+  ([ADR-0021](./docs/decisions/ADR-0021-forge-home-outside-workspace.md)).
+- The macOS shell hands external `http:`, `https:` and `vscode:` links to the OS launcher, so
+  verification URLs, task links and "Open in VS Code" work from the embedded WKWebView
+  ([ADR-0020](./docs/decisions/ADR-0020-native-shell-external-links.md)).
 - `crates/fluid-wasm`: facade over `fluid-core`.
 - `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback
   and typed errors. On macOS it opens a native WKWebView window; `--no-open`/`--print-url` stay
@@ -108,13 +115,19 @@ Updated: 2026-11-25
 
 - P0 in `../fluid` requires a branch/PR; not started.
 - SymbolLinker (Structure ids ↔ Model SCIP keys) still needs a real-repo spike.
-- Forge OAuth apps still need deployment client ids; GitLab access-token refresh is not persisted.
+- GitLab access-token refresh is not persisted; reconnection is needed after expiration.
 - Live Pharo needs the PLexus/MCP adapter; the static Tonel provider is the POC fallback.
 
 ## Decisions
 
 - [ADR-0012](./docs/decisions/ADR-0012-poc-scope.md): first POC includes editing, adapters,
   Monaco/LSP, more providers and optional LLM narrative.
+- [ADR-0019](./docs/decisions/ADR-0019-bundled-forge-client-ids.md): bundled public OAuth client ids
+  so forge sign-in needs no environment variable.
+- [ADR-0020](./docs/decisions/ADR-0020-native-shell-external-links.md): the native shell hands
+  external links to the OS launcher.
+- [ADR-0021](./docs/decisions/ADR-0021-forge-home-outside-workspace.md): forge secrets live in the
+  user's fluid home, not in the workspace.
 - [ADR-0011](./docs/decisions/ADR-0011-task-tracking.md): normalized Task domain; local writes now,
   forge adapters later.
 - [ADR-0010](./docs/decisions/ADR-0010-rust-core-wasm.md): Rust backend, WASM core, FAF budgets.

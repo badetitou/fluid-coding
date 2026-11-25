@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-25
+- Amended by: [ADR-0021](./ADR-0021-forge-home-outside-workspace.md) (forge secret store path)
 
 ## Context
 

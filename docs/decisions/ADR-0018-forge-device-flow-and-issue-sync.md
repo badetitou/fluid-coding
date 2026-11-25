@@ -4,6 +4,7 @@
 - Date: 2026-11-25
 - Amends: [ADR-0016](./ADR-0016-forge-accounts-and-review.md),
   [ADR-0017](./ADR-0017-github-device-flow-and-issues.md)
+- Amended by: [ADR-0019](./ADR-0019-bundled-forge-client-ids.md)
 
 ## Context
 
@@ -31,8 +32,8 @@ without exposing an OAuth token to the web layer or putting credentials in the r
 
 ## Consequences
 
-- OAuth applications must be registered with device flow enabled. Client ids are deployment
-  configuration, not repository secrets.
+- OAuth applications must be registered with device flow enabled. [ADR-0019](./ADR-0019-bundled-forge-client-ids.md)
+  bundles their public client ids in the app; `FLUID_*` variables remain optional overrides.
 - GitLab OAuth access tokens can expire; this slice does not yet persist or rotate refresh tokens.
   Reconnection is required after expiration.
 - The normalized remote tasks can produce a local Change Brief and start a local branch, while

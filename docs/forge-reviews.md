@@ -8,10 +8,17 @@ See [ADR-0016](./decisions/ADR-0016-forge-accounts-and-review.md) for the contra
 
 ## Set up an account
 
-1. Create a personal access token with read access to code and pull/merge requests:
+The easiest path is the **Connect GitHub** / **Connect GitLab** button on the Tasks page. The app
+embeds its public OAuth client ids, so no environment variable is needed: open the verification URL,
+approve the displayed code and the server stores the resulting token. See
+[ADR-0019](./decisions/ADR-0019-bundled-forge-client-ids.md).
+
+A personal access token still works for Settings → Forge accounts:
+
+1. Create a token with read access to code and pull/merge requests:
    - GitHub: `repo` (or the equivalent fine-grained read permission).
    - GitLab: `api` / `read_api` plus read access to the project.
-2. In Settings → Forge accounts, choose **GitHub** or **GitLab**, enter a label (for example
+2. Choose **GitHub** or **GitLab**, enter a label (for example
    `Work GitHub`), your username and the token.
 3. For self-hosted GitLab, set the base URL to the instance root, e.g.
    `https://gitlab.example.com`. Leave it empty for `gitlab.com`.
@@ -38,7 +45,7 @@ and the contract schemas reject any account response that contains one.
 
 ## Limits
 
-- PATs only. Device-code OAuth (`oauth_device`) is declared in the contract but not implemented.
+- Device-code OAuth and PATs are supported; device sign-in is the default path. Both are read-only.
 - Read-only. `forge:write` is a declared future capability for comments and approvals; nothing can
   post to a forge yet.
 - GitHub and GitLab only; other forges need a new manifest and adapter.
@@ -56,12 +63,13 @@ The server implements `fluid_core::plugins::forge::ForgePort` in `crates/fluid-s
 invalid ids and unreachable upstream APIs produce 4xx responses with fixed messages. No error or
 response body ever contains a token.
 
-Accounts and tokens live under the forge folder of `FLUID_CODING_HOME`, or
-`<workspace>/.fluid-home/forge` when that variable is unset — never inside a project repository or
-`.fluid/`. Metadata is an atomically replaced `accounts.json`; each token is a separate file created
-with mode `0600` on Unix (and a `0700` directory). Removing an account deletes its token file. The
-read path only ever returns `ForgeAccount` records without a token field, and a `Debug` impl redacts
-tokens. `oauth_device` is rejected at the HTTP boundary and in the service; only PATs are stored.
+Accounts and tokens live at `FLUID_CODING_HOME/.fluid-coding/forge`, or `HOME/.fluid-coding/forge`
+when that variable is unset — never inside a project repository or `.fluid/`
+([ADR-0021](./decisions/ADR-0021-forge-home-outside-workspace.md)). Metadata is an atomically
+replaced `accounts.json`; each token is a separate file created with mode `0600` on Unix (and a
+`0700` directory). Removing an account deletes its token file. The read path only ever returns
+`ForgeAccount` records without a token field, and a `Debug` impl redacts tokens. Both PATs and
+`oauth_device` account records are stored the same way.
 
 GitHub uses `api.github.com`, or `<baseUrl>/api/v3` for a GitHub Enterprise instance; GitLab uses
 `gitlab.com/api/v4`, or `<baseUrl>/api/v4` for self-hosted instances. An explicit `/api/v3` or

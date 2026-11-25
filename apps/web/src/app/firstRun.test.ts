@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import gateSource from './FirstRunGate.tsx?raw';
 import { setupUnavailableStatus, shouldOpenSetup, shouldOpenWelcome } from './firstRun';
 
 describe('first-run gate', () => {
+  it('keeps the cached status across panel navigation', () => {
+    expect(gateSource).not.toContain('location.key');
+    expect(gateSource).not.toContain('setStatus(null)');
+  });
+
   it('sends an unconfigured project to setup, without looping on /setup', () => {
     expect(shouldOpenSetup('/', { needsSetup: true, requiresProjectSelection: false })).toBe(true);
     expect(shouldOpenSetup('/tasks', { needsSetup: true, requiresProjectSelection: false })).toBe(true);

@@ -2,14 +2,15 @@ use super::*;
 use axum::{
     Json, Router,
     extract::State as AxumState,
+    http::{HeaderMap, StatusCode},
     routing::{get, post},
 };
-use fluid_core::ForgeAuthMethod;
+use fluid_core::{ForgeAuthMethod, ForgeKind};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
 };
@@ -32,6 +33,37 @@ async fn access_token(AxumState(fake): AxumState<FakeGitHub>) -> Json<Value> {
 }
 async fn user() -> Json<Value> {
     Json(json!({ "login": "alice" }))
+}
+async fn rejected_user() -> (axum::http::StatusCode, Json<Value>) {
+    (
+        axum::http::StatusCode::UNAUTHORIZED,
+        Json(json!({ "message": "Bad credentials" })),
+    )
+}
+
+#[derive(Clone)]
+struct UserAgentProbe {
+    seen: Arc<Mutex<Option<String>>>,
+}
+
+async fn user_agent_user(
+    AxumState(probe): AxumState<UserAgentProbe>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    let agent = headers
+        .get("user-agent")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    *probe
+        .seen
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? = Some(agent.clone());
+    if agent.starts_with("fluid-coding/") {
+        Ok(Json(json!({ "login": "alice" })))
+    } else {
+        Err(StatusCode::FORBIDDEN)
+    }
 }
 async fn issues() -> Json<Value> {
     Json(json!([
@@ -123,11 +155,66 @@ async fn unknown_handles_are_rejected() {
 }
 
 #[tokio::test]
-async fn sign_in_says_how_to_configure_when_no_client_id_is_set() {
+async fn sign_in_reports_a_build_without_a_client_id() {
     let service = ForgeService::with_github(temp_home("unconfigured"), None);
     let error = service
         .start_github_device()
         .await
         .expect_err("not configured");
-    assert!(error.to_string().contains("FLUID_GITHUB_CLIENT_ID"));
+    assert!(error.to_string().contains("not configured for this build"));
+}
+
+#[tokio::test]
+async fn a_rejected_account_read_reports_status_without_the_token() {
+    let app = Router::new().route("/api/v3/user", get(rejected_user));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind fake GitHub");
+    let base = format!("http://{}", listener.local_addr().expect("address"));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let oauth = GitHubOAuth {
+        client_id: "test-app".into(),
+        device_base: "http://127.0.0.1:9".into(),
+        api_base: Some(format!("{base}/api/v3")),
+    };
+    let service = ForgeService::with_github(temp_home("rejected"), Some(oauth.clone()));
+    let token = "gho_token_must_not_leak";
+    let error = service
+        .store_github_account(&oauth, token)
+        .await
+        .expect_err("rejected");
+    let message = error.to_string();
+    assert!(message.contains("HTTP 401"));
+    assert!(message.contains("Bad credentials"));
+    assert!(!message.contains(token));
+}
+
+#[tokio::test]
+async fn github_requests_identify_the_app_with_a_user_agent() {
+    let seen = Arc::new(Mutex::new(None));
+    let app = Router::new()
+        .route("/api/v3/user", get(user_agent_user))
+        .with_state(UserAgentProbe { seen: seen.clone() });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind fake GitHub");
+    let base = format!("http://{}", listener.local_addr().expect("address"));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let oauth = GitHubOAuth {
+        client_id: "test-app".into(),
+        device_base: "http://127.0.0.1:9".into(),
+        api_base: Some(format!("{base}/api/v3")),
+    };
+    let service = ForgeService::with_github(temp_home("user-agent"), Some(oauth.clone()));
+    let account = service
+        .store_github_account(&oauth, "gho_test_secret")
+        .await
+        .expect("account read with a User-Agent");
+    assert_eq!(account.username, "alice");
+    assert!(
+        seen.lock()
+            .expect("probe lock")
+            .as_deref()
+            .is_some_and(|agent| agent.starts_with("fluid-coding/"))
+    );
 }

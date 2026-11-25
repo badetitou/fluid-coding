@@ -38,7 +38,13 @@ impl MockServer {
         let handle = thread::spawn(move || {
             while !flag.load(Ordering::Relaxed) {
                 match listener.accept() {
-                    Ok((stream, _)) => serve(stream, kind, &requests),
+                    Ok((stream, _)) => {
+                        // The listener is nonblocking so the loop can poll `stop`, but the accepted
+                        // socket must block: `read_line` otherwise races with reqwest sending the
+                        // request and can return before any header arrives.
+                        stream.set_nonblocking(false).expect("blocking mock stream");
+                        serve(stream, kind, &requests)
+                    }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                         thread::sleep(Duration::from_millis(2));
                     }

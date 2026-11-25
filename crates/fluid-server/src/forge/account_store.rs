@@ -114,8 +114,12 @@ impl ForgeService {
 
     pub(super) fn write_token(&self, id: &str, token: &str) -> Result<(), PluginError> {
         let directory = self.home.join(TOKENS_DIR);
-        fs::create_dir_all(&directory)
-            .map_err(|_| forge_error("could not create forge secret store"))?;
+        fs::create_dir_all(&directory).map_err(|error| {
+            forge_error(&format!(
+                "could not create forge secret store at {}: {error}",
+                directory.display()
+            ))
+        })?;
         restrict_dir(&directory);
         let path = token_path(&self.home, id)?;
         let mut options = fs::OpenOptions::new();

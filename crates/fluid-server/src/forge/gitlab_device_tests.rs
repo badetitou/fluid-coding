@@ -23,6 +23,12 @@ async fn authorize() -> Json<Value> {
         "verification_uri": "https://gitlab.com/oauth/device", "expires_in": 300, "interval": 1 }),
     )
 }
+async fn refused_authorize() -> (axum::http::StatusCode, Json<Value>) {
+    (
+        axum::http::StatusCode::BAD_REQUEST,
+        Json(json!({ "error": "access_denied", "error_description": "denied" })),
+    )
+}
 async fn token(axum::extract::State(fake): axum::extract::State<FakeGitLab>) -> Json<Value> {
     if fake.polls.fetch_add(1, Ordering::SeqCst) == 0 {
         Json(json!({ "error": "authorization_pending" }))
@@ -56,8 +62,11 @@ async fn fake_gitlab() -> String {
 }
 
 fn home() -> PathBuf {
-    let path = std::env::temp_dir().join(format!("fluid-gitlab-device-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("fluid-gitlab-device-{nanos}"));
     std::fs::create_dir_all(&path).expect("home");
     path
 }
@@ -94,4 +103,35 @@ async fn device_flow_stores_account_and_reads_issues() {
             .len(),
         1
     );
+}
+
+#[tokio::test]
+async fn sign_in_reports_a_build_without_a_client_id() {
+    let service = ForgeService::with_oauth(home(), None, None);
+    let error = service
+        .start_gitlab_device()
+        .await
+        .expect_err("not configured");
+    assert!(error.to_string().contains("not configured for this build"));
+}
+
+#[tokio::test]
+async fn a_refused_device_grant_names_the_application_setting() {
+    let app = Router::new().route("/oauth/authorize_device", post(refused_authorize));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind fake GitLab");
+    let base = format!("http://{}", listener.local_addr().expect("address"));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let service = ForgeService::with_oauth(
+        home(),
+        None,
+        Some(GitLabOAuth {
+            client_id: "app".into(),
+            instance_base: base.clone(),
+            api_base: format!("{base}/api/v4"),
+        }),
+    );
+    let error = service.start_gitlab_device().await.expect_err("refused");
+    assert!(error.to_string().contains("Device grant"));
 }

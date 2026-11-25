@@ -20,5 +20,8 @@
 | [0016](./ADR-0016-forge-accounts-and-review.md) | Connected forge accounts and read-only reviews | accepted |
 | [0017](./ADR-0017-github-device-flow-and-issues.md) | GitHub device flow and issue snapshots | accepted |
 | [0018](./ADR-0018-forge-device-flow-and-issue-sync.md) | GitHub/GitLab device flow and issue snapshots | accepted |
+| [0019](./ADR-0019-bundled-forge-client-ids.md) | Bundled forge OAuth client ids | accepted |
+| [0020](./ADR-0020-native-shell-external-links.md) | Native shell hands external links to the OS | accepted |
+| [0021](./ADR-0021-forge-home-outside-workspace.md) | Forge secrets live in the user's fluid home | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

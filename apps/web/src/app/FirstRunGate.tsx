@@ -10,10 +10,12 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [status, setStatus] = useState<SetupStatus | null>(null);
 
+  // Read the status once per document. A router navigation gets a new location identity on every
+  // panel change, which cleared the status, remounted the whole workspace and replayed its loading
+  // screen. Setup apply and welcome activation already use a full page load, so they get fresh data.
   useEffect(() => {
     if (apiMode !== 'server') return;
     let active = true;
-    setStatus(null);
     setupApi.status().then(
       (value) => {
         if (active) setStatus(value);
@@ -25,7 +27,7 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [location.key]);
+  }, []);
 
   if (apiMode === 'server' && status === null) {
     return <div className="launch-loading" role="status">Opening fluid-coding…</div>;

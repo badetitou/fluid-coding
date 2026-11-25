@@ -5,7 +5,9 @@
 //! part of a `ForgeAccount`, a `ForgeResponse`, a log line or an error message.
 
 mod account_store;
+mod client_ids;
 mod github;
+mod github_account;
 pub(crate) mod github_device;
 mod gitlab;
 pub(crate) mod gitlab_device;
@@ -29,7 +31,10 @@ use fluid_core::{
     ForgeReviewState, ForgeReviewSummary, PluginError, PluginManifest, forge_manifest,
     to_change_brief,
 };
-use reqwest::Client;
+use reqwest::{
+    Client,
+    header::{HeaderMap, HeaderValue, USER_AGENT},
+};
 use tokio::sync::RwLock;
 
 use account_store::{StoredAccount, check_account_id, load_accounts, next_account_id};
@@ -42,12 +47,24 @@ fn forge_error(message: &str) -> PluginError {
     PluginError::new("forge", message)
 }
 
+fn env_or_bundled(name: &str, bundled: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| (!bundled.trim().is_empty()).then(|| bundled.to_string()))
+}
+
 /// The forge secret store lives with the other local app state, never inside a project repo.
 pub(crate) fn forge_home(workspace: &Path) -> PathBuf {
-    std::env::var_os("FLUID_CODING_HOME")
+    let base = std::env::var_os("FLUID_CODING_HOME")
+        .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| workspace.join(".fluid-home"))
-        .join("forge")
+        .unwrap_or_else(|| workspace.to_path_buf());
+    forge_home_in(&base)
+}
+
+fn forge_home_in(base: &Path) -> PathBuf {
+    base.join(".fluid-coding").join("forge")
 }
 
 /// `OAuthDevice` is declared in the contract but no device flow exists. Reject it explicitly at
@@ -81,21 +98,20 @@ impl fmt::Debug for ForgeService {
 }
 
 impl ForgeService {
+    /// Bundled client ids work with no setup. An explicit variable overrides them, which is how a
+    /// self-managed GitLab instance or a private OAuth app can still be used.
     pub(crate) fn new(home: PathBuf) -> Self {
-        let github = std::env::var("FLUID_GITHUB_CLIENT_ID")
-            .ok()
-            .filter(|id| !id.trim().is_empty())
-            .map(|client_id| github_device::GitHubOAuth {
+        let github = env_or_bundled("FLUID_GITHUB_CLIENT_ID", client_ids::GITHUB_CLIENT_ID).map(
+            |client_id| github_device::GitHubOAuth {
                 client_id,
                 device_base: github_device::DEFAULT_DEVICE_BASE.into(),
                 api_base: None,
-            });
-        let gitlab = std::env::var("FLUID_GITLAB_CLIENT_ID")
-            .ok()
-            .filter(|id| !id.trim().is_empty())
-            .map(|client_id| {
+            },
+        );
+        let gitlab = env_or_bundled("FLUID_GITLAB_CLIENT_ID", client_ids::GITLAB_CLIENT_ID).map(
+            |client_id| {
                 let instance_base = std::env::var("FLUID_GITLAB_URL")
-                    .unwrap_or_else(|_| "https://gitlab.com".into())
+                    .unwrap_or_else(|_| client_ids::GITLAB_BASE_URL.into())
                     .trim_end_matches('/')
                     .to_string();
                 gitlab_device::GitLabOAuth {
@@ -103,7 +119,8 @@ impl ForgeService {
                     api_base: format!("{instance_base}/api/v4"),
                     instance_base,
                 }
-            });
+            },
+        );
         Self::with_oauth(home, github, gitlab)
     }
 
@@ -117,7 +134,15 @@ impl ForgeService {
         github: Option<github_device::GitHubOAuth>,
         gitlab: Option<gitlab_device::GitLabOAuth>,
     ) -> Self {
+        // GitHub rejects API calls without a User-Agent, including the device-flow account read.
+        // One client default covers every forge request; the value identifies the app, not a user.
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            USER_AGENT,
+            HeaderValue::from_static(concat!("fluid-coding/", env!("CARGO_PKG_VERSION"))),
+        );
         let client = Client::builder()
+            .default_headers(headers)
             .no_proxy()
             .pool_max_idle_per_host(0)
             .timeout(Duration::from_secs(20))
