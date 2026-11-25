@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { agentSessionSchema, reviewCheckSchema, changedFileSchema, millerSchema } from './workspace';
+import {
+  agentSessionSchema,
+  changedFileSchema,
+  millerSchema,
+  repoViewSchema,
+  reviewCheckSchema,
+} from './workspace';
 
 describe('workspace wire contracts', () => {
   it('accepts a diff with numbered lines and rejects an unknown status', () => {
@@ -44,5 +50,12 @@ describe('workspace wire contracts', () => {
       code: [{ n: 1, text: 'fn main() {}' }],
     });
     expect(miller.selectedClass).toBe('k:A');
+  });
+});
+
+describe('repo view contract', () => {
+  it('keeps an unknown branch null rather than guessing', () => {
+    const view = repoViewSchema.parse({ name: null, root: null, branch: null, ahead: null, base: 'main' });
+    expect(view.branch).toBeNull();
   });
 });

@@ -4,7 +4,9 @@ import {
   taskPath,
   taskProviderManifestSchema,
   taskQuery as taskQueryString,
+  startTaskResponseSchema,
   taskSchema,
+  type StartTaskResponse,
   type Task,
   type TaskBrief,
   type TaskContext,
@@ -85,6 +87,14 @@ function briefQuery(context: TaskContext): string {
 
 export const api = {
   mode: apiMode,
+  startTask(key: string): Promise<StartTaskResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
+    }
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start`, 'POST', {}).then((value) =>
+      startTaskResponseSchema.parse(value),
+    );
+  },
   tasks(query: TaskQueryParams = {}): Promise<Task[]> {
     if (apiMode === 'mock') {
       let result = [...mockTasks];

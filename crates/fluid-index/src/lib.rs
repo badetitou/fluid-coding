@@ -23,7 +23,10 @@
 
 mod changes;
 
-pub use changes::collect_diffs;
+mod branch;
+
+pub use branch::{BranchStart, BranchStartError, start_branch};
+pub use changes::{CurrentBranch, collect_diffs, current_branch};
 mod error;
 mod files;
 mod graph;

@@ -91,7 +91,8 @@ const tags: TagAssignment[] = [
 ];
 
 describe('serverWorkspace', () => {
-  const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, checks, sessions });
+  const repo = { name: 'Model', root: '/work/model', branch: 'feature/x', ahead: 2, base: 'main' };
+const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, checks, sessions, repo });
 
   it('marks changed and impacted cells from the impact payload', () => {
     expect(ws.cells.find((cell) => cell.id === 'business:tags')).toMatchObject({ changed: true });
@@ -132,7 +133,7 @@ describe('serverWorkspace', () => {
   });
 
   it('returns empty lists when the server has nothing to report', () => {
-    const empty = serverWorkspace({ health, matrix, impact, graph, tags: [], changes: [], checks: [], sessions: [] });
+    const empty = serverWorkspace({ health, matrix, impact, graph, tags: [], changes: [], checks: [], sessions: [], repo: { name: null, root: null, branch: null, ahead: null, base: 'main' } });
     expect(empty.checks).toEqual([]);
     expect(empty.sessions).toEqual([]);
     expect(empty.fileChanges).toEqual([]);
@@ -142,6 +143,6 @@ describe('serverWorkspace', () => {
     expect(ws.source).toBe('real');
     expect(ws.generation).toBe('real:model');
     expect(ws.warnings).toEqual(['index warning']);
-    expect(ws.repo).toMatchObject({ name: 'model', base: 'main', owner: null });
+    expect(ws.repo).toMatchObject({ name: 'Model', base: 'main', branch: 'feature/x', ahead: 2, root: '/work/model' });
   });
 });

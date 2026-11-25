@@ -31,11 +31,6 @@ export function NavRail() {
   const items = navItemsFor(ws.tags.filter((tag) => tag.status === 'proposed').length);
   return (
     <nav className="nav-rail" aria-label="Primary">
-      <NavLink to="/" className="rail-brand" aria-label="fluid-coding home">
-        <span className="brand-glyph" aria-hidden="true">
-          fl
-        </span>
-      </NavLink>
       <ul className="nav-list">
         {items.map((item) => (
           <li key={item.to}>

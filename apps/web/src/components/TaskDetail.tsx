@@ -6,9 +6,10 @@ interface TaskDetailProps {
   task: Task;
   brief: TaskBrief | null;
   onMove: (key: string, patch: TaskPatch) => void;
+  onStart: (key: string) => void;
 }
 
-export function TaskDetail({ task, brief, onMove }: TaskDetailProps) {
+export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
   const [copied, setCopied] = useState(false);
   return (
     <aside className="task-detail panel">
@@ -72,6 +73,14 @@ export function TaskDetail({ task, brief, onMove }: TaskDetailProps) {
           disabled={!brief}
         >
           {copied ? 'Copied' : 'Copy branch'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => onStart(task.key)}
+          title="Create or switch to this task's branch in the active repo"
+        >
+          Start work
         </button>
         <button
           type="button"

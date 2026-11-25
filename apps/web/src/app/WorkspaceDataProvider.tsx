@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { apiMode } from '../api/client';
 import { loadServerWorkspace } from '../data/loadServerWorkspace';
 import type { WorkspaceData } from '../data/workspace';
@@ -8,10 +8,21 @@ type LoadState =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: WorkspaceData };
 
-const WorkspaceDataContext = createContext<WorkspaceData | null>(null);
+interface WorkspaceDataValue {
+  data: WorkspaceData;
+  reload: () => Promise<void>;
+}
+
+const WorkspaceDataContext = createContext<WorkspaceDataValue | null>(null);
 
 export function WorkspaceDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+
+  const reload = useCallback(async () => {
+    if (apiMode === 'mock') return;
+    const data = await loadServerWorkspace();
+    setState({ status: 'ready', data });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -53,13 +64,24 @@ export function WorkspaceDataProvider({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <WorkspaceDataContext.Provider value={state.data}>{children}</WorkspaceDataContext.Provider>
+    <WorkspaceDataContext.Provider value={{ data: state.data, reload }}>
+      {children}
+    </WorkspaceDataContext.Provider>
   );
 }
 
 /** The loaded workspace. Only valid below WorkspaceDataProvider, which renders children once ready. */
 export function useWorkspace(): WorkspaceData {
-  const data = useContext(WorkspaceDataContext);
-  if (!data) throw new Error('useWorkspace must be used inside WorkspaceDataProvider');
-  return data;
+  return useWorkspaceValue().data;
+}
+
+/** Refetches the workspace from the server, e.g. after a branch switch changed the repo state. */
+export function useReloadWorkspace(): () => Promise<void> {
+  return useWorkspaceValue().reload;
+}
+
+function useWorkspaceValue(): WorkspaceDataValue {
+  const value = useContext(WorkspaceDataContext);
+  if (!value) throw new Error('useWorkspace must be used inside WorkspaceDataProvider');
+  return value;
 }

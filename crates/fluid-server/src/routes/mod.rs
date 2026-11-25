@@ -7,6 +7,7 @@ mod languages;
 mod miller;
 mod narrative;
 mod projects;
+mod repo;
 mod sessions;
 mod settings;
 mod setup;
@@ -30,6 +31,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/projects/{id}/activate", post(projects::activate))
         .route("/projects/{id}/repos", get(projects::repos))
         .route("/matrix", get(general::matrix))
+        .route("/repo", get(repo::get))
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
         .route("/sessions", get(sessions::list))
@@ -45,6 +47,7 @@ pub(crate) fn api(state: AppState) -> Router {
             "/tasks/{key}",
             get(tasks::get_task).patch(tasks::patch_task),
         )
+        .route("/tasks/{key}/start", post(tasks::start_task))
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
         .route("/edits", get(edit::list_patches))

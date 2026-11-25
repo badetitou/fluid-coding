@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-coding/contracts';
 import { api } from '../api/client';
+import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 
 const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
 
@@ -12,6 +13,8 @@ export function useTasksBoard() {
   const [source, setSource] = useState<TaskSource | 'all'>('all');
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const reloadWorkspace = useReloadWorkspace();
 
   const refresh = useCallback(async () => {
     try {
@@ -76,6 +79,21 @@ export function useTasksBoard() {
     [refresh],
   );
 
+  const start = useCallback(
+    async (key: string) => {
+      setError(null);
+      setNotice(null);
+      try {
+        const started = await api.startTask(key);
+        setNotice(`On branch ${started.branch}${started.created ? ' (created)' : ''}.`);
+        await reloadWorkspace();
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'failed to start work');
+      }
+    },
+    [reloadWorkspace],
+  );
+
   return {
     tasks: visible,
     selected: tasks.find((task) => task.key === selectedKey) ?? null,
@@ -84,11 +102,13 @@ export function useTasksBoard() {
     source,
     showForm,
     error,
+    notice,
     setSearch,
     setSource,
     setSelectedKey,
     setShowForm,
     move,
     create,
+    start,
   };
 }

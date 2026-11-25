@@ -143,3 +143,10 @@ export function taskQuery(params: {
 
 /** Path segments are percent-encoded: task keys contain `:` and `#`. */
 export const taskPath = (key: string): string => encodeURIComponent(key);
+
+/** `POST /api/tasks/{key}/start`: the branch now checked out and whether it was created for this run. */
+export const startTaskResponseSchema = z.object({
+  branch: z.string().min(1),
+  created: z.boolean(),
+});
+export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;

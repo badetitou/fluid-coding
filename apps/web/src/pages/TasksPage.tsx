@@ -49,6 +49,7 @@ export function TasksPage() {
         </div>
       </div>
       {board.error ? <p className="task-error">{board.error}</p> : null}
+      {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
       {board.showForm ? (
         <TaskCreateForm onSubmit={board.create} onCancel={() => board.setShowForm(false)} />
       ) : null}
@@ -60,7 +61,12 @@ export function TasksPage() {
           onMove={board.move}
         />
         {board.selected ? (
-          <TaskDetail task={board.selected} brief={board.brief} onMove={board.move} />
+          <TaskDetail
+            task={board.selected}
+            brief={board.brief}
+            onMove={board.move}
+            onStart={board.start}
+          />
         ) : (
           <aside className="task-detail panel">
             <div className="panel-body">

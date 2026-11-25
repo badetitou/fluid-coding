@@ -79,6 +79,62 @@ pub(crate) async fn get_task(
         .ok_or_else(|| ApiError::not_found("task not found"))
 }
 
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StartTaskResponse {
+    branch: String,
+    created: bool,
+}
+
+/// Creates or switches to the task's branch in the active repo. Refuses over uncommitted work.
+pub(crate) async fn start_task(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<StartTaskResponse>, ApiError> {
+    let task = state
+        .inner
+        .tasks
+        .read()
+        .await
+        .get(&key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found"))?;
+    let branch = task
+        .branch
+        .clone()
+        .unwrap_or_else(|| fluid_core::branch_name(&task));
+    let project = {
+        let registry = state.inner.projects.read().await;
+        if !registry.is_configured() {
+            return Err(ApiError::bad_request(
+                "no configured project to start work in",
+            ));
+        }
+        registry
+            .active()
+            .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
+    };
+    let outcome = tokio::task::spawn_blocking(move || fluid_index::start_branch(&project, &branch))
+        .await
+        .map_err(|error| ApiError::internal(format!("branch task stopped: {error}")))?;
+    match outcome {
+        Ok(start) => Ok(Json(StartTaskResponse {
+            branch: start.branch,
+            created: start.created,
+        })),
+        Err(error @ fluid_index::BranchStartError::Dirty) => {
+            Err(ApiError::conflict(error.to_string()))
+        }
+        Err(error @ fluid_index::BranchStartError::InvalidName(_))
+        | Err(error @ fluid_index::BranchStartError::NoActiveRepo) => {
+            Err(ApiError::bad_request(error))
+        }
+        Err(error @ fluid_index::BranchStartError::Git(_)) => {
+            Err(ApiError::internal(error.to_string()))
+        }
+    }
+}
+
 pub(crate) async fn create_task(
     State(state): State<AppState>,
     Json(draft): Json<TaskDraft>,

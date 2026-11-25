@@ -64,3 +64,13 @@ export const millerSchema = z.object({
   code: z.array(z.object({ n: count, text: z.string() })),
 });
 export type Miller = z.infer<typeof millerSchema>;
+
+/** `/api/repo`: the active repo's name, root, branch and distance from the base. Null when unknown. */
+export const repoViewSchema = z.object({
+  name: z.string().nullable(),
+  root: z.string().nullable(),
+  branch: z.string().nullable(),
+  ahead: count.nullable(),
+  base: z.string().min(1),
+});
+export type RepoView = z.infer<typeof repoViewSchema>;

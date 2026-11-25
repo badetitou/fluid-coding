@@ -1,6 +1,7 @@
 import type {
   AgentSession,
   ChangedFile,
+  RepoView,
   CodeGraph,
   CodeMatrix,
   Impact,
@@ -20,6 +21,7 @@ export interface ServerSnapshotInput {
   changes: ChangedFile[];
   checks: ReviewCheck[];
   sessions: AgentSession[];
+  repo: RepoView;
 }
 
 function tagValues(assignment: TagAssignment | undefined): string[] {
@@ -57,7 +59,7 @@ function toCheck(check: ReviewCheck): CheckResult {
  * Every list comes from the server; a missing list is an empty list, never demo data.
  */
 export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
-  const { health, matrix, impact, graph, tags: assignments, changes, checks, sessions } = input;
+  const { health, matrix, impact, graph, tags: assignments, changes, checks, sessions, repo } = input;
   const changed = new Set(impact.changedCells);
   const distance = new Map(impact.impactedCells.map((cell) => [cell.id, cell.distance]));
   const entities = new Map(graph.entities.map((entity) => [entity.key, entity]));
@@ -121,12 +123,12 @@ export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
     index: null,
     warnings: health.warnings,
     repo: {
-      name: health.projectId ?? 'workspace',
+      name: repo.name ?? health.projectId ?? 'workspace',
       owner: null,
-      branch: null,
-      ahead: null,
-      base: impact.base,
-      root: null,
+      branch: repo.branch,
+      ahead: repo.ahead,
+      base: repo.base,
+      root: repo.root,
     },
     layers: matrix.layers,
     domains: matrix.domains,

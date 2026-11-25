@@ -113,3 +113,47 @@ pub fn collect_diffs(project: &Project, warnings: &mut Vec<String>) -> Vec<fluid
     }
     files
 }
+
+/// Branch of the active repo and how many commits it is ahead of `base`. Missing git or a missing
+/// base ref yields `None` fields plus a warning; nothing is guessed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentBranch {
+    pub branch: Option<String>,
+    pub ahead: Option<u32>,
+}
+
+pub fn current_branch(project: &Project, base: &str, warnings: &mut Vec<String>) -> CurrentBranch {
+    let Some(repo) = project
+        .repos
+        .iter()
+        .find(|repo| repo.key == project.active_repo)
+    else {
+        return CurrentBranch {
+            branch: None,
+            ahead: None,
+        };
+    };
+    let dir = Path::new(&project.workspace_root).join(&repo.path);
+    let branch =
+        git_line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]).filter(|name| name != "HEAD");
+    if branch.is_none() {
+        warnings.push(format!("no current branch for repo `{}`", repo.key));
+    }
+    let ahead = git_line(&dir, &["rev-list", "--count", &format!("{base}..HEAD")])
+        .and_then(|count| count.parse::<u32>().ok());
+    CurrentBranch { branch, ahead }
+}
+
+fn git_line(dir: &Path, args: &[&str]) -> Option<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!text.is_empty()).then_some(text)
+}

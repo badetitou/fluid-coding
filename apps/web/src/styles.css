@@ -114,8 +114,6 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.92em; }
 .shell-body { display: flex; align-items: stretch; min-height: 0; min-width: 0; }
 .shell-content { flex: 1; min-width: 0; padding: 26px 30px 48px; overflow: auto; outline: none; }
 .nav-rail { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100vh; padding: 16px 8px; border-right: 1px solid var(--line); background: rgba(12, 20, 31, 0.92); }
-.rail-brand { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 10px; border: 1px solid #1c635e; border-radius: 12px; background: linear-gradient(145deg, #174e4d, #0f2634); }
-.brand-glyph { color: var(--teal); font: 700 17px var(--mono); letter-spacing: -0.08em; }
 .nav-list { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .nav-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 2px; border-radius: 8px; color: var(--ink-3); font-size: 10px; text-align: center; }
 .nav-item:hover { background: var(--panel); color: var(--ink); }
@@ -582,7 +580,6 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.92em; }
 @media (max-width: 720px) {
   .app-shell { grid-template-columns: 1fr; }
   .nav-rail { position: static; flex-direction: row; height: auto; width: 100%; padding: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
-  .rail-brand { margin: 0; flex: 0 0 40px; width: 40px; height: 40px; }
   .nav-list { flex-direction: row; width: auto; }
   .nav-item { flex: 0 0 auto; min-width: 58px; }
   .rail-meta { display: none; }
