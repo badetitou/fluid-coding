@@ -40,6 +40,9 @@ jobs:
           pnpm -r typecheck
           pnpm test
 
+      - name: Verify macOS arm64 runner
+        run: test "$(uname -m)" = arm64
+
       - name: Build app
         env:
           FLUID_VERSION: ${{ github.ref_name }}
