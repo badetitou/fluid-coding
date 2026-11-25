@@ -91,7 +91,7 @@ const tags: TagAssignment[] = [
 ];
 
 describe('serverWorkspace', () => {
-  const repo = { name: 'Model', root: '/work/model', branch: 'feature/x', ahead: 2, base: 'main' };
+  const repo = { name: 'Model', root: '/work/model', remoteUrl: 'https://github.com/badetitou/Model.git', branch: 'feature/x', ahead: 2, base: 'main' };
 const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, checks, sessions, repo });
 
   it('keeps the active project identity for project switching', () => {
@@ -137,7 +137,7 @@ const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, check
   });
 
   it('returns empty lists when the server has nothing to report', () => {
-    const empty = serverWorkspace({ health, matrix, impact, graph, tags: [], changes: [], checks: [], sessions: [], repo: { name: null, root: null, branch: null, ahead: null, base: 'main' } });
+    const empty = serverWorkspace({ health, matrix, impact, graph, tags: [], changes: [], checks: [], sessions: [], repo: { name: null, root: null, remoteUrl: null, branch: null, ahead: null, base: 'main' } });
     expect(empty.checks).toEqual([]);
     expect(empty.sessions).toEqual([]);
     expect(empty.fileChanges).toEqual([]);
@@ -147,6 +147,6 @@ const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, check
     expect(ws.source).toBe('real');
     expect(ws.generation).toBe('real:model');
     expect(ws.warnings).toEqual(['index warning']);
-    expect(ws.repo).toMatchObject({ name: 'Model', base: 'main', branch: 'feature/x', ahead: 2, root: '/work/model' });
+    expect(ws.repo).toMatchObject({ name: 'Model', base: 'main', branch: 'feature/x', ahead: 2, root: '/work/model', remoteUrl: 'https://github.com/badetitou/Model.git' });
   });
 });

@@ -1,5 +1,6 @@
 import { apiMode } from '../api/client';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { ForgeLink } from './ForgeLink';
 import { ProjectSwitcher } from './ProjectSwitcher';
 
 interface TopBarProps {
@@ -14,6 +15,7 @@ export function TopBar({ dockOpen, onToggleDock }: TopBarProps) {
     <header className="topbar">
       <div className="topbar-repo">
         <ProjectSwitcher />
+        <ForgeLink remoteUrl={repo.remoteUrl} />
         {repo.branch !== null ? (
           <span
             className="branch-pill"

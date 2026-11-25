@@ -6,6 +6,7 @@ export type WorkspaceSource = 'mock' | 'real' | 'demo';
 export interface RepoInfo {
   name: string;
   owner: string | null;
+  remoteUrl: string | null;
   branch: string | null;
   ahead: number | null;
   base: string | null;

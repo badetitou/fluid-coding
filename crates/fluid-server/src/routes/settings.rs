@@ -21,17 +21,22 @@ pub(crate) fn api() -> Router<AppState> {
         .route("/project", get(project_get))
 }
 
-pub(crate) async fn general_get() -> Json<GeneralSettingsView> {
-    Json(settings::view_from_environment())
+pub(crate) async fn general_get(State(state): State<AppState>) -> Json<GeneralSettingsView> {
+    let settings = settings::read(&state.inner.settings_path);
+    Json(settings::view(
+        &settings,
+        std::env::var_os("PATH").as_deref(),
+    ))
 }
 
 pub(crate) async fn general_patch(
+    State(state): State<AppState>,
     Json(patch): Json<GeneralSettingsPatch>,
 ) -> Result<Json<GeneralSettingsView>, ApiError> {
-    let path = settings::general_settings_path();
-    let mut config = settings::read(&path);
+    let path = &state.inner.settings_path;
+    let mut config = settings::read(path);
     settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
-    settings::write(&path, &config).map_err(ApiError::bad_request)?;
+    settings::write(path, &config).map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(Json(settings::view(
         &config,
         std::env::var_os("PATH").as_deref(),
@@ -153,13 +158,13 @@ mod tests {
     use axum::{
         Router,
         body::{Body, to_bytes},
-        http::{Request, StatusCode},
+        http::{Method, Request, StatusCode},
     };
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use tower::ServiceExt;
 
     use crate::{
-        routes::test_support::app,
+        routes::test_support::{app, write_on},
         settings::model::{DetectionSource, RailPosition},
     };
 
@@ -196,6 +201,41 @@ mod tests {
         );
         assert_eq!(view.effective_command, "claude -p");
         assert_eq!(view.rail_position, RailPosition::Left);
+    }
+
+    #[tokio::test]
+    async fn general_patch_persists_to_the_resolved_settings_path() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let workspace = std::env::temp_dir().join(format!(
+            "fluid-settings-route-{nanos}-{}",
+            std::process::id()
+        ));
+        let state = crate::AppState::try_new_in(workspace.clone()).expect("state");
+        let path = state.inner.settings_path.clone();
+        assert_eq!(
+            path,
+            workspace.join(".fluid-home/.fluid-coding/general-settings.json")
+        );
+        let router = Router::new().nest("/api", crate::routes::api(state));
+        let (status, value) = write_on(
+            &router,
+            Method::PATCH,
+            "/api/settings/general",
+            json!({ "theme": "badetitou-light", "railPosition": "right" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(value["theme"], "badetitou-light");
+        assert_eq!(value["railPosition"], "right");
+        let stored = std::fs::read_to_string(&path).expect("settings file");
+        assert!(stored.contains("badetitou-light"));
+        assert!(!stored.contains("tmp"), "atomic write leaves no temp file");
+        let reloaded = get_json(&router, "/api/settings/general").await;
+        assert_eq!(reloaded["theme"], "badetitou-light");
+        let _ = std::fs::remove_dir_all(workspace);
     }
 
     #[tokio::test]

@@ -21,10 +21,13 @@ The **General** tab manages the LLM providers available on this machine:
   blank values and shell metacharacters (`; & | $ \` newlines quotes `< >`) are rejected.
 - **Selection** chooses the provider whose effective command is shown; with no selection the
   effective command is the documented default `claude -p`.
-- **Storage**: `<home>/general-settings.json`, version `1`, with `selected` and `commands`.
-  `<home>` is `FLUID_CODING_HOME`, otherwise `<FLUID_WORKSPACE>/.fluid-home`, otherwise
-  `./.fluid-home`. A missing or invalid file falls back to defaults; writes are atomic
-  (temp file + rename) and contain no secrets.
+- **Storage**: `<home>/.fluid-coding/general-settings.json`, version `1`, with `selected`,
+  `commands`, `theme` and `railPosition`. `<home>` is `FLUID_CODING_HOME`, otherwise `HOME`, with
+  `<FLUID_WORKSPACE>/.fluid-home` and `./.fluid-home` as last-resort fallbacks
+  ([ADR-0022](./decisions/ADR-0022-general-settings-home.md)). This keeps machine-level settings out
+  of checkouts and out of the process working directory, which is read-only when the macOS app is
+  launched from Finder. The path is resolved once at startup. A missing or invalid file falls back
+  to defaults; writes are atomic (temp file + rename) and contain no secrets.
 - Endpoints: `GET /api/settings/general` and `PATCH /api/settings/general`. Nothing is written
   until the user presses **Save general settings**.
 

@@ -80,16 +80,30 @@ pub fn view(settings: &GeneralSettings, path_env: Option<&OsStr>) -> GeneralSett
 }
 
 pub fn settings_path_in(home: &Path) -> PathBuf {
-    home.join(GENERAL_SETTINGS_FILE)
+    home.join(".fluid-coding").join(GENERAL_SETTINGS_FILE)
 }
 
+/// Machine-level settings live with the other user state (`~/.fluid-coding/projects.json` and
+/// `~/.fluid-coding/forge`), never under a checkout or the process working directory. A macOS app
+/// launched from Finder starts in `/`, which is read-only on a sealed system volume.
 pub fn home_from_environment() -> PathBuf {
-    std::env::var_os("FLUID_CODING_HOME")
+    resolve_home(
+        std::env::var_os("FLUID_CODING_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+        std::env::var_os("FLUID_WORKSPACE").as_deref(),
+    )
+}
+
+/// Pure resolution, so the ordering can be tested without mutating process-wide environment.
+pub(super) fn resolve_home(
+    coding_home: Option<&OsStr>,
+    home: Option<&OsStr>,
+    workspace: Option<&OsStr>,
+) -> PathBuf {
+    coding_home
         .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("FLUID_WORKSPACE")
-                .map(|workspace| PathBuf::from(workspace).join(".fluid-home"))
-        })
+        .or_else(|| home.map(PathBuf::from))
+        .or_else(|| workspace.map(|path| PathBuf::from(path).join(".fluid-home")))
         .unwrap_or_else(|| PathBuf::from("./.fluid-home"))
 }
 

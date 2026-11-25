@@ -78,6 +78,7 @@ export const repo = {
   branch: 'main',
   ahead: 2,
   base: 'main',
+  remoteUrl: 'https://github.com/badetitou/fluid-coding.git',
   index: 'fresh',
   root: '/Users/benoit/src/fluid-coding',
 };

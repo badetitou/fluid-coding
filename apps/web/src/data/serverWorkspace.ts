@@ -126,6 +126,7 @@ export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
     repo: {
       name: repo.name ?? health.projectId ?? 'workspace',
       owner: null,
+      remoteUrl: repo.remoteUrl,
       branch: repo.branch,
       ahead: repo.ahead,
       base: repo.base,

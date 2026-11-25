@@ -28,6 +28,8 @@ pub(crate) struct Inner {
     pub(crate) setup: crate::setup::SetupContext,
     /// Constructed once; owns forge accounts and their server-side tokens.
     pub(crate) forge: Arc<ForgeService>,
+    /// Machine-level settings path, resolved once so requests never depend on the working directory.
+    pub(crate) settings_path: PathBuf,
     /// `real` when a configured project was indexed, `demo` when no project exists yet.
     pub(crate) data_source: &'static str,
     pub(crate) warnings: Vec<String>,
@@ -47,7 +49,8 @@ impl AppState {
         let registry = crate::ProjectRegistry::from_env(&workspace).map_err(registry_error)?;
         let setup = crate::setup::SetupContext::from_env(&workspace);
         let forge = Arc::new(ForgeService::new(crate::forge::forge_home(&workspace)));
-        Self::try_new_with_registry(registry, setup, forge)
+        let settings_path = crate::settings::general_settings_path();
+        Self::try_new_with_registry(registry, setup, forge, settings_path)
     }
 
     pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
@@ -66,13 +69,15 @@ impl AppState {
             crate::ProjectRegistry::in_home(&workspace, home.clone()).map_err(registry_error)?;
         let setup = crate::setup::SetupContext::in_home(home.clone());
         let forge = Arc::new(ForgeService::new(home.join("forge")));
-        Self::try_new_with_registry(registry, setup, forge)
+        let settings_path = crate::settings::settings_path_in(&home);
+        Self::try_new_with_registry(registry, setup, forge, settings_path)
     }
 
     fn try_new_with_registry(
         registry: crate::ProjectRegistry,
         setup: crate::setup::SetupContext,
         forge: Arc<ForgeService>,
+        settings_path: PathBuf,
     ) -> Result<Self, serde_json::Error> {
         // The configured project is the source of truth. Without one, keep the POC demo so first
         // run, tests and smoke checks still have a workspace to render.
@@ -115,6 +120,7 @@ impl AppState {
                 projects: RwLock::new(registry),
                 setup,
                 forge,
+                settings_path,
                 data_source: if configured { "real" } else { "demo" },
                 warnings: data.warnings,
                 generation,

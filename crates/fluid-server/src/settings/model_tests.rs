@@ -12,7 +12,7 @@ use super::{
         GeneralSettings, GeneralSettingsPatch, PROVIDERS, RailPosition, THEMES, apply_patch,
         find_executable, is_known_theme, sanitize,
     },
-    view::{settings_path_in, view},
+    view::{resolve_home, settings_path_in, view},
 };
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -101,6 +101,45 @@ fn config_round_trips_and_rejects_invalid_files() {
         None
     );
     fs::remove_dir_all(home).expect("cleanup");
+}
+
+#[test]
+fn settings_home_prefers_the_user_home_over_the_workspace() {
+    let override_home = Path::new("override-home");
+    let user_home = Path::new("user-home");
+    let workspace = Path::new("project");
+
+    assert_eq!(
+        resolve_home(
+            Some(override_home.as_os_str()),
+            Some(user_home.as_os_str()),
+            Some(workspace.as_os_str()),
+        ),
+        override_home
+    );
+    // The installed macOS app has no FLUID_CODING_HOME and starts in a read-only `/`.
+    assert_eq!(
+        resolve_home(
+            None,
+            Some(user_home.as_os_str()),
+            Some(workspace.as_os_str())
+        ),
+        user_home
+    );
+    assert_eq!(
+        resolve_home(None, None, Some(workspace.as_os_str())),
+        workspace.join(".fluid-home")
+    );
+    assert_eq!(
+        resolve_home(None, None, None),
+        PathBuf::from("./.fluid-home")
+    );
+
+    let path = settings_path_in(user_home);
+    assert_eq!(
+        path,
+        user_home.join(".fluid-coding").join(GENERAL_SETTINGS_FILE)
+    );
 }
 
 #[test]

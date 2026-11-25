@@ -13,10 +13,6 @@ mod store_tests;
 
 pub(crate) use model::{GeneralSettingsPatch, apply_patch};
 pub(crate) use store::{read, write};
+#[cfg(test)]
+pub(crate) use view::settings_path_in;
 pub(crate) use view::{GeneralSettingsView, general_settings_path, view};
-
-/// Reads the machine config and resolves detection against the current PATH.
-pub(crate) fn view_from_environment() -> GeneralSettingsView {
-    let settings = read(&general_settings_path());
-    view(&settings, std::env::var_os("PATH").as_deref())
-}

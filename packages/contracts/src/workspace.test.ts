@@ -55,7 +55,20 @@ describe('workspace wire contracts', () => {
 
 describe('repo view contract', () => {
   it('keeps an unknown branch null rather than guessing', () => {
-    const view = repoViewSchema.parse({ name: null, root: null, branch: null, ahead: null, base: 'main' });
+    const view = repoViewSchema.parse({ name: null, root: null, remoteUrl: null, branch: null, ahead: null, base: 'main' });
     expect(view.branch).toBeNull();
+    expect(view.remoteUrl).toBeNull();
+  });
+
+  it('accepts a remote URL for the top bar platform link', () => {
+    const view = repoViewSchema.parse({
+      name: 'Model',
+      root: '/work/model',
+      remoteUrl: 'https://github.com/badetitou/Model.git',
+      branch: 'main',
+      ahead: 0,
+      base: 'main',
+    });
+    expect(view.remoteUrl).toBe('https://github.com/badetitou/Model.git');
   });
 });

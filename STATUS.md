@@ -55,6 +55,8 @@ Updated: 2026-11-25
   issues are read-only; GitHub pull requests are excluded.
 - Forge secrets live under `~/.fluid-coding/forge` by default, outside every checkout
   ([ADR-0021](./docs/decisions/ADR-0021-forge-home-outside-workspace.md)).
+- GitHub Cloud issue sync uses `https://api.github.com` verbatim; the Enterprise `/api/v3` suffix is
+  only appended to an explicitly configured instance. `/api/tasks` loads `badetitou/Model` again.
 - The macOS shell hands external `http:`, `https:` and `vscode:` links to the OS launcher, so
   verification URLs, task links and "Open in VS Code" work from the embedded WKWebView
   ([ADR-0020](./docs/decisions/ADR-0020-native-shell-external-links.md)).
@@ -80,9 +82,12 @@ Updated: 2026-11-25
   columns, filters, create form and brief detail. Typed client validates Rust JSON with zod;
   `VITE_API_MODE=server` proxies `/api` to the Rust server.
 - The navigation rail keeps Settings as a bottom gear action and can be persisted on the left or
-  right from General settings.
+  right from General settings. General settings persist under the user's fluid home
+  (`~/.fluid-coding/general-settings.json`), so saving works in the installed macOS app launched
+  from Finder ([ADR-0022](./docs/decisions/ADR-0022-general-settings-home.md)).
 - The project name in the top bar opens a scrollable switcher for configured projects, with a direct
-  path to create another project through setup.
+  path to create another project through setup. A small GitHub/GitLab logo next to it opens the active
+  repo on its platform, using the sanitized git `origin`.
 - Opening the macOS app without an explicit workspace now shows a dedicated welcome window with
   recent local projects and a create-project action; `fluid .` still opens the requested checkout
   directly. The recent-project index lives at `~/.fluid-coding/projects.json` as designed.

@@ -17,26 +17,24 @@ pub(super) struct ForgeHttp<'a> {
 
 impl<'a> ForgeHttp<'a> {
     pub(super) fn new(client: &'a Client, account: &'a StoredAccount) -> Self {
-        let default = match account.public.kind {
-            ForgeKind::GitHub => "https://api.github.com",
-            ForgeKind::GitLab => "https://gitlab.com/api/v4",
+        let (default, suffix) = match account.public.kind {
+            ForgeKind::GitHub => ("https://api.github.com", "/api/v3"),
+            ForgeKind::GitLab => ("https://gitlab.com/api/v4", "/api/v4"),
         };
-        let suffix = match account.public.kind {
-            ForgeKind::GitHub => "/api/v3",
-            ForgeKind::GitLab => "/api/v4",
-        };
-        let configured = account
-            .public
-            .base_url
-            .as_deref()
-            .unwrap_or(default)
-            .trim_end_matches('/');
-        // An explicit API root (e.g. `http://localhost:8080/api/v4`) is used verbatim; an instance
-        // root gets the standard REST suffix. This covers cloud, self-hosted and local test setups.
-        let root = if configured.contains("/api/v3") || configured.contains("/api/v4") {
-            configured.to_string()
-        } else {
-            format!("{configured}{suffix}")
+        // Cloud defaults are already API roots: GitHub's `https://api.github.com` must not get the
+        // GitHub Enterprise `/api/v3` suffix, or every cloud request returns 404. An explicit base
+        // URL names a forge instance, so it gets the standard REST suffix unless it already is an
+        // API root (e.g. `http://localhost:8080/api/v4`).
+        let root = match account.public.base_url.as_deref() {
+            None => default.to_string(),
+            Some(configured) => {
+                let configured = configured.trim_end_matches('/');
+                if configured.contains("/api/v3") || configured.contains("/api/v4") {
+                    configured.to_string()
+                } else {
+                    format!("{configured}{suffix}")
+                }
+            }
         };
         Self {
             client,
@@ -151,4 +149,62 @@ pub(super) fn array_field<'a>(value: &'a Value, key: &str) -> &'a [Value] {
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fluid_core::{ForgeAccount, ForgeAuthMethod};
+
+    fn account(kind: ForgeKind, base_url: Option<&str>) -> StoredAccount {
+        StoredAccount {
+            public: ForgeAccount {
+                id: "acct-test".into(),
+                kind,
+                label: "Test".into(),
+                base_url: base_url.map(str::to_string),
+                username: "tester".into(),
+                auth_method: ForgeAuthMethod::Pat,
+                scopes: vec![],
+            },
+            token: "not-a-real-token".into(),
+        }
+    }
+
+    fn root(kind: ForgeKind, base_url: Option<&str>) -> String {
+        let account = account(kind, base_url);
+        ForgeHttp::new(&Client::new(), &account).root
+    }
+
+    #[test]
+    fn github_cloud_uses_the_api_root_without_an_enterprise_suffix() {
+        let root = root(ForgeKind::GitHub, None);
+        assert_eq!(root, "https://api.github.com");
+        assert!(!root.contains("/api/v3"));
+    }
+
+    #[test]
+    fn gitlab_cloud_keeps_its_api_suffix() {
+        assert_eq!(root(ForgeKind::GitLab, None), "https://gitlab.com/api/v4");
+    }
+
+    #[test]
+    fn a_forge_instance_gets_the_rest_suffix() {
+        assert_eq!(
+            root(ForgeKind::GitHub, Some("https://ghe.example.com/")),
+            "https://ghe.example.com/api/v3"
+        );
+        assert_eq!(
+            root(ForgeKind::GitLab, Some("https://gitlab.example.com")),
+            "https://gitlab.example.com/api/v4"
+        );
+    }
+
+    #[test]
+    fn an_explicit_api_root_is_used_verbatim() {
+        assert_eq!(
+            root(ForgeKind::GitHub, Some("https://ghe.example.com/api/v3")),
+            "https://ghe.example.com/api/v3"
+        );
+    }
 }

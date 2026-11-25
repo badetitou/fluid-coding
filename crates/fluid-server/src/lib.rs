@@ -1,6 +1,12 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use axum::Router;
+use axum::{
+    Router,
+    extract::Request,
+    http::header::{CACHE_CONTROL, HeaderValue},
+    middleware,
+    response::Response,
+};
 use tower_http::{
     cors::CorsLayer,
     services::{ServeDir, ServeFile},
@@ -38,9 +44,65 @@ fn app(state: AppState) -> Router {
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
     if index.exists() {
-        let serve = ServeDir::new(&dist).fallback(ServeFile::new(&index));
-        app = app.fallback_service(serve);
+        app = app.fallback_service(static_files(&dist, &index));
         info!(dist, "serving web assets");
     }
     app
+}
+
+fn static_files(dist: &str, index: &Path) -> Router {
+    // WKWebView caches the SPA shell too eagerly: a stale index.html means a stale JS bundle
+    // and stale UI code until the native cache is cleared. Always revalidate the HTML shell.
+    let serve = ServeDir::new(dist).fallback(ServeFile::new(index));
+    Router::new()
+        .fallback_service(serve)
+        .layer(middleware::from_fn(no_cache_html))
+}
+
+async fn no_cache_html(request: Request, next: middleware::Next) -> Response {
+    let path = request.uri().path();
+    let is_html = path.ends_with(".html") || Path::new(path).extension().is_none();
+    let mut response = next.run(request).await;
+    if is_html {
+        response
+            .headers_mut()
+            .insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    }
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
+    use std::fs;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn spa_fallback_is_never_cached() {
+        let dist =
+            std::env::temp_dir().join(format!("fluid-server-no-cache-{}", std::process::id()));
+        let index = dist.join("index.html");
+        fs::create_dir_all(&dist).expect("create temp dist");
+        fs::write(&index, "shell").expect("write temp index");
+
+        let response = static_files(dist.to_str().expect("utf8 dist"), &index)
+            .oneshot(
+                Request::get("/structure")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers().get(CACHE_CONTROL).expect("cache header"),
+            "no-cache"
+        );
+        fs::remove_dir_all(dist).expect("remove temp dist");
+    }
 }

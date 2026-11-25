@@ -22,6 +22,7 @@ export const mockWorkspace: WorkspaceData = {
   repo: {
     name: repo.name,
     owner: repo.owner,
+    remoteUrl: repo.remoteUrl,
     branch: repo.branch,
     ahead: repo.ahead,
     base: repo.base,

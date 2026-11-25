@@ -27,6 +27,7 @@ fn temp_home() -> std::path::PathBuf {
 fn missing_and_invalid_files_fall_back_to_defaults() {
     let home = temp_home();
     let path = settings_path_in(&home);
+    fs::create_dir_all(path.parent().expect("parent")).expect("state dir");
     assert_eq!(read(&path), GeneralSettings::default());
 
     fs::write(&path, "{not json").expect("invalid file");
