@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "atlas",
+  "name": "Atlas workspace",
+  "workspaceRoot": "/work/atlas",
+  "repos": [
+    {
+      "key": "web",
+      "path": "apps/web",
+      "remoteUrl": "https://example.com/atlas/web.git",
+      "defaultBranch": "main",
+      "languages": ["typescript"],
+      "trust": "edit",
+      "trusted": true
+    },
+    {
+      "key": "core",
+      "path": "crates/core",
+      "defaultBranch": "main",
+      "languages": ["rust"],
+      "trusted": true
+    }
+  ],
+  "activeRepo": "web",
+  "settings": {
+    "defaultTrust": "edit",
+    "plugins": ["typescript-native", "rust-native"],
+    "tags": ["core", "frontend"],
+    "taskProviders": ["local", "github"]
+  },
+  "relations": [
+    {
+      "fromRepo": "web",
+      "toRepo": "core",
+      "kind": "dependency",
+      "target": "@atlas/core",
+      "evidence": "package.json"
+    }
+  ]
+}

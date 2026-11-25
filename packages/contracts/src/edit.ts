@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { repoKeySchema } from './project';
 
 // Wire shapes mirror `fluid_core::plugins::edit` and `plugins::agent::TrustMode`.
 // Rust owns the domain; zod validates the untrusted web/agent boundary.
@@ -17,6 +18,8 @@ export const filePatchSchema = z.object({
   path: z.string().min(1),
   hunks: z.array(patchHunkSchema).default([]),
   after: z.string().optional(),
+  // Absent means the active repo of the project.
+  repo: repoKeySchema.optional(),
 });
 export type FilePatch = z.infer<typeof filePatchSchema>;
 
@@ -43,6 +46,8 @@ export type ApplyEditRequest = z.infer<typeof applyEditRequestSchema>;
 export const applyEditResultSchema = z.object({
   checkpointId: z.string().min(1),
   files: z.array(z.string().min(1)),
+  repo: repoKeySchema.optional(),
+  repos: z.record(z.string(), repoKeySchema).default({}),
 });
 export type ApplyEditResult = z.infer<typeof applyEditResultSchema>;
 
@@ -51,6 +56,8 @@ export const checkpointSummarySchema = z.object({
   label: z.string().min(1),
   createdAt: z.string().min(1),
   files: z.array(z.string().min(1)),
+  repo: repoKeySchema.optional(),
+  fileRepos: z.record(z.string(), repoKeySchema).default({}),
 });
 export type CheckpointSummary = z.infer<typeof checkpointSummarySchema>;
 
@@ -59,6 +66,7 @@ export type CheckpointList = z.infer<typeof checkpointListSchema>;
 
 export const restoreCheckpointResultSchema = z.object({
   restored: z.array(z.string().min(1)),
+  repos: z.record(z.string(), repoKeySchema).default({}),
 });
 export type RestoreCheckpointResult = z.infer<typeof restoreCheckpointResultSchema>;
 

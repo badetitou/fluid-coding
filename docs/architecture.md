@@ -162,8 +162,19 @@ main thread on graph work.
 | Narrative | `NarrativePort`, `NarrativeRequest` | deterministic offline, optional CLI/LLM adapter |
 | Editor | patch/checkpoint types and `apply_hunks` | Monaco surface, “Open in VS Code” action |
 
-`PluginManifest` and `PluginRegistry` expose capabilities to the UI and to agents. Adding a capability
-means implementing a port, registering a manifest and adding a test; routes and components stay generic.
+`PluginManifest` and `PluginRegistry` expose capabilities, runtime and permissions to the UI and to
+agents. Adding a capability means implementing a port, registering a manifest and adding a test; routes
+and components stay generic. See [ADR-0013](./decisions/ADR-0013-plugin-delivery-tiers.md) and the
+[plugin authoring guide](./plugin-authoring.md).
+
+A plugin can be **web-only** (TypeScript/CSS in a UI slot), **WASM** (portable analyzer or check in a
+worker), or **native Rust** (fast parser, graph/index hot path, or external process adapter). `kind`
+chooses the contract; `runtime` chooses where it runs. Frontend plugins consume ports through the host
+API and never write data directly. Native speed does not bypass `AgentPort`, validation, trust mode or
+checkpoints.
+
+To add a plugin: write the manifest, implement the chosen tier, add an example and a contract test,
+document permissions and slots, then register it in a plugin collection. Built-ins follow the same path.
 
 ## 10. Agents
 
@@ -201,7 +212,23 @@ contract: `get_matrix`, `cell_symbols`, `get_entity`, `get_relations`, `get_impa
 .fluid-coding/checkpoints/    # gitignored when persisted; in-memory for the first slice
 ```
 
-## 12. POC boundaries
+## 12. Projects and repositories
+
+A project is a local, multi-repo workspace, not necessarily a monorepo. `.fluid-coding/project.json`
+lists member repositories with a stable `repoKey`, relative path and optional remote. A local index in
+`~/.fluid-coding/projects.json` lets the shell switch projects. See
+[ADR-0014](./decisions/ADR-0014-projects-and-multi-repo-workspaces.md).
+
+The server activates one project at a time but models many: project and repo scopes are additive to the
+current flat API, entity keys are namespaced as `<repoKey>::<path>#<symbol>`, and patches/checkpoints
+record their repo. Path checks are relative to the member repo. Graph, matrix and cache entries are
+keyed by `(projectId, repoKey, commit)`; cross-repo edges come from explicit dependency data.
+
+The UI has a project switcher, one structure-map lane per repo, repo-scoped Miller columns, repo labels
+in editor tabs and repo-aware task briefs for agents. A single-repo project is the degenerate case and
+keeps the current behaviour.
+
+## 13. POC boundaries
 
 Included: chat patch proposals and checkpoints, opencode/Claude Code adapters, Monaco/LSP, TS/JS +
 Java + Pharo providers, and a required narrative port with optional model enrichment.

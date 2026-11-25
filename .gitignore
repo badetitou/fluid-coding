@@ -5,3 +5,9 @@ target
 *.local
 .DS_Store
 coverage
+
+# Generated showcase site output (rebuilt by site/scripts)
+site/dist/
+site/.astro/
+site/src/content/docs/
+site/public/demo/

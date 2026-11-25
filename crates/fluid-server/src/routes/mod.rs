@@ -3,6 +3,8 @@ mod edit;
 mod general;
 mod languages;
 mod narrative;
+mod projects;
+mod setup;
 mod tasks;
 
 use axum::{
@@ -18,6 +20,10 @@ pub(crate) mod test_support;
 pub(crate) fn api(state: AppState) -> Router {
     Router::new()
         .route("/health", get(general::health))
+        .route("/projects", get(projects::list).post(projects::create))
+        .route("/projects/{id}", get(projects::get).patch(projects::update))
+        .route("/projects/{id}/activate", post(projects::activate))
+        .route("/projects/{id}/repos", get(projects::repos))
         .route("/matrix", get(general::matrix))
         .route("/impact", get(general::impact))
         .route("/graph", get(general::graph))
@@ -41,5 +47,6 @@ pub(crate) fn api(state: AppState) -> Router {
         .nest("/agents", agents::api())
         .nest("/narrative", narrative::api())
         .nest("/languages", languages::api())
+        .nest("/setup", setup::api())
         .with_state(state)
 }

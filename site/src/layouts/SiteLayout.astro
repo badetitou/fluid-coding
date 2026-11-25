@@ -1,0 +1,64 @@
+---
+import '../styles/global.css';
+import { withBase } from '../config';
+
+interface Props {
+  title: string;
+  description?: string;
+  active?: 'home' | 'docs';
+}
+
+const {
+  title,
+  description = 'A local workbench for reviewing agent-written code: structure map, tasks, Change Briefs and exact checkpoints. macOS arm64 prerelease.',
+  active,
+} = Astro.props;
+const pageTitle =
+  title === 'fluid-coding'
+    ? 'fluid-coding — Your agents write the code. You keep control.'
+    : `${title} · fluid-coding`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={withBase('demo/logo.svg')} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href={withBase()}>
+          <img src={withBase('demo/logo.svg')} alt="" width="30" height="30" />
+          <span>fluid-coding</span>
+        </a>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a class:list={['nav-link', { active: active === 'home' }]} href={withBase()}>Overview</a>
+          <a class="nav-link" href={withBase('#how-it-works')}>How it works</a>
+          <a class="nav-link" href={withBase('#faq')}>FAQ</a>
+          <a class="nav-link nav-download" href={withBase('#download')}>Download</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="container">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>fluid-coding — a local workbench for reviewing agent-written code.</span>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a class="footer-docs" href={withBase('docs/')}>Documentation</a>
+          <a href="https://github.com/badetitou/fluid-coding">GitHub ↗</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

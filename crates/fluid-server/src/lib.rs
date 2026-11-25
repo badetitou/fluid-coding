@@ -13,10 +13,13 @@ mod app_state;
 mod demo;
 mod error;
 mod llm;
+mod projects;
 mod routes;
+mod setup;
 mod time;
 
 pub(crate) use app_state::AppState;
+pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, RegistryError};
 
 pub fn demo_app() -> Result<Router, serde_json::Error> {
     Ok(app(AppState::try_new()?))

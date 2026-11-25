@@ -1,0 +1,25 @@
+{
+  "name": "@fluid-coding/site",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Static showcase and docs site for fluid-coding, deployed on GitHub Pages.",
+  "scripts": {
+    "sync:docs": "node scripts/sync-docs.mjs",
+    "sync:demo": "node scripts/sync-demo.mjs",
+    "sync": "pnpm run sync:docs && pnpm run sync:demo",
+    "predev": "pnpm run sync",
+    "dev": "pnpm run sync && astro dev",
+    "prebuild": "pnpm run sync",
+    "build": "pnpm run sync && astro build",
+    "preview": "astro preview",
+    "typecheck": "astro sync && tsc --noEmit"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^8.1.6",
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

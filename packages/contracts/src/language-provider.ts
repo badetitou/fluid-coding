@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  contractVersionSchema,
+  pluginEntrySchema,
+  pluginHostSchema,
+  pluginPermissionsSchema,
+  pluginRuntimeSchema,
+  pluginSlotsSchema,
+} from './agents';
 import { codeEntitySchema, codeRelationSchema } from './code-graph';
 
 // A LanguageProvider is the plugin seam for code intelligence. The serializable
@@ -38,6 +46,13 @@ export const languageProviderSchema = z.object({
   capabilities: providerCapabilitiesSchema,
   /** Provider-specific settings, e.g. a PLexus command or an MCP URL. */
   config: z.record(z.string(), z.unknown()).optional(),
+  /** Additive delivery-tier metadata; the same fields as the generic plugin manifest. */
+  runtime: pluginRuntimeSchema,
+  host: pluginHostSchema,
+  entry: pluginEntrySchema,
+  permissions: pluginPermissionsSchema.default([]),
+  slots: pluginSlotsSchema.default([]),
+  contractVersion: contractVersionSchema,
 });
 export type LanguageProvider = z.infer<typeof languageProviderSchema>;
 

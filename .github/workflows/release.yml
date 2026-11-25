@@ -123,8 +123,8 @@ jobs:
           The bundle is ad-hoc signed, so its code signature is valid, but it is **not notarized**.
           macOS quarantines browser downloads regardless: clearing that attribute is required.
 
-          The app binds only \`127.0.0.1\` and opens your browser. It accepts \`--port\`, \`--no-open\`,
-          \`--print-url\` and \`--help\`.
+          The app binds only \`127.0.0.1\` and opens a native window on macOS. It accepts \`--port\`,
+          \`--no-open\`, \`--print-url\` and \`--help\`.
 
           Check \`SHA256SUMS.txt\` before running the archive.
           EOF

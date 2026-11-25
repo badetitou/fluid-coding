@@ -20,6 +20,7 @@ const items: NavItem[] = [
   { to: '/tags', label: 'Tags', mark: 'tags', badge: proposed, badgeTone: 'violet' },
   { to: '/tasks', label: 'Tasks', mark: 'tasks' },
   { to: '/agents', label: 'Agents', mark: 'agents', badge: 1, badgeTone: 'danger' },
+  { to: '/setup', label: 'Setup', mark: 'settings' },
   { to: '/settings', label: 'Settings', mark: 'settings' },
 ];
 

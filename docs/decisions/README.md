@@ -14,5 +14,8 @@
 | [0010](./ADR-0010-rust-core-wasm.md) | Rust backend, pure WASM core, FAF budgets | accepted |
 | [0011](./ADR-0011-task-tracking.md) | One normalized task board for local, GitHub and GitLab | accepted |
 | [0012](./ADR-0012-poc-scope.md) | First POC includes editing, adapters, Monaco/LSP, more providers and LLM narrative | accepted |
+| [0013](./ADR-0013-plugin-delivery-tiers.md) | Plugins ship as web, WASM or native Rust with one manifest | accepted |
+| [0014](./ADR-0014-projects-and-multi-repo-workspaces.md) | Projects are multi-repo local workspaces | accepted |
+| [0015](./ADR-0015-first-run-project-setup.md) | First-run setup by guided form or chat | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

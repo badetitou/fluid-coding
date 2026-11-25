@@ -2,16 +2,17 @@ mod args;
 mod assets;
 mod error;
 mod extract;
+#[cfg(target_os = "macos")]
+mod native;
 mod server;
+mod window;
 
 use error::AppError;
-use std::{
-    io::Write as _,
-    process::{Command, Stdio},
-};
+use std::io::Write as _;
+#[cfg(not(target_os = "macos"))]
+use std::process::{Command, Stdio};
 
-#[tokio::main]
-async fn main() -> Result<(), AppError> {
+fn main() -> Result<(), AppError> {
     let Some(options) = args::parse(std::env::args())? else {
         println!("{}", args::HELP);
         return Ok(());
@@ -25,7 +26,10 @@ async fn main() -> Result<(), AppError> {
     // SAFETY: setup is single-threaded; no server task or request handler exists yet.
     unsafe { std::env::set_var("FLUID_WEB_DIST", &web_dir) };
     let app = fluid_server::demo_app()?;
-    let bound = server::bind(options.port).await?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    let bound = runtime.block_on(server::bind(options.port))?;
     let url = format!("http://127.0.0.1:{}", bound.port);
 
     if options.print_url {
@@ -36,29 +40,37 @@ async fn main() -> Result<(), AppError> {
     }
     std::io::stdout().flush()?;
 
-    if options.open {
-        open_browser(&url);
+    if window::requested(options) {
+        #[cfg(target_os = "macos")]
+        {
+            return native::run(&url, app, bound, &runtime);
+        }
     }
 
-    axum::serve(bound.listener, app)
-        .with_graceful_shutdown(server::shutdown_signal())
-        .await?;
-    Ok(())
+    #[cfg(not(target_os = "macos"))]
+    {
+        if options.open {
+            open_browser(&url);
+        }
+    }
+
+    runtime.block_on(async {
+        axum::serve(bound.listener, app)
+            .with_graceful_shutdown(server::shutdown_signal())
+            .await?;
+        Ok(())
+    })
 }
 
+#[cfg(not(target_os = "macos"))]
 fn open_browser(url: &str) {
-    let program = if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    match Command::new(program)
+    match Command::new("xdg-open")
         .arg(url)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
     {
         Ok(_) => {}
-        Err(error) => eprintln!("fluid-coding: could not launch {program}: {error}"),
+        Err(error) => eprintln!("fluid-coding: could not launch xdg-open: {error}"),
     }
 }

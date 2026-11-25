@@ -6,7 +6,7 @@ fluid-coding — local-first structure workbench
 usage: fluid-coding [--port <n>] [--no-open] [--print-url] [--help]
 
   --port <n>   prefer this loopback port; the next 19 ports are tried if busy
-  --no-open    do not launch the browser
+  --no-open    do not open the app (native window on macOS, browser elsewhere)
   --print-url  print only the URL on stdout (still serves until Ctrl-C)
   --help       show this help
 ";
@@ -121,5 +121,28 @@ mod tests {
     fn help_short_circuits() {
         assert!(parse(["fluid-coding", "--help"]).unwrap().is_none());
         assert!(parse(["fluid-coding", "-h", "--nope"]).unwrap().is_none());
+    }
+
+    #[test]
+    fn rejects_repeated_no_open() {
+        assert!(matches!(
+            parse(["fluid-coding", "--no-open", "--no-open"]),
+            Err(AppError::Usage(_))
+        ));
+    }
+
+    #[test]
+    fn print_url_keeps_the_open_flag_for_the_window_decision() {
+        let parsed = parse(["fluid-coding", "--print-url", "--port=4321"])
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            parsed,
+            Options {
+                port: 4321,
+                open: true,
+                print_url: true
+            }
+        );
     }
 }

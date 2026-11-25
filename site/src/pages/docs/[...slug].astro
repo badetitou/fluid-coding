@@ -1,0 +1,38 @@
+---
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { loadDocs } from '../../lib/docs';
+import { withBase } from '../../config';
+
+export function getStaticPaths() {
+  return loadDocs().map(({ slug, Content, frontmatter, sourcePath }) => ({
+    params: { slug },
+    props: { Content, frontmatter, sourcePath },
+  }));
+}
+
+interface Props {
+  Content: AstroComponentFactory;
+  frontmatter: { title?: string; description?: string };
+  sourcePath: string;
+}
+
+const { Content, frontmatter, sourcePath } = Astro.props;
+const title = frontmatter.title ?? sourcePath;
+const description = frontmatter.description ?? 'fluid-coding documentation.';
+---
+
+<SiteLayout title={title} description={description} active="docs">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href={withBase('docs/')}>Docs</a> <span aria-hidden="true">/</span> {title}
+  </nav>
+
+  <article class="prose">
+    <Content />
+  </article>
+
+  <p class="source-note">
+    Source: <a href={`https://github.com/badetitou/fluid-coding/blob/main/docs/${sourcePath}.md`}>docs/{sourcePath}.md</a>
+    · synced into this static site by <code>scripts/sync-docs.mjs</code>
+  </p>
+</SiteLayout>

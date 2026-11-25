@@ -36,3 +36,26 @@ fn limit_words(text: &str, max_words: usize) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fluid_core::PluginRuntime;
+
+    #[test]
+    fn advertised_manifests_round_trip_with_runtime_metadata() {
+        let manifests = registry();
+        assert_eq!(manifests.len(), 2);
+        for manifest in &manifests {
+            manifest.validate().expect("valid manifest");
+            let json = serde_json::to_string(manifest).expect("serialize");
+            assert!(json.contains("\"contractVersion\""), "{json}");
+            let decoded: PluginManifest = serde_json::from_str(&json).expect("deserialize");
+            assert_eq!(&decoded, manifest);
+        }
+        assert_eq!(manifests[0].runtime, PluginRuntime::Native);
+        assert!(manifests[0].permissions.is_empty());
+        assert_eq!(manifests[1].runtime, PluginRuntime::Process);
+        assert!(!manifests[1].permissions.is_empty());
+    }
+}

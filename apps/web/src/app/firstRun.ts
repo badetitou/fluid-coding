@@ -1,0 +1,17 @@
+import type { SetupStatus } from '@fluid-coding/contracts';
+
+/** Only the server can tell us whether a project is configured; mock mode stays on the demo map. */
+export function shouldOpenSetup(
+  pathname: string,
+  status: Pick<SetupStatus, 'needsSetup'> | null,
+): boolean {
+  return status?.needsSetup === true && pathname !== '/setup';
+}
+
+/** When status cannot be read, never trap the user on a setup page that cannot work. */
+export const setupUnavailableStatus: SetupStatus = {
+  needsSetup: false,
+  projects: [],
+  availablePlugins: [],
+  llmAvailable: false,
+};

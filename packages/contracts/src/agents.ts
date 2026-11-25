@@ -11,6 +11,38 @@ export type AgentTrustMode = z.infer<typeof agentTrustModeSchema>;
 export const pluginKindSchema = z.enum(['agent', 'language', 'narrative', 'editor']);
 export type PluginKind = z.infer<typeof pluginKindSchema>;
 
+/** Mirrors fluid_core::plugins::registry::{PluginRuntime, PluginHost, PluginPermission}. */
+export const pluginRuntimeSchema = z
+  .enum(['web', 'wasm', 'native', 'process'])
+  .default('native');
+export type PluginRuntime = z.infer<typeof pluginRuntimeSchema>;
+
+export const pluginHostSchema = z.enum(['web', 'server', 'both']).default('server');
+export type PluginHost = z.infer<typeof pluginHostSchema>;
+
+export const pluginPermissionSchema = z.enum([
+  'workspace:read',
+  'workspace:write',
+  'tasks:read',
+  'network:out',
+  'process:spawn',
+]);
+export type PluginPermission = z.infer<typeof pluginPermissionSchema>;
+
+const unique = <T>(values: readonly T[]): boolean => new Set(values).size === values.length;
+export const pluginSlotsSchema = z
+  .array(nonBlank)
+  .refine(unique, 'must contain unique, non-blank values');
+export const pluginPermissionsSchema = z
+  .array(pluginPermissionSchema)
+  .refine(unique, 'must not grant the same permission twice');
+export const contractVersionSchema = z.number().int().positive().default(1);
+/** An absent entry is fine; a present entry must name a real module or executable. */
+export const pluginEntrySchema = z
+  .string()
+  .refine((value) => value.length === 0 || value.trim().length > 0, 'must not be blank')
+  .default('');
+
 export const pluginManifestSchema = z.object({
   id: nonBlank,
   label: nonBlank,
@@ -18,6 +50,12 @@ export const pluginManifestSchema = z.object({
   version: nonBlank,
   capabilities: z.array(z.string()).default([]),
   config: z.record(z.string(), z.unknown()).nullable().optional(),
+  runtime: pluginRuntimeSchema,
+  host: pluginHostSchema,
+  entry: pluginEntrySchema,
+  permissions: pluginPermissionsSchema.default([]),
+  slots: pluginSlotsSchema.default([]),
+  contractVersion: contractVersionSchema,
 });
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 

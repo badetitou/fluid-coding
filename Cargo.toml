@@ -3,6 +3,7 @@ resolver = "3"
 members = [
   "crates/fluid-cli",
   "crates/fluid-core",
+  "crates/fluid-index",
   "crates/fluid-server",
   "crates/fluid-wasm",
 ]

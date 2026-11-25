@@ -1,0 +1,14 @@
+[package]
+name = "fluid-index"
+description = "Filesystem and git adapter that builds workspace data from a configured project."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fluid-core = { path = "../fluid-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

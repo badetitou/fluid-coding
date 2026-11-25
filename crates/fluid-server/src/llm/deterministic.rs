@@ -3,7 +3,8 @@
 use std::{future::Future, pin::Pin};
 
 use fluid_core::{
-    NarrativePort, NarrativeRequest, NarrativeResponse, PluginError, PluginKind, PluginManifest,
+    CURRENT_CONTRACT_VERSION, NarrativePort, NarrativeRequest, NarrativeResponse, PluginError,
+    PluginHost, PluginKind, PluginManifest, PluginRuntime,
 };
 use serde_json::Value;
 
@@ -21,6 +22,12 @@ impl NarrativePort for DeterministicNarrative {
             version: "0.1.0".into(),
             capabilities: vec!["offline".into(), "facts-only".into()],
             config: None,
+            runtime: PluginRuntime::Native,
+            host: PluginHost::Server,
+            entry: String::new(),
+            permissions: Vec::new(),
+            slots: Vec::new(),
+            contract_version: CURRENT_CONTRACT_VERSION,
         }
     }
 
@@ -119,6 +126,17 @@ mod tests {
             tone: tone.into(),
             max_words,
         }
+    }
+
+    #[test]
+    fn manifest_declares_a_native_offline_plugin_with_no_permissions() {
+        let manifest = DeterministicNarrative.manifest();
+        manifest.validate().expect("valid manifest");
+        assert_eq!(manifest.runtime, PluginRuntime::Native);
+        assert_eq!(manifest.host, PluginHost::Server);
+        assert_eq!(manifest.entry, "");
+        assert!(manifest.permissions.is_empty());
+        assert_eq!(manifest.contract_version, CURRENT_CONTRACT_VERSION);
     }
 
     #[tokio::test]

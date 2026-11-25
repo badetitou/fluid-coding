@@ -9,6 +9,8 @@ pub mod language;
 pub mod matrix;
 pub mod model;
 pub mod plugins;
+pub mod projects;
+pub mod setup;
 pub mod tags;
 pub mod tasks;
 
@@ -23,6 +25,8 @@ pub use plugins::edit::*;
 pub use plugins::language_providers::*;
 pub use plugins::narrative::*;
 pub use plugins::registry::*;
+pub use projects::*;
+pub use setup::*;
 pub use tags::*;
 pub use tasks::*;
 

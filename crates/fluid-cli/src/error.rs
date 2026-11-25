@@ -20,6 +20,17 @@ pub(crate) enum AppError {
         source: io::Error,
     },
 
+    #[cfg(target_os = "macos")]
+    #[error("could not create native window: {0}")]
+    Window(#[from] tao::error::OsError),
+
+    #[cfg(target_os = "macos")]
+    #[error("could not create webview: {0}")]
+    WebView(#[from] wry::Error),
+
+    #[error(transparent)]
+    Join(#[from] tokio::task::JoinError),
+
     #[error(transparent)]
     Io(#[from] io::Error),
 

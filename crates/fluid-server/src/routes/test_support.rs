@@ -1,3 +1,10 @@
+use std::{
+    fs,
+    path::PathBuf,
+    sync::OnceLock,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -6,10 +13,28 @@ use axum::{
 use serde_json::Value;
 use tower::ServiceExt;
 
-use crate::demo_app;
+use crate::AppState;
+
+/// Route tests must not read `FLUID_*` overrides: setup tests deliberately change those in parallel.
+fn workspace() -> PathBuf {
+    static WORKSPACE: OnceLock<PathBuf> = OnceLock::new();
+    WORKSPACE
+        .get_or_init(|| {
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let path =
+                std::env::temp_dir().join(format!("fluid-routes-{nanos}-{}", std::process::id()));
+            fs::create_dir_all(&path).expect("test workspace");
+            path
+        })
+        .clone()
+}
 
 pub(crate) fn app() -> Router {
-    demo_app().expect("valid demo fixture")
+    let state = AppState::try_new_in(workspace()).expect("valid demo fixture");
+    crate::app(state)
 }
 
 pub(crate) async fn get(uri: &str) -> (StatusCode, Value) {

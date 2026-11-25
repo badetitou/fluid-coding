@@ -1,0 +1,47 @@
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { withBase } from '../../config.ts';
+
+<SiteLayout title="Documentation" active="docs" description="Technical documentation for fluid-coding: architecture, contracts, decision records, plans and performance budgets.">
+
+<section class="hero">
+  <p class="eyebrow">Technical documentation</p>
+  <h1>The details behind <span class="gradient">the workbench.</span></h1>
+  <p class="lede">
+    These pages are copied from the repository's <code>docs/</code> tree at build time. They are here
+    for readers who want the architecture, contracts and decisions. Start with the
+    <a href={withBase()}>product overview</a> if you want to see what the app does first.
+  </p>
+</section>
+
+<section class="section">
+  <div class="grid">
+    <a class="card link-card" href={withBase('docs/architecture/')}>
+      <span class="pill">Overview</span>
+      <h3>Architecture</h3>
+      <p>Shape, crates, wire rules, request path, indexing, tags, edits and plugin seams.</p>
+    </a>
+    <a class="card link-card" href={withBase('docs/contracts/wire/')}>
+      <span class="pill">Contracts</span>
+      <h3>Wire contracts</h3>
+      <p>Ownership, casing, stable keys, matrix and impact examples, tags, briefs and edit routes.</p>
+    </a>
+    <a class="card link-card" href={withBase('docs/decisions/')}>
+      <span class="pill">Decisions</span>
+      <h3>Decision records</h3>
+      <p>Accepted decisions, from the second shell to the Rust-first core and the POC scope.</p>
+    </a>
+    <a class="card link-card" href={withBase('docs/plans/M0-see/')}>
+      <span class="pill">Plan</span>
+      <h3>M0 · See, task, edit, review</h3>
+      <p>Scope, acceptance criteria, ordered work and risks for the first proof of concept.</p>
+    </a>
+    <a class="card link-card" href={withBase('docs/quality/performance/')}>
+      <span class="pill">Quality</span>
+      <h3>Performance budgets</h3>
+      <p>Latency, first paint, bundle size, frame rate and idle CPU targets for the local app.</p>
+    </a>
+  </div>
+  <p class="muted">Source of truth: <a href="https://github.com/badetitou/fluid-coding/tree/main/docs">docs/ in the repository</a>.</p>
+</section>
+
+</SiteLayout>

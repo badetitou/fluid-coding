@@ -5,6 +5,8 @@ export * from './language-provider';
 export * from './mcp-tools';
 export * from './tasks';
 export * from './edit';
+export * from './project';
+export * from './setup';
 export {
   agentTrustModeSchema,
   type AgentTrustMode,

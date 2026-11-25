@@ -1,4 +1,4 @@
-use super::{PluginError, PluginManifest};
+use super::{CURRENT_CONTRACT_VERSION, PluginError, PluginHost, PluginManifest, PluginRuntime};
 use crate::{
     CodeEntity, CodeRelation, EntityKind, LanguageProvider, ProviderCapabilities, ProviderMode,
     RelationKind, SourceRange,
@@ -19,6 +19,12 @@ pub trait LanguagePlugin: Send + Sync {
             version: "0.1.0".into(),
             capabilities: vec!["symbols".into(), "relations".into()],
             config: provider.config.clone(),
+            runtime: PluginRuntime::Native,
+            host: PluginHost::Server,
+            entry: String::new(),
+            permissions: Vec::new(),
+            slots: Vec::new(),
+            contract_version: CURRENT_CONTRACT_VERSION,
         }
     }
 

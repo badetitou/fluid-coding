@@ -1,0 +1,248 @@
+import SiteLayout from '../layouts/SiteLayout.astro';
+import TestMe from '../components/TestMe.astro';
+import FeatureCard from '../components/FeatureCard.astro';
+import { withBase } from '../config.ts';
+
+<SiteLayout title="fluid-coding" active="home" description="A local workbench for reviewing agent-written code: structure map, task board, Change Briefs and exact checkpoints. macOS arm64 prerelease.">
+
+<section class="hero home-hero" id="top">
+  <div class="hero-content">
+    <p class="eyebrow">A local workbench for agent-written code</p>
+    <h1>Your agents write the code. <span class="gradient">You keep control.</span></h1>
+    <p class="lede">
+      fluid-coding turns agent output into work you can actually review — a structure map, a task
+      board, Change Briefs and exact checkpoints, all in one local window with the agents you
+      already use.
+    </p>
+    <div class="hero-actions">
+      <div class="hero-primary">
+        <p class="cta-label">Try the prerelease</p>
+        <TestMe />
+      </div>
+      <a class="btn btn-secondary btn-large" href={withBase('#how-it-works')}>See how it works</a>
+    </div>
+    <p class="hero-note">macOS arm64 · ad-hoc signed · binds to 127.0.0.1 only</p>
+  </div>
+  <div class="hero-visual">
+    <div class="screenshot-frame">
+      <img
+        src={withBase('demo/screenshots/01-home.png')}
+        alt="fluid-coding home screen with the structure map and task board"
+        width="1600"
+        height="1120"
+      />
+    </div>
+  </div>
+</section>
+
+<section class="section problem" id="problem">
+  <p class="kicker">The real bottleneck</p>
+  <h2>Writing code is no longer the hard part.</h2>
+  <div class="problem-lines">
+    <p>The hard part is knowing what changed, why it changed and what it touches.</p>
+    <p>Chat transcripts scroll away. Diffs pile up. Context stays in your head.</p>
+    <p>fluid-coding gives you one place to see the work before you accept it.</p>
+  </div>
+</section>
+
+<section class="section" id="benefits">
+  <div class="section-head">
+    <p class="kicker">Why it exists</p>
+    <h2>Built for the part that still needs a human.</h2>
+    <p>Not another chat window — a review surface for the code your agents propose.</p>
+  </div>
+  <div class="grid benefit-grid">
+    <FeatureCard
+      icon="◈"
+      title="See the shape before you touch a line"
+      description="A structure map shows domains, symbols and relationships, so a proposed change arrives with context instead of in a vacuum."
+    />
+    <FeatureCard
+      icon="⌁"
+      title="Review a patch before it writes anything"
+      description="Change Briefs show files, symbols and checks first. The default mode is propose: nothing lands until you approve it."
+    />
+    <FeatureCard
+      icon="↶"
+      title="Undo exactly, not approximately"
+      description="Every apply saves a checkpoint of the previous files. Restore the exact state you had before the patch."
+    />
+    <FeatureCard
+      icon="⌘"
+      title="Keep working in your own editor"
+      description="A real Monaco editor handles quick inspection, with Open in VS Code when you want your own setup. Your agent stays your agent."
+    />
+  </div>
+</section>
+
+<section class="section" id="product">
+  <div class="section-head">
+    <p class="kicker">Inside the workbench</p>
+    <h2>Real screens from the installed app.</h2>
+    <p>Tasks and handoff, agent proposals and checkpoints, and a local editor when you want to dig in.</p>
+  </div>
+  <div class="shot-grid">
+    <figure class="shot-card">
+      <img
+        src={withBase('demo/screenshots/02-tasks.png')}
+        alt="Task board with filters and a Change Brief"
+        width="1600"
+        height="1120"
+        loading="lazy"
+      />
+      <figcaption>
+        <h3>Pick work with context</h3>
+        <p>Tasks, filters and a short Change Brief ready to hand to your agent.</p>
+      </figcaption>
+    </figure>
+    <figure class="shot-card">
+      <img
+        src={withBase('demo/screenshots/04-agents.png')}
+        alt="Agent dock showing a proposed patch and checkpoint controls"
+        width="1600"
+        height="1120"
+        loading="lazy"
+      />
+      <figcaption>
+        <h3>Review before you apply</h3>
+        <p>Agent proposals and hunks, explicit trust modes, and a checkpoint on every apply.</p>
+      </figcaption>
+    </figure>
+    <figure class="shot-card">
+      <img
+        src={withBase('demo/screenshots/03-code.png')}
+        alt="Code view with the Monaco editor and symbol navigation"
+        width="1600"
+        height="1120"
+        loading="lazy"
+      />
+      <figcaption>
+        <h3>Stay close to the code</h3>
+        <p>Monaco with hover and navigation, plus Open in VS Code for your full setup.</p>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="how-it-works">
+  <div class="section-head">
+    <p class="kicker">How it works</p>
+    <h2>Three steps from project to checkpoint.</h2>
+    <p>A short setup, a clear handoff, and a review you can reverse.</p>
+  </div>
+  <ol class="step-list">
+    <li class="step-card">
+      <span class="step-number">01</span>
+      <h3>Point it at your project</h3>
+      <p>
+        Use the guided <code>/setup</code> form or describe the project in chat. fluid-coding scans
+        the folder and proposes a local project — nothing is written before you click <strong>Apply</strong>.
+      </p>
+    </li>
+    <li class="step-card">
+      <span class="step-number">02</span>
+      <h3>Pick a task, hand off the brief</h3>
+      <p>
+        Choose a task on the board, attach its Change Brief and let your existing agent — opencode or
+        Claude Code — propose the changes. The brief gives it the context you already have.
+      </p>
+    </li>
+    <li class="step-card">
+      <span class="step-number">03</span>
+      <h3>Review, apply, checkpoint</h3>
+      <p>
+        Inspect the proposed patch, apply only what you trust, and restore the previous files from
+        the checkpoint if it is not right. Your editor and your workflow stay in place.
+      </p>
+    </li>
+  </ol>
+</section>
+
+<section class="section" id="safety">
+  <div class="trust-panel">
+    <div class="trust-copy">
+      <p class="kicker">Control by design</p>
+      <h2>Your machine, your rules, your final say.</h2>
+      <p class="muted">
+        This is a local prerelease, scoped to the project you configure. There is no hosted index
+        and no whole-organisation semantic search to sign up for.
+      </p>
+    </div>
+    <ul class="trust-list">
+      <li><strong>Local-first.</strong> The app binds to 127.0.0.1 only; project files and checkpoints stay on your machine.</li>
+      <li><strong>Propose by default.</strong> Agents suggest changes. Nothing is applied until you choose to apply it.</li>
+      <li><strong>Every apply is checkpointed.</strong> Previous file contents are saved before a patch lands, so undo is exact.</li>
+      <li><strong>Facts before narrative.</strong> LLM text is labelled enrichment and never used as evidence for a review decision.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section faq" id="faq">
+  <div class="section-head">
+    <p class="kicker">FAQ</p>
+    <h2>Good questions, straight answers.</h2>
+  </div>
+  <div class="faq-list">
+    <details>
+      <summary>Is this a prerelease?</summary>
+      <p>
+        Yes. This is v0.1.0-alpha.1, an early macOS build for people who want to try the review loop.
+        Expect rough edges and please treat it as a preview, not a production toolchain.
+      </p>
+    </details>
+    <details>
+      <summary>What platforms are supported?</summary>
+      <p>
+        This build is for macOS on Apple silicon (arm64) only. There is no Intel Mac, Windows or
+        Linux archive yet.
+      </p>
+    </details>
+    <details>
+      <summary>Why does macOS warn me when I open it?</summary>
+      <p>
+        The prerelease is ad-hoc signed and not notarized. Move <code>fluid-coding.app</code> to
+        <code>/Applications</code>, run <code>xattr -cr /Applications/fluid-coding.app</code>, then
+        open it. On first launch you may still need to right-click → <strong>Open</strong>.
+      </p>
+    </details>
+    <details>
+      <summary>Which agents can I use?</summary>
+      <p>
+        opencode and Claude Code are the adapters shown in this build. fluid-coding plugs into the
+        agent you already run; it does not replace it. Forge adapters are not wired up in this
+        prerelease.
+      </p>
+    </details>
+    <details>
+      <summary>Which languages does it understand?</summary>
+      <p>
+        TypeScript, JavaScript, Java and Pharo Tonel ship as language plugins. Analysis is scoped to
+        the project you configure locally — there is no hosted multi-repo index.
+      </p>
+    </details>
+    <details>
+      <summary>Does my code leave the machine?</summary>
+      <p>
+        fluid-coding itself binds to 127.0.0.1 only and keeps project analysis and checkpoints local.
+        If you enable an LLM narrative or use your own agent, that tool's own provider and settings
+        apply.
+      </p>
+    </details>
+  </div>
+</section>
+
+<section class="final-cta" id="download">
+  <p class="eyebrow">Try it on your own project</p>
+  <h2>Review the next change, don't just generate it.</h2>
+  <p class="lede">
+    Download the macOS arm64 prerelease and follow one agent handoff from structure map to checkpoint.
+  </p>
+  <TestMe />
+  <p class="final-links">
+    <a href="https://github.com/badetitou/fluid-coding/releases">All releases ↗</a>
+    <span aria-hidden="true"> · </span>
+    <a href={withBase('docs/')}>Technical documentation →</a>
+  </p>
+</section>
+
+</SiteLayout>

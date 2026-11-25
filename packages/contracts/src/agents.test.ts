@@ -4,6 +4,7 @@ import {
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
+  pluginManifestSchema,
   narrativePluginsSchema,
   narrativeRequestSchema,
   narrativeResponseSchema,
@@ -88,6 +89,76 @@ describe('plugin manifest contracts', () => {
       { id: 'deterministic', label: 'Offline', kind: 'narrative', version: '0.1.0' },
     ]);
     expect(narratives[0]?.kind).toBe('narrative');
+  });
+
+  // Drift fixture: this is the wire shape emitted by fluid_core::PluginManifest.
+  const processManifest = {
+    id: 'opencode',
+    label: 'opencode CLI',
+    kind: 'agent' as const,
+    version: '0.1.0',
+    capabilities: ['run', 'patch', 'checkpoint-request'],
+    config: { command: 'opencode', args: ['run', '--output-format', 'json'] },
+    runtime: 'process' as const,
+    host: 'server' as const,
+    entry: 'opencode',
+    permissions: ['process:spawn', 'network:out'] as const,
+    slots: [],
+    contractVersion: 1,
+  };
+
+  it('defaults delivery-tier fields for older built-in manifests', () => {
+    const parsed = pluginManifestSchema.parse({
+      id: 'fake',
+      label: 'Fake agent (offline)',
+      kind: 'agent',
+      version: '0.1.0',
+    });
+    expect(parsed.runtime).toBe('native');
+    expect(parsed.host).toBe('server');
+    expect(parsed.entry).toBe('');
+    expect(parsed.permissions).toEqual([]);
+    expect(parsed.slots).toEqual([]);
+    expect(parsed.contractVersion).toBe(1);
+  });
+
+  it('round-trips the full process manifest without changing port fields', () => {
+    const json = JSON.parse(JSON.stringify(processManifest)) as unknown;
+    expect(pluginManifestSchema.parse(json)).toEqual(processManifest);
+  });
+
+  it('rejects invalid runtime, host, permission and contract version values', () => {
+    const invalid = [
+      { runtime: 'electron' },
+      { host: 'browser' },
+      { permissions: ['files:all'] },
+      { contractVersion: 0 },
+      { contractVersion: 1.5 },
+    ];
+    for (const patch of invalid) {
+      expect(
+        pluginManifestSchema.safeParse({ ...processManifest, ...patch }).success,
+      ).toBe(false);
+    }
+  });
+
+  it('rejects blank identifiers, blank entries and duplicate lists', () => {
+    for (const patch of [
+      { id: ' ' },
+      { label: ' ' },
+      { version: ' ' },
+      { entry: ' ' },
+      { permissions: ['tasks:read', 'tasks:read'] },
+      { slots: ['task.card.badge', 'task.card.badge'] },
+      { slots: [''] },
+    ]) {
+      expect(
+        pluginManifestSchema.safeParse({ ...processManifest, ...patch }).success,
+      ).toBe(false);
+    }
+    expect(
+      pluginManifestSchema.parse({ ...processManifest, entry: '' }).entry,
+    ).toBe('');
   });
 });
 

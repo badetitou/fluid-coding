@@ -1,0 +1,81 @@
+use super::edit_test_support::{Sandbox, call, proposal, write_project};
+use crate::AppState;
+use axum::{
+    Router,
+    http::{Method, StatusCode},
+};
+use serde_json::json;
+
+#[tokio::test]
+async fn rejects_unsafe_paths_and_propose_trust() {
+    let workspace = Sandbox::new("reject");
+    let state = AppState::try_new_in(workspace.0.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    for path in ["../escape.txt", "/tmp/absolute.txt"] {
+        let (status, _) = call(
+            &router,
+            Method::POST,
+            "/api/edits/propose",
+            proposal(path, "", "b"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let (status, proposed) = call(
+        &router,
+        Method::POST,
+        "/api/edits/propose",
+        proposal("a.txt", "", "b"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let id = proposed["id"].as_str().expect("id");
+    let (status, _) = call(
+        &router,
+        Method::POST,
+        &format!("/api/edits/{id}/apply"),
+        json!({ "trust": "propose" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn rejects_cross_repo_traversal_and_unknown_repos() {
+    let workspace = Sandbox::new("cross-repo");
+    write_project(
+        &workspace.0,
+        json!([
+            { "key": "web", "path": "apps/web" },
+            { "key": "core", "path": "crates/core" }
+        ]),
+        "web",
+    );
+    let state = AppState::try_new_in(workspace.0.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+
+    for path in ["../core/lib/b.txt", "apps/web/../../outside.txt"] {
+        let (status, _) = call(
+            &router,
+            Method::POST,
+            "/api/edits/propose",
+            proposal(path, "", "b"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let mut explicit = proposal("lib/b.txt", "", "b");
+    explicit["files"][0]["repo"] = json!("core");
+    let (status, _) = call(&router, Method::POST, "/api/edits/propose", explicit).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let mut unknown = proposal("a.txt", "", "b");
+    unknown["files"][0]["repo"] = json!("missing");
+    let (status, _) = call(&router, Method::POST, "/api/edits/propose", unknown).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let mut traversal = proposal("../web/src/a.txt", "", "b");
+    traversal["files"][0]["repo"] = json!("core");
+    let (status, _) = call(&router, Method::POST, "/api/edits/propose", traversal).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

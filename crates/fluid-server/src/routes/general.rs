@@ -10,11 +10,18 @@ use crate::{AppState, error::ApiError};
 
 pub(crate) async fn health(State(state): State<AppState>) -> Json<Value> {
     let tags = state.inner.tags.read().await;
+    let projects = state.inner.projects.read().await;
+    let active = projects.active();
     Json(json!({
         "status": "ok",
         "service": "fluid-server",
         "version": env!("CARGO_PKG_VERSION"),
         "contract": fluid_core::CONTRACT_VERSION,
+        "projectId": active.as_ref().map(|project| &project.id),
+        "activeRepo": active.as_ref().map(|project| &project.active_repo),
+        "projectCount": projects.list().len(),
+        "dataSource": state.inner.data_source,
+        "warnings": state.inner.warnings,
         "generation": state.inner.generation,
         "symbols": state.inner.graph.entities.len(),
         "cells": state.inner.matrix.cells.len(),

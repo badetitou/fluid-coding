@@ -4,9 +4,10 @@ use fluid_core::{
     CheckpointStore, CodeGraph, CodeMatrix, Impact, ImpactRequest, MatrixSpec, PatchProposal,
     TagIndex, TaskStore, analyze_impact, build_matrix,
 };
+use serde::ser::Error as _;
 use tokio::sync::RwLock;
 
-use crate::demo;
+use crate::{RegistryError, demo};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -22,7 +23,12 @@ pub(crate) struct Inner {
     pub(crate) tasks: RwLock<TaskStore>,
     pub(crate) patches: RwLock<BTreeMap<String, PatchProposal>>,
     pub(crate) checkpoints: RwLock<CheckpointStore>,
-    pub(crate) workspace: PathBuf,
+    pub(crate) projects: RwLock<crate::ProjectRegistry>,
+    /// Additive seam for first-run setup; demo/workspace loading is unchanged.
+    pub(crate) setup: crate::setup::SetupContext,
+    /// `real` when a configured project was indexed, `demo` when no project exists yet.
+    pub(crate) data_source: &'static str,
+    pub(crate) warnings: Vec<String>,
     pub(crate) generation: String,
     pub(crate) changed_files: Vec<String>,
 }
@@ -32,244 +38,150 @@ impl AppState {
         let workspace = std::env::var_os("FLUID_WORKSPACE")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-        Self::try_new_in(workspace)
+        let registry = crate::ProjectRegistry::from_env(&workspace).map_err(registry_error)?;
+        let setup = crate::setup::SetupContext::from_env(&workspace);
+        Self::try_new_with_registry(registry, setup)
     }
 
+    pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
+        &self.inner.setup
+    }
+
+    /// Test entry point: resolves the local index under `<workspace>/.fluid-home`, never the real home.
+    #[cfg(test)]
     pub(crate) fn try_new_in(workspace: PathBuf) -> Result<Self, serde_json::Error> {
-        let demo = demo::load()?;
-        let generation = "demo@2026-11-25".to_string();
-        let matrix = build_matrix(&demo.graph, &demo.spec, &generation);
+        let home = workspace.join(".fluid-home");
+        let registry =
+            crate::ProjectRegistry::in_home(&workspace, home.clone()).map_err(registry_error)?;
+        let setup = crate::setup::SetupContext::in_home(home);
+        Self::try_new_with_registry(registry, setup)
+    }
+
+    fn try_new_with_registry(
+        registry: crate::ProjectRegistry,
+        setup: crate::setup::SetupContext,
+    ) -> Result<Self, serde_json::Error> {
+        // The configured project is the source of truth. Without one, keep the POC demo so first
+        // run, tests and smoke checks still have a workspace to render.
+        let configured = registry.is_configured();
+        let data: fluid_index::DemoFields = if configured {
+            let project = registry
+                .active()
+                .ok_or_else(|| serde_json::Error::custom("no active project"))?;
+            fluid_index::load(&project)
+                .map_err(|error| serde_json::Error::custom(error.to_string()))?
+                .into_demo_fields()
+        } else {
+            demo::load()?.into()
+        };
+        let generation = data.generation;
+        let matrix = build_matrix(&data.graph, &data.spec, &generation);
         let request = ImpactRequest {
             base: "main".into(),
             head: None,
-            changed_files: demo.changed.files.clone(),
-            changed_symbols: demo.changed.symbols.clone(),
+            changed_files: data.changed.files.clone(),
+            changed_symbols: data.changed.symbols.clone(),
             max_depth: 3,
         };
-        let impact = analyze_impact(&demo.graph, &demo.spec, &request);
-        let tags = TagIndex::from_tags(demo.tags);
+        let impact = analyze_impact(&data.graph, &data.spec, &request);
+        let tags = TagIndex::from_tags(data.tags);
         Ok(Self {
             inner: Arc::new(Inner {
-                graph: demo.graph,
-                spec: demo.spec,
+                graph: data.graph,
+                spec: data.spec,
                 matrix,
                 impact,
                 tags: RwLock::new(tags),
-                tasks: RwLock::new(TaskStore::from_tasks(demo.tasks)),
+                tasks: RwLock::new(TaskStore::from_tasks(data.tasks)),
                 patches: RwLock::new(BTreeMap::new()),
                 checkpoints: RwLock::new(CheckpointStore::default()),
-                workspace,
+                projects: RwLock::new(registry),
+                setup,
+                data_source: if configured { "real" } else { "demo" },
+                warnings: data.warnings,
                 generation,
-                changed_files: demo.changed.files,
+                changed_files: data.changed.files,
             }),
         })
     }
 }
 
+fn registry_error(error: RegistryError) -> serde_json::Error {
+    serde_json::Error::custom(error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{
-        Router,
-        body::{Body, to_bytes},
-        http::{Method, Request, StatusCode, header},
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
     };
-    use serde_json::{Value, json};
-    use std::time::{SystemTime, UNIX_EPOCH};
-    use tower::ServiceExt;
 
-    struct Sandbox(PathBuf);
-
-    impl Sandbox {
-        fn new(tag: &str) -> Self {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos();
-            let directory = std::env::temp_dir()
-                .join(format!("fluid-edit-{tag}-{nanos}-{}", std::process::id()));
-            std::fs::create_dir_all(&directory).expect("temp workspace");
-            Self(directory)
-        }
-    }
-
-    impl Drop for Sandbox {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    async fn call(router: &Router, method: Method, uri: &str, body: Value) -> (StatusCode, Value) {
-        let payload = if body.is_null() {
-            String::new()
-        } else {
-            body.to_string()
-        };
-        let response = router
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .method(method)
-                    .uri(uri)
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(Body::from(payload))
-                    .expect("request"),
-            )
-            .await
-            .expect("response");
-        let status = response.status();
-        let bytes = to_bytes(response.into_body(), 1_000_000)
-            .await
-            .expect("body");
-        (
-            status,
-            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    fn workspace() -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("fluid-real-{nanos}-{}", std::process::id()));
+        fs::create_dir_all(path.join("src")).expect("src");
+        fs::create_dir_all(path.join(".fluid-coding")).expect("config dir");
+        fs::create_dir_all(path.join(".claude/issues")).expect("issues");
+        fs::write(
+            path.join(".fluid-coding/project.json"),
+            r#"{"version":1,"id":"real-one","name":"Real one","repos":[{"key":"app","path":"."}]}"#,
         )
-    }
-
-    fn proposal(path: &str, old: &str, new: &str) -> Value {
-        let mut old_lines = Vec::new();
-        if !old.is_empty() {
-            old_lines.push(old);
-        }
-        let old_start = if old.is_empty() { 1 } else { 2 };
-        json!({
-            "id": "",
-            "taskKey": "local:12",
-            "summary": "Rename a line",
-            "files": [{
-                "path": path,
-                "hunks": [{ "oldStart": old_start, "oldLines": old_lines, "newLines": [new] }],
-            }],
-        })
+        .expect("manifest");
+        fs::write(
+            path.join("src/Widget.ts"),
+            "export class Widget {\n  render(): void {}\n}\n",
+        )
+        .expect("source");
+        fs::write(
+            path.join(".claude/issues/1-first.md"),
+            "---\nid: 1\ntitle: First real task\nstatus: todo\n---\nBody\n",
+        )
+        .expect("issue");
+        path
     }
 
     #[tokio::test]
-    async fn propose_apply_and_restore_a_patch() {
-        let workspace = Sandbox::new("round-trip");
-        let file = workspace.0.join("src/hello.txt");
-        std::fs::create_dir_all(file.parent().expect("parent")).expect("directory");
-        std::fs::write(&file, "one\ntwo\n").expect("seed file");
-        let state = AppState::try_new_in(workspace.0.clone()).expect("state");
-        let router = Router::new().nest("/api", crate::routes::api(state));
-
-        let (status, proposed) = call(
-            &router,
-            Method::POST,
-            "/api/edits/propose",
-            proposal("src/hello.txt", "two", "TWO"),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        let id = proposed["id"].as_str().expect("id");
-        assert_eq!(id, "edit-1");
-        assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\ntwo\n");
-
-        let (status, applied) = call(
-            &router,
-            Method::POST,
-            &format!("/api/edits/{id}/apply"),
-            json!({ "trust": "edit" }),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        let checkpoint = applied["checkpointId"].as_str().expect("checkpoint id");
-        assert_eq!(applied["files"][0], "src/hello.txt");
-        assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\nTWO\n");
-
-        let (status, checkpoints) =
-            call(&router, Method::GET, "/api/checkpoints", Value::Null).await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(checkpoints.as_array().expect("checkpoints").len(), 1);
-        assert_eq!(checkpoints[0]["id"], checkpoint);
-
-        let (status, restored) = call(
-            &router,
-            Method::POST,
-            &format!("/api/checkpoints/{checkpoint}/restore"),
-            Value::Null,
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(restored["restored"][0], "src/hello.txt");
-        assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\ntwo\n");
-    }
-
-    #[tokio::test]
-    async fn rejects_unsafe_paths_and_propose_trust() {
-        let workspace = Sandbox::new("reject");
-        let state = AppState::try_new_in(workspace.0.clone()).expect("state");
-        let router = Router::new().nest("/api", crate::routes::api(state));
-        for path in ["../escape.txt", "/tmp/absolute.txt"] {
-            let (status, _) = call(
-                &router,
-                Method::POST,
-                "/api/edits/propose",
-                proposal(path, "", "b"),
-            )
-            .await;
-            assert_eq!(status, StatusCode::BAD_REQUEST);
-        }
-        let (status, proposed) = call(
-            &router,
-            Method::POST,
-            "/api/edits/propose",
-            proposal("a.txt", "", "b"),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        let id = proposed["id"].as_str().expect("id");
-        let (status, _) = call(
-            &router,
-            Method::POST,
-            &format!("/api/edits/{id}/apply"),
-            json!({ "trust": "propose" }),
-        )
-        .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST);
-    }
-
-    #[tokio::test]
-    async fn full_replacement_creates_a_file_and_a_checkpoint() {
-        let workspace = Sandbox::new("full");
-        let state = AppState::try_new_in(workspace.0.clone()).expect("state");
-        let router = Router::new().nest("/api", crate::routes::api(state));
-        let proposal = json!({
-            "id": "",
-            "taskKey": "local:13",
-            "summary": "Add a new note",
-            "files": [{
-                "path": "notes/new.txt",
-                "hunks": [],
-                "after": "first\nsecond\n",
-            }],
-        });
-        let (status, proposed) = call(&router, Method::POST, "/api/edits/propose", proposal).await;
-        assert_eq!(status, StatusCode::OK);
-        let id = proposed["id"].as_str().expect("id");
-        let (status, applied) = call(
-            &router,
-            Method::POST,
-            &format!("/api/edits/{id}/apply"),
-            json!({ "trust": "auto" }),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        let file = workspace.0.join("notes/new.txt");
-        assert_eq!(
-            std::fs::read_to_string(&file).expect("new file"),
-            "first\nsecond\n"
+    async fn configured_project_replaces_the_demo_fixtures() {
+        let path = workspace();
+        let state = AppState::try_new_in(path.clone()).expect("real state");
+        assert_eq!(state.inner.data_source, "real");
+        assert_eq!(state.inner.generation, "real:real-one");
+        assert!(
+            state
+                .inner
+                .graph
+                .entities
+                .iter()
+                .any(|entity| entity.key.contains("Widget"))
         );
-        let checkpoint = applied["checkpointId"].as_str().expect("checkpoint id");
-        let (status, restored) = call(
-            &router,
-            Method::POST,
-            &format!("/api/checkpoints/{checkpoint}/restore"),
-            Value::Null,
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(restored["restored"][0], "notes/new.txt");
-        assert_eq!(std::fs::read_to_string(&file).expect("restored file"), "");
+        assert!(
+            state
+                .inner
+                .tasks
+                .read()
+                .await
+                .values()
+                .any(|task| task.title == "First real task")
+        );
+        fs::remove_dir_all(path).expect("cleanup");
+    }
+
+    #[test]
+    fn no_project_keeps_the_demo_fallback() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("fluid-demo-{nanos}-{}", std::process::id()));
+        fs::create_dir_all(&path).expect("workspace");
+        let state = AppState::try_new_in(path.clone()).expect("demo state");
+        assert_eq!(state.inner.data_source, "demo");
+        assert!(state.inner.generation.starts_with("demo@"));
+        fs::remove_dir_all(path).expect("cleanup");
     }
 }

@@ -4,8 +4,8 @@
 use std::{future::Future, pin::Pin, process::Command};
 
 use fluid_core::{
-    AgentPort, AgentRequest, AgentResponse, PatchProposal, PluginError, PluginKind, PluginManifest,
-    TrustMode,
+    AgentPort, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PatchProposal, PluginError,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime, TrustMode,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -78,6 +78,12 @@ fn manifest(config: &Config) -> PluginManifest {
             "command": config.program,
             "args": config.args,
         })),
+        runtime: PluginRuntime::Process,
+        host: PluginHost::Server,
+        entry: config.program.into(),
+        permissions: vec![PluginPermission::ProcessSpawn, PluginPermission::NetworkOut],
+        slots: Vec::new(),
+        contract_version: CURRENT_CONTRACT_VERSION,
     }
 }
 
@@ -246,24 +252,10 @@ mod tests {
 
     fn output() -> Value {
         serde_json::json!({
-            "agent": "opencode",
-            "session": "session-7",
-            "patches": [{
-                "id": "p1",
-                "taskKey": "local:12",
-                "files": [{
-                    "path": "src/parser.ts",
-                    "hunks": [{
-                        "oldStart": 1,
-                        "oldLines": ["old"],
-                        "newLines": ["new"]
-                    }],
-                    "after": null
-                }],
-                "summary": "parser fix"
-            }],
-            "messages": ["done"],
-            "checkpoint": true
+            "agent": "opencode", "session": "session-7", "messages": ["done"], "checkpoint": true,
+            "patches": [{ "id": "p1", "taskKey": "local:12", "summary": "parser fix",
+                "files": [{ "path": "src/parser.ts", "after": null,
+                    "hunks": [{ "oldStart": 1, "oldLines": ["old"], "newLines": ["new"] }] }] }]
         })
     }
 

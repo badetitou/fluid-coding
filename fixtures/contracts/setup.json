@@ -1,0 +1,64 @@
+{
+  "status": {
+    "needsSetup": true,
+    "projects": [],
+    "availablePlugins": [
+      {
+        "id": "ts-static",
+        "label": "TypeScript static provider",
+        "kind": "language",
+        "version": "0.1.0",
+        "capabilities": ["parse", "symbols"]
+      }
+    ],
+    "llmAvailable": false
+  },
+  "request": {
+    "mode": "chat",
+    "text": "I want to work on fluid at ~/dev/fluid"
+  },
+  "guided": {
+    "mode": "guided",
+    "guided": {
+      "name": "fluid",
+      "root": "~/dev/fluid",
+      "repos": [{ "repoKey": "fluid", "path": "." }],
+      "languages": ["typescript"],
+      "plugins": ["ts-static"],
+      "trust": "propose",
+      "taskProvider": "local"
+    }
+  },
+  "proposal": {
+    "source": "mixed",
+    "project": { "name": "fluid", "root": "~/dev/fluid" },
+    "repos": [{ "repoKey": "fluid", "path": ".", "languages": ["typescript"] }],
+    "plugins": [
+      { "id": "ts-static", "enabled": true, "reason": "package.json and tsconfig.json found" }
+    ],
+    "trust": "propose",
+    "taskProvider": "local",
+    "questions": [],
+    "warnings": []
+  },
+  "apply": {
+    "proposal": {
+      "source": "mixed",
+      "project": { "name": "fluid", "root": "~/dev/fluid" },
+      "repos": [{ "repoKey": "fluid", "path": ".", "languages": ["typescript"] }],
+      "plugins": [
+        { "id": "ts-static", "enabled": true, "reason": "package.json and tsconfig.json found" }
+      ],
+      "trust": "propose",
+      "taskProvider": "local",
+      "questions": [],
+      "warnings": []
+    },
+    "allowPermissions": []
+  },
+  "result": {
+    "projectId": "fluid",
+    "active": true,
+    "launchPath": "/"
+  }
+}

@@ -1,0 +1,198 @@
+use axum::{
+    Json,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use fluid_core::{
+    FilePatch, PatchError, Project, ScopedPath, TrustMode, apply_hunks, scope_path,
+    validate_repo_key,
+};
+use serde::Deserialize;
+use serde_json::json;
+use std::{
+    collections::BTreeMap,
+    io,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use crate::AppState;
+
+#[derive(Debug)]
+pub(crate) enum EditError {
+    BadRequest(String),
+    NotFound(String),
+    Io(String),
+}
+
+impl EditError {
+    pub(crate) fn bad(error: impl std::fmt::Display) -> Self {
+        Self::BadRequest(error.to_string())
+    }
+
+    pub(crate) fn not_found(message: impl Into<String>) -> Self {
+        Self::NotFound(message.into())
+    }
+
+    fn io(path: &str, error: io::Error) -> Self {
+        Self::Io(format!("I/O error at `{path}`: {error}"))
+    }
+}
+
+impl From<PatchError> for EditError {
+    fn from(error: PatchError) -> Self {
+        Self::bad(error)
+    }
+}
+
+impl IntoResponse for EditError {
+    fn into_response(self) -> Response {
+        let (status, message) = match self {
+            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
+            Self::NotFound(message) => (StatusCode::NOT_FOUND, message),
+            Self::Io(message) => (StatusCode::INTERNAL_SERVER_ERROR, message),
+        };
+        (status, Json(json!({ "error": message }))).into_response()
+    }
+}
+
+/// Resolve a patch to a member repo of the active project. An omitted `repo` means the active repo.
+pub(crate) fn repo_for(project: &Project, file: &FilePatch) -> Result<String, EditError> {
+    let key = file.repo_key(&project.active_repo);
+    validate_repo_key(key).map_err(EditError::bad)?;
+    if project.repo(key).is_none() {
+        return Err(EditError::bad(format!("unknown repoKey `{key}`")));
+    }
+    Ok(key.to_string())
+}
+
+pub(crate) fn scope(
+    project: &Project,
+    repo_key: &str,
+    relative: &str,
+) -> Result<ScopedPath, EditError> {
+    scope_path(&project.workspace_root, &project.repos, repo_key, relative).map_err(EditError::bad)
+}
+
+pub(crate) fn read_source(relative: &str, path: &std::path::Path) -> Result<String, EditError> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(text),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(EditError::io(relative, error)),
+    }
+}
+
+/// Return the exact prior contents and the intended update. `after` is a full replacement; hunks are
+/// applied only when `after` is absent. A missing file is treated as empty so new files can be created.
+pub(crate) fn resolve_update(
+    relative: &str,
+    path: &std::path::Path,
+    file: &FilePatch,
+) -> Result<(String, String), EditError> {
+    if file.after.is_none() && file.hunks.is_empty() {
+        return Err(EditError::bad(format!(
+            "`{relative}` needs hunks or full `after` content"
+        )));
+    }
+    let source = read_source(relative, path)?;
+    let updated = match &file.after {
+        Some(after) => after.clone(),
+        None => apply_hunks(relative, &source, &file.hunks)?,
+    };
+    Ok((source, updated))
+}
+
+pub(crate) fn write_atomic(
+    relative: &str,
+    path: &std::path::Path,
+    contents: &str,
+) -> Result<(), EditError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| EditError::io(relative, error))?;
+    }
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let name = format!(
+        "{}.fluid-{}-{nonce}.tmp",
+        path.file_name()
+            .and_then(|part| part.to_str())
+            .unwrap_or("file"),
+        std::process::id()
+    );
+    let temporary = path.with_file_name(name);
+    std::fs::write(&temporary, contents).map_err(|error| EditError::io(relative, error))?;
+    std::fs::rename(&temporary, path).map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        EditError::io(relative, error)
+    })
+}
+
+pub(crate) struct Prepared {
+    pub(crate) before: BTreeMap<String, String>,
+    pub(crate) repos: BTreeMap<String, String>,
+    pub(crate) shared_repo: Option<String>,
+    pub(crate) updates: Vec<(String, PathBuf, String)>,
+}
+
+/// Validate every patch against its declared repo before touching any file.
+pub(crate) fn prepare(project: &Project, files: &[FilePatch]) -> Result<Prepared, EditError> {
+    if files.is_empty() {
+        return Err(EditError::bad("a proposal needs at least one file patch"));
+    }
+    let mut prepared = Prepared {
+        before: BTreeMap::new(),
+        repos: BTreeMap::new(),
+        shared_repo: None,
+        updates: Vec::new(),
+    };
+    for file in files {
+        let key = repo_for(project, file)?;
+        let scoped = scope(project, &key, &file.path)?;
+        let (source, updated) = resolve_update(&file.path, &scoped.absolute_path, file)?;
+        prepared.before.insert(file.path.clone(), source);
+        prepared.repos.insert(file.path.clone(), key);
+        prepared
+            .updates
+            .push((file.path.clone(), scoped.absolute_path, updated));
+    }
+    let first = prepared.repos.values().next().cloned();
+    if prepared
+        .repos
+        .values()
+        .all(|key| Some(key) == first.as_ref())
+    {
+        prepared.shared_repo = first;
+        prepared.repos.clear();
+    }
+    Ok(prepared)
+}
+
+pub(crate) async fn active_project(state: &AppState) -> Result<Project, EditError> {
+    state
+        .inner
+        .projects
+        .read()
+        .await
+        .active()
+        .ok_or_else(|| EditError::not_found("no active project"))
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct ApplyRequest {
+    trust: Option<String>,
+}
+
+pub(crate) fn parse_trust(request: &ApplyRequest) -> Result<TrustMode, EditError> {
+    match request.trust.as_deref().unwrap_or("propose") {
+        "edit" => Ok(TrustMode::Edit),
+        "auto" => Ok(TrustMode::Auto),
+        "propose" => Err(EditError::bad(
+            "trust `propose` cannot apply edits; choose `edit` or `auto`",
+        )),
+        other => Err(EditError::bad(format!(
+            "unknown trust `{other}`; expected `edit` or `auto`"
+        ))),
+    }
+}

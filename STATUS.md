@@ -15,11 +15,15 @@ Updated: 2026-11-25
   normalized Task domain for local, GitHub and GitLab workflows; local writes only.**
 - Local installable app delivered: embedded web in a Rust binary, macOS `.app`, local install script
   and a fluid-derived logo. Dogfood target is the installed app, not only `pnpm dev`.
-- **Private prerelease published**: `v0.1.0-alpha.1`, arm64 `.app` archive plus `SHA256SUMS.txt`.
-  There is no Apple Intel build.
+- **Private prerelease**: `v0.1.0-alpha.2`, arm64 `.app` archive plus `SHA256SUMS.txt`. It opens a
+  native macOS window (WKWebView), no longer a browser, and loads a configured project from real
+  files. There is no Apple Intel build.
 - Release bundles are re-signed after assembly and verified in CI. The first archive failed on macOS
   with “application is damaged”: the cargo binary's linker signature had no resource seal. Testers
   clear the browser quarantine once with `xattr -cr /Applications/fluid-coding.app`.
+- Showcase vitrine live at https://badetitou.github.io/fluid-coding-site/ from the public
+  `badetitou/fluid-coding-site` repo; English product copy, real screenshots, no developer-docs
+  identity.
 
 ## Works
 
@@ -43,9 +47,18 @@ Updated: 2026-11-25
 - `crates/fluid-server`: axum app with health, matrix, impact, tags and `/api/tasks*` routes
   (list, create-local, get/patch, providers, brief, `local.md`).
 - `crates/fluid-wasm`: facade over `fluid-core`.
-- `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback,
-  browser launch and typed errors. `scripts/build-app.sh` builds `dist/fluid-coding.app`;
-  `scripts/install-local.sh` installs to `~/Applications` by default.
+- `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback
+  and typed errors. On macOS it opens a native WKWebView window; `--no-open`/`--print-url` stay
+  headless and non-macOS keeps the browser fallback. Closing the window shuts the server down.
+  `scripts/build-app.sh` builds `dist/fluid-coding.app`; `scripts/install-local.sh` installs to
+  `~/Applications` by default.
+- **Real projects**: `crates/fluid-index` scans configured repos with the built-in language plugins,
+  reads `.claude/issues/*.md`, `.fluid/tags/*.json` and `git status`, and `AppState` uses it instead of
+  fixtures whenever a project is configured. `GET /api/health` exposes `dataSource` and indexer
+  warnings; the status bar shows them. No project yet means demo mode.
+- **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts.
+  Apply writes `.fluid-coding/project.json` and activates it; nothing is written before explicit
+  Apply, and hallucinated plugin ids are dropped.
 - `assets/logo.svg`, `assets/fluid-coding.icns` and the web favicon: fluid geometry with teal/violet
   coding accents.
 - Private GitHub repository `badetitou/fluid-coding` pushed; `.github/workflows/release.yml` builds

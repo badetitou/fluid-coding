@@ -17,6 +17,16 @@ pub struct FilePatch {
     pub hunks: Vec<PatchHunk>,
     /// Full replacement content. When present, hunks are ignored by the applying layer.
     pub after: Option<String>,
+    /// Member repo owning `path`. When absent the applying layer uses the active repo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+}
+
+impl FilePatch {
+    /// Resolve the effective repo key for this patch.
+    pub fn repo_key<'a>(&'a self, default_repo: &'a str) -> &'a str {
+        self.repo.as_deref().unwrap_or(default_repo)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -113,7 +123,14 @@ pub struct Checkpoint {
     pub id: String,
     pub label: String,
     pub created_at: String,
+    /// Original contents keyed by repo-relative path.
     pub files: BTreeMap<String, String>,
+    /// Repo shared by all files, or `None` when the checkpoint spans several repos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// Per-file repo overrides, keyed like `files`. Absent entries use `repo` or the active repo.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub file_repos: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -129,12 +146,26 @@ impl CheckpointStore {
         files: BTreeMap<String, String>,
         now: &str,
     ) -> Checkpoint {
+        self.create_scoped(label, files, now, None, BTreeMap::new())
+    }
+
+    /// Record the repo of every captured file so a restore writes back to the original checkout.
+    pub fn create_scoped(
+        &mut self,
+        label: impl Into<String>,
+        files: BTreeMap<String, String>,
+        now: &str,
+        repo: Option<String>,
+        file_repos: BTreeMap<String, String>,
+    ) -> Checkpoint {
         self.sequence += 1;
         let checkpoint = Checkpoint {
             id: format!("checkpoint-{}", self.sequence),
             label: label.into(),
             created_at: now.to_string(),
             files,
+            repo,
+            file_repos,
         };
         self.by_id.insert(checkpoint.id.clone(), checkpoint.clone());
         checkpoint
@@ -223,5 +254,41 @@ mod tests {
         let checkpoint = store.create("before patch", files.clone(), "2026-11-25T12:00:00Z");
         assert_eq!(store.restore(&checkpoint.id), Some(files));
         assert_eq!(store.list().count(), 1);
+        assert_eq!(checkpoint.repo, None);
+    }
+
+    #[test]
+    fn checkpoints_record_repo_per_file() {
+        let mut store = CheckpointStore::default();
+        let files = BTreeMap::from([
+            ("src/a.ts".to_string(), "old".to_string()),
+            ("lib/b.rs".to_string(), "old".to_string()),
+        ]);
+        let repos = BTreeMap::from([
+            ("src/a.ts".to_string(), "web".to_string()),
+            ("lib/b.rs".to_string(), "core".to_string()),
+        ]);
+        let checkpoint = store.create_scoped(
+            "before multi-repo patch",
+            files,
+            "2026-11-25T12:00:00Z",
+            None,
+            repos.clone(),
+        );
+        assert_eq!(checkpoint.file_repos, repos);
+        assert_eq!(store.restore(&checkpoint.id).expect("restore").len(), 2);
+    }
+
+    #[test]
+    fn file_patch_defaults_to_the_active_repo() {
+        let mut patch = FilePatch {
+            path: "src/a.ts".into(),
+            hunks: Vec::new(),
+            after: None,
+            repo: None,
+        };
+        assert_eq!(patch.repo_key("web"), "web");
+        patch.repo = Some("core".into());
+        assert_eq!(patch.repo_key("web"), "core");
     }
 }

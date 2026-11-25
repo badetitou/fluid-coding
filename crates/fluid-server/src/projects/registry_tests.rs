@@ -1,0 +1,161 @@
+use super::{CreateProjectRequest, ProjectPatch, ProjectRegistry};
+use crate::projects::files::{write_json, write_project};
+use fluid_core::{
+    PROJECT_CONFIG_PATH, PROJECTS_INDEX_PATH, ProjectIndex, ProjectManifest, ProjectRef, Repo,
+};
+use std::time::{SystemTime, UNIX_EPOCH};
+use std::{fs, path::PathBuf};
+
+struct Sandbox {
+    root: PathBuf,
+    home: PathBuf,
+}
+
+impl Sandbox {
+    fn new(tag: &str) -> Self {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "fluid-projects-{tag}-{nanos}-{}",
+            std::process::id()
+        ));
+        let root = base.join("workspace");
+        let home = base.join("home");
+        fs::create_dir_all(&root).expect("workspace");
+        fs::create_dir_all(&home).expect("home");
+        Self { root, home }
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let parent = self.root.parent().expect("sandbox parent");
+        let _ = fs::remove_dir_all(parent);
+    }
+}
+
+fn manifest(id: &str, name: &str) -> ProjectManifest {
+    ProjectManifest {
+        version: 1,
+        id: id.into(),
+        name: name.into(),
+        repos: vec![Repo {
+            key: "web".into(),
+            path: "apps/web".into(),
+            remote_url: None,
+            default_branch: None,
+            languages: Vec::new(),
+            trust: None,
+            trusted: true,
+        }],
+        settings: fluid_core::ProjectSettings::default(),
+        relations: Vec::new(),
+    }
+}
+
+#[test]
+fn falls_back_to_one_implicit_repo_without_touching_the_home() {
+    let sandbox = Sandbox::new("fallback");
+    let registry = ProjectRegistry::in_home(&sandbox.root, sandbox.home.clone()).expect("registry");
+    let active = registry.active().expect("active");
+    assert_eq!(active.id, "default");
+    assert_eq!(active.active_repo, "main");
+    assert_eq!(active.repos[0].path, ".");
+    assert!(!sandbox.home.join(PROJECTS_INDEX_PATH).exists());
+}
+
+#[test]
+fn loads_projects_from_the_index_and_the_workspace() {
+    let sandbox = Sandbox::new("load");
+    let indexed = sandbox.home.join("indexed");
+    fs::create_dir_all(indexed.join(".fluid-coding")).expect("indexed dir");
+    write_project(
+        &manifest("indexed", "Indexed")
+            .into_project(indexed.to_string_lossy().to_string(), None)
+            .expect("project"),
+    )
+    .expect("write project");
+    let workspace = manifest("workspace", "Workspace")
+        .into_project(sandbox.root.to_string_lossy().to_string(), None)
+        .expect("project");
+    write_project(&workspace).expect("write workspace project");
+    let index = ProjectIndex {
+        version: 1,
+        projects: vec![ProjectRef {
+            id: "indexed".into(),
+            name: "Indexed".into(),
+            root: indexed.to_string_lossy().to_string(),
+            active_repo: None,
+        }],
+        active_id: Some("indexed".into()),
+    };
+    write_json(&sandbox.home.join(PROJECTS_INDEX_PATH), &index).expect("write index");
+
+    let registry = ProjectRegistry::in_home(&sandbox.root, sandbox.home.clone()).expect("registry");
+    assert_eq!(registry.list().len(), 2);
+    assert_eq!(registry.active_id(), "indexed");
+    assert_eq!(registry.repos("workspace").expect("repos").len(), 1);
+}
+
+#[test]
+fn create_patch_and_activate_persist_to_local_files() {
+    let sandbox = Sandbox::new("mutate");
+    let mut registry =
+        ProjectRegistry::in_home(&sandbox.root, sandbox.home.clone()).expect("registry");
+    let request = CreateProjectRequest {
+        id: "atlas".into(),
+        name: "Atlas".into(),
+        root: sandbox.root.to_string_lossy().to_string(),
+        repos: vec![
+            Repo {
+                key: "web".into(),
+                path: "apps/web".into(),
+                remote_url: None,
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            },
+            Repo {
+                key: "core".into(),
+                path: "crates/core".into(),
+                remote_url: None,
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            },
+        ],
+        settings: fluid_core::ProjectSettings::default(),
+        relations: Vec::new(),
+        active_repo: None,
+    };
+    let created = registry.upsert(request).expect("upsert");
+    assert_eq!(created.active_repo, "web");
+    let config = sandbox.root.join(PROJECT_CONFIG_PATH);
+    assert!(config.exists());
+    let persisted: ProjectManifest =
+        serde_json::from_str(&fs::read_to_string(&config).expect("read config")).expect("json");
+    assert_eq!(persisted.id, "atlas");
+
+    let patched = registry
+        .patch(
+            "atlas",
+            ProjectPatch {
+                name: Some("Atlas workspace".into()),
+                active_repo: Some("core".into()),
+                ..ProjectPatch::default()
+            },
+        )
+        .expect("patch");
+    assert_eq!(patched.name, "Atlas workspace");
+    assert_eq!(patched.active_repo, "core");
+
+    let mut reloaded =
+        ProjectRegistry::in_home(&sandbox.root, sandbox.home.clone()).expect("reload");
+    assert_eq!(reloaded.active().expect("active").active_repo, "core");
+    assert_eq!(reloaded.active_id(), "atlas");
+    assert!(reloaded.activate("missing").is_err());
+}

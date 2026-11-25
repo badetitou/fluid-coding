@@ -3,8 +3,8 @@
 use std::{future::Future, pin::Pin};
 
 use fluid_core::{
-    AgentPort, AgentRequest, AgentResponse, FilePatch, PatchHunk, PatchProposal, PluginError,
-    PluginKind, PluginManifest, TrustMode,
+    AgentPort, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, FilePatch, PatchHunk,
+    PatchProposal, PluginError, PluginHost, PluginKind, PluginManifest, PluginRuntime, TrustMode,
 };
 
 use super::{FAKE_ID, checkpoint_notice};
@@ -24,6 +24,12 @@ impl AgentPort for FakeAgent {
             version: "0.1.0".into(),
             capabilities: vec!["run".into(), "patch".into(), "offline".into()],
             config: None,
+            runtime: PluginRuntime::Native,
+            host: PluginHost::Server,
+            entry: String::new(),
+            permissions: Vec::new(),
+            slots: Vec::new(),
+            contract_version: CURRENT_CONTRACT_VERSION,
         }
     }
 
@@ -47,6 +53,7 @@ impl AgentPort for FakeAgent {
                     path: DEMO_PATH.into(),
                     hunks: vec![hunk],
                     after: None,
+                    repo: None,
                 }],
                 summary: "Deterministic demo patch".into(),
                 base_checkpoint: None,
@@ -78,6 +85,18 @@ mod tests {
             files: vec![DEMO_PATH.into()],
             brief: None,
         }
+    }
+
+    #[test]
+    fn manifest_declares_a_native_in_process_plugin_with_no_permissions() {
+        let manifest = FakeAgent.manifest();
+        manifest.validate().expect("valid manifest");
+        assert_eq!(manifest.runtime, PluginRuntime::Native);
+        assert_eq!(manifest.host, PluginHost::Server);
+        assert_eq!(manifest.entry, "");
+        assert!(manifest.permissions.is_empty());
+        assert!(manifest.slots.is_empty());
+        assert_eq!(manifest.contract_version, CURRENT_CONTRACT_VERSION);
     }
 
     #[tokio::test]

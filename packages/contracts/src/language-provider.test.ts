@@ -27,6 +27,38 @@ describe('languageProviderManifestsSchema', () => {
       languageProviderManifestsSchema.safeParse([{ ...manifest, languages: [] }]).success,
     ).toBe(false);
   });
+
+  it('defaults static built-ins to the native server tier', () => {
+    const parsed = languageProviderSchema.parse(manifest);
+    expect(parsed.runtime).toBe('native');
+    expect(parsed.host).toBe('server');
+    expect(parsed.entry).toBe('');
+    expect(parsed.permissions).toEqual([]);
+    expect(parsed.slots).toEqual([]);
+    expect(parsed.contractVersion).toBe(1);
+  });
+
+  it('accepts a web/wasm tier and rejects invalid delivery metadata', () => {
+    const portable = languageProviderSchema.parse({
+      ...manifest,
+      runtime: 'wasm',
+      host: 'both',
+      entry: 'dist/analyzer.wasm',
+      slots: ['code.relation.badge'],
+      contractVersion: 1,
+    });
+    expect(portable.runtime).toBe('wasm');
+    expect(portable.host).toBe('both');
+    expect(languageProviderSchema.safeParse({ ...manifest, runtime: 'electron' }).success).toBe(
+      false,
+    );
+    expect(
+      languageProviderSchema.safeParse({
+        ...manifest,
+        permissions: ['process:spawn', 'process:spawn'],
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe('languageQuery', () => {

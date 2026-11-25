@@ -4,11 +4,22 @@
 use std::{future::Future, pin::Pin, process::Command};
 
 use fluid_core::{
-    NarrativePort, NarrativeRequest, NarrativeResponse, PluginError, PluginKind, PluginManifest,
+    CURRENT_CONTRACT_VERSION, NarrativePort, NarrativeRequest, NarrativeResponse, PluginError,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
 };
 use tokio::task::spawn_blocking;
 
 use super::{CLI_ID, DEFAULT_LLM_CMD, LLM_CMD_ENV, limit_words};
+
+/// The manifest advertises the configured executable, never a shell string.
+fn entry_program() -> String {
+    let command = std::env::var(LLM_CMD_ENV).unwrap_or_else(|_| DEFAULT_LLM_CMD.to_string());
+    command
+        .split_whitespace()
+        .next()
+        .unwrap_or("claude")
+        .to_string()
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct CliNarrative;
@@ -25,6 +36,12 @@ impl NarrativePort for CliNarrative {
                 "env": LLM_CMD_ENV,
                 "default": DEFAULT_LLM_CMD,
             })),
+            runtime: PluginRuntime::Process,
+            host: PluginHost::Server,
+            entry: entry_program(),
+            permissions: vec![PluginPermission::ProcessSpawn, PluginPermission::NetworkOut],
+            slots: Vec::new(),
+            contract_version: CURRENT_CONTRACT_VERSION,
         }
     }
 
@@ -116,6 +133,20 @@ fn command_argv(command_line: &str, prompt: &str) -> Result<(String, Vec<String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_declares_process_runtime_and_explicit_permissions() {
+        let manifest = CliNarrative.manifest();
+        manifest.validate().expect("valid manifest");
+        assert_eq!(manifest.runtime, PluginRuntime::Process);
+        assert_eq!(manifest.host, PluginHost::Server);
+        assert!(!manifest.entry.trim().is_empty());
+        assert_eq!(
+            manifest.permissions,
+            vec![PluginPermission::ProcessSpawn, PluginPermission::NetworkOut]
+        );
+        assert_eq!(manifest.contract_version, CURRENT_CONTRACT_VERSION);
+    }
 
     #[test]
     fn default_command_appends_one_prompt_argument() {

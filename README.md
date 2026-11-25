@@ -30,7 +30,8 @@ AI agents are in [AGENTS.md](./AGENTS.md).
 ## Install the app on macOS
 
 The local-first app bundles the built web assets and the Rust server in one binary; it serves on
-`127.0.0.1` and opens your browser. No sudo, no network, no Electron/Tauri.
+`127.0.0.1` and opens a native macOS window hosting the UI in WKWebView. No sudo, no network, no
+Electron/Tauri. Non-macOS builds fall back to the default browser.
 
 ```bash
 bash scripts/install-local.sh        # builds, then copies to ~/Applications
@@ -41,7 +42,7 @@ open "$HOME/Applications/fluid-coding.app"
 without installing, run `bash scripts/build-app.sh` and open `dist/fluid-coding.app`. The bundle is
 re-signed after assembly; set `FLUID_SIGN_IDENTITY="Developer ID Application: ..."` to sign it with a
 real certificate instead. The binary also accepts `--port 4321`, `--no-open`, `--print-url` and
-`--help`.
+`--help`; `--no-open` and `--print-url` keep it headless for smoke tests, with no native window.
 
 Terminal-only alternative: `cargo install --path crates/fluid-cli --force` installs `fluid-coding`
 in your Cargo bin directory (the web assets must already be built with
@@ -51,8 +52,8 @@ in your Cargo bin directory (the web assets must already be built with
 
 The repository is private. Testers with access can download the macOS arm64 `.app` archive from the
 [GitHub Releases](https://github.com/badetitou/fluid-coding/releases) page. The first published build
-is [v0.1.0-alpha.1](https://github.com/badetitou/fluid-coding/releases/tag/v0.1.0-alpha.1); the direct
-archive is `fluid-coding-v0.1.0-alpha.1-macos-arm64.zip`. Bundles are ad-hoc signed so their code
+is [v0.1.0-alpha.2](https://github.com/badetitou/fluid-coding/releases/tag/v0.1.0-alpha.2); the direct
+archive is `fluid-coding-v0.1.0-alpha.2-macos-arm64.zip`. Bundles are ad-hoc signed so their code
 signature is valid, but they are not notarized: a browser download is quarantined. After moving the
 app to `/Applications`, clear that attribute once:
 
@@ -61,13 +62,14 @@ xattr -cr /Applications/fluid-coding.app
 open /Applications/fluid-coding.app
 ```
 
-Short demo reels are in [`demo/`](./demo/README.md).
+Short demo reels are parked in [`demo/`](./demo/README.md) and are not shown on the site yet.
+The showcase vitrine is live at https://badetitou.github.io/fluid-coding-site/.
 
 To cut a prerelease, run the full gate, then push a `v*` tag:
 
 ```bash
-git tag -a v0.1.0-alpha.1 -m "fluid-coding prerelease"
-git push origin v0.1.0-alpha.1
+git tag -a v0.1.0-alpha.2 -m "fluid-coding prerelease"
+git push origin v0.1.0-alpha.2
 ```
 
 [`.github/workflows/release.yml`](./.github/workflows/release.yml) builds the web app, embeds it in the

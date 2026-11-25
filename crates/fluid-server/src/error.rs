@@ -3,7 +3,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use fluid_core::{PluginError, TagError};
+use fluid_core::{PluginError, SetupError, TagError};
+
+use crate::RegistryError;
 use serde_json::json;
 
 #[derive(Debug)]
@@ -37,6 +39,27 @@ impl From<TagError> for ApiError {
 impl From<PluginError> for ApiError {
     fn from(error: PluginError) -> Self {
         Self::bad_request(error)
+    }
+}
+
+impl From<SetupError> for ApiError {
+    fn from(error: SetupError) -> Self {
+        match error {
+            SetupError::Io(message) => Self {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                message,
+            },
+            other => Self::bad_request(other),
+        }
+    }
+}
+
+impl From<RegistryError> for ApiError {
+    fn from(error: RegistryError) -> Self {
+        match error {
+            RegistryError::NotFound(message) => Self::not_found(message),
+            other => Self::bad_request(other),
+        }
     }
 }
 

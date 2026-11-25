@@ -1,0 +1,118 @@
+//! Real-project ingestion for fluid-coding.
+//!
+//! `fluid-core` stays pure: this crate owns the filesystem, git and JSON reads and turns a configured
+//! [`Project`] into the same graph, matrix spec, changes, tags and tasks the server already serves.
+//! No LLM is involved and nothing is invented: every entity comes from a real file and a built-in
+//! language provider.
+//!
+//! # Server integration
+//!
+//! `WorkspaceData` has the exact field names of `fluid_server::demo::Demo`, plus `warnings` and
+//! `generation`. [`DemoFields`] mirrors that struct (including `changed.files`/`changed.symbols`) so
+//! `AppState::try_new_with_registry` only needs to replace the fixture load:
+//!
+//! ```text
+//! let project = registry.active().ok_or_else(|| /* typed registry error */)?;
+//! let data = fluid_index::load(&project).map_err(serde::ser::Error::custom)?;
+//! let demo = data.into_demo_fields(); // graph, spec, changed, tags, tasks, generation, warnings
+//! ```
+//!
+//! `build_matrix(&demo.graph, &demo.spec, &demo.generation)`, the `ImpactRequest` made from
+//! `demo.changed.files`/`demo.changed.symbols`, `TagIndex::from_tags(demo.tags)` and
+//! `TaskStore::from_tasks(demo.tasks)` then keep working unchanged.
+
+mod changes;
+mod error;
+mod files;
+mod graph;
+mod matrix_spec;
+mod tags;
+mod tasks;
+
+pub use error::IndexError;
+
+use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
+
+/// Everything the server needs to render one configured project. All vectors are sorted so two
+/// loads of an unchanged checkout produce identical data.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceData {
+    pub graph: CodeGraph,
+    pub spec: MatrixSpec,
+    pub changed: Changed,
+    pub tags: Vec<TagAssignment>,
+    pub tasks: Vec<Task>,
+    pub warnings: Vec<String>,
+    pub generation: String,
+}
+
+/// Repo-prefixed changed paths and their real entity keys. Field names match the demo fixture.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Changed {
+    pub files: Vec<String>,
+    pub symbols: Vec<String>,
+}
+
+/// Structural mirror of `fluid_server::demo::Demo`, with the real generation and warnings added.
+/// It exists so integration is one `load(...).map_err(...)?` plus one field-preserving conversion.
+#[derive(Debug, Clone)]
+pub struct DemoFields {
+    pub graph: CodeGraph,
+    pub spec: MatrixSpec,
+    pub changed: Changed,
+    pub tags: Vec<TagAssignment>,
+    pub tasks: Vec<Task>,
+    pub generation: String,
+    pub warnings: Vec<String>,
+}
+
+impl From<WorkspaceData> for DemoFields {
+    fn from(data: WorkspaceData) -> Self {
+        Self {
+            graph: data.graph,
+            spec: data.spec,
+            changed: data.changed,
+            tags: data.tags,
+            tasks: data.tasks,
+            generation: data.generation,
+            warnings: data.warnings,
+        }
+    }
+}
+
+impl WorkspaceData {
+    /// Convert to the server's existing field names without copying or renaming any data.
+    pub fn into_demo_fields(self) -> DemoFields {
+        self.into()
+    }
+}
+
+/// Build a real workspace snapshot from a validated, local project definition.
+///
+/// Recoverable problems (unreadable files, bad tags, missing git, skipped symlinks) are collected in
+/// [`WorkspaceData::warnings`]. Only an invalid project or an unusable workspace/repo root fails.
+pub fn load(project: &Project) -> Result<WorkspaceData, IndexError> {
+    project.validate()?;
+    let mut warnings = Vec::new();
+    let generation = format!("real:{}", project.id);
+    let plugins = builtin_language_plugins();
+    let files = files::collect(project, &mut warnings)?;
+    let graph = graph::build(project, &files, &plugins, &mut warnings);
+    let spec = matrix_spec::build(&graph);
+    let changed = changes::collect(project, &graph, &mut warnings);
+    let tags = tags::load(project, &mut warnings);
+    let tasks = tasks::load(project, &mut warnings);
+    warnings.sort();
+    warnings.dedup();
+    Ok(WorkspaceData {
+        graph,
+        spec,
+        changed,
+        tags,
+        tasks,
+        warnings,
+        generation,
+    })
+}
