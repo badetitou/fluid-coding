@@ -115,6 +115,7 @@ impl ForgeService {
     pub(crate) fn new(home: PathBuf) -> Self {
         let client = Client::builder()
             .no_proxy()
+            .pool_max_idle_per_host(0)
             .timeout(Duration::from_secs(20))
             .build()
             .expect("rustls HTTP client is always constructible");
