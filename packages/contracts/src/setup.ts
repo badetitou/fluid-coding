@@ -65,6 +65,7 @@ export type DetectedWorkspace = z.infer<typeof detectedWorkspaceSchema>;
 
 export const setupStatusSchema = z.object({
   needsSetup: z.boolean(),
+  requiresProjectSelection: z.boolean().default(false),
   projects: z.array(setupProjectSummarySchema).default([]),
   availablePlugins: z.array(pluginManifestSchema).default([]),
   llmAvailable: z.boolean().default(false),

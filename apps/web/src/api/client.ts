@@ -4,7 +4,9 @@ import {
   taskPath,
   taskProviderManifestSchema,
   taskQuery as taskQueryString,
+  startTaskResponseSchema,
   taskSchema,
+  type StartTaskResponse,
   type Task,
   type TaskBrief,
   type TaskContext,
@@ -12,40 +14,13 @@ import {
   type TaskPatch,
   type TaskProviderManifest,
 } from '@fluid-coding/contracts';
-import { cells, domains, edges, fileChanges, layers, repo, tags } from '../mock/data';
 import { tasks as seedTasks } from '../mock/tasks';
 import { taskBrief as makeMockBrief } from '../lib/taskBrief';
-import type { Cell, Edge, Glyph, TagRow } from '../mock/data';
 
 // Typed seam between the web shell and the Rust workspace server.
 // The prototype is mock-first: `VITE_API_MODE=server` flips these calls to /api.
 
 export type ApiMode = 'mock' | 'server';
-
-export interface MatrixSnapshot {
-  generation: string;
-  layers: typeof layers;
-  domains: typeof domains;
-  cells: Cell[];
-  edges: Edge[];
-}
-
-export interface ImpactSnapshot {
-  base: string;
-  head: string;
-  changedFiles: string[];
-  changedCells: string[];
-  impactedCells: { id: string; distance: number }[];
-}
-
-export interface TagsSnapshot {
-  tags: TagRow[];
-}
-
-export interface SymbolsSnapshot {
-  cell: string;
-  symbols: Glyph[];
-}
 
 export type TaskQueryParams = Parameters<typeof taskQueryString>[0];
 
@@ -54,30 +29,26 @@ const mockTasks: Task[] = [...seedTasks];
 export const generation = 'g-0128';
 export const apiBase = '/api';
 
-export const apiMode: ApiMode =
-  import.meta.env['VITE_API_MODE'] === 'server' ? 'server' : 'mock';
+// Production bundles (the local .app and release builds) always talk to the Rust server; mock mode
+// is only reachable from `pnpm dev` without VITE_API_MODE=server.
+export const apiMode: ApiMode = import.meta.env.PROD
+  ? 'server'
+  : import.meta.env['VITE_API_MODE'] === 'server'
+    ? 'server'
+    : 'mock';
 
-const changedCells = cells.filter((cell) => cell.changed === true);
-
-export const matrixSnapshot: MatrixSnapshot = {
-  generation,
-  layers,
-  domains,
-  cells,
-  edges,
-};
-
-export const impactSnapshot: ImpactSnapshot = {
-  base: repo.base,
-  head: 'working tree',
-  changedFiles: fileChanges.map((file) => file.path),
-  changedCells: changedCells.map((cell) => cell.id),
-  impactedCells: cells
-    .filter((cell) => cell.changed !== true && cell.distance !== undefined)
-    .map((cell) => ({ id: cell.id, distance: cell.distance ?? 0 })),
-};
-
-export const tagsSnapshot: TagsSnapshot = { tags };
+async function readError(response: Response, path: string): Promise<Error> {
+  let detail = `${response.status} ${response.statusText}`;
+  try {
+    const body = await response.json();
+    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
+      detail = body.error;
+    }
+  } catch {
+    // Keep the status text when the body is not JSON.
+  }
+  return new Error(`${path} failed: ${detail}`);
+}
 
 export async function sendJson<T>(
   path: string,
@@ -90,7 +61,7 @@ export async function sendJson<T>(
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new Error(`${path} failed with ${response.status} ${response.statusText}`);
+    throw await readError(response, path);
   }
   return (await response.json()) as T;
 }
@@ -100,8 +71,17 @@ export async function getJson<T>(path: string): Promise<T> {
     headers: { accept: 'application/json' },
   });
   if (!response.ok) {
-    throw new Error(`${path} failed with ${response.status} ${response.statusText}`);
+    throw await readError(response, path);
   }
+  return (await response.json()) as T;
+}
+
+export async function deleteJson<T>(path: string): Promise<T> {
+  const response = await fetch(`${apiBase}${path}`, {
+    method: 'DELETE',
+    headers: { accept: 'application/json' },
+  });
+  if (!response.ok) throw await readError(response, path);
   return (await response.json()) as T;
 }
 
@@ -116,14 +96,13 @@ function briefQuery(context: TaskContext): string {
 
 export const api = {
   mode: apiMode,
-  matrix(): Promise<MatrixSnapshot> {
-    return apiMode === 'mock' ? Promise.resolve(matrixSnapshot) : getJson<MatrixSnapshot>('/matrix');
-  },
-  impact(): Promise<ImpactSnapshot> {
-    return apiMode === 'mock' ? Promise.resolve(impactSnapshot) : getJson<ImpactSnapshot>('/impact');
-  },
-  tags(): Promise<TagsSnapshot> {
-    return apiMode === 'mock' ? Promise.resolve(tagsSnapshot) : getJson<TagsSnapshot>('/tags');
+  startTask(key: string): Promise<StartTaskResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
+    }
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start`, 'POST', {}).then((value) =>
+      startTaskResponseSchema.parse(value),
+    );
   },
   tasks(query: TaskQueryParams = {}): Promise<Task[]> {
     if (apiMode === 'mock') {

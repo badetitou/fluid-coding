@@ -6,9 +6,10 @@ interface TaskDetailProps {
   task: Task;
   brief: TaskBrief | null;
   onMove: (key: string, patch: TaskPatch) => void;
+  onStart: (key: string) => void;
 }
 
-export function TaskDetail({ task, brief, onMove }: TaskDetailProps) {
+export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
   const [copied, setCopied] = useState(false);
   return (
     <aside className="task-detail panel">
@@ -75,11 +76,21 @@ export function TaskDetail({ task, brief, onMove }: TaskDetailProps) {
         </button>
         <button
           type="button"
-          className="btn btn-primary btn-small"
-          onClick={() => onMove(task.key, { status: 'in_review' })}
+          className="btn btn-small"
+          onClick={() => onStart(task.key)}
+          title="Create or switch to this task's branch in the active repo"
         >
-          Send to review
+          Start work
         </button>
+        {task.source === 'local' ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => onMove(task.key, { status: 'in_review' })}
+          >
+            Send to review
+          </button>
+        ) : null}
       </div>
     </aside>
   );

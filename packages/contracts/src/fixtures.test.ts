@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   changeBriefSchema,
+  chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
   tagAssignmentSchema,
@@ -123,5 +124,13 @@ describe('tasks fixture', () => {
       taskQuery({ statuses: ['todo', 'in_review'], source: 'github', labels: ['p0'] }),
     ).toBe('?statuses=todo%2Cin_review&source=github&labels=p0');
     expect(taskPath('github:badetitou/fluid#88')).toBe('github%3Abadetitou%2Ffluid%2388');
+  });
+});
+
+describe('chat sessions fixture', () => {
+  it('parses durable conversation turns', () => {
+    const sessions = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
+    expect(sessions[0]?.turns[0]?.prompt).toBe('Review the parser changes');
+    expect(sessions[0]?.trust).toBe('propose');
   });
 });

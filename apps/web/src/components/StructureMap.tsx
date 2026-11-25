@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { cells, domains, layers } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 import type { Cell } from '../mock/data';
 import { cellState, layerSize, stateLabel } from '../lib/structure';
 
@@ -16,6 +16,8 @@ export function StructureMap({
   onActivate,
   onOpen,
 }: StructureMapProps) {
+  const ws = useWorkspace();
+  const { cells, domains, layers } = ws;
   if (variant === 'mini') {
     return (
       <div
@@ -52,7 +54,7 @@ export function StructureMap({
           <Fragment key={layer.id}>
             <div className="matrix-layer">
               <span>{layer.label}</span>
-              <small>{layerSize(layer.id)} sym</small>
+              <small>{layerSize(ws, layer.id)} sym</small>
             </div>
             {domains.map((domain) => {
               const cell = cells.find(

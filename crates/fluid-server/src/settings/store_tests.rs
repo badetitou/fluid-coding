@@ -5,7 +5,7 @@ use std::{
 };
 
 use super::{
-    model::GeneralSettings,
+    model::{GeneralSettings, RailPosition},
     store::{read, write},
     view::settings_path_in,
 };
@@ -43,6 +43,7 @@ fn missing_and_invalid_files_fall_back_to_defaults() {
 
     fs::write(&path, r#"{"version":1,"selected":"codex"}"#).expect("legacy config without theme");
     assert_eq!(read(&path).theme, "fluid-dark");
+    assert_eq!(read(&path).rail_position, RailPosition::Left);
     fs::remove_dir_all(home).expect("cleanup");
 }
 
@@ -59,6 +60,7 @@ fn write_creates_the_home_and_round_trips() {
             ("claude".into(), "claude -p".into()),
         ]),
         theme: "badetitou-light".into(),
+        rail_position: RailPosition::Right,
     };
     write(&path, &settings).expect("write");
     assert!(path.is_file());

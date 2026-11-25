@@ -5,6 +5,8 @@ import {
   applyEditRequestSchema,
   applyEditResultSchema,
   checkpointListSchema,
+  chatSessionListSchema,
+  chatSessionSchema,
   filePatchSchema,
   languageProviderManifestsSchema,
   languageQueryResultSchema,
@@ -16,6 +18,7 @@ import {
   type AgentRequest,
   type AgentResponse,
   type AgentTrustMode,
+  type ChatSession,
   type LanguageProviderManifests,
   type NarrativeRequest,
   type NarrativeResponse,
@@ -23,6 +26,8 @@ import {
 } from '@fluid-coding/contracts';
 import { mockEditorFiles } from '../mock/editorFiles';
 import { languageFromPath, symbolsFromSource } from './editor';
+
+const chatSessions = new Map<string, ChatSession>();
 
 function stableId(prefix: string, input: string): string {
   let hash = 7;
@@ -73,6 +78,47 @@ export function mockAgentResponse(input: AgentRequest): AgentResponse {
     ],
     narrative: null,
   });
+}
+
+export function mockRecordChatSession(provider: string, request: AgentRequest, response: AgentResponse): void {
+  const id = request.conversationId ?? response.session;
+  const now = new Date().toISOString();
+  const current = chatSessions.get(id);
+  const turn = { prompt: request.prompt, agentSession: response.session, messages: response.messages,
+    patches: response.patches, narrative: response.narrative ?? null, createdAt: now };
+  chatSessions.set(id, chatSessionSchema.parse(current ? {
+    ...current, updatedAt: now, taskKey: request.taskKey, agent: provider, trust: request.trust,
+    turns: [...current.turns, turn],
+  } : {
+    id, title: request.prompt.trim().split('\n')[0]?.slice(0, 80) || 'New conversation',
+    createdAt: now, updatedAt: now, taskKey: request.taskKey, agent: provider,
+    trust: request.trust, turns: [turn],
+  }));
+}
+
+export function mockChatSessions() {
+  return chatSessionListSchema.parse([...chatSessions.values()]
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    .map(({ id, title, updatedAt, taskKey, agent, turns }) =>
+      ({ id, title, updatedAt, taskKey, agent, turnCount: turns.length })));
+}
+
+export function mockGetChatSession(id: string): ChatSession {
+  const session = chatSessions.get(id);
+  if (!session) throw new Error(`conversation ${id} not found`);
+  return chatSessionSchema.parse(session);
+}
+
+export function mockRenameChatSession(id: string, title: string): ChatSession {
+  const session = mockGetChatSession(id);
+  const renamed = chatSessionSchema.parse({ ...session, title: title.trim().slice(0, 120) });
+  chatSessions.set(id, renamed);
+  return renamed;
+}
+
+export function mockDeleteChatSession(id: string): string {
+  if (!chatSessions.delete(id)) throw new Error(`conversation ${id} not found`);
+  return id;
 }
 
 export function mockApplyEdit(id: string, trust: AgentTrustMode) {

@@ -1,9 +1,11 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { briefFacts } from '../lib/brief';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { buildBriefFacts, type RiskLevel } from '../lib/brief';
 import type { PillTone } from './Pill';
 import { Pill } from './Pill';
 
-const riskTone: Record<typeof briefFacts.risk, PillTone> = {
+const riskTone: Record<RiskLevel, PillTone> = {
   low: 'good',
   medium: 'warn',
   high: 'danger',
@@ -15,7 +17,8 @@ interface ChangeBriefPanelProps {
 }
 
 export function ChangeBriefPanel({ compact = false, showActions = false }: ChangeBriefPanelProps) {
-  const facts = briefFacts;
+  const ws = useWorkspace();
+  const facts = useMemo(() => buildBriefFacts(ws), [ws]);
   const visibleChanged = compact ? facts.changedCells.slice(0, 3) : facts.changedCells;
   const visibleImpacted = compact ? facts.impactedCells.slice(0, 4) : facts.impactedCells;
   const failing = facts.checks.filter((check) => check.status !== 'pass');

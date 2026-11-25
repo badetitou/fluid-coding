@@ -33,6 +33,14 @@ pub enum DetectionSource {
     Default,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RailPosition {
+    #[default]
+    Left,
+    Right,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProviderDefinition {
     pub id: &'static str,
@@ -82,6 +90,8 @@ pub struct GeneralSettings {
     pub commands: BTreeMap<String, String>,
     #[serde(default = "default_theme")]
     pub theme: String,
+    #[serde(default)]
+    pub rail_position: RailPosition,
 }
 
 fn default_theme() -> String {
@@ -95,6 +105,7 @@ impl Default for GeneralSettings {
             selected: None,
             commands: BTreeMap::new(),
             theme: default_theme(),
+            rail_position: RailPosition::default(),
         }
     }
 }
@@ -123,6 +134,7 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
         return None;
     }
     settings.theme = value.theme;
+    settings.rail_position = value.rail_position;
     Some(settings)
 }
 
@@ -141,6 +153,9 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves the stored theme untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// An absent field leaves the stored navigation position untouched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rail_position: Option<RailPosition>,
 }
 
 fn deserialize_selected<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
@@ -216,6 +231,9 @@ pub fn apply_patch(
     }
     if let Some(id) = &patch.theme {
         settings.theme = id.clone();
+    }
+    if let Some(position) = patch.rail_position {
+        settings.rail_position = position;
     }
     for (id, command) in &patch.commands {
         settings

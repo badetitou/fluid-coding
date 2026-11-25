@@ -54,6 +54,22 @@
   flex-wrap: wrap;
 }
 
+.rail-position-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.agents-settings {
+  display: grid;
+  gap: 18px;
+}
+
 .theme-select-label {
   color: var(--ink-2);
   font-size: 12px;

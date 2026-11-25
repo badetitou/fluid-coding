@@ -10,17 +10,22 @@ import {
   trustModes,
   type TrustMode,
 } from '../lib/agents';
-import { sessions } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 
 const writeTools = mcpToolCatalog.filter((tool) => tool.access === 'write').length;
 
-export function AgentsPage() {
+interface AgentsPageProps {
+  embedded?: boolean;
+}
+
+export function AgentsPage({ embedded = false }: AgentsPageProps) {
+  const { sessions } = useWorkspace();
   const [trust, setTrust] = useState<TrustMode>('propose-first');
   const activeSessions = sessions.filter((session) => session.status !== 'idle').length;
 
   return (
-    <div className="page">
-      <PageHeader
+    <div className={embedded ? 'agents-settings' : 'page'}>
+      {embedded ? null : <PageHeader
         eyebrow="agents · AgentPort + MCP"
         title="Agents are guests"
         description="Claude Code, opencode and Pharo PLexus reach the same graph through one MCP surface. Writes require a trust mode and leave an audit trail."
@@ -32,7 +37,7 @@ export function AgentsPage() {
             <Pill tone="muted">{mcpToolCatalog.length} MCP tools</Pill>
           </div>
         }
-      />
+      />}
 
       <div className="metric-strip">
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />

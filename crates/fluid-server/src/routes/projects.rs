@@ -3,6 +3,7 @@ use axum::{
     extract::{Path, State},
 };
 use fluid_core::{Project, Repo};
+use std::path::Path as FsPath;
 
 use crate::{AppState, CreateProjectRequest, ProjectPatch, error::ApiError};
 
@@ -29,6 +30,7 @@ pub(crate) async fn create(
     Json(request): Json<CreateProjectRequest>,
 ) -> Result<Json<Project>, ApiError> {
     let project = state.inner.projects.write().await.upsert(request)?;
+    select_session_root(&state, &project).await;
     Ok(Json(project))
 }
 
@@ -46,7 +48,14 @@ pub(crate) async fn activate(
     Path(id): Path<String>,
 ) -> Result<Json<Project>, ApiError> {
     let project = state.inner.projects.write().await.activate(&id)?;
+    select_session_root(&state, &project).await;
+    state.setup().mark_project_selected();
     Ok(Json(project))
+}
+
+async fn select_session_root(state: &AppState, project: &Project) {
+    *state.inner.chat_sessions.lock().await =
+        crate::chat_sessions::ChatSessionStore::new(FsPath::new(&project.workspace_root));
 }
 
 pub(crate) async fn repos(

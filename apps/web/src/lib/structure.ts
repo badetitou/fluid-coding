@@ -1,4 +1,4 @@
-import { cells, edges, glyphs, tags } from '../mock/data';
+import type { WorkspaceData } from '../data/workspace';
 import type { Cell, Edge, Glyph, TagRow } from '../mock/data';
 
 export type CellState = 'changed' | 'impacted-1' | 'impacted-2' | 'stable';
@@ -23,8 +23,8 @@ export function stateLabel(state: CellState): string {
   }
 }
 
-export function cellSymbols(cellId: string): Glyph[] {
-  return glyphs[cellId] ?? [];
+export function cellSymbols(ws: WorkspaceData, cellId: string): Glyph[] {
+  return ws.glyphs[cellId] ?? [];
 }
 
 export interface CellLinks {
@@ -33,34 +33,39 @@ export interface CellLinks {
   weight: number;
 }
 
-export function cellLinks(cellId: string): CellLinks {
-  const incoming = edges.filter((edge) => edge.to === cellId);
-  const outgoing = edges.filter((edge) => edge.from === cellId);
+export function cellLinks(ws: WorkspaceData, cellId: string): CellLinks {
+  const incoming = ws.edges.filter((edge) => edge.to === cellId);
+  const outgoing = ws.edges.filter((edge) => edge.from === cellId);
   const weight = [...incoming, ...outgoing].reduce((sum, edge) => sum + edge.weight, 0);
   return { incoming, outgoing, weight };
 }
 
 /** Tags attached to a file that hosts at least one symbol of the cell. */
-export function tagsForCell(cellId: string): TagRow[] {
-  const files = new Set(cellSymbols(cellId).map((glyph) => glyph.file));
-  return tags.filter((tag) => files.has(tag.file));
+export function tagsForCell(ws: WorkspaceData, cellId: string): TagRow[] {
+  const files = new Set(cellSymbols(ws, cellId).map((glyph) => glyph.file));
+  return ws.tags.filter((tag) => files.has(tag.file));
 }
 
-export const changedCells = cells.filter((cell) => cell.changed === true);
-export const impactedCells = cells.filter(
-  (cell) => cell.changed !== true && cell.distance !== undefined,
-);
+export interface MatrixStats {
+  cells: number;
+  changed: number;
+  impacted: number;
+  symbols: number;
+  edges: number;
+}
 
-export const matrixStats = {
-  cells: cells.length,
-  changed: changedCells.length,
-  impacted: impactedCells.length,
-  symbols: cells.reduce((sum, cell) => sum + cell.size, 0),
-  edges: edges.length,
-};
+export function matrixStats(ws: WorkspaceData): MatrixStats {
+  return {
+    cells: ws.cells.length,
+    changed: ws.cells.filter((cell) => cell.changed === true).length,
+    impacted: ws.cells.filter((cell) => cell.changed !== true && cell.distance !== undefined).length,
+    symbols: ws.cells.reduce((sum, cell) => sum + cell.size, 0),
+    edges: ws.edges.length,
+  };
+}
 
-export function layerSize(layerId: Cell['layer']): number {
-  return cells
+export function layerSize(ws: WorkspaceData, layerId: string): number {
+  return ws.cells
     .filter((cell) => cell.layer === layerId)
     .reduce((sum, cell) => sum + cell.size, 0);
 }

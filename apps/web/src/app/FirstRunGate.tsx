@@ -3,7 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import type { SetupStatus } from '@fluid-coding/contracts';
 import { apiMode } from '../api/client';
 import { setupApi } from '../api/setup';
-import { setupUnavailableStatus, shouldOpenSetup } from './firstRun';
+import { setupUnavailableStatus, shouldOpenSetup, shouldOpenWelcome } from './firstRun';
 
 /** Sends a fresh install to /setup, then gets out of the way once a project is active. */
 export function FirstRunGate({ children }: { children: ReactNode }) {
@@ -27,6 +27,12 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
     };
   }, [location.key]);
 
+  if (apiMode === 'server' && status === null) {
+    return <div className="launch-loading" role="status">Opening fluid-coding…</div>;
+  }
+  if (shouldOpenWelcome(location.pathname, status)) {
+    return <Navigate to="/welcome" replace />;
+  }
   if (shouldOpenSetup(location.pathname, status)) {
     return <Navigate to="/setup" replace />;
   }

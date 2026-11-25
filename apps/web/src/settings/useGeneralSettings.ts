@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GeneralSettingsView, LlmProviderId, ThemeId } from '@fluid-coding/contracts';
+import type {
+  GeneralSettingsView,
+  LlmProviderId,
+  RailPosition,
+  ThemeId,
+} from '@fluid-coding/contracts';
 import { settingsApi } from '../api/settings';
 import { errorMessage } from '../lib/agentWorkbench';
 import { applyTheme, DEFAULT_THEME_ID, resolveThemeId } from '../themes/applyTheme';
 import { buildGeneralPatch, type CommandDrafts } from './model';
+import { announceRailPosition } from './events';
 
 export interface GeneralSettingsController {
   view: GeneralSettingsView | null;
@@ -15,6 +21,8 @@ export interface GeneralSettingsController {
   /** Optional for embedders that do not surface theme selection. */
   theme?: ThemeId;
   setTheme?(id: ThemeId): void;
+  railPosition?: RailPosition;
+  setRailPosition?(position: RailPosition): void;
   select(id: LlmProviderId): void;
   setCommand(id: LlmProviderId, command: string): void;
   save(): Promise<void>;
@@ -26,6 +34,7 @@ export function useGeneralSettings(): GeneralSettingsController {
   const [drafts, setDrafts] = useState<CommandDrafts>({});
   const [selected, setSelected] = useState<LlmProviderId | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME_ID);
+  const [railPosition, setRailPositionState] = useState<RailPosition>('left');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +48,7 @@ export function useGeneralSettings(): GeneralSettingsController {
         setView(value);
         setSelected(value.selected);
         setThemeState(applyTheme(value.theme));
+        setRailPositionState(value.railPosition);
       })
       .catch((cause: unknown) => {
         if (active) setError(errorMessage(cause));
@@ -64,15 +74,22 @@ export function useGeneralSettings(): GeneralSettingsController {
     setSaved(false);
   }, []);
 
+  const setRailPosition = useCallback((position: RailPosition) => {
+    setRailPositionState(position);
+    setSaved(false);
+  }, []);
+
   const save = useCallback(async () => {
     if (!view || saving) return;
-    const patch = buildGeneralPatch(view, selected, drafts, theme);
+    const patch = buildGeneralPatch(view, selected, drafts, theme, railPosition);
     setSaving(true);
     try {
       const next = await settingsApi.patchGeneral(patch);
       setView(next);
       setSelected(next.selected);
       setThemeState(applyTheme(next.theme));
+      setRailPositionState(next.railPosition);
+      announceRailPosition(next.railPosition);
       setDrafts({});
       setSaved(true);
       setError(null);
@@ -81,7 +98,21 @@ export function useGeneralSettings(): GeneralSettingsController {
     } finally {
       setSaving(false);
     }
-  }, [view, selected, drafts, theme, saving]);
+  }, [view, selected, drafts, theme, railPosition, saving]);
 
-  return { view, drafts, selected, theme, saving, saved, error, select, setTheme, setCommand, save };
+  return {
+    view,
+    drafts,
+    selected,
+    theme,
+    railPosition,
+    saving,
+    saved,
+    error,
+    select,
+    setTheme,
+    setRailPosition,
+    setCommand,
+    save,
+  };
 }

@@ -1,81 +1,92 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAgentWorkbench } from '../hooks/useAgentWorkbench';
+import { useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
+import { ChatWelcome } from './agent/ChatWelcome';
+import { ChatHistory } from './agent/ChatHistory';
 import { CheckpointPanel } from './agent/CheckpointPanel';
 import { NarrativePanel } from './agent/NarrativePanel';
 import { PatchList } from './agent/PatchList';
-import { Pill } from './Pill';
 
-interface AgentDockProps {
-  onClose(): void;
-}
+interface AgentDockProps { onClose(): void; }
+type DockTab = 'chat' | 'changes' | 'history';
 
 export function AgentDock({ onClose }: AgentDockProps) {
+  const [tab, setTab] = useState<DockTab>('chat');
   const workbench = useAgentWorkbench();
+  const workspace = useWorkspaceFiles();
   const { state } = workbench;
   const patches = state.response?.patches ?? [];
 
   return (
-    <aside className="agent-dock" id="agent-dock" aria-label="Agent dock">
+    <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant">
       <header className="dock-head">
-        <div className="dock-heading">
-          <span className="dock-eyebrow">chat-driven editing</span>
-          <div className="dock-title">
-            <Pill tone="violet">{state.pluginId}</Pill>
-            <span>{state.trust}</span>
-          </div>
+        <div className="dock-identity">
+          <span className="assistant-mark" aria-hidden="true">✦</span>
+          <div><strong>Fluid Agent</strong><span><i /> Ready · {state.pluginId}</span></div>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close agent dock">
-          ×
-        </button>
+        <div className="dock-head-actions">
+          <button type="button" className="icon-btn" onClick={() => { workbench.reset(); setTab('chat'); }}
+            aria-label="New conversation" title="New conversation">＋</button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close agent dock">×</button>
+        </div>
       </header>
+
+      <nav className="dock-tabs" aria-label="Agent views">
+        {(['chat', 'changes', 'history'] as DockTab[]).map((item) => (
+          <button key={item} type="button" data-active={tab === item} onClick={() => setTab(item)}>
+            {item === 'chat' ? 'Chat' : item === 'changes' ? 'Changes' : 'History'}
+            {item === 'changes' && patches.length > 0 ? <b>{patches.length}</b> : null}
+            {item === 'history' && state.sessions.length > 0 ? <b>{state.sessions.length}</b> : null}
+          </button>
+        ))}
+      </nav>
 
       {state.error ? <p className="task-error dock-error">{state.error}</p> : null}
       {state.notice ? <p className="dock-notice">{state.notice}</p> : null}
 
-      <div className="dock-scroll">
-        <AgentRunForm
-          state={{
-            plugins: state.plugins,
-            pluginId: state.pluginId,
-            taskKey: state.taskKey,
-            prompt: state.prompt,
-            trust: state.trust,
-            busy: state.busy,
-          }}
-          actions={{
-            onPlugin: workbench.setPlugin,
-            onTaskKey: workbench.setTaskKey,
-            onPrompt: workbench.setPrompt,
-            onTrust: workbench.setTrust,
-            onRun: () => void workbench.run(),
-          }}
-        />
-        <AgentActivity messages={state.response?.messages ?? []} agent={state.response?.agent} />
-        <PatchList
-          patches={patches}
-          trust={state.trust}
-          applied={state.applied}
-          onApply={(patch) => void workbench.apply(patch)}
-        />
-        <CheckpointPanel
-          checkpoints={state.checkpoints}
-          onRestore={(checkpoint) => void workbench.restore(checkpoint)}
-        />
-        <NarrativePanel
-          pluginId={state.narrativeId}
-          response={state.narrative}
-          busy={state.busy}
-          onPlugin={workbench.setNarrativeId}
-          onNarrate={() => void workbench.narrate()}
-        />
-      </div>
+      {tab === 'chat' ? (
+        <>
+          <div className="dock-scroll chat-scroll">
+            {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome onPrompt={workbench.setPrompt} /> : null}
+            <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
+              agent={state.response?.agent ?? state.pluginId} busy={state.busy} />
+            {patches.length > 0 ? (
+              <button type="button" className="change-summary" onClick={() => setTab('changes')}>
+                <span className="change-summary-icon">⌁</span>
+                <span><strong>{patches.length} proposed change{patches.length === 1 ? '' : 's'}</strong>
+                  <small>Review the diff before applying</small></span><b>Review</b>
+              </button>
+            ) : null}
+          </div>
+          <AgentRunForm state={{ plugins: state.plugins, pluginId: state.pluginId, taskKey: state.taskKey,
+            prompt: state.prompt, trust: state.trust, busy: state.busy, files: workspace.files.map((file) => file.path) }}
+            actions={{ onPlugin: workbench.setPlugin, onTaskKey: workbench.setTaskKey,
+              onPrompt: workbench.setPrompt, onTrust: workbench.setTrust, onRun: () => void workbench.run() }} />
+        </>
+      ) : null}
 
-      <footer className="dock-foot">
-        <span>patches · checkpoints · enrichment</span>
-        <Link to="/agents">Agent settings</Link>
-      </footer>
+      {tab === 'changes' ? (
+        <div className="dock-scroll">
+          <PatchList patches={patches} trust={state.trust} applied={state.applied}
+            onApply={(patch) => void workbench.apply(patch)} />
+          <CheckpointPanel checkpoints={state.checkpoints}
+            onRestore={(checkpoint) => void workbench.restore(checkpoint)} />
+          <NarrativePanel pluginId={state.narrativeId} response={state.narrative} busy={state.busy}
+            onPlugin={workbench.setNarrativeId} onNarrate={() => void workbench.narrate()} />
+        </div>
+      ) : null}
+
+      {tab === 'history' ? (
+        <ChatHistory sessions={state.sessions} activeId={state.activeConversationId}
+          onOpen={(id) => { void workbench.openSession(id); setTab('chat'); }}
+          onRename={(id, title) => void workbench.renameSession(id, title)}
+          onDelete={(id) => void workbench.deleteSession(id)} />
+      ) : null}
+
+      <footer className="dock-foot"><span>Context stays in this workspace</span><Link to="/agents">Configure</Link></footer>
     </aside>
   );
 }

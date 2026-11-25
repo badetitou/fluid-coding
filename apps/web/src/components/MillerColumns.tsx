@@ -1,7 +1,8 @@
-import { miller } from '../mock/data';
+import type { Miller } from '@fluid-coding/contracts';
 import type { MillerSelection } from '../lib/code';
 
 interface MillerColumnsProps {
+  listing: Miller;
   selection: MillerSelection;
   onSelect: (next: MillerSelection) => void;
 }
@@ -10,22 +11,24 @@ function Tags({ values }: { values: string[] }) {
   return <span className="miller-tags">{values.join(' · ')}</span>;
 }
 
-export function MillerColumns({ selection, onSelect }: MillerColumnsProps) {
+export function MillerColumns({ listing, selection, onSelect }: MillerColumnsProps) {
+  const activePackage = listing.selectedPackage;
+  const activeClass = listing.selectedClass;
   return (
     <div className="miller">
       <section className="miller-col" aria-label="Packages">
         <header className="miller-head">
           <span>packages</span>
-          <span>{miller.packages.length}</span>
+          <span>{listing.packages.length}</span>
         </header>
         <ul className="miller-list">
-          {miller.packages.map((pkg) => (
+          {listing.packages.map((pkg) => (
             <li key={pkg.name}>
               <button
                 type="button"
                 className="miller-item"
-                aria-pressed={selection.package === pkg.name}
-                onClick={() => onSelect({ ...selection, package: pkg.name })}
+                aria-pressed={activePackage === pkg.name}
+                onClick={() => onSelect({ package: pkg.name, classKey: null, method: null })}
               >
                 <span className="miller-name">{pkg.name}</span>
                 <span className="miller-count">{pkg.count}</span>
@@ -38,16 +41,18 @@ export function MillerColumns({ selection, onSelect }: MillerColumnsProps) {
       <section className="miller-col" aria-label="Classes">
         <header className="miller-head">
           <span>classes</span>
-          <span>{miller.classes.length}</span>
+          <span>{listing.classes.length}</span>
         </header>
         <ul className="miller-list">
-          {miller.classes.map((item) => (
-            <li key={item.name}>
+          {listing.classes.map((item) => (
+            <li key={item.key}>
               <button
                 type="button"
                 className="miller-item"
-                aria-pressed={selection.className === item.name}
-                onClick={() => onSelect({ ...selection, className: item.name })}
+                aria-pressed={activeClass === item.key}
+                onClick={() =>
+                  onSelect({ package: activePackage, classKey: item.key, method: null })
+                }
               >
                 <span className="miller-name">{item.name}</span>
                 <Tags values={item.tags} />
@@ -60,16 +65,18 @@ export function MillerColumns({ selection, onSelect }: MillerColumnsProps) {
       <section className="miller-col" aria-label="Methods">
         <header className="miller-head">
           <span>methods</span>
-          <span>{miller.methods.length}</span>
+          <span>{listing.methods.length}</span>
         </header>
         <ul className="miller-list">
-          {miller.methods.map((item) => (
-            <li key={item.name}>
+          {listing.methods.map((item) => (
+            <li key={item.key}>
               <button
                 type="button"
                 className="miller-item"
-                aria-pressed={selection.method === item.name}
-                onClick={() => onSelect({ ...selection, method: item.name })}
+                aria-pressed={selection.method === item.key}
+                onClick={() =>
+                  onSelect({ package: activePackage, classKey: activeClass, method: item.key })
+                }
               >
                 <span className="miller-name">{item.name}()</span>
                 <Tags values={item.tags} />

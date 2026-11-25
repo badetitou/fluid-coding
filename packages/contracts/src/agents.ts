@@ -85,6 +85,7 @@ export const patchProposalSchema = z.object({
 export type PatchProposal = z.infer<typeof patchProposalSchema>;
 
 export const agentRequestSchema = z.object({
+  conversationId: nonBlank.optional(),
   taskKey: nonBlank,
   prompt: z.string(),
   trust: agentTrustModeSchema.default('propose'),
@@ -101,6 +102,41 @@ export const agentResponseSchema = z.object({
   narrative: z.string().nullable().optional(),
 });
 export type AgentResponse = z.infer<typeof agentResponseSchema>;
+
+export const chatTurnSchema = z.object({
+  prompt: z.string(),
+  agentSession: nonBlank,
+  messages: z.array(z.string()),
+  patches: z.array(patchProposalSchema),
+  narrative: z.string().nullable(),
+  createdAt: nonBlank,
+});
+export type ChatTurn = z.infer<typeof chatTurnSchema>;
+
+export const chatSessionSchema = z.object({
+  id: nonBlank,
+  title: z.string(),
+  createdAt: nonBlank,
+  updatedAt: nonBlank,
+  taskKey: nonBlank,
+  agent: nonBlank,
+  trust: agentTrustModeSchema,
+  turns: z.array(chatTurnSchema),
+});
+export type ChatSession = z.infer<typeof chatSessionSchema>;
+
+export const chatSessionSummarySchema = chatSessionSchema.pick({
+  id: true,
+  title: true,
+  updatedAt: true,
+  taskKey: true,
+  agent: true,
+}).extend({ turnCount: z.number().int().nonnegative() });
+export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
+
+export const chatSessionListSchema = z.array(chatSessionSummarySchema);
+export const renameChatSessionSchema = z.object({ title: nonBlank });
+export const deleteChatSessionResultSchema = z.object({ deleted: nonBlank });
 
 /** CLI output is untrusted before the adapter maps it to an AgentResponse. */
 export const agentCliOutputSchema = agentResponseSchema.extend({

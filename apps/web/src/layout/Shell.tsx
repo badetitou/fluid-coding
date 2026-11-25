@@ -5,13 +5,15 @@ import { AgentDock } from '../components/AgentDock';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
+import { useRailPosition } from './useRailPosition';
 
 export function Shell() {
   const [dockOpen, setDockOpen] = useState(true);
+  const railPosition = useRailPosition();
 
   return (
     <WorkspaceProvider>
-      <div className="app-shell">
+      <div className="app-shell" data-rail-position={railPosition}>
         <a className="skip-link" href="#main">
           Skip to content
         </a>

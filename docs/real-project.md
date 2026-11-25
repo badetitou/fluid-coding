@@ -45,6 +45,24 @@ on disk: entities from TS/JS/Java/Pharo providers, cell assignments from real di
 files from `git status --porcelain`, tags from `.fluid/tags/*.json` and tasks from
 `.claude/issues/*.md`. `warnings` in the response explains anything skipped.
 
+### Connect GitHub or GitLab issues
+
+Add `github` or `gitlab` to `settings.taskProviders`, then configure the OAuth application client
+id before starting the server:
+
+```bash
+FLUID_GITHUB_CLIENT_ID=... cargo run -p fluid-server
+FLUID_GITLAB_CLIENT_ID=... cargo run -p fluid-server
+# Self-managed GitLab 17.9+:
+FLUID_GITLAB_CLIENT_ID=... FLUID_GITLAB_URL=https://gitlab.example.com cargo run -p fluid-server
+```
+
+Enable the device-code grant on each OAuth application. On the Tasks page, select **Connect GitHub**
+or **Connect GitLab**, open the verification URL and approve the displayed code. The server stores
+the resulting token outside the repository and loads up to 100 open issues from the active repo's
+`origin`. Forge issues are read-only in the board; they can still generate a brief and start a local
+branch.
+
 ### How the switch works
 
 `ProjectRegistry::is_configured()` distinguishes a real manifest/index from the synthetic demo

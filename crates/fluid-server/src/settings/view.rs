@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::model::{
     DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings, PROVIDERS,
-    find_executable,
+    RailPosition, find_executable,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +31,7 @@ pub struct GeneralSettingsView {
     pub selected: Option<String>,
     pub effective_command: String,
     pub theme: String,
+    pub rail_position: RailPosition,
 }
 
 pub fn view(settings: &GeneralSettings, path_env: Option<&OsStr>) -> GeneralSettingsView {
@@ -74,6 +75,7 @@ pub fn view(settings: &GeneralSettings, path_env: Option<&OsStr>) -> GeneralSett
         selected: settings.selected.clone(),
         effective_command,
         theme: settings.theme.clone(),
+        rail_position: settings.rail_position,
     }
 }
 

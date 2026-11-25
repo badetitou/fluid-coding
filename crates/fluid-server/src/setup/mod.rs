@@ -16,6 +16,10 @@ mod tests;
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use fluid_core::{
@@ -37,12 +41,16 @@ pub(crate) const LLM_CMD_ENV: &str = "FLUID_LLM_CMD";
 pub(crate) struct SetupContext {
     index_path: PathBuf,
     workspace_root: PathBuf,
+    launched_with_workspace: bool,
+    project_selected: Arc<AtomicBool>,
 }
 
 impl SetupContext {
     pub(crate) fn from_env(workspace: &Path) -> Self {
+        let launched_with_workspace = std::env::var_os("FLUID_WORKSPACE").is_some();
         let home = std::env::var_os("FLUID_CODING_HOME")
             .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
             .unwrap_or_else(|| workspace.join(".fluid-home"));
         let index_path = std::env::var_os("FLUID_PROJECTS_INDEX")
             .map(PathBuf::from)
@@ -50,6 +58,8 @@ impl SetupContext {
         Self {
             index_path,
             workspace_root: workspace.to_path_buf(),
+            launched_with_workspace,
+            project_selected: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -62,6 +72,8 @@ impl SetupContext {
         Self {
             index_path: home.join(fluid_core::PROJECTS_INDEX_PATH),
             workspace_root,
+            launched_with_workspace: true,
+            project_selected: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -71,8 +83,19 @@ impl SetupContext {
 
     /// The real project this app process was launched against, never a tab-local guess.
     pub(crate) fn detected_workspace(&self) -> Option<DetectedWorkspace> {
+        if !self.launched_with_workspace {
+            return None;
+        }
         let detected = detect_workspace(&self.workspace_root);
         (!detected.root.is_empty()).then_some(detected)
+    }
+
+    pub(crate) fn mark_project_selected(&self) {
+        self.project_selected.store(true, Ordering::Release);
+    }
+
+    fn requires_project_selection(&self) -> bool {
+        !self.launched_with_workspace && !self.project_selected.load(Ordering::Acquire)
     }
 
     /// The real index, not the synthesized fallback project used by the demo registry.
@@ -113,12 +136,18 @@ impl SetupContext {
                 active: entry.id == active_id,
             })
             .collect();
+        let detected_workspace = self.detected_workspace();
+        let needs_setup = detected_workspace
+            .as_ref()
+            .map(|workspace| !workspace.configured)
+            .unwrap_or_else(|| index.projects.is_empty());
         Ok(SetupStatus {
-            needs_setup: index.projects.is_empty(),
+            needs_setup,
+            requires_project_selection: self.requires_project_selection(),
             projects,
             available_plugins: registry_manifests(),
             llm_available,
-            detected_workspace: self.detected_workspace(),
+            detected_workspace,
         })
     }
 }

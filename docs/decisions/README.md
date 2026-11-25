@@ -17,5 +17,8 @@
 | [0013](./ADR-0013-plugin-delivery-tiers.md) | Plugins ship as web, WASM or native Rust with one manifest | accepted |
 | [0014](./ADR-0014-projects-and-multi-repo-workspaces.md) | Projects are multi-repo local workspaces | accepted |
 | [0015](./ADR-0015-first-run-project-setup.md) | First-run setup by guided form or chat | accepted |
+| [0016](./ADR-0016-forge-accounts-and-review.md) | Connected forge accounts and read-only reviews | accepted |
+| [0017](./ADR-0017-github-device-flow-and-issues.md) | GitHub device flow and issue snapshots | accepted |
+| [0018](./ADR-0018-forge-device-flow-and-issue-sync.md) | GitHub/GitLab device flow and issue snapshots | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

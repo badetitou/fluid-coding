@@ -1,6 +1,9 @@
 import type {
   AgentResponse,
   AgentTrustMode,
+  ChatSession,
+  ChatSessionSummary,
+  ChatTurn,
   CheckpointList,
   NarrativeResponse,
   PluginManifest,
@@ -12,6 +15,10 @@ export interface AgentWorkbenchState {
   pluginId: string;
   taskKey: string;
   prompt: string;
+  submittedPrompt: string | null;
+  activeConversationId: string | null;
+  turns: ChatTurn[];
+  sessions: ChatSessionSummary[];
   trust: AgentTrustMode;
   narrativeId: string;
   response: AgentResponse | null;
@@ -28,6 +35,10 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   pluginId: 'fake',
   taskKey: 'local:12',
   prompt: 'Add deterministic orphan detection and leave a reviewable patch.',
+  submittedPrompt: null,
+  activeConversationId: null,
+  turns: [],
+  sessions: [],
   trust: 'propose',
   narrativeId: 'deterministic',
   response: null,
@@ -44,15 +55,19 @@ export type AgentWorkbenchAction =
   | { type: 'plugin'; value: string }
   | { type: 'taskKey'; value: string }
   | { type: 'prompt'; value: string }
+  | { type: 'submit'; value: { prompt: string; conversationId: string } }
   | { type: 'trust'; value: AgentTrustMode }
   | { type: 'narrativeId'; value: string }
   | { type: 'busy'; value: boolean }
   | { type: 'error'; value: string | null }
   | { type: 'notice'; value: string | null }
   | { type: 'run'; value: AgentResponse }
+  | { type: 'loadSession'; value: ChatSession }
+  | { type: 'sessions'; value: ChatSessionSummary[] }
   | { type: 'checkpoints'; value: CheckpointList }
   | { type: 'narrative'; value: NarrativeResponse }
-  | { type: 'applied'; value: string };
+  | { type: 'applied'; value: string }
+  | { type: 'reset' };
 
 export function agentWorkbenchReducer(
   state: AgentWorkbenchState,
@@ -67,6 +82,42 @@ export function agentWorkbenchReducer(
       return { ...state, taskKey: action.value };
     case 'prompt':
       return { ...state, prompt: action.value };
+    case 'submit':
+      return {
+        ...state,
+        submittedPrompt: action.value.prompt,
+        activeConversationId: action.value.conversationId,
+        response: null,
+        narrative: null,
+        applied: [],
+        notice: null,
+      };
+    case 'sessions':
+      return { ...state, sessions: action.value };
+    case 'loadSession': {
+      const turn = action.value.turns.at(-1);
+      const response = turn ? {
+        agent: action.value.agent,
+        session: turn.agentSession,
+        patches: turn.patches,
+        messages: turn.messages,
+        narrative: turn.narrative,
+      } : null;
+      return {
+        ...state,
+        activeConversationId: action.value.id,
+        taskKey: action.value.taskKey,
+        pluginId: action.value.agent,
+        trust: action.value.trust,
+        prompt: turn?.prompt ?? '',
+        submittedPrompt: turn?.prompt ?? null,
+        turns: action.value.turns,
+        response,
+        applied: [],
+        error: null,
+        notice: null,
+      };
+    }
     case 'trust':
       return { ...state, trust: action.value };
     case 'narrativeId':
@@ -96,6 +147,14 @@ export function agentWorkbenchReducer(
         applied: state.applied.includes(action.value)
           ? state.applied
           : [...state.applied, action.value],
+      };
+    case 'reset':
+      return {
+        ...initialAgentWorkbenchState,
+        plugins: state.plugins,
+        pluginId: state.pluginId,
+        checkpoints: state.checkpoints,
+        sessions: state.sessions,
       };
     default:
       return state;

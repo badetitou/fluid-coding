@@ -47,8 +47,8 @@ pub(crate) async fn list_tasks(
         limit: query.limit.unwrap_or(200),
         offset: query.offset.unwrap_or_default(),
     };
-    let tasks = state.inner.tasks.read().await;
-    Ok(Json(tasks.list(&task_query)))
+    super::task_forge::refresh(&state, task_query.source).await?;
+    Ok(Json(state.inner.tasks.read().await.list(&task_query)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -77,6 +77,62 @@ pub(crate) async fn get_task(
         .cloned()
         .map(Json)
         .ok_or_else(|| ApiError::not_found("task not found"))
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StartTaskResponse {
+    branch: String,
+    created: bool,
+}
+
+/// Creates or switches to the task's branch in the active repo. Refuses over uncommitted work.
+pub(crate) async fn start_task(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<StartTaskResponse>, ApiError> {
+    let task = state
+        .inner
+        .tasks
+        .read()
+        .await
+        .get(&key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found"))?;
+    let branch = task
+        .branch
+        .clone()
+        .unwrap_or_else(|| fluid_core::branch_name(&task));
+    let project = {
+        let registry = state.inner.projects.read().await;
+        if !registry.is_configured() {
+            return Err(ApiError::bad_request(
+                "no configured project to start work in",
+            ));
+        }
+        registry
+            .active()
+            .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
+    };
+    let outcome = tokio::task::spawn_blocking(move || fluid_index::start_branch(&project, &branch))
+        .await
+        .map_err(|error| ApiError::internal(format!("branch task stopped: {error}")))?;
+    match outcome {
+        Ok(start) => Ok(Json(StartTaskResponse {
+            branch: start.branch,
+            created: start.created,
+        })),
+        Err(error @ fluid_index::BranchStartError::Dirty) => {
+            Err(ApiError::conflict(error.to_string()))
+        }
+        Err(error @ fluid_index::BranchStartError::InvalidName(_))
+        | Err(error @ fluid_index::BranchStartError::NoActiveRepo) => {
+            Err(ApiError::bad_request(error))
+        }
+        Err(error @ fluid_index::BranchStartError::Git(_)) => {
+            Err(ApiError::internal(error.to_string()))
+        }
+    }
 }
 
 pub(crate) async fn create_task(
@@ -125,6 +181,11 @@ pub(crate) async fn patch_task(
     let task = tasks
         .get_mut(&key)
         .ok_or_else(|| ApiError::not_found("task not found"))?;
+    if task.source != TaskSource::Local {
+        return Err(ApiError::bad_request(
+            "connected forge issues are read-only",
+        ));
+    }
     task.apply(&patch, &now_iso());
     Ok(Json(task.clone()))
 }
@@ -179,77 +240,5 @@ pub(crate) async fn task_local_markdown(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::routes::test_support::{app, get, write_on};
-    use axum::http::StatusCode;
-
-    #[tokio::test]
-    async fn tasks_are_listed_filtered_and_fetched() {
-        let (status, tasks) = get("/api/tasks?parent=root").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(tasks.as_array().expect("tasks").len(), 3);
-
-        let (status, filtered) = get("/api/tasks?source=github").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(filtered.as_array().expect("tasks").len(), 1);
-
-        let (status, task) = get("/api/tasks/local%3A12").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(task["title"], "Add task tracking to fluid-coding");
-    }
-
-    #[tokio::test]
-    async fn task_brief_and_markdown_are_generated() {
-        let (status, brief) =
-            get("/api/tasks/local%3A12/brief?files=AGENTS.md&commands=cargo%20test").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(brief["branch"], "12-add-task-tracking");
-        assert_eq!(brief["acceptance"].as_array().expect("acceptance").len(), 3);
-        assert_eq!(brief["filesToRead"][0], "AGENTS.md");
-        assert_eq!(brief["commands"][0], "cargo test");
-
-        let (status, markdown) = get("/api/tasks/local%3A12/local.md").await;
-        assert_eq!(status, StatusCode::OK);
-        assert!(
-            markdown["markdown"]
-                .as_str()
-                .is_some_and(|text| text.starts_with("---\nid: 12"))
-        );
-    }
-
-    #[tokio::test]
-    async fn creates_and_moves_a_local_task() {
-        let app = app();
-        let (status, created) = write_on(
-            &app,
-            axum::http::Method::POST,
-            "/api/tasks",
-            json!({
-                "title": "Wire tasks into the dock",
-                "body": "## Context\nSmall slice.\n\n## Acceptance criteria\n- [ ] Dock action\n\n## Out of scope\nEdits.",
-                "source": "local",
-                "labels": ["agents"],
-            }),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        let key = created["key"].as_str().expect("key");
-        assert_eq!(key, "local:14");
-
-        let path = format!("/api/tasks/{}", key.replace(':', "%3A"));
-        let (status, moved) = write_on(
-            &app,
-            axum::http::Method::PATCH,
-            &path,
-            json!({ "status": "in_review" }),
-        )
-        .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(moved["status"], "in_review");
-
-        let (status, providers) = get("/api/tasks/providers").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(providers.as_array().expect("providers").len(), 3);
-    }
-}
+#[path = "tasks_tests.rs"]
+mod tests;

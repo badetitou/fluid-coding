@@ -22,6 +22,11 @@
 //! `TaskStore::from_tasks(demo.tasks)` then keep working unchanged.
 
 mod changes;
+
+mod branch;
+
+pub use branch::{BranchStart, BranchStartError, start_branch};
+pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
 mod error;
 mod files;
 mod graph;

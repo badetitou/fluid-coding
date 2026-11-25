@@ -21,6 +21,13 @@ VERSION="${VERSION#v}"
 
 # The embedded app always talks to the local Rust server; mock mode is only for `pnpm dev`.
 VITE_API_MODE=server pnpm --filter @fluid-coding/web build
+
+# Guard: a shipped bundle must never contain the mock-mode label (dead-code eliminated when the
+# production bundle is forced to server mode). If it does, the mock branch leaked into the app.
+if grep -l 'local demo' apps/web/dist/assets/*.js >/dev/null 2>&1; then
+  echo "build-app: mock-mode code leaked into the production bundle (found 'local demo')" >&2
+  exit 1
+fi
 cargo build --release -p fluid-cli
 
 APP="$ROOT/dist/fluid-coding.app"

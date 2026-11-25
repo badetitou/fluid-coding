@@ -9,8 +9,8 @@ use std::{
 use super::{
     model::{
         DEFAULT_EFFECTIVE_COMMAND, DEFAULT_THEME, DetectionSource, GENERAL_SETTINGS_FILE,
-        GeneralSettings, GeneralSettingsPatch, PROVIDERS, THEMES, apply_patch, find_executable,
-        is_known_theme, sanitize,
+        GeneralSettings, GeneralSettingsPatch, PROVIDERS, RailPosition, THEMES, apply_patch,
+        find_executable, is_known_theme, sanitize,
     },
     view::{settings_path_in, view},
 };
@@ -42,6 +42,7 @@ fn defaults_have_four_known_providers_and_no_selection() {
     assert_eq!(settings.selected, None);
     assert!(settings.commands.is_empty());
     assert_eq!(settings.theme, DEFAULT_THEME);
+    assert_eq!(settings.rail_position, RailPosition::Left);
     assert_eq!(
         PROVIDERS.map(|provider| (provider.id, provider.label, provider.default_command)),
         [
@@ -64,6 +65,7 @@ fn config_round_trips_and_rejects_invalid_files() {
         selected: Some("codex".into()),
         commands: BTreeMap::from([("opencode".into(), "opencode --cwd .".into())]),
         theme: "badetitou-light".into(),
+        rail_position: RailPosition::Right,
     };
     let text = serde_json::to_string(&settings).expect("serialize");
     let parsed: GeneralSettings = serde_json::from_str(&text).expect("parse");
@@ -133,6 +135,7 @@ fn patch_distinguishes_absent_from_null_and_ignores_unknown_keys() {
     let empty: GeneralSettingsPatch = serde_json::from_str(r#"{"unrelated":true}"#).expect("patch");
     assert_eq!(empty.selected, None);
     assert_eq!(empty.theme, None);
+    assert_eq!(empty.rail_position, None);
     let clear: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":null}"#).expect("patch");
     assert_eq!(clear.selected, Some(None));
     let set: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":"codex"}"#).expect("patch");
@@ -140,6 +143,9 @@ fn patch_distinguishes_absent_from_null_and_ignores_unknown_keys() {
     let themed: GeneralSettingsPatch =
         serde_json::from_str(r#"{"theme":"high-contrast"}"#).expect("patch");
     assert_eq!(themed.theme.as_deref(), Some("high-contrast"));
+    let positioned: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"railPosition":"right"}"#).expect("patch");
+    assert_eq!(positioned.rail_position, Some(RailPosition::Right));
 }
 
 #[test]
@@ -149,10 +155,12 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         selected: Some(Some("opencode".into())),
         commands: BTreeMap::from([("codex".into(), " codex --full-access ".into())]),
         theme: Some("badetitou-dark".into()),
+        rail_position: Some(RailPosition::Right),
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
     assert_eq!(settings.selected.as_deref(), Some("opencode"));
     assert_eq!(settings.theme, "badetitou-dark");
+    assert_eq!(settings.rail_position, RailPosition::Right);
     assert_eq!(
         settings.commands.get("codex").unwrap(),
         "codex --full-access"
@@ -162,6 +170,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         selected: Some(Some("gemini".into())),
         commands: BTreeMap::new(),
         theme: None,
+        rail_position: None,
     };
     assert!(apply_patch(&mut settings, &unknown).is_err());
     assert_eq!(settings.selected.as_deref(), Some("opencode"));
@@ -170,6 +179,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         selected: None,
         commands: BTreeMap::new(),
         theme: Some("neon".into()),
+        rail_position: None,
     };
     assert!(apply_patch(&mut settings, &unknown_theme).is_err());
     assert_eq!(settings.theme, "badetitou-dark");
@@ -178,6 +188,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         selected: None,
         commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
         theme: None,
+        rail_position: None,
     };
     assert!(apply_patch(&mut settings, &unknown_command_id).is_err());
 
@@ -194,6 +205,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
             selected: None,
             commands: BTreeMap::from([("claude".into(), command.into())]),
             theme: None,
+            rail_position: None,
         };
         assert!(apply_patch(&mut settings, &patch).is_err(), "{command}");
     }
@@ -203,6 +215,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         selected: Some(None),
         commands: BTreeMap::new(),
         theme: None,
+        rail_position: None,
     };
     apply_patch(&mut settings, &clear).expect("clear");
     assert_eq!(settings.selected, None);
@@ -265,6 +278,7 @@ fn view_reports_detection_overrides_and_effective_command() {
         selected: Some("opencode".into()),
         commands: BTreeMap::from([("opencode".into(), "opencode --print".into())]),
         theme: "solarized-light".into(),
+        rail_position: RailPosition::Right,
     };
     let unchanged = view(&GeneralSettings::default(), None);
     assert_eq!(unchanged.providers.len(), 4);

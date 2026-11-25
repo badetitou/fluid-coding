@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { githubDevicePollSchema, githubDeviceStartSchema, gitlabDeviceStartSchema } from './forge';
 import {
   forgeAccountInputSchema,
   forgeAccountResponseSchema,
@@ -143,4 +144,43 @@ describe('forge wire validation', () => {
       forgeManifestSchema.safeParse({ ...manifest, permissions: ['files:all'] }).success,
     ).toBe(false);
   });
+});
+
+describe('GitHub device flow contracts', () => {
+  it('parses a start response and a pending poll', () => {
+    const start = githubDeviceStartSchema.parse({
+      id: 'h1',
+      userCode: 'ABCD-1234',
+      verificationUri: 'https://github.com/login/device',
+      expiresIn: 900,
+      interval: 5,
+    });
+    expect(start.userCode).toBe('ABCD-1234');
+    const poll = githubDevicePollSchema.parse({ status: 'pending', interval: 10, account: null });
+    expect(poll.interval).toBe(10);
+  });
+
+  it('rejects a done poll that smuggles a token', () => {
+    const result = githubDevicePollSchema.safeParse({
+      status: 'done',
+      interval: null,
+      account: {
+        id: 'acct-gh-1',
+        kind: 'github',
+        label: 'GitHub',
+        username: 'alice',
+        authMethod: 'oauth_device',
+        scopes: ['repo'],
+        token: 'gho_secret',
+      },
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+it('shares the safe device response shape with GitLab', () => {
+  expect(gitlabDeviceStartSchema.parse({
+    id: 'gl1', userCode: 'ABCD1234', verificationUri: 'https://gitlab.com/oauth/device',
+    expiresIn: 300, interval: 5,
+  }).id).toBe('gl1');
 });

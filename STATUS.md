@@ -48,6 +48,9 @@ Updated: 2026-11-25
   adapter with the same trait.
 - `crates/fluid-server`: axum app with health, matrix, impact, tags and `/api/tasks*` routes
   (list, create-local, get/patch, providers, brief, `local.md`).
+- GitHub and GitLab OAuth device flows keep tokens server-side and load the active repository's open
+  issues into the normalized task board when that provider is configured. Remote issues are
+  read-only; GitHub pull requests are excluded.
 - `crates/fluid-wasm`: facade over `fluid-core`.
 - `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback
   and typed errors. On macOS it opens a native WKWebView window; `--no-open`/`--print-url` stay
@@ -66,13 +69,25 @@ Updated: 2026-11-25
 - Private GitHub repository `badetitou/fluid-coding` pushed; `.github/workflows/release.yml` builds
   a macOS arm64 `.app` on `v*` tags, smoke-tests it and publishes a prerelease with checksums. The
   first tagged run is green and the release assets are uploaded.
-- `apps/web`: shell, routes, map, Changes, Tags, Agents, Settings and a Tasks board with four
+- `apps/web`: shell, routes, map, Changes, Tags, Settings (including Agents) and a Tasks board with four
   columns, filters, create form and brief detail. Typed client validates Rust JSON with zod;
   `VITE_API_MODE=server` proxies `/api` to the Rust server.
+- The navigation rail keeps Settings as a bottom gear action and can be persisted on the left or
+  right from General settings.
+- The project name in the top bar opens a scrollable switcher for configured projects, with a direct
+  path to create another project through setup.
+- Opening the macOS app without an explicit workspace now shows a dedicated welcome window with
+  recent local projects and a create-project action; `fluid .` still opens the requested checkout
+  directly. The recent-project index lives at `~/.fluid-coding/projects.json` as designed.
 - Full editing UI: persistent agent dock, patch review/apply, checkpoint restore, and a separate
   narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
   stays at 132.9 KiB gzip; Monaco is a non-initial chunk.
+- The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
+  agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
+  tab for patch review and reversible checkpoints.
+- Chat history is durable per project in `.fluid-coding/sessions/`: successful runs append atomic
+  JSON records, and the dock can list, reopen, rename, and delete conversations across restarts.
 - Rust modules split to ≤300 lines for `tasks/` and `server/`; full Rust gate passes.
 - Demo reels in `demo/` are built from real app screenshots by `scripts/make-demo-videos.sh`; task
   [local:1](./.claude/issues/1-demo-videos.md) is done.
@@ -84,8 +99,8 @@ Updated: 2026-11-25
    button.
 2. Verify the installed `.app` in server mode and harden the typed web client against Rust.
 3. Persist local tasks to `.claude/issues/*.md`; POST/PATCH currently update the in-memory store only.
-4. Add forge adapters behind core ports for GitHub issues/sub-issues/Projects and GitLab work
-   items/boards/milestones. No live sync exists yet.
+4. Add forge pagination/cache, GitLab token refresh, GitHub sub-issues/Projects and GitLab work
+   items/boards/milestones. Open issue snapshots now work for both providers.
 5. Add benchmark harness for matrix/impact; keep the bundle-size gate.
 6. Start P0 in the fluid repo: publishable contracts package, then engine ports.
 
@@ -93,7 +108,7 @@ Updated: 2026-11-25
 
 - P0 in `../fluid` requires a branch/PR; not started.
 - SymbolLinker (Structure ids ↔ Model SCIP keys) still needs a real-repo spike.
-- No forge credentials or adapters; GitHub/GitLab tasks are normalized snapshots only.
+- Forge OAuth apps still need deployment client ids; GitLab access-token refresh is not persisted.
 - Live Pharo needs the PLexus/MCP adapter; the static Tonel provider is the POC fallback.
 
 ## Decisions

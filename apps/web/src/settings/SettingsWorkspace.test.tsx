@@ -21,10 +21,11 @@ function controller(): GeneralSettingsController {
 }
 
 describe('settings workspace', () => {
-  it('renders the two accessible tabs and honours the initial tab', () => {
+  it('renders the three accessible tabs and honours the initial tab', () => {
     const markup = renderToStaticMarkup(<SettingsWorkspace initialTab="project" />);
     expect(markup).toContain('role="tablist"');
     expect(markup).toContain('id="settings-tab-general"');
+    expect(markup).toContain('id="settings-tab-agents"');
     expect(markup).toMatch(/id="settings-tab-project"[^>]*aria-selected="true"/);
     expect(markup).toMatch(/id="settings-tab-general"[^>]*aria-selected="false"/);
     expect(markup).toContain('id="settings-panel-project"');

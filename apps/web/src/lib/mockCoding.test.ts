@@ -13,6 +13,10 @@ import {
   mockApplyEdit,
   mockLanguageQuery,
   mockNarrative,
+  mockRecordChatSession,
+  mockGetChatSession,
+  mockRenameChatSession,
+  mockDeleteChatSession,
 } from './mockCoding';
 import { mockEditorFiles } from '../mock/editorFiles';
 
@@ -36,6 +40,19 @@ describe('mockAgentResponse', () => {
     expect(mockAgentPlugins().map((plugin) => plugin.id)).toEqual(['fake', 'opencode', 'claude-code']);
     expect(mockApplyEdit('edit-1', 'edit').files.length).toBeGreaterThan(0);
     expect(() => mockApplyEdit('edit-1', 'propose')).toThrow(/propose/);
+  });
+});
+
+describe('mock chat history', () => {
+  it('appends, renames, reopens and deletes a conversation', () => {
+    const first = agentRequestSchema.parse({ ...request, conversationId: 'chat-test', prompt: 'First' });
+    const second = agentRequestSchema.parse({ ...request, conversationId: 'chat-test', prompt: 'Second' });
+    mockRecordChatSession('fake', first, mockAgentResponse(first));
+    mockRecordChatSession('fake', second, mockAgentResponse(second));
+    expect(mockGetChatSession('chat-test').turns).toHaveLength(2);
+    expect(mockRenameChatSession('chat-test', 'Parser work').title).toBe('Parser work');
+    expect(mockDeleteChatSession('chat-test')).toBe('chat-test');
+    expect(() => mockGetChatSession('chat-test')).toThrow(/not found/);
   });
 });
 

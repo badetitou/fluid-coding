@@ -1,0 +1,267 @@
+use std::{
+    fmt, fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use fluid_core::{AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn};
+
+#[derive(Debug)]
+pub(crate) enum ChatSessionError {
+    InvalidId,
+    NotFound(String),
+    Io(String),
+    Json(String),
+}
+
+impl fmt::Display for ChatSessionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidId => write!(formatter, "invalid conversation id"),
+            Self::NotFound(id) => write!(formatter, "conversation `{id}` not found"),
+            Self::Io(message) => write!(formatter, "conversation storage error: {message}"),
+            Self::Json(message) => write!(formatter, "invalid conversation file: {message}"),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct ChatSessionStore {
+    root: PathBuf,
+}
+
+impl ChatSessionStore {
+    pub(crate) fn new(workspace_root: &Path) -> Self {
+        Self {
+            root: workspace_root.join(".fluid-coding/sessions"),
+        }
+    }
+
+    pub(crate) fn list(&self) -> Result<Vec<ChatSessionSummary>, ChatSessionError> {
+        if !self.root.exists() {
+            return Ok(Vec::new());
+        }
+        let mut sessions = Vec::new();
+        for entry in fs::read_dir(&self.root).map_err(io_error)? {
+            let path = entry.map_err(io_error)?.path();
+            if path.extension().and_then(|value| value.to_str()) != Some("json") {
+                continue;
+            }
+            sessions.push(self.read_path(&path)?.summary());
+        }
+        sessions.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+        Ok(sessions)
+    }
+
+    pub(crate) fn get(&self, id: &str) -> Result<ChatSession, ChatSessionError> {
+        self.read_path(&self.path(id)?)
+    }
+
+    pub(crate) fn record(
+        &self,
+        id: &str,
+        provider: &str,
+        request: &AgentRequest,
+        response: &AgentResponse,
+        now: &str,
+    ) -> Result<ChatSession, ChatSessionError> {
+        let path = self.path(id)?;
+        let turn = ChatTurn {
+            prompt: request.prompt.clone(),
+            agent_session: response.session.clone(),
+            messages: response.messages.clone(),
+            patches: response.patches.clone(),
+            narrative: response.narrative.clone(),
+            created_at: now.to_string(),
+        };
+        let mut session = if path.exists() {
+            self.read_path(&path)?
+        } else {
+            ChatSession {
+                id: id.to_string(),
+                title: title_from_prompt(&request.prompt),
+                created_at: now.to_string(),
+                updated_at: now.to_string(),
+                task_key: request.task_key.clone(),
+                agent: provider.to_string(),
+                trust: request.trust,
+                turns: Vec::new(),
+            }
+        };
+        session.updated_at = now.to_string();
+        session.task_key = request.task_key.clone();
+        session.agent = provider.to_string();
+        session.trust = request.trust;
+        session.turns.push(turn);
+        self.write(&session)?;
+        Ok(session)
+    }
+
+    pub(crate) fn rename(&self, id: &str, title: &str) -> Result<ChatSession, ChatSessionError> {
+        let trimmed = title.trim();
+        if trimmed.is_empty() {
+            return Err(ChatSessionError::Json("title must not be empty".into()));
+        }
+        let mut session = self.get(id)?;
+        session.title = trimmed.chars().take(120).collect();
+        self.write(&session)?;
+        Ok(session)
+    }
+
+    pub(crate) fn delete(&self, id: &str) -> Result<(), ChatSessionError> {
+        let path = self.path(id)?;
+        if !path.exists() {
+            return Err(ChatSessionError::NotFound(id.to_string()));
+        }
+        fs::remove_file(path).map_err(io_error)
+    }
+
+    fn path(&self, id: &str) -> Result<PathBuf, ChatSessionError> {
+        if id.is_empty()
+            || id.len() > 80
+            || !id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        {
+            return Err(ChatSessionError::InvalidId);
+        }
+        Ok(self.root.join(format!("{id}.json")))
+    }
+
+    fn read_path(&self, path: &Path) -> Result<ChatSession, ChatSessionError> {
+        let text = fs::read_to_string(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                ChatSessionError::NotFound(
+                    path.file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into(),
+                )
+            } else {
+                io_error(error)
+            }
+        })?;
+        serde_json::from_str(&text).map_err(|error| ChatSessionError::Json(error.to_string()))
+    }
+
+    fn write(&self, session: &ChatSession) -> Result<(), ChatSessionError> {
+        fs::create_dir_all(&self.root).map_err(io_error)?;
+        let path = self.path(&session.id)?;
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let temp = self.root.join(format!(
+            ".{}.{}.{nanos}.tmp",
+            session.id,
+            std::process::id()
+        ));
+        let encoded = serde_json::to_string_pretty(session)
+            .map_err(|error| ChatSessionError::Json(error.to_string()))?;
+        fs::write(&temp, encoded).map_err(io_error)?;
+        fs::rename(&temp, path).map_err(|error| {
+            let _ = fs::remove_file(&temp);
+            io_error(error)
+        })
+    }
+}
+
+fn title_from_prompt(prompt: &str) -> String {
+    let title: String = prompt
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .take(80)
+        .collect();
+    if title.is_empty() {
+        "New conversation".into()
+    } else {
+        title
+    }
+}
+
+fn io_error(error: std::io::Error) -> ChatSessionError {
+    ChatSessionError::Io(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fluid_core::{AgentRequest, AgentResponse, TrustMode};
+
+    fn workspace() -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        std::env::temp_dir().join(format!("fluid-chat-{nanos}-{}", std::process::id()))
+    }
+
+    fn request(prompt: &str) -> AgentRequest {
+        AgentRequest {
+            conversation_id: Some("chat-1".into()),
+            task_key: "local:1".into(),
+            prompt: prompt.into(),
+            trust: TrustMode::Propose,
+            files: Vec::new(),
+            brief: None,
+        }
+    }
+
+    fn response() -> AgentResponse {
+        AgentResponse {
+            agent: "fake".into(),
+            session: "agent-1".into(),
+            patches: Vec::new(),
+            messages: vec!["done".into()],
+            narrative: None,
+        }
+    }
+
+    #[test]
+    fn records_reopens_renames_and_deletes_a_conversation() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .record(
+                "chat-1",
+                "fake",
+                &request("First prompt"),
+                &response(),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("record");
+        store
+            .record(
+                "chat-1",
+                "fake",
+                &request("Follow up"),
+                &response(),
+                "2026-01-01T00:01:00Z",
+            )
+            .expect("append");
+        assert_eq!(store.get("chat-1").expect("get").turns.len(), 2);
+        assert_eq!(store.list().expect("list")[0].turn_count, 2);
+        assert_eq!(
+            store.rename("chat-1", "Parser work").expect("rename").title,
+            "Parser work"
+        );
+        store.delete("chat-1").expect("delete");
+        assert!(matches!(
+            store.get("chat-1"),
+            Err(ChatSessionError::NotFound(_))
+        ));
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn rejects_paths_disguised_as_conversation_ids() {
+        let store = ChatSessionStore::new(&workspace());
+        assert!(matches!(
+            store.get("../secret"),
+            Err(ChatSessionError::InvalidId)
+        ));
+    }
+}

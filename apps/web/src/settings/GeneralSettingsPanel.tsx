@@ -16,6 +16,8 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     selected,
     theme,
     setTheme = () => undefined,
+    railPosition = 'left',
+    setRailPosition = () => undefined,
     saving,
     saved,
     error,
@@ -30,6 +32,23 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     <div className="settings-panel-stack">
       <Panel title="Appearance" subtitle="machine-level · applied on save">
         <ThemeSelect value={theme ?? view.theme ?? DEFAULT_THEME_ID} onChange={setTheme} />
+        <div className="rail-position-setting">
+          <span>Navigation bar</span>
+          <div className="segmented" aria-label="Navigation bar position">
+            {(['left', 'right'] as const).map((position) => (
+              <button
+                key={position}
+                type="button"
+                className="filter-btn"
+                data-active={railPosition === position}
+                aria-pressed={railPosition === position}
+                onClick={() => setRailPosition(position)}
+              >
+                {position === 'left' ? 'Left' : 'Right'}
+              </button>
+            ))}
+          </div>
+        </div>
         <p className="settings-note">
           Theme tokens come from fluid’s design system, including both badetitou modes. The choice
           is stored outside the project and applied when you save.

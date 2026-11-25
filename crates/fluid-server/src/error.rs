@@ -6,6 +6,7 @@ use axum::{
 use fluid_core::{PluginError, SetupError, TagError};
 
 use crate::RegistryError;
+use crate::chat_sessions::ChatSessionError;
 use serde_json::json;
 
 #[derive(Debug)]
@@ -19,6 +20,20 @@ impl ApiError {
         Self {
             status: StatusCode::BAD_REQUEST,
             message: error.to_string(),
+        }
+    }
+
+    pub(crate) fn conflict(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn internal(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: message.into(),
         }
     }
 
@@ -59,6 +74,17 @@ impl From<RegistryError> for ApiError {
         match error {
             RegistryError::NotFound(message) => Self::not_found(message),
             other => Self::bad_request(other),
+        }
+    }
+}
+
+impl From<ChatSessionError> for ApiError {
+    fn from(error: ChatSessionError) -> Self {
+        let message = error.to_string();
+        match &error {
+            ChatSessionError::InvalidId => Self::bad_request(message),
+            ChatSessionError::NotFound(_) => Self::not_found(message),
+            ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
         }
     }
 }

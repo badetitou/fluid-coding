@@ -28,9 +28,11 @@ export function TaskCard({ task, selected, onSelect, onAdvance }: TaskCardProps)
           ))}
         </span>
       </button>
-      <button type="button" className="task-advance" onClick={() => onAdvance(task.key)} title={`Move from ${statusLabel(task.status)}`}>
-        →
-      </button>
+      {task.source === 'local' ? (
+        <button type="button" className="task-advance" onClick={() => onAdvance(task.key)} title={`Move from ${statusLabel(task.status)}`}>
+          →
+        </button>
+      ) : null}
     </li>
   );
 }

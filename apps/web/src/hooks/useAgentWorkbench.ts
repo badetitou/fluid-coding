@@ -24,6 +24,10 @@ export interface AgentWorkbenchController {
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
   setNarrativeId(value: string): void;
+  reset(): void;
+  openSession(id: string): Promise<void>;
+  renameSession(id: string, title: string): Promise<void>;
+  deleteSession(id: string): Promise<void>;
   run(): Promise<void>;
   apply(patch: ApplicablePatch): Promise<void>;
   restore(checkpoint: CheckpointSummary): Promise<void>;
@@ -42,32 +46,82 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     }
   }, []);
 
+  const reloadSessions = useCallback(async () => {
+    try {
+      dispatch({ type: 'sessions', value: await codingApi.chatSessions() });
+    } catch (error) {
+      dispatch({ type: 'error', value: errorMessage(error) });
+    }
+  }, []);
+
   useEffect(() => {
     codingApi
       .agentPlugins()
       .then((plugins) => dispatch({ type: 'plugins', value: plugins }))
       .catch((error: unknown) => dispatch({ type: 'error', value: errorMessage(error) }));
     void reloadCheckpoints();
-  }, [reloadCheckpoints]);
+    void reloadSessions();
+  }, [reloadCheckpoints, reloadSessions]);
 
   const run = useCallback(async () => {
+    const prompt = state.prompt.trim();
+    if (!prompt) {
+      dispatch({ type: 'error', value: 'Describe what you want the agent to do.' });
+      return;
+    }
+    const conversationId = state.activeConversationId ??
+      `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    dispatch({ type: 'submit', value: { prompt, conversationId } });
     dispatch({ type: 'busy', value: true });
     dispatch({ type: 'error', value: null });
     try {
       const request = agentRequestSchema.parse({
+        conversationId,
         taskKey: state.taskKey,
-        prompt: state.prompt,
+        prompt,
         trust: state.trust,
         files: workspace.files.map((file) => file.path),
       });
       const response = await codingApi.runAgent(state.pluginId, request);
-      dispatch({ type: 'run', value: response });
+      dispatch({ type: 'loadSession', value: await codingApi.chatSession(conversationId) });
+      dispatch({ type: 'notice', value: `${response.agent} returned ${response.patches.length} patch(es).` });
+      await reloadSessions();
     } catch (error) {
       dispatch({ type: 'error', value: errorMessage(error) });
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.taskKey, state.prompt, state.trust, state.pluginId, workspace.files]);
+  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.activeConversationId, workspace.files, reloadSessions]);
+
+  const openSession = useCallback(async (id: string) => {
+    dispatch({ type: 'busy', value: true });
+    try {
+      dispatch({ type: 'loadSession', value: await codingApi.chatSession(id) });
+    } catch (error) {
+      dispatch({ type: 'error', value: errorMessage(error) });
+    } finally {
+      dispatch({ type: 'busy', value: false });
+    }
+  }, []);
+
+  const renameSession = useCallback(async (id: string, title: string) => {
+    try {
+      await codingApi.renameChatSession(id, title);
+      await reloadSessions();
+    } catch (error) {
+      dispatch({ type: 'error', value: errorMessage(error) });
+    }
+  }, [reloadSessions]);
+
+  const deleteSession = useCallback(async (id: string) => {
+    try {
+      await codingApi.deleteChatSession(id);
+      if (state.activeConversationId === id) dispatch({ type: 'reset' });
+      await reloadSessions();
+    } catch (error) {
+      dispatch({ type: 'error', value: errorMessage(error) });
+    }
+  }, [state.activeConversationId, reloadSessions]);
 
   const apply = useCallback(
     async (patch: ApplicablePatch) => {
@@ -150,6 +204,10 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => dispatch({ type: 'trust', value }),
     setNarrativeId: (value) => dispatch({ type: 'narrativeId', value }),
+    reset: () => dispatch({ type: 'reset' }),
+    openSession,
+    renameSession,
+    deleteSession,
     run,
     apply,
     restore,

@@ -10,6 +10,7 @@ use tracing::info;
 
 mod agents;
 mod app_state;
+mod chat_sessions;
 mod demo;
 mod error;
 mod forge;

@@ -32,6 +32,10 @@ fn workspace() -> PathBuf {
         .clone()
 }
 
+pub(crate) fn state() -> AppState {
+    AppState::try_new_in(workspace()).expect("valid demo fixture")
+}
+
 pub(crate) fn app() -> Router {
     let state = AppState::try_new_in(workspace()).expect("valid demo fixture");
     crate::app(state)

@@ -1,0 +1,168 @@
+//! Agent sessions as the shell lists them. A session is recorded from one agent run; anything the
+//! run did not report (model name, line counts) stays `None` instead of being guessed.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{AgentResponse, PatchProposal, TrustMode};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatTurn {
+    pub prompt: String,
+    pub agent_session: String,
+    pub messages: Vec<String>,
+    pub patches: Vec<PatchProposal>,
+    pub narrative: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSession {
+    pub id: String,
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub task_key: String,
+    pub agent: String,
+    pub trust: TrustMode,
+    pub turns: Vec<ChatTurn>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSessionSummary {
+    pub id: String,
+    pub title: String,
+    pub updated_at: String,
+    pub task_key: String,
+    pub agent: String,
+    pub turn_count: usize,
+}
+
+impl ChatSession {
+    pub fn summary(&self) -> ChatSessionSummary {
+        ChatSessionSummary {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            updated_at: self.updated_at.clone(),
+            task_key: self.task_key.clone(),
+            agent: self.agent.clone(),
+            turn_count: self.turns.len(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionStatus {
+    Review,
+    Applied,
+    Watching,
+    Idle,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSession {
+    pub id: String,
+    pub provider: String,
+    pub model: Option<String>,
+    pub title: String,
+    pub status: SessionStatus,
+    pub files: usize,
+    pub additions: Option<u32>,
+    pub deletions: Option<u32>,
+    pub note: String,
+}
+
+/// Builds the listed session for one run. A run with patches waits for review; otherwise it is idle.
+pub fn session_from_run(provider: &str, prompt: &str, response: &AgentResponse) -> AgentSession {
+    let mut paths: Vec<&str> = response
+        .patches
+        .iter()
+        .flat_map(|patch| patch.files.iter().map(|file| file.path.as_str()))
+        .collect();
+    paths.sort_unstable();
+    paths.dedup();
+    let status = if paths.is_empty() {
+        SessionStatus::Idle
+    } else {
+        SessionStatus::Review
+    };
+    let note = response
+        .narrative
+        .clone()
+        .or_else(|| response.messages.first().cloned())
+        .unwrap_or_default();
+    AgentSession {
+        id: response.session.clone(),
+        provider: provider.to_string(),
+        model: None,
+        title: prompt.lines().next().unwrap_or_default().trim().to_string(),
+        status,
+        files: paths.len(),
+        additions: None,
+        deletions: None,
+        note,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{FilePatch, PatchProposal};
+
+    fn response(paths: &[&str]) -> AgentResponse {
+        AgentResponse {
+            agent: "fake".into(),
+            session: "s-1".into(),
+            patches: vec![PatchProposal {
+                id: String::new(),
+                task_key: "local:1".into(),
+                files: paths
+                    .iter()
+                    .map(|path| FilePatch {
+                        path: (*path).into(),
+                        hunks: Vec::new(),
+                        after: None,
+                        repo: None,
+                    })
+                    .collect(),
+                summary: String::new(),
+                base_checkpoint: None,
+            }],
+            messages: vec!["first message".into()],
+            narrative: None,
+        }
+    }
+
+    #[test]
+    fn a_run_with_patches_waits_for_review_and_counts_distinct_files() {
+        let session = session_from_run(
+            "claude-code",
+            "Add tag orphan detection\nmore",
+            &response(&["a.rs", "a.rs", "b.rs"]),
+        );
+        assert_eq!(session.status, SessionStatus::Review);
+        assert_eq!(session.files, 2);
+        assert_eq!(session.title, "Add tag orphan detection");
+        assert_eq!(session.note, "first message");
+        assert_eq!(session.additions, None);
+    }
+
+    #[test]
+    fn a_run_without_patches_is_idle() {
+        let session = session_from_run("opencode", "Explain", &response(&[]));
+        assert_eq!(session.status, SessionStatus::Idle);
+        assert_eq!(session.files, 0);
+    }
+
+    #[test]
+    fn shared_chat_fixture_matches_the_rust_contract() {
+        let fixture = include_str!("../../../fixtures/contracts/chat-sessions.json");
+        let sessions: Vec<ChatSession> = serde_json::from_str(fixture).expect("chat sessions");
+        assert_eq!(sessions[0].turns[0].prompt, "Review the parser changes");
+        assert_eq!(sessions[0].trust, TrustMode::Propose);
+    }
+}

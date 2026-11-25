@@ -1,5 +1,6 @@
 export * from './code-graph';
 export * from './tags';
+export * from './workspace';
 export * from './change-brief';
 export * from './language-provider';
 export * from './mcp-tools';
@@ -21,6 +22,15 @@ export {
   type AgentRequest,
   agentResponseSchema,
   type AgentResponse,
+  chatTurnSchema,
+  type ChatTurn,
+  chatSessionSchema,
+  type ChatSession,
+  chatSessionSummarySchema,
+  type ChatSessionSummary,
+  chatSessionListSchema,
+  renameChatSessionSchema,
+  deleteChatSessionResultSchema,
   agentCliOutputSchema,
   type AgentCliOutput,
   narrativeRequestSchema,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { matrixSnapshot } from '../api/client';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { CellInspector } from '../components/CellInspector';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
@@ -13,14 +13,15 @@ import type { Cell } from '../mock/data';
 
 type Lens = 'matrix' | 'table';
 
-const initialCell = matrixSnapshot.cells.find((cell) => cell.changed) ?? matrixSnapshot.cells[0];
-
 export function StructurePage() {
   const navigate = useNavigate();
+  const ws = useWorkspace();
+  const stats = matrixStats(ws);
+  const initialCell = ws.cells.find((cell) => cell.changed) ?? ws.cells[0];
   const [lens, setLens] = useState<Lens>('matrix');
   const [activeId, setActiveId] = useState(initialCell?.id ?? '');
   const activeCell =
-    matrixSnapshot.cells.find((cell) => cell.id === activeId) ?? initialCell;
+    ws.cells.find((cell) => cell.id === activeId) ?? initialCell;
 
   const activate = (cell: Cell) => {
     setActiveId((current) => (current === cell.id ? current : cell.id));
@@ -34,7 +35,7 @@ export function StructurePage() {
       <PageHeader
         eyebrow="structure · layer × domain"
         title="The shape of the change"
-        description="Two cells changed, five are impacted. Hover or focus a cell to inspect its symbols and relations; click to open the code slice."
+        description={`${stats.changed} cells changed, ${stats.impacted} impacted. Hover or focus a cell to inspect its symbols and relations; click to open the code slice.`}
         actions={
           <div className="segmented" role="group" aria-label="Matrix lens">
             <button
@@ -59,14 +60,14 @@ export function StructurePage() {
         <Panel
           className="matrix-panel"
           title="Structure matrix"
-          subtitle={`${matrixStats.cells} cells · ${matrixStats.symbols} symbols · ${matrixStats.edges} edges`}
+          subtitle={`${stats.cells} cells · ${stats.symbols} symbols · ${stats.edges} edges`}
           actions={
             <div className="matrix-actions">
               <Pill tone="danger" dot>
-                {matrixStats.changed} changed
+                {stats.changed} changed
               </Pill>
               <Pill tone="warn" dot>
-                {matrixStats.impacted} impacted
+                {stats.impacted} impacted
               </Pill>
             </div>
           }
@@ -98,14 +99,14 @@ export function StructurePage() {
             />
           ) : (
             <StructureTable
-              cells={matrixSnapshot.cells}
+              cells={ws.cells}
               activeId={activeCell?.id}
               onActivate={activate}
               onOpen={openCell}
             />
           )}
           <div className="matrix-foot">
-            <span>generation {matrixSnapshot.generation}</span>
+            <span>generation {ws.generation}</span>
             <span>click a cell to open /code</span>
           </div>
         </Panel>

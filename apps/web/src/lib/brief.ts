@@ -1,4 +1,4 @@
-import { cells, checks, fileChanges, glyphs, sessions, tags } from '../mock/data';
+import type { WorkspaceData } from '../data/workspace';
 import type { Cell, CheckResult, TagRow } from '../mock/data';
 
 export type RiskLevel = 'low' | 'medium' | 'high';
@@ -37,21 +37,21 @@ function countChecks(rows: CheckResult[]): CheckCounts {
   );
 }
 
-function computeBrief(): BriefFacts {
-  const changedCells = cells.filter((cell) => cell.changed === true);
-  const impactedCells = cells.filter(
+export function buildBriefFacts(ws: WorkspaceData): BriefFacts {
+  const changedCells = ws.cells.filter((cell) => cell.changed === true);
+  const impactedCells = ws.cells.filter(
     (cell) => cell.changed !== true && cell.distance !== undefined,
   );
 
   const changedFiles = new Set(
-    changedCells.flatMap((cell) => (glyphs[cell.id] ?? []).map((glyph) => glyph.file)),
+    changedCells.flatMap((cell) => (ws.glyphs[cell.id] ?? []).map((glyph) => glyph.file)),
   );
-  const touchedTags = tags.filter(
+  const touchedTags = ws.tags.filter(
     (tag) => tag.status === 'accepted' && changedFiles.has(tag.file),
   );
-  const proposedTags = tags.filter((tag) => tag.status === 'proposed');
-  const orphanedTags = tags.filter((tag) => tag.status === 'orphaned');
-  const checkCounts = countChecks(checks);
+  const proposedTags = ws.tags.filter((tag) => tag.status === 'proposed');
+  const orphanedTags = ws.tags.filter((tag) => tag.status === 'orphaned');
+  const checkCounts = countChecks(ws.checks);
 
   const risk: RiskLevel =
     checkCounts.fail > 0 || checkCounts.warn >= 2
@@ -60,11 +60,12 @@ function computeBrief(): BriefFacts {
         ? 'low'
         : 'low';
 
-  const riskFactors = checks
+  const riskFactors = ws.checks
     .filter((check) => check.status !== 'pass')
     .map((check) => `${check.label}: ${check.message}`);
 
-  const reviewSession = sessions.find((session) => session.status === 'review') ?? sessions[0];
+  const reviewSession =
+    ws.sessions.find((session) => session.status === 'review') ?? ws.sessions[0];
 
   return {
     changedCells,
@@ -72,7 +73,7 @@ function computeBrief(): BriefFacts {
     touchedTags,
     proposedTags,
     orphanedTags,
-    checks,
+    checks: ws.checks,
     checkCounts,
     risk,
     riskFactors,
@@ -80,10 +81,8 @@ function computeBrief(): BriefFacts {
       source: reviewSession ? 'agent' : 'user',
       text: reviewSession ? reviewSession.title : 'Unattributed working tree change',
     },
-    files: fileChanges.length,
-    additions: fileChanges.reduce((sum, file) => sum + file.additions, 0),
-    deletions: fileChanges.reduce((sum, file) => sum + file.deletions, 0),
+    files: ws.fileChanges.length,
+    additions: ws.fileChanges.reduce((sum, file) => sum + file.additions, 0),
+    deletions: ws.fileChanges.reduce((sum, file) => sum + file.deletions, 0),
   };
 }
-
-export const briefFacts: BriefFacts = computeBrief();

@@ -3,8 +3,8 @@
 
 use axum::{Json, Router, extract::State, routing::get, routing::post};
 use fluid_core::{
-    DetectedWorkspace, SetupApplyRequest, SetupApplyResult, SetupFacts, SetupPort, SetupProposal,
-    SetupRequest, SetupStatus, parse_chat,
+    DetectedWorkspace, SetupApplyRequest, SetupApplyResult, SetupFacts, SetupPort,
+    SetupProjectSummary, SetupProposal, SetupRequest, SetupStatus, parse_chat,
 };
 
 use crate::{
@@ -21,19 +21,27 @@ pub(crate) fn api() -> Router<AppState> {
 }
 
 pub(crate) async fn status(State(state): State<AppState>) -> Result<Json<SetupStatus>, ApiError> {
-    let active_id = state
-        .inner
-        .projects
-        .read()
-        .await
+    let registry = state.inner.projects.read().await;
+    let active_id = registry
         .active()
         .map(|project| project.id)
         .unwrap_or_default();
-    state
+    let mut status = state
         .setup()
         .status(&active_id, setup::llm_available())
-        .map(Json)
-        .map_err(ApiError::from)
+        .map_err(ApiError::from)?;
+    status.projects = registry
+        .list()
+        .into_iter()
+        .filter(|project| project.id != "default" || registry.is_configured())
+        .map(|project| SetupProjectSummary {
+            active: project.id == active_id,
+            id: project.id,
+            name: project.name,
+            root: project.workspace_root,
+        })
+        .collect();
+    Ok(Json(status))
 }
 
 pub(crate) async fn propose(
@@ -114,6 +122,7 @@ pub(crate) async fn apply(
     let manifests = setup::registry_manifests();
     let mut registry = state.inner.projects.write().await;
     let result = setup::apply_setup(&mut registry, state.setup(), request, &manifests)?;
+    state.setup().mark_project_selected();
     Ok(Json(result))
 }
 

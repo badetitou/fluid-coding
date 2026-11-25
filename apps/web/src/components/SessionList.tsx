@@ -28,7 +28,7 @@ export function SessionList({ sessions, compact = false }: SessionListProps) {
         <li key={session.id} className="session" data-status={session.status}>
           <div className="session-top">
             <Pill tone={providerTone(session.provider)}>{session.provider}</Pill>
-            <span className="session-model">{session.model}</span>
+            <span className="session-model">{session.model ?? '—'}</span>
             <Pill tone={statusTone[session.status]}>{session.status}</Pill>
           </div>
           <Link className="session-title" to="/changes" title="Review this session's working tree">
@@ -37,8 +37,8 @@ export function SessionList({ sessions, compact = false }: SessionListProps) {
           {!compact ? <p className="session-note">{session.note}</p> : null}
           <div className="session-stats">
             <span>{session.files} files</span>
-            <span className="diff-add">+{session.additions}</span>
-            <span className="diff-del">−{session.deletions}</span>
+            <span className="diff-add">+{session.additions ?? '—'}</span>
+            <span className="diff-del">−{session.deletions ?? '—'}</span>
           </div>
         </li>
       ))}

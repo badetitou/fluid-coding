@@ -35,6 +35,14 @@ impl TaskStore {
         self.by_key.insert(task.key.clone(), task)
     }
 
+    /// Replaces one provider's snapshot atomically, removing issues closed or hidden remotely.
+    pub fn replace_source(&mut self, source: TaskSource, tasks: impl IntoIterator<Item = Task>) {
+        self.by_key.retain(|_, task| task.source != source);
+        for task in tasks {
+            self.upsert(task);
+        }
+    }
+
     pub fn get(&self, key: &str) -> Option<&Task> {
         self.by_key.get(key)
     }

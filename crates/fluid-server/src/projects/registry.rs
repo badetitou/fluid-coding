@@ -59,6 +59,7 @@ impl ProjectRegistry {
     pub(crate) fn from_env(workspace: &Path) -> Result<Self, RegistryError> {
         let home = std::env::var_os("FLUID_CODING_HOME")
             .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
             .unwrap_or_else(|| workspace.join(".fluid-home"));
         let index = std::env::var_os("FLUID_PROJECTS_INDEX").map(PathBuf::from);
         Self::discover(workspace, home, index)

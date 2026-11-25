@@ -1,4 +1,4 @@
-import type { DetectedWorkspace, SetupGuidedInput, SetupRepoInput } from '@fluid-coding/contracts';
+import { repoKeyFromPath, type DetectedWorkspace, type SetupGuidedInput, type SetupRepoInput } from '@fluid-coding/contracts';
 
 /**
  * Seeds the guided form from filesystem facts exactly once.
@@ -26,7 +26,7 @@ export function seedGuidedFromDetection(
 function detectedRepos(detected: DetectedWorkspace): SetupRepoInput[] {
   const fallback = detected.name || 'project';
   return detected.repoPaths.map((path) => ({
-    repoKey: path === '.' ? fallback : path.split('/').filter(Boolean).at(-1) || fallback,
+    repoKey: repoKeyFromPath(path === '.' ? fallback : path.split('/').filter(Boolean).at(-1) || fallback),
     path,
   }));
 }

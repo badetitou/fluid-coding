@@ -1,4 +1,4 @@
-import { repo } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { tokenizeLine } from '../lib/codeTokens';
 import { Pill } from './Pill';
 
@@ -9,7 +9,8 @@ interface CodeViewerProps {
 }
 
 export function CodeViewer({ path, tags, lines }: CodeViewerProps) {
-  const vscodeHref = `vscode://file${repo.root}/${path}`;
+  const { repo } = useWorkspace();
+  const vscodeHref = repo.root !== null ? `vscode://file${repo.root}/${path}` : undefined;
 
   return (
     <section className="code-viewer" aria-label={`Read-only source of ${path}`}>
@@ -55,7 +56,6 @@ export function CodeViewer({ path, tags, lines }: CodeViewerProps) {
       </div>
       <footer className="code-foot">
         <span>{lines.length} lines</span>
-        <span>TypeScript · tree-sitter + SCIP</span>
       </footer>
     </section>
   );

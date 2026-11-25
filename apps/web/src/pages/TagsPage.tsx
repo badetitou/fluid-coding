@@ -15,7 +15,7 @@ import {
   type TagDecision,
   type TagFilter,
 } from '../lib/tags';
-import { tags } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 
 const filters: { id: TagFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -25,14 +25,14 @@ const filters: { id: TagFilter; label: string }[] = [
   { id: 'rejected', label: 'Rejected' },
 ];
 
-const taxonomy = taxonomySummary(tags);
-
 export function TagsPage() {
+  const { tags } = useWorkspace();
+  const taxonomy = taxonomySummary(tags);
   const [filter, setFilter] = useState<TagFilter>('all');
   const [query, setQuery] = useState('');
   const [decisions, setDecisions] = useState<Record<string, TagDecision>>({});
 
-  const views = useMemo(() => buildTagViews(tags, decisions), [decisions]);
+  const views = useMemo(() => buildTagViews(tags, decisions), [tags, decisions]);
   const counts = useMemo(() => tagCounts(views), [views]);
   const rows = useMemo(() => filterTags(views, filter, query), [views, filter, query]);
 
