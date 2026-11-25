@@ -50,11 +50,25 @@ export const setupProjectSummarySchema = z.object({
 });
 export type SetupProjectSummary = z.infer<typeof setupProjectSummarySchema>;
 
+export const workspaceSourceSchema = z.enum(['env', 'currentDir', 'gitRoot', 'manifest']);
+export type WorkspaceSource = z.infer<typeof workspaceSourceSchema>;
+
+export const detectedWorkspaceSchema = z.object({
+  root: nonBlank,
+  name: z.string(),
+  gitRoot: z.boolean(),
+  configured: z.boolean(),
+  source: workspaceSourceSchema,
+  repoPaths: z.array(nonBlank).default([]),
+});
+export type DetectedWorkspace = z.infer<typeof detectedWorkspaceSchema>;
+
 export const setupStatusSchema = z.object({
   needsSetup: z.boolean(),
   projects: z.array(setupProjectSummarySchema).default([]),
   availablePlugins: z.array(pluginManifestSchema).default([]),
   llmAvailable: z.boolean().default(false),
+  detectedWorkspace: detectedWorkspaceSchema.nullable().default(null),
 });
 export type SetupStatus = z.infer<typeof setupStatusSchema>;
 

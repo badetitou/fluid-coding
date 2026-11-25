@@ -1,0 +1,84 @@
+{
+  "projects": [{ "id": 1, "name": "proj", "path_with_namespace": "group/proj" }],
+  "mrs": [
+    {
+      "iid": 12,
+      "title": "Add forge port",
+      "state": "opened",
+      "author": { "username": "alice" },
+      "source_branch": "forge",
+      "target_branch": "main",
+      "web_url": "https://gitlab.example.com/group/proj/-/merge_requests/12",
+      "updated_at": "2026-11-25T10:00:00Z",
+      "description": "MR body"
+    },
+    {
+      "iid": 13,
+      "title": "Merged one",
+      "state": "merged",
+      "author": { "username": "alice" },
+      "source_branch": "merged-branch",
+      "target_branch": "main",
+      "web_url": "https://gitlab.example.com/group/proj/-/merge_requests/13",
+      "updated_at": "2026-11-24T10:00:00Z",
+      "description": ""
+    },
+    {
+      "iid": 14,
+      "title": "Closed one",
+      "state": "closed",
+      "author": { "username": "bob" },
+      "source_branch": "closed-branch",
+      "target_branch": "main",
+      "web_url": "https://gitlab.example.com/group/proj/-/merge_requests/14",
+      "updated_at": "2026-11-23T10:00:00Z",
+      "description": ""
+    }
+  ],
+  "mr12": {
+    "iid": 12,
+    "title": "Add forge port",
+    "state": "opened",
+    "author": { "username": "alice" },
+    "source_branch": "forge",
+    "target_branch": "main",
+    "web_url": "https://gitlab.example.com/group/proj/-/merge_requests/12",
+    "updated_at": "2026-11-25T10:00:00Z",
+    "description": "MR body"
+  },
+  "changes12": {
+    "changes": [
+      {
+        "old_path": "",
+        "new_path": "src/new.rs",
+        "new_file": true,
+        "deleted_file": false,
+        "renamed_file": false,
+        "diff": "@@ -0,0 +1,2 @@\n+one\n+two\n"
+      },
+      {
+        "old_path": "src/gone.rs",
+        "new_path": "",
+        "new_file": false,
+        "deleted_file": true,
+        "renamed_file": false,
+        "diff": "@@ -1,2 +0,0 @@\n-old\n-another\n"
+      },
+      {
+        "old_path": "src/old.rs",
+        "new_path": "src/renamed.rs",
+        "new_file": false,
+        "deleted_file": false,
+        "renamed_file": true,
+        "diff": "@@ -1 +1 @@\n-a\n+b\n"
+      }
+    ]
+  },
+  "commits12": [
+    { "id": "abc123", "title": "Add forge contracts", "author_name": "alice" }
+  ],
+  "statuses12": [
+    { "name": "build", "status": "success", "target_url": "https://ci.example.com/1" },
+    { "name": "lint", "status": "pending", "target_url": "" }
+  ]
+}

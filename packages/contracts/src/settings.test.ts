@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import {
+  generalSettingsPatchSchema,
+  generalSettingsViewSchema,
+  llmProviderIdSchema,
+  llmProviderSchema,
+  projectSettingsViewSchema,
+} from './settings';
+import { themeIdSchema, themeTokensSchema } from './theme';
+
+const provider = {
+  id: 'claude',
+  label: 'Claude',
+  command: 'claude -p',
+  detected: true,
+  path: '/usr/local/bin/claude',
+  source: 'default',
+};
+
+const general = {
+  version: 1,
+  providers: [
+    provider,
+    { ...provider, id: 'opencode', label: 'opencode', command: 'opencode', detected: false, path: null },
+  ],
+  selected: 'claude',
+  effectiveCommand: 'claude -p',
+  theme: 'fluid-dark',
+};
+
+const project = {
+  configured: true,
+  id: 'atlas',
+  name: 'Atlas',
+  root: '/work/atlas',
+  repos: [{ key: 'web', path: 'apps/web', languages: ['typescript'] }],
+  defaultTrust: 'propose',
+  plugins: ['ts-static'],
+  taskProviders: ['local'],
+  dataSource: 'real',
+  warnings: [],
+};
+
+describe('settings wire contract', () => {
+  it('parses valid general and project views', () => {
+    expect(generalSettingsViewSchema.parse(general).selected).toBe('claude');
+    expect(generalSettingsViewSchema.parse(general).theme).toBe('fluid-dark');
+    expect(generalSettingsViewSchema.parse({ ...general, theme: undefined }).theme).toBe(
+      'fluid-dark',
+    );
+    expect(llmProviderSchema.parse(provider).detected).toBe(true);
+    const parsed = projectSettingsViewSchema.parse(project);
+    expect(parsed.repos[0]?.key).toBe('web');
+    expect(parsed.dataSource).toBe('real');
+    expect(
+      projectSettingsViewSchema.parse({ ...project, configured: false, id: null, repos: [] }),
+    ).toMatchObject({ configured: false, repos: [] });
+  });
+
+  it('rejects unknown providers, bad versions and out-of-range enums', () => {
+    expect(llmProviderIdSchema.safeParse('gemini').success).toBe(false);
+    expect(generalSettingsViewSchema.safeParse({ ...general, version: 2 }).success).toBe(false);
+    expect(
+      generalSettingsViewSchema.safeParse({
+        ...general,
+        providers: [{ ...provider, id: 'gemini' }],
+      }).success,
+    ).toBe(false);
+    expect(llmProviderSchema.safeParse({ ...provider, source: 'path' }).success).toBe(false);
+    expect(projectSettingsViewSchema.safeParse({ ...project, defaultTrust: 'auto-all' }).success).toBe(false);
+    expect(projectSettingsViewSchema.safeParse({ ...project, dataSource: 'remote' }).success).toBe(false);
+  });
+
+  it('accepts partial patches and strips unknown keys', () => {
+    const patch = generalSettingsPatchSchema.parse({
+      selected: 'codex',
+      commands: { claude: 'claude -p --verbose' },
+      unrelated: true,
+    });
+    expect(patch).toEqual({
+      selected: 'codex',
+      commands: { claude: 'claude -p --verbose' },
+    });
+    expect(generalSettingsPatchSchema.parse({ selected: null }).selected).toBeNull();
+    expect(generalSettingsPatchSchema.parse({ theme: 'badetitou-light' }).theme).toBe(
+      'badetitou-light',
+    );
+    expect(generalSettingsPatchSchema.safeParse({ theme: 'unknown' }).success).toBe(false);
+    expect(generalSettingsPatchSchema.parse({}).commands).toBeUndefined();
+    expect(
+      generalSettingsPatchSchema.safeParse({ commands: { gemini: 'gemini' } }).success,
+    ).toBe(false);
+    expect(generalSettingsPatchSchema.safeParse({ selected: 'gemini' }).success).toBe(false);
+  });
+});
+
+describe('theme contract (ported from fluid)', () => {
+  const tokens = {
+    primary: '#3b82f6',
+    surface: '#ffffff',
+    surfaceCard: '#f9fafb',
+    surfaceElevated: '#ffffff',
+    border: '#d1d5db',
+    borderSubtle: '#e5e7eb',
+    ink: '#111827',
+    inkSecondary: '#374151',
+    inkMuted: '#6b7280',
+    link: '#1d4ed8',
+    selected: '#f3f4f6',
+  };
+
+  it('exposes the six stable machine-level theme ids', () => {
+    expect(themeIdSchema.options).toEqual([
+      'fluid-dark',
+      'badetitou-light',
+      'badetitou-dark',
+      'solarized-light',
+      'solarized-dark',
+      'high-contrast',
+    ]);
+  });
+
+  it('validates colors without allowing url() or semicolon injection', () => {
+    expect(themeTokensSchema.safeParse(tokens).success).toBe(true);
+    expect(themeTokensSchema.safeParse({ ...tokens, primary: 'url(http://x)' }).success).toBe(false);
+    expect(themeTokensSchema.safeParse({ ...tokens, primary: 'red; x' }).success).toBe(false);
+  });
+});

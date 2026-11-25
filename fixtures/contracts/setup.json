@@ -11,7 +11,15 @@
         "capabilities": ["parse", "symbols"]
       }
     ],
-    "llmAvailable": false
+    "llmAvailable": false,
+    "detectedWorkspace": {
+      "root": "/Users/dev/fluid",
+      "name": "fluid",
+      "gitRoot": true,
+      "configured": false,
+      "source": "gitRoot",
+      "repoPaths": [".", "apps/web"]
+    }
   },
   "request": {
     "mode": "chat",

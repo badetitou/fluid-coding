@@ -1,0 +1,73 @@
+use std::{
+    collections::BTreeMap,
+    fs,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use super::{
+    model::GeneralSettings,
+    store::{read, write},
+    view::settings_path_in,
+};
+
+fn temp_home() -> std::path::PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "fluid-settings-store-{nanos}-{}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&path).expect("temp home");
+    path
+}
+
+#[test]
+fn missing_and_invalid_files_fall_back_to_defaults() {
+    let home = temp_home();
+    let path = settings_path_in(&home);
+    assert_eq!(read(&path), GeneralSettings::default());
+
+    fs::write(&path, "{not json").expect("invalid file");
+    assert_eq!(read(&path), GeneralSettings::default());
+
+    fs::write(&path, r#"{"version":2,"selected":"codex"}"#).expect("wrong version");
+    assert_eq!(read(&path), GeneralSettings::default());
+
+    fs::write(&path, r#"{"version":1,"selected":"unknown"}"#).expect("unknown id");
+    assert_eq!(read(&path), GeneralSettings::default());
+
+    fs::write(&path, r#"{"version":1,"theme":"unknown"}"#).expect("unknown theme");
+    assert_eq!(read(&path), GeneralSettings::default());
+
+    fs::write(&path, r#"{"version":1,"selected":"codex"}"#).expect("legacy config without theme");
+    assert_eq!(read(&path).theme, "fluid-dark");
+    fs::remove_dir_all(home).expect("cleanup");
+}
+
+#[test]
+fn write_creates_the_home_and_round_trips() {
+    let home = temp_home();
+    let nested = home.join("nested");
+    let path = settings_path_in(&nested);
+    let settings = GeneralSettings {
+        version: 1,
+        selected: Some("claude".into()),
+        commands: BTreeMap::from([
+            ("opencode".into(), "opencode".into()),
+            ("claude".into(), "claude -p".into()),
+        ]),
+        theme: "badetitou-light".into(),
+    };
+    write(&path, &settings).expect("write");
+    assert!(path.is_file());
+    assert_eq!(read(&path), settings);
+    let text = fs::read_to_string(&path).expect("text");
+    assert!(!text.contains("tmp"));
+    assert!(
+        !text.contains("token") && !text.contains("secret"),
+        "no secrets stored"
+    );
+    fs::remove_dir_all(home).expect("cleanup");
+}

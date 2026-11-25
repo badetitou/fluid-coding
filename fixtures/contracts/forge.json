@@ -1,0 +1,179 @@
+{
+  "manifest": {
+    "id": "forge:github",
+    "label": "GitHub",
+    "kind": "forge",
+    "version": "0.1.0",
+    "capabilities": ["reviews:read"],
+    "config": null,
+    "runtime": "native",
+    "host": "server",
+    "entry": "",
+    "permissions": ["network:out", "forge:read"],
+    "slots": [],
+    "contractVersion": 1
+  },
+  "accounts": [
+    {
+      "id": "acct-gh",
+      "kind": "github",
+      "label": "GitHub",
+      "username": "octocat",
+      "authMethod": "pat",
+      "scopes": ["repo"]
+    },
+    {
+      "id": "acct-gl",
+      "kind": "gitlab",
+      "label": "GitLab self-hosted",
+      "baseUrl": "https://gitlab.example.com",
+      "username": "alice",
+      "authMethod": "pat",
+      "scopes": ["api"]
+    }
+  ],
+  "detail": {
+    "summary": {
+      "id": "github:badetitou/fluid#8",
+      "accountId": "acct-gh",
+      "kind": "github",
+      "title": "Add forge port",
+      "author": "octocat",
+      "state": "open",
+      "sourceBranch": "forge-port",
+      "targetBranch": "main",
+      "url": "https://github.com/badetitou/fluid/pull/8",
+      "updatedAt": "2026-11-25T10:00:00Z"
+    },
+    "body": "Review body from the author.",
+    "files": [
+      {
+        "path": "crates/fluid-core/src/plugins/forge.rs",
+        "status": "added",
+        "additions": 320,
+        "deletions": 0
+      },
+      {
+        "path": "src/old.rs",
+        "status": "removed",
+        "additions": 0,
+        "deletions": 7,
+        "patch": "@@ -1,7 +0,0 @@"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "abc123",
+        "message": "Add forge contracts",
+        "author": "octocat"
+      }
+    ],
+    "checks": [
+      {
+        "name": "build",
+        "status": "passed",
+        "url": "https://github.com/badetitou/fluid/runs/1"
+      },
+      {
+        "name": "lint",
+        "status": "pending"
+      }
+    ]
+  },
+  "requests": [
+    { "kind": "listAccounts" },
+    {
+      "kind": "addAccount",
+      "input": {
+        "kind": "gitlab",
+        "label": "GitLab self-hosted",
+        "baseUrl": "https://gitlab.example.com",
+        "username": "alice",
+        "token": "glpat-12345678",
+        "scopes": ["api"]
+      }
+    },
+    { "kind": "removeAccount", "id": "acct-gl" },
+    { "kind": "listReviews", "accountId": "acct-gh", "state": "open" },
+    { "kind": "listReviews", "accountId": "acct-gh" },
+    { "kind": "getReview", "accountId": "acct-gh", "id": "github:badetitou/fluid#8" }
+  ],
+  "responses": [
+    {
+      "kind": "accounts",
+      "accounts": [
+        {
+          "id": "acct-gh",
+          "kind": "github",
+          "label": "GitHub",
+          "username": "octocat",
+          "authMethod": "pat",
+          "scopes": ["repo"]
+        }
+      ]
+    },
+    {
+      "kind": "account",
+      "account": {
+        "id": "acct-gl",
+        "kind": "gitlab",
+        "label": "GitLab self-hosted",
+        "baseUrl": "https://gitlab.example.com",
+        "username": "alice",
+        "authMethod": "pat",
+        "scopes": ["api"]
+      }
+    },
+    { "kind": "removed", "id": "acct-gl" },
+    {
+      "kind": "reviews",
+      "reviews": [
+        {
+          "id": "github:badetitou/fluid#8",
+          "accountId": "acct-gh",
+          "kind": "github",
+          "title": "Add forge port",
+          "author": "octocat",
+          "state": "open",
+          "sourceBranch": "forge-port",
+          "targetBranch": "main",
+          "url": "https://github.com/badetitou/fluid/pull/8",
+          "updatedAt": "2026-11-25T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "kind": "review",
+      "review": {
+        "summary": {
+          "id": "github:badetitou/fluid#8",
+          "accountId": "acct-gh",
+          "kind": "github",
+          "title": "Add forge port",
+          "author": "octocat",
+          "state": "open",
+          "sourceBranch": "forge-port",
+          "targetBranch": "main",
+          "url": "https://github.com/badetitou/fluid/pull/8",
+          "updatedAt": "2026-11-25T10:00:00Z"
+        },
+        "body": "Review body from the author.",
+        "files": [
+          {
+            "path": "crates/fluid-core/src/plugins/forge.rs",
+            "status": "added",
+            "additions": 320,
+            "deletions": 0
+          }
+        ],
+        "commits": [],
+        "checks": [
+          {
+            "name": "lint",
+            "status": "pending"
+          }
+        ]
+      }
+    }
+  ]
+}

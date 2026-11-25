@@ -1,9 +1,11 @@
 mod agents;
 mod edit;
+mod forge;
 mod general;
 mod languages;
 mod narrative;
 mod projects;
+mod settings;
 mod setup;
 mod tasks;
 
@@ -48,5 +50,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .nest("/narrative", narrative::api())
         .nest("/languages", languages::api())
         .nest("/setup", setup::api())
+        .nest("/settings", settings::api())
+        .nest("/forge", forge::api())
         .with_state(state)
 }

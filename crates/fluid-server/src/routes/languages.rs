@@ -142,6 +142,7 @@ mod tests {
                 "typescript-static",
                 "javascript-static",
                 "java-static",
+                "rust-static",
                 "pharo-static"
             ]
         );

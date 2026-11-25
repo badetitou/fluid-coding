@@ -31,12 +31,18 @@ AI agents are in [AGENTS.md](./AGENTS.md).
 
 The local-first app bundles the built web assets and the Rust server in one binary; it serves on
 `127.0.0.1` and opens a native macOS window hosting the UI in WKWebView. No sudo, no network, no
-Electron/Tauri. Non-macOS builds fall back to the default browser.
+Electron/Tauri. Non-macOS builds fall back to the default browser. macOS Edit shortcuts
+(⌘C/⌘V/⌘X/⌘A/⌘Z) work in app inputs thanks to the native Edit menu.
 
 ```bash
 bash scripts/install-local.sh        # builds, then copies to ~/Applications
 open "$HOME/Applications/fluid-coding.app"
 ```
+
+After `scripts/install-local.sh`, `fluid .` opens the project in the current directory (add the
+printed bin dir to `PATH` if needed). `fluid-coding ~/dev/my-project` binds the app to that real
+local project; first run opens the “Connect this project” screen, with the detected root already
+filled in.
 
 `INSTALL_DIR=/somewhere bash scripts/install-local.sh` changes the destination. To build the bundle
 without installing, run `bash scripts/build-app.sh` and open `dist/fluid-coding.app`. The bundle is

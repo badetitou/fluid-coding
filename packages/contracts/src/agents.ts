@@ -8,7 +8,7 @@ const nonBlank = z.string().refine((value) => value.trim().length > 0, 'must not
 export const agentTrustModeSchema = z.enum(['propose', 'edit', 'auto']);
 export type AgentTrustMode = z.infer<typeof agentTrustModeSchema>;
 
-export const pluginKindSchema = z.enum(['agent', 'language', 'narrative', 'editor']);
+export const pluginKindSchema = z.enum(['agent', 'language', 'narrative', 'editor', 'forge']);
 export type PluginKind = z.infer<typeof pluginKindSchema>;
 
 /** Mirrors fluid_core::plugins::registry::{PluginRuntime, PluginHost, PluginPermission}. */
@@ -26,6 +26,8 @@ export const pluginPermissionSchema = z.enum([
   'tasks:read',
   'network:out',
   'process:spawn',
+  'forge:read',
+  'forge:write',
 ]);
 export type PluginPermission = z.infer<typeof pluginPermissionSchema>;
 

@@ -24,6 +24,39 @@ async fn status_reports_no_project_and_the_real_plugin_registry() {
     assert!(ids.contains(&"fake"));
     assert!(ids.contains(&"typescript-static"));
     assert_eq!(body["llmAvailable"], false);
+    let detected = body["detectedWorkspace"]
+        .as_object()
+        .expect("detected workspace");
+    assert!(!detected["root"].as_str().unwrap_or_default().is_empty());
+    assert!(
+        detected["repoPaths"]
+            .as_array()
+            .is_some_and(|paths| !paths.is_empty())
+    );
+}
+
+#[tokio::test]
+async fn chat_cannot_replace_the_detected_local_root() {
+    let sandbox = Sandbox::new();
+    let checkout_path = checkout(&sandbox.workspace(), ".");
+    let root = fs::canonicalize(checkout_path).expect("canonical root");
+    let router = sandbox.router();
+    let mut request = guided(&root, &[]);
+    request["mode"] = json!("chat");
+    request["text"] = json!("Refine this project at /definitely/not/a/real/directory");
+    let (status, proposal) = call(&router, Method::POST, "/api/setup/propose", request).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        proposal["project"]["root"].as_str(),
+        Some(root.to_str().expect("utf8 root"))
+    );
+    assert!(
+        proposal["warnings"]
+            .as_array()
+            .expect("warnings")
+            .iter()
+            .any(|warning| warning.to_string().contains("detected local project"))
+    );
 }
 
 #[tokio::test]

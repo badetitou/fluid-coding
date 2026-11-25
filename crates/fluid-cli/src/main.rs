@@ -3,6 +3,8 @@ mod assets;
 mod error;
 mod extract;
 #[cfg(target_os = "macos")]
+mod menu;
+#[cfg(target_os = "macos")]
 mod native;
 mod server;
 mod window;
@@ -25,6 +27,10 @@ fn main() -> Result<(), AppError> {
 
     // SAFETY: setup is single-threaded; no server task or request handler exists yet.
     unsafe { std::env::set_var("FLUID_WEB_DIST", &web_dir) };
+    if let Some(workspace) = &options.workspace {
+        // The server reads this when building AppState/SetupContext; it must happen before demo_app.
+        unsafe { std::env::set_var("FLUID_WORKSPACE", workspace) };
+    }
     let app = fluid_server::demo_app()?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

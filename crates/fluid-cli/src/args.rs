@@ -1,21 +1,27 @@
+use std::{fs, path::PathBuf};
+
 use crate::error::AppError;
 
 pub(crate) const HELP: &str = "\
 fluid-coding — local-first structure workbench
 
-usage: fluid-coding [--port <n>] [--no-open] [--print-url] [--help]
+usage: fluid-coding [PROJECT_PATH] [--workspace <path>] [--port <n>] [--no-open] [--print-url] [--help]
 
-  --port <n>   prefer this loopback port; the next 19 ports are tried if busy
-  --no-open    do not open the app (native window on macOS, browser elsewhere)
-  --print-url  print only the URL on stdout (still serves until Ctrl-C)
-  --help       show this help
+  PROJECT_PATH  connect the app to this local project directory
+  --workspace   same as PROJECT_PATH, as an explicit flag (do not use both)
+  --port <n>    prefer this loopback port; the next 19 ports are tried if busy
+  --no-open     do not open the app (native window on macOS, browser elsewhere)
+  --print-url   print only the URL on stdout (still serves until Ctrl-C)
+  --help        show this help
 ";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Options {
     pub port: u16,
     pub open: bool,
     pub print_url: bool,
+    /// Canonical project directory; `None` keeps the inherited `FLUID_WORKSPACE`/current directory.
+    pub workspace: Option<PathBuf>,
 }
 
 /// `None` means `--help` was requested.
@@ -28,8 +34,10 @@ where
         port: 4200,
         open: true,
         print_url: false,
+        workspace: None,
     };
     let mut seen_no_open = false;
+    let mut positional: Option<String> = None;
     let mut args = args.into_iter().skip(1);
 
     while let Some(arg) = args.next() {
@@ -49,10 +57,68 @@ where
                 options.port = port(raw.as_ref())?;
             }
             _ if arg.starts_with("--port=") => options.port = port(&arg[7..])?,
-            _ => return Err(AppError::Usage(format!("unknown argument `{arg}`"))),
+            "--workspace" => {
+                let raw = args
+                    .next()
+                    .ok_or_else(|| AppError::Usage("`--workspace` needs a directory".into()))?;
+                set_workspace(&mut options.workspace, raw.as_ref())?;
+            }
+            _ if arg.starts_with("--workspace=") => {
+                set_workspace(&mut options.workspace, &arg[12..])?;
+            }
+            _ if arg.starts_with('-') => {
+                return Err(AppError::Usage(format!("unknown argument `{arg}`")));
+            }
+            other => {
+                if positional.is_some() {
+                    return Err(AppError::Usage(
+                        "only one project path is allowed; use [PROJECT_PATH] or --workspace"
+                            .into(),
+                    ));
+                }
+                positional = Some(other.to_string());
+            }
         }
     }
+    if let Some(raw) = positional {
+        set_workspace(&mut options.workspace, &raw)?;
+    }
     Ok(Some(options))
+}
+
+fn set_workspace(slot: &mut Option<PathBuf>, raw: &str) -> Result<(), AppError> {
+    if slot.is_some() {
+        return Err(AppError::Usage(
+            "use either [PROJECT_PATH] or --workspace, not both".into(),
+        ));
+    }
+    *slot = Some(workspace(raw)?);
+    Ok(())
+}
+
+/// Canonicalize up front: the server must bind to the exact directory the user named.
+fn workspace(raw: &str) -> Result<PathBuf, AppError> {
+    let expanded = if raw == "~" {
+        Some(home()?)
+    } else if let Some(rest) = raw.strip_prefix("~/") {
+        Some(home()?.join(rest))
+    } else {
+        None
+    };
+    let path = expanded.unwrap_or_else(|| PathBuf::from(raw));
+    let canonical =
+        fs::canonicalize(&path).map_err(|_| AppError::InvalidWorkspace(raw.to_owned()))?;
+    if canonical.is_dir() {
+        Ok(canonical)
+    } else {
+        Err(AppError::InvalidWorkspace(raw.to_owned()))
+    }
+}
+
+fn home() -> Result<PathBuf, AppError> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or(AppError::NoHome)
 }
 
 fn port(raw: &str) -> Result<u16, AppError> {
@@ -66,6 +132,16 @@ fn port(raw: &str) -> Result<u16, AppError> {
 mod tests {
     use super::*;
 
+    fn temp_dir(name: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("fluid-cli-args-{name}-{nanos}"));
+        fs::create_dir_all(&path).expect("temp directory");
+        path
+    }
+
     #[test]
     fn defaults_are_local_and_open() {
         let parsed = parse(["fluid-coding"]).unwrap().unwrap();
@@ -74,7 +150,8 @@ mod tests {
             Options {
                 port: 4200,
                 open: true,
-                print_url: false
+                print_url: false,
+                workspace: None,
             }
         );
     }
@@ -89,12 +166,66 @@ mod tests {
             Options {
                 port: 4321,
                 open: false,
-                print_url: true
+                print_url: true,
+                workspace: None,
             }
         );
 
         let parsed = parse(["fluid-coding", "--port=5000"]).unwrap().unwrap();
         assert_eq!(parsed.port, 5000);
+    }
+
+    #[test]
+    fn accepts_a_positional_project_and_an_explicit_workspace() {
+        let project = temp_dir("project");
+        let canonical = fs::canonicalize(&project).expect("canonical");
+        let positional = parse(["fluid-coding", project.to_str().expect("utf8")])
+            .unwrap()
+            .unwrap();
+        assert_eq!(positional.workspace, Some(canonical.clone()));
+
+        let flag = parse([
+            "fluid-coding",
+            "--workspace",
+            project.to_str().expect("utf8"),
+            "--port=4321",
+        ])
+        .unwrap()
+        .unwrap();
+        assert_eq!(flag.workspace, Some(canonical));
+        assert_eq!(flag.port, 4321);
+        let _ = fs::remove_dir_all(project);
+    }
+
+    #[test]
+    fn rejects_both_project_path_forms_and_extra_paths() {
+        let project = temp_dir("conflict");
+        let path = project.to_str().expect("utf8");
+        assert!(matches!(
+            parse(["fluid-coding", path, "--workspace", path]),
+            Err(AppError::Usage(_))
+        ));
+        assert!(matches!(
+            parse(["fluid-coding", path, path]),
+            Err(AppError::Usage(_))
+        ));
+        let _ = fs::remove_dir_all(project);
+    }
+
+    #[test]
+    fn rejects_missing_or_non_directory_project_paths() {
+        let project = temp_dir("file");
+        let file = project.join("not-a-dir");
+        fs::write(&file, "x").expect("file");
+        assert!(matches!(
+            parse(["fluid-coding", "/definitely/not/a/fluid/project"]),
+            Err(AppError::InvalidWorkspace(_))
+        ));
+        assert!(matches!(
+            parse(["fluid-coding", "--workspace", file.to_str().expect("utf8")]),
+            Err(AppError::InvalidWorkspace(_))
+        ));
+        let _ = fs::remove_dir_all(project);
     }
 
     #[test]
@@ -141,8 +272,15 @@ mod tests {
             Options {
                 port: 4321,
                 open: true,
-                print_url: true
+                print_url: true,
+                workspace: None,
             }
         );
+    }
+
+    #[test]
+    fn help_lists_the_workspace_arguments() {
+        assert!(HELP.contains("[PROJECT_PATH]"));
+        assert!(HELP.contains("--workspace"));
     }
 }

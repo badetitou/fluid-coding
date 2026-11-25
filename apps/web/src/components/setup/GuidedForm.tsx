@@ -26,7 +26,7 @@ export function GuidedForm({ value, plugins, busy, onChange, onPropose }: Guided
   const pluginOptions = plugins.map((plugin) => ({ value: plugin.id, label: plugin.label }));
 
   return (
-    <Panel title="Guided setup" subtitle="checkboxes and dropdowns · no chat required">
+    <Panel title="Refine by form" subtitle="the detected project is already filled in · no chat required">
       <form
         className="run-form"
         onSubmit={(event) => {

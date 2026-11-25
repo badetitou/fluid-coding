@@ -74,11 +74,17 @@ export type PharoConfig = z.infer<typeof pharoConfigSchema>;
 export const languageProviderManifestsSchema = z.array(languageProviderSchema).default([]);
 export type LanguageProviderManifests = z.infer<typeof languageProviderManifestsSchema>;
 
-/** A pure code-intelligence query: the host reads `path`/`source` and returns graph facts. */
+/**
+ * A pure code-intelligence query: the host reads `path`/`source` and returns graph facts.
+ * Language ids, extensions and project markers come from `badetitou/model` (`model-detect`);
+ * fluid is only the shared UI/contract layer. The built-in static provider is a deterministic
+ * fallback, while full SCIP-backed Rust semantics come from `model-lang-rust` through a future
+ * typed adapter.
+ */
 export const languageQuerySchema = z.object({
   path: z.string().min(1),
   source: z.string(),
-  language: z.enum(['typescript', 'javascript', 'java', 'pharo']).optional(),
+  language: z.enum(['typescript', 'javascript', 'java', 'pharo', 'rust']).optional(),
   symbols: z.boolean().default(true),
   relations: z.boolean().default(true),
 });

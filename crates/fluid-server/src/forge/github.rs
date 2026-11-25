@@ -1,0 +1,232 @@
+//! GitHub REST adapter. Only reads: PR list, one PR, files, commits and check runs/statuses.
+
+use fluid_core::{
+    ForgeCheck, ForgeCheckStatus, ForgeCommit, ForgeFileChange, ForgeFileStatus, ForgeKind,
+    ForgeReviewDetail, ForgeReviewState, ForgeReviewSummary, PluginError, review_id,
+};
+use reqwest::Client;
+use serde_json::Value;
+
+use super::{
+    StoredAccount, UNKNOWN_REVIEW, forge_error,
+    http::{ForgeHttp, array_field, str_field, u64_field, valid_project},
+};
+
+pub(super) async fn list_reviews(
+    client: &Client,
+    account: &StoredAccount,
+) -> Result<Vec<ForgeReviewSummary>, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    let repos = http
+        .get("/user/repos?per_page=100&affiliation=owner,collaborator,organization_member")
+        .await?;
+    let mut reviews = Vec::new();
+    for repo in repos
+        .as_ref()
+        .map(|value| array_field(value, ""))
+        .unwrap_or_default()
+    {
+        let project = str_field(repo, "full_name");
+        if !valid_project(&project) {
+            continue;
+        }
+        let path = format!("/repos/{project}/pulls?state=all&per_page=100");
+        let Some(pulls) = http.get(&path).await? else {
+            continue;
+        };
+        for pull in array_field(&pulls, "") {
+            if let Some(summary) = summary(&account.public.id, &project, pull) {
+                reviews.push(summary);
+            }
+        }
+    }
+    Ok(reviews)
+}
+
+pub(super) async fn get_review(
+    client: &Client,
+    account: &StoredAccount,
+    project: &str,
+    number: u64,
+) -> Result<ForgeReviewDetail, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    let path = format!("/repos/{project}/pulls/{number}");
+    let pull = http
+        .get(&path)
+        .await?
+        .ok_or_else(|| forge_error(UNKNOWN_REVIEW))?;
+    let summary =
+        summary(&account.public.id, project, &pull).ok_or_else(|| forge_error(UNKNOWN_REVIEW))?;
+
+    let files = http.get(&format!("{path}/files")).await?;
+    let commits = http.get(&format!("{path}/commits")).await?;
+    let sha = str_field(&pull, "head.sha");
+    let checks = load_checks(&http, project, &sha).await?;
+
+    Ok(ForgeReviewDetail {
+        summary,
+        body: str_field(&pull, "body"),
+        files: files
+            .as_ref()
+            .map(|value| array_field(value, "").iter().map(file_change).collect())
+            .unwrap_or_default(),
+        commits: commits
+            .as_ref()
+            .map(|value| array_field(value, "").iter().map(commit).collect())
+            .unwrap_or_default(),
+        checks,
+    })
+}
+
+fn summary(account_id: &str, project: &str, pull: &Value) -> Option<ForgeReviewSummary> {
+    let number = u64_field(pull, "number");
+    if number == 0 {
+        return None;
+    }
+    let state = if pull.get("merged_at").is_some_and(|value| !value.is_null()) {
+        ForgeReviewState::Merged
+    } else if str_field(pull, "state") == "closed" {
+        ForgeReviewState::Closed
+    } else {
+        ForgeReviewState::Open
+    };
+    Some(ForgeReviewSummary {
+        id: review_id(ForgeKind::GitHub, project, number),
+        account_id: account_id.to_string(),
+        kind: ForgeKind::GitHub,
+        title: str_field(pull, "title"),
+        author: str_field(pull, "user.login"),
+        state,
+        source_branch: str_field(pull, "head.ref"),
+        target_branch: str_field(pull, "base.ref"),
+        url: str_field(pull, "html_url"),
+        updated_at: str_field(pull, "updated_at"),
+    })
+}
+
+fn file_change(file: &Value) -> ForgeFileChange {
+    let status = match str_field(file, "status").as_str() {
+        "added" => ForgeFileStatus::Added,
+        "removed" => ForgeFileStatus::Removed,
+        "renamed" => ForgeFileStatus::Renamed,
+        _ => ForgeFileStatus::Modified,
+    };
+    ForgeFileChange {
+        path: str_field(file, "filename"),
+        status,
+        additions: count_field(file, "additions"),
+        deletions: count_field(file, "deletions"),
+        patch: file
+            .get("patch")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    }
+}
+
+fn count_field(value: &Value, key: &str) -> u32 {
+    u64_field(value, key).min(u32::MAX as u64) as u32
+}
+
+fn commit(entry: &Value) -> ForgeCommit {
+    ForgeCommit {
+        sha: str_field(entry, "sha"),
+        message: str_field(entry, "commit.message"),
+        author: {
+            let name = str_field(entry, "commit.author.name");
+            if name.is_empty() {
+                str_field(entry, "author.login")
+            } else {
+                name
+            }
+        },
+    }
+}
+
+async fn load_checks(
+    http: &ForgeHttp<'_>,
+    project: &str,
+    sha: &str,
+) -> Result<Vec<ForgeCheck>, PluginError> {
+    if sha.is_empty() || !sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Ok(vec![unknown_check()]);
+    }
+    if let Some(runs) = http
+        .get(&format!("/repos/{project}/commits/{sha}/check-runs"))
+        .await?
+    {
+        let checks: Vec<ForgeCheck> = array_field(&runs, "check_runs")
+            .iter()
+            .map(|run| {
+                check(
+                    str_field(run, "name"),
+                    check_run_status(run),
+                    str_field(run, "html_url"),
+                )
+            })
+            .collect();
+        if !checks.is_empty() {
+            return Ok(checks);
+        }
+    }
+    if let Some(statuses) = http
+        .get(&format!("/repos/{project}/commits/{sha}/statuses"))
+        .await?
+    {
+        let checks: Vec<ForgeCheck> = array_field(&statuses, "")
+            .iter()
+            .map(|status| {
+                check(
+                    str_field(status, "context"),
+                    status_state(status),
+                    str_field(status, "target_url"),
+                )
+            })
+            .collect();
+        if !checks.is_empty() {
+            return Ok(checks);
+        }
+    }
+    Ok(vec![unknown_check()])
+}
+
+fn check(name: String, status: ForgeCheckStatus, url: String) -> ForgeCheck {
+    ForgeCheck {
+        name,
+        status,
+        url: if url.is_empty() { None } else { Some(url) },
+    }
+}
+
+fn check_run_status(run: &Value) -> ForgeCheckStatus {
+    match str_field(run, "conclusion").as_str() {
+        "success" => ForgeCheckStatus::Passed,
+        "failure" | "error" | "timed_out" | "action_required" | "cancelled" => {
+            ForgeCheckStatus::Failed
+        }
+        "" if matches!(
+            str_field(run, "status").as_str(),
+            "queued" | "in_progress" | "pending"
+        ) =>
+        {
+            ForgeCheckStatus::Pending
+        }
+        _ => ForgeCheckStatus::Unknown,
+    }
+}
+
+fn status_state(status: &Value) -> ForgeCheckStatus {
+    match str_field(status, "state").as_str() {
+        "success" => ForgeCheckStatus::Passed,
+        "failure" | "error" => ForgeCheckStatus::Failed,
+        "pending" => ForgeCheckStatus::Pending,
+        _ => ForgeCheckStatus::Unknown,
+    }
+}
+
+fn unknown_check() -> ForgeCheck {
+    ForgeCheck {
+        name: "checks".to_string(),
+        status: ForgeCheckStatus::Unknown,
+        url: None,
+    }
+}

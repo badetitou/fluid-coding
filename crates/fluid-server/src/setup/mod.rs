@@ -3,6 +3,7 @@
 
 mod adapter;
 mod apply;
+mod detect;
 mod scan;
 
 #[cfg(test)]
@@ -18,14 +19,15 @@ use std::{
 };
 
 use fluid_core::{
-    PluginKind, PluginManifest, PluginRegistry, ProjectIndex, SetupProjectSummary, SetupStatus,
-    builtin_language_plugins,
+    DetectedWorkspace, PluginKind, PluginManifest, PluginRegistry, ProjectIndex,
+    SetupProjectSummary, SetupStatus, builtin_language_plugins,
 };
 
 use crate::{RegistryError, agents, llm};
 
 pub(crate) use adapter::{EnrichmentInput, FilesystemSetup};
 pub(crate) use apply::apply as apply_setup;
+pub(crate) use detect::{detect_workspace, strip_chat_paths};
 pub(crate) use scan::{SetupScan, resolve_root, scan};
 
 pub(crate) const LLM_CMD_ENV: &str = "FLUID_LLM_CMD";
@@ -34,6 +36,7 @@ pub(crate) const LLM_CMD_ENV: &str = "FLUID_LLM_CMD";
 #[derive(Debug, Clone)]
 pub(crate) struct SetupContext {
     index_path: PathBuf,
+    workspace_root: PathBuf,
 }
 
 impl SetupContext {
@@ -44,18 +47,32 @@ impl SetupContext {
         let index_path = std::env::var_os("FLUID_PROJECTS_INDEX")
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(fluid_core::PROJECTS_INDEX_PATH));
-        Self { index_path }
+        Self {
+            index_path,
+            workspace_root: workspace.to_path_buf(),
+        }
     }
 
     #[cfg(test)]
     pub(crate) fn in_home(home: PathBuf) -> Self {
+        let workspace_root = std::env::var_os("FLUID_WORKSPACE")
+            .map(PathBuf::from)
+            .or_else(|| home.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| PathBuf::from("."));
         Self {
             index_path: home.join(fluid_core::PROJECTS_INDEX_PATH),
+            workspace_root,
         }
     }
 
     pub(crate) fn index_path(&self) -> &Path {
         &self.index_path
+    }
+
+    /// The real project this app process was launched against, never a tab-local guess.
+    pub(crate) fn detected_workspace(&self) -> Option<DetectedWorkspace> {
+        let detected = detect_workspace(&self.workspace_root);
+        (!detected.root.is_empty()).then_some(detected)
     }
 
     /// The real index, not the synthesized fallback project used by the demo registry.
@@ -101,6 +118,7 @@ impl SetupContext {
             projects,
             available_plugins: registry_manifests(),
             llm_available,
+            detected_workspace: self.detected_workspace(),
         })
     }
 }

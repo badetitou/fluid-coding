@@ -22,6 +22,7 @@ pub use model::*;
 pub use plugins::LanguagePlugin;
 pub use plugins::agent::*;
 pub use plugins::edit::*;
+pub use plugins::forge::*;
 pub use plugins::language_providers::*;
 pub use plugins::narrative::*;
 pub use plugins::registry::*;

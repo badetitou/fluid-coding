@@ -22,8 +22,9 @@ mod tests {
             port: 4200,
             open: true,
             print_url: false,
+            workspace: None,
         };
-        assert!(native_requested(true, interactive));
+        assert!(native_requested(true, interactive.clone()));
         assert!(!native_requested(false, interactive));
 
         for (open, print_url) in [(false, false), (true, true), (false, true)] {
@@ -31,8 +32,9 @@ mod tests {
                 port: 4200,
                 open,
                 print_url,
+                workspace: None,
             };
-            assert!(!native_requested(true, options));
+            assert!(!native_requested(true, options.clone()));
             assert!(!native_requested(false, options));
         }
     }
@@ -43,6 +45,7 @@ mod tests {
             port: 4200,
             open: true,
             print_url: false,
+            workspace: None,
         };
         assert_eq!(requested(interactive), cfg!(target_os = "macos"));
     }

@@ -1,13 +1,36 @@
 # First-run setup
 
-A fresh app opens on `/setup` instead of the map. Setup has two front doors that produce the same
-reviewable proposal:
+A fresh app opens on `/setup`, a dedicated **Connect this project** screen for the real local
+workspace the app was launched against — not a generic navigation tab. Two refine modes produce the
+same reviewable proposal:
 
-- **Guided** — name, root path, repository rows, language checkboxes, plugin checkboxes and trust mode.
-- **Chat** — “I want to work on fluid at ~/dev/fluid”. An LLM may help parse the sentence, but the
-  deterministic filesystem scan is the source of truth.
+- **Guided form** — checkboxes and dropdowns, seeded from detection: name, root path, repository
+  rows, languages, plugins and trust mode.
+- **Chat** — “Refine this project: add the API repo”. The sentence only refines wording and choices.
+
+The deterministic filesystem scan is the source of truth for paths, repositories and languages. An
+LLM may suggest a project name or plugin reasons, but it never supplies a path and never overrides a
+filesystem fact.
 
 See [ADR-0015](./decisions/ADR-0015-first-run-project-setup.md).
+
+## Workspace detection order
+
+`GET /api/setup/status` reports `detectedWorkspace`:
+
+1. Canonicalize the launch directory: `FLUID_WORKSPACE` when set, otherwise the process current
+   directory.
+2. Check that directory, then at most ten parents. Prefer the nearest `.fluid-coding/project.json`
+   (a real file), then a `.git` entry (directory or file); ties go to the manifest.
+3. If nothing meaningful exists, fall back to the canonicalized launch directory itself.
+4. Run the bounded deterministic scan on the chosen root. Repositories are relative checkout paths;
+   `.` means the root is a checkout. Symlinked subdirectories are never followed out of the root.
+
+`source` is `env`, `currentDir`, `gitRoot` or `manifest`; `gitRoot` and `configured` record which
+markers were found. When detection is unavailable, the form keeps manual path entry as a fallback.
+
+Detection seeds the guided state once, when status arrives. Later status fetches and explicit user
+edits never overwrite what the user has already changed.
 
 ## What setup does
 
@@ -21,10 +44,12 @@ See [ADR-0015](./decisions/ADR-0015-first-run-project-setup.md).
 ## Safety
 
 - Nothing is written before Apply. The default trust mode is `propose`.
-- Paths from chat are untrusted text: they must resolve to an existing directory.
+- Paths from a detected project come from the filesystem; path-looking chat text is dropped before
+  proposal so it cannot replace the detected root.
 - Plugin ids are checked against the registry; hallucinated ids are dropped with a warning.
 - `network:out` and `process:spawn` permissions require a separate checkbox.
 - If the LLM is unavailable or returns invalid JSON, setup still works offline.
 
-Setup can be reopened from Settings at any time. Adding a repository later is the same flow: edit
-the project definition or rerun setup and merge the proposal.
+Reconfigure this project lives under Settings as a secondary action (also available as a quiet shell
+footer link), not in primary navigation. Adding a repository later is the same flow: edit the
+project definition or rerun setup and merge the proposal.

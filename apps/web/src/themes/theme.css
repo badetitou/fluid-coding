@@ -1,0 +1,262 @@
+/*
+ * Machine-level themes. Each block maps fluid's design tokens onto the CSS
+ * variables consumed by styles.css; `data-preview` lets the settings swatch
+ * show a draft theme without applying it to the shell.
+ * Values are kept in sync with definitions.ts by themes/theme.test.ts.
+ */
+
+:root,
+[data-theme='fluid-dark'],
+[data-preview='fluid-dark'] {
+  color-scheme: dark;
+  --bg: #0a1018;
+  --bg-2: #0e1723;
+  --panel: #121d2b;
+  --panel-2: #172436;
+  --panel-3: #1c2b3f;
+  --line: #26374d;
+  --line-soft: #1d2b3d;
+  --ink: #e7eef8;
+  --ink-2: #adbdcf;
+  --ink-3: #7d90a8;
+  --teal: #2dd4bf;
+  --teal-dim: #123a3a;
+  --violet: #a78bfa;
+  --violet-dim: #2a2246;
+  --amber: #fbbf24;
+  --amber-dim: #3a2c12;
+  --red: #f87171;
+  --red-dim: #3a1f26;
+  --green: #34d399;
+  --on-accent: #041c1b;
+  --gradient-start: #34d399;
+  --gradient-mid: #2dd4bf;
+  --gradient-end: #a78bfa;
+  --glow: #14263a;
+  --rail-bg: rgba(12, 20, 31, 0.92);
+  --topbar-bg: rgba(14, 23, 35, 0.9);
+  --column-bg: rgba(16, 26, 39, 0.75);
+  --editor-bg: #0b1420;
+  --hero-start: #15293a;
+}
+
+[data-theme='badetitou-light'],
+[data-preview='badetitou-light'] {
+  color-scheme: light;
+  --bg: #f9fafb;
+  --bg-2: #ffffff;
+  --panel: #f9fafb;
+  --panel-2: #ffffff;
+  --panel-3: #f3f4f6;
+  --line: #d1d5db;
+  --line-soft: #e5e7eb;
+  --ink: #111827;
+  --ink-2: #374151;
+  --ink-3: #6b7280;
+  --teal: #3b82f6;
+  --teal-dim: #dbeafe;
+  --violet: #9333ea;
+  --violet-dim: #f3e8ff;
+  --amber: #f59e0b;
+  --amber-dim: #fef3c7;
+  --red: #ef4444;
+  --red-dim: #fee2e2;
+  --green: #22c55e;
+  --on-accent: #ffffff;
+  --gradient-start: #86efac;
+  --gradient-mid: #3b82f6;
+  --gradient-end: #9333ea;
+  --glow: #e0e7ff;
+  --rail-bg: rgba(255, 255, 255, 0.92);
+  --topbar-bg: rgba(249, 250, 251, 0.92);
+  --column-bg: rgba(255, 255, 255, 0.75);
+  --editor-bg: #ffffff;
+  --hero-start: #eff6ff;
+}
+
+[data-theme='badetitou-dark'],
+[data-preview='badetitou-dark'] {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --bg-2: #111827;
+  --panel: #19222f;
+  --panel-2: #1f2937;
+  --panel-3: #1f2937;
+  --line: #374151;
+  --line-soft: #1f2937;
+  --ink: #f3f4f6;
+  --ink-2: #d1d5db;
+  --ink-3: #9ca3af;
+  --teal: #3b82f6;
+  --teal-dim: #172554;
+  --violet: #9333ea;
+  --violet-dim: #2e1065;
+  --amber: #f59e0b;
+  --amber-dim: #451a03;
+  --red: #ef4444;
+  --red-dim: #450a0a;
+  --green: #86efac;
+  --on-accent: #0b1220;
+  --gradient-start: #86efac;
+  --gradient-mid: #3b82f6;
+  --gradient-end: #9333ea;
+  --glow: #1e3a8a;
+  --rail-bg: rgba(17, 24, 39, 0.92);
+  --topbar-bg: rgba(17, 24, 39, 0.9);
+  --column-bg: rgba(25, 34, 47, 0.75);
+  --editor-bg: #0b1220;
+  --hero-start: #172554;
+}
+
+[data-theme='solarized-light'],
+[data-preview='solarized-light'] {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --bg-2: #fdf6e3;
+  --panel: #eee8d5;
+  --panel-2: #fdf6e3;
+  --panel-3: #e4dcc8;
+  --line: #d3cbb7;
+  --line-soft: #e4dcc8;
+  --ink: #073642;
+  --ink-2: #586e75;
+  --ink-3: #839496;
+  --teal: #268bd2;
+  --teal-dim: #e4dcc8;
+  --violet: #6c71c4;
+  --violet-dim: #eee8d5;
+  --amber: #b58900;
+  --amber-dim: #eee8d5;
+  --red: #dc322f;
+  --red-dim: #eee8d5;
+  --green: #859900;
+  --on-accent: #fdf6e3;
+  --gradient-start: #b58900;
+  --gradient-mid: #cb4b16;
+  --gradient-end: #d33682;
+  --glow: #fdf6e3;
+  --rail-bg: rgba(253, 246, 227, 0.92);
+  --topbar-bg: rgba(253, 246, 227, 0.92);
+  --column-bg: rgba(238, 232, 213, 0.75);
+  --editor-bg: #fdf6e3;
+  --hero-start: #eee8d5;
+}
+
+[data-theme='solarized-dark'],
+[data-preview='solarized-dark'] {
+  color-scheme: dark;
+  --bg: #00212a;
+  --bg-2: #002b36;
+  --panel: #073642;
+  --panel-2: #0a404e;
+  --panel-3: #0a404e;
+  --line: #24525d;
+  --line-soft: #0a404e;
+  --ink: #eee8d5;
+  --ink-2: #93a1a1;
+  --ink-3: #839496;
+  --teal: #2aa198;
+  --teal-dim: #0a404e;
+  --violet: #6c71c4;
+  --violet-dim: #073642;
+  --amber: #b58900;
+  --amber-dim: #073642;
+  --red: #dc322f;
+  --red-dim: #073642;
+  --green: #859900;
+  --on-accent: #002b36;
+  --gradient-start: #b58900;
+  --gradient-mid: #cb4b16;
+  --gradient-end: #d33682;
+  --glow: #002b36;
+  --rail-bg: rgba(0, 43, 54, 0.92);
+  --topbar-bg: rgba(0, 43, 54, 0.9);
+  --column-bg: rgba(7, 54, 66, 0.75);
+  --editor-bg: #00212a;
+  --hero-start: #073642;
+}
+
+[data-theme='high-contrast'],
+[data-preview='high-contrast'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-2: #000000;
+  --panel: #000000;
+  --panel-2: #111111;
+  --panel-3: #333300;
+  --line: #ffffff;
+  --line-soft: #bdbdbd;
+  --ink: #ffffff;
+  --ink-2: #f0f0f0;
+  --ink-3: #d0d0d0;
+  --teal: #ffe94d;
+  --teal-dim: #333300;
+  --violet: #7fd4ff;
+  --violet-dim: #333300;
+  --amber: #ffe94d;
+  --amber-dim: #333300;
+  --red: #ff7f7f;
+  --red-dim: #333300;
+  --green: #7fff7f;
+  --on-accent: #000000;
+  --gradient-start: #ffffff;
+  --gradient-mid: #ffe94d;
+  --gradient-end: #ffffff;
+  --glow: #000000;
+  --rail-bg: rgba(0, 0, 0, 0.92);
+  --topbar-bg: rgba(0, 0, 0, 0.9);
+  --column-bg: rgba(0, 0, 0, 0.75);
+  --editor-bg: #000000;
+  --hero-start: #111111;
+}
+
+/* fluid's high-contrast theme ships both modes; follow the OS preference. */
+@media (prefers-color-scheme: light) {
+  [data-theme='high-contrast'],
+  [data-preview='high-contrast'] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-2: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #ffffff;
+    --panel-3: #ffe94d;
+    --line: #000000;
+    --line-soft: #4b4b4b;
+    --ink: #000000;
+    --ink-2: #1a1a1a;
+    --ink-3: #333333;
+    --teal: #0033cc;
+    --teal-dim: #ffffcc;
+    --violet: #7a00cc;
+    --violet-dim: #ffffcc;
+    --amber: #cc6600;
+    --amber-dim: #ffffcc;
+    --red: #cc0000;
+    --red-dim: #ffffcc;
+    --green: #007a00;
+    --on-accent: #ffffff;
+    --gradient-start: #000000;
+    --gradient-mid: #0033cc;
+    --gradient-end: #000000;
+    --glow: #ffffff;
+    --rail-bg: rgba(255, 255, 255, 0.92);
+    --topbar-bg: rgba(255, 255, 255, 0.9);
+    --column-bg: rgba(255, 255, 255, 0.75);
+    --editor-bg: #ffffff;
+    --hero-start: #ffffff;
+  }
+}
+
+/* Replace the dark-shell literals that cannot be expressed by the base vars. */
+body { background: radial-gradient(1200px 600px at 65% -10%, var(--glow) 0%, var(--bg) 65%); }
+::selection { background: var(--teal-dim); color: var(--ink); }
+.skip-link { background: var(--teal); color: var(--on-accent); }
+.btn-primary { border-color: var(--teal); background: var(--teal); color: var(--on-accent); }
+.btn-primary:hover:not(:disabled) { border-color: var(--teal); background: var(--teal); filter: brightness(1.12); }
+.nav-rail { background: var(--rail-bg); }
+.topbar { background: var(--topbar-bg); }
+.task-column { background: var(--column-bg); }
+.editor-surface { background: var(--editor-bg); }
+.hero { background: linear-gradient(120deg, var(--hero-start), var(--panel) 60%); }
+.diff-line.add, .patch-line.is-add { background: var(--teal-dim); }
+.diff-line.del, .patch-line.is-del { background: var(--red-dim); }

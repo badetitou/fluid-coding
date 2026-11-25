@@ -14,4 +14,5 @@ export const setupUnavailableStatus: SetupStatus = {
   projects: [],
   availablePlugins: [],
   llmAvailable: false,
+  detectedWorkspace: null,
 };

@@ -9,6 +9,7 @@ import {
   type SetupStatus,
 } from '@fluid-coding/contracts';
 import { setupApi } from '../api/setup';
+import { seedGuidedFromDetection } from '../app/setupSeed';
 import { errorMessage } from '../lib/agentWorkbench';
 import {
   mergeProposal,
@@ -29,6 +30,9 @@ export interface SetupState {
   applying: boolean;
   applied: SetupApplyResult | null;
   error: string | null;
+  /** True once detected facts have seeded the form; never re-seed after that. */
+  detectionSeeded: boolean;
+  guidedDirty: boolean;
 }
 
 type SetupAction =
@@ -54,6 +58,8 @@ const initialState: SetupState = {
   applying: false,
   applied: null,
   error: null,
+  detectionSeeded: false,
+  guidedDirty: false,
 };
 
 function setupReducer(state: SetupState, action: SetupAction): SetupState {
@@ -61,11 +67,21 @@ function setupReducer(state: SetupState, action: SetupAction): SetupState {
     case 'mode':
       return { ...state, mode: action.value, error: null };
     case 'guided':
-      return { ...state, guided: { ...state.guided, ...action.value }, error: null };
+      return {
+        ...state,
+        guided: { ...state.guided, ...action.value },
+        guidedDirty: true,
+        error: null,
+      };
     case 'chatText':
       return { ...state, chatText: action.value, error: null };
-    case 'status':
-      return { ...state, status: action.value };
+    case 'status': {
+      const seeded = seedGuidedFromDetection(state.guided, action.value.detectedWorkspace, {
+        seeded: state.detectionSeeded,
+        dirty: state.guidedDirty,
+      });
+      return { ...state, status: action.value, guided: seeded.guided, detectionSeeded: seeded.seeded };
+    }
     case 'proposal':
       return {
         ...state,

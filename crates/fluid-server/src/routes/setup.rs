@@ -3,14 +3,14 @@
 
 use axum::{Json, Router, extract::State, routing::get, routing::post};
 use fluid_core::{
-    SetupApplyRequest, SetupApplyResult, SetupFacts, SetupPort, SetupProposal, SetupRequest,
-    SetupStatus, parse_chat,
+    DetectedWorkspace, SetupApplyRequest, SetupApplyResult, SetupFacts, SetupPort, SetupProposal,
+    SetupRequest, SetupStatus, parse_chat,
 };
 
 use crate::{
     AppState,
     error::ApiError,
-    setup::{self, EnrichmentInput, FilesystemSetup},
+    setup::{self, EnrichmentInput, FilesystemSetup, strip_chat_paths},
 };
 
 pub(crate) fn api() -> Router<AppState> {
@@ -37,8 +37,17 @@ pub(crate) async fn status(State(state): State<AppState>) -> Result<Json<SetupSt
 }
 
 pub(crate) async fn propose(
+    State(state): State<AppState>,
     Json(request): Json<SetupRequest>,
 ) -> Result<Json<SetupProposal>, ApiError> {
+    let detected = state.setup().detected_workspace();
+    let pinned = detected
+        .as_ref()
+        .is_some_and(|found| request.guided().root.trim() == found.root);
+    let mut request = request;
+    if let Some(found) = &detected {
+        request = pin_detected_root(request, found);
+    }
     let manifests = setup::registry_manifests();
     let enrichment = if setup::llm_available() {
         let guided = request.guided();
@@ -71,10 +80,31 @@ pub(crate) async fn propose(
         enrichment,
         ..SetupFacts::default()
     };
-    FilesystemSetup
+    let mut proposal = FilesystemSetup
         .propose(&request, &facts)
-        .map(Json)
-        .map_err(ApiError::from)
+        .map_err(ApiError::from)?;
+    if pinned {
+        if let Some(found) = &detected {
+            proposal.warnings.push(format!(
+                "Path and repositories come from the detected local project `{}`; chat text cannot change them.",
+                found.root
+            ));
+        }
+    }
+    Ok(Json(proposal))
+}
+
+/// Once the guided root matches detection, chat may refine wording but never replace the path.
+fn pin_detected_root(mut request: SetupRequest, detected: &DetectedWorkspace) -> SetupRequest {
+    if let SetupRequest::Chat { text, guided } = &mut request {
+        if guided
+            .as_ref()
+            .is_some_and(|value| value.root.trim() == detected.root)
+        {
+            *text = strip_chat_paths(text);
+        }
+    }
+    request
 }
 
 pub(crate) async fn apply(
@@ -96,11 +126,46 @@ fn first_nonblank<'a>(values: &[&'a str]) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
+    use fluid_core::{SetupGuidedInput, WorkspaceSource};
+
     use super::*;
+
+    fn detected() -> DetectedWorkspace {
+        DetectedWorkspace {
+            root: "/dev/project".to_string(),
+            name: "project".to_string(),
+            git_root: true,
+            configured: false,
+            source: WorkspaceSource::GitRoot,
+            repo_paths: vec![".".to_string()],
+        }
+    }
 
     #[test]
     fn first_nonblank_ignores_whitespace() {
         assert_eq!(first_nonblank(&[" ", "Atlas"]), Some("Atlas"));
         assert_eq!(first_nonblank(&["", " "]), None);
+    }
+
+    #[test]
+    fn detected_root_pins_chat_paths_without_touching_manual_entry() {
+        let found = detected();
+        let guided = SetupGuidedInput {
+            root: found.root.clone(),
+            ..SetupGuidedInput::default()
+        };
+        let request = SetupRequest::Chat {
+            text: "Refine project Atlas at ~/other.".to_string(),
+            guided: Some(guided),
+        };
+        let pinned = pin_detected_root(request, &found);
+        assert_eq!(pinned.chat_text(), Some("Refine project Atlas at"));
+
+        let manual = SetupRequest::Chat {
+            text: "Use /tmp/manual".to_string(),
+            guided: None,
+        };
+        let manual = pin_detected_root(manual, &found);
+        assert_eq!(manual.chat_text(), Some("Use /tmp/manual"));
     }
 }

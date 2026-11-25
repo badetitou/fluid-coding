@@ -23,3 +23,13 @@ thiserror.workspace = true
 # Native WKWebView window. `tao` is a direct dependency: wry 0.57 no longer re-exports it.
 wry = { version = "0.57.4", default-features = false }
 tao = { version = "0.37.3", default-features = false, features = ["rwh_06"] }
+# A real main menu is required for AppKit edit key equivalents (⌘C/⌘V/⌘X/⌘A/⌘Z).
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "NSApplication",
+  "NSEvent",
+  "NSMenu",
+  "NSMenuItem",
+  "NSResponder",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString"] }

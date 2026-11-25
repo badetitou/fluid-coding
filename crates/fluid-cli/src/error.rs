@@ -9,6 +9,9 @@ pub(crate) enum AppError {
     #[error("invalid port `{0}`: expected a number from 1 to 65535")]
     InvalidPort(String),
 
+    #[error("invalid workspace path `{0}`: expected an existing directory")]
+    InvalidWorkspace(String),
+
     #[error("HOME is not set; cannot locate the ~/.cache directory")]
     NoHome,
 

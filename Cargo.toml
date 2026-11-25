@@ -25,6 +25,11 @@ tower-http = { version = "0.6", features = ["cors", "trace", "fs", "compression-
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 wasm-bindgen = "0.2"
+# Canonical language metadata from badetitou/model. fluid-coding keeps thin local adapters,
+# not a second source of truth for extensions, markers or architecture analyses.
+model-detect = "0.8"
+model-core = "0.8"
+model-analysis = "0.8"
 
 [profile.release]
 lto = "thin"

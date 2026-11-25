@@ -21,7 +21,7 @@ export function SetupTabs({ value, onChange }: SetupTabsProps) {
   };
 
   return (
-    <div className="segmented" role="tablist" aria-label="Setup mode">
+    <div className="segmented" role="tablist" aria-label="Refine this project">
       {tabs.map((tab, index) => (
         <button
           key={tab}

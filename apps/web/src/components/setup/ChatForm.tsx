@@ -9,7 +9,7 @@ interface ChatFormProps {
 
 export function ChatForm({ value, busy, onChange, onSend }: ChatFormProps) {
   return (
-    <Panel title="Chat setup" subtitle="one sentence is enough to propose a project">
+    <Panel title="Refine by chat" subtitle="one sentence about the detected project is enough">
       <form
         className="run-form"
         onSubmit={(event) => {
@@ -30,8 +30,8 @@ export function ChatForm({ value, busy, onChange, onSend }: ChatFormProps) {
           {busy ? 'Proposing…' : 'Propose from chat'}
         </button>
         <p className="panel-note">
-          The path from chat is untrusted text. A deterministic scan proposes the setup; you review
-          and apply it explicitly.
+          The path comes from the detected local project, not from this text. Chat only refines the
+          proposal; the deterministic scan stays the source of truth and you apply explicitly.
         </p>
       </form>
     </Panel>

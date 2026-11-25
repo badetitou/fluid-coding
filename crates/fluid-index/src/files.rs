@@ -13,6 +13,16 @@ use crate::error::IndexError;
 pub(crate) const MAX_FILES: usize = 2000;
 pub(crate) const MAX_FILE_BYTES: u64 = 512 * 1024;
 const SKIP_DIRS: [&str; 5] = ["node_modules", "target", "dist", "build", ".fluid-coding"];
+const SOURCE_SUFFIXES: [&str; 9] = [
+    ".ts", ".tsx", ".js", ".jsx", ".java", ".rs", ".st", ".tonel", ".py",
+];
+const PROJECT_MARKERS: [&str; 5] = [
+    "package.json",
+    "tsconfig.json",
+    "pom.xml",
+    "go.mod",
+    "Cargo.toml",
+];
 
 #[derive(Debug, Clone)]
 pub(crate) struct SourceFile {
@@ -174,7 +184,7 @@ fn collect_repo(
                 stack.push(path);
                 continue;
             }
-            if !metadata.is_file() {
+            if !metadata.is_file() || !is_indexable(&name) {
                 continue;
             }
             let Some(relative) = path.strip_prefix(repo_root).ok().and_then(slash_path) else {
@@ -214,6 +224,10 @@ fn collect_repo(
     }
 }
 
+fn is_indexable(name: &str) -> bool {
+    PROJECT_MARKERS.contains(&name) || SOURCE_SUFFIXES.iter().any(|suffix| name.ends_with(suffix))
+}
+
 fn slash_path(path: &Path) -> Option<String> {
     let parts = path
         .components()
@@ -223,4 +237,17 @@ fn slash_path(path: &Path) -> Option<String> {
         })
         .collect::<Option<Vec<_>>>()?;
     Some(parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rust_sources_and_manifest_are_indexable() {
+        assert!(is_indexable("Cargo.toml"));
+        assert!(is_indexable("lib.rs"));
+        assert!(is_indexable("src/main.rs"));
+        assert!(!is_indexable("notes.txt"));
+    }
 }

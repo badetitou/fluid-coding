@@ -227,7 +227,7 @@ pub(super) fn tonel_selector(text: &str) -> Option<&str> {
 mod tests {
     use super::*;
     use crate::plugins::language_providers::{
-        JavaProvider, JavaScriptProvider, PharoStaticProvider, TypeScriptProvider,
+        JavaProvider, JavaScriptProvider, PharoStaticProvider, RustProvider, TypeScriptProvider,
         builtin_language_plugins, classify,
     };
     const TS: &str = "export interface Shape {\n  area(): number;\n}\nexport class Circle implements Shape {\n  radius(): number { return this.find(); }\n}\nexport function find(): number { return 1; }\nexport const area = (x: number) => x * x;\n// class Ghost {}\n";
@@ -239,6 +239,8 @@ mod tests {
     const JAVA_KEYS: &str =
         "package:com.demo,src/Foo.java#Foo,src/Foo.java#Foo#bar,src/Foo.java#Foo#baz";
     const PHARO_KEYS: &str = "Tools-Demo/Demo#bar,Tools-Demo/Demo#baz";
+    const RUST: &str = "use std::fmt::Debug;\n// struct Ghost {}\npub struct Point { x: i32 }\npub trait Draw { fn draw(&self); }\npub enum Shape { Circle }\npub union Bits { a: u32 }\npub mod geo {\n  pub struct Line { a: Point }\n  impl Draw for Line {\n    pub fn draw(&self) {\n      helper();\n    }\n  }\n  pub mod inner {\n    pub fn ping() {}\n  }\n}\nimpl Point {\n  pub fn new() -> Self { Self { x: 0 } }\n  pub async fn load(&self) {}\n}\npub fn helper() { let s = \"fn fake()\"; }\nfoo! { struct MacroGhost {} }\n";
+    const RUST_KEYS: &str = "src/lib.rs#Point,src/lib.rs#Draw,src/lib.rs#Shape,src/lib.rs#Bits,src/lib.rs#geo,src/lib.rs#geo#Line,src/lib.rs#geo#Line#draw,src/lib.rs#geo#inner,src/lib.rs#geo#inner#ping,src/lib.rs#Point#new,src/lib.rs#Point#load,src/lib.rs#helper";
     fn keys(plugin: &dyn LanguagePlugin, path: &str, src: &str) -> Vec<String> {
         let entities = plugin.symbols(path, src).expect("symbols");
         entities.into_iter().map(|item| item.key).collect()
@@ -254,7 +256,7 @@ mod tests {
     }
     #[test]
     fn classify_maps_extensions() {
-        for entry in "ts:typescript tsx:typescript js:javascript jsx:javascript java:java st:pharo tonel:pharo rs:".split(' ') {
+        for entry in "ts:typescript tsx:typescript js:javascript jsx:javascript java:java rs:rust st:pharo tonel:pharo".split(' ') {
             let (ext, language) = entry.split_once(':').expect("pair");
             assert_eq!(classify(&format!("src/a.{ext}")), (!language.is_empty()).then_some(language));
         }
@@ -286,6 +288,50 @@ mod tests {
     }
 
     #[test]
+    fn rust_declarations_and_impl_relations() {
+        let provider = RustProvider;
+        assert_eq!(provider.manifest().id, "rust-static");
+        assert_eq!(provider.manifest().languages, ["rust"]);
+        let entities = provider.symbols("src/lib.rs", RUST).expect("rust symbols");
+        assert_eq!(
+            entities
+                .iter()
+                .map(|item| item.key.as_str())
+                .collect::<Vec<_>>()
+                .join(","),
+            RUST_KEYS
+        );
+        let parents = entities
+            .iter()
+            .map(|item| item.parent_key.as_deref().unwrap_or("-"))
+            .collect::<Vec<_>>()
+            .join(",");
+        assert_eq!(
+            parents,
+            "-,-,-,-,-,src/lib.rs#geo,src/lib.rs#geo#Line,src/lib.rs#geo,src/lib.rs#geo#inner,src/lib.rs#Point,src/lib.rs#Point,-"
+        );
+        assert!(
+            entities
+                .iter()
+                .all(|item| item.language.as_deref() == Some("rust"))
+        );
+        assert!(!entities.iter().any(|item| item.name.contains("Ghost")));
+        let relations = provider
+            .relations("src/lib.rs", RUST)
+            .expect("rust relations");
+        assert!(has(&relations, "#Line", "#Draw", RelationKind::Implements));
+        assert!(has(&relations, "#draw", "#helper", RelationKind::Calls));
+        assert_eq!(
+            keys(&provider, "src/lib.rs", RUST),
+            keys(&provider, "src/lib.rs", RUST)
+        );
+        assert_eq!(
+            provider.relations("src/lib.rs", RUST).expect("again"),
+            relations
+        );
+    }
+
+    #[test]
     fn pharo_tonel_and_builtin_registry() {
         let provider = PharoStaticProvider;
         assert!(!provider.manifest().capabilities.writes);
@@ -295,7 +341,7 @@ mod tests {
         let fb = keys(&provider, "plain/Foo.st", "method run\n  ^ 1\n");
         assert_eq!(fb.join(","), "plain/Foo#run");
         let plugins = builtin_language_plugins();
-        assert_eq!(plugins.len(), 4);
+        assert_eq!(plugins.len(), 5);
         for plugin in plugins {
             assert!(keys(plugin.as_ref(), "src/x", "").is_empty());
             assert!(keys(plugin.as_ref(), "src/x", "???\nnot code\n").is_empty());

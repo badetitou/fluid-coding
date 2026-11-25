@@ -4,6 +4,7 @@ import type { PluginManifest } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ApplyBar } from '../components/setup/ApplyBar';
 import { ChatForm } from '../components/setup/ChatForm';
+import { DetectedProjectPanel } from '../components/setup/DetectedProjectPanel';
 import { GuidedForm } from '../components/setup/GuidedForm';
 import { PermissionConsent } from '../components/setup/PermissionConsent';
 import { ReviewPanel } from '../components/setup/ReviewPanel';
@@ -43,13 +44,21 @@ export function SetupPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="first run · project setup"
-        title="Set up your project"
-        description="Tell fluid-coding where your project lives. A deterministic scan proposes the repos, languages and plugins; you review and apply."
+        eyebrow="first run · connect local workspace"
+        title="Connect this project"
+        description="fluid-coding was launched against the local project below. Refine the detected facts with a form or a sentence, then review and apply."
         actions={<SetupTabs value={state.mode} onChange={setMode} />}
       />
 
       {state.status === null ? <p className="panel-note">Reading the local setup status…</p> : null}
+      {state.status?.detectedWorkspace ? (
+        <DetectedProjectPanel workspace={state.status.detectedWorkspace} />
+      ) : state.status ? (
+        <p className="panel-note">
+          No local project was detected from the launch directory. Enter its path manually below;
+          the deterministic scan still decides the repositories and languages.
+        </p>
+      ) : null}
       {state.status?.needsSetup === false ? (
         <p className="panel-note">A project is already active. You can still create a new setup proposal.</p>
       ) : null}

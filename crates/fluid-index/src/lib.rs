@@ -26,10 +26,15 @@ mod error;
 mod files;
 mod graph;
 mod matrix_spec;
+mod model_bridge;
 mod tags;
 mod tasks;
 
 pub use error::IndexError;
+pub use model_bridge::{
+    DEFAULT_MAX_DEPTH, ImpactRow, ModelAnalysis, analyze, analyze_with_depth, analyze_with_seeds,
+    to_model,
+};
 
 use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
 

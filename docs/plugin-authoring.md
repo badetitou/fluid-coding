@@ -81,6 +81,39 @@ Add the plugin to a collection manifest. Built-ins and third-party plugins use t
 path. The registry shows id, kind, runtime, capabilities and permissions; the UI renders only slots it
 is allowed to render.
 
+## Built-in static language providers
+
+TypeScript, JavaScript, Java, Pharo (Tonel) and Rust ship as static built-ins. They are ordinary
+`LanguagePlugin` implementations composed in `builtin_language_plugins()`; no registration, network
+or toolchain is needed. Language ids, extensions and project markers come from `badetitou/model`
+(`model-detect`) so fluid does not keep a second language table. `classify()` maps extensions to the
+model id, and the indexer feeds the provider the source text it reads from disk. fluid remains the
+shared UI and contract layer; it does not own language semantics.
+
+### Rust (`rust-static`)
+
+The Rust provider is a conservative line scanner, not a compiler. It extracts:
+
+- `struct`, `enum` and `union` as `class` entities, and `trait` as an `interface` entity;
+- free and associated functions (`fn`, `pub fn`, `async fn`, `pub(crate) fn`) as `method` entities;
+- `mod` declarations as `namespace` entities, including nested modules;
+- `impl Type` and `impl Trait for Type` blocks: methods get the implementation type as their
+  parent key, and an `implements` relation points from the type to the trait;
+- `calls` relations between recognised functions and methods.
+
+Keys follow the existing conventions: `path#Name` for top-level symbols,
+`path#Module#Name` for nested symbols and `path#Type#method` for associated functions. This keeps
+impact analysis stable across builds.
+
+The built-in Rust provider is a deterministic fallback for offline setup. Full SCIP-backed Rust
+semantics live in `model-lang-rust` and will arrive through a typed adapter; adding it as a hard
+dependency here would require a rust-analyzer SCIP index and break offline setup.
+
+Limits: there is no rust-analyzer semantics, no macro expansion, no trait resolution across crates,
+no generics-aware inference and no type checking. Commented-out code, string literals, `use` lines
+and macro invocations never produce symbols. An unresolved trait or type becomes a deterministic
+key in the current module rather than a guessed external entity.
+
 ## Checklist
 
 - [ ] Manifest is versioned and validated.

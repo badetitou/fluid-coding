@@ -23,6 +23,29 @@ pub enum SetupTaskProvider {
     Gitlab,
 }
 
+/// How the first-run workspace root was found. Mirrors `workspaceSourceSchema` in contracts.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkspaceSource {
+    Env,
+    CurrentDir,
+    GitRoot,
+    Manifest,
+}
+
+/// Filesystem facts observed before the user edits anything. Never derived from chat or LLM text.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedWorkspace {
+    pub root: String,
+    pub name: String,
+    pub git_root: bool,
+    pub configured: bool,
+    pub source: WorkspaceSource,
+    #[serde(default)]
+    pub repo_paths: Vec<String>,
+}
+
 fn empty() -> String {
     String::new()
 }
@@ -137,6 +160,9 @@ pub struct SetupStatus {
     pub available_plugins: Vec<PluginManifest>,
     #[serde(default)]
     pub llm_available: bool,
+    /// Absent on older servers; `None` means no usable local project was detected.
+    #[serde(default)]
+    pub detected_workspace: Option<DetectedWorkspace>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -262,3 +288,35 @@ impl fmt::Display for SetupError {
 }
 
 impl std::error::Error for SetupError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_status_without_detection_still_parses() {
+        let status: SetupStatus = serde_json::from_str(
+            r#"{"needsSetup":true,"projects":[],"availablePlugins":[],"llmAvailable":false}"#,
+        )
+        .expect("legacy status");
+        assert_eq!(status.detected_workspace, None);
+    }
+
+    #[test]
+    fn detected_workspace_uses_camel_case_on_the_wire() {
+        let detected = DetectedWorkspace {
+            root: "/dev/fluid".to_string(),
+            name: "fluid".to_string(),
+            git_root: true,
+            configured: false,
+            source: WorkspaceSource::GitRoot,
+            repo_paths: vec![".".to_string()],
+        };
+        let json = serde_json::to_value(&detected).expect("serialize");
+        assert_eq!(json["gitRoot"], true);
+        assert_eq!(json["repoPaths"][0], ".");
+        assert_eq!(json["source"], "gitRoot");
+        let parsed: DetectedWorkspace = serde_json::from_value(json).expect("parse");
+        assert_eq!(parsed, detected);
+    }
+}

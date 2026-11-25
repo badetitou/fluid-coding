@@ -5,8 +5,11 @@ export * from './language-provider';
 export * from './mcp-tools';
 export * from './tasks';
 export * from './edit';
+export * from './forge';
 export * from './project';
 export * from './setup';
+export * from './settings';
+export * from './theme';
 export {
   agentTrustModeSchema,
   type AgentTrustMode,

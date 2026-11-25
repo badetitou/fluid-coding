@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use fluid_core::SetupError;
+use fluid_core::{SetupError, is_language_file_name};
 
 const MAX_DEPTH: usize = 4;
 const MAX_ENTRIES: usize = 2_000;
@@ -119,16 +119,9 @@ fn is_walkable(name: &str) -> bool {
 }
 
 fn is_interesting(name: &str) -> bool {
-    matches!(
-        name,
-        "package.json" | "tsconfig.json" | "pom.xml" | "go.mod" | "README.md" | "readme.md"
-    ) || name.ends_with(".ts")
-        || name.ends_with(".tsx")
-        || name.ends_with(".js")
-        || name.ends_with(".jsx")
-        || name.ends_with(".java")
-        || name.ends_with(".tonel")
-        || name.ends_with(".py")
+    // Language ids, extensions and markers come from model-detect through fluid-core; this
+    // adapter only adds documentation files and never maintains its own language table.
+    is_language_file_name(name) || matches!(name, "README.md" | "readme.md")
 }
 
 /// Slash-separated path relative to the scan root; `None` for anything outside it.
@@ -161,6 +154,19 @@ mod tests {
         assert_eq!(found.checkouts, ["."]);
         assert!(found.files.iter().any(|file| file == "package.json"));
         assert!(found.files.iter().any(|file| file == "apps/web/main.ts"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn scan_finds_rust_markers() {
+        let base = std::env::temp_dir().join(format!("fluid-scan-rust-{}", std::process::id()));
+        let root = base.join("project");
+        fs::create_dir_all(root.join("src")).expect("src dir");
+        fs::write(root.join("Cargo.toml"), "[package]\nname = \"demo\"\n").expect("Cargo.toml");
+        fs::write(root.join("src/lib.rs"), "pub fn hello() {}\n").expect("source");
+        let found = scan(&root).expect("scan");
+        assert!(found.files.iter().any(|file| file == "Cargo.toml"));
+        assert!(found.files.iter().any(|file| file == "src/lib.rs"));
         let _ = fs::remove_dir_all(&base);
     }
 

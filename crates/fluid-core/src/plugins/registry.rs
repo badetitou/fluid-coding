@@ -11,6 +11,7 @@ pub enum PluginKind {
     Language,
     Narrative,
     Editor,
+    Forge,
 }
 
 /// Where the plugin code runs. `process` is the native tier's external-executable shape.
@@ -47,6 +48,12 @@ pub enum PluginPermission {
     NetworkOut,
     #[serde(rename = "process:spawn")]
     ProcessSpawn,
+    /// Read connected forge accounts and reviews. Read-only: no posting or approving.
+    #[serde(rename = "forge:read")]
+    ForgeRead,
+    /// Declared-only capability for a future comment/approve adapter.
+    #[serde(rename = "forge:write")]
+    ForgeWrite,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -156,6 +163,7 @@ pub struct PluginRegistry {
     languages: Vec<String>,
     narratives: Vec<String>,
     editors: Vec<String>,
+    forges: Vec<String>,
 }
 
 impl PluginRegistry {
@@ -172,6 +180,7 @@ impl PluginRegistry {
             PluginKind::Language => &mut self.languages,
             PluginKind::Narrative => &mut self.narratives,
             PluginKind::Editor => &mut self.editors,
+            PluginKind::Forge => &mut self.forges,
         };
         if !list.contains(&manifest.id) {
             list.push(manifest.id.clone());
@@ -184,6 +193,7 @@ impl PluginRegistry {
             PluginKind::Language => &self.languages,
             PluginKind::Narrative => &self.narratives,
             PluginKind::Editor => &self.editors,
+            PluginKind::Forge => &self.forges,
         }
     }
 }
@@ -285,6 +295,22 @@ mod tests {
                 .is_err()
         );
         assert_eq!(registry.ids(PluginKind::Agent), ["opencode"]);
+    }
+
+    #[test]
+    fn forge_kind_is_registered_without_read_permission_leaking_to_other_kinds() {
+        use super::super::forge::{ForgeKind, forge_manifest, forge_write_manifest};
+
+        let mut registry = PluginRegistry::default();
+        registry.register(&builtin());
+        registry.register(&forge_manifest(ForgeKind::GitHub));
+        assert_eq!(registry.ids(PluginKind::Forge), ["forge:github"]);
+        assert_eq!(registry.ids(PluginKind::Agent), ["opencode"]);
+        assert!(
+            forge_write_manifest(ForgeKind::GitLab)
+                .permissions
+                .contains(&PluginPermission::ForgeWrite)
+        );
     }
 
     #[test]

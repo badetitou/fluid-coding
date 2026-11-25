@@ -12,9 +12,11 @@ mod agents;
 mod app_state;
 mod demo;
 mod error;
+mod forge;
 mod llm;
 mod projects;
 mod routes;
+mod settings;
 mod setup;
 mod time;
 

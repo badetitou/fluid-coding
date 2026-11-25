@@ -1,0 +1,329 @@
+use std::{
+    collections::BTreeMap,
+    ffi::OsStr,
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use super::{
+    model::{
+        DEFAULT_EFFECTIVE_COMMAND, DEFAULT_THEME, DetectionSource, GENERAL_SETTINGS_FILE,
+        GeneralSettings, GeneralSettingsPatch, PROVIDERS, THEMES, apply_patch, find_executable,
+        is_known_theme, sanitize,
+    },
+    view::{settings_path_in, view},
+};
+
+fn temp_dir(label: &str) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "fluid-settings-{label}-{nanos}-{}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&path).expect("temp dir");
+    path
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::write(path, "#!/bin/sh\n").expect("program");
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("executable");
+}
+
+#[test]
+fn defaults_have_four_known_providers_and_no_selection() {
+    let settings = GeneralSettings::default();
+    assert_eq!(settings.version, 1);
+    assert_eq!(settings.selected, None);
+    assert!(settings.commands.is_empty());
+    assert_eq!(settings.theme, DEFAULT_THEME);
+    assert_eq!(
+        PROVIDERS.map(|provider| (provider.id, provider.label, provider.default_command)),
+        [
+            ("opencode", "opencode", "opencode"),
+            ("codex", "Codex", "codex"),
+            ("claude", "Claude", "claude"),
+            ("copilot", "Copilot", "copilot"),
+        ]
+    );
+}
+
+#[test]
+fn config_round_trips_and_rejects_invalid_files() {
+    let home = temp_dir("roundtrip");
+    let path = settings_path_in(&home);
+    assert_eq!(path.file_name().unwrap(), GENERAL_SETTINGS_FILE);
+
+    let settings = GeneralSettings {
+        version: 1,
+        selected: Some("codex".into()),
+        commands: BTreeMap::from([("opencode".into(), "opencode --cwd .".into())]),
+        theme: "badetitou-light".into(),
+    };
+    let text = serde_json::to_string(&settings).expect("serialize");
+    let parsed: GeneralSettings = serde_json::from_str(&text).expect("parse");
+    assert_eq!(parsed, settings);
+
+    assert_eq!(sanitize(parsed.clone()), Some(settings.clone()));
+    assert_eq!(
+        sanitize(GeneralSettings {
+            version: 2,
+            ..settings.clone()
+        }),
+        None
+    );
+    assert_eq!(
+        sanitize(GeneralSettings {
+            selected: Some("mystery".into()),
+            ..settings.clone()
+        }),
+        None
+    );
+    assert_eq!(
+        sanitize(GeneralSettings {
+            commands: BTreeMap::from([("other".into(), "other".into())]),
+            ..settings.clone()
+        }),
+        None
+    );
+    assert_eq!(
+        sanitize(GeneralSettings {
+            theme: "not-a-theme".into(),
+            ..settings.clone()
+        }),
+        None
+    );
+    fs::remove_dir_all(home).expect("cleanup");
+}
+
+#[test]
+fn theme_ids_are_stable_and_validated() {
+    assert_eq!(
+        THEMES,
+        [
+            "fluid-dark",
+            "badetitou-light",
+            "badetitou-dark",
+            "solarized-light",
+            "solarized-dark",
+            "high-contrast",
+        ]
+    );
+    assert!(THEMES.iter().copied().all(is_known_theme));
+    assert!(!is_known_theme("badetitou"));
+    assert_eq!(
+        serde_json::from_str::<GeneralSettings>(r#"{"version":1}"#).expect("old config"),
+        GeneralSettings::default()
+    );
+    assert_eq!(
+        serde_json::from_str::<GeneralSettings>(r#"{"version":1,"theme":"solarized-dark"}"#)
+            .expect("themed config")
+            .theme,
+        "solarized-dark"
+    );
+}
+
+#[test]
+fn patch_distinguishes_absent_from_null_and_ignores_unknown_keys() {
+    let empty: GeneralSettingsPatch = serde_json::from_str(r#"{"unrelated":true}"#).expect("patch");
+    assert_eq!(empty.selected, None);
+    assert_eq!(empty.theme, None);
+    let clear: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":null}"#).expect("patch");
+    assert_eq!(clear.selected, Some(None));
+    let set: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":"codex"}"#).expect("patch");
+    assert_eq!(set.selected, Some(Some("codex".into())));
+    let themed: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"theme":"high-contrast"}"#).expect("patch");
+    assert_eq!(themed.theme.as_deref(), Some("high-contrast"));
+}
+
+#[test]
+fn patch_rejects_unknown_ids_and_shell_metacharacters() {
+    let mut settings = GeneralSettings::default();
+    let patch = GeneralSettingsPatch {
+        selected: Some(Some("opencode".into())),
+        commands: BTreeMap::from([("codex".into(), " codex --full-access ".into())]),
+        theme: Some("badetitou-dark".into()),
+    };
+    apply_patch(&mut settings, &patch).expect("valid patch");
+    assert_eq!(settings.selected.as_deref(), Some("opencode"));
+    assert_eq!(settings.theme, "badetitou-dark");
+    assert_eq!(
+        settings.commands.get("codex").unwrap(),
+        "codex --full-access"
+    );
+
+    let unknown = GeneralSettingsPatch {
+        selected: Some(Some("gemini".into())),
+        commands: BTreeMap::new(),
+        theme: None,
+    };
+    assert!(apply_patch(&mut settings, &unknown).is_err());
+    assert_eq!(settings.selected.as_deref(), Some("opencode"));
+
+    let unknown_theme = GeneralSettingsPatch {
+        selected: None,
+        commands: BTreeMap::new(),
+        theme: Some("neon".into()),
+    };
+    assert!(apply_patch(&mut settings, &unknown_theme).is_err());
+    assert_eq!(settings.theme, "badetitou-dark");
+
+    let unknown_command_id = GeneralSettingsPatch {
+        selected: None,
+        commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
+        theme: None,
+    };
+    assert!(apply_patch(&mut settings, &unknown_command_id).is_err());
+
+    for command in [
+        "",
+        "  ",
+        "claude -p; rm -rf /",
+        "claude | tee x",
+        "claude `id`",
+        "claude\nwhoami",
+        "claude \"x\"",
+    ] {
+        let patch = GeneralSettingsPatch {
+            selected: None,
+            commands: BTreeMap::from([("claude".into(), command.into())]),
+            theme: None,
+        };
+        assert!(apply_patch(&mut settings, &patch).is_err(), "{command}");
+    }
+    assert!(!settings.commands.contains_key("claude"));
+
+    let clear = GeneralSettingsPatch {
+        selected: Some(None),
+        commands: BTreeMap::new(),
+        theme: None,
+    };
+    apply_patch(&mut settings, &clear).expect("clear");
+    assert_eq!(settings.selected, None);
+}
+
+#[cfg(unix)]
+#[test]
+fn find_executable_uses_the_first_matching_executable_file() {
+    let root = temp_dir("path");
+    let first = root.join("first");
+    let second = root.join("second");
+    fs::create_dir_all(&first).expect("first dir");
+    fs::create_dir_all(&second).expect("second dir");
+    make_executable(&second.join("codex"));
+    let path = [first.as_path(), second.as_path()]
+        .iter()
+        .map(|dir| dir.as_os_str())
+        .collect::<Vec<&OsStr>>();
+    let joined = std::env::join_paths(path).expect("PATH");
+
+    assert_eq!(
+        find_executable(Some(joined.as_os_str()), "codex"),
+        Some(second.join("codex"))
+    );
+    assert_eq!(find_executable(Some(joined.as_os_str()), "claude"), None);
+    assert_eq!(find_executable(None, "codex"), None);
+
+    fs::create_dir_all(first.join("opencode")).expect("directory named like a program");
+    assert_eq!(find_executable(Some(joined.as_os_str()), "opencode"), None);
+
+    fs::write(second.join("copilot"), "#!/bin/sh\n").expect("non-executable");
+    assert_eq!(find_executable(Some(joined.as_os_str()), "copilot"), None);
+
+    make_executable(&second.join("claude"));
+    let direct = second.join("claude").to_string_lossy().into_owned();
+    assert_eq!(find_executable(None, &direct), Some(second.join("claude")));
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[cfg(not(unix))]
+#[test]
+fn find_executable_uses_the_first_matching_file() {
+    let root = temp_dir("path");
+    let dir = root.join("bin");
+    fs::create_dir_all(&dir).expect("bin");
+    fs::write(dir.join("codex"), "program").expect("program");
+    let path = std::env::join_paths([dir.as_os_str()]).expect("PATH");
+    assert_eq!(
+        find_executable(Some(path.as_os_str()), "codex"),
+        Some(dir.join("codex"))
+    );
+    assert_eq!(find_executable(Some(path.as_os_str()), "claude"), None);
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn view_reports_detection_overrides_and_effective_command() {
+    let settings = GeneralSettings {
+        version: 1,
+        selected: Some("opencode".into()),
+        commands: BTreeMap::from([("opencode".into(), "opencode --print".into())]),
+        theme: "solarized-light".into(),
+    };
+    let unchanged = view(&GeneralSettings::default(), None);
+    assert_eq!(unchanged.providers.len(), 4);
+    assert_eq!(unchanged.effective_command, DEFAULT_EFFECTIVE_COMMAND);
+    assert_eq!(unchanged.theme, DEFAULT_THEME);
+    assert!(
+        unchanged
+            .providers
+            .iter()
+            .all(|provider| !provider.detected)
+    );
+    assert!(
+        unchanged
+            .providers
+            .iter()
+            .all(|provider| provider.path.is_none())
+    );
+    assert!(
+        unchanged
+            .providers
+            .iter()
+            .all(|provider| provider.source == DetectionSource::Default)
+    );
+
+    let root = temp_dir("view");
+    let dir = root.join("bin");
+    fs::create_dir_all(&dir).expect("bin");
+    #[cfg(unix)]
+    make_executable(&dir.join("opencode"));
+    #[cfg(not(unix))]
+    fs::write(dir.join("opencode"), "program").expect("program");
+    let path = std::env::join_paths([dir.as_os_str()]).expect("PATH");
+
+    let rendered = view(&settings, Some(path.as_os_str()));
+    let opencode = rendered
+        .providers
+        .iter()
+        .find(|provider| provider.id == "opencode")
+        .expect("provider");
+    assert_eq!(opencode.label, "opencode");
+    assert_eq!(opencode.command, "opencode --print");
+    assert_eq!(opencode.source, DetectionSource::Override);
+    assert!(opencode.detected);
+    assert_eq!(
+        opencode.path.as_deref(),
+        Some(dir.join("opencode").to_string_lossy().as_ref())
+    );
+    assert_eq!(rendered.selected.as_deref(), Some("opencode"));
+    assert_eq!(rendered.effective_command, "opencode --print");
+    assert_eq!(rendered.theme, "solarized-light");
+
+    let selected_default = view(
+        &GeneralSettings {
+            selected: Some("claude".into()),
+            theme: DEFAULT_THEME.into(),
+            ..GeneralSettings::default()
+        },
+        None,
+    );
+    assert_eq!(selected_default.effective_command, "claude");
+    fs::remove_dir_all(root).expect("cleanup");
+}

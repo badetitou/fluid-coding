@@ -80,6 +80,23 @@ describe('agent response contracts', () => {
 });
 
 describe('plugin manifest contracts', () => {
+  it('accepts the generic forge kind and its explicit read/write permissions', () => {
+    const forge = {
+      id: 'forge:github',
+      label: 'GitHub',
+      kind: 'forge' as const,
+      version: '0.1.0',
+      permissions: ['network:out', 'forge:read'] as const,
+    };
+    expect(pluginManifestSchema.parse(forge).kind).toBe('forge');
+    expect(pluginManifestSchema.parse({ ...forge, permissions: ['forge:write'] }).permissions).toEqual([
+      'forge:write',
+    ]);
+    expect(pluginManifestSchema.safeParse({ ...forge, permissions: ['forge:admin'] }).success).toBe(
+      false,
+    );
+  });
+
   it('defaults capabilities and validates advertised plugin ids', () => {
     const manifest = agentPluginsSchema.parse([
       { id: 'fake', label: 'Fake', kind: 'agent', version: '0.1.0' },

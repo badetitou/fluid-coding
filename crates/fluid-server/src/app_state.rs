@@ -7,7 +7,7 @@ use fluid_core::{
 use serde::ser::Error as _;
 use tokio::sync::RwLock;
 
-use crate::{RegistryError, demo};
+use crate::{RegistryError, demo, forge::ForgeService};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -26,6 +26,8 @@ pub(crate) struct Inner {
     pub(crate) projects: RwLock<crate::ProjectRegistry>,
     /// Additive seam for first-run setup; demo/workspace loading is unchanged.
     pub(crate) setup: crate::setup::SetupContext,
+    /// Constructed once; owns forge accounts and their server-side tokens.
+    pub(crate) forge: Arc<ForgeService>,
     /// `real` when a configured project was indexed, `demo` when no project exists yet.
     pub(crate) data_source: &'static str,
     pub(crate) warnings: Vec<String>,
@@ -40,11 +42,16 @@ impl AppState {
             .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
         let registry = crate::ProjectRegistry::from_env(&workspace).map_err(registry_error)?;
         let setup = crate::setup::SetupContext::from_env(&workspace);
-        Self::try_new_with_registry(registry, setup)
+        let forge = Arc::new(ForgeService::new(crate::forge::forge_home(&workspace)));
+        Self::try_new_with_registry(registry, setup, forge)
     }
 
     pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
         &self.inner.setup
+    }
+
+    pub(crate) fn forge(&self) -> &ForgeService {
+        &self.inner.forge
     }
 
     /// Test entry point: resolves the local index under `<workspace>/.fluid-home`, never the real home.
@@ -53,13 +60,15 @@ impl AppState {
         let home = workspace.join(".fluid-home");
         let registry =
             crate::ProjectRegistry::in_home(&workspace, home.clone()).map_err(registry_error)?;
-        let setup = crate::setup::SetupContext::in_home(home);
-        Self::try_new_with_registry(registry, setup)
+        let setup = crate::setup::SetupContext::in_home(home.clone());
+        let forge = Arc::new(ForgeService::new(home.join("forge")));
+        Self::try_new_with_registry(registry, setup, forge)
     }
 
     fn try_new_with_registry(
         registry: crate::ProjectRegistry,
         setup: crate::setup::SetupContext,
+        forge: Arc<ForgeService>,
     ) -> Result<Self, serde_json::Error> {
         // The configured project is the source of truth. Without one, keep the POC demo so first
         // run, tests and smoke checks still have a workspace to render.
@@ -97,6 +106,7 @@ impl AppState {
                 checkpoints: RwLock::new(CheckpointStore::default()),
                 projects: RwLock::new(registry),
                 setup,
+                forge,
                 data_source: if configured { "real" } else { "demo" },
                 warnings: data.warnings,
                 generation,

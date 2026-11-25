@@ -12,7 +12,7 @@ interface NavItem {
 
 const proposed = tags.filter((tag) => tag.status === 'proposed').length;
 
-const items: NavItem[] = [
+export const navItems: NavItem[] = [
   { to: '/', label: 'Now', mark: 'now', end: true },
   { to: '/structure', label: 'Structure', mark: 'structure' },
   { to: '/code', label: 'Code', mark: 'code' },
@@ -20,7 +20,6 @@ const items: NavItem[] = [
   { to: '/tags', label: 'Tags', mark: 'tags', badge: proposed, badgeTone: 'violet' },
   { to: '/tasks', label: 'Tasks', mark: 'tasks' },
   { to: '/agents', label: 'Agents', mark: 'agents', badge: 1, badgeTone: 'danger' },
-  { to: '/setup', label: 'Setup', mark: 'settings' },
   { to: '/settings', label: 'Settings', mark: 'settings' },
 ];
 
@@ -33,7 +32,7 @@ export function NavRail() {
         </span>
       </NavLink>
       <ul className="nav-list">
-        {items.map((item) => (
+        {navItems.map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}

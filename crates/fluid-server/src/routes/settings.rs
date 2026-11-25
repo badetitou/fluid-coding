@@ -1,0 +1,210 @@
+//! HTTP surface for the General/Project settings split.
+//!
+//! `/settings/general` is machine-level LLM configuration; `/settings/project` is a read-only view
+//! of the active local project. Neither route runs an LLM or edits a repository.
+
+use std::path::PathBuf;
+
+use axum::{Json, Router, extract::State, routing::get};
+use fluid_core::ProjectTrust;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    AppState,
+    error::ApiError,
+    settings::{self, GeneralSettingsPatch, GeneralSettingsView},
+};
+
+pub(crate) fn api() -> Router<AppState> {
+    Router::new()
+        .route("/general", get(general_get).patch(general_patch))
+        .route("/project", get(project_get))
+}
+
+pub(crate) async fn general_get() -> Json<GeneralSettingsView> {
+    Json(settings::view_from_environment())
+}
+
+pub(crate) async fn general_patch(
+    Json(patch): Json<GeneralSettingsPatch>,
+) -> Result<Json<GeneralSettingsView>, ApiError> {
+    let path = settings::general_settings_path();
+    let mut config = settings::read(&path);
+    settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
+    settings::write(&path, &config).map_err(ApiError::bad_request)?;
+    Ok(Json(settings::view(
+        &config,
+        std::env::var_os("PATH").as_deref(),
+    )))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TrustView {
+    Propose,
+    Edit,
+    Auto,
+}
+
+impl From<ProjectTrust> for TrustView {
+    fn from(trust: ProjectTrust) -> Self {
+        match trust {
+            ProjectTrust::Propose => Self::Propose,
+            ProjectTrust::Edit => Self::Edit,
+            ProjectTrust::Auto => Self::Auto,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum DataSourceView {
+    Real,
+    Demo,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectRepoView {
+    key: String,
+    path: String,
+    languages: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectSettingsView {
+    configured: bool,
+    id: Option<String>,
+    name: String,
+    root: String,
+    repos: Vec<ProjectRepoView>,
+    default_trust: TrustView,
+    plugins: Vec<String>,
+    task_providers: Vec<String>,
+    data_source: DataSourceView,
+    warnings: Vec<String>,
+}
+
+async fn project_get(State(state): State<AppState>) -> Json<ProjectSettingsView> {
+    let registry = state.inner.projects.read().await;
+    let project = registry
+        .is_configured()
+        .then(|| registry.active())
+        .flatten();
+    let (id, name, root, repos, default_trust, plugins, task_providers) = match project {
+        Some(project) => (
+            Some(project.id),
+            project.name,
+            project.workspace_root,
+            project
+                .repos
+                .into_iter()
+                .map(|repo| ProjectRepoView {
+                    key: repo.key,
+                    path: repo.path,
+                    languages: repo.languages,
+                })
+                .collect(),
+            TrustView::from(project.settings.default_trust),
+            project.settings.plugins,
+            project.settings.task_providers,
+        ),
+        None => (
+            None,
+            String::new(),
+            fallback_root(),
+            Vec::new(),
+            TrustView::Propose,
+            Vec::new(),
+            Vec::new(),
+        ),
+    };
+    let data_source = if state.inner.data_source == "real" {
+        DataSourceView::Real
+    } else {
+        DataSourceView::Demo
+    };
+    Json(ProjectSettingsView {
+        configured: id.is_some(),
+        id,
+        name,
+        root,
+        repos,
+        default_trust,
+        plugins,
+        task_providers,
+        data_source,
+        warnings: state.inner.warnings.clone(),
+    })
+}
+
+fn fallback_root() -> String {
+    std::env::var_os("FLUID_WORKSPACE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_else(|| PathBuf::from("."))
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{
+        Router,
+        body::{Body, to_bytes},
+        http::{Request, StatusCode},
+    };
+    use serde_json::Value;
+    use tower::ServiceExt;
+
+    use crate::{routes::test_support::app, settings::model::DetectionSource};
+
+    async fn get_json(app: &Router, uri: &str) -> Value {
+        let response = app
+            .clone()
+            .oneshot(Request::get(uri).body(Body::empty()).expect("request"))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 1_000_000)
+            .await
+            .expect("body");
+        serde_json::from_slice(&bytes).expect("json")
+    }
+
+    #[tokio::test]
+    async fn general_view_lists_all_four_providers() {
+        let value = get_json(&app(), "/api/settings/general").await;
+        let view: super::GeneralSettingsView = serde_json::from_value(value).expect("view");
+        assert_eq!(view.version, 1);
+        assert_eq!(
+            view.providers
+                .iter()
+                .map(|provider| provider.id.as_str())
+                .collect::<Vec<_>>(),
+            ["opencode", "codex", "claude", "copilot"]
+        );
+        assert!(
+            view.providers
+                .iter()
+                .all(|provider| provider.source == DetectionSource::Default
+                    || provider.source == DetectionSource::Override)
+        );
+        assert_eq!(view.effective_command, "claude -p");
+    }
+
+    #[tokio::test]
+    async fn project_view_parses_without_a_configured_project() {
+        let value = get_json(&app(), "/api/settings/project").await;
+        let view: super::ProjectSettingsView = serde_json::from_value(value).expect("view");
+        assert!(!view.configured);
+        assert_eq!(view.id, None);
+        assert!(!view.root.is_empty(), "root is a path");
+        assert!(view.repos.is_empty());
+        assert_eq!(view.default_trust, super::TrustView::Propose);
+        assert!(view.plugins.is_empty());
+        assert!(view.task_providers.is_empty());
+        assert!(matches!(view.data_source, super::DataSourceView::Demo));
+    }
+}

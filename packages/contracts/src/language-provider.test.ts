@@ -72,8 +72,21 @@ describe('languageQuery', () => {
     });
   });
 
-  it('rejects a query without a path', () => {
+  it('accepts a rust query', () => {
+    expect(languageQuery({ path: 'src/lib.rs', source: 'pub fn main() {}', language: 'rust' })).toEqual({
+      path: 'src/lib.rs',
+      source: 'pub fn main() {}',
+      language: 'rust',
+      symbols: true,
+      relations: true,
+    });
+  });
+
+  it('rejects a query without a path or with an unknown language', () => {
     expect(languageQuerySchema.safeParse({ source: '' }).success).toBe(false);
+    expect(
+      languageQuerySchema.safeParse({ path: 'src/main.foo', source: '', language: 'foo' }).success,
+    ).toBe(false);
   });
 });
 

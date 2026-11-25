@@ -1,8 +1,9 @@
 //! Pure parsing, validation and merge helpers. No filesystem, process or clock access.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{PluginManifest, validate_id, validate_relative_path, validate_repo_key};
+use model_detect::LANGUAGES;
 
 use super::*;
 
@@ -46,27 +47,87 @@ pub fn parse_chat(text: &str) -> ChatHints {
     }
 }
 
+/// Language ids, extensions and markers come from `badetitou/model`'s `model-detect` catalogue.
+/// fluid keeps only the languages it can display and analyse; it never owns a second language table.
+const DETECTED_LANGUAGES: [&str; 7] = [
+    "java",
+    "typescript",
+    "javascript",
+    "python",
+    "go",
+    "rust",
+    "pharo",
+];
+
+/// Extension -> language, with first match winning exactly as in `model-detect`.
+pub fn language_extensions() -> BTreeMap<&'static str, &'static str> {
+    let mut result = BTreeMap::new();
+    for language in LANGUAGES {
+        if DETECTED_LANGUAGES.contains(&language.id) {
+            for extension in language.extensions {
+                result.entry(*extension).or_insert(language.id);
+            }
+        }
+    }
+    result
+}
+
+/// Marker -> language, with the last supported spec winning. This keeps `package.json` JavaScript
+/// while `tsconfig.json` stays TypeScript, matching the existing setup wire behaviour.
+pub fn language_markers() -> BTreeMap<&'static str, &'static str> {
+    let mut result = BTreeMap::new();
+    for language in LANGUAGES {
+        if DETECTED_LANGUAGES.contains(&language.id) {
+            for marker in language.markers {
+                result.insert(*marker, language.id);
+            }
+        }
+    }
+    result
+}
+
+fn marker_matches(marker: &str, file_name: &str) -> bool {
+    match marker.strip_prefix('*') {
+        Some(suffix) => file_name.ends_with(suffix),
+        None => file_name == marker,
+    }
+}
+
+fn language_for_file(
+    file: &str,
+    extensions: &BTreeMap<&'static str, &'static str>,
+    markers: &BTreeMap<&'static str, &'static str>,
+) -> Option<&'static str> {
+    let name = file.rsplit(['/', '\\']).next().unwrap_or(file);
+    if let Some((_, extension)) = name.rsplit_once('.') {
+        // `.tonel` is fluid's historical alias for model-detect's `st` extension.
+        if extension == "tonel" {
+            return Some("pharo");
+        }
+        if let Some(language) = extensions.get(extension) {
+            return Some(language);
+        }
+    }
+    markers
+        .iter()
+        .find(|(marker, _)| marker_matches(marker, name))
+        .map(|(_, language)| *language)
+}
+
+/// Whether a scanned file name carries language metadata from `model-detect`. Adapters use this
+/// instead of keeping their own marker list.
+pub fn is_language_file_name(file: &str) -> bool {
+    language_for_file(file, &language_extensions(), &language_markers()).is_some()
+}
+
 /// Language names come from observed file names, never from the LLM.
 pub fn languages_from_files(files: &[String]) -> Vec<String> {
-    let patterns: [(&str, &str); 11] = [
-        (".ts", "typescript"),
-        (".tsx", "typescript"),
-        ("tsconfig.json", "typescript"),
-        (".js", "javascript"),
-        (".jsx", "javascript"),
-        (".java", "java"),
-        ("pom.xml", "java"),
-        (".tonel", "pharo"),
-        (".py", "python"),
-        ("go.mod", "go"),
-        ("package.json", "javascript"),
-    ];
+    let extensions = language_extensions();
+    let markers = language_markers();
     let mut found = BTreeSet::new();
     for file in files {
-        for (suffix, language) in patterns {
-            if file.ends_with(suffix) {
-                found.insert(language.to_string());
-            }
+        if let Some(language) = language_for_file(file, &extensions, &markers) {
+            found.insert(language.to_string());
         }
     }
     // A TypeScript checkout also has package.json; report the more specific language only.
@@ -210,4 +271,33 @@ pub fn merge_enrichment(
         proposal.source = SetupSource::Mixed;
     }
     proposal
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn languages_from_files_detects_rust_markers() {
+        assert_eq!(
+            languages_from_files(&["Cargo.toml".into(), "src/lib.rs".into()]),
+            vec!["rust".to_string()]
+        );
+        assert_eq!(
+            languages_from_files(&["src/main.rs".into(), "README.md".into()]),
+            vec!["rust".to_string()]
+        );
+        assert!(!languages_from_files(&["src/main.rs".into()]).contains(&"java".to_string()));
+    }
+
+    #[test]
+    fn language_metadata_comes_from_model_detect() {
+        let rust = model_detect::spec("rust").expect("rust spec");
+        assert!(rust.extensions.contains(&"rs"));
+        assert!(rust.markers.contains(&"Cargo.toml"));
+        assert!(is_language_file_name("Cargo.toml"));
+        assert!(is_language_file_name("src/main.rs"));
+        assert!(is_language_file_name("Core.tonel"));
+        assert!(!is_language_file_name("README.md"));
+    }
 }

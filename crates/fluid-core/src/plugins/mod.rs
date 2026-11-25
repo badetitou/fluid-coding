@@ -3,6 +3,7 @@
 
 pub mod agent;
 pub mod edit;
+pub mod forge;
 pub mod language;
 pub mod language_providers;
 pub mod narrative;
@@ -10,6 +11,7 @@ pub mod registry;
 
 pub use agent::*;
 pub use edit::*;
+pub use forge::*;
 pub use language::*;
 pub use language_providers::*;
 pub use narrative::*;

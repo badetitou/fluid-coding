@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  detectedWorkspaceSchema,
   setupApplyRequestSchema,
   setupApplyResultSchema,
   setupGuidedInputSchema,
@@ -14,7 +15,7 @@ import {
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
 
 interface SetupFixture {
-  status: unknown;
+  status: { detectedWorkspace?: unknown } & Record<string, unknown>;
   request: unknown;
   guided: unknown;
   proposal: Record<string, unknown>;
@@ -32,6 +33,8 @@ describe('setup wire contract', () => {
     const result = setupApplyResultSchema.parse(fixture.result);
 
     expect(status.needsSetup).toBe(true);
+    expect(status.detectedWorkspace?.source).toBe('gitRoot');
+    expect(status.detectedWorkspace?.repoPaths).toEqual(['.', 'apps/web']);
     expect(status.availablePlugins[0]?.id).toBe('ts-static');
     expect(proposal.repos[0]?.repoKey).toBe('fluid');
     expect(proposal.plugins[0]?.enabled).toBe(true);
@@ -55,6 +58,13 @@ describe('setup wire contract', () => {
     expect(parsed.taskProvider).toBe('local');
     expect(parsed.repos).toEqual([]);
     expect(parsed.languages).toEqual([]);
+  });
+
+  it('defaults detection to null and validates observed workspace facts', () => {
+    const legacy = setupStatusSchema.parse({ needsSetup: true });
+    expect(legacy.detectedWorkspace).toBeNull();
+    const observed = fixture.status.detectedWorkspace as Record<string, unknown>;
+    expect(detectedWorkspaceSchema.safeParse({ ...observed, source: 'magic' }).success).toBe(false);
   });
 
   it('rejects blank paths, unknown sources and empty repo lists', () => {

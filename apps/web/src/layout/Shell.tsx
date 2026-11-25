@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import { AgentDock } from '../components/AgentDock';
 import { NavRail } from './NavRail';
@@ -25,6 +25,11 @@ export function Shell() {
             {dockOpen ? <AgentDock onClose={() => setDockOpen(false)} /> : null}
           </div>
           <StatusBar />
+          <footer className="shell-footer">
+            <Link className="quiet-link" to="/setup">
+              Reconfigure this project
+            </Link>
+          </footer>
         </div>
       </div>
     </WorkspaceProvider>
