@@ -79,6 +79,19 @@ export const impactSnapshot: ImpactSnapshot = {
 
 export const tagsSnapshot: TagsSnapshot = { tags };
 
+async function readError(response: Response, path: string): Promise<Error> {
+  let detail = `${response.status} ${response.statusText}`;
+  try {
+    const body = await response.json();
+    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
+      detail = body.error;
+    }
+  } catch {
+    // Keep the status text when the body is not JSON.
+  }
+  return new Error(`${path} failed: ${detail}`);
+}
+
 export async function sendJson<T>(
   path: string,
   method: 'POST' | 'PATCH',
@@ -90,7 +103,7 @@ export async function sendJson<T>(
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new Error(`${path} failed with ${response.status} ${response.statusText}`);
+    throw await readError(response, path);
   }
   return (await response.json()) as T;
 }
@@ -100,7 +113,7 @@ export async function getJson<T>(path: string): Promise<T> {
     headers: { accept: 'application/json' },
   });
   if (!response.ok) {
-    throw new Error(`${path} failed with ${response.status} ${response.statusText}`);
+    throw await readError(response, path);
   }
   return (await response.json()) as T;
 }
