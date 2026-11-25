@@ -19,7 +19,8 @@ fi
 VERSION="${FLUID_VERSION:-0.0.0}"
 VERSION="${VERSION#v}"
 
-pnpm --filter @fluid-coding/web build
+# The embedded app always talks to the local Rust server; mock mode is only for `pnpm dev`.
+VITE_API_MODE=server pnpm --filter @fluid-coding/web build
 cargo build --release -p fluid-cli
 
 APP="$ROOT/dist/fluid-coding.app"
