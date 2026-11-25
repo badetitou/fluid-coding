@@ -46,7 +46,7 @@ fn main() -> Result<(), AppError> {
     }
     std::io::stdout().flush()?;
 
-    if window::requested(options) {
+    if window::requested(options.clone()) {
         #[cfg(target_os = "macos")]
         {
             return native::run(&url, app, bound, &runtime);
