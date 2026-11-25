@@ -1,0 +1,184 @@
+{
+  "generation": "7f3c1a9e-42",
+  "lens": "layer-domain",
+  "layers": [
+    { "id": "entry", "label": "entry", "order": 0 },
+    { "id": "business", "label": "business", "order": 1 },
+    { "id": "persistence", "label": "persistence", "order": 2 },
+    { "id": "model", "label": "model", "order": 3 },
+    { "id": "util", "label": "util", "order": 4 }
+  ],
+  "domains": ["workspace", "codegraph", "tags", "review"],
+  "cells": [
+    {
+      "id": "entry:workspace",
+      "layer": "entry",
+      "domain": "workspace",
+      "size": 1,
+      "symbolKeys": ["src/server/WorkspaceServer.ts#WorkspaceServer"]
+    },
+    {
+      "id": "entry:codegraph",
+      "layer": "entry",
+      "domain": "codegraph",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "entry:tags",
+      "layer": "entry",
+      "domain": "tags",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "entry:review",
+      "layer": "entry",
+      "domain": "review",
+      "size": 1,
+      "symbolKeys": ["src/review/ReviewPage.tsx#ReviewPage"]
+    },
+    {
+      "id": "business:workspace",
+      "layer": "business",
+      "domain": "workspace",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "business:codegraph",
+      "layer": "business",
+      "domain": "codegraph",
+      "size": 2,
+      "symbolKeys": [
+        "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "src/codegraph/SymbolLinker.ts#SymbolLinker"
+      ]
+    },
+    {
+      "id": "business:tags",
+      "layer": "business",
+      "domain": "tags",
+      "size": 1,
+      "symbolKeys": ["src/tags/TagStore.ts#TagStore"]
+    },
+    {
+      "id": "business:review",
+      "layer": "business",
+      "domain": "review",
+      "size": 2,
+      "symbolKeys": [
+        "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "src/review/ImpactAnalyzer.ts#ImpactAnalyzer"
+      ]
+    },
+    {
+      "id": "persistence:workspace",
+      "layer": "persistence",
+      "domain": "workspace",
+      "size": 1,
+      "symbolKeys": ["src/store/SessionLog.ts#SessionLog"]
+    },
+    {
+      "id": "persistence:codegraph",
+      "layer": "persistence",
+      "domain": "codegraph",
+      "size": 1,
+      "symbolKeys": ["src/store/GraphCache.ts#GraphCache"]
+    },
+    {
+      "id": "persistence:tags",
+      "layer": "persistence",
+      "domain": "tags",
+      "size": 1,
+      "symbolKeys": ["src/store/TagFileStore.ts#TagFileStore"]
+    },
+    {
+      "id": "persistence:review",
+      "layer": "persistence",
+      "domain": "review",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "model:workspace",
+      "layer": "model",
+      "domain": "workspace",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "model:codegraph",
+      "layer": "model",
+      "domain": "codegraph",
+      "size": 2,
+      "symbolKeys": [
+        "packages/contracts/src/code-graph.ts#CodeEntity",
+        "packages/contracts/src/code-graph.ts#CodeRelation"
+      ]
+    },
+    {
+      "id": "model:tags",
+      "layer": "model",
+      "domain": "tags",
+      "size": 1,
+      "symbolKeys": ["packages/contracts/src/tags.ts#TagAssignment"]
+    },
+    {
+      "id": "model:review",
+      "layer": "model",
+      "domain": "review",
+      "size": 1,
+      "symbolKeys": ["packages/contracts/src/change-brief.ts#ChangeBrief"]
+    },
+    {
+      "id": "util:workspace",
+      "layer": "util",
+      "domain": "workspace",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "util:codegraph",
+      "layer": "util",
+      "domain": "codegraph",
+      "size": 1,
+      "symbolKeys": ["src/util/hashKey.ts#hashKey"]
+    },
+    {
+      "id": "util:tags",
+      "layer": "util",
+      "domain": "tags",
+      "size": 0,
+      "symbolKeys": []
+    },
+    {
+      "id": "util:review",
+      "layer": "util",
+      "domain": "review",
+      "size": 0,
+      "symbolKeys": []
+    }
+  ],
+  "edges": [
+    { "from": "entry:workspace", "to": "business:codegraph", "weight": 2 },
+    { "from": "entry:review", "to": "business:review", "weight": 1 },
+    { "from": "business:codegraph", "to": "persistence:codegraph", "weight": 3 },
+    { "from": "business:codegraph", "to": "model:codegraph", "weight": 4 },
+    { "from": "business:codegraph", "to": "util:codegraph", "weight": 2 },
+    { "from": "business:tags", "to": "persistence:tags", "weight": 3 },
+    { "from": "business:tags", "to": "model:tags", "weight": 2 },
+    { "from": "business:review", "to": "business:codegraph", "weight": 2 },
+    { "from": "business:review", "to": "business:tags", "weight": 1 },
+    { "from": "business:review", "to": "model:review", "weight": 3 },
+    { "from": "persistence:codegraph", "to": "model:codegraph", "weight": 2 },
+    { "from": "persistence:tags", "to": "model:tags", "weight": 1 }
+  ],
+  "stats": {
+    "files": 14,
+    "symbols": 15,
+    "edges": 12,
+    "elapsedMs": 3.8
+  },
+  "warnings": []
+}

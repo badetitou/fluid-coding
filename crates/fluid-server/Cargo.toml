@@ -1,0 +1,29 @@
+[package]
+name = "fluid-server"
+description = "Local workspace server for fluid-coding."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "fluid_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fluid-server"
+path = "src/main.rs"
+
+[dependencies]
+fluid-core = { path = "../fluid-core" }
+axum.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

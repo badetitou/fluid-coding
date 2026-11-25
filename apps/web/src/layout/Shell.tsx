@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { Outlet } from 'react-router-dom';
+import { WorkspaceProvider } from '../app/WorkspaceProvider';
+import { AgentDock } from '../components/AgentDock';
+import { NavRail } from './NavRail';
+import { StatusBar } from './StatusBar';
+import { TopBar } from './TopBar';
+
+export function Shell() {
+  const [dockOpen, setDockOpen] = useState(true);
+
+  return (
+    <WorkspaceProvider>
+      <div className="app-shell">
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <NavRail />
+        <div className="shell-main">
+          <TopBar dockOpen={dockOpen} onToggleDock={() => setDockOpen((open) => !open)} />
+          <div className="shell-body" data-dock={dockOpen ? 'open' : 'closed'}>
+            <main id="main" className="shell-content" tabIndex={-1}>
+              <Outlet />
+            </main>
+            {dockOpen ? <AgentDock onClose={() => setDockOpen(false)} /> : null}
+          </div>
+          <StatusBar />
+        </div>
+      </div>
+    </WorkspaceProvider>
+  );
+}

@@ -1,0 +1,47 @@
+import { Link } from 'react-router-dom';
+import type { Session } from '../mock/data';
+import type { PillTone } from './Pill';
+import { Pill } from './Pill';
+
+const statusTone: Record<Session['status'], PillTone> = {
+  review: 'violet',
+  applied: 'accent',
+  watching: 'warn',
+  idle: 'muted',
+};
+
+const providerTone = (provider: string): PillTone => {
+  if (provider === 'claude-code') return 'violet';
+  if (provider === 'opencode') return 'accent';
+  return 'muted';
+};
+
+interface SessionListProps {
+  sessions: Session[];
+  compact?: boolean;
+}
+
+export function SessionList({ sessions, compact = false }: SessionListProps) {
+  return (
+    <ul className={`session-list${compact ? ' is-compact' : ''}`}>
+      {sessions.map((session) => (
+        <li key={session.id} className="session" data-status={session.status}>
+          <div className="session-top">
+            <Pill tone={providerTone(session.provider)}>{session.provider}</Pill>
+            <span className="session-model">{session.model}</span>
+            <Pill tone={statusTone[session.status]}>{session.status}</Pill>
+          </div>
+          <Link className="session-title" to="/changes" title="Review this session's working tree">
+            {session.title}
+          </Link>
+          {!compact ? <p className="session-note">{session.note}</p> : null}
+          <div className="session-stats">
+            <span>{session.files} files</span>
+            <span className="diff-add">+{session.additions}</span>
+            <span className="diff-del">−{session.deletions}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

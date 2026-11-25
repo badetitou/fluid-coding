@@ -1,0 +1,30 @@
+use fluid_server::demo_app;
+use std::{error::Error, net::SocketAddr};
+use tokio::net::TcpListener;
+use tracing::info;
+use tracing_subscriber::EnvFilter;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("fluid_server=info")),
+        )
+        .init();
+
+    let addr: SocketAddr = std::env::var("FLUID_ADDR")
+        .unwrap_or_else(|_| "127.0.0.1:4200".into())
+        .parse()?;
+    let listener = TcpListener::bind(addr).await?;
+    info!(%addr, "fluid-server listening");
+    axum::serve(listener, demo_app()?)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let _ = tokio::signal::ctrl_c().await;
+    info!("shutdown");
+}

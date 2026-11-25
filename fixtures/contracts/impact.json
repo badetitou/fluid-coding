@@ -1,0 +1,13 @@
+{
+  "base": "main",
+  "head": null,
+  "changedFiles": ["src/codegraph/SymbolLinker.ts"],
+  "changedSymbols": ["src/codegraph/SymbolLinker.ts#SymbolLinker"],
+  "changedCells": ["business:codegraph"],
+  "impactedCells": [
+    { "id": "business:review", "distance": 1 },
+    { "id": "entry:review", "distance": 2 },
+    { "id": "entry:workspace", "distance": 1 }
+  ],
+  "warnings": []
+}

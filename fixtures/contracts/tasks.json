@@ -1,0 +1,107 @@
+[
+  {
+    "version": 1,
+    "key": "local:12",
+    "source": "local",
+    "number": 12,
+    "title": "Add task tracking to fluid-coding",
+    "body": "## Context\nOne board across local, GitHub and GitLab.\n\n## Acceptance criteria\n- [x] Normalized task model\n- [ ] API routes\n- [ ] Tasks page\n\n## Out of scope\nChat editing.",
+    "status": "in_progress",
+    "children": [],
+    "labels": [
+      "core",
+      "tasks"
+    ],
+    "assignees": [],
+    "milestone": "M1",
+    "branch": "12-add-task-tracking",
+    "createdAt": "2026-11-25T10:00:00Z",
+    "updatedAt": "2026-11-25T11:30:00Z",
+    "links": {
+      "symbols": [
+        "crates/fluid-core/src/tasks#TaskStore"
+      ],
+      "cells": [],
+      "changes": [],
+      "pullRequests": []
+    }
+  },
+  {
+    "version": 1,
+    "key": "local:13",
+    "source": "local",
+    "number": 13,
+    "title": "Wire task briefs to agent dock",
+    "body": "## Context\nHand a 10-line brief to the implementer.\n\n## Acceptance criteria\n- [ ] Brief endpoint\n- [ ] Dock action\n\n## Out of scope\nAutonomous edits.",
+    "status": "todo",
+    "parent": "local:12",
+    "children": [],
+    "labels": [
+      "agents"
+    ],
+    "assignees": [],
+    "milestone": "M1",
+    "createdAt": "2026-11-25T10:05:00Z",
+    "updatedAt": "2026-11-25T10:05:00Z",
+    "links": {
+      "symbols": [],
+      "cells": [],
+      "changes": [],
+      "pullRequests": []
+    }
+  },
+  {
+    "version": 1,
+    "key": "github:badetitou/fluid#88",
+    "source": "github",
+    "number": 88,
+    "title": "Extract shared package for fluid-coding",
+    "body": "## Context\nPublish @badetitou/fluid-core as ESM with declarations.\n\n## Acceptance criteria\n- [ ] Bundle shared\n- [ ] Smoke test tarball\n\n## Out of scope\nFrontend rewrite.",
+    "status": "in_review",
+    "children": [],
+    "labels": [
+      "p0",
+      "extraction"
+    ],
+    "assignees": [
+      "benoit"
+    ],
+    "branch": "88-extract-shared",
+    "remoteUrl": "https://github.com/badetitou/fluid/issues/88",
+    "remoteKey": "github:badetitou/fluid#88",
+    "createdAt": "2026-11-24T09:00:00Z",
+    "updatedAt": "2026-11-25T09:20:00Z",
+    "links": {
+      "symbols": [],
+      "cells": [],
+      "changes": [],
+      "pullRequests": [
+        "https://github.com/badetitou/fluid/pull/89"
+      ]
+    }
+  },
+  {
+    "version": 1,
+    "key": "gitlab:evref/fluid#7",
+    "source": "gitlab",
+    "number": 7,
+    "title": "Prototype Pharo language provider",
+    "body": "## Context\nStatic Tonel provider first, live via PLexus.\n\n## Acceptance criteria\n- [ ] Parse class names\n- [ ] Map selectors\n\n## Out of scope\nWriting code in the image.",
+    "status": "done",
+    "children": [],
+    "labels": [
+      "pharo"
+    ],
+    "assignees": [],
+    "remoteUrl": "https://gitlab.com/evref/fluid/-/issues/7",
+    "remoteKey": "gitlab:evref/fluid#7",
+    "createdAt": "2026-11-20T08:00:00Z",
+    "updatedAt": "2026-11-22T16:00:00Z",
+    "links": {
+      "symbols": [],
+      "cells": [],
+      "changes": [],
+      "pullRequests": []
+    }
+  }
+]

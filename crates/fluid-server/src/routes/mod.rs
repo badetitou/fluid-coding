@@ -1,0 +1,45 @@
+mod agents;
+mod edit;
+mod general;
+mod languages;
+mod narrative;
+mod tasks;
+
+use axum::{
+    Router,
+    routing::{get, post},
+};
+
+use crate::AppState;
+
+#[cfg(test)]
+pub(crate) mod test_support;
+
+pub(crate) fn api(state: AppState) -> Router {
+    Router::new()
+        .route("/health", get(general::health))
+        .route("/matrix", get(general::matrix))
+        .route("/impact", get(general::impact))
+        .route("/graph", get(general::graph))
+        .route("/entity/{key}", get(general::entity))
+        .route("/relations/{key}", get(general::relations))
+        .route("/tags", get(general::tags).post(general::upsert_tag))
+        .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
+        .route("/tasks/providers", get(tasks::task_providers))
+        .route(
+            "/tasks/{key}",
+            get(tasks::get_task).patch(tasks::patch_task),
+        )
+        .route("/tasks/{key}/brief", get(tasks::task_brief))
+        .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
+        .route("/edits", get(edit::list_patches))
+        .route("/edits/propose", post(edit::propose_patch))
+        .route("/edits/{id}", get(edit::get_patch))
+        .route("/edits/{id}/apply", post(edit::apply_patch))
+        .route("/checkpoints", get(edit::list_checkpoints))
+        .route("/checkpoints/{id}/restore", post(edit::restore_checkpoint))
+        .nest("/agents", agents::api())
+        .nest("/narrative", narrative::api())
+        .nest("/languages", languages::api())
+        .with_state(state)
+}

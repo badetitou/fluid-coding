@@ -1,0 +1,17 @@
+[package]
+name = "fluid-wasm"
+description = "WebAssembly facade over the pure fluid-coding core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fluid-core = { path = "../fluid-core" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true

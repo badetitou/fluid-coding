@@ -1,0 +1,789 @@
+{
+  "graph": {
+    "entities": [
+      {
+        "key": "src/server/WorkspaceServer.ts#WorkspaceServer",
+        "kind": "class",
+        "name": "WorkspaceServer",
+        "language": "typescript",
+        "file": "src/server/WorkspaceServer.ts"
+      },
+      {
+        "key": "src/server/WorkspaceWatcher.ts#WorkspaceWatcher",
+        "kind": "class",
+        "name": "WorkspaceWatcher",
+        "language": "typescript",
+        "file": "src/server/WorkspaceWatcher.ts"
+      },
+      {
+        "key": "src/app/Shell.tsx#Shell",
+        "kind": "class",
+        "name": "Shell",
+        "language": "typescript",
+        "file": "src/app/Shell.tsx"
+      },
+      {
+        "key": "src/components/StructureMap.tsx#StructureMap",
+        "kind": "class",
+        "name": "StructureMap",
+        "language": "typescript",
+        "file": "src/components/StructureMap.tsx"
+      },
+      {
+        "key": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "kind": "class",
+        "name": "CodeGraphService",
+        "language": "typescript",
+        "file": "src/codegraph/CodeGraphService.ts"
+      },
+      {
+        "key": "src/codegraph/SymbolLinker.ts#SymbolLinker",
+        "kind": "class",
+        "name": "SymbolLinker",
+        "language": "typescript",
+        "file": "src/codegraph/SymbolLinker.ts"
+      },
+      {
+        "key": "src/tags/TagStore.ts#TagStore",
+        "kind": "class",
+        "name": "TagStore",
+        "language": "typescript",
+        "file": "src/tags/TagStore.ts"
+      },
+      {
+        "key": "src/tags/orphans.ts#OrphanDetector",
+        "kind": "class",
+        "name": "OrphanDetector",
+        "language": "typescript",
+        "file": "src/tags/orphans.ts"
+      },
+      {
+        "key": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "kind": "class",
+        "name": "ChangeBriefBuilder",
+        "language": "typescript",
+        "file": "src/review/ChangeBriefBuilder.ts"
+      },
+      {
+        "key": "src/review/ImpactAnalyzer.ts#ImpactAnalyzer",
+        "kind": "class",
+        "name": "ImpactAnalyzer",
+        "language": "typescript",
+        "file": "src/review/ImpactAnalyzer.ts"
+      },
+      {
+        "key": "src/agents/AgentSession.ts#AgentSession",
+        "kind": "class",
+        "name": "AgentSession",
+        "language": "typescript",
+        "file": "src/agents/AgentSession.ts"
+      },
+      {
+        "key": "src/store/GraphCache.ts#GraphCache",
+        "kind": "class",
+        "name": "GraphCache",
+        "language": "typescript",
+        "file": "src/store/GraphCache.ts"
+      },
+      {
+        "key": "src/store/SqliteCodeStore.ts#SqliteCodeStore",
+        "kind": "class",
+        "name": "SqliteCodeStore",
+        "language": "typescript",
+        "file": "src/store/SqliteCodeStore.ts"
+      },
+      {
+        "key": "src/store/TagFileStore.ts#TagFileStore",
+        "kind": "class",
+        "name": "TagFileStore",
+        "language": "typescript",
+        "file": "src/store/TagFileStore.ts"
+      },
+      {
+        "key": "src/store/TagIndex.ts#TagIndex",
+        "kind": "class",
+        "name": "TagIndex",
+        "language": "typescript",
+        "file": "src/store/TagIndex.ts"
+      },
+      {
+        "key": "src/store/SessionLog.ts#SessionLog",
+        "kind": "class",
+        "name": "SessionLog",
+        "language": "typescript",
+        "file": "src/store/SessionLog.ts"
+      },
+      {
+        "key": "packages/contracts/src/code-graph.ts#CodeEntity",
+        "kind": "class",
+        "name": "CodeEntity",
+        "language": "typescript",
+        "file": "packages/contracts/src/code-graph.ts"
+      },
+      {
+        "key": "packages/contracts/src/code-graph.ts#CodeRelation",
+        "kind": "class",
+        "name": "CodeRelation",
+        "language": "typescript",
+        "file": "packages/contracts/src/code-graph.ts"
+      },
+      {
+        "key": "packages/contracts/src/tags.ts#TagAssignment",
+        "kind": "class",
+        "name": "TagAssignment",
+        "language": "typescript",
+        "file": "packages/contracts/src/tags.ts"
+      },
+      {
+        "key": "packages/contracts/src/change-brief.ts#ChangeBrief",
+        "kind": "class",
+        "name": "ChangeBrief",
+        "language": "typescript",
+        "file": "packages/contracts/src/change-brief.ts"
+      },
+      {
+        "key": "src/util/hashKey.ts#hashKey",
+        "kind": "method",
+        "name": "hashKey",
+        "language": "typescript",
+        "file": "src/util/hashKey.ts"
+      }
+    ],
+    "relations": [
+      {
+        "from": "src/server/WorkspaceServer.ts#WorkspaceServer",
+        "to": "src/server/WorkspaceWatcher.ts#WorkspaceWatcher",
+        "kind": "calls",
+        "weight": 1,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/server/WorkspaceServer.ts#WorkspaceServer",
+        "to": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "kind": "calls",
+        "weight": 3,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/server/WorkspaceWatcher.ts#WorkspaceWatcher",
+        "to": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "kind": "calls",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "to": "src/codegraph/SymbolLinker.ts#SymbolLinker",
+        "kind": "calls",
+        "weight": 4,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "to": "src/tags/TagStore.ts#TagStore",
+        "kind": "calls",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "to": "packages/contracts/src/code-graph.ts#CodeEntity",
+        "kind": "references",
+        "weight": 5,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/codegraph/SymbolLinker.ts#SymbolLinker",
+        "to": "src/store/GraphCache.ts#GraphCache",
+        "kind": "references",
+        "weight": 3,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/store/GraphCache.ts#GraphCache",
+        "to": "packages/contracts/src/code-graph.ts#CodeRelation",
+        "kind": "references",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "to": "src/review/ImpactAnalyzer.ts#ImpactAnalyzer",
+        "kind": "calls",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "to": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "kind": "calls",
+        "weight": 3,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "to": "src/tags/TagStore.ts#TagStore",
+        "kind": "calls",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "to": "packages/contracts/src/change-brief.ts#ChangeBrief",
+        "kind": "references",
+        "weight": 4,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/agents/AgentSession.ts#AgentSession",
+        "to": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "kind": "calls",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/agents/AgentSession.ts#AgentSession",
+        "to": "src/store/SessionLog.ts#SessionLog",
+        "kind": "calls",
+        "weight": 1,
+        "provenance": "tree-sitter"
+      },
+      {
+        "from": "src/app/Shell.tsx#Shell",
+        "to": "src/components/StructureMap.tsx#StructureMap",
+        "kind": "contains",
+        "weight": 1,
+        "provenance": "tree-sitter"
+      },
+      {
+        "from": "src/app/Shell.tsx#Shell",
+        "to": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "kind": "calls",
+        "weight": 1,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/app/Shell.tsx#Shell",
+        "to": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "kind": "calls",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/tags/TagStore.ts#TagStore",
+        "to": "src/tags/orphans.ts#OrphanDetector",
+        "kind": "calls",
+        "weight": 1,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/tags/TagStore.ts#TagStore",
+        "to": "src/store/TagFileStore.ts#TagFileStore",
+        "kind": "calls",
+        "weight": 3,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/tags/TagStore.ts#TagStore",
+        "to": "packages/contracts/src/tags.ts#TagAssignment",
+        "kind": "references",
+        "weight": 4,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/store/TagFileStore.ts#TagFileStore",
+        "to": "src/store/TagIndex.ts#TagIndex",
+        "kind": "references",
+        "weight": 2,
+        "provenance": "scip"
+      },
+      {
+        "from": "src/util/hashKey.ts#hashKey",
+        "to": "src/codegraph/SymbolLinker.ts#SymbolLinker",
+        "kind": "references",
+        "weight": 1,
+        "provenance": "tree-sitter"
+      }
+    ]
+  },
+  "spec": {
+    "layers": [
+      {
+        "id": "entry",
+        "label": "entry",
+        "order": 0
+      },
+      {
+        "id": "business",
+        "label": "business",
+        "order": 1
+      },
+      {
+        "id": "persistence",
+        "label": "persistence",
+        "order": 2
+      },
+      {
+        "id": "model",
+        "label": "model",
+        "order": 3
+      },
+      {
+        "id": "util",
+        "label": "util",
+        "order": 4
+      }
+    ],
+    "domains": [
+      "workspace",
+      "codegraph",
+      "tags",
+      "review",
+      "agents",
+      "views"
+    ],
+    "assignments": [
+      {
+        "key": "src/server/WorkspaceServer.ts#WorkspaceServer",
+        "layer": "entry",
+        "domain": "workspace"
+      },
+      {
+        "key": "src/server/WorkspaceWatcher.ts#WorkspaceWatcher",
+        "layer": "entry",
+        "domain": "workspace"
+      },
+      {
+        "key": "src/app/Shell.tsx#Shell",
+        "layer": "entry",
+        "domain": "views"
+      },
+      {
+        "key": "src/components/StructureMap.tsx#StructureMap",
+        "layer": "entry",
+        "domain": "views"
+      },
+      {
+        "key": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "layer": "business",
+        "domain": "codegraph"
+      },
+      {
+        "key": "src/codegraph/SymbolLinker.ts#SymbolLinker",
+        "layer": "business",
+        "domain": "codegraph"
+      },
+      {
+        "key": "src/tags/TagStore.ts#TagStore",
+        "layer": "business",
+        "domain": "tags"
+      },
+      {
+        "key": "src/tags/orphans.ts#OrphanDetector",
+        "layer": "business",
+        "domain": "tags"
+      },
+      {
+        "key": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "layer": "business",
+        "domain": "review"
+      },
+      {
+        "key": "src/review/ImpactAnalyzer.ts#ImpactAnalyzer",
+        "layer": "business",
+        "domain": "review"
+      },
+      {
+        "key": "src/agents/AgentSession.ts#AgentSession",
+        "layer": "business",
+        "domain": "agents"
+      },
+      {
+        "key": "src/store/GraphCache.ts#GraphCache",
+        "layer": "persistence",
+        "domain": "codegraph"
+      },
+      {
+        "key": "src/store/SqliteCodeStore.ts#SqliteCodeStore",
+        "layer": "persistence",
+        "domain": "codegraph"
+      },
+      {
+        "key": "src/store/TagFileStore.ts#TagFileStore",
+        "layer": "persistence",
+        "domain": "tags"
+      },
+      {
+        "key": "src/store/TagIndex.ts#TagIndex",
+        "layer": "persistence",
+        "domain": "tags"
+      },
+      {
+        "key": "src/store/SessionLog.ts#SessionLog",
+        "layer": "persistence",
+        "domain": "agents"
+      },
+      {
+        "key": "packages/contracts/src/code-graph.ts#CodeEntity",
+        "layer": "model",
+        "domain": "codegraph"
+      },
+      {
+        "key": "packages/contracts/src/code-graph.ts#CodeRelation",
+        "layer": "model",
+        "domain": "codegraph"
+      },
+      {
+        "key": "packages/contracts/src/tags.ts#TagAssignment",
+        "layer": "model",
+        "domain": "tags"
+      },
+      {
+        "key": "packages/contracts/src/change-brief.ts#ChangeBrief",
+        "layer": "model",
+        "domain": "review"
+      },
+      {
+        "key": "src/util/hashKey.ts#hashKey",
+        "layer": "util",
+        "domain": "codegraph"
+      }
+    ]
+  },
+  "changed": {
+    "files": [
+      "src/tags/orphans.ts",
+      "src/codegraph/SymbolLinker.ts"
+    ],
+    "symbols": []
+  },
+  "tags": [
+    {
+      "version": 1,
+      "id": "tagstore-3a1f9c2d4e5b6a7c",
+      "target": {
+        "key": "src/tags/TagStore.ts#TagStore",
+        "kind": "class",
+        "name": "TagStore",
+        "file": "src/tags/TagStore.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "tags",
+        "concern": [
+          "core"
+        ]
+      },
+      "note": "Owns tag persistence; must not call entry points.",
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-11-25T09:00:00Z"
+      },
+      "status": "accepted"
+    },
+    {
+      "version": 1,
+      "id": "symbollinker-4b2c8d1e6f7a9b3c",
+      "target": {
+        "key": "src/codegraph/SymbolLinker.ts#SymbolLinker",
+        "kind": "class",
+        "name": "SymbolLinker",
+        "file": "src/codegraph/SymbolLinker.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "codegraph",
+        "concern": [
+          "core"
+        ]
+      },
+      "note": "SCIP key first; file+name fallback with a confidence badge.",
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-11-25T09:01:00Z"
+      },
+      "status": "accepted"
+    },
+    {
+      "version": 1,
+      "id": "codegraphservice-5c3d9e2f7a8b0c4d",
+      "target": {
+        "key": "src/codegraph/CodeGraphService.ts#CodeGraphService",
+        "kind": "class",
+        "name": "CodeGraphService",
+        "file": "src/codegraph/CodeGraphService.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "codegraph",
+        "concern": [
+          "core"
+        ]
+      },
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-11-25T09:02:00Z"
+      },
+      "status": "accepted"
+    },
+    {
+      "version": 1,
+      "id": "graphcache-6d4e0f3a8b9c1d5e",
+      "target": {
+        "key": "src/store/GraphCache.ts#GraphCache",
+        "kind": "class",
+        "name": "GraphCache",
+        "file": "src/store/GraphCache.ts"
+      },
+      "tags": {
+        "layer": "persistence",
+        "domain": "codegraph",
+        "concern": [
+          "performance"
+        ]
+      },
+      "note": "Disposable; rebuilt from the generation id.",
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-11-25T09:03:00Z"
+      },
+      "status": "accepted"
+    },
+    {
+      "version": 1,
+      "id": "changebriefbuilder-7e5f1a4b9c0d2e6f",
+      "target": {
+        "key": "src/review/ChangeBriefBuilder.ts#ChangeBriefBuilder",
+        "kind": "class",
+        "name": "ChangeBriefBuilder",
+        "file": "src/review/ChangeBriefBuilder.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "review",
+        "concern": [
+          "core"
+        ]
+      },
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-11-25T09:04:00Z"
+      },
+      "status": "accepted"
+    },
+    {
+      "version": 1,
+      "id": "tagassignment-8f6a2b5c0d1e3f7a",
+      "target": {
+        "key": "packages/contracts/src/tags.ts#TagAssignment",
+        "kind": "class",
+        "name": "TagAssignment",
+        "file": "packages/contracts/src/tags.ts"
+      },
+      "tags": {
+        "layer": "model",
+        "domain": "tags",
+        "concern": [
+          "contract"
+        ]
+      },
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-11-25T09:05:00Z"
+      },
+      "status": "accepted"
+    },
+    {
+      "version": 1,
+      "id": "impactanalyzer-9a7b3c6d1e2f4a8b",
+      "target": {
+        "key": "src/review/ImpactAnalyzer.ts#ImpactAnalyzer",
+        "kind": "class",
+        "name": "ImpactAnalyzer",
+        "file": "src/review/ImpactAnalyzer.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "review",
+        "concern": [
+          "core"
+        ]
+      },
+      "note": "Computes distance-weighted impact from the call graph.",
+      "provenance": {
+        "by": "agent",
+        "model": "opencode",
+        "at": "2026-11-25T10:10:00Z",
+        "confidence": 0.82
+      },
+      "status": "proposed"
+    },
+    {
+      "version": 1,
+      "id": "orphandetector-1b8c4d7e2f3a5b9c",
+      "target": {
+        "key": "src/tags/orphans.ts#OrphanDetector",
+        "kind": "class",
+        "name": "OrphanDetector",
+        "file": "src/tags/orphans.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "tags",
+        "concern": [
+          "core"
+        ]
+      },
+      "note": "Created by the orphan-detection session.",
+      "provenance": {
+        "by": "agent",
+        "model": "claude-code",
+        "at": "2026-11-25T10:12:00Z",
+        "confidence": 0.88
+      },
+      "status": "proposed"
+    },
+    {
+      "version": 1,
+      "id": "cartstore-2c9d5e8f3a4b6c0d",
+      "target": {
+        "key": "src/legacy/CartStore.ts#CartStore",
+        "kind": "class",
+        "name": "CartStore",
+        "file": "src/legacy/CartStore.ts"
+      },
+      "tags": {
+        "layer": "business",
+        "domain": "tags",
+        "concern": [
+          "legacy"
+        ]
+      },
+      "note": "Target key no longer resolves after the rename to TagStore.",
+      "provenance": {
+        "by": "human",
+        "author": "benoit",
+        "at": "2026-10-02T08:00:00Z"
+      },
+      "status": "accepted"
+    }
+  ],
+  "tasks": [
+    {
+      "version": 1,
+      "key": "local:12",
+      "source": "local",
+      "number": 12,
+      "title": "Add task tracking to fluid-coding",
+      "body": "## Context\nOne board across local, GitHub and GitLab.\n\n## Acceptance criteria\n- [x] Normalized task model\n- [ ] API routes\n- [ ] Tasks page\n\n## Out of scope\nChat editing.",
+      "status": "in_progress",
+      "parent": null,
+      "children": [],
+      "labels": [
+        "core",
+        "tasks"
+      ],
+      "assignees": [],
+      "milestone": "M1",
+      "branch": "12-add-task-tracking",
+      "createdAt": "2026-11-25T10:00:00Z",
+      "updatedAt": "2026-11-25T11:30:00Z",
+      "links": {
+        "symbols": [
+          "crates/fluid-core/src/tasks#TaskStore"
+        ],
+        "cells": [],
+        "changes": [],
+        "pullRequests": []
+      }
+    },
+    {
+      "version": 1,
+      "key": "local:13",
+      "source": "local",
+      "number": 13,
+      "title": "Wire task briefs to agent dock",
+      "body": "## Context\nHand a 10-line brief to the implementer.\n\n## Acceptance criteria\n- [ ] Brief endpoint\n- [ ] Dock action\n\n## Out of scope\nAutonomous edits.",
+      "status": "todo",
+      "parent": "local:12",
+      "children": [],
+      "labels": [
+        "agents"
+      ],
+      "assignees": [],
+      "milestone": "M1",
+      "createdAt": "2026-11-25T10:05:00Z",
+      "updatedAt": "2026-11-25T10:05:00Z",
+      "links": {
+        "symbols": [],
+        "cells": [],
+        "changes": [],
+        "pullRequests": []
+      }
+    },
+    {
+      "version": 1,
+      "key": "github:badetitou/fluid#88",
+      "source": "github",
+      "number": 88,
+      "title": "Extract shared package for fluid-coding",
+      "body": "## Context\nPublish @badetitou/fluid-core as ESM with declarations.\n\n## Acceptance criteria\n- [ ] Bundle shared\n- [ ] Smoke test tarball\n\n## Out of scope\nFrontend rewrite.",
+      "status": "in_review",
+      "parent": null,
+      "children": [],
+      "labels": [
+        "p0",
+        "extraction"
+      ],
+      "assignees": [
+        "benoit"
+      ],
+      "milestone": null,
+      "branch": "88-extract-shared",
+      "remoteUrl": "https://github.com/badetitou/fluid/issues/88",
+      "remoteKey": "github:badetitou/fluid#88",
+      "createdAt": "2026-11-24T09:00:00Z",
+      "updatedAt": "2026-11-25T09:20:00Z",
+      "links": {
+        "symbols": [],
+        "cells": [],
+        "changes": [],
+        "pullRequests": [
+          "https://github.com/badetitou/fluid/pull/89"
+        ]
+      }
+    },
+    {
+      "version": 1,
+      "key": "gitlab:evref/fluid#7",
+      "source": "gitlab",
+      "number": 7,
+      "title": "Prototype Pharo language provider",
+      "body": "## Context\nStatic Tonel provider first, live via PLexus.\n\n## Acceptance criteria\n- [ ] Parse class names\n- [ ] Map selectors\n\n## Out of scope\nWriting code in the image.",
+      "status": "done",
+      "parent": null,
+      "children": [],
+      "labels": [
+        "pharo"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "remoteUrl": "https://gitlab.com/evref/fluid/-/issues/7",
+      "remoteKey": "gitlab:evref/fluid#7",
+      "createdAt": "2026-11-20T08:00:00Z",
+      "updatedAt": "2026-11-22T16:00:00Z",
+      "links": {
+        "symbols": [],
+        "cells": [],
+        "changes": [],
+        "pullRequests": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+# Status
+
+Updated: 2026-11-25
+
+## Now
+
+- Design locked: Structure workbench, MCP + opencode + Claude Code through one `AgentPort`,
+  `.fluid/` tags, extracted fluid platform.
+- **First POC scope is the full loop, not a read-only viewer** ([ADR-0012](./docs/decisions/ADR-0012-poc-scope.md)):
+  chat patch proposals + checkpoints, real agent adapters, Monaco/LSP with “Open in VS Code” escape
+  hatch, TS/JS + Java + Pharo providers, and optional LLM narrative.
+- **Rust-first backend with a WASM-compatible pure core. FAF.** All extensions are typed plugins:
+  agent, language, narrative and editor ports defined in `fluid-core`.
+- **Task tracking decision adopted ([ADR-0011](./docs/decisions/ADR-0011-task-tracking.md)): one
+  normalized Task domain for local, GitHub and GitLab workflows; local writes only.**
+- Local installable app delivered: embedded web in a Rust binary, macOS `.app`, local install script
+  and a fluid-derived logo. Dogfood target is the installed app, not only `pnpm dev`.
+
+## Works
+
+- `packages/contracts`: zod contracts for graph, tags, change briefs, language providers, MCP tools and
+  tasks; 19 tests pass. Three task read tools share the task schemas.
+- `packages/contracts/src/tasks.ts`: Task, draft/patch, provider manifests, brief schemas and query
+  helpers; fixture `fixtures/contracts/tasks.json`.
+- `crates/fluid-core`: pure types + matrix/impact/tag logic with unit tests; `tasks/` adds the Task
+  model/store, `board.py`-compatible Markdown parse/serialize and brief extraction.
+- `crates/fluid-core/src/plugins`: typed plugin contracts and registry — `AgentPort`, `NarrativePort`,
+  `LanguagePlugin`, patch/checkpoint types and pure hunk application.
+- Edit slice: `/api/edits/propose`, list/get/apply plus `/api/checkpoints` and restore; workspace
+  traversal is rejected, `propose` cannot apply, and every write checkpoints prior contents. zod
+  contracts in `packages/contracts/src/edit.ts`.
+- Agent/narrative plugins wired into the server: `fake`, `opencode`, `claude-code` behind `AgentPort`,
+  plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
+  `/api/agents/*` and `/api/narrative/*`; zod contracts in `packages/contracts/src/agents.ts`.
+- Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
+  `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
+  adapter with the same trait.
+- `crates/fluid-server`: axum app with health, matrix, impact, tags and `/api/tasks*` routes
+  (list, create-local, get/patch, providers, brief, `local.md`).
+- `crates/fluid-wasm`: facade over `fluid-core`.
+- `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback,
+  browser launch and typed errors. `scripts/build-app.sh` builds `dist/fluid-coding.app`;
+  `scripts/install-local.sh` installs to `~/Applications` by default.
+- `assets/logo.svg`, `assets/fluid-coding.icns` and the web favicon: fluid geometry with teal/violet
+  coding accents.
+- Private GitHub repository `badetitou/fluid-coding` created; `.github/workflows/release.yml` builds
+  a macOS arm64 `.app` on `v*` tags, smoke-tests it and publishes a prerelease with checksums.
+- `apps/web`: shell, routes, map, Changes, Tags, Agents, Settings and a Tasks board with four
+  columns, filters, create form and brief detail. Typed client validates Rust JSON with zod;
+  `VITE_API_MODE=server` proxies `/api` to the Rust server.
+- Full editing UI: persistent agent dock, patch review/apply, checkpoint restore, and a separate
+  narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
+  static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
+  stays at 132.9 KiB gzip; Monaco is a non-initial chunk.
+- Rust modules split to ≤300 lines for `tasks/` and `server/`; full Rust gate passes.
+
+## Next
+
+1. Initialize git, push the private repo and tag `v0.1.0-alpha.1` so the release workflow publishes the
+   first arm64 prerelease with checksums.
+2. Verify the installed `.app` in server mode and harden the typed web client against Rust.
+3. Local demo videos: see `.claude/issues/1-demo-videos.md`; clips belong in `demo/`.
+4. Persist local tasks to `.claude/issues/*.md`; POST/PATCH currently update the in-memory store only.
+5. Add forge adapters behind core ports for GitHub issues/sub-issues/Projects and GitLab work
+   items/boards/milestones. No live sync exists yet.
+6. Add benchmark harness for matrix/impact; keep the bundle-size gate.
+7. Start P0 in the fluid repo: publishable contracts package, then engine ports.
+
+## Blockers
+
+- P0 in `../fluid` requires a branch/PR; not started.
+- SymbolLinker (Structure ids ↔ Model SCIP keys) still needs a real-repo spike.
+- No forge credentials or adapters; GitHub/GitLab tasks are normalized snapshots only.
+- Live Pharo needs the PLexus/MCP adapter; the static Tonel provider is the POC fallback.
+
+## Decisions
+
+- [ADR-0012](./docs/decisions/ADR-0012-poc-scope.md): first POC includes editing, adapters,
+  Monaco/LSP, more providers and optional LLM narrative.
+- [ADR-0011](./docs/decisions/ADR-0011-task-tracking.md): normalized Task domain; local writes now,
+  forge adapters later.
+- [ADR-0010](./docs/decisions/ADR-0010-rust-core-wasm.md): Rust backend, WASM core, FAF budgets.
+- [ADR-0007](./docs/decisions/ADR-0007-change-brief-trust.md): default trust mode is `propose`;
+  `edit`/`auto` are explicit and always checkpoint.
+- Structure workbench; map is home, Miller columns inspect.
+- MCP tools first; opencode and Claude Code adapters are POC plugins behind one `AgentPort`.
+- Tags and views are code in `.fluid/`.
+- fluid-coding is a second shell on the extracted `@badetitou/fluid-*` platform.

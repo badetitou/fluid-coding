@@ -1,0 +1,122 @@
+//! Deterministic agent double for tests and the offline demo. No process, no network, no writes.
+
+use std::{future::Future, pin::Pin};
+
+use fluid_core::{
+    AgentPort, AgentRequest, AgentResponse, FilePatch, PatchHunk, PatchProposal, PluginError,
+    PluginKind, PluginManifest, TrustMode,
+};
+
+use super::{FAKE_ID, checkpoint_notice};
+
+/// Demo file path: deliberately never created. The patch is a proposal, not a write.
+const DEMO_PATH: &str = "__fluid_fake_agent_demo__.ts";
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FakeAgent;
+
+impl AgentPort for FakeAgent {
+    fn manifest(&self) -> PluginManifest {
+        PluginManifest {
+            id: FAKE_ID.into(),
+            label: "Fake agent (offline)".into(),
+            kind: PluginKind::Agent,
+            version: "0.1.0".into(),
+            capabilities: vec!["run".into(), "patch".into(), "offline".into()],
+            config: None,
+        }
+    }
+
+    fn run<'a>(
+        &'a self,
+        request: &'a AgentRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
+        Box::pin(async move {
+            if request.task_key.trim().is_empty() {
+                return Err(PluginError::new(FAKE_ID, "taskKey must not be empty"));
+            }
+            let hunk = PatchHunk {
+                old_start: 1,
+                old_lines: vec!["// replace me".into()],
+                new_lines: vec![format!("// {}", request.prompt.trim())],
+            };
+            let proposal = PatchProposal {
+                id: format!("fake-patch-{}", request.task_key),
+                task_key: request.task_key.clone(),
+                files: vec![FilePatch {
+                    path: DEMO_PATH.into(),
+                    hunks: vec![hunk],
+                    after: None,
+                }],
+                summary: "Deterministic demo patch".into(),
+                base_checkpoint: None,
+            };
+            let mut messages = vec!["Review the proposed hunk before applying.".to_string()];
+            if request.trust != TrustMode::Propose {
+                messages.push(checkpoint_notice());
+            }
+            Ok(AgentResponse {
+                agent: FAKE_ID.into(),
+                session: format!("fake-session-{}", request.task_key),
+                patches: vec![proposal],
+                messages,
+                narrative: None,
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(trust: TrustMode) -> AgentRequest {
+        AgentRequest {
+            task_key: "local:12".into(),
+            prompt: "make the demo hunk".into(),
+            trust,
+            files: vec![DEMO_PATH.into()],
+            brief: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn propose_returns_one_hunk_and_never_writes_a_file() {
+        let response = FakeAgent
+            .run(&request(TrustMode::Propose))
+            .await
+            .expect("fake agent succeeds");
+        assert_eq!(response.agent, FAKE_ID);
+        assert_eq!(response.patches.len(), 1);
+        assert_eq!(response.patches[0].files.len(), 1);
+        assert_eq!(response.patches[0].files[0].hunks.len(), 1);
+        assert!(response.messages.iter().all(|m| !m.contains("checkpoint")));
+        assert!(response.narrative.is_none());
+        assert!(!std::path::Path::new(DEMO_PATH).exists());
+    }
+
+    #[tokio::test]
+    async fn edit_mode_adds_an_advisory_checkpoint_message_without_writes() {
+        for trust in [TrustMode::Edit, TrustMode::Auto] {
+            let response = FakeAgent
+                .run(&request(trust))
+                .await
+                .expect("fake agent succeeds");
+            assert_eq!(response.patches.len(), 1);
+            assert!(response.messages.contains(&checkpoint_notice()));
+            assert!(response.patches[0].base_checkpoint.is_none());
+            assert!(!std::path::Path::new(DEMO_PATH).exists());
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_an_empty_task_key() {
+        let mut request = request(TrustMode::Propose);
+        request.task_key = " ".into();
+        let error = FakeAgent
+            .run(&request)
+            .await
+            .expect_err("blank task key is rejected");
+        assert_eq!(error.plugin, FAKE_ID);
+    }
+}

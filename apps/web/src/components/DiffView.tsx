@@ -1,0 +1,58 @@
+import type { FileChange } from '../mock/data';
+import { tokenizeLine } from '../lib/codeTokens';
+import type { PillTone } from './Pill';
+import { Pill } from './Pill';
+
+const statusTone: Record<FileChange['status'], PillTone> = {
+  added: 'good',
+  modified: 'warn',
+  deleted: 'danger',
+};
+
+export function DiffView({ file }: { file: FileChange }) {
+  return (
+    <section className="diff" aria-label={`Unified diff for ${file.path}`}>
+      <header className="diff-head">
+        <div className="diff-path">
+          <code>{file.path}</code>
+          <Pill tone={statusTone[file.status]}>{file.status}</Pill>
+        </div>
+        <div className="diff-totals">
+          <span className="diff-add">+{file.additions}</span>
+          <span className="diff-del">−{file.deletions}</span>
+        </div>
+      </header>
+      <div className="diff-body">
+        {file.lines.map((line, index) => {
+          if (line.kind === 'hunk') {
+            return (
+              <div key={`hunk:${index}`} className="diff-hunk">
+                {line.text}
+              </div>
+            );
+          }
+          return (
+            <div key={`${line.kind}:${index}`} className={`diff-line ${line.kind}`}>
+              <span className="diff-num" aria-hidden="true">
+                {line.old ?? ''}
+              </span>
+              <span className="diff-num" aria-hidden="true">
+                {line.new ?? ''}
+              </span>
+              <span className="diff-sign" aria-hidden="true">
+                {line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}
+              </span>
+              <code className="diff-code">
+                {tokenizeLine(line.text).map((token, tokenIndex) => (
+                  <span key={tokenIndex} className={`tok tok-${token.kind}`}>
+                    {token.text}
+                  </span>
+                ))}
+              </code>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

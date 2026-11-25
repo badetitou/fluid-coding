@@ -1,0 +1,16 @@
+//! Plugin seams for the coding shell. The core owns contracts and registries; adapters live in
+//! upper layers (`fluid-server`, `fluid-wasm`) and never leak into domain types.
+
+pub mod agent;
+pub mod edit;
+pub mod language;
+pub mod language_providers;
+pub mod narrative;
+pub mod registry;
+
+pub use agent::*;
+pub use edit::*;
+pub use language::*;
+pub use language_providers::*;
+pub use narrative::*;
+pub use registry::*;

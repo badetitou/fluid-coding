@@ -1,0 +1,18 @@
+# Decision records
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](./ADR-0001-second-shell.md) | fluid-coding is a second shell on a shared platform | accepted |
+| [0002](./ADR-0002-structure-workbench.md) | Structure map is home; Miller columns inspect | accepted |
+| [0003](./ADR-0003-code-graph.md) | Merge Model, Structure and git into one code graph | accepted |
+| [0004](./ADR-0004-repo-annotations.md) | Tags and views are files in `.fluid/` | accepted |
+| [0005](./ADR-0005-agent-integration.md) | MCP first, `AgentPort` for in-app agents | accepted |
+| [0006](./ADR-0006-local-first.md) | Local single executable first; desktop/hosted later | accepted |
+| [0007](./ADR-0007-change-brief-trust.md) | Change Briefs and explicit trust modes | accepted |
+| [0008](./ADR-0008-plugin-kinds.md) | Typed plugin kinds, SDK and sandboxing | accepted |
+| [0009](./ADR-0009-p0-extraction.md) | Behavior-preserving platform extraction from fluid | accepted |
+| [0010](./ADR-0010-rust-core-wasm.md) | Rust backend, pure WASM core, FAF budgets | accepted |
+| [0011](./ADR-0011-task-tracking.md) | One normalized task board for local, GitHub and GitLab | accepted |
+| [0012](./ADR-0012-poc-scope.md) | First POC includes editing, adapters, Monaco/LSP, more providers and LLM narrative | accepted |
+
+ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

@@ -1,0 +1,64 @@
+mod args;
+mod assets;
+mod error;
+mod extract;
+mod server;
+
+use error::AppError;
+use std::{
+    io::Write as _,
+    process::{Command, Stdio},
+};
+
+#[tokio::main]
+async fn main() -> Result<(), AppError> {
+    let Some(options) = args::parse(std::env::args())? else {
+        println!("{}", args::HELP);
+        return Ok(());
+    };
+
+    let web_dir = extract::extract()?;
+    if assets::all().is_empty() {
+        eprintln!("fluid-coding: no embedded web assets; build apps/web before packaging");
+    }
+
+    // SAFETY: setup is single-threaded; no server task or request handler exists yet.
+    unsafe { std::env::set_var("FLUID_WEB_DIST", &web_dir) };
+    let app = fluid_server::demo_app()?;
+    let bound = server::bind(options.port).await?;
+    let url = format!("http://127.0.0.1:{}", bound.port);
+
+    if options.print_url {
+        println!("{url}");
+    } else {
+        println!("fluid-coding: {url}");
+        println!("fluid-coding: press Ctrl-C to stop");
+    }
+    std::io::stdout().flush()?;
+
+    if options.open {
+        open_browser(&url);
+    }
+
+    axum::serve(bound.listener, app)
+        .with_graceful_shutdown(server::shutdown_signal())
+        .await?;
+    Ok(())
+}
+
+fn open_browser(url: &str) {
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    match Command::new(program)
+        .arg(url)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(_) => {}
+        Err(error) => eprintln!("fluid-coding: could not launch {program}: {error}"),
+    }
+}

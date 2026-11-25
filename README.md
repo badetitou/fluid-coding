@@ -1,0 +1,91 @@
+# fluid-coding
+
+**The understanding and review surface for agent-driven coding.**
+
+A first-pilot coding workbench: structure map, durable tags, Change Briefs, chat-driven patches with
+checkpoints, and local Monaco/LSP editing — with the agents you already use plugged in, not replaced.
+
+## Features
+
+- Structure map, durable `.fluid/` tags and reviewable Change Briefs.
+- **Editing loop**: agent chat (`fake`, `opencode`, `claude-code`) proposes patches, explicit trust
+  modes gate writes, and every apply has a checkpoint you can restore.
+- **Editor**: lazy-loaded Monaco with local workers, hover/go-to-definition over a static symbol
+  index, and an **Open in VS Code** escape hatch.
+- **Providers**: TypeScript, JavaScript, Java and Pharo Tonel; optional LLM narrative is shown as
+  enrichment, never as evidence.
+- **Tasks**: one normalized board for local Markdown issues, GitHub issues and GitLab work items,
+  with filters, local writes and short agent handoff briefs. Forge adapters are not wired yet.
+
+```bash
+pnpm install
+pnpm dev            # web on http://127.0.0.1:4100 (mock data)
+cargo run -p fluid-server   # Rust API on http://127.0.0.1:4200
+VITE_API_MODE=server pnpm dev  # web on :4100, /api proxied to :4200
+```
+
+Status and the current slice are in [STATUS.md](./STATUS.md). Architecture rules for contributors and
+AI agents are in [AGENTS.md](./AGENTS.md).
+
+## Install the app on macOS
+
+The local-first app bundles the built web assets and the Rust server in one binary; it serves on
+`127.0.0.1` and opens your browser. No sudo, no network, no Electron/Tauri.
+
+```bash
+bash scripts/install-local.sh        # builds, then copies to ~/Applications
+open "$HOME/Applications/fluid-coding.app"
+```
+
+`INSTALL_DIR=/somewhere bash scripts/install-local.sh` changes the destination. To build the bundle
+without installing, run `bash scripts/build-app.sh` and open `dist/fluid-coding.app`. The binary also
+accepts `--port 4321`, `--no-open`, `--print-url` and `--help`.
+
+Terminal-only alternative: `cargo install --path crates/fluid-cli --force` installs `fluid-coding`
+in your Cargo bin directory (the web assets must already be built with
+`pnpm --filter @fluid-coding/web build` before that command).
+
+## Private prereleases
+
+The repository is private. Testers with access can download the macOS arm64 `.app` archive from the
+[GitHub Releases](https://github.com/badetitou/fluid-coding/releases) page. The development build is
+unsigned: right-click the app and choose **Open** the first time if Gatekeeper warns.
+
+To cut a prerelease, run the full gate, then push a `v*` tag:
+
+```bash
+git tag -a v0.1.0-alpha.1 -m "fluid-coding prerelease"
+git push origin v0.1.0-alpha.1
+```
+
+[`.github/workflows/release.yml`](./.github/workflows/release.yml) builds the web app, embeds it in the
+Rust binary, smoke-tests `/api/health`, zips `fluid-coding.app`, publishes a prerelease with checksums,
+and writes the tag version into `Info.plist`. Intel builds are not shipped.
+
+## Layout
+
+```
+apps/web/          React shell (TypeScript, no business logic)
+crates/fluid-cli/  Installable app shell with embedded web assets
+crates/fluid-core/ Pure Rust domain: graph, matrix, impact, tags, briefs
+crates/fluid-server/ Axum HTTP/SSE workspace server
+crates/fluid-wasm/ wasm-bindgen facade over fluid-core
+docs/              architecture, ADRs, contracts, milestones
+packages/contracts/ generated TS types + boundary schemas
+```
+
+## Commands
+
+```bash
+pnpm -r typecheck
+pnpm test
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all -- --check
+node scripts/check-bundle.mjs    # after pnpm build
+```
+
+## Performance
+
+FAF is a rule: **Fast as Fuck**. Budgets are in [docs/quality/performance.md](./docs/quality/performance.md)
+and are release gates. Rust owns the hot path. The browser never recomputes graph semantics.

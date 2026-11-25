@@ -1,0 +1,145 @@
+import { z } from 'zod';
+
+// Tasks are the bridge between code, agents and the project board. The wire shape is owned by
+// Rust (`fluid-core`); these schemas validate it at the web/MCP boundary.
+
+export const taskSourceSchema = z.enum(['local', 'github', 'gitlab']);
+export type TaskSource = z.infer<typeof taskSourceSchema>;
+
+export const taskStatusSchema = z.enum(['todo', 'in_progress', 'in_review', 'done']);
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+
+export const taskStatusLabels: Record<TaskStatus, string> = {
+  todo: 'Todo',
+  in_progress: 'In Progress',
+  in_review: 'In Review',
+  done: 'Done',
+};
+
+export const taskLinksSchema = z.object({
+  symbols: z.array(z.string()).default([]),
+  cells: z.array(z.string()).default([]),
+  changes: z.array(z.string()).default([]),
+  pullRequests: z.array(z.string()).default([]),
+});
+export type TaskLinks = z.infer<typeof taskLinksSchema>;
+
+export const taskSchema = z.object({
+  version: z.literal(1),
+  /** `local:12`, `github:owner/repo#12` or `gitlab:host/group/project#3`. */
+  key: z.string().min(1),
+  source: taskSourceSchema,
+  number: z.number().int().positive().optional(),
+  title: z.string().min(1),
+  body: z.string().default(''),
+  status: taskStatusSchema.default('todo'),
+  parent: z.string().optional(),
+  children: z.array(z.string()).default([]),
+  labels: z.array(z.string()).default([]),
+  assignees: z.array(z.string()).default([]),
+  milestone: z.string().optional(),
+  branch: z.string().optional(),
+  remoteUrl: z.string().optional(),
+  remoteKey: z.string().optional(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+  links: taskLinksSchema.default({ symbols: [], cells: [], changes: [], pullRequests: [] }),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+export const taskDraftSchema = z.object({
+  title: z.string().min(1),
+  body: z.string().default(''),
+  source: taskSourceSchema.default('local'),
+  parent: z.string().optional(),
+  labels: z.array(z.string()).default([]),
+  milestone: z.string().optional(),
+});
+export type TaskDraft = z.infer<typeof taskDraftSchema>;
+
+export const taskPatchSchema = z.object({
+  title: z.string().min(1).optional(),
+  body: z.string().optional(),
+  status: taskStatusSchema.optional(),
+  labels: z.array(z.string()).optional(),
+  milestone: z.string().optional(),
+  branch: z.string().optional(),
+});
+export type TaskPatch = z.infer<typeof taskPatchSchema>;
+
+export const taskCapabilitiesSchema = z.object({
+  read: z.boolean().default(false),
+  create: z.boolean().default(false),
+  update: z.boolean().default(false),
+  moveStatus: z.boolean().default(false),
+  subTasks: z.boolean().default(false),
+  board: z.boolean().default(false),
+  milestone: z.boolean().default(false),
+  pullRequests: z.boolean().default(false),
+});
+export type TaskCapabilities = z.infer<typeof taskCapabilitiesSchema>;
+
+export const taskProviderManifestSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  kind: z.enum(['local', 'github', 'gitlab']),
+  capabilities: taskCapabilitiesSchema,
+  config: z.unknown().optional(),
+});
+export type TaskProviderManifest = z.infer<typeof taskProviderManifestSchema>;
+
+export const acceptanceItemSchema = z.object({
+  text: z.string().min(1),
+  done: z.boolean(),
+});
+export type AcceptanceItem = z.infer<typeof acceptanceItemSchema>;
+
+export const taskBriefSchema = z.object({
+  key: z.string().min(1),
+  shortId: z.string().min(1),
+  title: z.string().min(1),
+  status: z.string().min(1),
+  context: z.string(),
+  acceptance: z.array(acceptanceItemSchema),
+  outOfScope: z.string(),
+  branch: z.string().min(1),
+  commitFooter: z.string().min(1),
+  filesToRead: z.array(z.string()),
+  commands: z.array(z.string()),
+  rules: z.array(z.string()),
+});
+export type TaskBrief = z.infer<typeof taskBriefSchema>;
+
+export const taskContextSchema = z.object({
+  filesToRead: z.array(z.string()).default([]),
+  commands: z.array(z.string()).default([]),
+  rules: z.array(z.string()).default([]),
+});
+export type TaskContext = z.infer<typeof taskContextSchema>;
+
+/** Query string sent to `/api/tasks`; arrays are comma-separated. */
+export function taskQuery(params: {
+  statuses?: TaskStatus[];
+  source?: TaskSource;
+  labels?: string[];
+  milestone?: string;
+  parent?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): string {
+  const search = new URLSearchParams();
+  if (params.statuses?.length) search.set('statuses', params.statuses.join(','));
+  if (params.source) search.set('source', params.source);
+  if (params.labels?.length) search.set('labels', params.labels.join(','));
+  if (params.milestone) search.set('milestone', params.milestone);
+  if (params.parent) search.set('parent', params.parent);
+  if (params.search) search.set('search', params.search);
+  if (params.limit !== undefined) search.set('limit', String(params.limit));
+  if (params.offset !== undefined) search.set('offset', String(params.offset));
+  const query = search.toString();
+  return query ? `?${query}` : '';
+}
+
+/** Path segments are percent-encoded: task keys contain `:` and `#`. */
+export const taskPath = (key: string): string => encodeURIComponent(key);

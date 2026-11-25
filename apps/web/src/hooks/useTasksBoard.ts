@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-coding/contracts';
+import { api } from '../api/client';
+
+const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
+
+export function useTasksBoard() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [brief, setBrief] = useState<TaskBrief | null>(null);
+  const [search, setSearch] = useState('');
+  const [source, setSource] = useState<TaskSource | 'all'>('all');
+  const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setTasks(await api.tasks());
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'failed to load tasks');
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!selectedKey) {
+      setBrief(null);
+      return;
+    }
+    void api
+      .taskBrief(selectedKey, defaultContext)
+      .then(setBrief)
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'failed to load brief'));
+  }, [selectedKey, tasks]);
+
+  const visible = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (source !== 'all' && task.source !== source) return false;
+      return (
+        !needle ||
+        task.title.toLowerCase().includes(needle) ||
+        task.body.toLowerCase().includes(needle) ||
+        task.labels.some((label) => label.toLowerCase().includes(needle))
+      );
+    });
+  }, [tasks, search, source]);
+
+  const move = useCallback(
+    async (key: string, patch: TaskPatch) => {
+      try {
+        const updated = await api.patchTask(key, patch);
+        setTasks((current) => current.map((task) => (task.key === key ? updated : task)));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'failed to update task');
+      }
+    },
+    [],
+  );
+
+  const create = useCallback(
+    async (draft: TaskDraft) => {
+      try {
+        const created = await api.createTask(draft);
+        await refresh();
+        setSelectedKey(created.key);
+        setShowForm(false);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'failed to create task');
+      }
+    },
+    [refresh],
+  );
+
+  return {
+    tasks: visible,
+    selected: tasks.find((task) => task.key === selectedKey) ?? null,
+    brief,
+    search,
+    source,
+    showForm,
+    error,
+    setSearch,
+    setSource,
+    setSelectedKey,
+    setShowForm,
+    move,
+    create,
+  };
+}

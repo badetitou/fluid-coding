@@ -1,0 +1,23 @@
+{
+  "name": "fluid-coding",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The understanding and review surface for agent-driven coding.",
+  "license": "MIT",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fluid-coding/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check": "pnpm -r typecheck && pnpm test && if [ -d apps/web/dist ]; then pnpm check:bundle; else echo \"check:bundle skipped: apps/web/dist not built\"; fi"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}

@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS arm64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+          cargo check -p fluid-core --target wasm32-unknown-unknown
+          pnpm -r typecheck
+          pnpm test
+
+      - name: Build app
+        env:
+          FLUID_VERSION: ${{ github.ref_name }}
+        run: bash scripts/build-app.sh
+
+      - name: Bundle budget
+        run: node scripts/check-bundle.mjs
+
+      - name: Smoke test app
+        shell: bash
+        run: |
+          APP="dist/fluid-coding.app/Contents/MacOS/fluid-coding"
+          test -x "$APP"
+          "$APP" --no-open --port 4321 --print-url > /tmp/fluid-coding-url &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          for _ in {1..40}; do
+            if curl -fsS http://127.0.0.1:4321/api/health >/dev/null 2>&1; then break; fi
+            sleep 0.25
+          done
+          curl -fsS http://127.0.0.1:4321/api/health
+          curl -fsS http://127.0.0.1:4321/ | grep -q fluid-coding
+
+      - name: Package app
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            dist/fluid-coding.app "fluid-coding-${TAG}-macos-arm64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fluid-coding-arm64
+          path: fluid-coding-*.zip
+          if-no-files-found: error
+
+  release:
+    name: GitHub prerelease
+    needs: macos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Write release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > release-notes.md <<EOF
+          fluid-coding $TAG (prerelease)
+
+          Local-first coding workbench: structure map, task board, Change Briefs, agent patches with
+          checkpoints, Monaco/LSP editing, TS/JS + Java + Pharo providers, and optional LLM narrative.
+
+          ## macOS testers
+
+          Download \`macos-arm64\` for Apple Silicon. Unzip, move \`fluid-coding.app\` to
+          \`/Applications\`, then open it. This development build is unsigned: if Gatekeeper blocks it,
+          right-click the app and choose **Open** once.
+
+          The app binds only \`127.0.0.1\` and opens your browser. It accepts \`--port\`, \`--no-open\`,
+          \`--print-url\` and \`--help\`.
+
+          Check \`SHA256SUMS.txt\` before running the archive.
+          EOF
+
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "fluid-coding $TAG (prerelease)" \
+              --notes-file release-notes.md \
+              --prerelease
+          fi

@@ -1,0 +1,136 @@
+use super::model::Task;
+use super::providers::{branch_name, commit_footer};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AcceptanceItem {
+    pub text: String,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskBrief {
+    pub key: String,
+    pub short_id: String,
+    pub title: String,
+    pub status: String,
+    pub context: String,
+    pub acceptance: Vec<AcceptanceItem>,
+    pub out_of_scope: String,
+    pub branch: String,
+    pub commit_footer: String,
+    pub files_to_read: Vec<String>,
+    pub commands: Vec<String>,
+    pub rules: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskContext {
+    #[serde(default)]
+    pub files_to_read: Vec<String>,
+    #[serde(default)]
+    pub commands: Vec<String>,
+    #[serde(default)]
+    pub rules: Vec<String>,
+}
+
+/// The 10–20 line brief handed to an implementer. It is generated from the issue body plus the
+/// project context in `.claude/team.md`; no model is needed to produce it.
+pub fn make_brief(task: &Task, context: &TaskContext) -> TaskBrief {
+    TaskBrief {
+        key: task.key.clone(),
+        short_id: task.short_id(),
+        title: task.title.clone(),
+        status: task.status.label().to_string(),
+        context: section(task.body.as_str(), "Context"),
+        acceptance: acceptance(task.body.as_str()),
+        out_of_scope: section(task.body.as_str(), "Out of scope"),
+        branch: task.branch.clone().unwrap_or_else(|| branch_name(task)),
+        commit_footer: commit_footer(task),
+        files_to_read: context.files_to_read.clone(),
+        commands: context.commands.clone(),
+        rules: context.rules.clone(),
+    }
+}
+
+pub fn section(body: &str, name: &str) -> String {
+    let lines = body.lines().map(str::trim_end).collect::<Vec<_>>();
+    let heading = format!("## {}", name.to_ascii_lowercase());
+    let start = lines
+        .iter()
+        .position(|line| line.trim().to_ascii_lowercase() == heading);
+    let Some(start) = start else {
+        return String::new();
+    };
+    let mut collected = Vec::new();
+    for line in lines.iter().skip(start + 1) {
+        if line.trim_start().starts_with("## ") {
+            break;
+        }
+        collected.push(*line);
+    }
+    while collected.first().is_some_and(|line| line.trim().is_empty()) {
+        collected.remove(0);
+    }
+    while collected.last().is_some_and(|line| line.trim().is_empty()) {
+        collected.pop();
+    }
+    collected.join("\n")
+}
+
+pub fn acceptance(body: &str) -> Vec<AcceptanceItem> {
+    section(body, "Acceptance criteria")
+        .lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            let (done, text) = trimmed
+                .strip_prefix("- [x]")
+                .map(|text| (true, text))
+                .or_else(|| trimmed.strip_prefix("- [ ]").map(|text| (false, text)))?;
+            let text = text.trim();
+            if text.is_empty() {
+                None
+            } else {
+                Some(AcceptanceItem {
+                    text: text.to_string(),
+                    done,
+                })
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tasks::model::Task;
+
+    #[test]
+    fn extracts_sections_and_checkboxes() {
+        let mut task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
+        task.body = "## Context\nNeed a board.\n\n## Acceptance criteria\n- [ ] Local issues\n- [x] Rust model\n\n## Out of scope\nHosted sync.\n".into();
+        let brief = make_brief(
+            &task,
+            &TaskContext {
+                files_to_read: vec!["crates/fluid-core/src/tasks".into()],
+                commands: vec!["cargo test --workspace".into()],
+                rules: vec!["one issue, one branch".into()],
+            },
+        );
+        assert_eq!(brief.context, "Need a board.");
+        assert_eq!(brief.acceptance.len(), 2);
+        assert!(brief.acceptance[1].done);
+        assert_eq!(brief.out_of_scope, "Hosted sync.");
+        assert_eq!(brief.branch, "12-add-task-tracking");
+        assert_eq!(brief.commit_footer, "Refs #12");
+    }
+
+    #[test]
+    fn missing_sections_are_empty() {
+        assert!(section("no headings", "Context").is_empty());
+        assert!(acceptance("## Acceptance criteria\n\n").is_empty());
+    }
+}

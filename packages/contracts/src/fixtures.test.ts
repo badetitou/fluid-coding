@@ -1,0 +1,127 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  changeBriefSchema,
+  codeMatrixSchema,
+  impactSchema,
+  tagAssignmentSchema,
+  taskQuery,
+  taskPath,
+  taskSchema,
+} from './index';
+
+// Shared with the Rust tests. One coherent workspace: same cells, symbols and
+// tag ids across all four files. Update them together with the Rust structs.
+const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
+
+function loadFixture(name: string): unknown {
+  return JSON.parse(readFileSync(resolve(fixtureDir, name), 'utf8')) as unknown;
+}
+
+describe('matrix fixture', () => {
+  it('parses and keeps cells, symbols and edges coherent', () => {
+    const matrix = codeMatrixSchema.parse(loadFixture('matrix.json'));
+    const cellIds = new Set(matrix.cells.map((cell) => cell.id));
+
+    expect(matrix.generation).toBe('7f3c1a9e-42');
+    expect(matrix.cells).toHaveLength(matrix.layers.length * matrix.domains.length);
+    expect(cellIds.size).toBe(matrix.cells.length);
+
+    for (const cell of matrix.cells) {
+      expect(cell.id).toBe(`${cell.layer}:${cell.domain}`);
+      expect(cell.symbolKeys).toHaveLength(cell.size);
+    }
+    for (const edge of matrix.edges) {
+      expect(cellIds.has(edge.from)).toBe(true);
+      expect(cellIds.has(edge.to)).toBe(true);
+    }
+    expect(matrix.stats?.symbols).toBe(15);
+    expect(matrix.warnings).toEqual([]);
+  });
+});
+
+describe('impact fixture', () => {
+  it('parses a working tree with a null head', () => {
+    const impact = impactSchema.parse(loadFixture('impact.json'));
+
+    expect(impact.head).toBeNull();
+    expect(impact.changedCells).toEqual(['business:codegraph']);
+    expect(impact.impactedCells.every((cell) => cell.distance > 0)).toBe(true);
+  });
+
+  it('treats a missing head as a working tree', () => {
+    const impact = impactSchema.parse({ base: 'main', changedCells: [] });
+    expect(impact.head).toBeNull();
+  });
+});
+
+describe('tags fixture', () => {
+  it('parses accepted and proposed assignments', () => {
+    const tags = tagAssignmentSchema.array().parse(loadFixture('tags.json'));
+
+    expect(tags.some((tag) => tag.status === 'accepted')).toBe(true);
+    expect(tags.some((tag) => tag.status === 'proposed')).toBe(true);
+    for (const tag of tags) {
+      expect(tag.version).toBe(1);
+      expect(tag.target.key.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('change brief fixture', () => {
+  it('parses the deterministic facts', () => {
+    const brief = changeBriefSchema.parse(loadFixture('change-brief.json'));
+
+    expect(brief.head).toBeNull();
+    expect(brief.files[0]?.path).toBe('src/codegraph/SymbolLinker.ts');
+    expect(brief.symbols.changed[0]?.key).toBe('src/codegraph/SymbolLinker.ts#SymbolLinker');
+    expect(brief.checks.some((check) => check.status === 'warn')).toBe(true);
+    expect(brief.risk.level).toBe('medium');
+    expect(brief.risk.factors.length).toBeGreaterThan(0);
+  });
+
+  it('stays consistent with the matrix, impact and tags fixtures', () => {
+    const matrix = codeMatrixSchema.parse(loadFixture('matrix.json'));
+    const impact = impactSchema.parse(loadFixture('impact.json'));
+    const tags = tagAssignmentSchema.array().parse(loadFixture('tags.json'));
+    const brief = changeBriefSchema.parse(loadFixture('change-brief.json'));
+
+    const cellIds = new Set(matrix.cells.map((cell) => cell.id));
+    const symbolKeys = new Set(matrix.cells.flatMap((cell) => cell.symbolKeys));
+    const tagIds = new Set(tags.map((tag) => tag.id));
+
+    expect(impact.changedCells).toEqual(brief.cells.changed);
+    expect(impact.impactedCells).toEqual(brief.cells.impacted);
+    expect(new Set(impact.changedFiles)).toEqual(new Set(brief.files.map((file) => file.path)));
+
+    for (const cell of [...brief.cells.changed, ...brief.cells.impacted.map((entry) => entry.id)]) {
+      expect(cellIds.has(cell)).toBe(true);
+    }
+    for (const symbol of brief.symbols.changed) {
+      expect(symbolKeys.has(symbol.key)).toBe(true);
+    }
+    for (const id of [...brief.tags.touched, ...brief.tags.proposed, ...brief.tags.orphaned]) {
+      expect(tagIds.has(id)).toBe(true);
+    }
+  });
+});
+
+describe('tasks fixture', () => {
+  it('parses local, GitHub and GitLab issues on one board', () => {
+    const tasks = taskSchema.array().parse(loadFixture('tasks.json'));
+
+    expect(tasks).toHaveLength(4);
+    expect(new Set(tasks.map((task) => task.source))).toEqual(new Set(['local', 'github', 'gitlab']));
+    expect(tasks.find((task) => task.key === 'local:13')?.parent).toBe('local:12');
+    expect(tasks.every((task) => task.version === 1)).toBe(true);
+  });
+
+  it('builds a query string and encodes task keys', () => {
+    expect(
+      taskQuery({ statuses: ['todo', 'in_review'], source: 'github', labels: ['p0'] }),
+    ).toBe('?statuses=todo%2Cin_review&source=github&labels=p0');
+    expect(taskPath('github:badetitou/fluid#88')).toBe('github%3Abadetitou%2Ffluid%2388');
+  });
+});
