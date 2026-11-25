@@ -7,6 +7,7 @@ import {
   type WorkspaceFile,
 } from '../lib/patches';
 import { mockEditorFiles } from '../mock/editorFiles';
+import { apiMode } from '../api/client';
 
 interface WorkspaceProviderProps {
   children: ReactNode;
@@ -16,7 +17,10 @@ const cloneFiles = (files: WorkspaceFile[]): WorkspaceFile[] =>
   files.map((file) => ({ ...file }));
 
 export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
-  const [files, setFiles] = useState<WorkspaceFile[]>(() => cloneFiles(mockEditorFiles));
+  // The server has no workspace-file endpoint yet: server builds start with no editable files.
+  const [files, setFiles] = useState<WorkspaceFile[]>(() =>
+    apiMode === 'mock' ? cloneFiles(mockEditorFiles) : [],
+  );
   const [snapshots, setSnapshots] = useState<Record<string, WorkspaceFile[]>>({});
   const filesRef = useRef(files);
   const snapshotsRef = useRef(snapshots);

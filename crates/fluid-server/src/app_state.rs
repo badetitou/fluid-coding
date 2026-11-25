@@ -33,6 +33,8 @@ pub(crate) struct Inner {
     pub(crate) warnings: Vec<String>,
     pub(crate) generation: String,
     pub(crate) changed_files: Vec<String>,
+    /// Agent sessions recorded from runs since the server started, oldest first.
+    pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
 }
 
 impl AppState {
@@ -111,6 +113,7 @@ impl AppState {
                 warnings: data.warnings,
                 generation,
                 changed_files: data.changed.files,
+                sessions: RwLock::new(Vec::new()),
             }),
         })
     }

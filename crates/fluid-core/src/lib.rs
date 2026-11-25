@@ -4,20 +4,27 @@
 //! compiled for native use and for WebAssembly.
 
 pub mod change;
+pub mod checks;
+pub mod diff;
 pub mod impact;
 pub mod language;
 pub mod matrix;
+pub mod miller;
 pub mod model;
 pub mod plugins;
 pub mod projects;
+pub mod sessions;
 pub mod setup;
 pub mod tags;
 pub mod tasks;
 
 pub use change::*;
+pub use checks::*;
+pub use diff::*;
 pub use impact::*;
 pub use language::*;
 pub use matrix::*;
+pub use miller::*;
 pub use model::*;
 pub use plugins::LanguagePlugin;
 pub use plugins::agent::*;
@@ -27,6 +34,7 @@ pub use plugins::language_providers::*;
 pub use plugins::narrative::*;
 pub use plugins::registry::*;
 pub use projects::*;
+pub use sessions::*;
 pub use setup::*;
 pub use tags::*;
 pub use tasks::*;

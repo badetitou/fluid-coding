@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 import type { Cell } from '../mock/data';
 import {
   cellLinks,
@@ -18,10 +19,11 @@ const stateTone: Record<ReturnType<typeof cellState>, PillTone> = {
 };
 
 export function CellInspector({ cell }: { cell: Cell }) {
+  const ws = useWorkspace();
   const state = cellState(cell);
-  const symbols = cellSymbols(cell.id);
-  const links = cellLinks(cell.id);
-  const cellTags = tagsForCell(cell.id);
+  const symbols = cellSymbols(ws, cell.id);
+  const links = cellLinks(ws, cell.id);
+  const cellTags = tagsForCell(ws, cell.id);
 
   return (
     <aside className="inspector panel" aria-label={`Cell detail: ${cell.id}`}>

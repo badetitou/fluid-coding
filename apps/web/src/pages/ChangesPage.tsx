@@ -6,7 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { formatSigned } from '../lib/format';
-import { fileChanges, repo } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 import type { FileChange } from '../mock/data';
 
 const statusLetter: Record<FileChange['status'], string> = {
@@ -16,6 +16,7 @@ const statusLetter: Record<FileChange['status'], string> = {
 };
 
 export function ChangesPage() {
+  const { fileChanges, repo } = useWorkspace();
   const [selectedPath, setSelectedPath] = useState(fileChanges[0]?.path ?? '');
   const selected = fileChanges.find((file) => file.path === selectedPath) ?? fileChanges[0];
   const totals = fileChanges.reduce(
@@ -29,7 +30,7 @@ export function ChangesPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow={`${repo.base} → working tree`}
+        eyebrow={`${repo.base ?? 'base'} → working tree`}
         title="Changes"
         description="The unified diff, its structure impact and the tag proposals around it. Actions stay disabled in the read-only prototype."
         actions={
@@ -72,7 +73,7 @@ export function ChangesPage() {
             ))}
           </ul>
           <div className="file-list-foot">
-            <span>base · {repo.base}</span>
+            <span>base · {repo.base ?? '—'}</span>
             <span>head · working tree</span>
           </div>
         </Panel>

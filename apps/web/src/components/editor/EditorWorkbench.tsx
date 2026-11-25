@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
 import { monacoLanguageFromPath, vscodeUrl } from '../../lib/editor';
-import { repo } from '../../mock/data';
+import { useWorkspace } from '../../app/WorkspaceDataProvider';
 import { Panel } from '../Panel';
 import { Pill } from '../Pill';
 import { FileTabs } from './FileTabs';
@@ -9,6 +9,7 @@ import { LanguageProviderPanel } from './LanguageProviderPanel';
 import { MonacoEditorBoundary } from './MonacoEditorBoundary';
 
 export function EditorWorkbench() {
+  const { repo } = useWorkspace();
   const { files, setSource } = useWorkspaceFiles();
   const [activePath, setActivePath] = useState(files[0]?.path ?? '');
   const active = files.find((file) => file.path === activePath) ?? files[0];
@@ -27,7 +28,7 @@ export function EditorWorkbench() {
             <Pill tone="violet">local Monaco</Pill>
             <a
               className="btn btn-small"
-              href={vscodeUrl(repo.root, active.path)}
+              href={repo.root !== null ? vscodeUrl(repo.root, active.path) : undefined}
               title="Open this file in the VS Code desktop app"
             >
               Open in VS Code

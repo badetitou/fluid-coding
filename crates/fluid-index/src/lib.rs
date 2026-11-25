@@ -22,6 +22,8 @@
 //! `TaskStore::from_tasks(demo.tasks)` then keep working unchanged.
 
 mod changes;
+
+pub use changes::collect_diffs;
 mod error;
 mod files;
 mod graph;

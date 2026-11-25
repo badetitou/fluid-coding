@@ -119,3 +119,9 @@ export const impactSchema = z.object({
   warnings: z.array(z.string()).default([]),
 });
 export type Impact = z.infer<typeof impactSchema>;
+
+export const codeGraphSchema = z.object({
+  entities: z.array(codeEntitySchema).default([]),
+  relations: z.array(codeRelationSchema).default([]),
+});
+export type CodeGraph = z.infer<typeof codeGraphSchema>;

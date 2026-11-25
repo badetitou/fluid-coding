@@ -12,40 +12,13 @@ import {
   type TaskPatch,
   type TaskProviderManifest,
 } from '@fluid-coding/contracts';
-import { cells, domains, edges, fileChanges, layers, repo, tags } from '../mock/data';
 import { tasks as seedTasks } from '../mock/tasks';
 import { taskBrief as makeMockBrief } from '../lib/taskBrief';
-import type { Cell, Edge, Glyph, TagRow } from '../mock/data';
 
 // Typed seam between the web shell and the Rust workspace server.
 // The prototype is mock-first: `VITE_API_MODE=server` flips these calls to /api.
 
 export type ApiMode = 'mock' | 'server';
-
-export interface MatrixSnapshot {
-  generation: string;
-  layers: typeof layers;
-  domains: typeof domains;
-  cells: Cell[];
-  edges: Edge[];
-}
-
-export interface ImpactSnapshot {
-  base: string;
-  head: string;
-  changedFiles: string[];
-  changedCells: string[];
-  impactedCells: { id: string; distance: number }[];
-}
-
-export interface TagsSnapshot {
-  tags: TagRow[];
-}
-
-export interface SymbolsSnapshot {
-  cell: string;
-  symbols: Glyph[];
-}
 
 export type TaskQueryParams = Parameters<typeof taskQueryString>[0];
 
@@ -54,30 +27,13 @@ const mockTasks: Task[] = [...seedTasks];
 export const generation = 'g-0128';
 export const apiBase = '/api';
 
-export const apiMode: ApiMode =
-  import.meta.env['VITE_API_MODE'] === 'server' ? 'server' : 'mock';
-
-const changedCells = cells.filter((cell) => cell.changed === true);
-
-export const matrixSnapshot: MatrixSnapshot = {
-  generation,
-  layers,
-  domains,
-  cells,
-  edges,
-};
-
-export const impactSnapshot: ImpactSnapshot = {
-  base: repo.base,
-  head: 'working tree',
-  changedFiles: fileChanges.map((file) => file.path),
-  changedCells: changedCells.map((cell) => cell.id),
-  impactedCells: cells
-    .filter((cell) => cell.changed !== true && cell.distance !== undefined)
-    .map((cell) => ({ id: cell.id, distance: cell.distance ?? 0 })),
-};
-
-export const tagsSnapshot: TagsSnapshot = { tags };
+// Production bundles (the local .app and release builds) always talk to the Rust server; mock mode
+// is only reachable from `pnpm dev` without VITE_API_MODE=server.
+export const apiMode: ApiMode = import.meta.env.PROD
+  ? 'server'
+  : import.meta.env['VITE_API_MODE'] === 'server'
+    ? 'server'
+    : 'mock';
 
 async function readError(response: Response, path: string): Promise<Error> {
   let detail = `${response.status} ${response.statusText}`;
@@ -129,15 +85,6 @@ function briefQuery(context: TaskContext): string {
 
 export const api = {
   mode: apiMode,
-  matrix(): Promise<MatrixSnapshot> {
-    return apiMode === 'mock' ? Promise.resolve(matrixSnapshot) : getJson<MatrixSnapshot>('/matrix');
-  },
-  impact(): Promise<ImpactSnapshot> {
-    return apiMode === 'mock' ? Promise.resolve(impactSnapshot) : getJson<ImpactSnapshot>('/impact');
-  },
-  tags(): Promise<TagsSnapshot> {
-    return apiMode === 'mock' ? Promise.resolve(tagsSnapshot) : getJson<TagsSnapshot>('/tags');
-  },
   tasks(query: TaskQueryParams = {}): Promise<Task[]> {
     if (apiMode === 'mock') {
       let result = [...mockTasks];

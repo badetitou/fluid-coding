@@ -2,7 +2,7 @@ export type LayerId = 'entry' | 'business' | 'persistence' | 'model' | 'util';
 
 export interface Cell {
   id: string;
-  layer: LayerId;
+  layer: string;
   domain: string;
   size: number;
   changed?: boolean;
@@ -18,7 +18,7 @@ export interface Edge {
 export interface Glyph {
   key: string;
   name: string;
-  kind: 'class' | 'method' | 'function' | 'interface' | 'type';
+  kind: string;
   file: string;
   tags: string[];
 }
@@ -61,12 +61,14 @@ export interface CheckResult {
 export interface Session {
   id: string;
   provider: string;
-  model: string;
+  /** Null when the run did not report its model. */
+  model: string | null;
   title: string;
   status: 'review' | 'applied' | 'watching' | 'idle';
   files: number;
-  additions: number;
-  deletions: number;
+  /** Null when the run did not report line counts. */
+  additions: number | null;
+  deletions: number | null;
   note: string;
 }
 
@@ -80,7 +82,7 @@ export const repo = {
   root: '/Users/benoit/src/fluid-coding',
 };
 
-export const layers: { id: LayerId; label: string; order: number }[] = [
+export const layers: { id: string; label: string; order: number }[] = [
   { id: 'entry', label: 'entry', order: 0 },
   { id: 'business', label: 'business', order: 1 },
   { id: 'persistence', label: 'persistence', order: 2 },

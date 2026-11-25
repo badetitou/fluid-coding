@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { briefFacts } from '../lib/brief';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { buildBriefFacts } from '../lib/brief';
 import { formatCount, formatPercent, plural } from '../lib/format';
 import { matrixStats } from '../lib/structure';
-import { checks, sessions, tags } from '../mock/data';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
 import { ChecksList } from '../components/ChecksList';
 import { Metric } from '../components/Metric';
@@ -11,10 +12,13 @@ import { Pill } from '../components/Pill';
 import { SessionList } from '../components/SessionList';
 import { StructureMap } from '../components/StructureMap';
 
-const proposed = tags.filter((tag) => tag.status === 'proposed');
-const orphaned = tags.filter((tag) => tag.status === 'orphaned');
-
 export function NowPage() {
+  const ws = useWorkspace();
+  const briefFacts = useMemo(() => buildBriefFacts(ws), [ws]);
+  const stats = matrixStats(ws);
+  const { checks, sessions } = ws;
+  const proposed = ws.tags.filter((tag) => tag.status === 'proposed');
+  const orphaned = ws.tags.filter((tag) => tag.status === 'orphaned');
   return (
     <div className="page page-now">
       <section className="hero">
@@ -86,8 +90,8 @@ export function NowPage() {
         />
         <Metric
           label="structure cells"
-          value={matrixStats.changed}
-          detail={`${matrixStats.impacted} impacted`}
+          value={stats.changed}
+          detail={`${stats.impacted} impacted`}
           tone="danger"
         />
         <Metric
@@ -120,7 +124,7 @@ export function NowPage() {
 
           <Panel
             title="Structure map"
-            subtitle={`${matrixStats.cells} cells · ${formatCount(matrixStats.symbols)} symbols`}
+            subtitle={`${stats.cells} cells · ${formatCount(stats.symbols)} symbols`}
             actions={
               <Link className="text-link" to="/structure">
                 Open map →
@@ -138,7 +142,7 @@ export function NowPage() {
               <span>
                 <i className="legend-swatch is-stable" />stable
               </span>
-              <span className="mini-legend-note">{matrixStats.edges} edges</span>
+              <span className="mini-legend-note">{stats.edges} edges</span>
             </div>
           </Panel>
 

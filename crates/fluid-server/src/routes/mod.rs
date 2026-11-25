@@ -1,10 +1,13 @@
 mod agents;
+mod changes;
 mod edit;
 mod forge;
 mod general;
 mod languages;
+mod miller;
 mod narrative;
 mod projects;
+mod sessions;
 mod settings;
 mod setup;
 mod tasks;
@@ -27,6 +30,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/projects/{id}/activate", post(projects::activate))
         .route("/projects/{id}/repos", get(projects::repos))
         .route("/matrix", get(general::matrix))
+        .route("/changes", get(changes::changes))
+        .route("/checks", get(changes::checks))
+        .route("/sessions", get(sessions::list))
+        .route("/miller", get(miller::get))
         .route("/impact", get(general::impact))
         .route("/graph", get(general::graph))
         .route("/entity/{key}", get(general::entity))

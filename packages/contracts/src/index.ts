@@ -1,5 +1,6 @@
 export * from './code-graph';
 export * from './tags';
+export * from './workspace';
 export * from './change-brief';
 export * from './language-provider';
 export * from './mcp-tools';

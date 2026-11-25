@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { tags } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 
 interface NavItem {
   to: string;
@@ -10,9 +10,8 @@ interface NavItem {
   badgeTone?: 'danger' | 'violet';
 }
 
-const proposed = tags.filter((tag) => tag.status === 'proposed').length;
-
-export const navItems: NavItem[] = [
+export function navItemsFor(proposed: number): NavItem[] {
+  return [
   { to: '/', label: 'Now', mark: 'now', end: true },
   { to: '/structure', label: 'Structure', mark: 'structure' },
   { to: '/code', label: 'Code', mark: 'code' },
@@ -21,9 +20,15 @@ export const navItems: NavItem[] = [
   { to: '/tasks', label: 'Tasks', mark: 'tasks' },
   { to: '/agents', label: 'Agents', mark: 'agents', badge: 1, badgeTone: 'danger' },
   { to: '/settings', label: 'Settings', mark: 'settings' },
-];
+  ];
+}
+
+/** Static nav for tests and docs; the rail itself uses navItemsFor with the live proposal count. */
+export const navItems: NavItem[] = navItemsFor(0);
 
 export function NavRail() {
+  const ws = useWorkspace();
+  const items = navItemsFor(ws.tags.filter((tag) => tag.status === 'proposed').length);
   return (
     <nav className="nav-rail" aria-label="Primary">
       <NavLink to="/" className="rail-brand" aria-label="fluid-coding home">
@@ -32,7 +37,7 @@ export function NavRail() {
         </span>
       </NavLink>
       <ul className="nav-list">
-        {navItems.map((item) => (
+        {items.map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}

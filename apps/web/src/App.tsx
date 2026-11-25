@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { FirstRunGate } from './app/FirstRunGate';
+import { WorkspaceDataProvider } from './app/WorkspaceDataProvider';
 import { Shell } from './layout/Shell';
 import { NowPage } from './pages/NowPage';
 import { StructurePage } from './pages/StructurePage';
@@ -15,6 +16,7 @@ export function App() {
   return (
     <BrowserRouter>
       <FirstRunGate>
+        <WorkspaceDataProvider>
         <Routes>
           <Route element={<Shell />}>
             <Route index element={<NowPage />} />
@@ -29,6 +31,7 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </WorkspaceDataProvider>
       </FirstRunGate>
     </BrowserRouter>
   );

@@ -82,3 +82,34 @@ fn status_path(line: &str) -> Option<String> {
         Some(path.replace("\\t", "\t").replace("\\n", "\n"))
     }
 }
+
+/// Per-file diffs of the working tree against `HEAD`, one repo at a time. Failures are warnings:
+/// an unreadable repo contributes no files instead of invented ones.
+pub fn collect_diffs(project: &Project, warnings: &mut Vec<String>) -> Vec<fluid_core::FileDiff> {
+    let root = Path::new(&project.workspace_root);
+    let mut repos = project.repos.iter().collect::<Vec<_>>();
+    repos.sort_by(|left, right| left.key.cmp(&right.key));
+    let mut files = Vec::new();
+    for repo in repos {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(root.join(&repo.path))
+            .args(["diff", "HEAD", "--no-color", "--no-ext-diff", "-U3"])
+            .output();
+        match output {
+            Ok(output) if output.status.success() => {
+                let patch = String::from_utf8_lossy(&output.stdout);
+                files.extend(fluid_core::parse_unified_diff(&patch, &repo.key));
+            }
+            Ok(output) => warnings.push(format!(
+                "git diff failed for repo `{}`: {}",
+                repo.key,
+                String::from_utf8_lossy(&output.stderr).trim()
+            )),
+            Err(error) => {
+                warnings.push(format!("git unavailable for repo `{}`: {error}", repo.key))
+            }
+        }
+    }
+    files
+}

@@ -10,11 +10,12 @@ import {
   trustModes,
   type TrustMode,
 } from '../lib/agents';
-import { sessions } from '../mock/data';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
 
 const writeTools = mcpToolCatalog.filter((tool) => tool.access === 'write').length;
 
 export function AgentsPage() {
+  const { sessions } = useWorkspace();
   const [trust, setTrust] = useState<TrustMode>('propose-first');
   const activeSessions = sessions.filter((session) => session.status !== 'idle').length;
 

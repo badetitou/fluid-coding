@@ -1,7 +1,12 @@
 //! HTTP surface for agent plugins. Mount with `.nest("/agents", agents::api(state))` so the
 //! advertised paths are `GET /api/agents/plugins` and `POST /api/agents/{id}/run`.
 
-use axum::{Json, Router, extract::Path, routing::get, routing::post};
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    routing::get,
+    routing::post,
+};
 use fluid_core::{AgentRequest, AgentResponse, PluginManifest};
 
 use crate::{AppState, agents, error::ApiError};
@@ -17,6 +22,7 @@ pub(crate) async fn plugins() -> Json<Vec<PluginManifest>> {
 }
 
 pub(crate) async fn run(
+    State(state): State<AppState>,
     Path(id): Path<String>,
     Json(request): Json<AgentRequest>,
 ) -> Result<Json<AgentResponse>, ApiError> {
@@ -25,6 +31,8 @@ pub(crate) async fn run(
     }
     let agent = agents::build(&id).ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let response = agent.run(&request).await.map_err(ApiError::bad_request)?;
+    let session = fluid_core::session_from_run(&id, &request.prompt, &response);
+    state.inner.sessions.write().await.push(session);
     Ok(Json(response))
 }
 
@@ -40,6 +48,7 @@ mod tests {
         Router::new()
             .route("/plugins", get(plugins))
             .route("/{id}/run", post(run))
+            .with_state(crate::routes::test_support::state())
     }
 
     async fn post_json(uri: &str, body: Value) -> (StatusCode, Value) {
