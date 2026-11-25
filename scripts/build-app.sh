@@ -5,6 +5,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "build-app: macOS is required (codesign and .icns bundle)" >&2
+  exit 1
+fi
+
 ICON="assets/fluid-coding.icns"
 if [[ ! -s "$ICON" ]]; then
   echo "build-app: missing $ICON" >&2
@@ -44,5 +49,18 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+# A cargo-built Mach-O is linker-signed ad hoc with no resource seal. Copying it into a .app
+# leaves the bundle invalid on macOS ("app is damaged"). Re-sign the whole bundle so Info.plist
+# and resources are sealed. A Developer ID can be supplied with FLUID_SIGN_IDENTITY; without it
+# we use ad-hoc, which still needs quarantine removal for browser downloads (see README).
+SIGN_ARGS=(--force --deep --identifier com.badetitou.fluid-coding)
+if [[ -n "${FLUID_SIGN_IDENTITY:-}" ]]; then
+  SIGN_ARGS+=(--options runtime --sign "$FLUID_SIGN_IDENTITY")
+else
+  SIGN_ARGS+=(--sign -)
+fi
+codesign "${SIGN_ARGS[@]}" "$APP"
+codesign --verify --deep --strict "$APP"
 
 echo "build-app: $APP"

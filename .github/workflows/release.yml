@@ -48,6 +48,11 @@ jobs:
           FLUID_VERSION: ${{ github.ref_name }}
         run: bash scripts/build-app.sh
 
+      - name: Verify signature
+        run: |
+          codesign --verify --deep --strict dist/fluid-coding.app
+          codesign -dv dist/fluid-coding.app 2>&1 | grep -q 'Identifier=com.badetitou.fluid-coding'
+
       - name: Bundle budget
         run: node scripts/check-bundle.mjs
 
@@ -108,8 +113,15 @@ jobs:
           ## macOS testers
 
           Download \`macos-arm64\` for Apple Silicon. Unzip, move \`fluid-coding.app\` to
-          \`/Applications\`, then open it. This development build is unsigned: if Gatekeeper blocks it,
-          right-click the app and choose **Open** once.
+          \`/Applications\`, then clear the download quarantine and open it:
+
+          \`\`\`bash
+          xattr -cr /Applications/fluid-coding.app
+          open /Applications/fluid-coding.app
+          \`\`\`
+
+          The bundle is ad-hoc signed, so its code signature is valid, but it is **not notarized**.
+          macOS quarantines browser downloads regardless: clearing that attribute is required.
 
           The app binds only \`127.0.0.1\` and opens your browser. It accepts \`--port\`, \`--no-open\`,
           \`--print-url\` and \`--help\`.
@@ -125,6 +137,7 @@ jobs:
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md --prerelease
           else
             gh release create "$TAG" artifacts/* \
               --title "fluid-coding $TAG (prerelease)" \

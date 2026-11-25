@@ -15,11 +15,16 @@ Updated: 2026-11-25
   normalized Task domain for local, GitHub and GitLab workflows; local writes only.**
 - Local installable app delivered: embedded web in a Rust binary, macOS `.app`, local install script
   and a fluid-derived logo. Dogfood target is the installed app, not only `pnpm dev`.
+- **Private prerelease published**: `v0.1.0-alpha.1`, arm64 `.app` archive plus `SHA256SUMS.txt`.
+  There is no Apple Intel build.
+- Release bundles are re-signed after assembly and verified in CI. The first archive failed on macOS
+  with “application is damaged”: the cargo binary's linker signature had no resource seal. Testers
+  clear the browser quarantine once with `xattr -cr /Applications/fluid-coding.app`.
 
 ## Works
 
-- `packages/contracts`: zod contracts for graph, tags, change briefs, language providers, MCP tools and
-  tasks; 19 tests pass. Three task read tools share the task schemas.
+- `packages/contracts`: zod contracts for graph, tags, change briefs, language providers, MCP tools,
+  tasks, edits and agents/narrative; 40 tests pass. Three task read tools share the task schemas.
 - `packages/contracts/src/tasks.ts`: Task, draft/patch, provider manifests, brief schemas and query
   helpers; fixture `fixtures/contracts/tasks.json`.
 - `crates/fluid-core`: pure types + matrix/impact/tag logic with unit tests; `tasks/` adds the Task
@@ -43,8 +48,9 @@ Updated: 2026-11-25
   `scripts/install-local.sh` installs to `~/Applications` by default.
 - `assets/logo.svg`, `assets/fluid-coding.icns` and the web favicon: fluid geometry with teal/violet
   coding accents.
-- Private GitHub repository `badetitou/fluid-coding` created; `.github/workflows/release.yml` builds
-  a macOS arm64 `.app` on `v*` tags, smoke-tests it and publishes a prerelease with checksums.
+- Private GitHub repository `badetitou/fluid-coding` pushed; `.github/workflows/release.yml` builds
+  a macOS arm64 `.app` on `v*` tags, smoke-tests it and publishes a prerelease with checksums. The
+  first tagged run is green and the release assets are uploaded.
 - `apps/web`: shell, routes, map, Changes, Tags, Agents, Settings and a Tasks board with four
   columns, filters, create form and brief detail. Typed client validates Rust JSON with zod;
   `VITE_API_MODE=server` proxies `/api` to the Rust server.
@@ -53,18 +59,20 @@ Updated: 2026-11-25
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
   stays at 132.9 KiB gzip; Monaco is a non-initial chunk.
 - Rust modules split to ≤300 lines for `tasks/` and `server/`; full Rust gate passes.
+- Demo reels in `demo/` are built from real app screenshots by `scripts/make-demo-videos.sh`; task
+  [local:1](./.claude/issues/1-demo-videos.md) is done.
 
 ## Next
 
-1. Initialize git, push the private repo and tag `v0.1.0-alpha.1` so the release workflow publishes the
-   first arm64 prerelease with checksums.
+1. Publish the Astro/MDX showcase site from `site/` to the public `badetitou/fluid-coding-site`
+   Pages repo (the private repo's plan cannot host Pages), with docs, demo videos and a **Test me**
+   button.
 2. Verify the installed `.app` in server mode and harden the typed web client against Rust.
-3. Local demo videos: see `.claude/issues/1-demo-videos.md`; clips belong in `demo/`.
-4. Persist local tasks to `.claude/issues/*.md`; POST/PATCH currently update the in-memory store only.
-5. Add forge adapters behind core ports for GitHub issues/sub-issues/Projects and GitLab work
+3. Persist local tasks to `.claude/issues/*.md`; POST/PATCH currently update the in-memory store only.
+4. Add forge adapters behind core ports for GitHub issues/sub-issues/Projects and GitLab work
    items/boards/milestones. No live sync exists yet.
-6. Add benchmark harness for matrix/impact; keep the bundle-size gate.
-7. Start P0 in the fluid repo: publishable contracts package, then engine ports.
+5. Add benchmark harness for matrix/impact; keep the bundle-size gate.
+6. Start P0 in the fluid repo: publishable contracts package, then engine ports.
 
 ## Blockers
 

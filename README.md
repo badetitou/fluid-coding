@@ -38,8 +38,10 @@ open "$HOME/Applications/fluid-coding.app"
 ```
 
 `INSTALL_DIR=/somewhere bash scripts/install-local.sh` changes the destination. To build the bundle
-without installing, run `bash scripts/build-app.sh` and open `dist/fluid-coding.app`. The binary also
-accepts `--port 4321`, `--no-open`, `--print-url` and `--help`.
+without installing, run `bash scripts/build-app.sh` and open `dist/fluid-coding.app`. The bundle is
+re-signed after assembly; set `FLUID_SIGN_IDENTITY="Developer ID Application: ..."` to sign it with a
+real certificate instead. The binary also accepts `--port 4321`, `--no-open`, `--print-url` and
+`--help`.
 
 Terminal-only alternative: `cargo install --path crates/fluid-cli --force` installs `fluid-coding`
 in your Cargo bin directory (the web assets must already be built with
@@ -48,8 +50,18 @@ in your Cargo bin directory (the web assets must already be built with
 ## Private prereleases
 
 The repository is private. Testers with access can download the macOS arm64 `.app` archive from the
-[GitHub Releases](https://github.com/badetitou/fluid-coding/releases) page. The development build is
-unsigned: right-click the app and choose **Open** the first time if Gatekeeper warns.
+[GitHub Releases](https://github.com/badetitou/fluid-coding/releases) page. The first published build
+is [v0.1.0-alpha.1](https://github.com/badetitou/fluid-coding/releases/tag/v0.1.0-alpha.1); the direct
+archive is `fluid-coding-v0.1.0-alpha.1-macos-arm64.zip`. Bundles are ad-hoc signed so their code
+signature is valid, but they are not notarized: a browser download is quarantined. After moving the
+app to `/Applications`, clear that attribute once:
+
+```bash
+xattr -cr /Applications/fluid-coding.app
+open /Applications/fluid-coding.app
+```
+
+Short demo reels are in [`demo/`](./demo/README.md).
 
 To cut a prerelease, run the full gate, then push a `v*` tag:
 
