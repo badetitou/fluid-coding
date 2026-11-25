@@ -2,6 +2,7 @@ import type { TaskSource } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { TaskBoard } from '../components/TaskBoard';
 import { TaskCreateForm } from '../components/TaskCreateForm';
+import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { openCount } from '../lib/tasks';
@@ -47,6 +48,10 @@ export function TasksPage() {
             </button>
           ))}
         </div>
+      </div>
+      <div className="task-connect">
+        <GitHubConnect kind="github" onConnected={() => void board.refresh()} />
+        <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
       {board.error ? <p className="task-error">{board.error}</p> : null}
       {board.notice ? <p className="dock-notice">{board.notice}</p> : null}

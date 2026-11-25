@@ -1,0 +1,21 @@
+[
+  {
+    "id": "chat-parser-review",
+    "title": "Review the parser changes",
+    "createdAt": "2026-11-25T10:00:00Z",
+    "updatedAt": "2026-11-25T10:05:00Z",
+    "taskKey": "local:12",
+    "agent": "fake",
+    "trust": "propose",
+    "turns": [
+      {
+        "prompt": "Review the parser changes",
+        "agentSession": "fake-session-local:12",
+        "messages": ["One patch is ready for review."],
+        "patches": [],
+        "narrative": null,
+        "createdAt": "2026-11-25T10:05:00Z"
+      }
+    ]
+  }
+]

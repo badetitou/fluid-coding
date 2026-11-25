@@ -82,13 +82,15 @@ export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
         >
           Start work
         </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-small"
-          onClick={() => onMove(task.key, { status: 'in_review' })}
-        >
-          Send to review
-        </button>
+        {task.source === 'local' ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => onMove(task.key, { status: 'in_review' })}
+          >
+            Send to review
+          </button>
+        ) : null}
       </div>
     </aside>
   );

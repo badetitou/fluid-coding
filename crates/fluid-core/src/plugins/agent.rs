@@ -14,6 +14,8 @@ pub enum TrustMode {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation_id: Option<String>,
     pub task_key: String,
     pub prompt: String,
     #[serde(default)]

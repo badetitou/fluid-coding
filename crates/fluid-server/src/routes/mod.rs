@@ -1,5 +1,6 @@
 mod agents;
 mod changes;
+mod chat;
 mod edit;
 mod forge;
 mod general;
@@ -11,6 +12,7 @@ mod repo;
 mod sessions;
 mod settings;
 mod setup;
+mod task_forge;
 mod tasks;
 
 use axum::{
@@ -35,6 +37,11 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
         .route("/sessions", get(sessions::list))
+        .route("/chat/sessions", get(chat::list))
+        .route(
+            "/chat/sessions/{id}",
+            get(chat::get).patch(chat::rename).delete(chat::delete),
+        )
         .route("/miller", get(miller::get))
         .route("/impact", get(general::impact))
         .route("/graph", get(general::graph))

@@ -154,6 +154,9 @@ pub struct SetupProjectSummary {
 #[serde(rename_all = "camelCase")]
 pub struct SetupStatus {
     pub needs_setup: bool,
+    /// True when the app was opened without an explicit workspace and must present the launcher.
+    #[serde(default)]
+    pub requires_project_selection: bool,
     #[serde(default)]
     pub projects: Vec<SetupProjectSummary>,
     #[serde(default)]
@@ -300,6 +303,7 @@ mod tests {
         )
         .expect("legacy status");
         assert_eq!(status.detected_workspace, None);
+        assert!(!status.requires_project_selection);
     }
 
     #[test]

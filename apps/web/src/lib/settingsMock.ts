@@ -48,6 +48,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
   ],
   selected: 'claude',
   effectiveCommand: 'claude -p',
+  railPosition: 'left',
 });
 
 const initialProject = projectSettingsViewSchema.parse({

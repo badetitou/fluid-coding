@@ -64,7 +64,10 @@ export function WorkspaceDataProvider({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <WorkspaceDataContext.Provider value={{ data: state.data, reload }}>
+    <WorkspaceDataContext.Provider
+      key={state.data.projectId ?? state.data.generation}
+      value={{ data: state.data, reload }}
+    >
       {children}
     </WorkspaceDataContext.Provider>
   );

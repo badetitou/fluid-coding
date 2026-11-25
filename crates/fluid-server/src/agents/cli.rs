@@ -242,6 +242,7 @@ mod tests {
 
     fn request(trust: TrustMode) -> AgentRequest {
         AgentRequest {
+            conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),
             trust,

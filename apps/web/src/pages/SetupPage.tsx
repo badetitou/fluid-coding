@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { PluginManifest } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ApplyBar } from '../components/setup/ApplyBar';
@@ -13,7 +12,6 @@ import { useSetup } from '../hooks/useSetup';
 import { missingPermissions, requiredPermissions } from '../lib/setup';
 
 export function SetupPage() {
-  const navigate = useNavigate();
   const {
     state,
     setMode,
@@ -32,21 +30,24 @@ export function SetupPage() {
     ? missingPermissions(proposal, state.allowedPermissions, plugins)
     : [];
   const applied = state.applied;
+  const hasDetectedWorkspace = state.status?.detectedWorkspace != null;
 
   useEffect(() => {
     if (!applied) return;
     const timer = window.setTimeout(() => {
-      navigate(applied.launchPath || '/', { replace: true });
+      window.location.assign(applied.launchPath || '/');
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [applied, navigate]);
+  }, [applied]);
 
   return (
     <div className="page">
       <PageHeader
-        eyebrow="first run · connect local workspace"
-        title="Connect this project"
-        description="fluid-coding was launched against the local project below. Refine the detected facts with a form or a sentence, then review and apply."
+        eyebrow="local project setup"
+        title={hasDetectedWorkspace ? 'Connect this project' : 'Create a new project'}
+        description={hasDetectedWorkspace
+          ? 'fluid-coding was launched against the local project below. Refine the detected facts, then review and apply.'
+          : 'Choose an existing local directory, describe its repositories, then review and create the fluid-coding project.'}
         actions={<SetupTabs value={state.mode} onChange={setMode} />}
       />
 
@@ -73,7 +74,7 @@ export function SetupPage() {
           <button
             type="button"
             className="btn btn-small"
-            onClick={() => navigate(applied.launchPath || '/', { replace: true })}
+            onClick={() => window.location.assign(applied.launchPath || '/')}
           >
             Go now
           </button>

@@ -19,6 +19,9 @@ export const llmProviderSchema = z.object({
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
+export const railPositionSchema = z.enum(['left', 'right']);
+export type RailPosition = z.infer<typeof railPositionSchema>;
+
 export const generalSettingsViewSchema = z.object({
   version: z.literal(1),
   providers: z.array(llmProviderSchema),
@@ -26,6 +29,8 @@ export const generalSettingsViewSchema = z.object({
   effectiveCommand: z.string(),
   // Older servers omit it; the machine-level default matches the server model.
   theme: themeIdSchema.default('fluid-dark'),
+  // Older servers omit it; preserve the historical left-hand rail.
+  railPosition: railPositionSchema.default('left'),
 });
 export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 
@@ -33,6 +38,7 @@ export const generalSettingsPatchSchema = z.object({
   selected: llmProviderIdSchema.nullable().optional(),
   commands: z.partialRecord(llmProviderIdSchema, z.string()).optional(),
   theme: themeIdSchema.optional(),
+  railPosition: railPositionSchema.optional(),
 });
 export type GeneralSettingsPatch = z.infer<typeof generalSettingsPatchSchema>;
 

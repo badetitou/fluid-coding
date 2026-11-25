@@ -15,6 +15,7 @@ export interface RepoInfo {
 /** Everything the coding shell renders. Built once per generation; never read from mock files at runtime. */
 export interface WorkspaceData {
   source: WorkspaceSource;
+  projectId: string | null;
   generation: string;
   index: string | null;
   warnings: string[];

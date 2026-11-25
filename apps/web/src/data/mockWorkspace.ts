@@ -15,6 +15,7 @@ import type { WorkspaceData } from './workspace';
 /** Demo workspace for `pnpm dev` without VITE_API_MODE=server. Loaded as its own chunk. */
 export const mockWorkspace: WorkspaceData = {
   source: 'mock',
+  projectId: 'fluid-coding-demo',
   generation: 'g-0128',
   index: repo.index,
   warnings: [],

@@ -119,6 +119,7 @@ export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
 
   return {
     source: health.dataSource,
+    projectId: health.projectId,
     generation: health.generation,
     index: null,
     warnings: health.warnings,

@@ -5,6 +5,9 @@ import {
   applyEditRequestSchema,
   applyEditResultSchema,
   checkpointListSchema,
+  chatSessionListSchema,
+  chatSessionSchema,
+  deleteChatSessionResultSchema,
   languageProviderManifestsSchema,
   languageQueryResultSchema,
   languageQuerySchema,
@@ -12,11 +15,14 @@ import {
   narrativeRequestSchema,
   narrativeResponseSchema,
   restoreCheckpointResultSchema,
+  renameChatSessionSchema,
   type AgentRequest,
   type AgentResponse,
   type AgentTrustMode,
   type ApplyEditResult,
   type CheckpointList,
+  type ChatSession,
+  type ChatSessionSummary,
   type LanguageProviderManifests,
   type LanguageQuery,
   type LanguageQueryResult,
@@ -25,7 +31,7 @@ import {
   type PluginManifest,
   type RestoreCheckpointResult,
 } from '@fluid-coding/contracts';
-import { apiMode, getJson, sendJson } from './client';
+import { apiMode, deleteJson, getJson, sendJson } from './client';
 import {
   mockAgentPlugins,
   mockAgentResponse,
@@ -36,6 +42,11 @@ import {
   mockNarrative,
   mockNarrativePlugins,
   mockRestoreCheckpoint,
+  mockChatSessions,
+  mockDeleteChatSession,
+  mockGetChatSession,
+  mockRecordChatSession,
+  mockRenameChatSession,
 } from '../lib/mockCoding';
 
 const segment = (value: string): string => encodeURIComponent(value);
@@ -49,9 +60,36 @@ export const codingApi = {
 
   runAgent(id: string, request: AgentRequest): Promise<AgentResponse> {
     const body = agentRequestSchema.parse(request);
-    if (apiMode === 'mock') return Promise.resolve(mockAgentResponse(body));
+    if (apiMode === 'mock') {
+      const response = mockAgentResponse(body);
+      mockRecordChatSession(id, body, response);
+      return Promise.resolve(response);
+    }
     return sendJson<unknown>(`/agents/${segment(id)}/run`, 'POST', body).then((value) =>
       agentResponseSchema.parse(value),
+    );
+  },
+
+  chatSessions(): Promise<ChatSessionSummary[]> {
+    if (apiMode === 'mock') return Promise.resolve(mockChatSessions());
+    return getJson<unknown>('/chat/sessions').then((value) => chatSessionListSchema.parse(value));
+  },
+
+  chatSession(id: string): Promise<ChatSession> {
+    if (apiMode === 'mock') return Promise.resolve(mockGetChatSession(id));
+    return getJson<unknown>(`/chat/sessions/${segment(id)}`).then((value) => chatSessionSchema.parse(value));
+  },
+
+  renameChatSession(id: string, title: string): Promise<ChatSession> {
+    const body = renameChatSessionSchema.parse({ title });
+    if (apiMode === 'mock') return Promise.resolve(mockRenameChatSession(id, body.title));
+    return sendJson<unknown>(`/chat/sessions/${segment(id)}`, 'PATCH', body).then((value) => chatSessionSchema.parse(value));
+  },
+
+  deleteChatSession(id: string): Promise<string> {
+    if (apiMode === 'mock') return Promise.resolve(mockDeleteChatSession(id));
+    return deleteJson<unknown>(`/chat/sessions/${segment(id)}`).then((value) =>
+      deleteChatSessionResultSchema.parse(value).deleted,
     );
   },
 

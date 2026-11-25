@@ -5,7 +5,7 @@ use fluid_core::{
     TagIndex, TaskStore, analyze_impact, build_matrix,
 };
 use serde::ser::Error as _;
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 
 use crate::{RegistryError, demo, forge::ForgeService};
 
@@ -35,6 +35,8 @@ pub(crate) struct Inner {
     pub(crate) changed_files: Vec<String>,
     /// Agent sessions recorded from runs since the server started, oldest first.
     pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
+    /// Durable chat transcripts stored under the active project's `.fluid-coding/sessions/`.
+    pub(crate) chat_sessions: Mutex<crate::chat_sessions::ChatSessionStore>,
 }
 
 impl AppState {
@@ -75,6 +77,10 @@ impl AppState {
         // The configured project is the source of truth. Without one, keep the POC demo so first
         // run, tests and smoke checks still have a workspace to render.
         let configured = registry.is_configured();
+        let session_root = registry
+            .active()
+            .map(|project| PathBuf::from(project.workspace_root))
+            .unwrap_or_else(|| PathBuf::from("."));
         let data: fluid_index::DemoFields = if configured {
             let project = registry
                 .active()
@@ -114,6 +120,9 @@ impl AppState {
                 generation,
                 changed_files: data.changed.files,
                 sessions: RwLock::new(Vec::new()),
+                chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
+                    &session_root,
+                )),
             }),
         })
     }

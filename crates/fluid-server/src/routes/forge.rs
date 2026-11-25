@@ -13,7 +13,62 @@ use crate::{
 };
 
 pub(crate) fn api() -> Router<AppState> {
-    Router::new().route("/", post(handle))
+    Router::new()
+        .route("/", post(handle))
+        .route("/github/device", post(start_github_device))
+        .route("/github/device/{id}", post(poll_github_device))
+        .route("/gitlab/device", post(start_gitlab_device))
+        .route("/gitlab/device/{id}", post(poll_gitlab_device))
+}
+
+/// Starts GitHub's device flow: the response carries the code the user types on GitHub.
+pub(crate) async fn start_github_device(
+    State(state): State<AppState>,
+) -> Result<Json<crate::forge::github_device::DeviceStart>, ApiError> {
+    let start = state
+        .forge()
+        .start_github_device()
+        .await
+        .map_err(to_api_error)?;
+    Ok(Json(start))
+}
+
+/// Polls the device flow. The token is stored server-side; only the account (no token) is returned.
+pub(crate) async fn poll_github_device(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<crate::forge::github_device::DevicePoll>, ApiError> {
+    let poll = state
+        .forge()
+        .poll_github_device(&id)
+        .await
+        .map_err(to_api_error)?;
+    Ok(Json(poll))
+}
+
+pub(crate) async fn start_gitlab_device(
+    State(state): State<AppState>,
+) -> Result<Json<crate::forge::github_device::DeviceStart>, ApiError> {
+    Ok(Json(
+        state
+            .forge()
+            .start_gitlab_device()
+            .await
+            .map_err(to_api_error)?,
+    ))
+}
+
+pub(crate) async fn poll_gitlab_device(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<crate::forge::github_device::DevicePoll>, ApiError> {
+    Ok(Json(
+        state
+            .forge()
+            .poll_gitlab_device(&id)
+            .await
+            .map_err(to_api_error)?,
+    ))
 }
 
 pub(crate) async fn handle(

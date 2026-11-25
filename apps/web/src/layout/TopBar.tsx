@@ -1,5 +1,6 @@
 import { apiMode } from '../api/client';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { ProjectSwitcher } from './ProjectSwitcher';
 
 interface TopBarProps {
   dockOpen: boolean;
@@ -12,9 +13,7 @@ export function TopBar({ dockOpen, onToggleDock }: TopBarProps) {
   return (
     <header className="topbar">
       <div className="topbar-repo">
-        <span className="repo-mark" aria-hidden="true" />
-        {repo.owner !== null ? <span className="repo-owner">{repo.owner} /</span> : null}
-        <strong className="repo-name">{repo.name}</strong>
+        <ProjectSwitcher />
         {repo.branch !== null ? (
           <span
             className="branch-pill"
@@ -46,7 +45,7 @@ export function TopBar({ dockOpen, onToggleDock }: TopBarProps) {
           title={dockOpen ? 'Hide the agent dock' : 'Show the agent dock'}
         >
           <span className={`dock-glyph${dockOpen ? ' is-open' : ''}`} aria-hidden="true" />
-          Agent
+          AI Chat
         </button>
       </div>
     </header>

@@ -2,20 +2,21 @@ import type {
   GeneralSettingsPatch,
   GeneralSettingsView,
   LlmProviderId,
+  RailPosition,
   ThemeId,
 } from '@fluid-coding/contracts';
 
-export type SettingsTab = 'general' | 'project';
+export type SettingsTab = 'general' | 'project' | 'agents';
 
-export const settingsTabs: readonly SettingsTab[] = ['general', 'project'];
+export const settingsTabs: readonly SettingsTab[] = ['general', 'project', 'agents'];
 
-/** Roving tabindex navigation for the two tabs; returns null for unhandled keys. */
+/** Roving tabindex navigation for the settings tabs; returns null for unhandled keys. */
 export function nextSettingsTab(
   current: SettingsTab,
   key: string,
 ): SettingsTab | null {
   if (key === 'Home') return 'general';
-  if (key === 'End') return 'project';
+  if (key === 'End') return 'agents';
   const index = settingsTabs.indexOf(current);
   const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
   if (!step) return null;
@@ -30,10 +31,14 @@ export function buildGeneralPatch(
   selected: LlmProviderId | null,
   drafts: CommandDrafts,
   theme?: ThemeId,
+  railPosition?: RailPosition,
 ): GeneralSettingsPatch {
   const patch: GeneralSettingsPatch = {};
   if (selected !== view.selected) patch.selected = selected;
   if (theme !== undefined && theme !== view.theme) patch.theme = theme;
+  if (railPosition !== undefined && railPosition !== view.railPosition) {
+    patch.railPosition = railPosition;
+  }
   const commands: NonNullable<GeneralSettingsPatch['commands']> = {};
   for (const provider of view.providers) {
     const draft = drafts[provider.id];
@@ -65,6 +70,7 @@ export function applyPatchToView(
     selected,
     providers,
     theme: patch.theme ?? view.theme,
+    railPosition: patch.railPosition ?? view.railPosition,
     effectiveCommand: chosen?.command ?? 'claude -p',
   };
 }

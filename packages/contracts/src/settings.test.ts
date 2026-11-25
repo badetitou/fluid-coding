@@ -26,6 +26,7 @@ const general = {
   selected: 'claude',
   effectiveCommand: 'claude -p',
   theme: 'fluid-dark',
+  railPosition: 'left',
 };
 
 const project = {
@@ -45,8 +46,12 @@ describe('settings wire contract', () => {
   it('parses valid general and project views', () => {
     expect(generalSettingsViewSchema.parse(general).selected).toBe('claude');
     expect(generalSettingsViewSchema.parse(general).theme).toBe('fluid-dark');
+    expect(generalSettingsViewSchema.parse(general).railPosition).toBe('left');
     expect(generalSettingsViewSchema.parse({ ...general, theme: undefined }).theme).toBe(
       'fluid-dark',
+    );
+    expect(generalSettingsViewSchema.parse({ ...general, railPosition: undefined }).railPosition).toBe(
+      'left',
     );
     expect(llmProviderSchema.parse(provider).detected).toBe(true);
     const parsed = projectSettingsViewSchema.parse(project);
@@ -85,6 +90,8 @@ describe('settings wire contract', () => {
     expect(generalSettingsPatchSchema.parse({ theme: 'badetitou-light' }).theme).toBe(
       'badetitou-light',
     );
+    expect(generalSettingsPatchSchema.parse({ railPosition: 'right' }).railPosition).toBe('right');
+    expect(generalSettingsPatchSchema.safeParse({ railPosition: 'top' }).success).toBe(false);
     expect(generalSettingsPatchSchema.safeParse({ theme: 'unknown' }).success).toBe(false);
     expect(generalSettingsPatchSchema.parse({}).commands).toBeUndefined();
     expect(

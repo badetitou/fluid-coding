@@ -167,3 +167,27 @@ export const forgeManifestSchema = pluginManifestSchema.extend({
     .refine(unique, 'must not grant the same permission twice'),
 });
 export type ForgeManifest = z.infer<typeof forgeManifestSchema>;
+
+/** `POST /api/forge/github/device`: the code the user types on GitHub, and a handle to poll with. */
+export const githubDeviceStartSchema = z.object({
+  id: nonBlank,
+  userCode: nonBlank,
+  verificationUri: nonBlank,
+  expiresIn: z.number().int().positive(),
+  interval: z.number().int().positive(),
+});
+export type GitHubDeviceStart = z.infer<typeof githubDeviceStartSchema>;
+
+/** `POST /api/forge/github/device/{id}`: `pending` keeps polling; `done` carries the account, never a token. */
+export const githubDevicePollSchema = z.object({
+  status: z.enum(['pending', 'done', 'denied', 'expired']),
+  interval: z.number().int().positive().nullable(),
+  account: forgeAccountResponseSchema.nullable(),
+});
+export type GitHubDevicePoll = z.infer<typeof githubDevicePollSchema>;
+
+/** GitLab uses the same RFC 8628 response shape as GitHub's device flow. */
+export const gitlabDeviceStartSchema = githubDeviceStartSchema;
+export const gitlabDevicePollSchema = githubDevicePollSchema;
+export type GitLabDeviceStart = z.infer<typeof gitlabDeviceStartSchema>;
+export type GitLabDevicePoll = z.infer<typeof gitlabDevicePollSchema>;

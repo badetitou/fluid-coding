@@ -6,9 +6,9 @@ import { applyPatchToView, buildGeneralPatch, nextSettingsTab } from './model';
 describe('settings workspace model', () => {
   it('switches tabs with arrows, Home and End', () => {
     expect(nextSettingsTab('general', 'ArrowRight')).toBe('project');
-    expect(nextSettingsTab('project', 'ArrowRight')).toBe('general');
-    expect(nextSettingsTab('general', 'ArrowLeft')).toBe('project');
-    expect(nextSettingsTab('project', 'End')).toBe('project');
+    expect(nextSettingsTab('project', 'ArrowRight')).toBe('agents');
+    expect(nextSettingsTab('general', 'ArrowLeft')).toBe('agents');
+    expect(nextSettingsTab('project', 'End')).toBe('agents');
     expect(nextSettingsTab('project', 'Home')).toBe('general');
     expect(nextSettingsTab('general', 'Enter')).toBeNull();
   });
@@ -21,6 +21,9 @@ describe('settings workspace model', () => {
     });
     expect(buildGeneralPatch(view, view.selected, { codex: 'codex --full-access' })).toEqual({
       commands: { codex: 'codex --full-access' },
+    });
+    expect(buildGeneralPatch(view, view.selected, {}, view.theme, 'right')).toEqual({
+      railPosition: 'right',
     });
   });
 

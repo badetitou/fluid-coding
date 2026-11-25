@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { apiMode } from '../api/client';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
+import { AgentsPage } from '../pages/AgentsPage';
 import { GeneralSettingsPanel } from './GeneralSettingsPanel';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
 import { nextSettingsTab, settingsTabs, type SettingsTab } from './model';
@@ -30,7 +31,7 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
   return (
     <div className="page settings-workspace">
       <PageHeader
-        eyebrow="settings · general and project"
+        eyebrow="settings · general, project and agents"
         title="Settings"
         description="General settings are machine-level LLM choices. Project settings describe the connected local checkout."
         actions={
@@ -58,7 +59,7 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
             onClick={() => setTab(item)}
             onKeyDown={onKeyDown}
           >
-            {item === 'general' ? 'General' : 'Project'}
+            {item === 'general' ? 'General' : item === 'project' ? 'Project' : 'Agents'}
           </button>
         ))}
       </div>
@@ -71,8 +72,10 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
       >
         {tab === 'general' ? (
           <GeneralSettingsPanel controller={general} />
-        ) : (
+        ) : tab === 'project' ? (
           <ProjectSettingsPanel view={project.view} />
+        ) : (
+          <AgentsPage embedded />
         )}
       </div>
     </div>

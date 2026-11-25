@@ -157,3 +157,16 @@ fn git_line(dir: &Path, args: &[&str]) -> Option<String> {
     let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
     (!text.is_empty()).then_some(text)
 }
+
+/// URL of `origin` in the active repo. The manifest value is the fallback when git is unavailable.
+pub fn origin_url(project: &Project) -> Option<String> {
+    let repo = project
+        .repos
+        .iter()
+        .find(|repo| repo.key == project.active_repo)?;
+    git_line(
+        &Path::new(&project.workspace_root).join(&repo.path),
+        &["remote", "get-url", "origin"],
+    )
+    .or_else(|| repo.remote_url.clone())
+}

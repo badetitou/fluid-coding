@@ -158,7 +158,10 @@ mod tests {
     use serde_json::Value;
     use tower::ServiceExt;
 
-    use crate::{routes::test_support::app, settings::model::DetectionSource};
+    use crate::{
+        routes::test_support::app,
+        settings::model::{DetectionSource, RailPosition},
+    };
 
     async fn get_json(app: &Router, uri: &str) -> Value {
         let response = app
@@ -192,6 +195,7 @@ mod tests {
                     || provider.source == DetectionSource::Override)
         );
         assert_eq!(view.effective_command, "claude -p");
+        assert_eq!(view.rail_position, RailPosition::Left);
     }
 
     #[tokio::test]

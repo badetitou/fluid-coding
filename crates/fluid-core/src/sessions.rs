@@ -1,9 +1,57 @@
 //! Agent sessions as the shell lists them. A session is recorded from one agent run; anything the
 //! run did not report (model name, line counts) stays `None` instead of being guessed.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::AgentResponse;
+use crate::{AgentResponse, PatchProposal, TrustMode};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatTurn {
+    pub prompt: String,
+    pub agent_session: String,
+    pub messages: Vec<String>,
+    pub patches: Vec<PatchProposal>,
+    pub narrative: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSession {
+    pub id: String,
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub task_key: String,
+    pub agent: String,
+    pub trust: TrustMode,
+    pub turns: Vec<ChatTurn>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSessionSummary {
+    pub id: String,
+    pub title: String,
+    pub updated_at: String,
+    pub task_key: String,
+    pub agent: String,
+    pub turn_count: usize,
+}
+
+impl ChatSession {
+    pub fn summary(&self) -> ChatSessionSummary {
+        ChatSessionSummary {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            updated_at: self.updated_at.clone(),
+            task_key: self.task_key.clone(),
+            agent: self.agent.clone(),
+            turn_count: self.turns.len(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -108,5 +156,13 @@ mod tests {
         let session = session_from_run("opencode", "Explain", &response(&[]));
         assert_eq!(session.status, SessionStatus::Idle);
         assert_eq!(session.files, 0);
+    }
+
+    #[test]
+    fn shared_chat_fixture_matches_the_rust_contract() {
+        let fixture = include_str!("../../../fixtures/contracts/chat-sessions.json");
+        let sessions: Vec<ChatSession> = serde_json::from_str(fixture).expect("chat sessions");
+        assert_eq!(sessions[0].turns[0].prompt, "Review the parser changes");
+        assert_eq!(sessions[0].trust, TrustMode::Propose);
     }
 }

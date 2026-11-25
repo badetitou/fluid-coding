@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentRequestSchema } from '@fluid-coding/contracts';
+import { agentRequestSchema, pluginManifestSchema } from '@fluid-coding/contracts';
 import {
   agentWorkbenchReducer,
   errorMessage,
@@ -42,5 +42,30 @@ describe('agentWorkbenchReducer', () => {
   it('normalizes errors', () => {
     expect(errorMessage(new Error('boom'))).toBe('boom');
     expect(errorMessage('plain')).toBe('plain');
+  });
+
+  it('reopens a persisted conversation at its latest turn', () => {
+    const loaded = agentWorkbenchReducer(initialAgentWorkbenchState, { type: 'loadSession', value: {
+      id: 'chat-1', title: 'Parser', createdAt: '2026-01-01', updatedAt: '2026-01-02',
+      taskKey: 'local:12', agent: 'fake', trust: 'propose', turns: [{ prompt: 'Follow up',
+        agentSession: 'agent-2', messages: ['done'], patches: response.patches,
+        narrative: null, createdAt: '2026-01-02' }],
+    } });
+    expect(loaded.activeConversationId).toBe('chat-1');
+    expect(loaded.submittedPrompt).toBe('Follow up');
+    expect(loaded.response?.session).toBe('agent-2');
+  });
+
+  it('starts a clean conversation without losing loaded plugins or checkpoints', () => {
+    const configured = {
+      ...initialAgentWorkbenchState,
+      plugins: [pluginManifestSchema.parse({ id: 'fake', label: 'Fake', kind: 'agent', version: '0.1.0' })],
+      checkpoints: [{ id: 'cp-1', label: 'before edit', createdAt: '2026-01-01', files: ['a.ts'], fileRepos: {} }],
+      submittedPrompt: 'old request',
+    };
+    const reset = agentWorkbenchReducer(configured, { type: 'reset' });
+    expect(reset.submittedPrompt).toBeNull();
+    expect(reset.plugins).toEqual(configured.plugins);
+    expect(reset.checkpoints).toEqual(configured.checkpoints);
   });
 });

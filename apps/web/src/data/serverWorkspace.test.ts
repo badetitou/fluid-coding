@@ -94,6 +94,10 @@ describe('serverWorkspace', () => {
   const repo = { name: 'Model', root: '/work/model', branch: 'feature/x', ahead: 2, base: 'main' };
 const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, checks, sessions, repo });
 
+  it('keeps the active project identity for project switching', () => {
+    expect(ws.projectId).toBe('model');
+  });
+
   it('marks changed and impacted cells from the impact payload', () => {
     expect(ws.cells.find((cell) => cell.id === 'business:tags')).toMatchObject({ changed: true });
     expect(ws.cells.find((cell) => cell.id === 'business:review')).toMatchObject({

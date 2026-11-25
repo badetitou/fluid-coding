@@ -76,6 +76,15 @@ export async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+export async function deleteJson<T>(path: string): Promise<T> {
+  const response = await fetch(`${apiBase}${path}`, {
+    method: 'DELETE',
+    headers: { accept: 'application/json' },
+  });
+  if (!response.ok) throw await readError(response, path);
+  return (await response.json()) as T;
+}
+
 function briefQuery(context: TaskContext): string {
   const params = new URLSearchParams();
   if (context.filesToRead.length) params.set('files', context.filesToRead.join(','));
