@@ -6,6 +6,7 @@ use std::{future::Future, path::PathBuf, pin::Pin, process::Command};
 use fluid_core::{AgentRequest, AgentResponse, PluginError};
 use tokio::task::spawn_blocking;
 
+use crate::process_path::{child_path, resolve_program};
 use crate::telemetry::RunTelemetry;
 
 mod parse;
@@ -68,8 +69,11 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
             "no command configured for the selected provider",
         ));
     };
-    let mut command = Command::new(program);
+    let mut command = Command::new(resolve_program(&program));
     command.args(argv.iter().skip(1)).arg(build_prompt(request));
+    if let Some(path) = child_path() {
+        command.env("PATH", path);
+    }
     if let Some(root) = &config.cwd {
         command.current_dir(root);
     }

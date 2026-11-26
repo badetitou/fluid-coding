@@ -10,6 +10,7 @@ use fluid_core::{
 use tokio::task::spawn_blocking;
 
 use super::{CLI_ID, DEFAULT_LLM_CMD, LLM_CMD_ENV, limit_words};
+use crate::process_path::{child_path, resolve_program};
 
 /// The manifest advertises the configured executable, never a shell string.
 fn entry_program() -> String {
@@ -64,8 +65,11 @@ fn execute(request: NarrativeRequest) -> Result<NarrativeResponse, PluginError> 
     let prompt = build_prompt(&request);
     let command_line = std::env::var(LLM_CMD_ENV).unwrap_or_else(|_| DEFAULT_LLM_CMD.to_string());
     let (program, args) = command_argv(&command_line, &prompt)?;
-    let mut command = Command::new(&program);
+    let mut command = Command::new(resolve_program(&program));
     command.args(&args);
+    if let Some(path) = child_path() {
+        command.env("PATH", path);
+    }
     let output = command
         .output()
         .map_err(|error| PluginError::new(CLI_ID, format!("cannot start `{program}`: {error}")))?;

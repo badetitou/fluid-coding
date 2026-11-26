@@ -21,6 +21,7 @@ mod demo;
 mod error;
 mod forge;
 mod llm;
+mod process_path;
 mod project_tasks;
 mod projects;
 mod routes;
