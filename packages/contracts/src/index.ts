@@ -7,6 +7,7 @@ export * from './change-brief';
 export * from './language-provider';
 export * from './mcp-tools';
 export * from './tasks';
+export * from './tools';
 export * from './edit';
 export * from './forge';
 export * from './project';
