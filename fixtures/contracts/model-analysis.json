@@ -63,5 +63,18 @@
   "selfCalls": [
     "app::src/Loop.java#Loop#spin"
   ],
-  "selfCallCount": 1
+  "selfCallCount": 1,
+  "baseline": {
+    "source": "head",
+    "ref": "HEAD",
+    "note": null
+  },
+  "delta": {
+    "cycles": 1,
+    "cyclicEntities": 2,
+    "selfCalls": 1,
+    "isolated": 1,
+    "entities": 1,
+    "relations": 1
+  }
 }

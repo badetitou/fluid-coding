@@ -51,5 +51,19 @@ export const mockNow: Now = nowSchema.parse({
     inReviewTasks: { count: 0, items: [] },
   },
   warnings: { count: 1, items: ['unknown task status `parked` in .claude/issues/1-demo.md'] },
+  modelHealth: {
+    generation: 'real:model-fixture',
+    cycles: { count: 0, items: [] },
+    cyclicEntities: 0,
+    selfCalls: 0,
+    impactedCells: {
+      count: 2,
+      items: [
+        { id: 'crates:index', distance: 1 },
+        { id: 'apps:web', distance: 2 },
+      ],
+    },
+    warnings: { count: 0, items: [] },
+  },
   errors: [],
 });

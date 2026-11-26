@@ -1,10 +1,13 @@
-import { modelAnalysisSchema, type ModelAnalysis } from '@fluid-coding/contracts';
+import {
+  modelAnalysisResponseSchema,
+  type ModelAnalysisResponse,
+} from '@fluid-coding/contracts';
 
 export type ModelAnalysisState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; analysis: ModelAnalysis };
+  | { status: 'ready'; analysis: ModelAnalysisResponse };
 
 export interface ModelAnalysisLoader {
   getState(): ModelAnalysisState;
@@ -45,7 +48,7 @@ export function createModelAnalysisLoader(
       set({ status: 'loading' });
       fetchJson().then(
         (value) => {
-          const parsed = modelAnalysisSchema.safeParse(value);
+          const parsed = modelAnalysisResponseSchema.safeParse(value);
           set(
             parsed.success
               ? { status: 'ready', analysis: parsed.data }

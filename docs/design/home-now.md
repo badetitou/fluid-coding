@@ -1,7 +1,8 @@
 # Home ("Now") — page spec
 
-Status: draft for validation (W8). Mockup: [`home-now-mockup.html`](./home-now-mockup.html) — open it in a
-browser, resize to 375 px, toggle the OS light/dark setting.
+Status: implemented; the still-deferred fields are listed below. Mockup:
+[`home-now-mockup.html`](./home-now-mockup.html) — open it in a browser, resize to 375 px, toggle the
+OS light/dark setting.
 
 ## Purpose
 
@@ -27,7 +28,7 @@ server source that fills it, read once per request.
 | `toReview.patches` | patch store minus `AppState.applied_patches` (written by `apply_patch` after all writes succeed, cleared when the matching `before <id>` checkpoint is restored). Serves id, taskKey, summary, file count; no age or +/- counts (proposals have no timestamp) | yes |
 | `toReview.checks` | checks for the current worktree | **deferred**, not served |
 | `reviewQueue` | tags with `status = proposed`, tasks `in_review` (counts + first 5). Orphaned tags are **deferred** (need a graph key set per request) | yes |
-| `modelHealth` | index / task-parse warnings are served as `warnings` (startup snapshot, not refreshed on project switch). Cycles and impacted cells are **deferred** to W5 | warnings only |
+| `modelHealth` | compact projection of the cached Model analysis (the same cache as `/api/model/analysis`) plus the cached cell impact from `/api/impact`; index / task-parse warnings stay in the separate `warnings` queue and are replaced on project switch | yes |
 
 Each field is independently nullable. A source that fails to read adds one entry to the top-level
 `errors: [{ field, message }]` (`field` is an enum of the aggregate's fields; today only `currentAgent`,
@@ -73,9 +74,16 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 �
 - Empty: the section collapses to a single line "Queue empty".
 
 ### 6. Model health (collapsed by default)
-- Collapsed summary line: `0 cycles · 2 impacted cells · 1 warning`, warning tone if any warning.
-- Expanded: cycle list, impacted cells, indexing / task-parse warnings (e.g.
-  `unknown task status 'parked' in .claude/issues/1-demo-videos.md`).
+- Collapsed summary line: `0 cycles · 2 impacted cells · 1 warning`; warning tone when a cycle or a
+  warning exists. Counts are the server's full counts, never truncated to the shown rows.
+- Expanded: cycle list (entity names, with the name-resolution caveat), impacted cells with their
+  cell distance, Model-engine warnings, then indexing / task-parse warnings (e.g.
+  `unknown task status 'parked' in .claude/issues/1-demo-videos.md`). A link opens the full analysis
+  on Structure.
+- The entity-level Model analysis and the cell-level impact are kept separate (ADR-0033): the card
+  shows both counts, but never presents entity hops as impacted cells.
+- If the analysis source fails, the card says so and still shows the index / task warnings; the rest
+  of `/api/now` is unaffected.
 - Open/closed state is a per-viewer preference (localStorage), not repository state.
 
 ### Header
@@ -97,10 +105,8 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 �
 - **Until W2 (task persistence + status vocabulary):** `nextTask` ordering by priority, **Mark in
   review**, a `parked`/`blocked` status. `currentTask`, `nextTask` and the `in_review` queue are served
   now: they only use `todo`, `in_progress` and `in_review`, which survive ADR-0032.
-- **Until W5 (model bridge served):** cycles and impacted cells in Model health. Until then the card
-  shows warnings only and says "cycle analysis not available yet".
 - **Not served yet:** `currentTask.changedFiles`, `currentTask.lastCheckpoint`, `toReview.checks`,
-  `modelHealth` cycles / impacted cells, orphaned tags.
+  orphaned tags.
 - Worktree-scoped checks: shown when the checks runner accepts a root; until then the card says
   "checks: main checkout".
 

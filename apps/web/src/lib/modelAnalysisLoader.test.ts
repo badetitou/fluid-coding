@@ -26,7 +26,11 @@ describe('model analysis loader', () => {
 
     const state = loader.getState();
     expect(state.status).toBe('ready');
-    if (state.status === 'ready') expect(state.analysis.cycles).toHaveLength(1);
+    if (state.status === 'ready') {
+      expect(state.analysis.cycles).toHaveLength(1);
+      expect(state.analysis.baseline.source).toBe('head');
+      expect(state.analysis.delta?.isolated).toBe(1);
+    }
     expect(seen).toEqual(['loading', 'ready']);
   });
 

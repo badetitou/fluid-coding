@@ -23,9 +23,11 @@
 
 mod changes;
 
+mod baseline;
 mod branch;
 mod worktree;
 
+pub use baseline::{BaselineAnalysis, analyze_at as analyze_baseline};
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
 pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};

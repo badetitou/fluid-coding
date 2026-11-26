@@ -46,6 +46,22 @@ fn forge_error(message: &str) -> PluginError {
     PluginError::new("forge", message)
 }
 
+/// Pure choice of the PR/MR target branch for a local branch. Reviews are already sorted by the
+/// adapter; sorting here keeps the choice stable across providers and duplicate accounts.
+pub(crate) fn review_target_for_branch(
+    reviews: &[ForgeReviewSummary],
+    branch: &str,
+) -> Option<String> {
+    let mut targets: Vec<String> = reviews
+        .iter()
+        .filter(|review| review.source_branch == branch)
+        .map(|review| review.target_branch.clone())
+        .collect();
+    targets.sort();
+    targets.dedup();
+    targets.into_iter().next()
+}
+
 fn env_or_bundled(name: &str, bundled: &str) -> Option<String> {
     std::env::var(name)
         .ok()
@@ -183,6 +199,32 @@ impl ForgeService {
         }
         reviews.sort_by(|left, right| left.id.cmp(&right.id));
         Ok(reviews)
+    }
+
+    /// Target branch of an open PR/MR whose source branch matches the current local branch.
+    /// Several connected accounts are checked because the app has no account-per-repo binding;
+    /// failures are warnings and never block the analysis. Deterministic when two reviews match.
+    pub(crate) async fn open_review_target(&self, branch: &str) -> Option<String> {
+        let accounts: Vec<StoredAccount> = self.accounts.read().await.values().cloned().collect();
+        let mut matches = Vec::new();
+        for account in accounts {
+            match self
+                .list_reviews(&account, Some(ForgeReviewState::Open))
+                .await
+            {
+                Ok(reviews) => {
+                    if let Some(target) = review_target_for_branch(&reviews, branch) {
+                        matches.push(target);
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "forge: cannot list open reviews for baseline")
+                }
+            }
+        }
+        matches.sort();
+        matches.dedup();
+        matches.into_iter().next()
     }
 
     async fn get_review(

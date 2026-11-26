@@ -9,6 +9,7 @@ mod miller;
 mod model;
 mod narrative;
 mod now;
+mod now_health;
 mod now_types;
 mod projects;
 mod repo;

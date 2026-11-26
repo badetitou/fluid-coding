@@ -35,7 +35,7 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   pluginId: 'fluid',
   settings: null,
   taskKey: 'local:12',
-  prompt: 'Add deterministic orphan detection and leave a reviewable patch.',
+  prompt: '',
   submittedPrompt: null,
   activeConversationId: null,
   turns: [],

@@ -42,7 +42,12 @@ same graph are byte-for-byte identical. `ModelAnalysis` carries `cycles` (compon
 edges produce many false self-calls), `propagation` (`key`, `distance`, `direction`), `degrees`
 (top fan-in + fan-out rows), `unused` / `unusedCount` (isolated source entities, capped),
 `entityCount`, `relationCount` and `warnings`. `GET /api/model/analysis` serves it with the
-index `generation`, computed once per generation.
+index `generation`, computed once per generation. It also serves `baseline` and a signed `delta`
+(ADR-0039): the current counters minus the same counters of a baseline tree. The baseline is the
+target branch of an open PR/MR for the current branch, otherwise `HEAD`; `fluid-index` exports that
+commit with `git archive` into a temporary directory, indexes it with the same plugins and runs the
+same engine. When no baseline can be inspected, `delta` is `null` and `baseline.note` says why. The
+browser only formats those numbers.
 
 Seeds come from the changed symbols supplied by the caller (`Changed::symbols` or
 `ImpactRequest::changed_symbols`). `CodeGraph` itself has no change set, so `analyze` and

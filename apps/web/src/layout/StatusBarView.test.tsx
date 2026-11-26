@@ -30,26 +30,35 @@ function markup(mode: 'mock' | 'server', snapshot: HealthSnapshot | null = healt
       <StatusBarView
         workspace={{ ...mockWorkspace, source: snapshot ? 'real' : 'mock', health: snapshot, warnings: snapshot ? snapshot.warnings : [] }}
         mode={mode}
-        refreshing={false}
-        refreshError={null}
-        onRefresh={() => undefined}
       />
     </MemoryRouter>,
   );
 }
 
 describe('status bar', () => {
-  it('makes every server-backed item navigable or expandable', () => {
+  it('keeps the index warning beside fluid-server on the left', () => {
     const html = markup('server');
 
     expect(html).toContain('<details class="status-details"');
-    expect(html).toContain('fluid-server · ok');
+    expect([...html.matchAll(/class="status-group"/g)]).toHaveLength(1);
+    expect(html.indexOf('fluid-server · ok')).toBeLessThan(html.indexOf('index warning · 1'));
     expect(html).toContain('href="/setup"');
+    expect(html).toContain('git not found');
+  });
+
+  it('never offers a refresh in the status bar or its panel', () => {
+    const html = markup('server');
+
+    expect(html).not.toMatch(/[Rr]efresh/);
+    expect(html).not.toContain('status-panel-error');
+  });
+
+  it('shows only the facts the server reported', () => {
+    const html = markup('server');
+
     expect(html).not.toContain('Change the connected project');
     expect(html).not.toContain('128 symbols · 12 cells');
     expect(html).not.toContain('Open the indexed code map');
-    expect(html).toContain('git not found');
-    expect(html).toContain('Refresh from server');
     expect(html).not.toContain('href="/changes"');
     expect(html).not.toContain('href="/tags"');
     expect(html).not.toContain('href="/tasks"');
@@ -65,7 +74,8 @@ describe('status bar', () => {
     expect(html).not.toContain('href="/changes"');
     expect(html).not.toContain('href="/tags"');
     expect(html).not.toContain('href="/tasks"');
-    expect(html).not.toContain('Refresh from server');
+    expect(html).not.toContain('status-warning');
+    expect(html).not.toMatch(/[Rr]efresh/);
     expect(html).not.toContain('is-online');
   });
 });

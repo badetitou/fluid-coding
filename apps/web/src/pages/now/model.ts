@@ -1,4 +1,5 @@
 import type { Now } from '@fluid-coding/contracts';
+import { entityLabel } from '../../lib/modelAnalysis';
 
 // Pure presentation logic for the Home ("Now") page. No React, no I/O.
 
@@ -41,17 +42,43 @@ export function agentPill(status: 'waiting' | 'done'): AgentPill {
     : { tone: 'good', label: 'done' };
 }
 
-export function fieldError(now: Now, field: 'currentAgent'): string | null {
+export function fieldError(
+  now: Now,
+  field: 'currentAgent' | 'modelHealth',
+): string | null {
   return now.errors.find((error) => error.field === field)?.message ?? null;
 }
 
-export function modelHealthSummary(warningCount: number): string {
-  const noun = warningCount === 1 ? 'warning' : 'warnings';
-  return `cycle analysis not available yet · ${warningCount} ${noun}`;
+type ModelHealth = Now['modelHealth'];
+
+function countLabel(count: number, singular: string): string {
+  return `${count} ${count === 1 ? singular : `${singular}s`}`;
 }
 
-export function modelHealthTone(warningCount: number): 'warn' | 'neutral' {
-  return warningCount > 0 ? 'warn' : 'neutral';
+/** Index/task-parse warnings plus the Model engine's own warnings, without double counting. */
+export function modelHealthWarningCount(warnings: Now['warnings'], health: ModelHealth): number {
+  return warnings.count + (health?.warnings.count ?? 0);
+}
+
+/** The collapsed card line. Counts come from the server; nothing is derived in the browser. */
+export function modelHealthSummary(health: ModelHealth, warningCount: number): string {
+  if (health === null) {
+    return `model analysis unavailable · ${countLabel(warningCount, 'warning')}`;
+  }
+  return [
+    countLabel(health.cycles.count, 'cycle'),
+    countLabel(health.impactedCells.count, 'impacted cell'),
+    countLabel(warningCount, 'warning'),
+  ].join(' · ');
+}
+
+export function modelHealthTone(health: ModelHealth, warningCount: number): 'warn' | 'neutral' {
+  return health === null || health.cycles.count > 0 || warningCount > 0 ? 'warn' : 'neutral';
+}
+
+/** A cycle as readable entity names, in the engine's order. */
+export function cycleLabel(entities: string[]): string {
+  return entities.map(entityLabel).join(' → ');
 }
 
 /** The review section collapses to "Queue empty" when nothing waits for the user. */

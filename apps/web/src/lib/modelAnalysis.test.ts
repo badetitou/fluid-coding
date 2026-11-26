@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { modelAnalysisSchema } from '@fluid-coding/contracts';
+import { modelAnalysisResponseSchema } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   analysisSummary,
+  baselineLabel,
   cycleViews,
+  deltaViews,
   entityLabel,
   selfCallViews,
   keyFile,
@@ -14,7 +16,7 @@ import {
   unusedByFile,
 } from './modelAnalysis';
 
-const fixture = modelAnalysisSchema.parse(
+const fixture = modelAnalysisResponseSchema.parse(
   JSON.parse(
     readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../../fixtures/contracts/model-analysis.json'), 'utf8'),
   ),
@@ -44,6 +46,31 @@ describe('modelAnalysis helpers', () => {
     expect(selfCallViews(fixture)).toEqual([
       { key: 'app::src/Loop.java#Loop#spin', label: 'spin', file: 'src/Loop.java' },
     ]);
+  });
+
+  it('formats signed counters without recomputing the delta', () => {
+    const views = deltaViews(fixture.delta);
+    expect(views.map((row) => `${row.label}:${row.value}`)).toEqual([
+      'cycles:+1',
+      'cyclic entities:+2',
+      'self calls:+1',
+      'isolated:+1',
+      'entities:+1',
+      'relations:+1',
+    ]);
+    expect(views[0]?.tone).toBe('danger');
+    expect(deltaViews(null)).toEqual([]);
+    const mixed = deltaViews({ ...fixture.delta!, cycles: -2, isolated: 0 });
+    expect(mixed.filter((row) => ['cycles', 'isolated'].includes(row.label))).toMatchObject([
+      { label: 'cycles', value: '-2', tone: 'good' },
+      { label: 'isolated', value: '0', tone: 'muted' },
+    ]);
+  });
+
+  it('names the comparison baseline honestly', () => {
+    expect(baselineLabel(fixture.baseline)).toBe('vs HEAD');
+    expect(baselineLabel({ source: 'review', ref: 'develop', note: null })).toBe('vs develop (PR)');
+    expect(baselineLabel({ source: 'none', ref: null, note: 'no git' })).toBe('no baseline');
   });
 
   it('keeps the server ranking when cutting degrees and groups unused by file', () => {

@@ -1,4 +1,10 @@
-import type { DegreeRow, ModelAnalysis, UnusedRow } from '@fluid-coding/contracts';
+import type {
+  AnalysisBaseline,
+  AnalysisDelta,
+  DegreeRow,
+  ModelAnalysis,
+  UnusedRow,
+} from '@fluid-coding/contracts';
 
 // Presentation helpers for the Structure "Analysis" section. The numbers (cycles, degrees,
 // unused entities) are computed by the Rust server; nothing here recomputes a graph.
@@ -70,6 +76,56 @@ export function analysisSummary(analysis: ModelAnalysis): AnalysisSummary {
 export function summaryLine(summary: AnalysisSummary): string {
   const cycles = summary.cycles === 1 ? '1 cycle' : `${summary.cycles} cycles`;
   return `${cycles} · ${summary.unused} isolated · ${summary.entities} entities · ${summary.relations} relations`;
+}
+
+export type DeltaTone = 'danger' | 'warn' | 'good' | 'muted' | 'accent';
+
+export interface DeltaView {
+  label: string;
+  value: string;
+  tone: DeltaTone;
+  /** True for cycles/self-calls/isolated: an increase is a risk, not growth. */
+  risk: boolean;
+}
+
+const DELTA_LABELS: { key: keyof AnalysisDelta; label: string; risk: boolean }[] = [
+  { key: 'cycles', label: 'cycles', risk: true },
+  { key: 'cyclicEntities', label: 'cyclic entities', risk: true },
+  { key: 'selfCalls', label: 'self calls', risk: true },
+  { key: 'isolated', label: 'isolated', risk: true },
+  { key: 'entities', label: 'entities', risk: false },
+  { key: 'relations', label: 'relations', risk: false },
+];
+
+/** Format the server-computed counters only: no graph or count is recomputed in the browser. */
+export function deltaViews(delta: AnalysisDelta | null): DeltaView[] {
+  if (!delta) return [];
+  return DELTA_LABELS.map(({ key, label, risk }) => {
+    const value = delta[key];
+    const tone: DeltaTone =
+      value === 0
+        ? 'muted'
+        : value > 0
+          ? risk
+            ? 'danger'
+            : 'accent'
+          : risk
+            ? 'good'
+            : 'warn';
+    return {
+      label,
+      value: value > 0 ? `+${value}` : String(value),
+      tone,
+      risk,
+    };
+  });
+}
+
+/** Short, honest description of what the signed counters compare against. */
+export function baselineLabel(baseline: AnalysisBaseline): string {
+  if (baseline.source === 'review') return `vs ${baseline.ref ?? 'target'} (PR)`;
+  if (baseline.source === 'head') return `vs ${baseline.ref ?? 'HEAD'}`;
+  return 'no baseline';
 }
 
 /** The server already ranks rows; keep that order and only cut to what fits the panel. */

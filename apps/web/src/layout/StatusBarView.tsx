@@ -1,28 +1,31 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { apiMode, type ApiMode } from '../api/client';
 import type { WorkspaceData } from '../data/workspace';
-import { dotClass, serviceLabel, statusFacts, warningLabel } from './statusModel';
+import { dotClass, serviceLabel, shouldClosePanel, statusFacts, warningLabel } from './statusModel';
 
 interface StatusBarViewProps {
   workspace: WorkspaceData;
   mode: ApiMode;
-  refreshing: boolean;
-  refreshError: string | null;
-  onRefresh: () => void;
 }
 
-/** Presentational status bar: every item either navigates, expands the facts or reloads the server. */
-export function StatusBarView({
-  workspace,
-  mode,
-  refreshing,
-  refreshError,
-  onRefresh,
-}: StatusBarViewProps) {
+/** Presentational status bar: every item either navigates or expands the facts reported by the server. */
+export function StatusBarView({ workspace, mode }: StatusBarViewProps) {
   const panel = useRef<HTMLDetailsElement>(null);
   const { health, generation, warnings } = workspace;
   const facts = statusFacts({ health, generation, source: workspace.source, mode });
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const details = panel.current;
+      if (!details) return;
+      const inside = event.target instanceof Node && details.contains(event.target);
+      if (shouldClosePanel(details.open, inside)) details.open = false;
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
+
   const openPanel = () => {
     if (panel.current) panel.current.open = true;
   };
@@ -73,21 +76,9 @@ export function StatusBarView({
               <Link to="/setup" onClick={closePanel}>
                 Reconfigure this project
               </Link>
-              {mode === 'server' ? (
-                <button type="button" className="btn btn-small" disabled={refreshing} onClick={onRefresh}>
-                  {refreshing ? 'Refreshing…' : 'Refresh from server'}
-                </button>
-              ) : null}
             </div>
-            {refreshError ? (
-              <p className="status-panel-error" role="alert">
-                {refreshError}
-              </p>
-            ) : null}
           </div>
         </details>
-      </div>
-      <div className="status-group">
         {warnings.length > 0 ? (
           <button
             type="button"
@@ -96,17 +87,6 @@ export function StatusBarView({
             title="Show the index warnings"
           >
             {warningLabel(warnings.length)}
-          </button>
-        ) : null}
-        {mode === 'server' ? (
-          <button
-            type="button"
-            className="status-item status-link status-refresh"
-            onClick={onRefresh}
-            disabled={refreshing}
-            title="Reload the workspace from the Rust server"
-          >
-            {refreshing ? 'Refreshing…' : '↻ Refresh'}
           </button>
         ) : null}
       </div>

@@ -7,6 +7,7 @@ import {
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
+  modelAnalysisResponseSchema,
   modelAnalysisSchema,
   nowSchema,
   sessionTraceSchema,
@@ -173,6 +174,26 @@ describe('model analysis fixture', () => {
     expect(analysis.unusedCount).toBeGreaterThanOrEqual(analysis.unused.length);
   });
 
+  it('carries a baseline and signed deltas on the response', () => {
+    const response = modelAnalysisResponseSchema.parse(loadFixture('model-analysis.json'));
+
+    expect(response.baseline).toEqual({ source: 'head', ref: 'HEAD', note: null });
+    expect(response.delta).toEqual({
+      cycles: 1,
+      cyclicEntities: 2,
+      selfCalls: 1,
+      isolated: 1,
+      entities: 1,
+      relations: 1,
+    });
+    expect(
+      modelAnalysisResponseSchema.safeParse({
+        ...(loadFixture('model-analysis.json') as Record<string, unknown>),
+        delta: { ...response.delta, cycles: 1.5 },
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects a one-entity cycle and a negative count', () => {
     const base = loadFixture('model-analysis.json') as Record<string, unknown>;
     expect(modelAnalysisSchema.safeParse({ ...base, cycles: [['a']] }).success).toBe(false);
@@ -189,6 +210,9 @@ describe('now fixture', () => {
     expect(now.toReview.patches.items[0]?.taskKey).toBe(now.currentTask?.key);
     expect(now.nextTask?.key).not.toBe(now.currentTask?.key);
     expect(now.reviewQueue.proposedTags.count).toBe(now.reviewQueue.proposedTags.items.length);
+    expect(now.modelHealth?.generation).toBe('real:model-fixture');
+    expect(now.modelHealth?.impactedCells.items).toHaveLength(2);
+    expect(now.modelHealth?.cycles.count).toBe(0);
     expect(now.errors).toEqual([]);
   });
 });

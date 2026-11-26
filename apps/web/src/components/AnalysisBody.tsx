@@ -1,8 +1,10 @@
-import type { ModelAnalysis } from '@fluid-coding/contracts';
+import type { ModelAnalysisResponse } from '@fluid-coding/contracts';
 import {
   NAME_RESOLVED_NOTE,
   analysisSummary,
+  baselineLabel,
   cycleViews,
+  deltaViews,
   entityLabel,
   selfCallViews,
   topDegrees,
@@ -13,8 +15,9 @@ import { Pill } from './Pill';
 const DEGREE_LIMIT = 15;
 const UNUSED_FILE_LIMIT = 12;
 
-export function AnalysisBody({ analysis }: { analysis: ModelAnalysis }) {
+export function AnalysisBody({ analysis }: { analysis: ModelAnalysisResponse }) {
   const summary = analysisSummary(analysis);
+  const deltas = deltaViews(analysis.delta);
   const cycles = cycleViews(analysis);
   const selfCalls = selfCallViews(analysis);
   const degrees = topDegrees(analysis.degrees, DEGREE_LIMIT);
@@ -22,6 +25,26 @@ export function AnalysisBody({ analysis }: { analysis: ModelAnalysis }) {
 
   return (
     <div className="analysis-grid">
+      <section className="analysis-delta" aria-label="Analysis delta">
+        <h3>
+          Delta <Pill tone="muted" mono={false}>{baselineLabel(analysis.baseline)}</Pill>
+        </h3>
+        {deltas.length === 0 ? (
+          <p className="muted">
+            {analysis.baseline.note ?? 'The baseline could not be inspected; no delta is shown.'}
+          </p>
+        ) : (
+          <div className="analysis-delta-values">
+            {deltas.map((row) => (
+              <Pill key={row.label} tone={row.tone} title={row.risk ? `change in ${row.label}` : row.label}>
+                {row.value} {row.label}
+              </Pill>
+            ))}
+          </div>
+        )}
+        <p className="muted">current − baseline · signed counts from the Model engine.</p>
+      </section>
+
       <section aria-label="Cycles">
         <h3>
           Cycles <Pill tone={summary.cycles > 0 ? 'danger' : 'muted'}>{summary.cycles}</Pill>

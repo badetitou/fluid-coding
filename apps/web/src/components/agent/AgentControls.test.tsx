@@ -52,4 +52,21 @@ describe('agent controls', () => {
     expect(markup).toMatch(/aria-label="LLM provider"[^>]*disabled/);
     expect(markup).toContain('>loading…</option>');
   });
+
+  it('shows the intake hint and disables the chips the intake cannot use', () => {
+    const markup = renderToStaticMarkup(
+      <AgentControls
+        state={{ trust: 'propose', settings: mockGeneralView(), files: 12, busy: false, canSend: true,
+          contextOpen: false, settingsOpen: false, status: 'Creates in demo · ⌘ Enter',
+          trustDisabled: true, contextDisabled: true, sendTitle: 'Send · Creates in demo · ⌘ Enter' }}
+        actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+          onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }}
+      />,
+    );
+    expect(markup).toContain('class="composer-chip composer-chip-status">Creates in demo · ⌘ Enter');
+    expect(markup).toMatch(/aria-label="Agent mode"[^>]*disabled/);
+    expect(markup).toMatch(/aria-label="Workspace context"[^>]*disabled/);
+    expect(markup).toContain('title="Intake always proposes a draft for your review"');
+    expect(markup).toContain('title="Send · Creates in demo · ⌘ Enter"');
+  });
 });

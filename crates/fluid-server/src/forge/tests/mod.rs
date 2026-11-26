@@ -211,3 +211,32 @@ async fn invalid_input_traversal_and_oauth_are_rejected_without_leaking_tokens()
 
     fs::remove_dir_all(&home).expect("cleanup");
 }
+
+#[test]
+fn picks_the_target_branch_of_the_open_review_for_the_current_branch() {
+    use fluid_core::{ForgeReviewState, ForgeReviewSummary};
+
+    let review = |source: &str, target: &str, state: ForgeReviewState| ForgeReviewSummary {
+        id: format!("github:repo#{source}"),
+        account_id: "gh".into(),
+        kind: ForgeKind::GitHub,
+        title: "A review".into(),
+        author: "alice".into(),
+        state,
+        source_branch: source.into(),
+        target_branch: target.into(),
+        url: "https://github.test/repo/pull/1".into(),
+        updated_at: "t".into(),
+    };
+    let reviews = vec![
+        review("feature", "develop", ForgeReviewState::Open),
+        review("other", "main", ForgeReviewState::Open),
+        review("feature", "main", ForgeReviewState::Merged),
+    ];
+
+    assert_eq!(
+        super::review_target_for_branch(&reviews, "feature"),
+        Some("develop".into())
+    );
+    assert_eq!(super::review_target_for_branch(&reviews, "nope"), None);
+}

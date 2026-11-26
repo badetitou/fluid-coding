@@ -2,6 +2,7 @@ use super::*;
 use crate::routes::test_support::get;
 use TaskStatus as Status;
 use axum::http::StatusCode;
+use fluid_core::ImpactedCell;
 use serde_json::{Value, json};
 
 const TASKS: &str = include_str!("../../../../fixtures/contracts/tasks.json");
@@ -27,7 +28,32 @@ fn inputs<'a>(
         applied: &NO_APPLIED,
         tags: &[],
         warnings: &[],
+        model_health: None,
         errors: Vec::new(),
+    }
+}
+
+/// The health carried by `fixtures/contracts/now.json`: no cycle, two impacted cells, no warning.
+fn model_health() -> ModelHealth {
+    ModelHealth {
+        generation: "real:model-fixture".to_string(),
+        cycles: Queue::capped(vec![], 5),
+        cyclic_entities: 0,
+        self_calls: 0,
+        impacted_cells: Queue::capped(
+            vec![
+                ImpactedCell {
+                    id: "crates:index".to_string(),
+                    distance: 1,
+                },
+                ImpactedCell {
+                    id: "apps:web".to_string(),
+                    distance: 2,
+                },
+            ],
+            5,
+        ),
+        warnings: Queue::capped(vec![], 5),
     }
 }
 
@@ -170,6 +196,7 @@ fn matches_the_shared_fixture() {
     let mut input = inputs(&tasks, Some(&session), &patches);
     input.tags = &tags;
     input.warnings = &warnings;
+    input.model_health = Some(model_health());
     let now = aggregate(input, |key| {
         (key == "local:12").then(|| "/work/.fluid-coding/worktrees/local-12-1a2b3c4d".to_string())
     });
@@ -185,6 +212,8 @@ async fn route_serves_the_aggregate_from_one_request() {
     assert!(body["currentAgent"].is_null() || body["currentAgent"]["sessionId"].is_string());
     assert!(body["nextTask"]["key"].is_string());
     assert!(body["toReview"]["patches"]["count"].is_number());
+    assert!(body["modelHealth"]["generation"].is_string());
+    assert!(body["modelHealth"]["impactedCells"]["count"].is_number());
     assert_eq!(body["errors"], json!([]));
 }
 

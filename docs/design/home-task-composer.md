@@ -1,7 +1,9 @@
 # Home — task composer bar
 
-Status: revision 2, after the first adversarial review (REJECT, 15 findings — all addressed below).
-Extends [`home-now.md`](./home-now.md). Decision record: [ADR-0035](../decisions/ADR-0035-task-intake-chat.md).
+Status: revision 3, after the first adversarial review (REJECT, 15 findings — addressed below) and the
+shared chat field change. Extends [`home-now.md`](./home-now.md). Decision records:
+[ADR-0035](../decisions/ADR-0035-task-intake-chat.md),
+[ADR-0038](../decisions/ADR-0038-shared-chat-field.md).
 
 ## Purpose
 
@@ -21,11 +23,15 @@ It is not a second agent: it reuses `POST /api/tasks/intake` (ADR-0035) and `POS
 
 ## Look
 
-- Same shell as the dock composer (bordered panel, textarea, round send button, mono status line),
-  using a Home class `home-composer-bar` with `margin: 0` so it aligns with the grid, not the dock's
-  12 px margin.
-- No mode tabs. Two rows of textarea by default.
-- Status line: `Creates in <project> · ⌘ Enter`.
+- **The same chat field as the dock** (`ChatField`): `›` prompt line, two-row textarea, a context chip,
+  a gear popover and chips for trust mode, provider and model, in the same order. No chat shell:
+  no header, tabs, history or **New conversation** button on Home.
+- Provider and model chips write the same machine-level General settings as the dock and Settings →
+  General. Mode is fixed to `propose` and disabled: the intake endpoint does not accept a trust mode.
+  The context chip is disabled too: the endpoint sends no files. Both keep a title explaining why.
+- The gear popover shows the active command, an intake note and the link to Settings; the dock's copy
+  adds its issue input.
+- Status chip: `Creates in <project> · ⌘ Enter`; the send button title repeats the shortcut.
 - Placeholder: "Describe a task for this project…".
 - Phone width (375 px): full width with the page gutter; the draft card stacks its buttons.
 
@@ -58,7 +64,8 @@ missing sub-tasks on the Board. This is the trade-off to confirm.
 ## Interaction
 
 - **Send**: the send button or ⌘/Ctrl + Enter (same as the dock). A plain Enter inserts a newline.
-- **Reply**: the last 6 turns show above the bar in an `aria-live="polite"` log.
+- **Reply**: the last 6 turns show above the bar in the `aria-live="polite"` log; changing provider or
+  model mid-conversation does not change the state machine.
 - **Draft card** (`section` "Proposed task"): title, first 3 non-empty body lines, first 5 sub-tasks
   then "+N more", the line "Target: resolved on create (connected forge, else local board)" (the
   intake reply does not carry the resolved target, so the card says the rule, not a value), and two
@@ -90,10 +97,14 @@ missing sub-tasks on the Board. This is the trade-off to confirm.
 
 | File | Role |
 |---|---|
-| `components/now/TaskComposer.tsx` | the bar: transcript, draft slot, error, textarea, send. Props: `controller`, `projectName` |
+| `components/agent/ChatField.tsx` | shared prompt line, popovers, chips and send. Props: `view`, `actions`, `controls`, `details` |
+| `components/agent/ChatComposer.tsx`, `AgentControls.tsx` | lower-level textarea/send and chip row used by `ChatField` |
+| `components/agent/AgentRunForm.tsx` | dock wiring of `ChatField` with issue input and run actions |
+| `components/now/TaskComposer.tsx` | Home wiring: transcript, draft slot, intake field. Props: `controller`, `projectName`, optional `chat` for tests |
 | `components/now/TaskDraftCard.tsx` | draft preview with Discard / Create. Props: `draft`, `busy`, `onCreate`, `onDiscard` |
+| `hooks/useChatSettings.ts` | provider/model selection shared with the dock, backed by General settings |
 | `pages/now/taskComposer.ts` | pure reducer, selectors and presentation helpers |
-| `pages/now/useTaskComposer.ts` | effects: calls the API, dispatches results, owns the ref |
+| `pages/now/useTaskComposer.ts` | effects: calls the API, dispatches results |
 | `lib/taskCreation.ts` | `createTaskWithSubtasks` and `SubtaskCreationError`, shared with the Board |
 
 ## Tests
@@ -105,6 +116,10 @@ missing sub-tasks on the Board. This is the trade-off to confirm.
   while creating.
 - `lib/taskCreation.test.ts`: checklist body, child tasks for local, forge without children, parent
   failure passes through, sub-task failure carries the parent.
+- `components/agent/ChatField.test.tsx`: the shared field renders the prompt line, all chips and the
+  status, and can disable the mode/context chips for intake.
+- `components/now/TaskComposer.test.tsx`: Home has the same field and labels but no chat-shell controls.
+- `components/agent/AgentControls.test.tsx`: intake status chip and disabled mode/context chips.
 - Board wiring: covered by the existing `useTasksBoard` consumers and the helper test; no new hook test
   (the hook only forwards to the reducer and the helper).
 
@@ -122,13 +137,17 @@ missing sub-tasks on the Board. This is the trade-off to confirm.
 - Inline editing of the draft; use the Board form.
 - Choosing a target on Home (`auto` only).
 - Retrying only the failed sub-tasks.
-- Transcript persistence across reloads (in memory only).
+- Any conversation selection on Home: no tabs, no history, no **New conversation**; the dock owns
+  durable sessions (ADR-0038).
+- Changing trust mode or attaching files from Home: the intake endpoint fixes both, so those chips are
+  visible but disabled.
+- Changes tab with patches: the dock owns patch review.
 - Starting work from the composer.
 - Asking timeout (Discard is the escape).
 
 ## Open points
 
-- Send key: ⌘/Ctrl + Enter, to match the dock. Plain Enter would be faster for one-liners; decided to
-  keep one shortcut across both bars.
+- Send key: ⌘/Ctrl + Enter, deliberately different from the dock's Enter. The shared `ChatField` owns
+  the look; each surface keeps its own key handler and status hint.
 - Partial creation: drop the draft and report, versus retrying the missing sub-tasks. Chosen: report.
 - Asking timeout: none in v1 (Discard only).

@@ -1,16 +1,17 @@
 //! `GET /api/now`: the Home aggregate (docs/design/home-now.md). Each source is read once per
 //! request; the join happens in the pure [`aggregate`] so the client never joins anything itself.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::Arc};
 
 use axum::{Json, extract::State};
 use fluid_core::{
     ChatSession, PatchProposal, TagAssignment, TagStatus, Task, TaskStatus, branch_name,
 };
+use fluid_index::{DEFAULT_MAX_DEPTH, analyze_with_seeds};
 
-use crate::AppState;
+use crate::{AppState, workspace::WorkspaceSnapshot};
 
-use super::now_types::*;
+use super::{now_health::model_health, now_types::*};
 
 const QUEUE_ITEMS: usize = 5;
 const PATCH_ITEMS: usize = 10;
@@ -27,6 +28,8 @@ pub(crate) struct NowInputs<'a> {
     pub applied: &'a BTreeSet<String>,
     pub tags: &'a [TagAssignment],
     pub warnings: &'a [String],
+    /// Compact Model analysis, or None when its source failed; the rest of Home still renders.
+    pub model_health: Option<ModelHealth>,
     pub errors: Vec<SectionError>,
 }
 
@@ -114,7 +117,41 @@ pub(crate) fn aggregate(
             in_review_tasks: Queue::capped(in_review(inputs.tasks), QUEUE_ITEMS),
         },
         warnings: Queue::capped(inputs.warnings.to_vec(), WARNING_ITEMS),
+        model_health: inputs.model_health,
         errors: inputs.errors,
+    }
+}
+
+/// Reads the same cached analysis as `/api/model/analysis`. Cell impact stays a separate fact:
+/// ADR-0033 forbids mixing entity hops with the cell distances served by `/api/impact`.
+async fn read_model_health(
+    workspace: Arc<WorkspaceSnapshot>,
+    errors: &mut Vec<SectionError>,
+) -> Option<ModelHealth> {
+    match tokio::task::spawn_blocking(move || {
+        let analysis = workspace.analysis.get_or_init(|| {
+            analyze_with_seeds(
+                &workspace.graph,
+                &workspace.changed_symbols,
+                DEFAULT_MAX_DEPTH,
+            )
+        });
+        model_health(
+            &workspace.generation,
+            analysis,
+            &workspace.impact.impacted_cells,
+        )
+    })
+    .await
+    {
+        Ok(health) => Some(health),
+        Err(error) => {
+            errors.push(SectionError {
+                field: NowField::ModelHealth,
+                message: format!("analysis task failed: {error}"),
+            });
+            None
+        }
     }
 }
 
@@ -192,6 +229,7 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let applied: BTreeSet<String> = state.inner.applied_patches.read().await.clone();
     let tags: Vec<TagAssignment> = workspace.tags.read().await.values().cloned().collect();
     let project = state.inner.projects.read().await.active();
+    let model_health = read_model_health(Arc::clone(&workspace), &mut errors).await;
     let inputs = NowInputs {
         latest: latest.as_ref(),
         tasks: &tasks,
@@ -199,6 +237,7 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
         applied: &applied,
         tags: &tags,
         warnings: &workspace.warnings,
+        model_health,
         errors,
     };
     let now = aggregate(inputs, |key| {

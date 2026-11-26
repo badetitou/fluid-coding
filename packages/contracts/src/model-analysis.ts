@@ -57,3 +57,33 @@ export const modelAnalysisSchema = z.object({
   warnings: z.array(z.string()),
 });
 export type ModelAnalysis = z.infer<typeof modelAnalysisSchema>;
+
+/**
+ * Reference used for the signed delta. `review` is the target branch of an open PR/MR for the
+ * current branch, `head` is the current commit when no forge review is known, `none` means no
+ * baseline could be inspected (demo data, no git, failed read).
+ */
+export const analysisBaselineSchema = z.object({
+  source: z.enum(['review', 'head', 'none']),
+  ref: z.string().nullable(),
+  note: z.string().nullable(),
+});
+export type AnalysisBaseline = z.infer<typeof analysisBaselineSchema>;
+
+/** `current - baseline` for the analysis counters. Negative means fewer. */
+export const analysisDeltaSchema = z.object({
+  cycles: z.number().int(),
+  cyclicEntities: z.number().int(),
+  selfCalls: z.number().int(),
+  isolated: z.number().int(),
+  entities: z.number().int(),
+  relations: z.number().int(),
+});
+export type AnalysisDelta = z.infer<typeof analysisDeltaSchema>;
+
+/** The analysis plus its comparison baseline. The client never recomputes either side. */
+export const modelAnalysisResponseSchema = modelAnalysisSchema.extend({
+  baseline: analysisBaselineSchema,
+  delta: analysisDeltaSchema.nullable(),
+});
+export type ModelAnalysisResponse = z.infer<typeof modelAnalysisResponseSchema>;

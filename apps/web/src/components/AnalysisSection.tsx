@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useModelAnalysis } from '../hooks/useModelAnalysis';
-import { analysisSummary, summaryLine } from '../lib/modelAnalysis';
+import { analysisSummary, baselineLabel, summaryLine } from '../lib/modelAnalysis';
 import { AnalysisBody } from './AnalysisBody';
 import { EmptyState } from './EmptyState';
 import { Panel } from './Panel';
@@ -11,8 +11,8 @@ export default function AnalysisSection() {
   const state = useModelAnalysis(open);
   const subtitle =
     state.status === 'ready'
-      ? summaryLine(analysisSummary(state.analysis))
-      : 'cycles · isolated entities · degree ranking';
+      ? `${summaryLine(analysisSummary(state.analysis))} · ${baselineLabel(state.analysis.baseline)}`
+      : 'cycles · isolated entities · degree ranking · signed delta';
 
   return (
     <Panel

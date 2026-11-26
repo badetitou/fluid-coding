@@ -1,6 +1,6 @@
 # Team — fluid-coding
 
-Last retro: none
+Last retro: 2026-11-26
 
 ## Agents
 
@@ -16,6 +16,12 @@ Review team (`review-team` skill, before merge of parallel task branches): `revi
 `review-stability`, `review-style` (haiku), `review-tests`, `review-contract`, `review-verifier` — plugin agents, as-is.
 
 Research team: not used (no literature work). Specialist `pharo-dev`: not used (no Pharo code in this repo).
+
+Rules for spawning agents (from the 2026-11-26 retro):
+- Pass `model` on every `Agent` call: sonnet for code and UI, haiku for read-only or mechanical work, opus only
+  for a one-off final review. Without it a `general-purpose` agent inherits the session model (Opus): 14 of 36
+  subagents in the first retro period ran on Opus this way.
+- UI and browser verification go to `designer` or `adversarial-reviewer`, not the main loop.
 
 ## Skills
 
@@ -45,3 +51,5 @@ Research team: not used (no literature work). Specialist `pharo-dev`: not used (
 
 - 2026-11-26: team set up from AGENTS.md and STATUS.md. Product focus: code review with static and AI tools,
   user feedback loop, design and fluid animation.
+- 2026-11-26 retro: the unexplained Opus subagent tokens came from `general-purpose` agents spawned without a
+  `model` argument (their `meta.json` shows `"model":"opus"`). Fixed by the rule above.

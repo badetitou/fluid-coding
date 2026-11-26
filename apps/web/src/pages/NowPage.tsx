@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { CurrentAgentCard } from '../components/now/CurrentAgentCard';
 import { CurrentTaskCard } from '../components/now/CurrentTaskCard';
@@ -10,11 +10,14 @@ import { NowHeader } from '../components/now/NowHeader';
 import { NowSkeleton } from '../components/now/NowSkeleton';
 import { ReviewCard } from '../components/now/ReviewCard';
 import { ReviewQueueCard } from '../components/now/ReviewQueueCard';
-import { TaskComposer } from '../components/now/TaskComposer';
 import { fieldError, headerTitle, startDisabledReason } from './now/model';
 import { useNow } from './now/useNow';
 import { useNowActions } from './now/useNowActions';
 import { useTaskComposer } from './now/useTaskComposer';
+
+// The shared chat field and settings schemas load with the task bar, not with the shell.
+const TaskComposer = lazy(() => import('../components/now/TaskComposer')
+  .then((module) => ({ default: module.TaskComposer })));
 
 /** Home: what an agent is doing, what I am working on, what is next, what waits for review. */
 export function NowPage() {
@@ -32,7 +35,11 @@ export function NowPage() {
     />
   );
   // The entry point stays usable even when /api/now is loading or failed.
-  const composerBar = <TaskComposer controller={composer} projectName={repo.name} />;
+  const composerBar = (
+    <Suspense fallback={<div className="home-composer-loading">Preparing the task bar…</div>}>
+      <TaskComposer controller={composer} projectName={repo.name} />
+    </Suspense>
+  );
 
   if (!now) {
     return (
@@ -72,7 +79,11 @@ export function NowPage() {
       onApply={actions.applyPatch}
     />,
     <ReviewQueueCard queue={now.reviewQueue} />,
-    <ModelHealthCard warnings={now.warnings} />,
+    <ModelHealthCard
+      warnings={now.warnings}
+      health={now.modelHealth}
+      error={fieldError(now, 'modelHealth')}
+    />,
   ];
 
   return (

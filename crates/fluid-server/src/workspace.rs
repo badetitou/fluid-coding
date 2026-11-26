@@ -8,9 +8,27 @@ use fluid_core::{
     analyze_impact, build_matrix,
 };
 use fluid_index::{DemoFields, ModelAnalysis};
-use tokio::sync::RwLock;
+use tokio::sync::{OnceCell, RwLock};
 
 use crate::{AppState, demo, error::ApiError};
+
+/// Which ref the Analysis delta compares against. Serialised into `/api/model/analysis`.
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BaselineView {
+    /// `review`, `head` or `none`.
+    pub(crate) source: String,
+    #[serde(rename = "ref")]
+    pub(crate) reference: Option<String>,
+    pub(crate) note: Option<String>,
+}
+
+/// One computed baseline for the generation, or an explicit miss. Never guessed counts.
+#[derive(Clone)]
+pub(crate) struct BaselineSnapshot {
+    pub(crate) view: BaselineView,
+    pub(crate) analysis: Option<ModelAnalysis>,
+}
 
 /// Everything served for one project. The whole value is swapped on activation; per-request reads
 /// clone its `Arc` and never see a half-updated project.
@@ -27,6 +45,8 @@ pub(crate) struct WorkspaceSnapshot {
     /// Analysis is computed on first request and dropped with the snapshot, not reused across
     /// projects with different graphs.
     pub(crate) analysis: OnceLock<ModelAnalysis>,
+    /// Baseline for the signed delta, resolved once per generation (forge + git + index).
+    pub(crate) baseline: OnceCell<BaselineSnapshot>,
     pub(crate) tags: RwLock<TagIndex>,
     pub(crate) tasks: RwLock<TaskStore>,
 }
@@ -65,6 +85,7 @@ impl WorkspaceSnapshot {
             changed_files: changed.files,
             changed_symbols: changed.symbols,
             analysis: OnceLock::new(),
+            baseline: OnceCell::new(),
             tags: RwLock::new(TagIndex::from_tags(tags)),
             tasks: RwLock::new(TaskStore::from_tasks(tasks)),
         }

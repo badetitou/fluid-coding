@@ -84,7 +84,8 @@ gives fluid-coding itself four cells. There is no `.fluid/` directory in the rep
 ## What can ship before acceptance
 
 - `GET /api/model/analysis` (cycles, `cyclicEntities`, entity propagation, degrees, unused), its
-  zod contract and shared fixture, and the Structure "Analysis" section. This only exposes the
+  zod contract and shared fixture, the Structure "Analysis" section, and the compact Home "Model
+  health" projection served by `/api/now` from the same per-generation cache. This only exposes the
   existing bridge; it does not change which engine serves `/api/impact`.
 - `.fluid/matrix.json` reading and the repo's own file (test: fluid-coding has more than 4 cells).
 - A criterion bench for `analyze_impact` and for the bridge on the same graph, to record the

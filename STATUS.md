@@ -108,6 +108,10 @@ Updated: 2026-11-26
   fixtures whenever a project is configured. `GET /api/health` exposes `dataSource`, counts and indexer
   warnings; the status bar expands those server facts, links to Changes/Tags/Tasks/Code/setup and can
   reload the workspace. Demo mode says there is no server instead of printing invented stats.
+- **Home model health is resolved from the server**: `/api/now` now carries a compact projection of
+  the cached Model analysis (cycles, impacted cells, engine warnings) next to the index/task-parse
+  warnings, with one shared zod/Rust contract and fixture. The card no longer says "cycle analysis
+  not available yet"; the full analysis stays on Structure.
 - **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts.
   Apply writes `.fluid-coding/project.json` and activates it; nothing is written before explicit
   Apply, and hallucinated plugin ids are dropped.
@@ -142,7 +146,7 @@ Updated: 2026-11-26
 - Full editing UI: persistent agent dock, patch review/apply, checkpoint restore, and a separate
   narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
-  is 148.8 KiB gzip; Monaco and the analysis canvas are non-initial chunks.
+  is 147.7 KiB gzip; Monaco, both chat fields and the analysis canvas are non-initial chunks.
 - The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
   agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
   tab for patch review and reversible checkpoints. The unified diff scrolls as one block (no
@@ -153,13 +157,26 @@ Updated: 2026-11-26
   (`›` prompt, `Enter` to send, `Shift+Enter` for a newline) with chip selects for trust
   (`propose`/`edit`/`auto`), provider and discovered model, all backed by the same machine-level
   General settings; the unimplemented `@`/`/` hints are gone.
+- The Home task bar and the dock now share the same chat field
+  ([ADR-0038](./docs/decisions/ADR-0038-shared-chat-field.md)): `›` prompt line, textarea,
+  context/settings popovers and mode/provider/model chips from one `ChatField` component. Provider and
+  model edits go to the same machine-level General settings from either field. Home keeps its own
+  intake reducer, short transcript, ⌘ Enter shortcut and draft card; it has no tabs, history or
+  **New conversation** control. Mode and context chips stay visible but disabled there because the
+  intake endpoint always proposes a draft with no attached files.
 - Chat history is durable per project in `.fluid-coding/sessions/`: successful runs append atomic
   JSON records, and the dock can list, reopen, rename, and delete conversations across restarts.
+- **Structure Analysis shows a signed delta** ([ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md)):
+  `/api/model/analysis` now compares cycles, self-calls, isolated entities, entities and relations
+  with the target branch of the current branch's open PR/MR, falling back to `HEAD` and to an
+  explicit "no baseline" when git or the forge cannot be read. The baseline tree is exported with
+  `git archive` and indexed by the same engine, cached per generation; the client only formats the
+  counters.
 - **Session analysis page** ([ADR-0028](./docs/decisions/ADR-0028-session-analysis-rendering.md)):
   Agents opens a dedicated lazy `/analysis` route for one session or a multi-selection. React Flow 13
   renders the Rust-built graph with zoom/pan/node drag, tool calls aggregated into one intensity-coded
   arrow per segment, expandable subagent groups with breadcrumbs, and an inspector. Its 85.7 KiB gzip
-  chunk is non-initial; the full gate passes with initial JS at 148.8 KiB.
+  chunk is non-initial; the full gate passes with initial JS at 148.5 KiB.
 - **Local GenAI traces** ([ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md)): the server accepts
   OTLP/HTTP JSON on loopback only, normalizes a pinned GenAI semantic-convention subset into
   `.fluid-coding/traces/*.jsonl`, injects the endpoint into spawned provider CLIs, and serves
@@ -198,6 +215,10 @@ Updated: 2026-11-26
 
 ## Decisions
 
+- [ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md): the Analysis delta compares the
+  change with its PR/MR target branch, or `HEAD` when unknown, never with invented counts.
+- [ADR-0038](./docs/decisions/ADR-0038-shared-chat-field.md): Home and the dock share one chat field
+  and provider/model selection, but keep independent intake and agent flows.
 - [ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md): Start Work runs the configured
   agent in an isolated per-task worktree, never over the dirty main checkout.
 - [ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md): Ollama is a selectable local LLM provider;

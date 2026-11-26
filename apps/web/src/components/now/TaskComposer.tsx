@@ -1,20 +1,31 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import type { AgentTrustMode } from '@fluid-coding/contracts';
+import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
+import { useChatSettings, type ChatSettingsController } from '../../hooks/useChatSettings';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { canSend, composerHint, sendLabel, shortcutSends, visibleTurns } from '../../pages/now/taskComposer';
+import { ChatField } from '../agent/ChatField';
 import { TaskDraftCard } from './TaskDraftCard';
 
 interface TaskComposerProps {
   controller: TaskComposerController;
   projectName: string;
+  /** Injectable for tests; the real Home passes nothing and gets the shared settings hook. */
+  chat?: ChatSettingsController;
 }
 
 /** Full-width entry point on Home: describe a task, confirm the agent's draft, create it. */
-export function TaskComposer({ controller, projectName }: TaskComposerProps) {
+export function TaskComposer({ controller, projectName, chat }: TaskComposerProps) {
   const { phase, offline, draft, messages, error, notice } = controller;
+  const localChat = useChatSettings();
+  const activeChat = chat ?? localChat;
+  const workspace = useWorkspaceFiles();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const hadDraft = useRef(false);
   const sendable = canSend(controller.input, phase, offline);
+  // The intake endpoint always runs in propose mode with no attached files; keep those chips honest.
+  const trust: AgentTrustMode = 'propose';
 
   // When the draft leaves (created or discarded) its card unmounts: send focus back to the textarea.
   useEffect(() => {
@@ -59,20 +70,20 @@ export function TaskComposer({ controller, projectName }: TaskComposerProps) {
           onDiscard={controller.discard} />
       ) : null}
       {error ? <p className="dock-notice" role="alert">{error}</p> : null}
-      <form className="agent-composer home-composer-bar"
-        onSubmit={(event) => { event.preventDefault(); controller.send(); }}>
-        <textarea ref={textarea} aria-label="Describe a task for this project" rows={2}
-          value={controller.input} disabled={offline}
-          onChange={(event) => controller.setInput(event.target.value)} onKeyDown={onKeyDown}
-          placeholder={offline ? 'Needs the server: run with VITE_API_MODE=server' : 'Describe a task for this project…'} />
-        <div className="composer-actions">
-          <span className="composer-status">{offline ? 'Needs the server' : composerHint(projectName)}</span>
-          <button type="submit" className="send-button" disabled={!sendable}
-            aria-label={sendLabel(phase)} title="Send (⌘ Enter)">
-            {phase === 'asking' ? '•••' : '↑'}
-          </button>
-        </div>
-      </form>
+      {activeChat.error ? <p className="dock-notice" role="alert">{activeChat.error}</p> : null}
+      <ChatField
+        view={{ value: controller.input, label: 'Describe a task for this project',
+          placeholder: offline ? 'Needs the server: run with VITE_API_MODE=server' : 'Describe a task for this project…',
+          status: offline ? 'Needs the server' : composerHint(projectName),
+          disabled: offline, busy: phase === 'asking', canSend: sendable,
+          className: 'home-composer-bar', inputRef: textarea,
+          trustDisabled: true, contextDisabled: true, sendAriaLabel: sendLabel(phase) }}
+        actions={{ onChange: controller.setInput, onSubmit: controller.send, onKeyDown,
+          onTrust: () => undefined, onProvider: activeChat.setProvider, onModel: activeChat.setModel }}
+        controls={{ trust, settings: activeChat.settings, files: workspace.files.map((file) => file.path),
+          command: activeChat.settings?.effectiveCommand ?? '' }}
+        details={<span>Intake only proposes a draft; mode and context apply to coding runs in the dock.</span>}
+      />
     </section>
   );
 }

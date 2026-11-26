@@ -210,7 +210,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .status-panel-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .status-panel-actions a { color: var(--teal); text-decoration: none; }
 .status-panel-actions a:hover { text-decoration: underline; }
-.status-panel-error { margin: 8px 0 0; color: var(--red); }
 .live-dot { display: inline-block; color: var(--teal); margin-right: 6px; animation: pulse 2.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
@@ -343,6 +342,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .symbol-filter { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--ink-3); font-size: 11px; }
 .analysis-panel { margin-top: 16px; }
 .analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.analysis-delta { grid-column: 1 / -1; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
+.analysis-delta-values { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .analysis-grid h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .analysis-list { display: grid; gap: 6px; }
 .analysis-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
@@ -692,6 +693,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-chip-context { gap: 5px; }
 .composer-chip-context span { color: var(--teal); }
 .composer-chip-context[data-active='true'] { border-color: var(--teal); color: var(--teal); }
+.composer-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+.composer-chip-status { color: var(--ink-3); }
 .composer-meta-actions { display: flex; align-items: center; gap: 4px; }
 .agent-dock-composer .composer-icon { width: 24px; height: 24px; border-radius: 5px; }
 .agent-dock-composer .send-button { width: 26px; height: 24px; border-radius: 6px; font: 12px/1 var(--mono); }
@@ -956,6 +959,9 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-health[open] > .now-health-summary::after { content: '▾'; }
 .now-health-body { display: flex; flex-direction: column; gap: 8px; }
 .now-health-note { color: var(--ink-3); font-size: 12px; }
+.now-health-group { color: var(--ink-2); font: 11px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
+.now-health-items { display: flex; flex-direction: column; }
+.now-health-item { padding: 5px 0; border-top: 1px solid var(--line-soft); color: var(--ink-2); font: 12px var(--mono); overflow-wrap: anywhere; }
 .now-warnings { display: flex; flex-direction: column; }
 .now-warning { padding: 6px 0; border-top: 1px solid var(--line-soft); color: var(--amber); font: 12px var(--mono); overflow-wrap: anywhere; }
 
@@ -990,6 +996,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 
 /* Home task composer: full width of the Now page, same shell as the dock composer. */
 .home-composer { display: grid; gap: 10px; width: 100%; min-width: 0; }
+.home-composer-loading { min-height: 96px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 10px; color: var(--ink-3); font: 11px var(--mono); }
 .home-composer-bar { margin: 0; }
 .home-composer-bar textarea:disabled { opacity: 0.6; }
 .home-composer-notice { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--ink-2); font-size: 13px; }

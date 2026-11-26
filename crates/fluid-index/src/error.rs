@@ -19,4 +19,6 @@ pub enum IndexError {
         #[source]
         source: std::io::Error,
     },
+    #[error("cannot build the analysis baseline: {0}")]
+    Baseline(String),
 }

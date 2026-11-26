@@ -5,12 +5,14 @@ import {
   startDisabledReason,
   agentPill,
   confidencePercent,
+  cycleLabel,
   diffHref,
   elapsedLabel,
   fieldError,
   headerTitle,
   modelHealthSummary,
   modelHealthTone,
+  modelHealthWarningCount,
   queueEmpty,
   shortWorktree,
   shouldRefetch,
@@ -99,21 +101,47 @@ describe('fieldError', () => {
 });
 
 describe('modelHealth', () => {
-  it('uses the singular for one warning', () => {
-    expect(modelHealthSummary(1)).toBe('cycle analysis not available yet · 1 warning');
+  const health: NonNullable<typeof mockNow.modelHealth> = mockNow.modelHealth!;
+
+  it('summarises the server counts without recomputing anything', () => {
+    expect(modelHealthSummary(health, 1)).toBe(
+      '0 cycles · 2 impacted cells · 1 warning',
+    );
   });
 
-  it('uses the plural for two warnings', () => {
-    expect(modelHealthSummary(2)).toBe('cycle analysis not available yet · 2 warnings');
+  it('uses the singular for one of each count', () => {
+    const one: typeof health = {
+      ...health,
+      cycles: { count: 1, items: [{ entities: ['a', 'b'] }] },
+      impactedCells: { count: 1, items: [{ id: 'crates:index', distance: 1 }] },
+    };
+    expect(modelHealthSummary(one, 1)).toBe('1 cycle · 1 impacted cell · 1 warning');
   });
 
-  it('uses the plural for zero warnings', () => {
-    expect(modelHealthSummary(0)).toBe('cycle analysis not available yet · 0 warnings');
+  it('adds the engine warnings to the index/task warnings', () => {
+    const withWarnings: typeof health = {
+      ...health,
+      warnings: { count: 2, items: ['degree: failed', 'cycles: failed'] },
+    };
+    expect(modelHealthWarningCount(mockNow.warnings, withWarnings)).toBe(3);
+    expect(modelHealthWarningCount(mockNow.warnings, null)).toBe(1);
   });
 
-  it('is warn only when there are warnings', () => {
-    expect(modelHealthTone(1)).toBe('warn');
-    expect(modelHealthTone(0)).toBe('neutral');
+  it('is neutral only with no cycle, no warning and an available analysis', () => {
+    expect(modelHealthTone(health, 0)).toBe('neutral');
+    expect(modelHealthTone(health, 1)).toBe('warn');
+    expect(modelHealthTone({ ...health, cycles: { count: 1, items: [] } }, 0)).toBe('warn');
+    expect(modelHealthTone(null, 0)).toBe('warn');
+  });
+
+  it('says so when the analysis source failed', () => {
+    expect(modelHealthSummary(null, 2)).toBe('model analysis unavailable · 2 warnings');
+  });
+
+  it('renders a cycle as readable entity names in engine order', () => {
+    expect(
+      cycleLabel(['app::src/Loop.java#Loop#ping', 'app::src/Loop.java#Loop#pong']),
+    ).toBe('ping → pong');
   });
 });
 

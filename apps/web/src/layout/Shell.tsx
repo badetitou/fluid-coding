@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
-import { AgentDock } from '../components/AgentDock';
 import { openDockEvent, taskWorkStartedEvent } from '../lib/agentEvents';
 import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
 import { useRailPosition } from './useRailPosition';
+
+// The agent workbench and its chat field load on demand, keeping the initial bundle within budget.
+const AgentDock = lazy(() => import('../components/AgentDock').then((module) => ({ default: module.AgentDock })));
 
 export function Shell() {
   const [dockOpen, setDockOpen] = useState(() => initialDockOpen(window.innerWidth));
@@ -36,7 +38,9 @@ export function Shell() {
             <main id="main" className="shell-content" tabIndex={-1}>
               <Outlet />
             </main>
-            {dockOpen ? <AgentDock onClose={() => setDockOpen(false)} /> : null}
+            {dockOpen ? <Suspense fallback={null}>
+              <AgentDock onClose={() => setDockOpen(false)} />
+            </Suspense> : null}
           </div>
           <StatusBar />
         </div>

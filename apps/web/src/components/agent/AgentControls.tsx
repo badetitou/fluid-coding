@@ -16,6 +16,13 @@ export interface AgentControlsState {
   canSend: boolean;
   contextOpen: boolean;
   settingsOpen: boolean;
+  /** Home shows its intake hint here; the dock leaves it empty. */
+  status?: string;
+  /** Intake always proposes a draft and sends no files: keep the chips visible but honest. */
+  trustDisabled?: boolean;
+  contextDisabled?: boolean;
+  sendTitle?: string;
+  sendAriaLabel?: string;
 }
 
 export interface AgentControlsActions {
@@ -38,7 +45,10 @@ const modes: { value: AgentTrustMode; label: string }[] = [
 
 /** Compact terminal-style status row: mode, provider, model, context and send. */
 export function AgentControls({ state, actions }: AgentControlsProps) {
-  const { trust, settings, files, busy, canSend, contextOpen, settingsOpen } = state;
+  const {
+    trust, settings, files, busy, canSend, contextOpen, settingsOpen,
+    status, trustDisabled, contextDisabled, sendTitle, sendAriaLabel,
+  } = state;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
   const models = provider?.models ?? [];
   const model = provider && settings ? providerModel(provider, settings.effectiveCommand) : null;
@@ -50,6 +60,8 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           <select
             aria-label="Agent mode"
             value={trust}
+            disabled={trustDisabled}
+            title={trustDisabled ? 'Intake always proposes a draft for your review' : undefined}
             onChange={(event) => actions.onTrust(agentTrustModeSchema.parse(event.target.value))}
           >
             {modes.map((mode) => (
@@ -86,15 +98,19 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           </select>
         </label>
         <button type="button" className="composer-chip composer-chip-context" data-active={contextOpen}
-          aria-label="Workspace context" aria-pressed={contextOpen} onClick={actions.onToggleContext}>
+          aria-label="Workspace context" aria-pressed={contextOpen} disabled={contextDisabled}
+          title={contextDisabled ? 'Intake sends no files; context applies to coding runs' : undefined}
+          onClick={actions.onToggleContext}>
           <span aria-hidden="true">◇</span> {files}
         </button>
+        {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
       </div>
       <div className="composer-meta-actions">
         <button type="button" className="composer-icon" aria-label="Task and agent settings"
           aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}>⚙</button>
         <button type="submit" className="send-button" disabled={busy || !canSend}
-          aria-label="Send message" title="Send with Enter · Shift+Enter for a newline">
+          aria-label={sendAriaLabel ?? 'Send message'}
+          title={sendTitle ?? 'Send with Enter · Shift+Enter for a newline'}>
           {busy ? '•••' : '↵'}
         </button>
       </div>

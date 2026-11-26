@@ -1,6 +1,6 @@
 //! Wire types of `GET /api/now`; camelCase, mirrored by `packages/contracts/src/now.ts`.
 
-use fluid_core::{TaskSource, TaskStatus, TrustMode};
+use fluid_core::{ImpactedCell, TaskSource, TaskStatus, TrustMode};
 use serde::Serialize;
 
 /// A counted list: `count` is the full size, `items` is capped so the payload stays small.
@@ -104,11 +104,34 @@ pub(crate) struct ReviewQueue {
     pub in_review_tasks: Queue<ReviewTask>,
 }
 
+/// One cyclic component, as entity keys in the engine's order. Keys are leads to verify in the
+/// source: call edges are matched by name, not resolved.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HealthCycle {
+    pub entities: Vec<String>,
+}
+
+/// Compact view of the cached `ModelAnalysis` plus the cached cell-level impact. The full analysis
+/// stays on `/api/model/analysis`; Home only carries what its card renders (ADR-0033).
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ModelHealth {
+    pub generation: String,
+    pub cycles: Queue<HealthCycle>,
+    pub cyclic_entities: usize,
+    pub self_calls: usize,
+    pub impacted_cells: Queue<ImpactedCell>,
+    /// Warnings from the Model engine, distinct from the index/task-parse `warnings` of `Now`.
+    pub warnings: Queue<String>,
+}
+
 /// Fields of [`Now`] whose source can fail to read.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum NowField {
     CurrentAgent,
+    ModelHealth,
 }
 
 /// A source that failed to read; the rest of the aggregate is still served.
@@ -128,5 +151,6 @@ pub(crate) struct Now {
     pub to_review: ToReview,
     pub review_queue: ReviewQueue,
     pub warnings: Queue<String>,
+    pub model_health: Option<ModelHealth>,
     pub errors: Vec<SectionError>,
 }
