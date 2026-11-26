@@ -4,10 +4,12 @@ import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
 import { AgentsPage } from '../pages/AgentsPage';
 import { GeneralSettingsPanel } from './GeneralSettingsPanel';
+import { settingsHealthPill } from './healthState';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
 import { nextSettingsTab, settingsTabs, type SettingsTab } from './model';
 import { useGeneralSettings } from './useGeneralSettings';
 import { useProjectSettings } from './useProjectSettings';
+import { useSettingsHealth } from './useSettingsHealth';
 import './settings.css';
 
 interface SettingsWorkspaceProps {
@@ -19,6 +21,8 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const general = useGeneralSettings();
   const project = useProjectSettings();
+  const health = useSettingsHealth();
+  const healthPill = settingsHealthPill(health, apiMode);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const next = nextSettingsTab(tab, event.key);
@@ -33,9 +37,16 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
       <PageHeader
         title="Settings"
         actions={
-          <Pill tone="accent" mono={false}>
-            {apiMode === 'mock' ? 'demo data' : 'server connected'}
-          </Pill>
+          <>
+            {health.kind === 'error' ? (
+              <span className="task-error" role="alert">
+                {health.message}
+              </span>
+            ) : null}
+            <Pill tone={healthPill.tone} mono={false} title={healthPill.title}>
+              {healthPill.label}
+            </Pill>
+          </>
         }
       />
 
@@ -71,7 +82,7 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         {tab === 'general' ? (
           <GeneralSettingsPanel controller={general} />
         ) : tab === 'project' ? (
-          <ProjectSettingsPanel view={project.view} />
+          <ProjectSettingsPanel view={project.view} error={project.error} />
         ) : (
           <AgentsPage embedded />
         )}

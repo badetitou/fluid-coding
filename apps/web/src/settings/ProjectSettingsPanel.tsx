@@ -4,6 +4,7 @@ import { Pill } from '../components/Pill';
 
 interface ProjectSettingsPanelProps {
   view: ProjectSettingsView | null;
+  error?: string | null;
 }
 
 function ReconfigureLink() {
@@ -14,11 +15,30 @@ function ReconfigureLink() {
   );
 }
 
-export function ProjectSettingsPanel({ view }: ProjectSettingsPanelProps) {
-  if (!view) return <p className="settings-note">Reading local project settings…</p>;
+function ProjectError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p className="task-error" role="alert">
+      Could not read project settings: {error}
+    </p>
+  );
+}
+
+export function ProjectSettingsPanel({ view, error = null }: ProjectSettingsPanelProps) {
+  if (!view) {
+    return (
+      <>
+        <ProjectError error={error} />
+        <p className="settings-note">
+          {error ? 'Project settings are unavailable.' : 'Reading local project settings…'}
+        </p>
+      </>
+    );
+  }
   if (!view.configured) {
     return (
       <Panel title="No project configured" subtitle="local workspace">
+        <ProjectError error={error} />
         <p className="settings-note">
           No project is active yet. Run setup to connect a checkout; this page never creates one.
         </p>
@@ -37,6 +57,7 @@ export function ProjectSettingsPanel({ view }: ProjectSettingsPanelProps) {
 
   return (
     <div className="settings-panel-stack">
+      <ProjectError error={error} />
       <Panel
         title={view.name}
         subtitle="project identity · .fluid-coding/project.json"

@@ -128,6 +128,11 @@ Updated: 2026-11-26
 - General settings apply as soon as they change: theme, rail position, provider, command overrides
   and trace toggles update the UI and the Agent dock immediately, then persist through one debounced,
   serialized write. There is no Save button; failures surface inline.
+- The Settings header pill is honest about connectivity: it follows `/api/health` for the reported
+  dataSource, a pending check or an error, and says `demo fixtures` in local mock mode instead of
+  inferring `server connected` from build mode. The Project tab shows its read errors in an alert;
+  `docs/settings.md` now matches the autosave-only General panel, rail/tracing toggles and the
+  read-only project configured through `/setup`.
 - The project name in the top bar opens a scrollable switcher for configured projects, with a direct
   path to create another project through setup. A small GitHub/GitLab logo next to it opens the active
   repo on its platform, using the sanitized git `origin`.
