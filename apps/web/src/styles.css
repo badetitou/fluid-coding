@@ -1003,3 +1003,24 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .home-draft-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .home-draft-actions small { color: var(--ink-3); font-size: 11px; }
 .home-composer-log:empty { display: none; }
+
+/* One-field project creation — docs/design/project-create-one-field.md. */
+.setup-one { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 560px; min-width: 0; margin: 0 auto; }
+.setup-folder { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.setup-folder .search-input { width: 100%; min-width: 0; }
+.setup-folder-status { padding: 0; border: 0; overflow-wrap: anywhere; }
+.setup-found { animation: setup-rise 0.22s ease-out; }
+.setup-found-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.setup-found-name { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.setup-found-meta { padding: 6px 0 0; border: 0; overflow-wrap: anywhere; }
+.setup-details { min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-2); }
+.setup-details-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; cursor: pointer; font-weight: 600; list-style: none; }
+.setup-details-summary::-webkit-details-marker { display: none; }
+.setup-details-summary .panel-note { padding: 0; border: 0; font-weight: 400; min-width: 0; text-align: right; }
+.setup-details-summary::after { content: '▸'; color: var(--ink-3); }
+.setup-details[open] > .setup-details-summary::after { content: '▾'; }
+.setup-details-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 14px 14px; min-width: 0; }
+.setup-one .page-actions { flex-wrap: wrap; }
+@keyframes setup-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) { .setup-details-summary .panel-note { display: none; } }
+@media (prefers-reduced-motion: reduce) { .setup-found { animation: none; } }
