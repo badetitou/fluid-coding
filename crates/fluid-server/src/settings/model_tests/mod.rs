@@ -1,4 +1,4 @@
-pub(super) use std::{
+use std::{
     collections::BTreeMap,
     ffi::OsStr,
     fs,
@@ -6,7 +6,7 @@ pub(super) use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub(super) use crate::settings::{
+use crate::settings::{
     model::{
         DEFAULT_EFFECTIVE_COMMAND, DEFAULT_THEME, DetectionSource, GENERAL_SETTINGS_FILE,
         GeneralSettings, GeneralSettingsPatch, ModelCatalog, PROVIDERS, RailPosition, THEMES,

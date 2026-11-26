@@ -159,13 +159,6 @@ impl ForgeService {
         }
     }
 
-    pub(crate) fn manifests() -> Vec<PluginManifest> {
-        vec![
-            forge_manifest(ForgeKind::GitHub),
-            forge_manifest(ForgeKind::GitLab),
-        ]
-    }
-
     async fn account(&self, id: &str) -> Result<StoredAccount, PluginError> {
         check_account_id(id)?;
         self.accounts
@@ -215,10 +208,7 @@ impl ForgeService {
 
 impl ForgePort for ForgeService {
     fn manifest(&self) -> PluginManifest {
-        Self::manifests()
-            .into_iter()
-            .next()
-            .expect("both forge manifests are always present")
+        forge_manifest(ForgeKind::GitHub)
     }
 
     fn fetch<'a>(
