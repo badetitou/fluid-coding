@@ -24,6 +24,13 @@ cargo run -p fluid-server   # Rust API on http://127.0.0.1:4200
 VITE_API_MODE=server pnpm dev  # web on :4100, /api proxied to :4200
 ```
 
+The local API refuses foreign `Host` and `Origin` headers ([ADR-0030](docs/decisions/ADR-0030-local-api-origin-policy.md)).
+When the server runs behind `pnpm dev`, allow the Vite origin, otherwise mutating calls return 403:
+
+```bash
+FLUID_DEV_ORIGINS=http://127.0.0.1:4100,http://localhost:4100 cargo run -p fluid-server
+```
+
 Status and the current slice are in [STATUS.md](./STATUS.md). Architecture rules for contributors and
 AI agents are in [AGENTS.md](./AGENTS.md).
 
