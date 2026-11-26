@@ -76,6 +76,14 @@ describe('composerReducer', () => {
     expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: 'Which format?' });
   });
 
+  it('shows a plain-text agent reply as the assistant turn', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null };
+    const next = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: plain });
+    expect(next.error).toBeNull();
+    expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: plain.reply });
+  });
+
   it('a draft reply moves to proposed; a later reply without draft withdraws it', () => {
     const asking = sending(initialComposerState, 'Export');
     const proposed = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: proposal });
