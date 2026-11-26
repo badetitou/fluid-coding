@@ -30,8 +30,8 @@ export function ChatForm({ value, busy, onChange, onSend }: ChatFormProps) {
           {busy ? 'Proposing…' : 'Propose from chat'}
         </button>
         <p className="panel-note">
-          The path comes from the detected local project, not from this text. Chat only refines the
-          proposal; the deterministic scan stays the source of truth and you apply explicitly.
+          If your description names a folder, the proposal switches to that folder and the scan
+          reads it. Nothing is written until you click Create project.
         </p>
       </form>
     </Panel>
