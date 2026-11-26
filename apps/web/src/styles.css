@@ -355,6 +355,15 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .symbol-list li, .relation-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
 .symbol-kind, .relation-dir { color: var(--ink-3); font: 10px var(--mono); text-transform: uppercase; }
 .symbol-name { font-family: var(--mono); }
+.symbol-filter { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--ink-3); font-size: 11px; }
+.analysis-panel { margin-top: 16px; }
+.analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.analysis-grid h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.analysis-list { display: grid; gap: 6px; }
+.analysis-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.analysis-list li > ul { display: grid; gap: 4px; margin-left: 12px; }
+.analysis-list li:has(> ul) { flex-direction: column; align-items: flex-start; }
+.analysis-file { display: grid; gap: 2px; margin-bottom: 8px; font-size: 12px; }
 .symbol-file { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: 10px; }
 .relation-weight { margin-left: auto; color: var(--amber); font: 11px var(--mono); }
 
@@ -846,3 +855,5 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
   .analysis-layout { grid-template-columns: minmax(0, 1fr); }
   .trace-canvas { height: 58vh; }
 }
+.analysis-recursion { margin-top: 10px; font-size: 12px; }
+.analysis-recursion summary { cursor: pointer; color: var(--ink-3); }

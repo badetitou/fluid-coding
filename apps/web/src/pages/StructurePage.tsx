@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { CellInspector } from '../components/CellInspector';
@@ -10,6 +10,9 @@ import { StructureMap } from '../components/StructureMap';
 import { StructureTable } from '../components/StructureTable';
 import { matrixStats } from '../lib/structure';
 import type { Cell } from '../mock/data';
+
+// Lazy: the analysis panel and its schema stay out of the initial 150 KiB budget.
+const AnalysisSection = lazy(() => import('../components/AnalysisSection'));
 
 type Lens = 'matrix' | 'table';
 
@@ -116,6 +119,10 @@ export function StructurePage() {
           <EmptyState title="No cell selected" detail="The matrix fixture is empty." />
         )}
       </div>
+
+      <Suspense fallback={null}>
+        <AnalysisSection />
+      </Suspense>
     </div>
   );
 }
