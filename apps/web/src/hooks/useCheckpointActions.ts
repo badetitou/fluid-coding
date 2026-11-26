@@ -28,16 +28,14 @@ export function useCheckpointActions(
         const result = await codingApi.applyEdit(patch.id, trust);
         workspace.applyPatch(patch, result.checkpointId);
         if (apiMode === 'mock') {
-          dispatch({
-            type: 'checkpoints',
-            value: withAppliedCheckpoint(
-              checkpoints,
-              patch.id,
-              result.checkpointId,
-              result.files,
-              new Date().toISOString(),
-            ),
-          });
+          const next = withAppliedCheckpoint(
+            checkpoints,
+            patch.id,
+            result.checkpointId,
+            result.files,
+            new Date().toISOString(),
+          );
+          if (next) dispatch({ type: 'checkpoints', value: next });
         } else {
           await reloadCheckpoints();
         }
