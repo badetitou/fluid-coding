@@ -169,6 +169,7 @@ export const createProjectRequestSchema = z
   .refine(checkMembers, 'invalid project manifest');
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 
+/** Mirrors `fluid_server::projects::ProjectPatch`: absent fields are left untouched by Rust. */
 export const projectPatchSchema = z.object({
   name: nonBlank.optional(),
   activeRepo: repoKeySchema.optional(),

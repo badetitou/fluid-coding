@@ -39,4 +39,26 @@ describe('projects API seam', () => {
     transport.getJson.mockResolvedValue([{ ...project, activeRepo: 'missing' }]);
     await expect(projectsApi.list()).rejects.toThrow();
   });
+
+  it('sends a validated PATCH and parses the rewritten project', async () => {
+    const patch = {
+      settings: {
+        defaultTrust: 'edit' as const,
+        plugins: ['ts-static'],
+        tags: ['core', 'frontend'],
+        taskProviders: ['local'],
+      },
+    };
+    transport.sendJson.mockResolvedValueOnce({ ...project, ...patch });
+    const updated = await projectsApi.update('atlas', patch);
+    expect(updated.settings.tags).toEqual(['core', 'frontend']);
+    expect(transport.sendJson).toHaveBeenCalledWith('/projects/atlas', 'PATCH', patch);
+  });
+
+  it('refuses an invalid patch before reaching the server', () => {
+    expect(() =>
+      projectsApi.update('atlas', { settings: { defaultTrust: 'read-only' } } as never),
+    ).toThrow();
+    expect(transport.sendJson).not.toHaveBeenCalled();
+  });
 });

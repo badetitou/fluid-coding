@@ -8,6 +8,7 @@ import {
 import { providerModel } from '../../settings/model';
 
 export interface AgentControlsState {
+  /** Run-level trust for this turn; distinct from the project default stored in the manifest. */
   trust: AgentTrustMode;
   settings: GeneralSettingsView | null;
   files: number;
@@ -28,6 +29,7 @@ export interface AgentControlsActions {
 
 interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; }
 
+/** Same three values as `projectTrustSchema`, but this select changes only the current run. */
 const modes: { value: AgentTrustMode; label: string }[] = [
   { value: 'propose', label: 'propose' },
   { value: 'edit', label: 'edit' },

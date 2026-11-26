@@ -1,10 +1,13 @@
+import type { ProjectSettingsView } from '@fluid-coding/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { mockGeneralView, mockProjectView, mockUnconfiguredProjectView } from '../lib/settingsMock';
 import { GeneralSettingsPanel } from './GeneralSettingsPanel';
+import { draftFromView } from './projectModel';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
 import { SettingsWorkspace } from './SettingsWorkspace';
 import type { GeneralSettingsController } from './useGeneralSettings';
+import type { ProjectSettingsController } from './useProjectSettings';
 
 function controller(): GeneralSettingsController {
   return {
@@ -16,6 +19,21 @@ function controller(): GeneralSettingsController {
     error: null,
     select: () => undefined,
     setCommand: () => undefined,
+  };
+}
+
+function projectController(view: ProjectSettingsView): ProjectSettingsController {
+  return {
+    view,
+    draft: draftFromView(view),
+    dirty: false,
+    saving: false,
+    saved: false,
+    error: null,
+    setDefaultTrust: () => undefined,
+    setPlugins: () => undefined,
+    setTaskProviders: () => undefined,
+    save: () => undefined,
   };
 }
 
@@ -50,18 +68,38 @@ describe('settings workspace', () => {
   });
 
   it('shows the configured project, its demo source and the reconfigure link', () => {
-    const markup = renderToStaticMarkup(<ProjectSettingsPanel view={mockProjectView()} />);
+    const markup = renderToStaticMarkup(
+      <ProjectSettingsPanel controller={projectController(mockProjectView())} />,
+    );
     expect(markup).toContain('fluid-coding');
     expect(markup).toContain('>demo<');
     expect(markup).toContain('apps/web');
-    expect(markup).toContain('default trust');
+    expect(markup).toContain('aria-label="default trust"');
+    expect(markup).toContain('aria-label="plugins"');
+    expect(markup).toContain('value="ts-static, rust-static"');
+    expect(markup).toContain('Save project settings');
     expect(markup).toContain('href="/setup"');
     expect(markup).toContain('Reconfigure this project');
   });
 
+  it('shows save progress and inline errors from the controller', () => {
+    const view = mockProjectView();
+    const saving = renderToStaticMarkup(
+      <ProjectSettingsPanel controller={{ ...projectController(view), dirty: true, saving: true }} />,
+    );
+    expect(saving).toContain('Saving…');
+    const failed = renderToStaticMarkup(
+      <ProjectSettingsPanel
+        controller={{ ...projectController(view), error: 'PATCH /projects failed: read-only' }}
+      />,
+    );
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain('PATCH /projects failed: read-only');
+  });
+
   it('shows an honest empty state when no project is configured', () => {
     const markup = renderToStaticMarkup(
-      <ProjectSettingsPanel view={mockUnconfiguredProjectView()} />,
+      <ProjectSettingsPanel controller={projectController(mockUnconfiguredProjectView())} />,
     );
     expect(markup).toContain('No project configured');
     expect(markup).toContain('/work/not-connected');

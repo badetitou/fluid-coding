@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   generalSettingsPatchSchema,
@@ -7,6 +10,10 @@ import {
   projectSettingsViewSchema,
 } from './settings';
 import { themeIdSchema, themeTokensSchema } from './theme';
+
+const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
+const load = (name: string): unknown =>
+  JSON.parse(readFileSync(resolve(fixtureDir, name), 'utf8')) as unknown;
 
 const provider = {
   id: 'claude',
@@ -37,6 +44,7 @@ const project = {
   repos: [{ key: 'web', path: 'apps/web', languages: ['typescript'] }],
   defaultTrust: 'propose',
   plugins: ['ts-static'],
+  tags: ['core', 'frontend'],
   taskProviders: ['local'],
   dataSource: 'real',
   warnings: [],
@@ -65,6 +73,13 @@ describe('settings wire contract', () => {
     expect(
       projectSettingsViewSchema.parse({ ...project, configured: false, id: null, repos: [] }),
     ).toMatchObject({ configured: false, repos: [] });
+  });
+
+  it('parses the shared project view fixture with its tags intact', () => {
+    const view = projectSettingsViewSchema.parse(load('settings-project.json'));
+    expect(view.defaultTrust).toBe('edit');
+    expect(view.tags).toEqual(['core', 'frontend']);
+    expect(view.taskProviders).toEqual(['local', 'github']);
   });
 
   it('accepts Ollama as a selectable local provider', () => {

@@ -45,6 +45,7 @@ const project = {
   repos: [],
   defaultTrust: 'propose',
   plugins: [],
+  tags: ['core'],
   taskProviders: ['local'],
   dataSource: 'real',
   warnings: [],

@@ -1,10 +1,14 @@
-import type { ProjectSettingsView } from '@fluid-coding/contracts';
+import { projectTrustSchema } from '@fluid-coding/contracts';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
+import { draftFromView } from './projectModel';
+import type { ProjectSettingsController } from './useProjectSettings';
 
 interface ProjectSettingsPanelProps {
-  view: ProjectSettingsView | null;
+  controller: ProjectSettingsController;
 }
+
+const trustOptions = projectTrustSchema.options;
 
 function ReconfigureLink() {
   return (
@@ -14,7 +18,39 @@ function ReconfigureLink() {
   );
 }
 
-export function ProjectSettingsPanel({ view }: ProjectSettingsPanelProps) {
+interface ListFieldProps {
+  label: string;
+  value: string;
+  onChange(value: string): void;
+}
+
+function ListField({ label, value, onChange }: ListFieldProps) {
+  return (
+    <label className="project-setting-field">
+      <span>{label}</span>
+      <input
+        type="text"
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+export function ProjectSettingsPanel({ controller }: ProjectSettingsPanelProps) {
+  const {
+    view,
+    draft,
+    dirty,
+    saving,
+    saved,
+    error,
+    setDefaultTrust,
+    setPlugins,
+    setTaskProviders,
+    save,
+  } = controller;
   if (!view) return <p className="settings-note">Reading local project settings…</p>;
   if (!view.configured) {
     return (
@@ -35,6 +71,7 @@ export function ProjectSettingsPanel({ view }: ProjectSettingsPanelProps) {
     );
   }
 
+  const current = draft ?? draftFromView(view);
   return (
     <div className="settings-panel-stack">
       <Panel
@@ -68,15 +105,38 @@ export function ProjectSettingsPanel({ view }: ProjectSettingsPanelProps) {
         </ul>
       </Panel>
 
-      <Panel title="Declarations" subtitle="project default, not a decision taken by the LLM">
-        <dl className="settings-kv">
-          <dt>default trust</dt>
-          <dd>{view.defaultTrust}</dd>
-          <dt>plugins</dt>
-          <dd>{view.plugins.length ? view.plugins.join(', ') : 'none'}</dd>
-          <dt>task providers</dt>
-          <dd>{view.taskProviders.length ? view.taskProviders.join(', ') : 'none'}</dd>
-        </dl>
+      <Panel title="Declarations" subtitle="project default · explicit save">
+        <label className="project-setting-field">
+          <span>default trust</span>
+          <select
+            aria-label="default trust"
+            value={current.defaultTrust}
+            onChange={(event) => setDefaultTrust(projectTrustSchema.parse(event.target.value))}
+          >
+            {trustOptions.map((mode) => (
+              <option key={mode} value={mode}>
+                {mode}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ListField label="plugins" value={current.plugins} onChange={setPlugins} />
+        <ListField label="task providers" value={current.taskProviders} onChange={setTaskProviders} />
+        <p className="settings-note">
+          Comma-separated lists. Tags are preserved from the manifest; the dock mode changes only the
+          current run. Saving rewrites <code>.fluid-coding/project.json</code>.
+        </p>
+        <div className="settings-status-bar">
+          <button type="button" className="btn btn-primary" onClick={save} disabled={!dirty || saving}>
+            {saving ? 'Saving…' : 'Save project settings'}
+          </button>
+          {!saving && saved ? <Pill tone="good">Saved to manifest</Pill> : null}
+        </div>
+        {error ? (
+          <p className="task-error" role="alert">
+            {error}
+          </p>
+        ) : null}
         {view.warnings.length ? (
           <p className="settings-note">{view.warnings.join(' ')}</p>
         ) : null}

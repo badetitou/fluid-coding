@@ -5,16 +5,13 @@ import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { SessionList } from '../components/SessionList';
 import { Metric } from '../components/Metric';
-import {
-  mcpToolCatalog,
-  providerCatalog,
-  trustModes,
-  type TrustMode,
-} from '../lib/agents';
+import { projectTrustSchema, type ProjectTrust } from '@fluid-coding/contracts';
+import { mcpToolCatalog, providerCatalog } from '../lib/agents';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { analysisHref } from '../lib/analysisUrl';
 
 const writeTools = mcpToolCatalog.filter((tool) => tool.access === 'write').length;
+const trustOptions = projectTrustSchema.options;
 
 interface AgentsPageProps {
   embedded?: boolean;
@@ -22,7 +19,7 @@ interface AgentsPageProps {
 
 export function AgentsPage({ embedded = false }: AgentsPageProps) {
   const { sessions } = useWorkspace();
-  const [trust, setTrust] = useState<TrustMode>('propose-first');
+  const [trust, setTrust] = useState<ProjectTrust>('propose');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const activeSessions = sessions.filter((session) => session.status !== 'idle').length;
   const toggleSession = (id: string) =>
@@ -48,7 +45,7 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />
         <Metric label="MCP tools" value={mcpToolCatalog.length} detail={`${writeTools} write`} />
         <Metric label="providers" value={providerCatalog.length} detail="one AgentPort" />
-        <Metric label="trust" value={trustModes.find((mode) => mode.id === trust)?.label ?? trust} detail="prototype default" tone="warn" />
+        <Metric label="trust" value={trust} detail="run mode · propose default" tone="warn" />
       </div>
 
       <div className="agents-layout">
@@ -111,24 +108,23 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             </ul>
           </Panel>
 
-          <Panel title="Trust mode" subtitle="applies to tags and patch writes">
+          <Panel title="Trust mode" subtitle="per-run mode for tags and patch writes">
             <div className="trust-grid">
-              {trustModes.map((mode) => (
+              {trustOptions.map((mode) => (
                 <button
-                  key={mode.id}
+                  key={mode}
                   type="button"
                   className="trust-option"
-                  aria-pressed={trust === mode.id}
-                  onClick={() => setTrust(mode.id)}
+                  aria-pressed={trust === mode}
+                  onClick={() => setTrust(mode)}
                 >
-                  <strong>{mode.label}</strong>
-                  <span>{mode.summary}</span>
+                  <strong>{mode}</strong>
                 </button>
               ))}
             </div>
             <p className="panel-note">
-              The default is still undecided. This prototype starts in propose-first and keeps every
-              action local.
+              Default is propose (ADR-0007). The dock selector overrides this for one run; the
+              persistent project default is saved in Settings → Project.
             </p>
           </Panel>
         </aside>

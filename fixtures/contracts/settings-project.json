@@ -1,0 +1,16 @@
+{
+  "configured": true,
+  "id": "atlas",
+  "name": "Atlas workspace",
+  "root": "/work/atlas",
+  "repos": [
+    { "key": "web", "path": "apps/web", "languages": ["typescript"] },
+    { "key": "core", "path": "crates/core", "languages": ["rust"] }
+  ],
+  "defaultTrust": "edit",
+  "plugins": ["typescript-native", "rust-native"],
+  "tags": ["core", "frontend"],
+  "taskProviders": ["local", "github"],
+  "dataSource": "real",
+  "warnings": []
+}
