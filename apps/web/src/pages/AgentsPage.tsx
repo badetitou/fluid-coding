@@ -5,16 +5,13 @@ import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { SessionList } from '../components/SessionList';
 import { Metric } from '../components/Metric';
-import {
-  mcpToolCatalog,
-  providerCatalog,
-  trustModes,
-  type TrustMode,
-} from '../lib/agents';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { analysisHref } from '../lib/analysisUrl';
-
-const writeTools = mcpToolCatalog.filter((tool) => tool.access === 'write').length;
+import { ForgeAccountsPanel } from './agents/ForgeAccountsPanel';
+import { ProviderList } from './agents/ProviderList';
+import { activeSessionCount, detectedProviderCount } from './agents/model';
+import { useAgentFacts } from './agents/useAgentFacts';
+import './agents/agents.css';
 
 interface AgentsPageProps {
   embedded?: boolean;
@@ -22,33 +19,43 @@ interface AgentsPageProps {
 
 export function AgentsPage({ embedded = false }: AgentsPageProps) {
   const { sessions } = useWorkspace();
-  const [trust, setTrust] = useState<TrustMode>('propose-first');
+  const facts = useAgentFacts();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const activeSessions = sessions.filter((session) => session.status !== 'idle').length;
+  const activeSessions = activeSessionCount(sessions);
   const toggleSession = (id: string) =>
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
+  const emptyText = (what: string) =>
+    facts.error ? 'Facts unavailable; see the error above.' : `No ${what} returned by the server.`;
 
   return (
     <div className={embedded ? 'agents-settings' : 'page'}>
-      {embedded ? null : <PageHeader
-        title="Agents are guests"
-        actions={
-          <div className="header-pills">
-            <Pill tone="accent" dot>
-              {activeSessions} active
-            </Pill>
-            <Pill tone="muted">{mcpToolCatalog.length} MCP tools</Pill>
-          </div>
-        }
-      />}
+      {embedded ? null : (
+        <PageHeader
+          title="Agents are guests"
+          actions={
+            <div className="header-pills">
+              <Pill tone="accent" dot>
+                {activeSessions} active
+              </Pill>
+              <Pill tone="muted">{facts.agents.length} agent manifests</Pill>
+            </div>
+          }
+        />
+      )}
+
+      {facts.error ? <p className="task-error">{facts.error}</p> : null}
 
       <div className="metric-strip">
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />
-        <Metric label="MCP tools" value={mcpToolCatalog.length} detail={`${writeTools} write`} />
-        <Metric label="providers" value={providerCatalog.length} detail="one AgentPort" />
-        <Metric label="trust" value={trustModes.find((mode) => mode.id === trust)?.label ?? trust} detail="prototype default" tone="warn" />
+        <Metric label="agents" value={facts.agents.length} detail="manifests from the server" />
+        <Metric label="languages" value={facts.languages.length} detail="static providers" />
+        <Metric
+          label="detected CLIs"
+          value={detectedProviderCount(facts.general)}
+          detail="General settings"
+        />
       </div>
 
       <div className="agents-layout">
@@ -68,69 +75,43 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             <SessionList sessions={sessions} selectedIds={selectedIds} onToggle={toggleSession} />
           </Panel>
 
-          <Panel
-            title="MCP tools"
-            subtitle="same tools for in-app and external agents"
-            actions={<Pill tone="muted">{writeTools} write</Pill>}
-            flush
-          >
-            <ul className="tool-grid">
-              {mcpToolCatalog.map((tool) => (
-                <li key={tool.name} className="tool-card" data-access={tool.access}>
-                  <div className="tool-title">
-                    <code className="tool-name">{tool.name}</code>
-                    <Pill tone={tool.access === 'write' ? 'violet' : 'muted'}>{tool.access}</Pill>
-                  </div>
-                  <p className="tool-summary">{tool.summary}</p>
-                  <code className="tool-params">{tool.params}</code>
-                </li>
-              ))}
-            </ul>
+          <Panel title="MCP tools" subtitle="not exposed by the server yet" flush>
+            <p className="agent-empty">
+              Tool catalogue not exposed by the server yet. No tool list is shown until GET
+              /api/tools exists.
+            </p>
           </Panel>
+
+          <ProviderList
+            title="Agent plugins"
+            subtitle="GET /api/agents/plugins"
+            loading={facts.loading}
+            facts={facts.agents}
+            empty={emptyText('agent manifests')}
+          />
+          <ProviderList
+            title="Language plugins"
+            subtitle="GET /api/languages/plugins"
+            loading={facts.loading}
+            facts={facts.languages}
+            empty={emptyText('language manifests')}
+          />
         </div>
 
         <aside className="agents-side">
-          <Panel title="Providers" subtitle="adapters behind AgentPort" flush>
-            <ul className="provider-list">
-              {providerCatalog.map((provider) => (
-                <li key={provider.id} className="provider-row">
-                  <span
-                    className={`status-dot ${provider.status === 'connected' ? 'is-online' : 'is-offline'}`}
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <strong>{provider.label}</strong>
-                    <span>{provider.transport}</span>
-                    <small>{provider.detail}</small>
-                  </div>
-                  <Pill tone={provider.status === 'connected' ? 'good' : 'muted'}>
-                    {provider.status}
-                  </Pill>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
-          <Panel title="Trust mode" subtitle="applies to tags and patch writes">
-            <div className="trust-grid">
-              {trustModes.map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  className="trust-option"
-                  aria-pressed={trust === mode.id}
-                  onClick={() => setTrust(mode.id)}
-                >
-                  <strong>{mode.label}</strong>
-                  <span>{mode.summary}</span>
-                </button>
-              ))}
-            </div>
-            <p className="panel-note">
-              The default is still undecided. This prototype starts in propose-first and keeps every
-              action local.
-            </p>
-          </Panel>
+          <ProviderList
+            title="LLM providers"
+            subtitle="General settings · detected and path"
+            loading={facts.loading}
+            facts={facts.llms}
+            empty={emptyText('LLM providers')}
+          />
+          <ForgeAccountsPanel
+            accounts={facts.accounts}
+            loading={facts.accountsLoading}
+            error={facts.forgeError}
+            onConnected={facts.reloadAccounts}
+          />
         </aside>
       </div>
     </div>
