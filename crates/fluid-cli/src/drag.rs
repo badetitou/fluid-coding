@@ -16,8 +16,10 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use raw_window_handle::{AppKitWindowHandle, HasWindowHandle, RawWindowHandle};
 use tao::window::Window;
 
-/// Height of the native titlebar band, in logical points.
-pub(crate) const STRIP_HEIGHT: f64 = 28.0;
+/// Height of the draggable band, in logical points. It matches the web topbar
+/// (`.topbar` `min-height: 52px` in `apps/web/src/styles.css`) so the whole bar
+/// moves the window, not only its upper half.
+pub(crate) const STRIP_HEIGHT: f64 = 52.0;
 
 /// A topbar control rect in CSS viewport coordinates (origin top-left).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -39,6 +41,12 @@ define_class!(
     pub(crate) struct DragStrip;
 
     impl DragStrip {
+        /// A click on an inactive window should start a drag, as on a native title bar.
+        #[unsafe(method(acceptsFirstMouse:))]
+        fn accepts_first_mouse(&self, _event: Option<&NSEvent>) -> bool {
+            true
+        }
+
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
             let Some(window) = self.window() else {
@@ -174,8 +182,10 @@ pub(crate) fn install(window: &Window) -> Option<Retained<DragStrip>> {
     // SAFETY: AppKit calls happen on the main thread, after tao created the window.
     let strip: Retained<DragStrip> =
         unsafe { msg_send![DragStrip::alloc(mtm), initWithFrame: frame] };
+    // Keep the top edge pinned while the window resizes: the flexible margin is the
+    // bottom one (`ViewMinYMargin`), since the origin is measured from the bottom.
     strip.setAutoresizingMask(
-        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewMaxYMargin,
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewMinYMargin,
     );
     content.addSubview(&strip);
     Some(strip)

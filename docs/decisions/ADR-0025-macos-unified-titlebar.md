@@ -23,7 +23,7 @@ Keep `tao` + `wry` and reproduce the two halves of the Electron trick locally:
   `with_titlebar_transparent(true)`, `with_title_hidden(true)`,
   `with_fullsize_content_view(true)` and an explicit traffic-light inset. The
   webview is transparent so the themed topbar paints the whole band.
-- `crates/fluid-cli/src/drag.rs` adds a transparent `NSView` over the full 28pt
+- `crates/fluid-cli/src/drag.rs` adds a transparent `NSView` over the full 52pt
   band. Its `mouseDown:` calls `performWindowDragWithEvent:` (or `performZoom:`
   on double-click), which is what Electron does behind `app-region: drag`.
   Traffic-light buttons stay above the strip and remain clickable. The web
@@ -44,7 +44,7 @@ root element and CSS is the only consumer.
 - The native title string disappears and the traffic lights sit inside the
   themed topbar band, with one continuous surface instead of two.
 - Window movement and double-click zoom still work without a Chromium runtime.
-- The strip covers the whole titlebar band except the published control rects;
+- The strip covers the whole topbar band except the published control rects;
   dragging works from empty topbar space and the controls stay clickable. In
   fullscreen the strip is hidden and the CSS indent drops via the
   `data-fullscreen` marker, because AppKit hides the controls.

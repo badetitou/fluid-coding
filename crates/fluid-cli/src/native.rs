@@ -25,7 +25,10 @@ const SHELL_MARKER_JS: &str = "document.documentElement.dataset.shell='mac';\
 /// covers the whole titlebar band, so only these controls must let clicks pass
 /// through to the webview.
 const DRAG_EXCLUSIONS_JS: &str = r#"(function () {
+  var last = '';
+  var queued = false;
   function publish() {
+    queued = false;
     var bar = document.querySelector('.topbar');
     if (!bar || !window.ipc) return;
     var rects = [];
@@ -36,17 +39,27 @@ const DRAG_EXCLUSIONS_JS: &str = r#"(function () {
         rects.push({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
       }
     }
-    window.ipc.postMessage(JSON.stringify({ kind: 'drag-exclusions', rects: rects }));
+    var message = JSON.stringify({ kind: 'drag-exclusions', rects: rects });
+    if (message === last) return;
+    last = message;
+    window.ipc.postMessage(message);
   }
-  window.__fluidPublishDragExclusions = publish;
+  // Coalesce bursts of DOM changes into one publish per frame.
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(publish);
+  }
+  window.__fluidPublishDragExclusions = schedule;
   function attach() {
-    var bar = document.querySelector('.topbar');
-    if (!bar) { requestAnimationFrame(attach); return; }
+    if (!document.querySelector('.topbar')) { requestAnimationFrame(attach); return; }
+    // Observe the whole document: React may replace the topbar node on navigation,
+    // and an observer bound to the old node would stop publishing.
     if (window.MutationObserver) {
-      new MutationObserver(publish).observe(bar, { childList: true, subtree: true, attributes: true });
+      new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
     }
-    window.addEventListener('resize', publish);
-    publish();
+    window.addEventListener('resize', schedule);
+    schedule();
   }
   requestAnimationFrame(attach);
 })();"#;
@@ -227,6 +240,8 @@ mod tests {
     fn drag_exclusions_are_published_from_the_topbar_controls() {
         assert!(DRAG_EXCLUSIONS_JS.contains("querySelectorAll('button, summary"));
         assert!(DRAG_EXCLUSIONS_JS.contains("kind: 'drag-exclusions'"));
-        assert!(DRAG_EXCLUSIONS_JS.contains("window.addEventListener('resize', publish)"));
+        assert!(DRAG_EXCLUSIONS_JS.contains("window.addEventListener('resize', schedule)"));
+        assert!(DRAG_EXCLUSIONS_JS.contains("observe(document.documentElement"));
+        assert!(DRAG_EXCLUSIONS_JS.contains("if (message === last) return;"));
     }
 }
