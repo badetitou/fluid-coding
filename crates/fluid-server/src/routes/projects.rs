@@ -5,7 +5,7 @@ use axum::{
 use fluid_core::{Project, Repo};
 use std::path::Path as FsPath;
 
-use crate::{AppState, CreateProjectRequest, ProjectPatch, error::ApiError, project_tasks};
+use crate::{AppState, CreateProjectRequest, ProjectPatch, error::ApiError, workspace};
 
 pub(crate) async fn list(State(state): State<AppState>) -> Json<Vec<Project>> {
     Json(state.inner.projects.read().await.list())
@@ -33,7 +33,7 @@ pub(crate) async fn create(
         let mut registry = state.inner.projects.write().await;
         registry.upsert(request)?
     };
-    project_tasks::replace(&state, &project, false).await?;
+    workspace::replace(&state, &project, false).await?;
     select_session_root(&state, &project).await;
     Ok(Json(project))
 }
@@ -58,8 +58,8 @@ pub(crate) async fn activate(
         .await
         .get(&id)
         .ok_or_else(|| ApiError::not_found(format!("project `{id}` not found")))?;
-    let demo_mode = project_tasks::is_demo(&state, &project).await;
-    project_tasks::replace(&state, &project, demo_mode).await?;
+    let demo_mode = workspace::is_demo(&state, &project).await;
+    workspace::replace(&state, &project, demo_mode).await?;
     let project = state.inner.projects.write().await.activate(&id)?;
     select_session_root(&state, &project).await;
     state.setup().mark_project_selected();

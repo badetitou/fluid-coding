@@ -30,7 +30,7 @@ fn public_remote_url(remote: &str) -> String {
 }
 
 pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
-    let base = state.inner.impact.base.clone();
+    let base = state.workspace().await.impact.base.clone();
     let registry = state.inner.projects.read().await;
     if !registry.is_configured() {
         return Json(RepoView {

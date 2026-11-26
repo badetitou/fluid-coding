@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use crate::{AppState, error::ApiError};
 
 pub(crate) async fn health(State(state): State<AppState>) -> Json<Value> {
-    let tags = state.inner.tags.read().await;
+    let workspace = state.workspace().await;
+    let tags = workspace.tags.read().await;
     let projects = state.inner.projects.read().await;
     let active = projects.active();
     Json(json!({
@@ -20,41 +21,41 @@ pub(crate) async fn health(State(state): State<AppState>) -> Json<Value> {
         "projectId": active.as_ref().map(|project| &project.id),
         "activeRepo": active.as_ref().map(|project| &project.active_repo),
         "projectCount": projects.list().len(),
-        "dataSource": state.inner.data_source,
-        "warnings": state.inner.warnings,
-        "generation": state.inner.generation,
-        "symbols": state.inner.graph.entities.len(),
-        "cells": state.inner.matrix.cells.len(),
-        "layers": state.inner.spec.layers.len(),
-        "domains": state.inner.spec.domains.len(),
+        "dataSource": workspace.data_source,
+        "warnings": workspace.warnings,
+        "generation": workspace.generation,
+        "symbols": workspace.graph.entities.len(),
+        "cells": workspace.matrix.cells.len(),
+        "layers": workspace.spec.layers.len(),
+        "domains": workspace.spec.domains.len(),
         "tags": tags.len(),
-        "tasks": state.inner.tasks.read().await.len(),
-        "changedFiles": state.inner.changed_files,
+        "tasks": workspace.tasks.read().await.len(),
+        "changedFiles": workspace.changed_files,
     }))
 }
 
 pub(crate) async fn matrix(State(state): State<AppState>) -> Json<CodeMatrix> {
-    Json(state.inner.matrix.clone())
+    Json(state.workspace().await.matrix.clone())
 }
 
 pub(crate) async fn impact(State(state): State<AppState>) -> Json<Impact> {
-    Json(state.inner.impact.clone())
+    Json(state.workspace().await.impact.clone())
 }
 
 pub(crate) async fn graph(State(state): State<AppState>) -> Json<CodeGraph> {
-    Json(state.inner.graph.clone())
+    Json(state.workspace().await.graph.clone())
 }
 
 pub(crate) async fn entity(
     State(state): State<AppState>,
     Path(key): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let entity = state
-        .inner
+    let workspace = state.workspace().await;
+    let entity = workspace
         .graph
         .entity(&key)
         .ok_or_else(|| ApiError::not_found("entity not found"))?;
-    let tags = state.inner.tags.read().await;
+    let tags = workspace.tags.read().await;
     let tag = tags.get(&key);
     Ok(Json(json!({
         "entity": entity,
@@ -78,7 +79,8 @@ pub(crate) async fn relations(
             )));
         }
     };
-    let relations = state.inner.graph.relations_of(&key, direction);
+    let workspace = state.workspace().await;
+    let relations = workspace.graph.relations_of(&key, direction);
     Ok(Json(json!({ "relations": relations })))
 }
 
@@ -88,7 +90,8 @@ pub(crate) struct RelationsQuery {
 }
 
 pub(crate) async fn tags(State(state): State<AppState>) -> Json<Vec<TagAssignment>> {
-    let tags = state.inner.tags.read().await;
+    let workspace = state.workspace().await;
+    let tags = workspace.tags.read().await;
     Json(tags.values().cloned().collect())
 }
 
@@ -103,7 +106,8 @@ pub(crate) async fn upsert_tag(
     if tag.status == TagStatus::Rejected {
         return Err(ApiError::bad_request("cannot store a rejected tag"));
     }
-    let mut tags = state.inner.tags.write().await;
+    let workspace = state.workspace().await;
+    let mut tags = workspace.tags.write().await;
     tags.upsert(tag.clone());
     Ok(Json(tag))
 }

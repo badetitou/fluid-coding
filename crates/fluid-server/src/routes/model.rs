@@ -19,15 +19,15 @@ pub(crate) struct AnalysisResponse {
 pub(crate) async fn analysis(
     State(state): State<AppState>,
 ) -> Result<Json<AnalysisResponse>, ApiError> {
-    let shared = state.clone();
+    let workspace = state.workspace().await;
+    let generation = workspace.generation.clone();
     let analysis = tokio::task::spawn_blocking(move || {
-        shared
-            .inner
+        workspace
             .analysis
             .get_or_init(|| {
                 analyze_with_seeds(
-                    &shared.inner.graph,
-                    &shared.inner.changed_symbols,
+                    &workspace.graph,
+                    &workspace.changed_symbols,
                     DEFAULT_MAX_DEPTH,
                 )
             })
@@ -36,7 +36,7 @@ pub(crate) async fn analysis(
     .await
     .map_err(|error| ApiError::internal(format!("analysis task failed: {error}")))?;
     Ok(Json(AnalysisResponse {
-        generation: state.inner.generation.clone(),
+        generation,
         analysis,
     }))
 }

@@ -139,7 +139,8 @@ pub(super) async fn mark_started(
         branch: Some(branch.to_string()),
         ..Default::default()
     };
-    let mut tasks = state.inner.tasks.write().await;
+    let workspace = state.workspace().await;
+    let mut tasks = workspace.tasks.write().await;
     patch_local(state, &mut tasks, &task.key, &patch).await?;
     Ok(())
 }

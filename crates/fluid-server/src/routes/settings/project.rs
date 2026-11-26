@@ -90,7 +90,8 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
             Vec::new(),
         ),
     };
-    let data_source = if state.inner.data_source == "real" {
+    let workspace = state.workspace().await;
+    let data_source = if workspace.data_source == "real" {
         DataSourceView::Real
     } else {
         DataSourceView::Demo
@@ -105,7 +106,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
         plugins,
         task_providers,
         data_source,
-        warnings: state.inner.warnings.clone(),
+        warnings: workspace.warnings.clone(),
     })
 }
 

@@ -20,8 +20,8 @@ pub(crate) async fn changes(State(state): State<AppState>) -> Json<Vec<FileDiff>
 }
 
 pub(crate) async fn checks(State(state): State<AppState>) -> Json<Vec<CheckResult>> {
-    let proposed_tags = state
-        .inner
+    let workspace = state.workspace().await;
+    let proposed_tags = workspace
         .tags
         .read()
         .await
@@ -29,7 +29,7 @@ pub(crate) async fn checks(State(state): State<AppState>) -> Json<Vec<CheckResul
         .filter(|tag| tag.status == TagStatus::Proposed)
         .count();
     Json(derive_checks(&CheckFacts {
-        index_warnings: &state.inner.warnings,
+        index_warnings: &workspace.warnings,
         proposed_tags,
     }))
 }

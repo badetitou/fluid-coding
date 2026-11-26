@@ -22,7 +22,6 @@ mod error;
 mod forge;
 mod llm;
 mod process_path;
-mod project_tasks;
 mod projects;
 mod routes;
 mod security;
@@ -31,11 +30,14 @@ mod settings;
 mod setup;
 mod telemetry;
 mod time;
+mod workspace;
 
 #[cfg(test)]
 mod security_tests;
 #[cfg(test)]
 mod session_traces_tests;
+#[cfg(test)]
+mod workspace_tests;
 
 pub(crate) use app_state::AppState;
 pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, RegistryError};

@@ -186,10 +186,11 @@ fn in_review(tasks: &[Task]) -> Vec<ReviewTask> {
 pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let mut errors = Vec::new();
     let latest = read_latest_session(&state, &mut errors).await;
-    let tasks: Vec<Task> = state.inner.tasks.read().await.values().cloned().collect();
+    let workspace = state.workspace().await;
+    let tasks: Vec<Task> = workspace.tasks.read().await.values().cloned().collect();
     let patches: Vec<PatchProposal> = state.inner.patches.read().await.values().cloned().collect();
     let applied: BTreeSet<String> = state.inner.applied_patches.read().await.clone();
-    let tags: Vec<TagAssignment> = state.inner.tags.read().await.values().cloned().collect();
+    let tags: Vec<TagAssignment> = workspace.tags.read().await.values().cloned().collect();
     let project = state.inner.projects.read().await.active();
     let inputs = NowInputs {
         latest: latest.as_ref(),
@@ -197,7 +198,7 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
         patches: &patches,
         applied: &applied,
         tags: &tags,
-        warnings: &state.inner.warnings,
+        warnings: &workspace.warnings,
         errors,
     };
     let now = aggregate(inputs, |key| {

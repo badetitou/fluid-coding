@@ -207,9 +207,9 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
             .prompt
             .contains("Implement task local:1 — First task")
     );
+    let workspace = state.workspace().await;
     assert_eq!(
-        state
-            .inner
+        workspace
             .tasks
             .read()
             .await

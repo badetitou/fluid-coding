@@ -49,7 +49,9 @@ pub(crate) async fn list_tasks(
         offset: query.offset.unwrap_or_default(),
     };
     super::task_forge::refresh(&state, task_query.source).await?;
-    Ok(Json(state.inner.tasks.read().await.list(&task_query)))
+    Ok(Json(
+        state.workspace().await.tasks.read().await.list(&task_query),
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -72,7 +74,8 @@ pub(crate) async fn get_task(
     State(state): State<AppState>,
     Path(key): Path<String>,
 ) -> Result<Json<Task>, ApiError> {
-    let tasks = state.inner.tasks.read().await;
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
     tasks
         .get(&key)
         .cloned()
@@ -99,8 +102,8 @@ pub(crate) async fn start_task(
     Path(key): Path<String>,
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
-    let task = state
-        .inner
+    let workspace = state.workspace().await;
+    let task = workspace
         .tasks
         .read()
         .await
@@ -221,10 +224,17 @@ pub(crate) async fn create_task(
             ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, &issue),
         }
         .ok_or_else(|| ApiError::internal("forge returned an issue the board cannot display"))?;
-        state.inner.tasks.write().await.upsert(task.clone());
+        state
+            .workspace()
+            .await
+            .tasks
+            .write()
+            .await
+            .upsert(task.clone());
         return Ok(Json(task));
     }
-    let mut tasks = state.inner.tasks.write().await;
+    let workspace = state.workspace().await;
+    let mut tasks = workspace.tasks.write().await;
     let task = super::task_local::create_local(&state, &mut tasks, draft).await?;
     Ok(Json(task))
 }
@@ -234,7 +244,8 @@ pub(crate) async fn patch_task(
     Path(key): Path<String>,
     Json(patch): Json<TaskPatch>,
 ) -> Result<Json<Task>, ApiError> {
-    let mut tasks = state.inner.tasks.write().await;
+    let workspace = state.workspace().await;
+    let mut tasks = workspace.tasks.write().await;
     let task = super::task_local::patch_local(&state, &mut tasks, &key, &patch).await?;
     Ok(Json(task))
 }
@@ -245,7 +256,8 @@ pub(crate) async fn task_brief(
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<TaskBrief>, ApiError> {
     let context = brief_context(&query);
-    let tasks = state.inner.tasks.read().await;
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
     let task = tasks
         .get(&key)
         .ok_or_else(|| ApiError::not_found("task not found"))?;
@@ -281,7 +293,8 @@ pub(crate) async fn task_local_markdown(
     State(state): State<AppState>,
     Path(key): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let tasks = state.inner.tasks.read().await;
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
     let task = tasks
         .get(&key)
         .ok_or_else(|| ApiError::not_found("task not found"))?;
