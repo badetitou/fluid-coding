@@ -4,6 +4,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
 import { AgentsPage } from '../pages/AgentsPage';
 import { GeneralSettingsPanel } from './GeneralSettingsPanel';
+import { TeamsPanel } from '../teams/TeamsPanel';
 import { settingsHealthPill } from './healthState';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
 import { nextSettingsTab, settingsTabs, type SettingsTab } from './model';
@@ -84,7 +85,10 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         ) : tab === 'project' ? (
           <ProjectSettingsPanel controller={project} />
         ) : (
-          <AgentsPage embedded />
+          <div className="settings-panel-stack">
+            <TeamsPanel />
+            <AgentsPage embedded />
+          </div>
         )}
       </div>
     </div>
