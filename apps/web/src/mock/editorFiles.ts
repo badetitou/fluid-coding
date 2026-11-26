@@ -1,4 +1,4 @@
-import { miller } from './data';
+import { miller } from './miller';
 import type { WorkspaceFile } from '../lib/patches';
 
 const applyTagSource = miller.code.map((line) => line.text).join('\n');

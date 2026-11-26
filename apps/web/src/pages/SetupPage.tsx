@@ -9,7 +9,7 @@ import { PermissionConsent } from '../components/setup/PermissionConsent';
 import { ReviewPanel } from '../components/setup/ReviewPanel';
 import { SetupTabs } from '../components/setup/SetupTabs';
 import { useSetup } from '../hooks/useSetup';
-import { missingPermissions, requiredPermissions } from '../lib/setup';
+import { missingPermissions, requiredPermissions } from '../lib/setupCore';
 
 export function SetupPage() {
   const {

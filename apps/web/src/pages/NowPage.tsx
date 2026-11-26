@@ -2,11 +2,13 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { buildBriefFacts } from '../lib/brief';
-import { formatCount, formatPercent, plural } from '../lib/format';
+import { formatCount } from '../lib/format';
 import { matrixStats } from '../lib/structure';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
 import { ChecksList } from '../components/ChecksList';
-import { Metric } from '../components/Metric';
+import { NowHero } from '../components/now/NowHero';
+import { NowMetrics } from '../components/now/NowMetrics';
+import { TagQueuePanel } from '../components/now/TagQueuePanel';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { SessionList } from '../components/SessionList';
@@ -21,87 +23,14 @@ export function NowPage() {
   const orphaned = ws.tags.filter((tag) => tag.status === 'orphaned');
   return (
     <div className="page page-now">
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">
-            <span className="live-dot" aria-hidden="true" />
-            working tree · main → HEAD
-          </p>
-          <h1>Review the current change.</h1>
-          <div className="hero-actions">
-            <Link className="btn btn-primary" to="/changes">
-              Open change review
-            </Link>
-            <Link className="btn" to="/structure">
-              Inspect structure
-            </Link>
-          </div>
-        </div>
-        <div className="hero-panel" aria-label="Current change summary">
-          <div className="hero-panel-head">
-            <span className="brief-label">current change</span>
-            <Pill tone="warn" dot>
-              medium risk
-            </Pill>
-          </div>
-          <div className="hero-panel-row">
-            <span>base</span>
-            <code>main</code>
-          </div>
-          <div className="hero-panel-row">
-            <span>working tree</span>
-            <code>{plural(briefFacts.files, 'file')}</code>
-          </div>
-          <div className="hero-panel-row">
-            <span>diff</span>
-            <code>
-              <span className="diff-add">+{briefFacts.additions}</span>{' '}
-              <span className="diff-del">−{briefFacts.deletions}</span>
-            </code>
-          </div>
-          <div className="hero-panel-row">
-            <span>checks</span>
-            <code>
-              {briefFacts.checkCounts.fail} fail · {briefFacts.checkCounts.warn} warn
-            </code>
-          </div>
-          <div className="hero-panel-row">
-            <span>intent</span>
-            <Pill tone="violet">agent</Pill>
-          </div>
-        </div>
-      </section>
+      <NowHero facts={briefFacts} />
 
-      <div className="metric-strip">
-        <Metric
-          label="files changed"
-          value={briefFacts.files}
-          detail={
-            <>
-              <span className="diff-add">+{briefFacts.additions}</span> /{' '}
-              <span className="diff-del">−{briefFacts.deletions}</span>
-            </>
-          }
-        />
-        <Metric
-          label="structure cells"
-          value={stats.changed}
-          detail={`${stats.impacted} impacted`}
-          tone="danger"
-        />
-        <Metric
-          label="tag proposals"
-          value={proposed.length}
-          detail={`${orphaned.length} orphaned`}
-          tone="warn"
-        />
-        <Metric
-          label="failing checks"
-          value={briefFacts.checkCounts.fail}
-          detail={`${briefFacts.checkCounts.warn} warnings`}
-          tone="danger"
-        />
-      </div>
+      <NowMetrics
+        facts={briefFacts}
+        stats={stats}
+        proposed={proposed.length}
+        orphaned={orphaned.length}
+      />
 
       <div className="now-grid">
         <div className="now-main">
@@ -167,32 +96,7 @@ export function NowPage() {
             <SessionList sessions={sessions} compact />
           </Panel>
 
-          <Panel
-            title="Tag queue"
-            subtitle={`${proposed.length} proposals · ${orphaned.length} orphaned`}
-            actions={
-              <Link className="text-link" to="/tags">
-                Review →
-              </Link>
-            }
-          >
-            <ul className="tag-queue">
-              {proposed.map((tag) => (
-                <li key={tag.id}>
-                  <span className="tag-queue-target">{tag.target}</span>
-                  <span className="tag-queue-meta">
-                    {formatPercent(tag.confidence ?? 0)}
-                    <span className="confidence-bar" aria-hidden="true">
-                      <i style={{ width: formatPercent(tag.confidence ?? 0) }} />
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="panel-note">
-              {orphaned.length} orphaned tags need a re-key. Proposals are local until accepted.
-            </p>
-          </Panel>
+          <TagQueuePanel proposed={proposed} orphaned={orphaned} />
         </aside>
       </div>
     </div>
