@@ -13,10 +13,12 @@ interface TaskComposerProps {
   projectName: string;
   /** Injectable for tests; the real Home passes nothing and gets the shared settings hook. */
   chat?: ChatSettingsController;
+  /** The conversation is shown elsewhere (the chat view): keep the transcript and draft out of the bar. */
+  inChat?: boolean;
 }
 
 /** Full-width entry point on Home: describe a task, confirm the agent's draft, create it. */
-export function TaskComposer({ controller, projectName, chat }: TaskComposerProps) {
+export function TaskComposer({ controller, projectName, chat, inChat = false }: TaskComposerProps) {
   const { phase, offline, draft, messages, error, notice } = controller;
   const localChat = useChatSettings();
   const activeChat = chat ?? localChat;
@@ -57,15 +59,15 @@ export function TaskComposer({ controller, projectName, chat }: TaskComposerProp
         </p>
       ) : null}
       {/* Kept mounted so the live region exists before the first message is announced. */}
-      <ol className="task-intake-log home-composer-log" aria-live="polite">
-        {visibleTurns(messages).map((message, index) => (
+      <ol className="task-intake-log home-composer-log" aria-live="polite" hidden={inChat}>
+        {(inChat ? [] : visibleTurns(messages)).map((message, index) => (
           <li key={index} className={`task-intake-turn ${message.role}`}>
             <span className="task-intake-role">{message.role === 'user' ? 'You' : 'Agent'}</span>
             <p>{message.content}</p>
           </li>
         ))}
       </ol>
-      {draft ? (
+      {draft && !inChat ? (
         <TaskDraftCard draft={draft} busy={phase !== 'proposed'} onCreate={controller.create}
           onDiscard={controller.discard} />
       ) : null}

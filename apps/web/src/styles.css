@@ -1036,3 +1036,35 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 @keyframes setup-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 480px) { .setup-details-summary .panel-note { display: none; } }
 @media (prefers-reduced-motion: reduce) { .setup-found { animation: none; } }
+
+/* Home chat mode (#22): cards give way to a conversation; the composer is pinned under it.
+   Motion is driven from pages/now/chatMotion.ts (transform and opacity); reduced motion is instant there. */
+.now-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.now-composer { min-width: 0; }
+.home-composer-log[hidden], .now-head-side[hidden] { display: none; }
+.now-page[data-mode='chat'], .now-page[data-mode='returning'] { min-height: 100%; }
+.now-composer[data-pinned='true'] { order: 3; position: sticky; bottom: 0; z-index: 5; margin-top: auto; padding: 14px 0 0; background: linear-gradient(to top, var(--bg) 78%, transparent); }
+.now-composer[data-pinned='true'] .home-composer { max-width: 860px; margin: 0 auto; }
+.now-composer[data-pinned='true'] .home-composer-bar { box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25); }
+.now-back { align-self: center; white-space: nowrap; }
+.now-chat { order: 2; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 860px; margin: 0 auto; min-width: 0; flex: 1; }
+.now-chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.now-chat-empty { margin: 0; color: var(--ink-3); font-size: 13px; }
+.now-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(78%, 620px); }
+.now-msg-who { color: var(--ink-2); font-size: 11px; }
+.now-msg-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.now-msg.user { align-self: flex-end; align-items: flex-end; }
+.now-msg.user .now-msg-body { padding: 8px 13px; border-radius: 14px 14px 4px 14px; border: 1px solid var(--teal); background: var(--teal-dim); color: var(--ink); }
+.now-msg.agent { align-self: flex-start; max-width: min(88%, 680px); }
+.now-typing { margin: 0; display: flex; gap: 4px; padding: 6px 0; }
+.now-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: now-blink 1.2s ease-in-out infinite; }
+.now-typing span:nth-child(2) { animation-delay: 0.15s; }
+.now-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes now-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .now-typing span { animation: none; } }
+.now-chat-draft { max-width: min(92%, 680px); min-width: 0; }
+.now-chat-end { height: 1px; scroll-margin-bottom: 8px; }
+@media (max-width: 720px) {
+  .now-msg, .now-msg.agent { max-width: 92%; }
+  .now-head .now-back { order: 3; }
+}
