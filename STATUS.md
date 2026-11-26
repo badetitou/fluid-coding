@@ -58,6 +58,9 @@ Updated: 2026-11-26
   the Tasks board creates or reuses a per-task git worktree under `.fluid-coding/worktrees/`, runs the
   Fluid Agent from Settings on the deterministic brief, opens the recorded conversation in the dock,
   and scopes patch apply/checkpoint restore to that worktree. The dirty main checkout is untouched.
+- **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md)): the Board's create form
+  has an "Explain with the agent" chat; `POST /api/tasks/intake` returns a draft issue with sub-tasks,
+  which the user reviews before the normal `POST /api/tasks` creates it.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.

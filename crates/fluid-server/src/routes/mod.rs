@@ -17,6 +17,7 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_forge;
+mod task_intake;
 mod task_local;
 mod tasks;
 
@@ -60,6 +61,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tags", get(general::tags).post(general::upsert_tag))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
+        .route("/tasks/intake", post(task_intake::intake))
         .route("/tasks/warnings", get(task_local::warnings))
         .route(
             "/tasks/{key}",

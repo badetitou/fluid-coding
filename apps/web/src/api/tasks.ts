@@ -1,6 +1,8 @@
 import {
   taskBriefSchema,
   taskDraftSchema,
+  taskIntakeReplySchema,
+  taskIntakeRequestSchema,
   taskPath,
   taskProviderManifestSchema,
   taskQuery as taskQueryString,
@@ -12,6 +14,8 @@ import {
   type TaskBrief,
   type TaskContext,
   type TaskDraft,
+  type TaskIntakeMessage,
+  type TaskIntakeReply,
   type TaskPatch,
   type TaskProviderManifest,
   type TaskWarning,
@@ -44,6 +48,15 @@ export const api = {
     }
     return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
       (value) => startTaskResponseSchema.parse(value),
+    );
+  },
+  intakeTask(messages: TaskIntakeMessage[]): Promise<TaskIntakeReply> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('The task intake needs the server: run with VITE_API_MODE=server.'));
+    }
+    const valid = taskIntakeRequestSchema.parse({ messages });
+    return sendJson<unknown>('/tasks/intake', 'POST', valid).then((value) =>
+      taskIntakeReplySchema.parse(value),
     );
   },
   tasks(query: TaskQueryParams = {}): Promise<Task[]> {

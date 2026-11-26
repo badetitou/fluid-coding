@@ -16,3 +16,14 @@ describe('TaskCreateForm', () => {
     expect(markup).toContain('value="gitlab"');
   });
 });
+
+describe('TaskCreateForm agent intake', () => {
+  it('offers the agent intake without showing the chat first', () => {
+    const markup = renderToStaticMarkup(
+      <TaskCreateForm onSubmit={() => undefined} onCancel={() => undefined} />,
+    );
+
+    expect(markup).toContain('Explain with the agent');
+    expect(markup).not.toContain('Explain what you want to do');
+  });
+});
