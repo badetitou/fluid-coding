@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useReducer } from 'react';
-import {
-  setupGuidedInputSchema,
-  setupRequestSchema,
-  type SetupApplyResult,
-  type SetupGuidedInput,
-  type SetupProposal,
-  type SetupRequest,
-  type SetupStatus,
-} from '@fluid-coding/contracts';
+import type { SetupGuidedInput, SetupRequest } from '@fluid-coding/contracts';
 import { setupApi } from '../api/setup';
-import { seedGuidedFromDetection } from '../app/setupSeed';
 import { errorMessage } from '../lib/agentWorkbench';
 import {
   mergeProposal,
@@ -18,96 +9,10 @@ import {
   type ProposalPatch,
   type SetupMode,
 } from '../lib/setup';
+import { initialState, setupReducer, type SetupState } from './setupReducer';
+import { buildSetupRequest } from '../lib/setupRequest';
 
-export interface SetupState {
-  mode: SetupMode;
-  guided: SetupGuidedInput;
-  chatText: string;
-  status: SetupStatus | null;
-  proposal: SetupProposal | null;
-  allowedPermissions: string[];
-  busy: boolean;
-  applying: boolean;
-  applied: SetupApplyResult | null;
-  error: string | null;
-  /** True once detected facts have seeded the form; never re-seed after that. */
-  detectionSeeded: boolean;
-  guidedDirty: boolean;
-}
-
-type SetupAction =
-  | { type: 'mode'; value: SetupMode }
-  | { type: 'guided'; value: Partial<SetupGuidedInput> }
-  | { type: 'chatText'; value: string }
-  | { type: 'status'; value: SetupStatus }
-  | { type: 'proposal'; value: SetupProposal }
-  | { type: 'permission'; permission: string; allowed: boolean }
-  | { type: 'busy'; value: boolean }
-  | { type: 'applying'; value: boolean }
-  | { type: 'applied'; value: SetupApplyResult }
-  | { type: 'error'; value: string | null };
-
-const initialState: SetupState = {
-  mode: 'guided',
-  guided: setupGuidedInputSchema.parse({ repos: [{ repoKey: 'app', path: '.' }] }),
-  chatText: '',
-  status: null,
-  proposal: null,
-  allowedPermissions: [],
-  busy: false,
-  applying: false,
-  applied: null,
-  error: null,
-  detectionSeeded: false,
-  guidedDirty: false,
-};
-
-function setupReducer(state: SetupState, action: SetupAction): SetupState {
-  switch (action.type) {
-    case 'mode':
-      return { ...state, mode: action.value, error: null };
-    case 'guided':
-      return {
-        ...state,
-        guided: { ...state.guided, ...action.value },
-        guidedDirty: true,
-        error: null,
-      };
-    case 'chatText':
-      return { ...state, chatText: action.value, error: null };
-    case 'status': {
-      const seeded = seedGuidedFromDetection(state.guided, action.value.detectedWorkspace, {
-        seeded: state.detectionSeeded,
-        dirty: state.guidedDirty,
-      });
-      return { ...state, status: action.value, guided: seeded.guided, detectionSeeded: seeded.seeded };
-    }
-    case 'proposal':
-      return {
-        ...state,
-        proposal: action.value,
-        applied: null,
-        allowedPermissions: [],
-        error: null,
-      };
-    case 'permission': {
-      const allowed = action.allowed
-        ? [...new Set([...state.allowedPermissions, action.permission])]
-        : state.allowedPermissions.filter((permission) => permission !== action.permission);
-      return { ...state, allowedPermissions: allowed };
-    }
-    case 'busy':
-      return { ...state, busy: action.value };
-    case 'applying':
-      return { ...state, applying: action.value };
-    case 'applied':
-      return { ...state, applied: action.value, error: null };
-    case 'error':
-      return { ...state, error: action.value };
-    default:
-      return state;
-  }
-}
+export type { SetupState } from './setupReducer';
 
 export interface SetupController {
   state: SetupState;
@@ -143,29 +48,12 @@ export function useSetup(): SetupController {
   const propose = useCallback(async () => {
     let request: SetupRequest;
     try {
-      if (state.mode === 'guided') {
-        if (!state.guided.name.trim() || !state.guided.root.trim()) {
-          dispatch({ type: 'error', value: 'Enter a project name and root path before proposing.' });
-          return;
-        }
-        request = setupRequestSchema.parse({ mode: 'guided', guided: state.guided });
-      } else {
-        if (!state.chatText.trim()) {
-          dispatch({ type: 'error', value: 'Describe the project you want to set up.' });
-          return;
-        }
-        request = setupRequestSchema.parse({
-          mode: 'chat',
-          text: state.chatText,
-          // Chat derives repos, languages and plugins from the text and the scan.
-          guided: setupGuidedInputSchema.parse({
-            name: state.guided.name,
-            root: state.guided.root,
-            trust: state.guided.trust,
-            taskProvider: state.guided.taskProvider,
-          }),
-        });
+      const built = buildSetupRequest(state.mode, state.guided, state.chatText);
+      if (!built.ok) {
+        dispatch({ type: 'error', value: built.message });
+        return;
       }
+      request = built.request;
     } catch (error) {
       dispatch({ type: 'error', value: errorMessage(error) });
       return;
