@@ -37,8 +37,12 @@ crates; no other crate or route was changed.
 `analyze`, `analyze_with_depth` and `analyze_with_seeds` delegate cycles to
 `model_analysis::Cycle` and impact to `model_analysis::Propagation` with `Direction::Callers`,
 `Calls` + `References` edges and depth 3 by default. Results are sorted by key so two runs on the
-same graph are byte-for-byte identical. `ModelAnalysis` carries `cycles`, `cyclicEntities`,
-`impact` (`key`, `distance`, `direction`), `entityCount`, `relationCount` and `warnings`.
+same graph are byte-for-byte identical. `ModelAnalysis` carries `cycles` (components of two or more entities), `cyclicEntities`,
+`selfCalls` / `selfCallCount` (single-entity components, kept apart because name-resolved call
+edges produce many false self-calls), `propagation` (`key`, `distance`, `direction`), `degrees`
+(top fan-in + fan-out rows), `unused` / `unusedCount` (isolated source entities, capped),
+`entityCount`, `relationCount` and `warnings`. `GET /api/model/analysis` serves it with the
+index `generation`, computed once per generation.
 
 Seeds come from the changed symbols supplied by the caller (`Changed::symbols` or
 `ImpactRequest::changed_symbols`). `CodeGraph` itself has no change set, so `analyze` and

@@ -12,6 +12,8 @@ use model_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::model_rows::{DegreeRow, UnusedRow, degree_rows, unused_rows};
+
 /// Depth used by [`analyze`] when the caller does not give one. Matches `ImpactRequest`.
 pub const DEFAULT_MAX_DEPTH: usize = 3;
 
@@ -28,10 +30,24 @@ pub struct ImpactRow {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelAnalysis {
-    /// Cyclic components, each keyed and sorted lexicographically.
+    /// Cyclic components of two or more entities, each keyed and sorted lexicographically.
+    /// Call edges are resolved by name by the language providers, so a cycle is a lead to check
+    /// in the source, not a proof.
     pub cycles: Vec<Vec<String>>,
+    /// Entities that belong to a multi-entity cycle.
     pub cyclic_entities: usize,
-    pub impact: Vec<ImpactRow>,
+    /// Keys of entities with a self-edge (recursion, or a same-name call the provider could not
+    /// tell apart), sorted.
+    pub self_calls: Vec<String>,
+    pub self_call_count: usize,
+    /// Entity-level callers propagation from the changed symbols (entity hops, not cell hops).
+    pub propagation: Vec<ImpactRow>,
+    /// Highest fan-in plus fan-out first, capped at [`crate::model_rows::MAX_DEGREE_ROWS`].
+    pub degrees: Vec<DegreeRow>,
+    /// Isolated source entities (no incoming or outgoing use), capped at [`crate::model_rows::MAX_UNUSED_ROWS`].
+    pub unused: Vec<UnusedRow>,
+    /// Number of unused source entities before the cap.
+    pub unused_count: usize,
     pub entity_count: usize,
     pub relation_count: usize,
     /// Reports a failed upstream analysis instead of guessing.
@@ -143,6 +159,11 @@ pub fn analyze_with_seeds(
         })
         .collect();
     cycle_keys.sort();
+    let (self_calls, cycle_keys): (Vec<_>, Vec<_>) = cycle_keys
+        .into_iter()
+        .partition(|component| component.len() == 1);
+    let self_calls: Vec<String> = self_calls.into_iter().flatten().collect();
+    let cyclic_entities = cycle_keys.iter().map(Vec::len).sum();
 
     let mut seeds: Vec<EntityId> = changed_symbols
         .iter()
@@ -181,10 +202,18 @@ pub fn analyze_with_seeds(
         .collect();
     impact_rows.sort_by(|left, right| left.key.cmp(&right.key));
 
+    let degrees = degree_rows(&model, graph, &mut warnings);
+    let (unused, unused_count) = unused_rows(&model, graph, &mut warnings);
+
     ModelAnalysis {
         cycles: cycle_keys,
-        cyclic_entities: cycles.cyclic_entities,
-        impact: impact_rows,
+        cyclic_entities,
+        self_call_count: self_calls.len(),
+        self_calls,
+        propagation: impact_rows,
+        degrees,
+        unused,
+        unused_count,
         entity_count: model.entity_count(),
         relation_count: model.relation_count(),
         warnings,
@@ -192,106 +221,5 @@ pub fn analyze_with_seeds(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use fluid_core::{CodeEntity, CodeRelation};
-
-    fn fixture() -> CodeGraph {
-        let mut a = CodeEntity::local("a", FluidEntityKind::Class, "A");
-        a.language = Some("rust".into());
-        a.file = Some("src/a.rs".into());
-        a.range = Some(SourceRange::new(0, 0, 4, 0));
-        let mut b = CodeEntity::local("b", FluidEntityKind::Trait, "B");
-        b.file = Some("src/b.rs".into());
-        b.range = Some(SourceRange::new(1, 0, 3, 0));
-        b.parent_key = Some("a".into());
-        let leaf = CodeEntity::local("leaf", FluidEntityKind::Unknown, "Leaf");
-        CodeGraph::new(
-            vec![a, b, leaf],
-            vec![
-                CodeRelation::new("a", "b", FluidRelationKind::Calls),
-                CodeRelation::new("b", "a", FluidRelationKind::Calls),
-                CodeRelation::new("leaf", "a", FluidRelationKind::Calls),
-                CodeRelation::new("ghost", "a", FluidRelationKind::Calls),
-                CodeRelation::new("a", "ghost", FluidRelationKind::References),
-            ],
-        )
-    }
-
-    #[test]
-    fn mapping_is_faithful_and_unknown_endpoints_are_skipped() {
-        let model = to_model(&fixture());
-        assert_eq!(model.entity_count(), 3);
-        assert_eq!(model.relation_count(), 3);
-        let a = model.by_key("a").expect("a");
-        assert_eq!(a.kind(), EntityKind::Class);
-        assert_eq!(a.name(), "A");
-        assert_eq!(a.language().map(LanguageId::as_str), Some("rust"));
-        assert_eq!(a.range(), Some(Range::new(0, 0, 4, 0)));
-        let b = model.by_key("b").expect("b");
-        assert_eq!(b.kind(), EntityKind::Trait);
-        assert_eq!(b.parent().map(|p| p.key()), Some("a"));
-        assert_eq!(model.by_key("leaf").expect("leaf").kind_name(), "unknown");
-        let call = model
-            .relations()
-            .find(|r| r.from().key() == "a" && r.to().key() == "b")
-            .expect("a calls b");
-        assert_eq!(call.provenance(), Provenance::Derived);
-        assert_eq!(call.sites(), &[Range::new(0, 0, 4, 0)]);
-        assert!(model.relations().all(|r| r.to().key() != "ghost"));
-    }
-
-    #[test]
-    fn cycles_are_exact_and_sorted() {
-        let analysis = analyze(&fixture());
-        assert_eq!(
-            analysis.cycles,
-            vec![vec!["a".to_string(), "b".to_string()]]
-        );
-        assert_eq!(analysis.cyclic_entities, 2);
-        assert!(analysis.warnings.is_empty());
-    }
-
-    #[test]
-    fn impact_uses_changed_symbols_and_respects_depth() {
-        let changed = vec!["b".to_string()];
-        let analysis = analyze_with_seeds(&fixture(), &changed, DEFAULT_MAX_DEPTH);
-        assert_eq!(analysis.impact.len(), 3);
-        assert_eq!(analysis.impact[0].key, "a");
-        assert_eq!(analysis.impact[0].distance, 1);
-        assert_eq!(analysis.impact[1].key, "b");
-        assert_eq!(analysis.impact[1].distance, 0);
-        assert_eq!(analysis.impact[2].key, "leaf");
-        assert_eq!(analysis.impact[2].distance, 2);
-        assert!(
-            analysis
-                .impact
-                .iter()
-                .all(|row| row.direction == Direction::Callers)
-        );
-
-        let shallow = analyze_with_seeds(&fixture(), &changed, 1);
-        assert_eq!(shallow.impact.len(), 2);
-        assert!(shallow.impact.iter().all(|row| row.distance <= 1));
-    }
-
-    #[test]
-    fn analysis_is_deterministic_and_falls_back_to_parentless_entities() {
-        let first = analyze(&fixture());
-        assert_eq!(first, analyze(&fixture()));
-        assert_eq!(first, analyze_with_depth(&fixture(), DEFAULT_MAX_DEPTH));
-        let json = serde_json::to_string(&first).expect("serialize");
-        assert_eq!(
-            serde_json::from_str::<ModelAnalysis>(&json).expect("deserialize"),
-            first
-        );
-        assert_eq!(first.entity_count, 3);
-        assert_eq!(first.relation_count, 3);
-        let by_key: Vec<(&str, usize)> = first
-            .impact
-            .iter()
-            .map(|row| (row.key.as_str(), row.distance))
-            .collect();
-        assert_eq!(by_key, vec![("a", 0), ("b", 1), ("leaf", 0)]);
-    }
-}
+#[path = "model_bridge_tests.rs"]
+mod tests;

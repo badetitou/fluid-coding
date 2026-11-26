@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{Arc, OnceLock},
+};
 
 use fluid_core::{
     CheckpointStore, CodeGraph, CodeMatrix, Impact, ImpactRequest, MatrixSpec, PatchProposal,
@@ -19,6 +23,8 @@ pub(crate) struct Inner {
     pub(crate) spec: MatrixSpec,
     pub(crate) matrix: CodeMatrix,
     pub(crate) impact: Impact,
+    /// Model analysis of this generation's graph, computed on the first request and then reused.
+    pub(crate) analysis: OnceLock<fluid_index::ModelAnalysis>,
     pub(crate) tags: RwLock<TagIndex>,
     pub(crate) tasks: RwLock<TaskStore>,
     pub(crate) patches: RwLock<BTreeMap<String, PatchProposal>>,
@@ -41,6 +47,7 @@ pub(crate) struct Inner {
     pub(crate) warnings: Vec<String>,
     pub(crate) generation: String,
     pub(crate) changed_files: Vec<String>,
+    pub(crate) changed_symbols: Vec<String>,
     /// Agent sessions recorded from runs since the server started, oldest first.
     pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
     /// Durable chat transcripts stored under the active project's `.fluid-coding/sessions/`.
@@ -129,6 +136,7 @@ impl AppState {
                 spec: data.spec,
                 matrix,
                 impact,
+                analysis: OnceLock::new(),
                 tags: RwLock::new(tags),
                 tasks: RwLock::new(TaskStore::from_tasks(data.tasks)),
                 patches: RwLock::new(BTreeMap::new()),
@@ -144,6 +152,7 @@ impl AppState {
                 warnings: data.warnings,
                 generation,
                 changed_files: data.changed.files,
+                changed_symbols: data.changed.symbols,
                 sessions: RwLock::new(Vec::new()),
                 chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
                     &session_root,

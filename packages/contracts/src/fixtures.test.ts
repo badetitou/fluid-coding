@@ -7,6 +7,7 @@ import {
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
+  modelAnalysisSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
   taskQuery,
@@ -147,5 +148,25 @@ describe('session graph fixture', () => {
       'exception',
     );
     expect(trace.spans.every((span) => span.contentRef === null)).toBe(true);
+  });
+});
+
+describe('model analysis fixture', () => {
+  it('parses and stays internally coherent', () => {
+    const analysis = modelAnalysisSchema.parse(loadFixture('model-analysis.json'));
+    const ranked = analysis.degrees.map((row) => row.total);
+
+    expect(analysis.cycles).toHaveLength(1);
+    expect(analysis.cyclicEntities).toBe(analysis.cycles.flat().length);
+    expect(analysis.selfCallCount).toBe(analysis.selfCalls.length);
+    expect(ranked).toEqual([...ranked].sort((a, b) => b - a));
+    for (const row of analysis.degrees) expect(row.total).toBe(row.incoming + row.outgoing);
+    expect(analysis.unusedCount).toBeGreaterThanOrEqual(analysis.unused.length);
+  });
+
+  it('rejects a one-entity cycle and a negative count', () => {
+    const base = loadFixture('model-analysis.json') as Record<string, unknown>;
+    expect(modelAnalysisSchema.safeParse({ ...base, cycles: [['a']] }).success).toBe(false);
+    expect(modelAnalysisSchema.safeParse({ ...base, unusedCount: -1 }).success).toBe(false);
   });
 });
