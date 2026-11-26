@@ -86,6 +86,7 @@ export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
           kind: entity.kind,
           file: entity.file ?? '',
           tags: tagValues(assignmentByKey.get(key)),
+          ...(entity.role === 'test' || entity.role === 'build-script' ? { role: entity.role } : {}),
         },
       ];
     });

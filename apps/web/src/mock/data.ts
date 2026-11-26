@@ -21,6 +21,8 @@ export interface Glyph {
   kind: string;
   file: string;
   tags: string[];
+  /** Set by the server for tests and build scripts; absent means architecture source. */
+  role?: 'test' | 'build-script';
 }
 
 export interface DiffLine {

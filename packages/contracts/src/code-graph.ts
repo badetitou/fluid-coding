@@ -25,6 +25,9 @@ export const rangeSchema = z.object({
 });
 export type SourceRange = z.infer<typeof rangeSchema>;
 
+export const entityRoleSchema = z.enum(['source', 'test', 'build-script']);
+export type EntityRole = z.infer<typeof entityRoleSchema>;
+
 export const codeEntitySchema = z.object({
   /** Stable across builds when the provider can guarantee it (SCIP, Pharo key). */
   key: z.string().min(1),
@@ -35,6 +38,8 @@ export const codeEntitySchema = z.object({
   range: rangeSchema.optional(),
   parentKey: z.string().optional(),
   external: z.boolean().default(false),
+  /** Computed server-side from the file path; absent means `source`. */
+  role: entityRoleSchema.optional(),
 });
 export type CodeEntity = z.infer<typeof codeEntitySchema>;
 
