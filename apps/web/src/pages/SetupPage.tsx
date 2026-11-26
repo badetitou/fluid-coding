@@ -43,7 +43,6 @@ export function SetupPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="local project setup"
         title={hasDetectedWorkspace ? 'Connect this project' : 'Create a new project'}
         actions={<SetupTabs value={state.mode} onChange={setMode} />}
       />

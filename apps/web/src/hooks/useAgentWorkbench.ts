@@ -4,9 +4,13 @@ import {
   narrativeRequestSchema,
   type AgentTrustMode,
   type CheckpointSummary,
+  type GeneralSettingsPatch,
+  type LlmProviderId,
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
 import { announceAgentTurnFinished } from '../lib/agentEvents';
+import { announceExternalGeneralSettings } from '../settings/events';
+import { modelPatch } from '../settings/model';
 import {
   agentWorkbenchReducer,
   errorMessage,
@@ -25,6 +29,8 @@ export interface AgentWorkbenchController {
   setTaskKey(value: string): void;
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
+  setProvider(id: LlmProviderId): void;
+  setModel(model: string): void;
   setNarrativeId(value: string): void;
   reset(): void;
   openSession(id: string): Promise<void>;
@@ -46,6 +52,32 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   );
 
   const reloadCheckpoints = useAgentBootstrap(dispatch, reloadSessions);
+
+  // The dock edits the same machine-level settings as Settings → General, through the typed API.
+  const changeSettings = useCallback(async (patch: GeneralSettingsPatch) => {
+    try {
+      // Settings are only opened on demand; keep their schemas out of the initial bundle.
+      const { settingsApi } = await import('../api/settings');
+      const view = await settingsApi.patchGeneral(patch);
+      dispatch({ type: 'settings', value: view });
+      announceExternalGeneralSettings(view);
+    } catch (error) {
+      dispatch({ type: 'error', value: errorMessage(error) });
+    }
+  }, []);
+
+  const setProvider = useCallback(
+    (id: LlmProviderId) => { void changeSettings({ selected: id }); },
+    [changeSettings],
+  );
+
+  const setModel = useCallback((model: string) => {
+    const settings = state.settings;
+    const provider = settings?.providers.find((item) => item.id === settings.selected);
+    if (!provider) return;
+    const patch = modelPatch(provider, model);
+    if (Object.keys(patch).length) void changeSettings(patch);
+  }, [state.settings, changeSettings]);
 
   const run = useCallback(async () => {
     const prompt = state.prompt.trim();
@@ -112,6 +144,8 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => dispatch({ type: 'trust', value }),
+    setProvider,
+    setModel,
     setNarrativeId: (value) => dispatch({ type: 'narrativeId', value }),
     reset: () => dispatch({ type: 'reset' }),
     openSession,

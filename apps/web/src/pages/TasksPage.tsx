@@ -15,7 +15,6 @@ export function TasksPage() {
   return (
     <div className="page page-tasks">
       <PageHeader
-        eyebrow="Workbench / Tasks"
         title="Board"
         actions={
           <>

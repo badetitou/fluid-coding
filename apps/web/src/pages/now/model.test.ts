@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { mockNow } from '../../mock/now';
 import {
   NOW_MIN_REFETCH_MS,
-  eyebrowLabel,
   startDisabledReason,
   agentPill,
   confidencePercent,
@@ -190,19 +189,5 @@ describe('startDisabledReason', () => {
   it('explains why remote tasks cannot start', () => {
     expect(startDisabledReason('github')).toBe('Remote tasks are read-only; open it on the forge');
     expect(startDisabledReason('gitlab')).toBe('Remote tasks are read-only; open it on the forge');
-  });
-});
-
-describe('eyebrowLabel', () => {
-  it('joins the project and the branch of the main checkout', () => {
-    expect(eyebrowLabel('fluid-coding', 'main')).toBe('fluid-coding · main');
-  });
-
-  it('shows the project alone when the branch is unknown', () => {
-    expect(eyebrowLabel('fluid-coding', null)).toBe('fluid-coding');
-  });
-
-  it('falls back when no project is loaded', () => {
-    expect(eyebrowLabel(null, 'main')).toBe('Workbench / Home');
   });
 });

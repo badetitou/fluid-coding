@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GeneralSettingsPatch, LlmProviderId, RailPosition, ThemeId } from '@fluid-coding/contracts';
+import type {
+  GeneralSettingsPatch,
+  GeneralSettingsView,
+  LlmProviderId,
+  RailPosition,
+  ThemeId,
+} from '@fluid-coding/contracts';
 import { settingsApi } from '../api/settings';
 import { errorMessage } from '../lib/agentWorkbench';
 import { applyTheme } from '../themes/applyTheme';
@@ -9,7 +15,11 @@ import {
   type GeneralSettingsChange,
   type GeneralSettingsState,
 } from './autosave';
-import { announceGeneralSettings, announceRailPosition } from './events';
+import {
+  announceGeneralSettings,
+  announceRailPosition,
+  generalSettingsExternalEvent,
+} from './events';
 import type { TracingDraft } from './model';
 import { controllerFields, type GeneralSettingsController } from './controllerFields';
 
@@ -93,6 +103,21 @@ export function useGeneralSettings(): GeneralSettingsController {
       active = false;
       if (timer.current) clearTimeout(timer.current);
     };
+  }, [accept]);
+
+  useEffect(() => {
+    const onExternal = (event: Event) => {
+      const view = (event as CustomEvent<GeneralSettingsView>).detail;
+      if (!view) return;
+      // A dock selection is already saved; the pending local draft would overwrite it.
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      accept(initialGeneralState(view));
+      applyTheme(view.theme);
+      announceRailPosition(view.railPosition);
+    };
+    window.addEventListener(generalSettingsExternalEvent, onExternal);
+    return () => window.removeEventListener(generalSettingsExternalEvent, onExternal);
   }, [accept]);
 
   const select = useCallback(

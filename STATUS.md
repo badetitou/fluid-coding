@@ -144,7 +144,10 @@ Updated: 2026-11-26
   per-line scrollbars) with a Scroll/Wrap layout toggle; the Code page keeps the bundled Monaco
   editor. The panel is resizable by dragging its left divider (320–720 px, arrows and
   double-click-to-reset included); the width is remembered in browser-local shell state. The top bar
-  toggles the dock with a small icon-only button.
+  toggles the dock with a small icon-only button. The composer is a compact terminal-style bar
+  (`›` prompt, `Enter` to send, `Shift+Enter` for a newline) with chip selects for trust
+  (`propose`/`edit`/`auto`), provider and discovered model, all backed by the same machine-level
+  General settings; the unimplemented `@`/`/` hints are gone.
 - Chat history is durable per project in `.fluid-coding/sessions/`: successful runs append atomic
   JSON records, and the dock can list, reopen, rename, and delete conversations across restarts.
 - **Session analysis page** ([ADR-0028](./docs/decisions/ADR-0028-session-analysis-rendering.md)):

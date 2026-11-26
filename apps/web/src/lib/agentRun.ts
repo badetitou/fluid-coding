@@ -4,7 +4,7 @@ import { checkpointSummarySchema, type CheckpointSummary, type GeneralSettingsVi
 export function runPreflightError(prompt: string, settings: GeneralSettingsView | null): string | null {
   if (!prompt.trim()) return 'Describe what you want the agent to do.';
   if (settings && !settings.selected) {
-    return 'Choose an LLM provider in Settings → General before sending a message.';
+    return 'Choose an LLM provider above before sending a message.';
   }
   return null;
 }

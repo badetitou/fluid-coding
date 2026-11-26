@@ -30,7 +30,6 @@ export function WelcomePage() {
     <main className="welcome-page">
       <section className="welcome-card" aria-labelledby="welcome-title">
         <div className="welcome-brand" aria-hidden="true">f</div>
-        <p className="eyebrow">fluid-coding</p>
         <h1 id="welcome-title">Welcome back</h1>
 
         <div className="welcome-actions">

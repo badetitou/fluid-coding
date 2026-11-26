@@ -1,19 +1,14 @@
 import { Link } from 'react-router-dom';
 
 interface NowHeaderProps {
-  eyebrow: string;
   title: string;
   refreshing: boolean;
 }
 
-export function NowHeader({ eyebrow, title, refreshing }: NowHeaderProps) {
+export function NowHeader({ title, refreshing }: NowHeaderProps) {
   return (
     <header className="now-head">
       <div className="now-head-main">
-        <p className="now-eyebrow">
-          <span className="now-dot" aria-hidden="true" />
-          {eyebrow}
-        </p>
         <h1 className="now-title">{title}</h1>
       </div>
       <div className="now-head-side">

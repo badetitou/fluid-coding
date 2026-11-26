@@ -31,7 +31,6 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
   return (
     <div className="page settings-workspace">
       <PageHeader
-        eyebrow="settings · general, project and agents"
         title="Settings"
         actions={
           <Pill tone="accent" mono={false}>

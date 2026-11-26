@@ -21,7 +21,6 @@ export function ChatWelcome({ onPrompt }: ChatWelcomeProps) {
           </button>
         ))}
       </div>
-      <p className="welcome-hint"><kbd>@</kbd> add context <kbd>/</kbd> use a command</p>
     </section>
   );
 }

@@ -68,7 +68,6 @@ export function SessionAnalysisPage() {
   return (
     <div className="page analysis-page">
       <PageHeader
-        eyebrow="session analysis · OTel GenAI trace"
         title="Where the run went"
         actions={
           <div className="header-pills">

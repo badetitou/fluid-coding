@@ -102,10 +102,11 @@ export function AgentDock({ onClose }: AgentDockProps) {
               </button>
             ) : null}
           </div>
-          <AgentRunForm state={{ identity, taskKey: state.taskKey,
+          <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,
             prompt: state.prompt, trust: state.trust, busy: state.busy, files: workspace.files.map((file) => file.path) }}
             actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
-              onTrust: workbench.setTrust, onRun: () => void workbench.run() }} />
+              onTrust: workbench.setTrust, onProvider: workbench.setProvider,
+              onModel: workbench.setModel, onRun: () => void workbench.run() }} />
         </>
       ) : null}
 

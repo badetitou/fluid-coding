@@ -11,7 +11,7 @@ import { NowSkeleton } from '../components/now/NowSkeleton';
 import { ReviewCard } from '../components/now/ReviewCard';
 import { ReviewQueueCard } from '../components/now/ReviewQueueCard';
 import { TaskComposer } from '../components/now/TaskComposer';
-import { eyebrowLabel, fieldError, headerTitle, startDisabledReason } from './now/model';
+import { fieldError, headerTitle, startDisabledReason } from './now/model';
 import { useNow } from './now/useNow';
 import { useNowActions } from './now/useNowActions';
 import { useTaskComposer } from './now/useTaskComposer';
@@ -27,7 +27,6 @@ export function NowPage() {
 
   const header = (
     <NowHeader
-      eyebrow={eyebrowLabel(repo.name, repo.branch)}
       title={now ? headerTitle(now) : 'Pick the next task'}
       refreshing={refreshing}
     />

@@ -82,9 +82,3 @@ type NextTaskSource = NonNullable<Now['nextTask']>['source'];
 export function startDisabledReason(source: NextTaskSource): string | null {
   return source === 'local' ? null : 'Remote tasks are read-only; open it on the forge';
 }
-
-/** Header eyebrow: "<project> · <branch>", the project alone without a branch, or the fallback without a project. */
-export function eyebrowLabel(projectName: string | null, branch: string | null): string {
-  if (!projectName) return 'Workbench / Home';
-  return branch ? `${projectName} · ${branch}` : projectName;
-}

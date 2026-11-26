@@ -36,7 +36,6 @@ export function StructurePage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="structure · layer × domain"
         title="The shape of the change"
         actions={
           <div className="segmented" role="group" aria-label="Matrix lens">

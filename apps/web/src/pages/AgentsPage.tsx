@@ -33,7 +33,6 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
   return (
     <div className={embedded ? 'agents-settings' : 'page'}>
       {embedded ? null : <PageHeader
-        eyebrow="agents · AgentPort + MCP"
         title="Agents are guests"
         actions={
           <div className="header-pills">

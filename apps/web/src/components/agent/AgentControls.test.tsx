@@ -1,0 +1,55 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { generalSettingsViewSchema } from '@fluid-coding/contracts';
+import { mockGeneralView } from '../../lib/settingsMock';
+import { AgentControls, type AgentControlsState } from './AgentControls';
+
+function render(settings: AgentControlsState['settings']) {
+  const state: AgentControlsState = {
+    trust: 'propose', settings, files: 12, busy: false, canSend: true,
+    contextOpen: false, settingsOpen: false,
+  };
+  return renderToStaticMarkup(
+    <AgentControls state={state}
+      actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+        onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }} />,
+  );
+}
+
+describe('agent controls', () => {
+  it('offers the three implemented trust modes and each provider as compact selects', () => {
+    const markup = render(mockGeneralView());
+    expect(markup).toContain('class="composer-chip composer-chip-select" data-kind="mode"');
+    expect(markup).toContain('aria-label="Agent mode"');
+    for (const mode of ['propose', 'edit', 'auto']) {
+      expect(markup).toContain(`value="${mode}"`);
+    }
+    expect(markup).toContain('aria-label="LLM provider"');
+    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'ollama']) {
+      expect(markup).toContain(`value="${id}"`);
+    }
+    expect(markup).not.toContain('role="tablist"');
+  });
+
+  it('shows the discovered models only for the selected provider', () => {
+    const view = mockGeneralView();
+    expect(render(view)).toMatch(/aria-label="Model"[^>]*disabled/);
+    expect(render(view)).toContain('>default</option>');
+
+    const ollama = generalSettingsViewSchema.parse({
+      ...view,
+      selected: 'ollama',
+      effectiveCommand: 'ollama run qwen2.5-coder:7b',
+    });
+    const markup = render(ollama);
+    expect(markup).not.toMatch(/aria-label="Model"[^>]*disabled/);
+    expect(markup).toContain('value="llama3:latest"');
+    expect(markup).toContain('value="qwen2.5-coder:7b"');
+  });
+
+  it('does not offer a provider while settings are loading', () => {
+    const markup = render(null);
+    expect(markup).toMatch(/aria-label="LLM provider"[^>]*disabled/);
+    expect(markup).toContain('>loading…</option>');
+  });
+});
