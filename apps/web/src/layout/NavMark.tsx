@@ -1,0 +1,81 @@
+import type { ReactNode } from 'react';
+
+export type NavMarkName =
+  | 'now'
+  | 'structure'
+  | 'code'
+  | 'changes'
+  | 'tags'
+  | 'tasks'
+  | 'settings';
+
+/**
+ * Distinct stroke glyphs for the narrow rail: each destination gets a shape that
+ * says what it is, instead of abstract squares and circles.
+ */
+const shapes: Record<NavMarkName, ReactNode> = {
+  now: (
+    <>
+      <path d="M3.5 10.5 12 4l8.5 6.5" />
+      <path d="M5.5 9.3V20h13V9.3" />
+      <path d="M9.5 20v-6h5v6" />
+    </>
+  ),
+  structure: (
+    <>
+      <rect x="9" y="3" width="6" height="4" rx="1" />
+      <rect x="3" y="17" width="6" height="4" rx="1" />
+      <rect x="15" y="17" width="6" height="4" rx="1" />
+      <path d="M12 7v5M6 17v-5h12v5" />
+    </>
+  ),
+  code: (
+    <>
+      <path d="m8.5 7-4 5 4 5M15.5 7l4 5-4 5" />
+      <path d="m13.5 5-3 14" />
+    </>
+  ),
+  changes: (
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
+      <path d="M9 11h5m-2.5-2.5v5M9 17h5" />
+    </>
+  ),
+  tags: (
+    <>
+      <path d="M12.6 3H20v7.4l-9.3 9.3a2 2 0 0 1-2.8 0l-4.6-4.6a2 2 0 0 1 0-2.8L12.6 3Z" />
+      <circle cx="16.5" cy="6.5" r="1.3" />
+    </>
+  ),
+  tasks: (
+    <>
+      <rect x="3.5" y="4" width="7" height="7" rx="1.5" />
+      <path d="m5.5 7.5 1.3 1.3L9.2 6.4" />
+      <rect x="3.5" y="14" width="7" height="7" rx="1.5" />
+      <path d="M13 7.5h7.5M13 17.5h5" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M12.2 2.5h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7v-.2a2 2 0 0 0-2-2Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+};
+
+export const navMarkNames = Object.keys(shapes) as NavMarkName[];
+
+export function NavMark({ name }: { name: NavMarkName }) {
+  return (
+    <svg
+      className="nav-mark"
+      data-mark={name}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {shapes[name]}
+    </svg>
+  );
+}

@@ -103,9 +103,14 @@ Updated: 2026-11-26
   columns, filters, create form and brief detail. Typed client validates Rust JSON with zod;
   `VITE_API_MODE=server` proxies `/api` to the Rust server.
 - The navigation rail keeps Settings as a bottom gear action and can be persisted on the left or
-  right from General settings. General settings persist under the user's fluid home
-  (`~/.fluid-coding/general-settings.json`), so saving works in the installed macOS app launched
-  from Finder ([ADR-0022](./docs/decisions/ADR-0022-general-settings-home.md)).
+  right from General settings. Its destinations use distinct semantic SVG glyphs (home, structure
+  tree, code brackets, diff file, tag, checklist, gear) instead of abstract shapes, while the rail
+  stays 36px wide with tooltips and accessible labels. General settings persist under the user's
+  fluid home (`~/.fluid-coding/general-settings.json`), so saving works in the installed macOS app
+  launched from Finder ([ADR-0022](./docs/decisions/ADR-0022-general-settings-home.md)).
+- General settings apply as soon as they change: theme, rail position, provider, command overrides
+  and trace toggles update the UI and the Agent dock immediately, then persist through one debounced,
+  serialized write. There is no Save button; failures surface inline.
 - The project name in the top bar opens a scrollable switcher for configured projects, with a direct
   path to create another project through setup. A small GitHub/GitLab logo next to it opens the active
   repo on its platform, using the sanitized git `origin`.
@@ -115,7 +120,7 @@ Updated: 2026-11-26
 - Full editing UI: persistent agent dock, patch review/apply, checkpoint restore, and a separate
   narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
-  is 148.4 KiB gzip; Monaco and the analysis canvas are non-initial chunks.
+  is 148.8 KiB gzip; Monaco and the analysis canvas are non-initial chunks.
 - The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
   agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
   tab for patch review and reversible checkpoints. The unified diff scrolls as one block (no
@@ -129,7 +134,7 @@ Updated: 2026-11-26
   Agents opens a dedicated lazy `/analysis` route for one session or a multi-selection. React Flow 13
   renders the Rust-built graph with zoom/pan/node drag, tool calls aggregated into one intensity-coded
   arrow per segment, expandable subagent groups with breadcrumbs, and an inspector. Its 85.7 KiB gzip
-  chunk is non-initial; the full gate passes with initial JS at 148.4 KiB.
+  chunk is non-initial; the full gate passes with initial JS at 148.8 KiB.
 - **Local GenAI traces** ([ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md)): the server accepts
   OTLP/HTTP JSON on loopback only, normalizes a pinned GenAI semantic-convention subset into
   `.fluid-coding/traces/*.jsonl`, injects the endpoint into spawned provider CLIs, and serves

@@ -5,6 +5,24 @@ All notable changes to fluid-coding are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Semantic navigation glyphs**: the narrow rail draws a distinct stroke icon for each destination
+  (home, structure tree, code brackets, diff file, tag, checklist, gear) instead of abstract squares
+  and circles, while keeping tooltips, accessible labels and the 36 px width.
+
+### Changed
+
+- **General settings apply as you change them**: theme, rail position, provider, command overrides and
+  trace toggles update the UI and the Agent dock immediately, then persist through one debounced,
+  serialized write. The Save button is gone and failures surface inline.
+- Initial JS is 148.8 KiB gzip (was 148.4 KiB); Monaco and the analysis canvas remain non-initial.
+
+### Fixed
+
+- Clearing a command override no longer writes an empty command: a transient empty text-field state
+  stays local until a real value is typed.
+
 ## [0.1.0-alpha.5] - 2026-11-26
 
 ### Added

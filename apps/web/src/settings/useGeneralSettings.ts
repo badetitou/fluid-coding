@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  GeneralSettingsPatch,
   GeneralSettingsView,
   LlmProviderId,
   RailPosition,
@@ -7,9 +8,18 @@ import type {
 } from '@fluid-coding/contracts';
 import { settingsApi } from '../api/settings';
 import { errorMessage } from '../lib/agentWorkbench';
-import { applyTheme, DEFAULT_THEME_ID, resolveThemeId } from '../themes/applyTheme';
-import { buildGeneralPatch, type CommandDrafts, type TracingDraft } from './model';
+import { applyTheme } from '../themes/applyTheme';
+import {
+  changeGeneralSettings,
+  initialGeneralState,
+  pendingView,
+  type GeneralSettingsChange,
+  type GeneralSettingsState,
+} from './autosave';
 import { announceGeneralSettings, announceRailPosition } from './events';
+import type { CommandDrafts, TracingDraft } from './model';
+
+const AUTOSAVE_DELAY_MS = 250;
 
 export interface GeneralSettingsController {
   view: GeneralSettingsView | null;
@@ -28,23 +38,65 @@ export interface GeneralSettingsController {
   setTracing?(patch: Partial<TracingDraft>): void;
   select(id: LlmProviderId): void;
   setCommand(id: LlmProviderId, command: string): void;
-  save(): Promise<void>;
 }
 
-/** Loads machine-level settings and keeps edits local until the user presses Save. */
+/** Loads machine-level settings and applies every edit immediately, persisting it shortly after. */
 export function useGeneralSettings(): GeneralSettingsController {
-  const [view, setView] = useState<GeneralSettingsView | null>(null);
-  const [drafts, setDrafts] = useState<CommandDrafts>({});
-  const [selected, setSelected] = useState<LlmProviderId | null>(null);
-  const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME_ID);
-  const [railPosition, setRailPositionState] = useState<RailPosition>('left');
-  const [tracing, setTracingState] = useState<TracingDraft>({
-    sessionTracing: true,
-    captureGenAiContent: false,
-  });
+  const [state, setState] = useState<GeneralSettingsState | null>(null);
+  const current = useRef<GeneralSettingsState | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const accept = useCallback((next: GeneralSettingsState) => {
+    current.current = next;
+    setState(next);
+  }, []);
+
+  const persist = useCallback(
+    (patch: GeneralSettingsPatch) => {
+      if (Object.keys(patch).length === 0) return;
+      setSaving(true);
+      // Writes are serialized so rapid edits cannot overwrite each other on disk.
+      queue.current = queue.current
+        .then(() => settingsApi.patchGeneral(patch))
+        .then((next) => {
+          const state = current.current;
+          if (state) accept({ ...state, view: next });
+          setSaved(true);
+          setError(null);
+        })
+        .catch((cause: unknown) => {
+          setSaved(false);
+          setError(errorMessage(cause));
+        })
+        .finally(() => setSaving(false));
+    },
+    [accept],
+  );
+
+  const applyChange = useCallback(
+    (change: GeneralSettingsChange) => {
+      const state = current.current;
+      if (!state) return;
+      const transition = changeGeneralSettings(state, change);
+      accept(transition.state);
+      applyTheme(transition.view.theme);
+      announceRailPosition(transition.view.railPosition);
+      announceGeneralSettings(transition.view);
+      setSaved(false);
+      setError(null);
+      if (timer.current) clearTimeout(timer.current);
+      // Text fields change on every keystroke; coalesce them before writing.
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        persist(transition.patch);
+      }, AUTOSAVE_DELAY_MS);
+    },
+    [accept, persist],
+  );
 
   useEffect(() => {
     let active = true;
@@ -52,82 +104,45 @@ export function useGeneralSettings(): GeneralSettingsController {
       .general()
       .then((value) => {
         if (!active) return;
-        setView(value);
-        setSelected(value.selected);
-        setThemeState(applyTheme(value.theme));
-        setRailPositionState(value.railPosition);
-        setTracingState({
-          sessionTracing: value.sessionTracing,
-          captureGenAiContent: value.captureGenAiContent,
-        });
+        const loaded = initialGeneralState(value);
+        accept(loaded);
+        applyTheme(loaded.theme);
+        announceRailPosition(loaded.railPosition);
       })
       .catch((cause: unknown) => {
         if (active) setError(errorMessage(cause));
       });
     return () => {
       active = false;
+      if (timer.current) clearTimeout(timer.current);
     };
-  }, []);
+  }, [accept]);
 
-  const select = useCallback((id: LlmProviderId) => {
-    setSelected(id);
-    setSaved(false);
-  }, []);
-
-  /** A theme change stays a draft until Save; only the loaded/saved theme is applied. */
-  const setTheme = useCallback((id: ThemeId) => {
-    setThemeState(resolveThemeId(id));
-    setSaved(false);
-  }, []);
-
-  const setCommand = useCallback((id: LlmProviderId, command: string) => {
-    setDrafts((current) => ({ ...current, [id]: command }));
-    setSaved(false);
-  }, []);
-
-  const setRailPosition = useCallback((position: RailPosition) => {
-    setRailPositionState(position);
-    setSaved(false);
-  }, []);
-
-  const setTracing = useCallback((patch: Partial<TracingDraft>) => {
-    setTracingState((current) => ({ ...current, ...patch }));
-    setSaved(false);
-  }, []);
-
-  const save = useCallback(async () => {
-    if (!view || saving) return;
-    const patch = buildGeneralPatch(view, selected, drafts, theme, railPosition, tracing);
-    setSaving(true);
-    try {
-      const next = await settingsApi.patchGeneral(patch);
-      setView(next);
-      setSelected(next.selected);
-      setThemeState(applyTheme(next.theme));
-      setRailPositionState(next.railPosition);
-      setTracingState({
-        sessionTracing: next.sessionTracing,
-        captureGenAiContent: next.captureGenAiContent,
-      });
-      announceRailPosition(next.railPosition);
-      announceGeneralSettings(next);
-      setDrafts({});
-      setSaved(true);
-      setError(null);
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setSaving(false);
-    }
-  }, [view, selected, drafts, theme, railPosition, tracing, saving]);
+  const select = useCallback(
+    (id: LlmProviderId) => applyChange({ kind: 'select', id }),
+    [applyChange],
+  );
+  const setTheme = useCallback((id: ThemeId) => applyChange({ kind: 'theme', id }), [applyChange]);
+  const setRailPosition = useCallback(
+    (position: RailPosition) => applyChange({ kind: 'rail', position }),
+    [applyChange],
+  );
+  const setTracing = useCallback(
+    (patch: Partial<TracingDraft>) => applyChange({ kind: 'tracing', patch }),
+    [applyChange],
+  );
+  const setCommand = useCallback(
+    (id: LlmProviderId, command: string) => applyChange({ kind: 'command', id, command }),
+    [applyChange],
+  );
 
   return {
-    view,
-    drafts,
-    selected,
-    theme,
-    railPosition,
-    tracing,
+    view: state ? pendingView(state) : null,
+    drafts: state?.drafts ?? {},
+    selected: state?.selected ?? null,
+    theme: state?.theme,
+    railPosition: state?.railPosition,
+    tracing: state?.tracing,
     saving,
     saved,
     error,
@@ -136,6 +151,5 @@ export function useGeneralSettings(): GeneralSettingsController {
     setRailPosition,
     setTracing,
     setCommand,
-    save,
   };
 }

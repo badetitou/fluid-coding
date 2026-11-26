@@ -25,14 +25,13 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     error,
     select,
     setCommand,
-    save,
   } = controller;
   if (!view) {
     return <p className="settings-note">Reading machine-level LLM settings…</p>;
   }
   return (
     <div className="settings-panel-stack">
-      <Panel title="Appearance" subtitle="machine-level · applied on save">
+      <Panel title="Appearance" subtitle="machine-level · applied as you change it">
         <ThemeSelect value={theme ?? view.theme ?? DEFAULT_THEME_ID} onChange={setTheme} />
         <div className="rail-position-setting">
           <span>Navigation bar</span>
@@ -53,10 +52,10 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
         </div>
         <p className="settings-note">
           Theme tokens come from fluid’s design system, including both badetitou modes. The choice
-          is stored outside the project and applied when you save.
+          applies immediately and is stored outside the project.
         </p>
       </Panel>
-      <Panel title="Session analysis" subtitle="machine-level · applied on save">
+      <Panel title="Session analysis" subtitle="machine-level · applied as you change it">
         <label className="tracing-setting">
           <input
             type="checkbox"
@@ -101,11 +100,9 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
         </p>
       </Panel>
 
-      <div className="settings-save-bar">
-        <button type="button" className="btn" disabled={saving} onClick={() => void save()}>
-          {saving ? 'Saving…' : 'Save general settings'}
-        </button>
-        {saved ? <Pill tone="good">Saved</Pill> : null}
+      <div className="settings-status-bar" role="status" aria-live="polite">
+        {saving ? <Pill tone="accent">Applying…</Pill> : null}
+        {!saving && saved ? <Pill tone="good">Applied</Pill> : null}
       </div>
       {error ? (
         <p className="task-error" role="alert">

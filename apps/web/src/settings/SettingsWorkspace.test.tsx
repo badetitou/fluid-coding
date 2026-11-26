@@ -16,7 +16,6 @@ function controller(): GeneralSettingsController {
     error: null,
     select: () => undefined,
     setCommand: () => undefined,
-    save: async () => undefined,
   };
 }
 
@@ -44,7 +43,8 @@ describe('settings workspace', () => {
     expect(markup).toContain('aria-label="Model for Ollama"');
     expect(markup).toContain('value="llama3:latest"');
     expect(markup).toContain('value="qwen2.5-coder:7b"');
-    expect(markup).toContain('Save general settings');
+    expect(markup).toContain('applied as you change it');
+    expect(markup).not.toContain('Save general settings');
     expect(markup).toContain('Record local agent traces');
     expect(markup).toContain('Capture prompts and tool content');
   });

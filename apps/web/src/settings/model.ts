@@ -70,9 +70,10 @@ export function buildGeneralPatch(
   }
   const commands: NonNullable<GeneralSettingsPatch['commands']> = {};
   for (const provider of view.providers) {
-    const draft = drafts[provider.id];
-    if (draft !== undefined && draft.trim() !== provider.command) {
-      commands[provider.id] = draft.trim();
+    const draft = drafts[provider.id]?.trim();
+    // An empty edit is a transient typing state, not a command to store.
+    if (draft && draft !== provider.command) {
+      commands[provider.id] = draft;
     }
   }
   if (Object.keys(commands).length) patch.commands = commands;

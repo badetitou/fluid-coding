@@ -1,10 +1,11 @@
 import { NavLink } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { NavMark, type NavMarkName } from './NavMark';
 
 interface NavItem {
   to: string;
   label: string;
-  mark: string;
+  mark: NavMarkName;
   end?: boolean;
   badge?: number;
   badgeTone?: 'danger' | 'violet';
@@ -41,14 +42,7 @@ function NavItemLink({ item }: { item: NavItem }) {
   return (
     <li>
       <NavLink to={item.to} end={item.end} className="nav-item" title={item.label}>
-        {item.mark === 'settings' ? (
-          <svg className="nav-mark mark-settings" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z" />
-            <path d="m19.1 13.4 1.3 1-.2 1.1-1.6.5a7.6 7.6 0 0 1-1 1.7l.3 1.7-.9.7-1.5-.8c-.6.3-1.2.5-1.9.7l-.7 1.5h-1.1l-.7-1.5a7.6 7.6 0 0 1-1.9-.7l-1.5.8-.9-.7.3-1.7a7.6 7.6 0 0 1-1-1.7l-1.6-.5-.2-1.1 1.3-1a7.8 7.8 0 0 1 0-2l-1.3-1 .2-1.1L6 8.8c.3-.6.6-1.2 1-1.7l-.3-1.7.9-.7 1.5.8c.6-.3 1.2-.5 1.9-.7l.7-1.5h1.1l.7 1.5c.7.2 1.3.4 1.9.7l1.5-.8.9.7-.3 1.7c.4.5.7 1.1 1 1.7l1.6.5.2 1.1-1.3 1a7.8 7.8 0 0 1 0 2Z" />
-          </svg>
-        ) : (
-          <span className={`nav-mark mark-${item.mark}`} aria-hidden="true" />
-        )}
+        <NavMark name={item.mark} />
         <span className="nav-label">{item.label}</span>
         {item.badge ? (
           <span className={`nav-badge is-${item.badgeTone ?? 'danger'}`}>{item.badge}</span>

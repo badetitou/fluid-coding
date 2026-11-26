@@ -28,6 +28,7 @@ describe('settings workspace model', () => {
     expect(buildGeneralPatch(view, view.selected, { codex: 'codex --full-access' })).toEqual({
       commands: { codex: 'codex --full-access' },
     });
+    expect(buildGeneralPatch(view, view.selected, { codex: '  ' })).toEqual({});
     expect(buildGeneralPatch(view, view.selected, {}, view.theme, 'right')).toEqual({
       railPosition: 'right',
     });
