@@ -223,7 +223,7 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
     fs::remove_dir_all(path).expect("cleanup");
 }
 
-fn forge_workspace() -> PathBuf {
+fn forge_workspace(settings: Value) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -241,7 +241,7 @@ fn forge_workspace() -> PathBuf {
                 "path": ".",
                 "remoteUrl": "https://github.com/badetitou/fluid.git",
             }],
-            "settings": { "taskProviders": ["github"] },
+            "settings": settings,
         })
         .to_string(),
     )
@@ -251,8 +251,17 @@ fn forge_workspace() -> PathBuf {
 
 #[tokio::test]
 async fn auto_creation_posts_to_the_connected_forge() {
+    assert_auto_creation_posts_to_github(json!({ "taskProviders": ["github"] })).await;
+}
+
+#[tokio::test]
+async fn auto_creation_defaults_to_the_origin_forge_when_no_provider_is_listed() {
+    assert_auto_creation_posts_to_github(json!({})).await;
+}
+
+async fn assert_auto_creation_posts_to_github(settings: Value) {
     let mut mock = MockServer::start(ForgeKind::GitHub);
-    let workspace = forge_workspace();
+    let workspace = forge_workspace(settings);
     let state = AppState::try_new_in(workspace.clone()).expect("forge state");
     let token = "ghp_route_secret_1234";
     state

@@ -23,12 +23,11 @@ pub(super) async fn resolve(
     let Some(remote) = fluid_index::origin_url(&project) else {
         return Ok(None);
     };
+    // An empty list means "no restriction", like `local_enabled`: the forge matching `origin` is
+    // used by default, and only an explicit list narrows it.
     let configured = |name: &str| {
-        project
-            .settings
-            .task_providers
-            .iter()
-            .any(|item| item == name)
+        let providers = &project.settings.task_providers;
+        providers.is_empty() || providers.iter().any(|item| item == name)
     };
     let mut target = if matches!(requested, None | Some(TaskSource::Github))
         && configured("github")
