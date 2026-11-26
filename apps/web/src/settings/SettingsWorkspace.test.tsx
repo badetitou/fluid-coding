@@ -31,6 +31,13 @@ describe('settings workspace', () => {
     expect(markup).toContain('Reading local project settings…');
   });
 
+  it('shows demo fixtures instead of claiming a server connection in mock mode', () => {
+    const markup = renderToStaticMarkup(<SettingsWorkspace />);
+    expect(markup).toContain('demo fixtures');
+    expect(markup).not.toContain('server connected');
+    expect(markup).not.toContain('demo data');
+  });
+
   it('renders all five providers with detected badges and command overrides', () => {
     const markup = renderToStaticMarkup(<GeneralSettingsPanel controller={controller()} />);
     for (const id of ['opencode', 'codex', 'claude', 'copilot', 'ollama']) {
@@ -67,5 +74,25 @@ describe('settings workspace', () => {
     expect(markup).toContain('/work/not-connected');
     expect(markup).not.toContain('apps/web');
     expect(markup).toContain('Reconfigure this project');
+  });
+
+  it('surfaces a project read error in an alert instead of staying silent', () => {
+    const markup = renderToStaticMarkup(
+      <ProjectSettingsPanel view={null} error="/settings/project failed: 500" />,
+    );
+    expect(markup).toMatch(
+      /role="alert"[^>]*>Could not read project settings: \/settings\/project failed: 500/,
+    );
+    expect(markup).toContain('Project settings are unavailable.');
+    expect(markup).not.toContain('Reading local project settings…');
+  });
+
+  it('keeps the project view visible when a read error is reported', () => {
+    const markup = renderToStaticMarkup(
+      <ProjectSettingsPanel view={mockProjectView()} error="stale health snapshot" />,
+    );
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain('fluid-coding');
+    expect(markup).toContain('stale health snapshot');
   });
 });
