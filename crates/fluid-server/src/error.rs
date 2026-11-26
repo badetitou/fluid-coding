@@ -8,7 +8,7 @@ use fluid_core::{PluginError, SetupError, TagError};
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::{TaskWriteError, WorktreeStartError};
+use fluid_index::{TaskWriteError, TeamsFileError, WorktreeStartError};
 use serde_json::json;
 
 #[derive(Debug)]
@@ -22,6 +22,13 @@ impl ApiError {
         Self {
             status: StatusCode::BAD_REQUEST,
             message: error.to_string(),
+        }
+    }
+
+    pub(crate) fn unprocessable(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::UNPROCESSABLE_ENTITY,
+            message: message.into(),
         }
     }
 
@@ -116,6 +123,12 @@ impl From<TaskWriteError> for ApiError {
             | TaskWriteError::Read { .. }
             | TaskWriteError::Write { .. } => Self::internal(error.to_string()),
         }
+    }
+}
+
+impl From<TeamsFileError> for ApiError {
+    fn from(error: TeamsFileError) -> Self {
+        Self::internal(error.to_string())
     }
 }
 

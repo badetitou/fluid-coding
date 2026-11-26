@@ -21,6 +21,7 @@ mod task_forge;
 mod task_intake;
 mod task_local;
 mod tasks;
+mod teams;
 mod tools;
 mod worktrees;
 
@@ -33,6 +34,8 @@ use crate::AppState;
 
 #[cfg(test)]
 pub(crate) mod session_analysis_tests;
+#[cfg(test)]
+mod teams_tests;
 #[cfg(test)]
 pub(crate) mod test_support;
 
@@ -64,6 +67,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/entity/{key}", get(general::entity))
         .route("/relations/{key}", get(general::relations))
         .route("/tags", get(general::tags).post(general::upsert_tag))
+        .route("/teams", get(teams::get).put(teams::put))
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))

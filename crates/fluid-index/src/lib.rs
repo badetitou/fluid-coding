@@ -43,6 +43,7 @@ mod model_rows;
 mod tags;
 mod task_files;
 mod tasks;
+mod teams_file;
 
 pub use error::IndexError;
 pub use model_bridge::{
@@ -52,6 +53,7 @@ pub use model_bridge::{
 pub use model_rows::{DegreeRow, MAX_DEGREE_ROWS, MAX_UNUSED_ROWS, UnusedRow};
 pub use task_files::{TaskWriteError, create_local_task, next_local_number, update_local_task};
 pub use tasks::load_local_tasks;
+pub use teams_file::{TeamsFileError, load_teams, save_teams, teams_path};
 
 use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
 
