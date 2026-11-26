@@ -6,11 +6,10 @@ use std::{
     fs::{self, File},
     io::Write,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
-use fluid_core::{
-    Project, Repo, Task, TaskSource, branch_name, parse_local_issue, serialize_local_preserving,
-};
+use fluid_core::{Project, Repo, Task, branch_name, parse_local_issue, serialize_local_preserving};
 
 #[derive(Debug, thiserror::Error)]
 pub enum TaskWriteError {
@@ -20,6 +19,10 @@ pub enum TaskWriteError {
     NoRepo,
     #[error("only local tasks have issue files")]
     NotLocal,
+    #[error("no readable issue file holds `{0}`; it may have been moved or deleted")]
+    NotFound(String),
+    #[error("the next local issue number does not fit in 64 bits")]
+    NumberOverflow,
     #[error("invalid local issue path: {0}")]
     InvalidPath(String),
     #[error("cannot read local issues in `{path}`: {source}")]
@@ -105,7 +108,7 @@ pub fn next_local_number(project: &Project) -> Result<u64, TaskWriteError> {
             max = max.max(claimed_number(&file));
         }
     }
-    Ok(max + 1)
+    max.checked_add(1).ok_or(TaskWriteError::NumberOverflow)
 }
 
 /// Creates the next local issue in the primary repo (first by key), creating `.claude/issues` on
@@ -127,32 +130,33 @@ pub fn create_local_task(
     Ok(task)
 }
 
-/// Persists a changed local task into the file that holds it, keeping unknown frontmatter keys
-/// and the original status token. A task without a file yet is written to the primary repo.
-pub fn save_local_task(project: &Project, task: &Task) -> Result<(), TaskWriteError> {
-    if task.source != TaskSource::Local {
-        return Err(TaskWriteError::NotLocal);
-    }
-    let Some(number) = task.number else {
-        return Err(TaskWriteError::NotLocal);
-    };
+/// Re-reads the issue file holding local task `number` from disk, applies `change` to what is
+/// there now (so edits made by `board.py` or an agent since the last load survive), and writes it
+/// back keeping unknown keys and the original status token. A missing or unparsable file is
+/// [`TaskWriteError::NotFound`]; nothing is created.
+pub fn update_local_task(
+    project: &Project,
+    number: u64,
+    change: impl FnOnce(&mut Task),
+) -> Result<Task, TaskWriteError> {
     for repo in sorted_repos(project) {
         for file in md_files(&issues_dir(project, repo))? {
             let Ok(existing) = fs::read_to_string(&file) else {
                 continue;
             };
-            let holds =
-                parse_local_issue(&existing).is_ok_and(|issue| issue.task.number == Some(number));
-            if holds {
-                return atomic_write(&file, &serialize_local_preserving(task, Some(&existing)));
+            let Ok(issue) = parse_local_issue(&existing) else {
+                continue;
+            };
+            if issue.task.number != Some(number) {
+                continue;
             }
+            let mut task = issue.task;
+            change(&mut task);
+            atomic_write(&file, &serialize_local_preserving(&task, Some(&existing)))?;
+            return Ok(task);
         }
     }
-    let repo = *sorted_repos(project)
-        .first()
-        .ok_or(TaskWriteError::NoRepo)?;
-    let target = scoped(project, repo, &format!("{}.md", branch_name(task)))?;
-    atomic_write(&target, &serialize_local_preserving(task, None))
+    Err(TaskWriteError::NotFound(fluid_core::local_key(number)))
 }
 
 fn scoped(project: &Project, repo: &Repo, name: &str) -> Result<PathBuf, TaskWriteError> {
@@ -162,6 +166,8 @@ fn scoped(project: &Project, repo: &Repo, name: &str) -> Result<PathBuf, TaskWri
         .map_err(|error| TaskWriteError::InvalidPath(error.to_string()))
 }
 
+static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
 fn atomic_write(target: &Path, text: &str) -> Result<(), TaskWriteError> {
     let write_error = |source| TaskWriteError::Write {
         path: target.display().to_string(),
@@ -170,12 +176,15 @@ fn atomic_write(target: &Path, text: &str) -> Result<(), TaskWriteError> {
     let dir = target.parent().ok_or_else(|| {
         TaskWriteError::InvalidPath(format!("`{}` has no parent directory", target.display()))
     })?;
+    let created = !dir.exists();
     fs::create_dir_all(dir).map_err(write_error)?;
     let name = target
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let temp = dir.join(format!(".{name}.tmp"));
+    // Unique per process and per call, so concurrent writers never share a temp file.
+    let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let temp = dir.join(format!(".{name}.{}.{seq}.tmp", std::process::id()));
     let result = (|| {
         let mut file = File::create(&temp)?;
         file.write_all(text.as_bytes())?;
@@ -186,11 +195,20 @@ fn atomic_write(target: &Path, text: &str) -> Result<(), TaskWriteError> {
         let _ = fs::remove_file(&temp);
         return Err(write_error(source));
     }
-    // Best effort: persist the rename itself. Not every platform can fsync a directory.
+    // Best effort: persist the rename, and the new directory entry when we created `dir`.
+    sync_dir(dir);
+    if created {
+        if let Some(parent) = dir.parent() {
+            sync_dir(parent);
+        }
+    }
+    Ok(())
+}
+
+fn sync_dir(dir: &Path) {
     if let Ok(handle) = File::open(dir) {
         let _ = handle.sync_all();
     }
-    Ok(())
 }
 
 #[cfg(test)]

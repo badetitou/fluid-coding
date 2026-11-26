@@ -41,7 +41,7 @@ fn scan(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => {
                 warnings.push(TaskWarning {
-                    path: format!("{}/.claude/issues", repo.path),
+                    path: workspace_path(repo, ".claude/issues"),
                     message: format!("cannot read local issues in repo `{}`: {error}", repo.key),
                 });
                 continue;
@@ -61,8 +61,9 @@ fn scan(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
         names.sort();
 
         for name in names {
-            let relative = format!(".claude/issues/{name}");
-            let file = match project.scope_path(&repo.key, &relative) {
+            let in_repo = format!(".claude/issues/{name}");
+            let relative = workspace_path(repo, &in_repo);
+            let file = match project.scope_path(&repo.key, &in_repo) {
                 Ok(scoped) => scoped.absolute_path,
                 Err(error) => {
                     warnings.push(warn(
@@ -115,6 +116,14 @@ fn scan(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
     }
     tasks.sort_by(|left, right| left.key.cmp(&right.key));
     (tasks, warnings)
+}
+
+/// Workspace-relative path, so warnings from different repos never collide on `.claude/issues/x`.
+fn workspace_path(repo: &fluid_core::Repo, in_repo: &str) -> String {
+    match repo.path.trim_end_matches('/') {
+        "." | "" => in_repo.to_string(),
+        base => format!("{base}/{in_repo}"),
+    }
 }
 
 fn warn(path: &str, message: String) -> TaskWarning {
