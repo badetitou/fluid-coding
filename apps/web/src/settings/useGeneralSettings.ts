@@ -1,44 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  GeneralSettingsPatch,
-  GeneralSettingsView,
-  LlmProviderId,
-  RailPosition,
-  ThemeId,
-} from '@fluid-coding/contracts';
+import type { GeneralSettingsPatch, LlmProviderId, RailPosition, ThemeId } from '@fluid-coding/contracts';
 import { settingsApi } from '../api/settings';
 import { errorMessage } from '../lib/agentWorkbench';
 import { applyTheme } from '../themes/applyTheme';
 import {
   changeGeneralSettings,
   initialGeneralState,
-  pendingView,
   type GeneralSettingsChange,
   type GeneralSettingsState,
 } from './autosave';
 import { announceGeneralSettings, announceRailPosition } from './events';
-import type { CommandDrafts, TracingDraft } from './model';
+import type { TracingDraft } from './model';
+import { controllerFields, type GeneralSettingsController } from './controllerFields';
 
 const AUTOSAVE_DELAY_MS = 250;
 
-export interface GeneralSettingsController {
-  view: GeneralSettingsView | null;
-  drafts: CommandDrafts;
-  selected: LlmProviderId | null;
-  saving: boolean;
-  saved: boolean;
-  error: string | null;
-  /** Optional for embedders that do not surface theme selection. */
-  theme?: ThemeId;
-  setTheme?(id: ThemeId): void;
-  railPosition?: RailPosition;
-  setRailPosition?(position: RailPosition): void;
-  /** Optional for embedders that do not surface trace settings. */
-  tracing?: TracingDraft;
-  setTracing?(patch: Partial<TracingDraft>): void;
-  select(id: LlmProviderId): void;
-  setCommand(id: LlmProviderId, command: string): void;
-}
+export type { GeneralSettingsController } from './controllerFields';
 
 /** Loads machine-level settings and applies every edit immediately, persisting it shortly after. */
 export function useGeneralSettings(): GeneralSettingsController {
@@ -137,12 +114,7 @@ export function useGeneralSettings(): GeneralSettingsController {
   );
 
   return {
-    view: state ? pendingView(state) : null,
-    drafts: state?.drafts ?? {},
-    selected: state?.selected ?? null,
-    theme: state?.theme,
-    railPosition: state?.railPosition,
-    tracing: state?.tracing,
+    ...controllerFields(state),
     saving,
     saved,
     error,
