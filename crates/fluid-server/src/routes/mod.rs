@@ -7,6 +7,8 @@ mod general;
 mod languages;
 mod miller;
 mod narrative;
+mod now;
+mod now_types;
 mod projects;
 mod repo;
 mod session_analysis;
@@ -47,6 +49,7 @@ pub(crate) fn api(state: AppState) -> Router {
             get(chat::get).patch(chat::rename).delete(chat::delete),
         )
         .route("/miller", get(miller::get))
+        .route("/now", get(now::get))
         .route("/impact", get(general::impact))
         .route("/graph", get(general::graph))
         .route("/entity/{key}", get(general::entity))

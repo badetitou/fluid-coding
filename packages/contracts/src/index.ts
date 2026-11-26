@@ -1,4 +1,5 @@
 export * from './code-graph';
+export * from './now';
 export * from './tags';
 export * from './workspace';
 export * from './change-brief';

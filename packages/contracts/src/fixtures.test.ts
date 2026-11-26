@@ -7,6 +7,7 @@ import {
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
+  nowSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
   taskQuery,
@@ -147,5 +148,18 @@ describe('session graph fixture', () => {
       'exception',
     );
     expect(trace.spans.every((span) => span.contentRef === null)).toBe(true);
+  });
+});
+
+describe('now fixture', () => {
+  it('parses and links the agent, its task and the pending patch', () => {
+    const now = nowSchema.parse(loadFixture('now.json'));
+
+    expect(now.currentAgent?.taskKey).toBe(now.currentTask?.key);
+    expect(now.currentAgent?.status).toBe('waiting');
+    expect(now.toReview.patches.items[0]?.taskKey).toBe(now.currentTask?.key);
+    expect(now.nextTask?.key).not.toBe(now.currentTask?.key);
+    expect(now.reviewQueue.proposedTags.count).toBe(now.reviewQueue.proposedTags.items.length);
+    expect(now.errors).toEqual([]);
   });
 });

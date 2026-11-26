@@ -39,6 +39,21 @@ impl std::fmt::Display for WorktreeStartError {
     }
 }
 
+/// Path of the task's worktree when it already exists on disk. Read-only: nothing is created, so
+/// aggregate endpoints can ask without side effects.
+pub fn existing_task_worktree(project: &Project, key: &str) -> Option<PathBuf> {
+    let repo = project
+        .repos
+        .iter()
+        .find(|repo| repo.key == project.active_repo)?;
+    let workspace = canonicalize(&Path::new(&project.workspace_root).join(&repo.path)).ok()?;
+    let path = workspace
+        .join(".fluid-coding")
+        .join("worktrees")
+        .join(worktree_name(key));
+    path.is_dir().then_some(path)
+}
+
 /// Creates or reuses `.fluid-coding/worktrees/<sanitized-key>-<fingerprint>/` for the task's branch.
 /// The task key is sanitised and fingerprinted so keys like `local:1` and
 /// `github:owner/repo#1` cannot collide or escape the workspace.
