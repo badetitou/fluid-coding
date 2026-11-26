@@ -58,7 +58,7 @@ mod tests {
             plugin_id: "opencode".into(),
             provider_id: "opencode".into(),
             label: "opencode CLI".into(),
-            command: "opencode run --output-format json".into(),
+            command: "opencode run --format json".into(),
             cwd: None,
             telemetry: crate::telemetry::RunTelemetry::disabled(),
         });
@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(manifest.runtime, PluginRuntime::Process);
         assert_eq!(
             manifest.config.expect("config")["command"],
-            "opencode run --output-format json"
+            "opencode run --format json"
         );
     }
 }

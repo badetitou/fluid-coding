@@ -23,6 +23,30 @@ pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginErro
     ))
 }
 
+/// Some CLIs (opencode `--format json`) print one event per line instead of one JSON document.
+/// Returns the concatenated text parts when at least one event carries text, otherwise `None` so
+/// the caller can fall back to the single-document contract.
+pub(super) fn event_stream_text(stdout: &str) -> Option<String> {
+    let mut text = String::new();
+    for line in stdout.lines() {
+        let Ok(event) = serde_json::from_str::<Value>(line.trim()) else {
+            continue;
+        };
+        let part = event.get("part");
+        if event.get("type").and_then(Value::as_str) != Some("text") {
+            continue;
+        }
+        if let Some(chunk) = part
+            .and_then(|part| part.get("text"))
+            .and_then(Value::as_str)
+        {
+            text.push_str(chunk);
+        }
+    }
+    let text = text.trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
 fn parse_field<T: DeserializeOwned>(
     value: &Value,
     field: &str,

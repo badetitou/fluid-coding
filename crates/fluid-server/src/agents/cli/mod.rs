@@ -14,7 +14,7 @@ mod prompt;
 #[cfg(test)]
 mod tests;
 
-use parse::{parse_json, text_response, to_agent_response};
+use parse::{event_stream_text, parse_json, text_response, to_agent_response};
 use prompt::{build_prompt, run_seed};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,6 +107,9 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
             detail
         };
         return Ok(text_response(message, request, config));
+    }
+    if let Some(answer) = event_stream_text(text) {
+        return Ok(text_response(&answer, request, config));
     }
     match parse_json(text, &config.plugin_id) {
         Ok(value) => to_agent_response(&value, request, &config.provider_id),

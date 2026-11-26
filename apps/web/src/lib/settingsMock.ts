@@ -16,7 +16,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
     {
       id: 'opencode',
       label: 'opencode',
-      command: 'opencode run --output-format json',
+      command: 'opencode run --format json',
       detected: false,
       path: null,
       source: 'default',

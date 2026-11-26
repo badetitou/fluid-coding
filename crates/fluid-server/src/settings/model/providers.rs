@@ -33,7 +33,7 @@ pub const PROVIDERS: [ProviderDefinition; 5] = [
     ProviderDefinition {
         id: "opencode",
         label: "opencode",
-        default_command: "opencode run --output-format json",
+        default_command: "opencode run --format json",
         model_command: None,
     },
     ProviderDefinition {
@@ -96,7 +96,8 @@ pub fn selected_command_with_models(
 ) -> Option<(String, String)> {
     let id = settings.selected.as_deref()?;
     if let Some(command) = settings.commands.get(id) {
-        return (!command.trim().is_empty()).then(|| (id.to_string(), command.clone()));
+        return (!command.trim().is_empty())
+            .then(|| (id.to_string(), upgrade_saved_command(id, command)));
     }
     let provider = PROVIDERS.iter().find(|provider| provider.id == id)?;
     if let (Some(model), Some(template)) = (
@@ -107,6 +108,25 @@ pub fn selected_command_with_models(
     }
     (!provider.default_command.is_empty())
         .then(|| (id.to_string(), provider.default_command.to_string()))
+}
+
+/// Commands saved by earlier builds that a current CLI rejects, mapped to their replacement.
+/// Applied when a saved override is read, so existing settings files keep working.
+const LEGACY_COMMANDS: [(&str, &str, &str); 1] = [(
+    "opencode",
+    "opencode run --output-format json",
+    "opencode run --format json",
+)];
+
+/// The command to spawn for a saved override, with known legacy flags rewritten.
+pub fn upgrade_saved_command(id: &str, command: &str) -> String {
+    LEGACY_COMMANDS
+        .iter()
+        .find(|(provider, legacy, _)| *provider == id && *legacy == command.trim())
+        .map_or_else(
+            || command.to_string(),
+            |(_, _, current)| (*current).to_string(),
+        )
 }
 
 pub fn is_known_theme(id: &str) -> bool {

@@ -1,4 +1,4 @@
-use super::parse::{parse_json, to_agent_response};
+use super::parse::{event_stream_text, parse_json, to_agent_response};
 use super::*;
 use fluid_core::TrustMode;
 use serde_json::Value;
@@ -102,4 +102,46 @@ fn a_missing_program_is_reported_as_a_plugin_error() {
     .expect_err("missing program");
     assert_eq!(error.plugin, "fluid");
     assert!(error.message.contains("cannot start"));
+}
+
+#[test]
+fn opencode_event_stream_yields_the_reply_text() {
+    let stdout = concat!(
+        r#"{"type":"step_start","sessionID":"ses_1","part":{"type":"step-start"}}"#,
+        "\n",
+        r#"{"type":"text","sessionID":"ses_1","part":{"type":"text","text":"Hello "}}"#,
+        "\n",
+        r#"{"type":"text","sessionID":"ses_1","part":{"type":"text","text":"world"}}"#,
+        "\n",
+        r#"{"type":"step_finish","sessionID":"ses_1","part":{"type":"step-finish","reason":"stop"}}"#,
+    );
+    assert_eq!(event_stream_text(stdout).as_deref(), Some("Hello world"));
+}
+
+#[test]
+fn event_stream_without_text_falls_back_to_the_document_contract() {
+    let stdout = r#"{"type":"step_finish","part":{"type":"step-finish"}}"#;
+    assert_eq!(event_stream_text(stdout), None);
+    assert_eq!(event_stream_text("not json"), None);
+    assert_eq!(
+        event_stream_text(r#"{"agent":"x","messages":["hi"]}"#),
+        None
+    );
+}
+
+#[test]
+fn saved_legacy_opencode_command_is_upgraded_to_the_current_flag() {
+    use crate::settings::model::upgrade_saved_command;
+    assert_eq!(
+        upgrade_saved_command("opencode", "opencode run --output-format json"),
+        "opencode run --format json"
+    );
+    assert_eq!(
+        upgrade_saved_command("opencode", "opencode run -m fast"),
+        "opencode run -m fast"
+    );
+    assert_eq!(
+        upgrade_saved_command("claude", "claude -p --output-format json"),
+        "claude -p --output-format json"
+    );
 }

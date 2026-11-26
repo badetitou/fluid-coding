@@ -11,7 +11,7 @@ fn defaults_have_five_known_providers_and_no_selection() {
     assert_eq!(
         PROVIDERS.map(|provider| (provider.id, provider.label, provider.default_command)),
         [
-            ("opencode", "opencode", "opencode run --output-format json"),
+            ("opencode", "opencode", "opencode run --format json"),
             ("codex", "Codex", "codex exec --json"),
             ("claude", "Claude", "claude -p --output-format json"),
             ("copilot", "Copilot", "copilot -p"),

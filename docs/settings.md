@@ -9,7 +9,7 @@ The **General** tab manages the LLM providers available on this machine:
 
 | id | label | default command |
 | --- | --- | --- |
-| `opencode` | opencode | `opencode run --output-format json` |
+| `opencode` | opencode | `opencode run --format json` |
 | `codex` | Codex | `codex exec --json` |
 | `claude` | Claude | `claude -p --output-format json` |
 | `copilot` | Copilot | `copilot -p` |
@@ -25,9 +25,13 @@ missing model instead of guessing. Ollama's CLI returns plain text rather than t
 object, so the dock shows the answer as a message; patches still require a model that follows the
 requested JSON contract.
 
-- **Autodetection** is a deterministic `PATH` lookup of the first token of the effective command.
-  It does not spawn a process, run a shell or call the network. A path is reported only when it is
-  a file with an executable bit (on Unix); directories and non-executable files are ignored.
+- **Autodetection** is a deterministic executable lookup of the first token of the effective
+  command: the inherited `PATH`, then Homebrew (`/opt/homebrew/bin`, `/opt/homebrew/sbin`),
+  `/usr/local/bin` and the per-user `~/.local/bin` and `~/.opencode/bin` directories. The extra
+  directories matter for a GUI launch, which does not read shell profiles: the opencode installer
+  puts its binary in `~/.opencode/bin` and only adds it to the shell `PATH`. It does not spawn a
+  process, run a shell or call the network. A path is reported only when it is a file with an
+  executable bit (on Unix); directories and non-executable files are ignored.
 - **Overrides** replace the default command for one provider. Commands are plain argv tokens:
   blank values and shell metacharacters (`; & | $ \` newlines quotes `< >`) are rejected.
 - **Selection** chooses the provider used by the Fluid Agent in the dock; with no selection the

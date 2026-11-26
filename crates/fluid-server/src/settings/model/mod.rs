@@ -16,7 +16,7 @@ pub use general::{
 };
 pub use providers::{
     DEFAULT_EFFECTIVE_COMMAND, ModelCatalog, PROVIDERS, provider_label, selected_command,
-    selected_command_with_models,
+    selected_command_with_models, upgrade_saved_command,
 };
 #[cfg(test)]
 pub use providers::{DEFAULT_THEME, THEMES, is_known_theme};
