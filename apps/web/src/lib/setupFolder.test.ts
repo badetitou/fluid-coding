@@ -5,6 +5,7 @@ import {
   classifyDetectError,
   deriveFolderPhase,
   folderNameFromPath,
+  normalizeFolder,
   notFoundMessage,
   pathFromDrop,
   repoCountLabel,
@@ -82,6 +83,15 @@ describe('helpers', () => {
     expect(canCreate(detected, 1, false)).toBe(false);
     expect(canCreate(detected, 0, true)).toBe(false);
     expect(canCreate({ kind: 'idle' }, 0, false)).toBe(false);
+  });
+
+  it('normalises pasted text like a drop', () => {
+    expect(normalizeFolder('  "/dev/my app"  ')).toBe('/dev/my app');
+    expect(normalizeFolder("'~/dev/x'")).toBe('~/dev/x');
+    expect(normalizeFolder('file:///dev/x')).toBe('/dev/x');
+    expect(normalizeFolder('file://C:/code/app')).toBe('C:/code/app');
+    expect(normalizeFolder('file:///C:/code/app')).toBe('C:/code/app');
+    expect(normalizeFolder('file://localhost/dev/x')).toBe('/dev/x');
   });
 
   it('reads dropped paths and file URIs', () => {

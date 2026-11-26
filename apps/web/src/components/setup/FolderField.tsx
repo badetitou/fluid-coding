@@ -1,5 +1,5 @@
-import { useEffect, useRef, type DragEvent } from 'react';
-import { pathFromDrop, type FolderPhase } from '../../lib/setupFolder';
+import { useEffect, useRef, type ClipboardEvent, type DragEvent } from 'react';
+import { normalizeFolder, pathFromDrop, type FolderPhase } from '../../lib/setupFolder';
 
 interface FolderFieldProps {
   value: string;
@@ -15,9 +15,21 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
   const alertRef = useRef<HTMLParagraphElement>(null);
   const failed = phase.kind === 'notFound' || phase.kind === 'failed';
 
+  // Only an explicit Enter moves focus to the alert; a blur-triggered check must not steal it.
+  const submitted = useRef(false);
   useEffect(() => {
-    if (failed) alertRef.current?.focus();
-  }, [failed]);
+    if (!failed || !submitted.current) return;
+    submitted.current = false;
+    alertRef.current?.focus();
+  }, [failed, phase]);
+
+  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData('text');
+    const cleaned = normalizeFolder(text);
+    if (cleaned === text) return;
+    event.preventDefault();
+    onChange(cleaned);
+  };
 
   const onDrop = (event: DragEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,6 +46,7 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
       className="setup-folder"
       onSubmit={(event) => {
         event.preventDefault();
+        submitted.current = true;
         onDetect();
       }}
       onDragOver={(event) => event.preventDefault()}
@@ -51,7 +64,11 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
         spellCheck={false}
         aria-invalid={failed}
         aria-describedby={failed ? alertId : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          submitted.current = false;
+          onChange(event.target.value);
+        }}
+        onPaste={onPaste}
         onBlur={() => onDetect()}
       />
       {phase.kind === 'detecting' ? (

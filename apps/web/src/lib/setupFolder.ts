@@ -22,9 +22,23 @@ export const notFoundMessage = "We can't find that folder.";
 
 const notFoundPattern = /not found|no such|does not exist|doesn't exist|cannot find|can't find|not a directory|not a safe local path/i;
 
-/** Trimmed folder; the server decides what is valid, the UI only drops blanks. */
+/**
+ * Trims, strips matching quotes and converts file:// URIs (keeping Windows drive letters).
+ * The server decides what is valid; the UI only cleans what paste and drop bring in.
+ */
 export function normalizeFolder(folder: string): string {
-  return folder.trim();
+  let value = folder.trim();
+  const quoted = value.match(/^(["'])(.*)\1$/);
+  if (quoted) value = (quoted[2] ?? '').trim();
+  if (!value.startsWith('file://')) return value;
+  const rest = value.slice('file://'.length);
+  const drive = rest.match(/^\/?([A-Za-z]:[\\/].*)$/);
+  const path = drive ? (drive[1] ?? '') : rest.replace(/^[^/]*/, '');
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return '';
+  }
 }
 
 /** Last path segment, used as the default project name; never blank. */
@@ -67,13 +81,8 @@ export function canCreate(phase: FolderPhase, missingPermissionCount: number, ap
 
 /** Path from dropped text: accepts a plain path or a file:// URI, first line only. */
 export function pathFromDrop(text: string): string {
-  const first = text.split(/\r?\n/).find((line) => line.trim() && !line.startsWith('#'))?.trim() ?? '';
-  if (!first.startsWith('file://')) return first;
-  try {
-    return decodeURIComponent(first.replace(/^file:\/\/[^/]*/, ''));
-  } catch {
-    return '';
-  }
+  const first = text.split(/\r?\n/).find((line) => line.trim() && !line.startsWith('#')) ?? '';
+  return normalizeFolder(first);
 }
 
 export function repoCountLabel(count: number): string {
