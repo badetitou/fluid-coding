@@ -12,7 +12,7 @@ use std::{
 
 use fluid_core::{
     ForgeAccountInput, ForgeAuthMethod, ForgeCheckStatus, ForgeFileStatus, ForgeKind, ForgePort,
-    ForgeRequest, ForgeResponse, ForgeReviewState, PluginError,
+    ForgeRequest, ForgeResponse, ForgeReviewState, PluginError, to_change_brief,
 };
 use serde_json::Value;
 
@@ -456,10 +456,17 @@ async fn change_brief_maps_review_facts_without_body_text() {
         ),
     )
     .await;
-    let brief: Value = service
-        .change_brief(&id, "github:badetitou/fluid#8")
+    let response = service
+        .fetch(&ForgeRequest::GetReview {
+            account_id: id,
+            id: "github:badetitou/fluid#8".into(),
+        })
         .await
-        .expect("change brief");
+        .expect("review");
+    let ForgeResponse::Review(detail) = response else {
+        panic!("expected a review response");
+    };
+    let brief: Value = to_change_brief(&detail);
     assert_eq!(brief["id"], "github:badetitou/fluid#8");
     assert_eq!(brief["base"], "main");
     assert_eq!(brief["head"], "forge-port");
