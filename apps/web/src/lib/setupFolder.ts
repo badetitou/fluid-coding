@@ -20,7 +20,7 @@ export interface FolderInput {
 
 export const notFoundMessage = "We can't find that folder.";
 
-const notFoundPattern = /not found|no such|does not exist|doesn't exist|cannot find|can't find|not a directory/i;
+const notFoundPattern = /not found|no such|does not exist|doesn't exist|cannot find|can't find|not a directory|not a safe local path/i;
 
 /** Trimmed folder; the server decides what is valid, the UI only drops blanks. */
 export function normalizeFolder(folder: string): string {

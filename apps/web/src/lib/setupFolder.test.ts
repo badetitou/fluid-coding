@@ -72,6 +72,7 @@ describe('helpers', () => {
 
   it('classifies errors', () => {
     expect(classifyDetectError('No such file or directory')).toBe('notFound');
+    expect(classifyDetectError('root `/x` is not a safe local path')).toBe('notFound');
     expect(classifyDetectError('boom')).toBe('failed');
   });
 

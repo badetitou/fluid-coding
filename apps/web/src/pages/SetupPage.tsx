@@ -1,36 +1,57 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PluginManifest } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ApplyBar } from '../components/setup/ApplyBar';
 import { ChatForm } from '../components/setup/ChatForm';
-import { DetectedProjectPanel } from '../components/setup/DetectedProjectPanel';
-import { GuidedForm } from '../components/setup/GuidedForm';
+import { DetailsReview } from '../components/setup/DetailsReview';
+import { FolderField } from '../components/setup/FolderField';
+import { FoundCard } from '../components/setup/FoundCard';
 import { PermissionConsent } from '../components/setup/PermissionConsent';
-import { ReviewPanel } from '../components/setup/ReviewPanel';
-import { SetupTabs } from '../components/setup/SetupTabs';
+import { SetupDetails } from '../components/setup/SetupDetails';
 import { useSetup } from '../hooks/useSetup';
 import { missingPermissions, requiredPermissions } from '../lib/setupCore';
+import { canCreate, deriveFolderPhase, normalizeFolder } from '../lib/setupFolder';
 
 export function SetupPage() {
-  const {
-    state,
-    setMode,
-    patchGuided,
-    setChatText,
-    propose,
-    editProposal,
-    togglePlugin,
-    setPermission,
-    apply,
-  } = useSetup();
+  const setup = useSetup();
+  const { state } = setup;
+  const [folder, setFolder] = useState('');
+  const [checked, setChecked] = useState<string | null>(null);
+  const [detectError, setDetectError] = useState<string | null>(null);
+  const prefilled = useRef(false);
+
   const proposal = state.proposal;
   const plugins: readonly PluginManifest[] = state.status?.availablePlugins ?? [];
+  const phase = deriveFolderPhase({
+    folder,
+    checked,
+    busy: state.busy,
+    error: detectError,
+    proposal,
+  });
   const required = proposal ? requiredPermissions(proposal, plugins) : [];
-  const missing = proposal
-    ? missingPermissions(proposal, state.allowedPermissions, plugins)
-    : [];
+  const missing = proposal ? missingPermissions(proposal, state.allowedPermissions, plugins) : [];
+  const detected = phase.kind === 'detected' && proposal;
   const applied = state.applied;
-  const hasDetectedWorkspace = state.status?.detectedWorkspace != null;
+  const launchRoot = state.status?.detectedWorkspace?.root ?? null;
+
+  const detect = async (value?: string) => {
+    const target = normalizeFolder(value ?? folder);
+    if (!target || state.busy) return;
+    if (target === checked && phase.kind === 'detected') return;
+    setChecked(target);
+    setDetectError(null);
+    setDetectError(await setup.detect(target));
+  };
+
+  // Common case: the launch directory is already a project, so one click is enough.
+  useEffect(() => {
+    if (prefilled.current || !launchRoot) return;
+    prefilled.current = true;
+    setFolder(launchRoot);
+    setChecked(launchRoot);
+    void setup.detect(launchRoot).then(setDetectError);
+  }, [launchRoot]);
 
   useEffect(() => {
     if (!applied) return;
@@ -40,93 +61,71 @@ export function SetupPage() {
     return () => window.clearTimeout(timer);
   }, [applied]);
 
+  const otherError = state.error && state.error !== detectError ? state.error : null;
+
   return (
     <div className="page">
-      <PageHeader
-        title={hasDetectedWorkspace ? 'Connect this project' : 'Create a new project'}
-        actions={<SetupTabs value={state.mode} onChange={setMode} />}
-      />
-
-      {state.status === null ? <p className="panel-note">Reading the local setup status…</p> : null}
-      {state.status?.detectedWorkspace ? (
-        <DetectedProjectPanel workspace={state.status.detectedWorkspace} />
-      ) : state.status ? (
-        <p className="panel-note">
-          No local project was detected from the launch directory. Enter its path manually below;
-          the deterministic scan still decides the repositories and languages.
-        </p>
-      ) : null}
-      {state.status?.needsSetup === false ? (
-        <p className="panel-note">A project is already active. You can still create a new setup proposal.</p>
-      ) : null}
-      {state.error ? (
-        <p className="task-error" role="alert">
-          {state.error}
-        </p>
-      ) : null}
-      {applied ? (
-        <div className="dock-notice" role="status">
-          Project <strong>{applied.projectId}</strong> is active. Opening the map…
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={() => window.location.assign(applied.launchPath || '/')}
-          >
-            Go now
-          </button>
-        </div>
-      ) : null}
-
-      <div
-        role="tabpanel"
-        id={`setup-panel-${state.mode}`}
-        aria-labelledby={`setup-tab-${state.mode}`}
-      >
-        {state.mode === 'guided' ? (
-          <GuidedForm
-            value={state.guided}
-            plugins={plugins}
-            busy={state.busy}
-            onChange={patchGuided}
-            onPropose={propose}
-          />
-        ) : (
+      <PageHeader title="Create a project" />
+      <div className="setup-one">
+        {state.status === null && !state.error ? (
+          <p className="panel-note" role="status">Reading the local setup status…</p>
+        ) : null}
+        <FolderField
+          value={folder}
+          phase={phase}
+          onChange={setFolder}
+          onDetect={(value) => void detect(value)}
+        />
+        {detected ? (
+          <FoundCard name={phase.name} repoCount={phase.repoCount} languages={phase.languages} />
+        ) : null}
+        {otherError ? (
+          <p className="task-error" role="alert">{otherError}</p>
+        ) : null}
+        <SetupDetails>
+          {detected ? (
+            <DetailsReview
+              proposal={proposal}
+              plugins={plugins}
+              onEdit={setup.editProposal}
+              onTogglePlugin={setup.togglePlugin}
+            />
+          ) : (
+            <p className="panel-note">Name, plugins and questions appear once a folder is found.</p>
+          )}
           <ChatForm
             value={state.chatText}
             busy={state.busy}
-            onChange={setChatText}
-            onSend={propose}
+            onChange={setup.setChatText}
+            onSend={setup.describe}
           />
-        )}
-      </div>
-
-      {proposal ? (
-        <>
-          <ReviewPanel
-            proposal={proposal}
-            plugins={plugins}
-            onEdit={editProposal}
-            onTogglePlugin={togglePlugin}
-          />
+        </SetupDetails>
+        {detected ? (
           <PermissionConsent
             required={required}
             allowed={state.allowedPermissions}
-            onChange={setPermission}
+            onChange={setup.setPermission}
           />
-          <ApplyBar
-            canApply={missing.length === 0}
-            applying={state.applying}
-            reason={
-              missing.length ? `Allow first: ${missing.join(', ')}` : undefined
-            }
-            onApply={apply}
-          />
-        </>
-      ) : (
-        <p className="panel-note">
-          Propose a setup to review the project, repositories, plugins, questions and warnings here.
-        </p>
-      )}
+        ) : null}
+        <ApplyBar
+          canApply={canCreate(phase, missing.length, state.applying)}
+          applying={state.applying}
+          reason={missing.length ? `Allow first: ${missing.join(', ')}` : undefined}
+          onApply={setup.apply}
+        />
+        {applied ? (
+          <div className="dock-notice" role="status">
+            Project <strong>{applied.projectId}</strong> is active. Opening the map…
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => window.location.assign(applied.launchPath || '/')}
+            >
+              Go now
+            </button>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

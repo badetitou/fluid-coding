@@ -3,6 +3,7 @@ import type { SetupGuidedInput, SetupRequest } from '@fluid-coding/contracts';
 import { setupApi } from '../api/setup';
 import { errorMessage } from '../lib/agentWorkbench';
 import { missingPermissions, type SetupMode } from '../lib/setupCore';
+import { folderNameFromPath, normalizeFolder } from '../lib/setupFolder';
 import {
   mergeProposal,
   togglePlugin as togglePluginInProposal,
@@ -19,6 +20,9 @@ export interface SetupController {
   patchGuided(patch: Partial<SetupGuidedInput>): void;
   setChatText(text: string): void;
   propose(): Promise<void>;
+  /** Resolves to the error message, or null when a proposal was received. */
+  detect(folder: string): Promise<string | null>;
+  describe(): Promise<void>;
   editProposal(patch: ProposalPatch): void;
   togglePlugin(pluginId: string): void;
   setPermission(permission: string, allowed: boolean): void;
@@ -44,29 +48,69 @@ export function useSetup(): SetupController {
     };
   }, []);
 
-  const propose = useCallback(async () => {
-    let request: SetupRequest;
-    try {
-      const built = buildSetupRequest(state.mode, state.guided, state.chatText);
-      if (!built.ok) {
-        dispatch({ type: 'error', value: built.message });
-        return;
+  const run = useCallback(
+    async (mode: SetupMode, guided: SetupGuidedInput, chatText: string): Promise<string | null> => {
+      let request: SetupRequest;
+      try {
+        const built = buildSetupRequest(mode, guided, chatText);
+        if (!built.ok) {
+          dispatch({ type: 'error', value: built.message });
+          return built.message;
+        }
+        request = built.request;
+      } catch (error) {
+        dispatch({ type: 'error', value: errorMessage(error) });
+        return errorMessage(error);
       }
-      request = built.request;
-    } catch (error) {
-      dispatch({ type: 'error', value: errorMessage(error) });
-      return;
-    }
-    dispatch({ type: 'error', value: null });
-    dispatch({ type: 'busy', value: true });
-    try {
-      dispatch({ type: 'proposal', value: await setupApi.propose(request) });
-    } catch (error) {
-      dispatch({ type: 'error', value: errorMessage(error) });
-    } finally {
-      dispatch({ type: 'busy', value: false });
-    }
-  }, [state.mode, state.guided, state.chatText]);
+      dispatch({ type: 'error', value: null });
+      dispatch({ type: 'busy', value: true });
+      try {
+        dispatch({ type: 'proposal', value: await setupApi.propose(request) });
+        return null;
+      } catch (error) {
+        dispatch({ type: 'error', value: errorMessage(error) });
+        return errorMessage(error);
+      } finally {
+        dispatch({ type: 'busy', value: false });
+      }
+    },
+    [],
+  );
+
+  const propose = useCallback(
+    async () => {
+      await run(state.mode, state.guided, state.chatText);
+    },
+    [run, state.mode, state.guided, state.chatText],
+  );
+
+  /** One-field flow: the folder becomes the guided root, the name defaults to its last segment. */
+  const detect = useCallback(
+    (folder: string) => {
+      const root = normalizeFolder(folder);
+      const detected = state.status?.detectedWorkspace;
+      const known = detected && detected.root === root ? detected.name : '';
+      // Empty repos/languages/plugins let the server scan decide, as for any fresh proposal.
+      const guided = {
+        ...state.guided,
+        root,
+        name: known || folderNameFromPath(root),
+        repos: [],
+        languages: [],
+        plugins: [],
+      };
+      dispatch({ type: 'guided', value: guided });
+      return run('guided', guided, state.chatText);
+    },
+    [run, state.guided, state.chatText, state.status],
+  );
+
+  const describe = useCallback(
+    async () => {
+      await run('chat', state.guided, state.chatText);
+    },
+    [run, state.guided, state.chatText],
+  );
 
   const editProposal = useCallback(
     (patch: ProposalPatch) => {
@@ -127,6 +171,8 @@ export function useSetup(): SetupController {
     patchGuided: (patch) => dispatch({ type: 'guided', value: patch }),
     setChatText: (text) => dispatch({ type: 'chatText', value: text }),
     propose,
+    detect,
+    describe,
     editProposal,
     togglePlugin,
     setPermission: (permission, allowed) => dispatch({ type: 'permission', permission, allowed }),
