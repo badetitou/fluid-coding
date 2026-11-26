@@ -6,6 +6,7 @@ mod forge;
 mod general;
 mod languages;
 mod miller;
+mod model;
 mod narrative;
 mod projects;
 mod repo;
@@ -49,6 +50,7 @@ pub(crate) fn api(state: AppState) -> Router {
         )
         .route("/miller", get(miller::get))
         .route("/impact", get(general::impact))
+        .route("/model/analysis", get(model::analysis))
         .route("/graph", get(general::graph))
         .route("/entity/{key}", get(general::entity))
         .route("/relations/{key}", get(general::relations))

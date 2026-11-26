@@ -28,5 +28,6 @@
 | [0028](./ADR-0028-session-analysis-rendering.md) | Session analysis uses a lazy React Flow canvas | accepted |
 | [0030](./ADR-0030-local-api-origin-policy.md) | Local API origin allow-list and Host validation | accepted |
 | [0032](./ADR-0032-local-task-status-and-persistence.md) | Local task statuses and file persistence | proposed |
+| [0033](./ADR-0033-single-analysis-engine.md) | One analysis engine: the Model computes, fluid-core projects | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

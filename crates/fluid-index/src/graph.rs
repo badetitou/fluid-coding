@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use fluid_core::{
     CodeEntity, CodeGraph, CodeRelation, LanguagePlugin, LanguageProvider, Project, Repo, classify,
-    namespaced_key,
+    classify_role, namespaced_key,
 };
 
 use crate::{error::IndexError, files::SourceFile};
@@ -116,6 +116,7 @@ fn normalize_entity(
         },
         None => None,
     };
+    entity.role = classify_role(provider_path);
     Some(entity)
 }
 

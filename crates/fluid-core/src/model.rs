@@ -1,3 +1,4 @@
+use crate::role::EntityRole;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -79,6 +80,9 @@ pub struct CodeEntity {
     pub parent_key: Option<String>,
     #[serde(default)]
     pub external: bool,
+    /// Test or build script, computed server-side from the file path. Absent means `source`.
+    #[serde(default, skip_serializing_if = "EntityRole::is_source")]
+    pub role: EntityRole,
 }
 
 impl CodeEntity {
@@ -92,6 +96,7 @@ impl CodeEntity {
             range: None,
             parent_key: None,
             external: false,
+            role: EntityRole::Source,
         }
     }
 }
