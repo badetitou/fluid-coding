@@ -30,5 +30,6 @@
 | [0032](./ADR-0032-local-task-status-and-persistence.md) | Local task statuses and file persistence | proposed |
 | [0033](./ADR-0033-single-analysis-engine.md) | One analysis engine: the Model computes, fluid-core projects | proposed |
 | [0031](./ADR-0031-mcp-tool-server.md) | MCP tool server: stdio bridge `fluid-coding mcp` proxying fluid-server | proposed |
+| [0034](./ADR-0034-generated-contracts.md) | TypeScript contracts are generated from Rust wire structs (ts-rs) | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
