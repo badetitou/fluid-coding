@@ -5,6 +5,8 @@ All notable changes to fluid-coding are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-11-26
+
 ### Added
 
 - **Session analysis** ([ADR-0028](./docs/decisions/ADR-0028-session-analysis-rendering.md)): a lazy

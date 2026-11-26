@@ -109,16 +109,20 @@ jobs:
 
           Dogfood build of the local-first coding workbench.
 
-          - Setup is anchored on the real local project: launch `fluid .` from a terminal to open the
-            current directory, or let the app detect the nearest git root / project manifest. Nothing
-            is written before explicit Apply.
-          - Settings split into General (LLM autodetection for opencode, Codex, Claude and Copilot,
-            command overrides, selected provider, and six themes including fluid's `badetitou`) and
-            Project (repos, trust, plugins, real/demo source).
-          - macOS Edit shortcuts (⌘C/⌘V/⌘X/⌘A/⌘Z) now work in app inputs.
-          - Added a static Rust language provider and connected GitHub/GitLab account contracts with
-            read-only PR/MR adapters. Language metadata now comes from `badetitou/model`
-            (`model-detect`), with an additive architecture-analysis bridge to `model-analysis`.
+          - Setup stays anchored on the real local project: launch \`fluid .\` from a terminal to open
+            the current directory, or let the app detect the nearest git root / project manifest.
+            Nothing is written before explicit Apply.
+          - **Session analysis**: the Agents dock opens a lazy canvas for one session or a
+            multi-selection. Tool calls are batched into one arrow per segment, subagent groups
+            expand, and an inspector shows span details.
+          - **Local traces**: a loopback-only OTLP receiver records GenAI spans from spawned provider
+            CLIs into the project's cache. Prompt and tool content capture is opt-in in General settings.
+          - **Agents**: the dock's \`fluid\` plugin follows the provider selected in General settings;
+            Ollama models are discovered from the local daemon. CLI errors surface in the dock.
+          - **Board**: creating an issue posts to the connected GitHub/GitLab repository, with a local
+            kanban fallback and a clear error when a requested forge is not connected.
+          - **macOS**: the web topbar shares the native title bar, external links open in the OS, and
+            the agent dock resizes by dragging its left divider.
           - Structure map, task board, Change Briefs, agent patches with checkpoints, Monaco/LSP
             editing and TS/JS + Java + Pharo providers remain available.
 

@@ -15,11 +15,13 @@ Updated: 2026-11-26
   normalized Task domain for local, GitHub and GitLab workflows; local writes only.**
 - Local installable app delivered: embedded web in a Rust binary, macOS `.app`, local install script
   and a fluid-derived logo. Dogfood target is the installed app, not only `pnpm dev`.
-- **Private prerelease**: `v0.1.0-alpha.3`, arm64 `.app` archive plus `SHA256SUMS.txt`. It opens a
+- **Private prerelease**: `v0.1.0-alpha.5`, arm64 `.app` archive plus `SHA256SUMS.txt`. It opens a
   native macOS window (WKWebView), no longer a browser, and loads a configured project from real
-  files. It adds setup anchored on the current project, six themes (including fluid's `badetitou`),
-  macOS Edit shortcuts, a static Rust provider, connected forge accounts/review, and a bridge to
-  `badetitou/model` for language metadata and architecture analysis. There is no Apple Intel build.
+  files. On top of setup anchored on the current project, six themes (including fluid's `badetitou`),
+  macOS Edit shortcuts, connected forge accounts/review and the `badetitou/model` bridge, it adds
+  session analysis from local OTLP traces, Ollama model discovery, a settings-driven Fluid Agent,
+  forge issue creation from the Board, a resizable dock and a unified macOS title bar. There is no
+  Apple Intel build.
 - Release bundles are re-signed after assembly and verified in CI. The first archive failed on macOS
   with “application is damaged”: the cargo binary's linker signature had no resource seal. Testers
   clear the browser quarantine once with `xattr -cr /Applications/fluid-coding.app`.
