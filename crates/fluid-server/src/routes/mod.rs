@@ -15,6 +15,7 @@ mod settings;
 mod setup;
 mod task_forge;
 mod tasks;
+mod worktrees;
 
 use axum::{
     Router,
@@ -37,6 +38,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/projects/{id}/repos", get(projects::repos))
         .route("/matrix", get(general::matrix))
         .route("/repo", get(repo::get))
+        .route("/worktrees", get(worktrees::list))
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
         .route("/sessions", get(sessions::list))
