@@ -18,7 +18,8 @@ pub(crate) struct WorktreeView {
 pub(crate) async fn list(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<WorktreeView>>, ApiError> {
-    let base = state.inner.impact.base.clone();
+    let workspace = state.workspace().await;
+    let base = workspace.impact.base.clone();
     let project = {
         let registry = state.inner.projects.read().await;
         if !registry.is_configured() {
@@ -28,8 +29,7 @@ pub(crate) async fn list(
             .active()
             .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
     };
-    let keys: Vec<String> = state
-        .inner
+    let keys: Vec<String> = workspace
         .tasks
         .read()
         .await
