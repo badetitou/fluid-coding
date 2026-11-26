@@ -92,11 +92,11 @@ pub(crate) struct StartTaskResponse {
     worktree: String,
     conversation_id: String,
     agent: String,
-    messages: Vec<String>,
 }
 
-/// Starts the selected task in an isolated worktree and runs the Fluid Agent on its brief. The main
-/// checkout and its uncommitted work are never touched.
+/// Starts the selected task in an isolated worktree and runs the Fluid Agent on its brief in the
+/// background. Returns once the worktree and the pending conversation exist; the run settles the
+/// conversation later. The main checkout and its uncommitted work are never touched.
 pub(crate) async fn start_task(
     State(state): State<AppState>,
     Path(key): Path<String>,
@@ -138,8 +138,9 @@ pub(crate) async fn start_task(
     super::task_local::mark_started(&state, &task, &branch).await?;
     let context = brief_context(&query);
     let brief = make_brief(&task, &context);
+    let conversation_id = agents::new_conversation_id();
     let request = AgentRequest {
-        conversation_id: Some(agents::new_conversation_id()),
+        conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: handoff_prompt(&brief),
         trust: Default::default(),
@@ -152,16 +153,20 @@ pub(crate) async fn start_task(
         Some(worktree.path.clone()),
     )
     .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
-    let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
-    let provider = response.agent.clone();
-    let conversation_id = agents::record_run(
-        &state,
-        &provider,
+    // The conversation exists before the run, so the dock can open it while the agent works.
+    state.inner.chat_sessions.lock().await.start_run(
+        &conversation_id,
+        agents::FLUID_ID,
         &request,
-        &mut response,
-        Some(worktree.path.clone()),
-    )
-    .await?;
+        &crate::time::now_iso(),
+    )?;
+    let root = worktree.path.clone();
+    tokio::spawn(agents::settle_background_run(
+        state.clone(),
+        agent,
+        request,
+        root,
+    ));
 
     Ok(Json(StartTaskResponse {
         branch: worktree.branch,
@@ -169,8 +174,7 @@ pub(crate) async fn start_task(
         reused: worktree.reused,
         worktree: worktree.path.to_string_lossy().to_string(),
         conversation_id,
-        agent: response.agent,
-        messages: response.messages,
+        agent: agents::FLUID_ID.to_string(),
     }))
 }
 

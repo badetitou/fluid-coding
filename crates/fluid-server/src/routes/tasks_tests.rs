@@ -185,7 +185,7 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
     .await;
     assert_eq!(status, StatusCode::OK, "{started}");
     assert_eq!(started["branch"], "1-first-task");
-    assert_eq!(started["agent"], "opencode");
+    assert_eq!(started["agent"], "fluid");
     let worktree = PathBuf::from(started["worktree"].as_str().expect("worktree"));
     assert!(worktree.join("a.txt").exists());
     assert_eq!(
@@ -193,14 +193,9 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
         "dirty\n"
     );
     let conversation = started["conversationId"].as_str().expect("conversation");
-    let session = state
-        .inner
-        .chat_sessions
-        .lock()
-        .await
-        .get(conversation)
-        .expect("session");
+    let session = settled_session(&state, conversation).await;
     assert_eq!(session.task_key, "local:1");
+    assert_eq!(session.agent, "opencode");
     assert_eq!(session.turns.len(), 1);
     assert!(
         session.turns[0]
@@ -221,6 +216,24 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
     let issue = fs::read_to_string(path.join(".claude/issues/1-first.md")).expect("issue file");
     assert!(issue.contains("status: in-progress") && issue.contains("branch: 1-first-task"));
     fs::remove_dir_all(path).expect("cleanup");
+}
+
+/// The background run settles its pending turn; waits until no turn is pending any more.
+async fn settled_session(state: &AppState, conversation: &str) -> fluid_core::ChatSession {
+    for _ in 0..400 {
+        let session = state
+            .inner
+            .chat_sessions
+            .lock()
+            .await
+            .get(conversation)
+            .expect("session");
+        if session.turns.iter().all(|turn| !turn.pending) {
+            return session;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("the background run never settled");
 }
 
 fn forge_workspace() -> PathBuf {

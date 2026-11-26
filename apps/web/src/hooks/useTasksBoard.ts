@@ -98,7 +98,7 @@ export function useTasksBoard() {
       try {
         const started = await api.startTask(key, defaultContext);
         setNotice(
-          `${started.agent} started on ${started.branch} in an isolated worktree` +
+          `Agent run started on ${started.branch} in an isolated worktree` +
             `${started.created ? ' (branch created)' : started.reused ? ' (worktree reused)' : ''}.`,
         );
         announceTaskWorkStarted({

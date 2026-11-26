@@ -31,6 +31,10 @@ paths against the active project's workspace root.
    dock on its conversation.
 4. Local tasks move to `in_progress` and record their branch after a successful start. Remote issues
    stay read-only; their normalized snapshot is unchanged.
+5. The agent run does not block the request. `POST /api/tasks/{key}/start` returns once the worktree
+   exists and the conversation is written with a `pending` turn; the run settles that turn in the
+   background (or with its error). The dock opens the conversation at once and reloads it while the
+   last turn is pending.
 
 ## Consequences
 

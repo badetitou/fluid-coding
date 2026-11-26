@@ -1,4 +1,4 @@
-import { useCallback, useReducer } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import {
   agentRequestSchema,
   narrativeRequestSchema,
@@ -23,6 +23,9 @@ import { useAgentBootstrap } from './useAgentBootstrap';
 import { useCheckpointActions } from './useCheckpointActions';
 import { useChatSessions } from './useChatSessions';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
+
+/** How often an open conversation is reloaded while its background run is still pending. */
+const pendingPollMs = 2000;
 
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
@@ -52,6 +55,14 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   );
 
   const reloadCheckpoints = useAgentBootstrap(dispatch, reloadSessions);
+
+  // Start work hands over a conversation whose run is still going: reload it until the run settles.
+  const pendingConversation = state.turns.at(-1)?.pending ? state.activeConversationId : null;
+  useEffect(() => {
+    if (!pendingConversation) return undefined;
+    const timer = window.setTimeout(() => { void openSession(pendingConversation); }, pendingPollMs);
+    return () => window.clearTimeout(timer);
+  }, [pendingConversation, state.turns, openSession]);
 
   // The dock edits the same machine-level settings as Settings → General, through the typed API.
   const changeSettings = useCallback(async (patch: GeneralSettingsPatch) => {

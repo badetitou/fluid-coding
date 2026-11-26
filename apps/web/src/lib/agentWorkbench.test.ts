@@ -50,7 +50,7 @@ describe('agentWorkbenchReducer', () => {
       id: 'chat-1', title: 'Parser', createdAt: '2026-01-01', updatedAt: '2026-01-02',
       taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [{ prompt: 'Follow up',
         agentSession: 'agent-2', messages: ['done'], patches: response.patches,
-        narrative: null, createdAt: '2026-01-02' }],
+        narrative: null, createdAt: '2026-01-02', pending: false }],
     } });
     expect(loaded.activeConversationId).toBe('chat-1');
     expect(loaded.submittedPrompt).toBe('Follow up');

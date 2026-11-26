@@ -194,11 +194,9 @@ describe('mcpTools', () => {
       reused: false,
       worktree: '/repo/.fluid-coding/worktrees/local-12',
       conversationId: 'chat-1',
-      agent: 'opencode',
-      messages: [],
+      agent: 'fluid',
     });
-    expect(started.agent).toBe('opencode');
-    expect(started.messages).toEqual([]);
+    expect(started.agent).toBe('fluid');
     expect(
       startTaskResponseSchema.safeParse({ ...started, conversationId: '' }).success,
     ).toBe(false);
