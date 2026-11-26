@@ -4,7 +4,7 @@
 //! environment read lives in `Policy::from_env`. The axum middleware and the CORS layer both
 //! delegate to it, so a foreign page can neither read nor mutate through the browser.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use axum::{
     extract::{Request, State},
@@ -59,15 +59,10 @@ impl Policy {
         Self { origins, hosts }
     }
 
-    pub(crate) fn from_env() -> Self {
+    /// `port` is the port the listener is actually bound to; it is never taken from inherited env.
+    pub(crate) fn from_env(port: u16) -> Self {
         let raw = std::env::var(DEV_ORIGINS_ENV).unwrap_or_default();
-        let dev: Vec<String> = raw
-            .split(',')
-            .map(str::trim)
-            .filter(|entry| !entry.is_empty())
-            .map(str::to_string)
-            .collect();
-        Self::new(crate::telemetry::endpoint_port(), &dev)
+        Self::new(port, &parse_dev_origins(&raw))
     }
 
     pub(crate) fn origin_allowed(&self, origin: &str) -> bool {
@@ -99,38 +94,29 @@ impl Policy {
     }
 }
 
+/// Splits a comma-separated list, trimming spaces and dropping empty entries.
+pub(crate) fn parse_dev_origins(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 fn normalize_origin(entry: &str) -> Option<String> {
     let entry = entry.trim().trim_end_matches('/').to_ascii_lowercase();
     let (scheme, authority) = entry.split_once("://")?;
     let valid_authority = !authority.is_empty()
         && !authority.contains(['/', '?', '#', '@', ' '])
-        && authority.contains(':');
+        && has_numeric_port(authority);
     ((scheme == "http" || scheme == "https") && valid_authority).then_some(entry)
 }
 
-/// The port is only known once the CLI has bound, so the policy is resolved on the first request.
-#[derive(Clone)]
-pub(crate) struct SharedPolicy(Arc<OnceLock<Policy>>);
-
-impl SharedPolicy {
-    pub(crate) fn lazy() -> Self {
-        Self(Arc::new(OnceLock::new()))
-    }
-
-    #[cfg(test)]
-    pub(crate) fn fixed(policy: Policy) -> Self {
-        let cell = OnceLock::new();
-        let _ = cell.set(policy);
-        Self(Arc::new(cell))
-    }
-
-    fn get(&self) -> &Policy {
-        self.0.get_or_init(Policy::from_env)
-    }
-}
+pub(crate) type SharedPolicy = Arc<Policy>;
 
 /// Wraps the whole router, static fallback included: the Host check runs before routing.
-pub(crate) fn secure(router: axum::Router, shared: SharedPolicy) -> axum::Router {
+pub(crate) fn secure(router: axum::Router, policy: Policy) -> axum::Router {
+    let shared: SharedPolicy = Arc::new(policy);
     router
         .layer(cors_layer(shared.clone()))
         .layer(axum::middleware::from_fn_with_state(shared, guard))
@@ -141,7 +127,7 @@ fn cors_layer(shared: SharedPolicy) -> CorsLayer {
         .allow_origin(AllowOrigin::predicate(move |origin: &HeaderValue, _| {
             origin
                 .to_str()
-                .is_ok_and(|origin| shared.get().origin_allowed(origin))
+                .is_ok_and(|origin| shared.origin_allowed(origin))
         }))
         .allow_methods([
             Method::GET,
@@ -160,11 +146,17 @@ async fn guard(State(shared): State<SharedPolicy>, request: Request, next: Next)
     let origin = headers
         .get(header::ORIGIN)
         .map(|v| v.to_str().unwrap_or("null"));
-    match shared.get().check(request.method(), host, origin) {
+    match shared.check(request.method(), host, origin) {
         Ok(()) => next.run(request).await,
         Err(denied) => {
             warn!(?denied, "refused request by origin policy");
             (StatusCode::FORBIDDEN, denied.message()).into_response()
         }
     }
+}
+
+fn has_numeric_port(authority: &str) -> bool {
+    authority
+        .rsplit_once(':')
+        .is_some_and(|(host, port)| !host.is_empty() && port.parse::<u16>().is_ok())
 }

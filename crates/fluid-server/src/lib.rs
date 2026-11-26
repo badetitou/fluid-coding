@@ -39,11 +39,16 @@ mod session_traces_tests;
 pub(crate) use app_state::AppState;
 pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, RegistryError};
 
-pub fn demo_app() -> Result<Router, serde_json::Error> {
-    Ok(security::secure(
-        app(AppState::try_new()?),
-        security::SharedPolicy::lazy(),
+/// `port` is the loopback port the listener is bound to; it defines the allowed Host and Origin.
+pub fn demo_app(port: u16) -> Result<Router, serde_json::Error> {
+    Ok(secured_app(
+        AppState::try_new()?,
+        security::Policy::from_env(port),
     ))
+}
+
+fn secured_app(state: AppState, policy: security::Policy) -> Router {
+    security::secure(app(state), policy)
 }
 
 fn app(state: AppState) -> Router {

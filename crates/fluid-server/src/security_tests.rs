@@ -6,7 +6,7 @@ use axum::{
 };
 use tower::ServiceExt;
 
-use crate::security::{Denied, Policy, SharedPolicy, secure};
+use crate::security::{Denied, Policy, parse_dev_origins, secure};
 
 const P: u16 = 4200;
 
@@ -20,7 +20,7 @@ fn router(policy: Policy) -> Router {
             .route("/api/health", get(|| async { "ok" }))
             .route("/api/settings/general", post(|| async { "mutated" }))
             .route("/_telemetry/v1/traces", post(|| async { "traces" })),
-        SharedPolicy::fixed(policy),
+        policy,
     )
 }
 
@@ -160,4 +160,96 @@ fn policy_is_pure_and_case_insensitive() {
         policy.check(&Method::HEAD, Some("localhost:4200"), Some("http://x:1")),
         Ok(())
     );
+}
+
+#[test]
+fn dev_origin_parsing_trims_and_drops_empty_entries() {
+    assert_eq!(
+        parse_dev_origins(" http://a:1 ,, http://b:2,  "),
+        vec!["http://a:1".to_string(), "http://b:2".to_string()]
+    );
+    assert!(parse_dev_origins("").is_empty());
+}
+
+#[test]
+fn malformed_dev_origins_are_ignored() {
+    let bad = [
+        "bogus",
+        "ftp://a:1",
+        "http://[::1]",
+        "http://host",
+        "http://a:x",
+        "http://a:1/p",
+        "http://:1",
+    ]
+    .map(String::from);
+    let policy = Policy::new(P, &bad);
+    assert_eq!(policy, Policy::new(P, &[]));
+}
+
+#[tokio::test]
+async fn preflight_from_an_allowed_origin_lists_methods() {
+    let response = call(
+        Method::OPTIONS,
+        "/api/settings/general",
+        Some("127.0.0.1:4200"),
+        Some("http://127.0.0.1:4200"),
+    )
+    .await;
+    assert_eq!(acao(&response), Some("http://127.0.0.1:4200"));
+    let methods = response
+        .headers()
+        .get(header::ACCESS_CONTROL_ALLOW_METHODS)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    assert!(
+        methods.contains("PATCH") && methods.contains("DELETE"),
+        "{methods}"
+    );
+}
+
+mod wiring {
+    use super::*;
+    use crate::{AppState, secured_app};
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn real_router_refuses_foreign_host_and_foreign_origin_patch() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let workspace =
+            std::env::temp_dir().join(format!("fluid-sec-{nanos}-{}", std::process::id()));
+        let state = AppState::try_new_in(workspace.clone()).expect("state");
+        let path = state.inner.settings_path.clone();
+        let router = secured_app(state, Policy::new(P, &[]));
+
+        let health = Request::get("/api/health")
+            .header(header::HOST, "evil.example:4200")
+            .body(Body::empty())
+            .expect("request");
+        let response = router.clone().oneshot(health).await.expect("response");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+        let patch = Request::patch("/api/settings/general")
+            .header(header::HOST, "127.0.0.1:4200")
+            .header(header::ORIGIN, "https://evil.example")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                json!({ "theme": "badetitou-light" }).to_string(),
+            ))
+            .expect("request");
+        let response = router.clone().oneshot(patch).await.expect("response");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(!path.exists(), "refused PATCH must not write settings");
+
+        let ok = Request::get("/api/health")
+            .header(header::HOST, "127.0.0.1:4200")
+            .body(Body::empty())
+            .expect("request");
+        let response = router.oneshot(ok).await.expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let _ = std::fs::remove_dir_all(workspace);
+    }
 }

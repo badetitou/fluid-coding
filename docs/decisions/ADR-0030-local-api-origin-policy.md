@@ -39,8 +39,7 @@ requests keep `Host: 127.0.0.1:4100` and browser requests carry `Origin: http://
 
 A new module `crates/fluid-server/src/security.rs` owns one pure policy plus one axum middleware.
 `lib.rs` replaces `CorsLayer::permissive()` with it; handlers in `routes/` are not touched. The
-port `P` is `telemetry::env::endpoint_port()`, read when the first request arrives, because the
-CLI builds the router before it binds (`main.rs:36-45`).
+port `P` is the bound port, passed to `demo_app(port)`; the CLI builds the router after it binds.
 
 1. **Allowed origins** (exact, scheme + host + port):
    - `http://127.0.0.1:P`, `http://localhost:P`, `http://[::1]:P`. The desktop WKWebView uses the
@@ -48,7 +47,7 @@ CLI builds the router before it binds (`main.rs:36-45`).
    - Development origins from `FLUID_DEV_ORIGINS`, a comma-separated list of exact origins (for
      example `FLUID_DEV_ORIGINS=http://127.0.0.1:4100,http://localhost:4100`). Empty by default;
      never hard-coded. Malformed entries are ignored with a `tracing` warning.
-2. **CORS**: a `CorsLayer` with `AllowOrigin::list` of the allowed origins, explicit methods and
+2. **CORS**: a `CorsLayer` with an `AllowOrigin::predicate` over the allowed origins, explicit methods and
    headers, no credentials. A foreign `Origin` gets no `access-control-allow-origin` header.
 3. **Host validation**: the `Host` header must be `127.0.0.1:P`, `localhost:P` or `[::1]:P`, or the
    `host:port` of a `FLUID_DEV_ORIGINS` entry (needed for the Vite proxy). Anything else, including
@@ -80,8 +79,12 @@ Positive:
 
 Negative and not covered:
 
-- Development needs `FLUID_DEV_ORIGINS` when running `cargo run -p fluid-server` behind `pnpm dev`;
-  the omission shows up as 403 on mutating calls. Docs and the dev script must say so.
+- Development behind `pnpm dev`: the Vite proxy sets `changeOrigin: true`, so the `Host` the server
+  sees is its own and GETs work. Browser writes still carry `Origin: http://127.0.0.1:4100`, so
+  `cargo run -p fluid-server` needs `FLUID_DEV_ORIGINS=http://127.0.0.1:4100` (or the `localhost`
+  form); without it every write from the dev UI gets 403. Docs must say so.
+- The port `P` is passed explicitly by the process that binds (`demo_app(port)`), never read from
+  inherited environment such as `FLUID_OTLP_PORT`; the CLI therefore builds the router after the bind.
 - Local processes on the same machine are trusted: any process that can open a loopback socket can
   call the API with no `Origin` and a loopback `Host`. That includes other users' processes on a
   shared machine.

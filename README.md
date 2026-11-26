@@ -25,7 +25,8 @@ VITE_API_MODE=server pnpm dev  # web on :4100, /api proxied to :4200
 ```
 
 The local API refuses foreign `Host` and `Origin` headers ([ADR-0030](docs/decisions/ADR-0030-local-api-origin-policy.md)).
-When the server runs behind `pnpm dev`, allow the Vite origin, otherwise mutating calls return 403:
+The Vite proxy rewrites `Host` to the API's, so proxied GETs work. Browser writes from the dev UI carry
+`Origin: http://127.0.0.1:4100` and get 403 unless the server allows it:
 
 ```bash
 FLUID_DEV_ORIGINS=http://127.0.0.1:4100,http://localhost:4100 cargo run -p fluid-server
