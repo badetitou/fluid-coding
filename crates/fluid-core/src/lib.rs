@@ -19,6 +19,7 @@ pub mod sessions;
 pub mod setup;
 pub mod tags;
 pub mod tasks;
+pub mod teams;
 pub mod tools;
 
 pub use change::*;
@@ -43,6 +44,7 @@ pub use sessions::*;
 pub use setup::*;
 pub use tags::*;
 pub use tasks::*;
+pub use teams::*;
 pub use tools::*;
 
 /// Version of the wire contract. Bump on breaking changes.
