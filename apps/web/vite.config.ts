@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     port: 4100,
     host: '127.0.0.1',
-    proxy: { '/api': 'http://127.0.0.1:4200' },
+    // changeOrigin rewrites Host to the API's, which the server's Host check requires (ADR-0030).
+    proxy: { '/api': { target: 'http://127.0.0.1:4200', changeOrigin: true } },
   },
 });

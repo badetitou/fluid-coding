@@ -26,5 +26,6 @@
 | [0026](./ADR-0026-ollama-provider.md) | Ollama is a selectable local LLM provider | accepted |
 | [0027](./ADR-0027-genai-trace-model.md) | Local GenAI trace model from loopback OTLP spans | accepted |
 | [0028](./ADR-0028-session-analysis-rendering.md) | Session analysis uses a lazy React Flow canvas | accepted |
+| [0030](./ADR-0030-local-api-origin-policy.md) | Local API origin allow-list and Host validation | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
