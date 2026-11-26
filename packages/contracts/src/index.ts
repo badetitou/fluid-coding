@@ -65,3 +65,4 @@ export {
   sessionGraphSchema,
   type SessionGraph,
 } from './session-graph';
+export * from './worktrees';

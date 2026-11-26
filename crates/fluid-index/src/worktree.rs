@@ -144,7 +144,7 @@ fn canonicalize(path: &Path) -> Result<PathBuf, WorktreeStartError> {
     fs::canonicalize(path).map_err(|error| WorktreeStartError::Io(error.to_string()))
 }
 
-fn worktree_name(key: &str) -> String {
+pub(crate) fn worktree_name(key: &str) -> String {
     let stem: String = key
         .bytes()
         .map(|byte| {
