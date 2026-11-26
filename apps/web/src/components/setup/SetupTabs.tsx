@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react';
-import type { SetupMode } from '../../lib/setup';
+import type { SetupMode } from '../../lib/setupCore';
 
 interface SetupTabsProps {
   value: SetupMode;

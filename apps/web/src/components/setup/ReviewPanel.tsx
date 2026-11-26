@@ -1,7 +1,7 @@
 import type { PluginManifest, SetupProposal } from '@fluid-coding/contracts';
 import { Panel } from '../Panel';
 import { Pill } from '../Pill';
-import type { ProposalPatch } from '../../lib/setup';
+import type { ProposalPatch } from '../../lib/setupEdit';
 import { PluginChoices } from './PluginChoices';
 import { ReviewBasics } from './ReviewBasics';
 import { ReviewNotices } from './ReviewNotices';

@@ -1,5 +1,5 @@
 import type { SetupProposal } from '@fluid-coding/contracts';
-import type { ProposalPatch } from '../../lib/setup';
+import type { ProposalPatch } from '../../lib/setupEdit';
 import { RepoProposalRows } from './RepoProposalRows';
 
 interface ReviewBasicsProps {

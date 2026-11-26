@@ -2,13 +2,12 @@ import { useCallback, useEffect, useReducer } from 'react';
 import type { SetupGuidedInput, SetupRequest } from '@fluid-coding/contracts';
 import { setupApi } from '../api/setup';
 import { errorMessage } from '../lib/agentWorkbench';
+import { missingPermissions, type SetupMode } from '../lib/setupCore';
 import {
   mergeProposal,
-  missingPermissions,
   togglePlugin as togglePluginInProposal,
   type ProposalPatch,
-  type SetupMode,
-} from '../lib/setup';
+} from '../lib/setupEdit';
 import { initialState, setupReducer, type SetupState } from '../lib/setupReducer';
 import { buildSetupRequest } from '../lib/setupRequest';
 
