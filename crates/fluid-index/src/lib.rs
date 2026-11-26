@@ -28,13 +28,16 @@ mod worktree;
 
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
-pub use worktree::{TaskWorktree, WorktreeStartError, start_task_worktree};
+pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
 mod error;
 mod files;
 mod graph;
+mod matrix_file;
 mod matrix_spec;
 mod model_bridge;
+mod model_rows;
 mod tags;
+mod task_files;
 mod tasks;
 
 pub use error::IndexError;
@@ -42,6 +45,9 @@ pub use model_bridge::{
     DEFAULT_MAX_DEPTH, ImpactRow, ModelAnalysis, analyze, analyze_with_depth, analyze_with_seeds,
     to_model,
 };
+pub use model_rows::{DegreeRow, MAX_DEGREE_ROWS, MAX_UNUSED_ROWS, UnusedRow};
+pub use task_files::{TaskWriteError, create_local_task, next_local_number, update_local_task};
+pub use tasks::load_local_tasks;
 
 use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
 
@@ -112,7 +118,8 @@ pub fn load(project: &Project) -> Result<WorkspaceData, IndexError> {
     let plugins = builtin_language_plugins();
     let files = files::collect(project, &mut warnings)?;
     let graph = graph::build(project, &files, &plugins, &mut warnings);
-    let spec = matrix_spec::build(&graph);
+    let rules = matrix_file::load(project, &mut warnings);
+    let spec = matrix_spec::build(&graph, &rules);
     let changed = changes::collect(project, &graph, &mut warnings);
     let tags = tags::load(project, &mut warnings);
     let tasks = tasks::load(project, &mut warnings);

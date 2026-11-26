@@ -36,6 +36,7 @@ impl TempWorkspace {
         std::fs::write(path, contents).expect("write fixture");
     }
 
+    #[allow(dead_code)]
     pub(crate) fn git(&self, repo_relative: &str, args: &[&str]) -> String {
         let output = Command::new("git")
             .arg("-C")

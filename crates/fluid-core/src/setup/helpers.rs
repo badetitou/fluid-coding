@@ -272,32 +272,3 @@ pub fn merge_enrichment(
     }
     proposal
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn languages_from_files_detects_rust_markers() {
-        assert_eq!(
-            languages_from_files(&["Cargo.toml".into(), "src/lib.rs".into()]),
-            vec!["rust".to_string()]
-        );
-        assert_eq!(
-            languages_from_files(&["src/main.rs".into(), "README.md".into()]),
-            vec!["rust".to_string()]
-        );
-        assert!(!languages_from_files(&["src/main.rs".into()]).contains(&"java".to_string()));
-    }
-
-    #[test]
-    fn language_metadata_comes_from_model_detect() {
-        let rust = model_detect::spec("rust").expect("rust spec");
-        assert!(rust.extensions.contains(&"rs"));
-        assert!(rust.markers.contains(&"Cargo.toml"));
-        assert!(is_language_file_name("Cargo.toml"));
-        assert!(is_language_file_name("src/main.rs"));
-        assert!(is_language_file_name("Core.tonel"));
-        assert!(!is_language_file_name("README.md"));
-    }
-}

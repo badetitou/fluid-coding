@@ -1,5 +1,7 @@
 export * from './code-graph';
+export * from './now';
 export * from './tags';
+export * from './model-analysis';
 export * from './workspace';
 export * from './change-brief';
 export * from './language-provider';

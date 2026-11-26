@@ -29,7 +29,6 @@ use std::{
 use fluid_core::{
     ForgeAuthMethod, ForgeKind, ForgePort, ForgeRequest, ForgeResponse, ForgeReviewDetail,
     ForgeReviewState, ForgeReviewSummary, PluginError, PluginManifest, forge_manifest,
-    to_change_brief,
 };
 use reqwest::{
     Client,
@@ -160,34 +159,6 @@ impl ForgeService {
         }
     }
 
-    pub(crate) fn manifests() -> Vec<PluginManifest> {
-        vec![
-            forge_manifest(ForgeKind::GitHub),
-            forge_manifest(ForgeKind::GitLab),
-        ]
-    }
-
-    /// The same review pipeline consumes local changes and forge reviews. This is the explicit
-    /// bridge: it fetches a review through the port and maps facts only, never body text. It is a
-    /// seam for the review UI, which is not part of the wire request contract yet.
-    #[allow(dead_code)]
-    pub(crate) async fn change_brief(
-        &self,
-        account_id: &str,
-        id: &str,
-    ) -> Result<serde_json::Value, PluginError> {
-        let response = self
-            .fetch(&ForgeRequest::GetReview {
-                account_id: account_id.to_string(),
-                id: id.to_string(),
-            })
-            .await?;
-        match response {
-            ForgeResponse::Review(detail) => Ok(to_change_brief(&detail)),
-            _ => Err(forge_error("unexpected forge response")),
-        }
-    }
-
     async fn account(&self, id: &str) -> Result<StoredAccount, PluginError> {
         check_account_id(id)?;
         self.accounts
@@ -237,10 +208,7 @@ impl ForgeService {
 
 impl ForgePort for ForgeService {
     fn manifest(&self) -> PluginManifest {
-        Self::manifests()
-            .into_iter()
-            .next()
-            .expect("both forge manifests are always present")
+        forge_manifest(ForgeKind::GitHub)
     }
 
     fn fetch<'a>(

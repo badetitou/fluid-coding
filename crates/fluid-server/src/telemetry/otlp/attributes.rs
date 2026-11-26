@@ -1,0 +1,191 @@
+//! Attribute lookup, content filtering and scalar parsing for OTLP spans.
+
+use std::collections::BTreeMap;
+
+use fluid_core::session_graph::{SpanAttribute, TokenUsage};
+use serde_json::Value;
+
+use super::{
+    MAX_VALUE_CHARS,
+    wire::{OtlpAttribute, OtlpSpan},
+};
+
+const MAX_ATTRIBUTES: usize = 64;
+
+const MAPPED_KEYS: [&str; 21] = [
+    "operation.name",
+    "gen_ai.operation.name",
+    "provider.name",
+    "gen_ai.provider.name",
+    "session.id",
+    "gen_ai.session.id",
+    "conversation.id",
+    "gen_ai.conversation.id",
+    "agent.name",
+    "gen_ai.agent.name",
+    "tool.name",
+    "gen_ai.tool.name",
+    "tool.call.id",
+    "gen_ai.tool.call.id",
+    "usage.input_tokens",
+    "gen_ai.usage.input_tokens",
+    "usage.output_tokens",
+    "gen_ai.usage.output_tokens",
+    "usage.cache_read.input_tokens",
+    "gen_ai.usage.cache_read.input_tokens",
+    "error.type",
+];
+
+const CONTENT_MARKERS: [&str; 9] = [
+    "prompt",
+    "completion",
+    "messages",
+    "message",
+    "arguments",
+    "tool.result",
+    "tool.call.result",
+    "input.value",
+    "output.value",
+];
+
+pub(super) fn collect_attributes(
+    raw: &OtlpSpan,
+    resource: &[OtlpAttribute],
+    capture_content: bool,
+) -> (Vec<SpanAttribute>, bool) {
+    let mut values: BTreeMap<String, String> = BTreeMap::new();
+    let mut has_content = false;
+    let mut insert = |key: String, value: Option<String>| {
+        let Some(value) = value else { return };
+        if key.is_empty() || MAPPED_KEYS.contains(&key.as_str()) {
+            return;
+        }
+        let content = is_content_key(&key);
+        if content && !capture_content {
+            return;
+        }
+        has_content |= content;
+        values.entry(key).or_insert(value);
+    };
+    for attribute in resource {
+        insert(
+            format!("resource.{}", attribute.key),
+            attribute_value(&attribute.value),
+        );
+    }
+    for attribute in &raw.attributes {
+        insert(attribute.key.clone(), attribute_value(&attribute.value));
+    }
+    for event in &raw.events {
+        for attribute in &event.attributes {
+            insert(
+                format!("event.{}", attribute.key),
+                attribute_value(&attribute.value),
+            );
+        }
+    }
+    let attributes = values
+        .into_iter()
+        .take(MAX_ATTRIBUTES)
+        .map(|(key, value)| SpanAttribute { key, value })
+        .collect();
+    (attributes, has_content)
+}
+
+pub(super) fn event_error(raw: &OtlpSpan) -> Option<String> {
+    raw.events
+        .iter()
+        .find(|event| event.name.contains("exception"))
+        .and_then(|event| {
+            lookup(&event.attributes, &["exception.type", "error.type"])
+                .or_else(|| trimmed(&event.name))
+        })
+}
+
+pub(super) fn token_usage(attributes: &[OtlpAttribute]) -> Option<TokenUsage> {
+    let input = lookup(
+        attributes,
+        &["usage.input_tokens", "gen_ai.usage.input_tokens"],
+    );
+    let output = lookup(
+        attributes,
+        &["usage.output_tokens", "gen_ai.usage.output_tokens"],
+    );
+    let cache = lookup(
+        attributes,
+        &[
+            "usage.cache_read.input_tokens",
+            "gen_ai.usage.cache_read.input_tokens",
+        ],
+    );
+    if input.is_none() && output.is_none() && cache.is_none() {
+        return None;
+    }
+    Some(TokenUsage {
+        input: parse_u64(input.as_deref()),
+        output: parse_u64(output.as_deref()),
+        cache_read: parse_u64(cache.as_deref()),
+    })
+}
+
+pub(super) fn lookup(attributes: &[OtlpAttribute], names: &[&str]) -> Option<String> {
+    names.iter().find_map(|name| {
+        attributes
+            .iter()
+            .find(|attribute| attribute.key == *name)
+            .and_then(|attribute| attribute_value(&attribute.value))
+    })
+}
+
+pub(super) fn attribute_value(value: &Value) -> Option<String> {
+    let object = value.as_object()?;
+    for (key, raw) in object {
+        let text = match key.as_str() {
+            "stringValue" => raw.as_str().map(str::to_string),
+            "intValue" => raw
+                .as_str()
+                .map(str::to_string)
+                .or_else(|| raw.as_i64().map(|number| number.to_string()))
+                .or_else(|| raw.as_u64().map(|number| number.to_string())),
+            "doubleValue" => raw
+                .as_f64()
+                .or_else(|| raw.as_str().and_then(|text| text.parse::<f64>().ok()))
+                .map(|number| number.to_string()),
+            "boolValue" => raw.as_bool().map(|flag| flag.to_string()),
+            _ => None,
+        };
+        if let Some(text) = text {
+            return Some(text.chars().take(MAX_VALUE_CHARS).collect());
+        }
+    }
+    None
+}
+
+fn is_content_key(key: &str) -> bool {
+    let lowered = key.to_ascii_lowercase();
+    CONTENT_MARKERS
+        .iter()
+        .any(|marker| lowered.contains(marker))
+}
+
+pub(super) fn normalize_id(raw: &str) -> Option<String> {
+    let hex = raw.trim().trim_start_matches("0x");
+    (!hex.is_empty() && hex.len() <= 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| hex.to_ascii_lowercase())
+}
+
+pub(super) fn parse_nanos(raw: Option<&str>) -> i64 {
+    raw.and_then(|value| value.trim().parse::<u128>().ok())
+        .and_then(|nanos| i64::try_from(nanos / 1_000_000).ok())
+        .unwrap_or(0)
+}
+
+fn parse_u64(raw: Option<&str>) -> u64 {
+    raw.and_then(|value| value.trim().parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+pub(super) fn trimmed(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    (!trimmed.is_empty()).then(|| trimmed.chars().take(MAX_VALUE_CHARS).collect())
+}

@@ -1,200 +1,92 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
-import { buildBriefFacts } from '../lib/brief';
-import { formatCount, formatPercent, plural } from '../lib/format';
-import { matrixStats } from '../lib/structure';
-import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
-import { ChecksList } from '../components/ChecksList';
-import { Metric } from '../components/Metric';
-import { Panel } from '../components/Panel';
-import { Pill } from '../components/Pill';
-import { SessionList } from '../components/SessionList';
-import { StructureMap } from '../components/StructureMap';
+import { CurrentAgentCard } from '../components/now/CurrentAgentCard';
+import { CurrentTaskCard } from '../components/now/CurrentTaskCard';
+import { ModelHealthCard } from '../components/now/ModelHealthCard';
+import { NextTaskCard } from '../components/now/NextTaskCard';
+import { NowErrorBanner } from '../components/now/NowErrorBanner';
+import { NowGrid } from '../components/now/NowGrid';
+import { NowHeader } from '../components/now/NowHeader';
+import { NowSkeleton } from '../components/now/NowSkeleton';
+import { ReviewCard } from '../components/now/ReviewCard';
+import { ReviewQueueCard } from '../components/now/ReviewQueueCard';
+import { eyebrowLabel, fieldError, headerTitle, startDisabledReason } from './now/model';
+import { useNow } from './now/useNow';
+import { useNowActions } from './now/useNowActions';
 
+/** Home: what an agent is doing, what I am working on, what is next, what waits for review. */
 export function NowPage() {
-  const ws = useWorkspace();
-  const briefFacts = useMemo(() => buildBriefFacts(ws), [ws]);
-  const stats = matrixStats(ws);
-  const { checks, sessions } = ws;
-  const proposed = ws.tags.filter((tag) => tag.status === 'proposed');
-  const orphaned = ws.tags.filter((tag) => tag.status === 'orphaned');
+  const { repo } = useWorkspace();
+  const { now, loading, refreshing, error, refetch } = useNow();
+  const actions = useNowActions(now, refetch);
+  // Captured once per successful load, so elapsed labels never re-render on a timer.
+  const nowMs = useMemo(() => Date.now(), [now]);
+
+  const header = (
+    <NowHeader
+      eyebrow={eyebrowLabel(repo.name, repo.branch)}
+      title={now ? headerTitle(now) : 'Pick the next task'}
+      refreshing={refreshing}
+    />
+  );
+
+  if (!now) {
+    return (
+      <div className="now-page">
+        {header}
+        {loading ? (
+          <NowSkeleton />
+        ) : (
+          <NowErrorBanner message={error ?? 'no response'} onRetry={() => refetch(true)} />
+        )}
+      </div>
+    );
+  }
+
+  const nextTask = now.nextTask;
+  const cards = [
+    <CurrentAgentCard
+      agent={now.currentAgent}
+      error={fieldError(now, 'currentAgent')}
+      nowMs={nowMs}
+      onOpenConversation={actions.openConversation}
+      onOpenDock={actions.openDock}
+      onRetry={() => refetch(true)}
+    />,
+    <CurrentTaskCard task={now.currentTask} nextTaskKey={nextTask?.key ?? null} />,
+    <NextTaskCard
+      task={nextTask}
+      promote={now.currentTask === null}
+      starting={actions.startingKey !== null}
+      startDisabledReason={nextTask ? startDisabledReason(nextTask.source) : null}
+      onStart={actions.startWork}
+    />,
+    <ReviewCard
+      patches={now.toReview.patches}
+      applyingId={actions.applyingId}
+      onApply={actions.applyPatch}
+    />,
+    <ReviewQueueCard queue={now.reviewQueue} />,
+    <ModelHealthCard warnings={now.warnings} />,
+  ];
+
   return (
-    <div className="page page-now">
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">
-            <span className="live-dot" aria-hidden="true" />
-            working tree · main → HEAD
-          </p>
-          <h1>Review the current change.</h1>
-          <div className="hero-actions">
-            <Link className="btn btn-primary" to="/changes">
-              Open change review
-            </Link>
-            <Link className="btn" to="/structure">
-              Inspect structure
-            </Link>
-          </div>
+    <div className="now-page">
+      {header}
+      {error ? (
+        <div className="now-notice" role="alert">
+          <span>Could not refresh Home: {error}</span>
+          <button type="button" className="btn btn-small" onClick={() => refetch(true)}>
+            Retry
+          </button>
         </div>
-        <div className="hero-panel" aria-label="Current change summary">
-          <div className="hero-panel-head">
-            <span className="brief-label">current change</span>
-            <Pill tone="warn" dot>
-              medium risk
-            </Pill>
-          </div>
-          <div className="hero-panel-row">
-            <span>base</span>
-            <code>main</code>
-          </div>
-          <div className="hero-panel-row">
-            <span>working tree</span>
-            <code>{plural(briefFacts.files, 'file')}</code>
-          </div>
-          <div className="hero-panel-row">
-            <span>diff</span>
-            <code>
-              <span className="diff-add">+{briefFacts.additions}</span>{' '}
-              <span className="diff-del">−{briefFacts.deletions}</span>
-            </code>
-          </div>
-          <div className="hero-panel-row">
-            <span>checks</span>
-            <code>
-              {briefFacts.checkCounts.fail} fail · {briefFacts.checkCounts.warn} warn
-            </code>
-          </div>
-          <div className="hero-panel-row">
-            <span>intent</span>
-            <Pill tone="violet">agent</Pill>
-          </div>
-        </div>
-      </section>
-
-      <div className="metric-strip">
-        <Metric
-          label="files changed"
-          value={briefFacts.files}
-          detail={
-            <>
-              <span className="diff-add">+{briefFacts.additions}</span> /{' '}
-              <span className="diff-del">−{briefFacts.deletions}</span>
-            </>
-          }
-        />
-        <Metric
-          label="structure cells"
-          value={stats.changed}
-          detail={`${stats.impacted} impacted`}
-          tone="danger"
-        />
-        <Metric
-          label="tag proposals"
-          value={proposed.length}
-          detail={`${orphaned.length} orphaned`}
-          tone="warn"
-        />
-        <Metric
-          label="failing checks"
-          value={briefFacts.checkCounts.fail}
-          detail={`${briefFacts.checkCounts.warn} warnings`}
-          tone="danger"
-        />
-      </div>
-
-      <div className="now-grid">
-        <div className="now-main">
-          <Panel
-            title="Change brief"
-            subtitle="deterministic facts · working tree"
-            actions={
-              <Link className="text-link" to="/changes">
-                Full review →
-              </Link>
-            }
-          >
-            <ChangeBriefPanel compact />
-          </Panel>
-
-          <Panel
-            title="Structure map"
-            subtitle={`${stats.cells} cells · ${formatCount(stats.symbols)} symbols`}
-            actions={
-              <Link className="text-link" to="/structure">
-                Open map →
-              </Link>
-            }
-          >
-            <StructureMap variant="mini" />
-            <div className="mini-legend">
-              <span>
-                <i className="legend-swatch is-changed" />changed
-              </span>
-              <span>
-                <i className="legend-swatch is-impacted" />impacted
-              </span>
-              <span>
-                <i className="legend-swatch is-stable" />stable
-              </span>
-              <span className="mini-legend-note">{stats.edges} edges</span>
-            </div>
-          </Panel>
-
-          <Panel
-            title="Checks"
-            subtitle="layer, cycles, tags, typecheck"
-            actions={
-              <Pill tone="danger" dot>
-                {briefFacts.checkCounts.fail} failing
-              </Pill>
-            }
-          >
-            <ChecksList checks={checks} compact />
-          </Panel>
-        </div>
-
-        <aside className="now-side">
-          <Panel
-            title="Agent sessions"
-            subtitle={`${sessions.length} registered`}
-            actions={
-              <Link className="text-link" to="/agents">
-                All →
-              </Link>
-            }
-          >
-            <SessionList sessions={sessions} compact />
-          </Panel>
-
-          <Panel
-            title="Tag queue"
-            subtitle={`${proposed.length} proposals · ${orphaned.length} orphaned`}
-            actions={
-              <Link className="text-link" to="/tags">
-                Review →
-              </Link>
-            }
-          >
-            <ul className="tag-queue">
-              {proposed.map((tag) => (
-                <li key={tag.id}>
-                  <span className="tag-queue-target">{tag.target}</span>
-                  <span className="tag-queue-meta">
-                    {formatPercent(tag.confidence ?? 0)}
-                    <span className="confidence-bar" aria-hidden="true">
-                      <i style={{ width: formatPercent(tag.confidence ?? 0) }} />
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="panel-note">
-              {orphaned.length} orphaned tags need a re-key. Proposals are local until accepted.
-            </p>
-          </Panel>
-        </aside>
-      </div>
+      ) : null}
+      {actions.actionError ? (
+        <p className="now-action-error" role="alert">
+          {actions.actionError}
+        </p>
+      ) : null}
+      <NowGrid slots={cards} />
     </div>
   );
 }

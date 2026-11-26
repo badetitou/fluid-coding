@@ -2,6 +2,10 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { buildBriefFacts, type RiskLevel } from '../lib/brief';
+import { BriefActions } from './brief/BriefActions';
+import { BriefChecks } from './brief/BriefChecks';
+import { BriefChips } from './brief/BriefChips';
+import { BriefTagCounts } from './brief/BriefTagCounts';
 import type { PillTone } from './Pill';
 import { Pill } from './Pill';
 
@@ -21,7 +25,6 @@ export function ChangeBriefPanel({ compact = false, showActions = false }: Chang
   const facts = useMemo(() => buildBriefFacts(ws), [ws]);
   const visibleChanged = compact ? facts.changedCells.slice(0, 3) : facts.changedCells;
   const visibleImpacted = compact ? facts.impactedCells.slice(0, 4) : facts.impactedCells;
-  const failing = facts.checks.filter((check) => check.status !== 'pass');
 
   return (
     <div className={`brief${compact ? ' is-compact' : ''}`}>
@@ -51,105 +54,23 @@ export function ChangeBriefPanel({ compact = false, showActions = false }: Chang
         </ul>
       </div>
 
-      <section className="brief-section">
-        <h3>
-          changed cells <span>{facts.changedCells.length}</span>
-        </h3>
-        <div className="brief-chips">
-          {visibleChanged.map((cell) => (
-            <span key={cell.id} className="cell-chip is-changed">
-              {cell.id}
-            </span>
-          ))}
-          {compact && facts.changedCells.length > visibleChanged.length ? (
-            <span className="cell-chip is-more">+{facts.changedCells.length - visibleChanged.length}</span>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="brief-section">
-        <h3>
-          impacted cells <span>{facts.impactedCells.length}</span>
-        </h3>
-        <div className="brief-chips">
-          {visibleImpacted.map((cell) => (
-            <span key={cell.id} className="cell-chip is-impacted">
-              {cell.id}
-              <em>d{cell.distance}</em>
-            </span>
-          ))}
-          {compact && facts.impactedCells.length > visibleImpacted.length ? (
-            <span className="cell-chip is-more">
-              +{facts.impactedCells.length - visibleImpacted.length}
-            </span>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="brief-section brief-tags">
-        <div className="brief-tag-row">
-          <span>touched</span>
-          <b>{facts.touchedTags.length}</b>
-        </div>
-        <div className="brief-tag-row">
-          <span>proposed</span>
-          <b className="violet">{facts.proposedTags.length}</b>
-        </div>
-        <div className="brief-tag-row">
-          <span>orphaned</span>
-          <b className="danger">{facts.orphanedTags.length}</b>
-        </div>
-      </section>
-
-      <section className="brief-section">
-        <h3>
-          checks <span>{facts.checks.length}</span>
-        </h3>
-        <div className="brief-checks">
-          <Pill tone="danger">{facts.checkCounts.fail} fail</Pill>
-          <Pill tone="warn">{facts.checkCounts.warn} warn</Pill>
-          <Pill tone="good">{facts.checkCounts.pass} pass</Pill>
-        </div>
-        {!compact ? (
-          <ul className="brief-failures">
-            {failing.map((check) => (
-              <li key={check.id}>
-                <span>{check.label}</span>
-                <p>{check.message}</p>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      {showActions ? (
-        <div className="brief-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled
-            title="Read-only prototype: applying a patch lands with the Rust workspace server."
-          >
-            Apply patch
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled
-            title="Read-only prototype: revert needs a server-side checkpoint."
-          >
-            Revert
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled
-            title="Read-only prototype: agent chat is not wired in M0."
-          >
-            Ask agent
-          </button>
-        </div>
-      ) : null}
+      <BriefChips
+        title="changed cells"
+        kind="changed"
+        total={facts.changedCells.length}
+        cells={visibleChanged}
+        hidden={compact ? facts.changedCells.length - visibleChanged.length : 0}
+      />
+      <BriefChips
+        title="impacted cells"
+        kind="impacted"
+        total={facts.impactedCells.length}
+        cells={visibleImpacted}
+        hidden={compact ? facts.impactedCells.length - visibleImpacted.length : 0}
+      />
+      <BriefTagCounts facts={facts} />
+      <BriefChecks facts={facts} compact={compact} />
+      {showActions ? <BriefActions /> : null}
 
       {compact ? (
         <Link className="brief-link" to="/changes">

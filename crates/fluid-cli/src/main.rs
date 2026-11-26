@@ -33,11 +33,12 @@ fn main() -> Result<(), AppError> {
         // The server reads this when building AppState/SetupContext; it must happen before demo_app.
         unsafe { std::env::set_var("FLUID_WORKSPACE", workspace) };
     }
-    let app = fluid_server::demo_app()?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
     let bound = runtime.block_on(server::bind(options.port))?;
+    // Built after the bind: the origin policy needs the port actually bound, not the requested one.
+    let app = fluid_server::demo_app(bound.port)?;
     let url = format!("http://127.0.0.1:{}", bound.port);
     // Agent CLIs read this when the server injects the loopback OTLP endpoint. It is set after the
     // port fallback is resolved and before any agent can be spawned by a request.

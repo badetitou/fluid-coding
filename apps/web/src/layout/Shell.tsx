@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import { AgentDock } from '../components/AgentDock';
-import { taskWorkStartedEvent } from '../lib/agentEvents';
+import { openDockEvent, taskWorkStartedEvent } from '../lib/agentEvents';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
@@ -15,7 +15,11 @@ export function Shell() {
   useEffect(() => {
     const openForTask = () => setDockOpen(true);
     window.addEventListener(taskWorkStartedEvent, openForTask);
-    return () => window.removeEventListener(taskWorkStartedEvent, openForTask);
+    window.addEventListener(openDockEvent, openForTask);
+    return () => {
+      window.removeEventListener(taskWorkStartedEvent, openForTask);
+      window.removeEventListener(openDockEvent, openForTask);
+    };
   }, []);
 
   return (

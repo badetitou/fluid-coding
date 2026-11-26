@@ -61,13 +61,15 @@ pub fn build_session_graph(trace: &SessionTrace, options: &GraphOptions) -> Sess
     let mut builder = Builder::new(
         trace,
         options,
-        lane_root_ids,
-        lanes,
-        depths,
-        order,
-        parents,
-        lane_totals,
-        used_ids,
+        Layout {
+            lane_root_ids,
+            lanes,
+            depths,
+            order,
+            parents,
+            lane_totals,
+            used_ids,
+        },
     );
     builder.add_span_nodes();
     builder.link_children();
@@ -97,19 +99,28 @@ pub fn build_session_graph(trace: &SessionTrace, options: &GraphOptions) -> Sess
     }
 }
 
+/// Precomputed layout facts handed to the builder.
+struct Layout {
+    lane_root_ids: Vec<Option<String>>,
+    lanes: Vec<usize>,
+    depths: Vec<u32>,
+    order: Vec<usize>,
+    parents: Vec<Option<usize>>,
+    lane_totals: Vec<(u64, Option<TokenUsage>)>,
+    used_ids: BTreeSet<String>,
+}
+
 impl<'a> Builder<'a> {
-    #[allow(clippy::too_many_arguments)]
-    fn new(
-        trace: &'a SessionTrace,
-        options: &'a GraphOptions,
-        lane_root_ids: Vec<Option<String>>,
-        lanes: Vec<usize>,
-        depths: Vec<u32>,
-        order: Vec<usize>,
-        parents: Vec<Option<usize>>,
-        lane_totals: Vec<(u64, Option<TokenUsage>)>,
-        used_ids: BTreeSet<String>,
-    ) -> Self {
+    fn new(trace: &'a SessionTrace, options: &'a GraphOptions, layout: Layout) -> Self {
+        let Layout {
+            lane_root_ids,
+            lanes,
+            depths,
+            order,
+            parents,
+            lane_totals,
+            used_ids,
+        } = layout;
         let mut builder = Self {
             trace,
             options,

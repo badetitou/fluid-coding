@@ -151,3 +151,55 @@ fn validation_rejects_unknown_plugin_on_apply() {
         Err(SetupError::UnknownPlugin("hallucinated".into()))
     );
 }
+
+#[test]
+fn old_status_without_detection_still_parses() {
+    let status: SetupStatus = serde_json::from_str(
+        r#"{"needsSetup":true,"projects":[],"availablePlugins":[],"llmAvailable":false}"#,
+    )
+    .expect("legacy status");
+    assert_eq!(status.detected_workspace, None);
+    assert!(!status.requires_project_selection);
+}
+
+#[test]
+fn detected_workspace_uses_camel_case_on_the_wire() {
+    let detected = DetectedWorkspace {
+        root: "/dev/fluid".to_string(),
+        name: "fluid".to_string(),
+        git_root: true,
+        configured: false,
+        source: WorkspaceSource::GitRoot,
+        repo_paths: vec![".".to_string()],
+    };
+    let json = serde_json::to_value(&detected).expect("serialize");
+    assert_eq!(json["gitRoot"], true);
+    assert_eq!(json["repoPaths"][0], ".");
+    assert_eq!(json["source"], "gitRoot");
+    let parsed: DetectedWorkspace = serde_json::from_value(json).expect("parse");
+    assert_eq!(parsed, detected);
+}
+
+#[test]
+fn languages_from_files_detects_rust_markers() {
+    assert_eq!(
+        languages_from_files(&["Cargo.toml".into(), "src/lib.rs".into()]),
+        vec!["rust".to_string()]
+    );
+    assert_eq!(
+        languages_from_files(&["src/main.rs".into(), "README.md".into()]),
+        vec!["rust".to_string()]
+    );
+    assert!(!languages_from_files(&["src/main.rs".into()]).contains(&"java".to_string()));
+}
+
+#[test]
+fn language_metadata_comes_from_model_detect() {
+    let rust = model_detect::spec("rust").expect("rust spec");
+    assert!(rust.extensions.contains(&"rs"));
+    assert!(rust.markers.contains(&"Cargo.toml"));
+    assert!(is_language_file_name("Cargo.toml"));
+    assert!(is_language_file_name("src/main.rs"));
+    assert!(is_language_file_name("Core.tonel"));
+    assert!(!is_language_file_name("README.md"));
+}

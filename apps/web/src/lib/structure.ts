@@ -27,6 +27,15 @@ export function cellSymbols(ws: WorkspaceData, cellId: string): Glyph[] {
   return ws.glyphs[cellId] ?? [];
 }
 
+/** Symbols shown in the inspector. Tests and build scripts are classified by the server; we only filter. */
+export function visibleSymbols(symbols: Glyph[], includeNonSource: boolean): Glyph[] {
+  return includeNonSource ? symbols : symbols.filter((glyph) => glyph.role === undefined);
+}
+
+export function nonSourceCount(symbols: Glyph[]): number {
+  return symbols.filter((glyph) => glyph.role !== undefined).length;
+}
+
 export interface CellLinks {
   incoming: Edge[];
   outgoing: Edge[];

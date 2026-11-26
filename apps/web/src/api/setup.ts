@@ -11,7 +11,7 @@ import {
   type SetupStatus,
 } from '@fluid-coding/contracts';
 import { apiMode, getJson, sendJson } from './client';
-import { mockSetupApply, mockSetupProposal, mockSetupStatus } from '../lib/setup';
+import { mockSetupApply, mockSetupProposal, mockSetupStatus } from '../lib/setupMock';
 
 /** Validated seam for first-run setup: mock-first, /api when VITE_API_MODE=server. */
 export const setupApi = {

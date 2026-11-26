@@ -1,77 +1,16 @@
-import type { GraphNode, SessionGraph, TokenUsage } from '@fluid-coding/contracts';
-import type { Edge, Node } from '@xyflow/react';
+import type { GraphNode, SessionGraph } from '@fluid-coding/contracts';
+import { clipExcerpt, formatDuration } from './flowFormat';
+import type {
+  TraceCrumb,
+  TraceEdgeData,
+  TraceFlowEdge,
+  TraceFlowNode,
+  TraceKind,
+} from './flowTypes';
 
 /** Maps the server-built graph to React Flow nodes/edges without recomputing semantics. */
-
-export type TraceKind =
-  | 'session'
-  | 'turn'
-  | 'toolBatch'
-  | 'tool'
-  | 'subagent'
-  | 'exception'
-  | 'message';
-
-export interface TraceCrumb {
-  id: string;
-  label: string;
-}
-
-export interface TraceNodeData extends Record<string, unknown> {
-  kind: TraceKind;
-  label: string;
-  sessionId: string;
-  spanId: string | null;
-  parentId: string | null;
-  depth: number;
-  durationMs: number;
-  tokens: TokenUsage | null;
-  expandable: boolean;
-  expanded: boolean;
-  childCount: number;
-  contentRef: string | null;
-  errorType: string | null;
-  excerpt: string;
-  breadcrumb: TraceCrumb[];
-}
-
-export interface TraceEdgeData extends Record<string, unknown> {
-  callCount: number;
-  totalDurationMs: number;
-  avgDurationMs: number;
-  errorCount: number;
-  intensity: number;
-  label: string;
-  toolNames: string[];
-  expandSpanId: string | null;
-}
-
-export type TraceFlowNode = Node<TraceNodeData, 'trace' | 'subagent'>;
-export type TraceFlowEdge = Edge<TraceEdgeData, 'toolBatch' | 'smoothstep'>;
-
-export function formatDuration(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
-  return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
-}
-
-export function clipExcerpt(text: string, max = 112): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
-}
-
-/** CSS variables only: the theme owns the palette, the call intensity owns the mix. */
-export function edgePaint(intensity: number, errorCount: number): {
-  stroke: string;
-  strokeWidth: number;
-} {
-  const level = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;
-  const percent = Math.round(18 + level * 82);
-  return {
-    stroke:
-      errorCount > 0 ? 'var(--red)' : `color-mix(in srgb, var(--teal) ${percent}%, var(--line))`,
-    strokeWidth: Number((1 + level * 3).toFixed(2)),
-  };
-}
+export * from './flowFormat';
+export * from './flowTypes';
 
 function hiddenNodeIds(nodes: readonly GraphNode[]): Set<string> {
   const byId = new Map(nodes.map((node) => [node.id, node]));

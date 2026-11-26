@@ -45,7 +45,7 @@ pub(super) fn check_account_id(id: &str) -> Result<(), PluginError> {
 pub(super) fn next_account_id(
     accounts: &BTreeMap<String, StoredAccount>,
     kind: ForgeKind,
-) -> String {
+) -> Result<String, PluginError> {
     let prefix = match kind {
         ForgeKind::GitHub => "acct-gh-",
         ForgeKind::GitLab => "acct-gl-",
@@ -53,7 +53,7 @@ pub(super) fn next_account_id(
     (1usize..)
         .map(|sequence| format!("{prefix}{sequence}"))
         .find(|id| !accounts.contains_key(id))
-        .expect("account id sequence is unbounded")
+        .ok_or_else(|| forge_error("account id sequence exhausted"))
 }
 fn token_path(home: &Path, id: &str) -> Result<PathBuf, PluginError> {
     check_account_id(id)?;
@@ -68,7 +68,7 @@ impl ForgeService {
         validate_base_url(input.kind, input.base_url.as_deref())?;
         validate_account_input(&input)?;
         let mut accounts = self.accounts.write().await;
-        let id = next_account_id(&accounts, input.kind);
+        let id = next_account_id(&accounts, input.kind)?;
         let public = ForgeAccount {
             id: id.clone(),
             kind: input.kind,

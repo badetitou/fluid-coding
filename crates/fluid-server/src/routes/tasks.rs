@@ -4,13 +4,13 @@ use axum::{
 };
 use fluid_core::{
     AgentRequest, ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch,
-    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, handoff_prompt, local_key, make_brief,
+    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, handoff_prompt, make_brief,
     provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{AppState, agents, error::ApiError, time::now_iso};
+use crate::{AppState, agents, error::ApiError};
 
 pub(crate) async fn list_tasks(
     State(state): State<AppState>,
@@ -131,6 +131,8 @@ pub(crate) async fn start_task(
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
 
+    // Persist before the agent runs, so a crash mid-run never loses the in-progress state.
+    super::task_local::mark_started(&state, &task, &branch).await?;
     let context = brief_context(&query);
     let brief = make_brief(&task, &context);
     let request = AgentRequest {
@@ -157,20 +159,6 @@ pub(crate) async fn start_task(
         Some(worktree.path.clone()),
     )
     .await?;
-
-    if task.source == TaskSource::Local {
-        let mut tasks = state.inner.tasks.write().await;
-        if let Some(stored) = tasks.get_mut(&task.key) {
-            stored.branch = Some(branch.clone());
-            stored.apply(
-                &TaskPatch {
-                    status: Some(TaskStatus::InProgress),
-                    ..Default::default()
-                },
-                &now_iso(),
-            );
-        }
-    }
 
     Ok(Json(StartTaskResponse {
         branch: worktree.branch,
@@ -237,27 +225,7 @@ pub(crate) async fn create_task(
         return Ok(Json(task));
     }
     let mut tasks = state.inner.tasks.write().await;
-    if let Some(parent) = &draft.parent {
-        if tasks.get(parent).is_none() {
-            return Err(ApiError::bad_request(format!(
-                "unknown parent task `{parent}`"
-            )));
-        }
-    }
-    let number = tasks.next_local_number();
-    let key = local_key(number);
-    let now = now_iso();
-    let mut task = Task::local(number, draft.title, &now);
-    task.body = draft.body;
-    task.parent = draft.parent;
-    task.labels = draft.labels;
-    task.milestone = draft.milestone;
-    if let Some(parent) = &task.parent {
-        if let Some(parent) = tasks.get_mut(parent) {
-            parent.children.push(key.clone());
-        }
-    }
-    tasks.upsert(task.clone());
+    let task = super::task_local::create_local(&state, &mut tasks, draft).await?;
     Ok(Json(task))
 }
 
@@ -267,16 +235,8 @@ pub(crate) async fn patch_task(
     Json(patch): Json<TaskPatch>,
 ) -> Result<Json<Task>, ApiError> {
     let mut tasks = state.inner.tasks.write().await;
-    let task = tasks
-        .get_mut(&key)
-        .ok_or_else(|| ApiError::not_found("task not found"))?;
-    if task.source != TaskSource::Local {
-        return Err(ApiError::bad_request(
-            "connected forge issues are read-only",
-        ));
-    }
-    task.apply(&patch, &now_iso());
-    Ok(Json(task.clone()))
+    let task = super::task_local::patch_local(&state, &mut tasks, &key, &patch).await?;
+    Ok(Json(task))
 }
 
 pub(crate) async fn task_brief(

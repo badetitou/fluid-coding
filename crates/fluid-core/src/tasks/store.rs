@@ -28,7 +28,25 @@ impl TaskStore {
         for task in tasks {
             store.upsert(task);
         }
+        store.link_children();
         store
+    }
+
+    /// Fills each parent's `children` from the children's `parent` keys. Idempotent: files only
+    /// store `parent`, so every load path (startup, reload, project switch) calls this.
+    pub fn link_children(&mut self) {
+        let links = self
+            .by_key
+            .values()
+            .filter_map(|task| task.parent.clone().map(|parent| (parent, task.key.clone())))
+            .collect::<Vec<_>>();
+        for (parent, child) in links {
+            if let Some(parent) = self.by_key.get_mut(&parent) {
+                if !parent.children.contains(&child) {
+                    parent.children.push(child);
+                }
+            }
+        }
     }
 
     pub fn upsert(&mut self, task: Task) -> Option<Task> {
@@ -41,6 +59,7 @@ impl TaskStore {
         for task in tasks {
             self.upsert(task);
         }
+        self.link_children();
     }
 
     pub fn get(&self, key: &str) -> Option<&Task> {
@@ -166,5 +185,9 @@ mod tests {
         );
         assert_eq!(first.status, TaskStatus::InReview);
         assert_eq!(first.updated_at, "2026-11-26T10:00:00Z");
+        assert_eq!(
+            store.get("local:1").map(|t| t.children.clone()),
+            Some(vec![local_key(2)])
+        );
     }
 }

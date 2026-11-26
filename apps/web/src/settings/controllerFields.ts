@@ -1,0 +1,44 @@
+import type {
+  GeneralSettingsView,
+  LlmProviderId,
+  RailPosition,
+  ThemeId,
+} from '@fluid-coding/contracts';
+import { pendingView, type GeneralSettingsState } from './autosave';
+import type { CommandDrafts, TracingDraft } from './model';
+
+export interface GeneralSettingsController {
+  view: GeneralSettingsView | null;
+  drafts: CommandDrafts;
+  selected: LlmProviderId | null;
+  saving: boolean;
+  saved: boolean;
+  error: string | null;
+  /** Optional for embedders that do not surface theme selection. */
+  theme?: ThemeId;
+  setTheme?(id: ThemeId): void;
+  railPosition?: RailPosition;
+  setRailPosition?(position: RailPosition): void;
+  /** Optional for embedders that do not surface trace settings. */
+  tracing?: TracingDraft;
+  setTracing?(patch: Partial<TracingDraft>): void;
+  select(id: LlmProviderId): void;
+  setCommand(id: LlmProviderId, command: string): void;
+}
+
+type ReadFields = Pick<
+  GeneralSettingsController,
+  'view' | 'drafts' | 'selected' | 'theme' | 'railPosition' | 'tracing'
+>;
+
+/** The read-only part of the controller, derived purely from the autosave state. */
+export function controllerFields(state: GeneralSettingsState | null): ReadFields {
+  return {
+    view: state ? pendingView(state) : null,
+    drafts: state?.drafts ?? {},
+    selected: state?.selected ?? null,
+    theme: state?.theme,
+    railPosition: state?.railPosition,
+    tracing: state?.tracing,
+  };
+}

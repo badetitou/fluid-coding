@@ -20,7 +20,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
     let listener = TcpListener::bind(addr).await?;
     info!(%addr, "fluid-server listening");
-    axum::serve(listener, demo_app()?)
+    axum::serve(listener, demo_app(addr.port())?)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
     Ok(())

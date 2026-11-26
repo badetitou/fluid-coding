@@ -1,0 +1,112 @@
+//! Parsing of CLI output into the core agent contract.
+
+use fluid_core::{AgentRequest, AgentResponse, PatchProposal, PluginError, TrustMode};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use super::CliConfig;
+
+pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginError> {
+    let trimmed = stdout.trim();
+    if let Ok(value) = serde_json::from_str::<Value>(trimmed) {
+        return Ok(value);
+    }
+    // Some CLIs print one log line before their JSON result.
+    for line in trimmed.lines().rev() {
+        if let Ok(value) = serde_json::from_str::<Value>(line) {
+            return Ok(value);
+        }
+    }
+    Err(PluginError::new(
+        plugin,
+        "agent CLI did not return valid JSON",
+    ))
+}
+
+fn parse_field<T: DeserializeOwned>(
+    value: &Value,
+    field: &str,
+    plugin: &str,
+) -> Result<Option<T>, PluginError> {
+    match value.get(field) {
+        None => Ok(None),
+        Some(raw) => serde_json::from_value::<T>(raw.clone())
+            .map(Some)
+            .map_err(|error| {
+                PluginError::new(plugin, format!("invalid `{field}` in agent JSON: {error}"))
+            }),
+    }
+}
+
+fn string_field(value: &Value, names: &[&str]) -> Option<String> {
+    names
+        .iter()
+        .find_map(|name| value.get(*name).and_then(Value::as_str).map(str::to_string))
+}
+
+fn parse_messages(value: &Value, plugin: &str) -> Result<Vec<String>, PluginError> {
+    if let Some(messages) = parse_field::<Vec<String>>(value, "messages", plugin)? {
+        return Ok(messages);
+    }
+    for key in ["text", "output", "result"] {
+        if let Some(text) = value.get(key).and_then(Value::as_str) {
+            return Ok(vec![text.to_string()]);
+        }
+    }
+    Ok(Vec::new())
+}
+
+pub(super) fn text_response(
+    text: &str,
+    request: &AgentRequest,
+    config: &CliConfig,
+) -> AgentResponse {
+    let conversation = request
+        .conversation_id
+        .clone()
+        .unwrap_or_else(|| request.task_key.clone());
+    AgentResponse {
+        agent: config.provider_id.clone(),
+        session: format!("{}-{conversation}", config.provider_id),
+        patches: Vec::new(),
+        messages: vec![text.to_string()],
+        narrative: None,
+    }
+}
+
+pub(super) fn to_agent_response(
+    value: &Value,
+    request: &AgentRequest,
+    provider_id: &str,
+) -> Result<AgentResponse, PluginError> {
+    if !value.is_object() {
+        return Err(PluginError::new(
+            provider_id,
+            "agent JSON must be an object",
+        ));
+    }
+    let patches = match parse_field::<Vec<PatchProposal>>(value, "patches", provider_id)? {
+        Some(patches) => patches,
+        None => match parse_field::<PatchProposal>(value, "patch", provider_id)? {
+            Some(patch) => vec![patch],
+            None => Vec::new(),
+        },
+    };
+    let mut messages = parse_messages(value, provider_id)?;
+    if matches!(request.trust, TrustMode::Edit | TrustMode::Auto)
+        && value.get("checkpoint").and_then(Value::as_bool) == Some(true)
+    {
+        messages.push(crate::agents::checkpoint_notice());
+    }
+    Ok(AgentResponse {
+        agent: string_field(value, &["agent"]).unwrap_or_else(|| provider_id.to_string()),
+        session: string_field(value, &["session", "sessionID", "session_id"])
+            .unwrap_or_else(|| format!("{provider_id}-{}", request.task_key)),
+        patches,
+        messages,
+        narrative: value
+            .get("narrative")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    })
+}
