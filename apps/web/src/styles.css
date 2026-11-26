@@ -1046,16 +1046,17 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .now-chat-empty { margin: 0; color: var(--ink-3); font-size: 13px; }
 .now-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(78%, 620px); }
-.now-msg-who { color: var(--ink-3); font-size: 11px; }
+.now-msg-who { color: var(--ink-2); font-size: 11px; }
 .now-msg-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .now-msg.user { align-self: flex-end; align-items: flex-end; }
-.now-msg.user .now-msg-body { padding: 8px 13px; border-radius: 14px 14px 4px 14px; background: var(--teal); color: var(--on-accent); }
+.now-msg.user .now-msg-body { padding: 8px 13px; border-radius: 14px 14px 4px 14px; border: 1px solid var(--teal); background: var(--teal-dim); color: var(--ink); }
 .now-msg.agent { align-self: flex-start; max-width: min(88%, 680px); }
 .now-typing { margin: 0; display: flex; gap: 4px; padding: 6px 0; }
 .now-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: now-blink 1.2s ease-in-out infinite; }
 .now-typing span:nth-child(2) { animation-delay: 0.15s; }
 .now-typing span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes now-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .now-typing span { animation: none; } }
 .now-chat-draft { max-width: min(92%, 680px); min-width: 0; }
 .now-chat-end { height: 1px; scroll-margin-bottom: 8px; }
 @media (max-width: 720px) {

@@ -72,6 +72,7 @@ export function NowPage() {
     return (
       <div className="now-page" ref={page} data-mode={chatMode.mode}>
         {header}
+        {chatView}
         {composerBar}
         {layout.showCards ? (
           <div className="now-body">
@@ -82,7 +83,6 @@ export function NowPage() {
             )}
           </div>
         ) : null}
-        {chatView}
       </div>
     );
   }
@@ -121,6 +121,7 @@ export function NowPage() {
   return (
     <div className="now-page" ref={page} data-mode={chatMode.mode}>
       {header}
+      {chatView}
       {composerBar}
       {layout.showCards ? (
         <div className="now-body">
@@ -140,7 +141,6 @@ export function NowPage() {
           <NowGrid slots={cards} />
         </div>
       ) : null}
-      {chatView}
     </div>
   );
 }

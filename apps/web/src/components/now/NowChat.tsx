@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
+import { prefersReducedMotion } from '../../pages/now/chatMode';
 import { TaskDraftCard } from './TaskDraftCard';
 
 interface NowChatProps {
@@ -16,7 +17,7 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
 
   // Follow the conversation: the newest turn, the typing indicator or the draft stays in view.
   useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = prefersReducedMotion();
     end.current?.scrollIntoView({ block: 'end', behavior: reduced ? 'auto' : 'smooth' });
   }, [turns, phase, draft]);
 
@@ -40,13 +41,13 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
             </p>
           </li>
         ) : null}
+        {draft ? (
+          <li className="now-chat-draft">
+            <TaskDraftCard draft={draft} busy={phase !== 'proposed'} onCreate={controller.create}
+              onDiscard={controller.discard} />
+          </li>
+        ) : null}
       </ol>
-      {draft ? (
-        <div className="now-chat-draft">
-          <TaskDraftCard draft={draft} busy={phase !== 'proposed'} onCreate={controller.create}
-            onDiscard={controller.discard} />
-        </div>
-      ) : null}
       <div ref={end} className="now-chat-end" aria-hidden="true" />
     </section>
   );

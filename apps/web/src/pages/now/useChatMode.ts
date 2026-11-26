@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, type RefObject } from 'react';
-import { chatModeReducer, escapeLeaves, motionTimings, type ChatMode } from './chatMode';
+import { chatModeReducer, escapeAction, inOpenPopup, motionTimings, prefersReducedMotion, type ChatMode } from './chatMode';
 import { cardsIn, cardsOut, chatIn, chatOut, composerBox, composerMove } from './chatMotion';
 
 export interface ChatModeController {
@@ -9,8 +9,9 @@ export interface ChatModeController {
   back(): void;
 }
 
-const reducedQuery = '(prefers-reduced-motion: reduce)';
-const timings = () => motionTimings(typeof window.matchMedia === 'function' && window.matchMedia(reducedQuery).matches);
+const timings = () => motionTimings(prefersReducedMotion());
+/** A ChatField popover left open while focus moved elsewhere still owns the first Escape. */
+const openPopupExists = () => document.querySelector('.composer-popover') !== null;
 
 /**
  * Drives the Home view transition. The pure reducer decides the phases; this hook only measures and
@@ -52,7 +53,7 @@ export function useChatMode(page: RefObject<HTMLElement | null>, turnCount: numb
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && escapeLeaves(mode, turnCount)) dispatch('back');
+      if (escapeAction(mode, turnCount, event, inOpenPopup(event.target) || openPopupExists())) dispatch('back');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

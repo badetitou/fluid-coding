@@ -86,3 +86,29 @@ export function flipDelta(
 ): { x: number; y: number } {
   return { x: first.left - last.left, y: first.top - last.top };
 }
+
+/** matchMedia is missing in some embedded webviews and test runners: treat that as "no preference". */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * Escape handling for the Home chat: ignored while an IME composition is open, when another handler already
+ * took the key, and when focus sits inside an open popover or menu (that widget owns Escape).
+ */
+export function escapeAction(
+  mode: ChatMode,
+  turnCount: number,
+  event: { key: string; defaultPrevented: boolean; isComposing: boolean },
+  insideOpenPopup: boolean,
+): boolean {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || insideOpenPopup) return false;
+  return escapeLeaves(mode, turnCount);
+}
+
+/** True when the element sits in an expanded menu trigger's subtree or in a composer popover. */
+export function inOpenPopup(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest('[aria-expanded="true"], .composer-popover') !== null;
+}

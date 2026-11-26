@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mockGeneralView } from '../../lib/settingsMock';
 import {
-  agentLabel, chatLayout, chatModeReducer, chatTitle, escapeLeaves, flipDelta, motionTimings, showBack,
+  agentLabel, chatLayout, chatModeReducer, chatTitle, escapeAction, escapeLeaves, flipDelta, motionTimings, showBack,
   type ChatMode, type ChatModeEvent,
 } from './chatMode';
 
@@ -72,5 +72,19 @@ describe('motion', () => {
 
   it('computes the translation from the old box to the new one', () => {
     expect(flipDelta({ left: 30, top: 100 }, { left: 40, top: 700 })).toEqual({ x: -10, y: -600 });
+  });
+});
+
+describe('escapeAction', () => {
+  const key = { key: 'Escape', defaultPrevented: false, isComposing: false };
+  it('leaves an empty chat on a plain Escape', () => {
+    expect(escapeAction('chat', 0, key, false)).toBe(true);
+  });
+  it('ignores IME composition, handled keys, open popups, other keys and non-empty chats', () => {
+    expect(escapeAction('chat', 0, { ...key, isComposing: true }, false)).toBe(false);
+    expect(escapeAction('chat', 0, { ...key, defaultPrevented: true }, false)).toBe(false);
+    expect(escapeAction('chat', 0, key, true)).toBe(false);
+    expect(escapeAction('chat', 0, { ...key, key: 'a' }, false)).toBe(false);
+    expect(escapeAction('chat', 2, key, false)).toBe(false);
   });
 });
