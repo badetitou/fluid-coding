@@ -3,6 +3,7 @@ import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-c
 import { api } from '../api/client';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { creationNotice } from '../lib/tasks';
+import { announceTaskWorkStarted } from '../lib/agentEvents';
 
 const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
 
@@ -86,8 +87,18 @@ export function useTasksBoard() {
       setError(null);
       setNotice(null);
       try {
-        const started = await api.startTask(key);
-        setNotice(`On branch ${started.branch}${started.created ? ' (created)' : ''}.`);
+        const started = await api.startTask(key, defaultContext);
+        setNotice(
+          `${started.agent} started on ${started.branch} in an isolated worktree` +
+            `${started.created ? ' (branch created)' : started.reused ? ' (worktree reused)' : ''}.`,
+        );
+        announceTaskWorkStarted({
+          taskKey: key,
+          conversationId: started.conversationId,
+          branch: started.branch,
+          worktree: started.worktree,
+          agent: started.agent,
+        });
         await reloadWorkspace();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'failed to start work');

@@ -11,6 +11,7 @@ use fluid_core::{ForgeAccountInput, ForgeKind, ForgePort};
 use std::{
     fs,
     path::PathBuf,
+    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -106,6 +107,118 @@ async fn explicit_forge_creation_reports_a_missing_connection() {
             .as_str()
             .is_some_and(|message| message.contains("not connected"))
     );
+}
+
+fn start_work_workspace() -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("fluid-start-{nanos}-{}", std::process::id()));
+    fs::create_dir_all(path.join(".fluid-coding")).expect("config dir");
+    fs::create_dir_all(path.join(".claude/issues")).expect("issues");
+    fs::write(
+        path.join(".fluid-coding/project.json"),
+        json!({
+            "version": 1,
+            "id": "start-one",
+            "name": "Start one",
+            "repos": [{ "key": "app", "path": "." }],
+        })
+        .to_string(),
+    )
+    .expect("manifest");
+    fs::write(
+        path.join(".claude/issues/1-first.md"),
+        "---\nid: 1\ntitle: First task\nstatus: todo\n---\n## Context\nNeed work.\n\n## Acceptance criteria\n- [ ] Works.\n",
+    )
+    .expect("issue");
+    fs::write(path.join("a.txt"), "one\n").expect("source");
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(&path)
+            .args(args)
+            .status()
+            .expect("git");
+        assert!(status.success(), "git {args:?} failed");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "a.txt"]);
+    git(&[
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "init",
+    ]);
+    fs::write(path.join("a.txt"), "dirty\n").expect("dirty source");
+    let mut commands = std::collections::BTreeMap::new();
+    commands.insert("opencode".into(), "/bin/echo".into());
+    let settings = crate::settings::GeneralSettings {
+        selected: Some("opencode".into()),
+        commands,
+        ..Default::default()
+    };
+    crate::settings::write(
+        &crate::settings::settings_path_in(&path.join(".fluid-home")),
+        &settings,
+    )
+    .expect("settings");
+    path
+}
+
+#[tokio::test]
+async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
+    let path = start_work_workspace();
+    let state = AppState::try_new_in(path.clone()).expect("start state");
+    let app: Router = crate::app(state.clone());
+    let (status, started) = write_on(
+        &app,
+        Method::POST,
+        "/api/tasks/local%3A1/start?files=AGENTS.md&commands=cargo%20test&rules=one%20issue%20one%20branch",
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{started}");
+    assert_eq!(started["branch"], "1-first-task");
+    assert_eq!(started["agent"], "opencode");
+    let worktree = PathBuf::from(started["worktree"].as_str().expect("worktree"));
+    assert!(worktree.join("a.txt").exists());
+    assert_eq!(
+        fs::read_to_string(path.join("a.txt")).expect("main"),
+        "dirty\n"
+    );
+    let conversation = started["conversationId"].as_str().expect("conversation");
+    let session = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .get(conversation)
+        .expect("session");
+    assert_eq!(session.task_key, "local:1");
+    assert_eq!(session.turns.len(), 1);
+    assert!(
+        session.turns[0]
+            .prompt
+            .contains("Implement task local:1 — First task")
+    );
+    assert_eq!(
+        state
+            .inner
+            .tasks
+            .read()
+            .await
+            .get("local:1")
+            .expect("task")
+            .status,
+        TaskStatus::InProgress
+    );
+    fs::remove_dir_all(path).expect("cleanup");
 }
 
 fn forge_workspace() -> PathBuf {

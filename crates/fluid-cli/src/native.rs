@@ -16,10 +16,40 @@ use wry::{NewWindowResponse, WebViewBuilder};
 const WINDOW_WIDTH: f64 = 1280.0;
 const WINDOW_HEIGHT: f64 = 800.0;
 
-/// Injected before page scripts: CSS reserves the traffic-light band only in
-/// this shell, never in a plain browser.
+/// Injected before page scripts: CSS indents topbar controls only in this shell,
+/// never in a plain browser.
 const SHELL_MARKER_JS: &str = "document.documentElement.dataset.shell='mac';\
                                document.documentElement.dataset.fullscreen='false';";
+
+/// Publishes the interactive topbar rects to the native drag strip. The strip
+/// covers the whole titlebar band, so only these controls must let clicks pass
+/// through to the webview.
+const DRAG_EXCLUSIONS_JS: &str = r#"(function () {
+  function publish() {
+    var bar = document.querySelector('.topbar');
+    if (!bar || !window.ipc) return;
+    var rects = [];
+    var controls = bar.querySelectorAll('button, summary, a[href], input, select, [role="button"]');
+    for (var i = 0; i < controls.length; i++) {
+      var rect = controls[i].getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        rects.push({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+      }
+    }
+    window.ipc.postMessage(JSON.stringify({ kind: 'drag-exclusions', rects: rects }));
+  }
+  window.__fluidPublishDragExclusions = publish;
+  function attach() {
+    var bar = document.querySelector('.topbar');
+    if (!bar) { requestAnimationFrame(attach); return; }
+    if (window.MutationObserver) {
+      new MutationObserver(publish).observe(bar, { childList: true, subtree: true, attributes: true });
+    }
+    window.addEventListener('resize', publish);
+    publish();
+  }
+  requestAnimationFrame(attach);
+})();"#;
 
 /// AppKit hides the traffic lights in fullscreen, so the reserved band drops.
 fn fullscreen_js(fullscreen: bool) -> String {
@@ -78,7 +108,13 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
     let webview = WebViewBuilder::new()
         .with_url(url)
         .with_transparent(true)
-        .with_initialization_script(SHELL_MARKER_JS)
+        .with_initialization_script(format!("{SHELL_MARKER_JS}\n{DRAG_EXCLUSIONS_JS}"))
+        .with_ipc_handler(move |request| {
+            let Some(rects) = crate::drag::parse_exclusions(request.body()) else {
+                return;
+            };
+            crate::drag::set_exclusions(rects);
+        })
         .with_navigation_handler(move |candidate| {
             if is_external(&candidate, &navigation_origin) {
                 open_external(&candidate);
@@ -165,7 +201,7 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
 
 #[cfg(test)]
 mod tests {
-    use super::{SHELL_MARKER_JS, fullscreen_js, is_external};
+    use super::{DRAG_EXCLUSIONS_JS, SHELL_MARKER_JS, fullscreen_js, is_external};
 
     #[test]
     fn external_links_are_detected_without_capturing_the_local_app() {
@@ -185,5 +221,12 @@ mod tests {
         assert!(SHELL_MARKER_JS.contains("dataset.fullscreen='false'"));
         assert!(fullscreen_js(true).contains("dataset.fullscreen='true'"));
         assert!(fullscreen_js(false).contains("dataset.fullscreen='false'"));
+    }
+
+    #[test]
+    fn drag_exclusions_are_published_from_the_topbar_controls() {
+        assert!(DRAG_EXCLUSIONS_JS.contains("querySelectorAll('button, summary"));
+        assert!(DRAG_EXCLUSIONS_JS.contains("kind: 'drag-exclusions'"));
+        assert!(DRAG_EXCLUSIONS_JS.contains("window.addEventListener('resize', publish)"));
     }
 }

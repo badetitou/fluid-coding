@@ -253,6 +253,13 @@ The same types back three read-only MCP tools: `list_tasks` (filtered task list)
 normalized task) and `task_brief` (deterministic handoff with optional files/commands/rules). Write
 tools stay absent from MCP; agent patches go through the edit routes below under explicit trust.
 
+`POST /tasks/{key}/start?files=…&commands=…&rules=…` builds the brief, creates or reuses a git
+worktree at `.fluid-coding/worktrees/<sanitized-key>-<fingerprint>/`, and runs the Fluid Agent from
+General settings with that worktree as its working directory. It returns `{ branch, created, reused, worktree,
+conversationId, agent, messages }`; the conversation is also stored under
+`.fluid-coding/sessions/`, so the dock can reopen it. Patch proposals from that run are registered
+with the edit plugin and apply/restore inside the same worktree, never in the dirty main checkout.
+
 ## Edits and checkpoints
 
 `packages/contracts/src/edit.ts` mirrors `fluid_core::plugins::edit`. A `PatchProposal` has an

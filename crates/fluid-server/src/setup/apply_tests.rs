@@ -11,6 +11,13 @@ async fn apply_writes_project_manifest_index_and_activates_it() {
     fs::write(root.join("package.json"), "{}").expect("package.json");
     fs::write(root.join("tsconfig.json"), "{}").expect("tsconfig");
     fs::write(root.join("main.ts"), "export const answer = 42;").expect("source");
+    let issues = root.join(".claude/issues");
+    fs::create_dir_all(&issues).expect("issues dir");
+    fs::write(
+        issues.join("1-from-setup.md"),
+        "---\nid: 1\ntitle: Issue from setup\nstatus: todo\n---\nBody\n",
+    )
+    .expect("issue");
     let router = sandbox.router();
     let (status, proposal) = call(
         &router,
@@ -50,6 +57,10 @@ async fn apply_writes_project_manifest_index_and_activates_it() {
     assert_eq!(after["needsSetup"], false);
     assert_eq!(after["projects"][0]["active"], true);
     assert_eq!(after["projects"][0]["id"], "atlas");
+
+    let (status, tasks) = call(&router, Method::GET, "/api/tasks", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(tasks[0]["title"], "Issue from setup");
 }
 
 #[tokio::test]

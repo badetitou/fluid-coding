@@ -22,6 +22,7 @@ mod demo;
 mod error;
 mod forge;
 mod llm;
+mod project_tasks;
 mod projects;
 mod routes;
 mod session_traces;

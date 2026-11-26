@@ -54,6 +54,10 @@ Updated: 2026-11-26
   `fluid` reads the provider selected in Settings → General, spawns its configured CLI with the prompt
   as argv in the active project root, and maps JSON or plain text to a validated `AgentResponse`.
   CLI errors surface in the dock; with no selection the run is refused. `fake` is now demo-only.
+- **Start Work is a real agent handoff** ([ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md)):
+  the Tasks board creates or reuses a per-task git worktree under `.fluid-coding/worktrees/`, runs the
+  Fluid Agent from Settings on the deterministic brief, opens the recorded conversation in the dock,
+  and scopes patch apply/checkpoint restore to that worktree. The dirty main checkout is untouched.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.
@@ -63,6 +67,9 @@ Updated: 2026-11-26
   `POST /api/tasks` defaults to `source: auto`, posting a real GitHub/GitLab issue for the active repo
   when an account is connected, and falling back to the local kanban otherwise. Explicit targets and
   a typed missing-connection error keep the routing predictable; the Board shows where the issue landed.
+- Creating, applying or activating a project now replaces the task board from that project's
+  `.claude/issues`; the demo fallback keeps its fixture board. Startup tasks no longer leak into
+  another project's Board.
 - GitHub and GitLab OAuth device flows keep tokens server-side and load the active repository's open
   issues into the normalized task board when that provider is configured. The public OAuth client ids
   are bundled ([ADR-0019](./docs/decisions/ADR-0019-bundled-forge-client-ids.md)), so the sign-in
@@ -79,7 +86,9 @@ Updated: 2026-11-26
 - The macOS window fuses the web topbar with the native title bar: hidden transparent title,
   full-size content view, an AppKit drag strip because WKWebView ignores `-webkit-app-region`,
   and a `data-shell="mac"` CSS safe area that leaves the browser topbar unchanged
-  ([ADR-0025](./docs/decisions/ADR-0025-macos-unified-titlebar.md)).
+  ([ADR-0025](./docs/decisions/ADR-0025-macos-unified-titlebar.md)). The topbar now spans
+  the full width with the title beside the lights, the rail starts below it, and the
+  drag strip still spans the band while letting published control rects stay clickable.
 - `crates/fluid-wasm`: facade over `fluid-core`.
 - `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback
   and typed errors. On macOS it opens a native WKWebView window; `--no-open`/`--print-url` stay
@@ -173,6 +182,8 @@ Updated: 2026-11-26
 
 ## Decisions
 
+- [ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md): Start Work runs the configured
+  agent in an isolated per-task worktree, never over the dirty main checkout.
 - [ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md): Ollama is a selectable local LLM provider;
   its default command is plain text, not JSON.
 - [ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md): local loopback OTLP traces, pinned GenAI

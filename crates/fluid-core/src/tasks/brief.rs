@@ -56,6 +56,44 @@ pub fn make_brief(task: &Task, context: &TaskContext) -> TaskBrief {
     }
 }
 
+/// Deterministic agent handoff built from a brief. The agent gets the issue, its acceptance
+/// criteria and the project rules, never the whole chat history.
+pub fn handoff_prompt(brief: &TaskBrief) -> String {
+    let mut lines = vec![
+        format!("Implement task {} — {}", brief.key, brief.title),
+        format!("Branch: {}", brief.branch),
+        format!("Commit footer: {}", brief.commit_footer),
+    ];
+    if !brief.context.is_empty() {
+        lines.push("Context:".to_string());
+        lines.push(brief.context.clone());
+    }
+    lines.push("Acceptance criteria:".to_string());
+    if brief.acceptance.is_empty() {
+        lines.push("- (none extracted from the issue)".to_string());
+    } else {
+        for item in &brief.acceptance {
+            let mark = if item.done { 'x' } else { ' ' };
+            lines.push(format!("- [{mark}] {}", item.text));
+        }
+    }
+    if !brief.out_of_scope.is_empty() {
+        lines.push("Out of scope:".to_string());
+        lines.push(brief.out_of_scope.clone());
+    }
+    if !brief.files_to_read.is_empty() {
+        lines.push(format!("Read first: {}", brief.files_to_read.join(", ")));
+    }
+    if !brief.commands.is_empty() {
+        lines.push(format!("Check: {}", brief.commands.join(" · ")));
+    }
+    if !brief.rules.is_empty() {
+        lines.push(format!("Rules: {}", brief.rules.join(" · ")));
+    }
+    lines.push("Work in the task worktree and return reviewable patches.".to_string());
+    lines.join("\n")
+}
+
 pub fn section(body: &str, name: &str) -> String {
     let lines = body.lines().map(str::trim_end).collect::<Vec<_>>();
     let heading = format!("## {}", name.to_ascii_lowercase());
@@ -132,5 +170,30 @@ mod tests {
     fn missing_sections_are_empty() {
         assert!(section("no headings", "Context").is_empty());
         assert!(acceptance("## Acceptance criteria\n\n").is_empty());
+    }
+
+    #[test]
+    fn handoff_prompt_carries_the_actionable_brief_only() {
+        let mut task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
+        task.body = "## Context\nNeed a board.\n\n## Acceptance criteria\n- [ ] Local issues\n- [x] Rust model\n\n## Out of scope\nHosted sync.\n".into();
+        let brief = make_brief(
+            &task,
+            &TaskContext {
+                files_to_read: vec!["crates/fluid-core/src/tasks".into()],
+                commands: vec!["cargo test --workspace".into()],
+                rules: vec!["one issue, one branch".into()],
+            },
+        );
+        let prompt = handoff_prompt(&brief);
+        assert!(prompt.contains("Implement task local:12 — Add task tracking"));
+        assert!(prompt.contains("Branch: 12-add-task-tracking"));
+        assert!(prompt.contains("Refs #12"));
+        assert!(prompt.contains("Need a board."));
+        assert!(prompt.contains("- [ ] Local issues"));
+        assert!(prompt.contains("- [x] Rust model"));
+        assert!(prompt.contains("Hosted sync."));
+        assert!(prompt.contains("Read first: crates/fluid-core/src/tasks"));
+        assert!(prompt.contains("Check: cargo test --workspace"));
+        assert!(prompt.contains("Rules: one issue, one branch"));
     }
 }

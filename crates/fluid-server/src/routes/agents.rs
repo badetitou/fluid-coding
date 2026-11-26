@@ -8,10 +8,7 @@ use axum::{
     routing::post,
 };
 use fluid_core::{AgentRequest, AgentResponse, PluginManifest};
-use std::{
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::PathBuf;
 
 use crate::{AppState, agents, error::ApiError};
 
@@ -41,29 +38,10 @@ pub(crate) async fn run(
     };
     let agent = agents::build(&id, &state.inner.settings_path, cwd)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
-    let response = agent.run(&request).await.map_err(ApiError::bad_request)?;
-    let session = fluid_core::session_from_run(&id, &request.prompt, &response);
-    let conversation_id = request
-        .conversation_id
-        .clone()
-        .unwrap_or_else(new_conversation_id);
-    state.inner.chat_sessions.lock().await.record(
-        &conversation_id,
-        &response.agent,
-        &request,
-        &response,
-        &crate::time::now_iso(),
-    )?;
-    state.inner.sessions.write().await.push(session);
+    let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
+    let provider = response.agent.clone();
+    agents::record_run(&state, &provider, &request, &mut response, None).await?;
     Ok(Json(response))
-}
-
-fn new_conversation_id() -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    format!("chat-{nanos:x}")
 }
 
 #[cfg(test)]

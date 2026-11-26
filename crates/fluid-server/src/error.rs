@@ -8,6 +8,7 @@ use fluid_core::{PluginError, SetupError, TagError};
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
+use fluid_index::WorktreeStartError;
 use serde_json::json;
 
 #[derive(Debug)]
@@ -21,13 +22,6 @@ impl ApiError {
         Self {
             status: StatusCode::BAD_REQUEST,
             message: error.to_string(),
-        }
-    }
-
-    pub(crate) fn conflict(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::CONFLICT,
-            message: message.into(),
         }
     }
 
@@ -93,6 +87,19 @@ impl From<ChatSessionError> for ApiError {
             ChatSessionError::InvalidId => Self::bad_request(message),
             ChatSessionError::NotFound(_) => Self::not_found(message),
             ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
+        }
+    }
+}
+
+impl From<WorktreeStartError> for ApiError {
+    fn from(error: WorktreeStartError) -> Self {
+        match error {
+            WorktreeStartError::InvalidName(_) | WorktreeStartError::NoActiveRepo => {
+                Self::bad_request(error)
+            }
+            WorktreeStartError::Io(_) | WorktreeStartError::Git(_) => {
+                Self::internal(error.to_string())
+            }
         }
     }
 }

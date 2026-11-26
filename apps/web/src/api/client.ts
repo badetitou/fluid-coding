@@ -96,12 +96,12 @@ function briefQuery(context: TaskContext): string {
 
 export const api = {
   mode: apiMode,
-  startTask(key: string): Promise<StartTaskResponse> {
+  startTask(key: string, context: TaskContext = { filesToRead: [], commands: [], rules: [] }): Promise<StartTaskResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
     }
-    return sendJson<unknown>(`/tasks/${taskPath(key)}/start`, 'POST', {}).then((value) =>
-      startTaskResponseSchema.parse(value),
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
+      (value) => startTaskResponseSchema.parse(value),
     );
   },
   tasks(query: TaskQueryParams = {}): Promise<Task[]> {

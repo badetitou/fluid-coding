@@ -12,9 +12,12 @@ pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use fluid::FluidAgent;
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
-use fluid_core::{AgentPort, PluginManifest};
+use fluid_core::{AgentPort, AgentResponse, PatchProposal, PluginManifest};
 
 use crate::telemetry::{RunTelemetry, endpoint_port};
 
@@ -97,6 +100,70 @@ fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManife
 /// Advisory text in `AgentResponse.messages`; it never grants write permission by itself.
 pub(crate) fn checkpoint_notice() -> String {
     "checkpoint requested; the edit plugin enforces checkpoints".to_string()
+}
+
+/// Registers proposed patches with the edit plugin, then records the run in the durable transcript
+/// and the session index. A worktree root makes apply/checkpoint restore target the task worktree.
+pub(crate) async fn record_run(
+    state: &crate::AppState,
+    agent_id: &str,
+    request: &fluid_core::AgentRequest,
+    response: &mut AgentResponse,
+    root: Option<PathBuf>,
+) -> Result<String, crate::error::ApiError> {
+    {
+        let mut patches = state.inner.patches.write().await;
+        let mut roots = state.inner.patch_roots.write().await;
+        for patch in &mut response.patches {
+            let id = unique_patch_id(&patches, &patch.id);
+            patch.id = id.clone();
+            patches.insert(id.clone(), patch.clone());
+            if let Some(root) = &root {
+                roots.insert(id, root.clone());
+            }
+        }
+    }
+    let conversation_id = request
+        .conversation_id
+        .clone()
+        .unwrap_or_else(new_conversation_id);
+    state.inner.chat_sessions.lock().await.record(
+        &conversation_id,
+        agent_id,
+        request,
+        response,
+        &crate::time::now_iso(),
+    )?;
+    let session = fluid_core::session_from_run(agent_id, &request.prompt, response);
+    state.inner.sessions.write().await.push(session);
+    Ok(conversation_id)
+}
+
+fn unique_patch_id(patches: &BTreeMap<String, PatchProposal>, requested: &str) -> String {
+    let base = if requested.trim().is_empty() {
+        "patch"
+    } else {
+        requested
+    };
+    if !patches.contains_key(base) {
+        return base.to_string();
+    }
+    let mut number = 1usize;
+    loop {
+        let candidate = format!("{base}-{number}");
+        if !patches.contains_key(&candidate) {
+            return candidate;
+        }
+        number = number.wrapping_add(1);
+    }
+}
+
+pub(crate) fn new_conversation_id() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!("chat-{nanos:x}")
 }
 
 #[cfg(test)]

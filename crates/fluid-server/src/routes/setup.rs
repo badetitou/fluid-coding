@@ -10,6 +10,7 @@ use fluid_core::{
 use crate::{
     AppState,
     error::ApiError,
+    project_tasks,
     setup::{self, EnrichmentInput, FilesystemSetup, strip_chat_paths},
 };
 
@@ -120,8 +121,15 @@ pub(crate) async fn apply(
     Json(request): Json<SetupApplyRequest>,
 ) -> Result<Json<SetupApplyResult>, ApiError> {
     let manifests = setup::registry_manifests();
-    let mut registry = state.inner.projects.write().await;
-    let result = setup::apply_setup(&mut registry, state.setup(), request, &manifests)?;
+    let (result, project) = {
+        let mut registry = state.inner.projects.write().await;
+        let result = setup::apply_setup(&mut registry, state.setup(), request, &manifests)?;
+        let project = registry
+            .get(&result.project_id)
+            .ok_or_else(|| ApiError::internal("applied project is missing from the registry"))?;
+        (result, project)
+    };
+    project_tasks::replace(&state, &project, false).await?;
     state.setup().mark_project_selected();
     Ok(Json(result))
 }

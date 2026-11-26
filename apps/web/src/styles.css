@@ -113,14 +113,14 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.92em; }
 .filter-btn[data-active='true'] { color: var(--teal); }
 
 /* Shell, rail, top bar, status bar */
-.app-shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
+.app-shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
 .app-shell[data-rail-position='right'] { grid-template-columns: minmax(0, 1fr) var(--rail); }
-.app-shell[data-rail-position='right'] .nav-rail { grid-column: 2; grid-row: 1; border-right: 0; border-left: 1px solid var(--line); }
-.app-shell[data-rail-position='right'] .shell-main { grid-column: 1; grid-row: 1; }
-.shell-main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+.app-shell[data-rail-position='right'] .nav-rail { grid-column: 2; border-right: 0; border-left: 1px solid var(--line); }
+.app-shell[data-rail-position='right'] .shell-main { grid-column: 1; }
+.shell-main { grid-column: 2; grid-row: 2; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 .shell-body { display: flex; align-items: stretch; min-height: 0; min-width: 0; overflow: hidden; }
 .shell-content { flex: 1; min-width: 0; padding: 26px 30px 48px; overflow: auto; outline: none; }
-.nav-rail { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; height: 100vh; padding: 12px 3px; border-right: 1px solid var(--line); background: rgba(12, 20, 31, 0.92); }
+.nav-rail { grid-column: 1; grid-row: 2; position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 12px 3px; border-right: 1px solid var(--line); background: rgba(12, 20, 31, 0.92); }
 .nav-list { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 6px 0; border-radius: 7px; color: var(--ink-3); text-align: center; }
 .nav-item:hover { background: var(--panel); color: var(--ink); }
@@ -132,7 +132,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.92em; }
 .nav-badge.is-violet { background: var(--violet-dim); color: var(--violet); }
 .rail-spacer { flex: 1; }
 .rail-meta { display: none; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 24px; border-bottom: 1px solid var(--line); background: rgba(14, 23, 35, 0.9); }
+.topbar { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 24px; border-bottom: 1px solid var(--line); background: rgba(14, 23, 35, 0.9); }
 .topbar-repo, .topbar-meta, .status-group, .header-pills { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .repo-mark { width: 12px; height: 12px; border: 2px solid var(--teal); border-radius: 3px; transform: rotate(45deg); }
 .repo-owner, .topbar-index { color: var(--ink-3); font: 11px var(--mono); }
@@ -167,28 +167,19 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.92em; }
 .dock-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .dock-toggle.is-open { border-color: var(--teal); color: var(--teal); }
 
-/* Native macOS shell: the webview draws under the transparent title bar. Keep
-   the traffic-light band clear in whichever top corner hosts the rail. Browser
-   mode has no data-shell attribute and keeps the plain 52px bar. */
-html[data-shell='mac'] { --mac-titlebar: 28px; --mac-traffic-width: 54px; }
+/* Native macOS shell: the webview draws under the transparent title bar. The
+   themed topbar spans the full width, so the title sits beside the traffic
+   lights instead of below them; the rail starts underneath the topbar. The
+   AppKit drag strip covers the whole band but lets clicks on the controls it
+   receives from the web layer pass through, so dragging still works anywhere
+   else. Browser mode has no data-shell attribute and keeps its plain 52px bar. */
+html[data-shell='mac'] { --mac-traffic-width: 80px; }
 html[data-shell='mac'] .topbar {
-  min-height: calc(52px + var(--mac-titlebar));
-  padding-top: calc(8px + var(--mac-titlebar));
+  padding-left: calc(8px + var(--mac-traffic-width));
   background: var(--topbar-bg);
-}
-html[data-shell='mac'] .app-shell:not([data-rail-position='right']) .nav-rail {
-  padding-top: calc(12px + var(--mac-titlebar));
-  background: var(--topbar-bg);
-}
-html[data-shell='mac'] .app-shell[data-rail-position='right'] .topbar {
-  padding-left: calc(24px + var(--mac-traffic-width));
 }
 html[data-shell='mac'][data-fullscreen='true'] .topbar {
-  min-height: 52px;
-  padding-top: 8px;
-}
-html[data-shell='mac'][data-fullscreen='true'] .app-shell:not([data-rail-position='right']) .nav-rail {
-  padding-top: 12px;
+  padding-left: 24px;
 }
 
 .status-bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 30px; padding: 5px 22px; border-top: 1px solid var(--line); background: var(--bg-2); color: var(--ink-3); font: 10px var(--mono); }
@@ -757,15 +748,17 @@ html[data-shell='mac'][data-fullscreen='true'] .app-shell:not([data-rail-positio
 @media (max-width: 900px) {
   :root { --dock: 340px; }
   .topbar, .status-bar { padding-left: 14px; padding-right: 14px; }
+  html[data-shell='mac'][data-fullscreen='true'] .topbar { padding-left: 14px; }
   .matrix, .miller { grid-template-columns: repeat(8, minmax(74px, 1fr)); }
   .miller { display: block; }
   .miller-col { border-right: 0; border-bottom: 1px solid var(--line-soft); }
 }
 @media (max-width: 720px) {
-  .app-shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .app-shell { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); }
   .app-shell[data-rail-position='right'] { grid-template-columns: 1fr; }
-  .app-shell[data-rail-position='right'] .nav-rail { grid-column: auto; grid-row: auto; border-left: 0; }
-  .app-shell[data-rail-position='right'] .shell-main { grid-column: auto; grid-row: auto; }
+  .app-shell[data-rail-position] .topbar { grid-column: 1; grid-row: 1; }
+  .app-shell[data-rail-position] .nav-rail { grid-column: 1; grid-row: 2; border-left: 0; }
+  .app-shell[data-rail-position] .shell-main { grid-column: 1; grid-row: 3; }
   .nav-rail { position: static; flex-direction: row; height: auto; width: 100%; padding: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .nav-list { flex-direction: row; width: auto; }
   .nav-list-bottom { margin-left: auto; }

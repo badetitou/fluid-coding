@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useAgentWorkbench } from '../hooks/useAgentWorkbench';
 import { useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
+import {
+  taskWorkStartedEvent,
+  takePendingTaskWork,
+  type TaskWorkStarted,
+} from '../lib/agentEvents';
 import { agentIdentity, displayAgent } from '../lib/agentIdentity';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
@@ -27,6 +32,24 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const identity = agentIdentity(state.settings);
   const status = state.busy ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
   const dockStyle = { '--dock-width': `${dockWidth.width}px` } as CSSProperties;
+
+  useEffect(() => {
+    const showRun = (detail: TaskWorkStarted) => {
+      setTab('chat');
+      void workbench.openSession(detail.conversationId);
+    };
+    const onTaskWorkStarted = (event: Event) => {
+      const detail = (event as CustomEvent<TaskWorkStarted>).detail;
+      if (detail) {
+        takePendingTaskWork();
+        showRun(detail);
+      }
+    };
+    const waiting = takePendingTaskWork();
+    if (waiting) showRun(waiting);
+    window.addEventListener(taskWorkStartedEvent, onTaskWorkStarted);
+    return () => window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
+  }, [workbench.openSession]);
 
   return (
     <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" style={dockStyle}>

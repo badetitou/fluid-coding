@@ -2,9 +2,9 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::PatchProposal;
+use fluid_core::{PatchProposal, Project};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path as FsPath};
 
 use crate::{
     AppState,
@@ -14,6 +14,20 @@ use crate::{
     },
     time::now_iso,
 };
+
+/// Rebase the active repo onto a task worktree. A worktree is a checkout of one member repo, so its
+/// root is that repo's root, not the project workspace root; keeping the original `repo.path` would
+/// resolve patches one directory too deep in multi-repo projects.
+fn project_at(project: &Project, root: &FsPath) -> Project {
+    let mut scoped = project.clone();
+    scoped.workspace_root = root.to_string_lossy().to_string();
+    let active = scoped.active_repo.clone();
+    scoped.repos.retain(|repo| repo.key == active);
+    for repo in &mut scoped.repos {
+        repo.path = ".".into();
+    }
+    scoped
+}
 
 pub(crate) async fn propose_patch(
     State(state): State<AppState>,
@@ -77,6 +91,11 @@ pub(crate) async fn apply_patch(
         .cloned()
         .ok_or_else(|| EditError::not_found("proposal not found"))?;
     let project = active_project(&state).await?;
+    let worktree_root = state.inner.patch_roots.read().await.get(&id).cloned();
+    let project = match &worktree_root {
+        Some(root) => project_at(&project, root),
+        None => project,
+    };
     let prepared = prepare(&project, &proposal.files)?;
     let repos = proposal
         .files
@@ -90,6 +109,14 @@ pub(crate) async fn apply_patch(
         prepared.shared_repo,
         prepared.repos,
     );
+    if let Some(root) = worktree_root {
+        state
+            .inner
+            .checkpoint_roots
+            .write()
+            .await
+            .insert(checkpoint.id.clone(), root);
+    }
     for (relative, path, contents) in &prepared.updates {
         write_atomic(relative, path, contents)?;
     }
@@ -131,6 +158,11 @@ pub(crate) async fn restore_checkpoint(
         .cloned()
         .ok_or_else(|| EditError::not_found("checkpoint not found"))?;
     let project = active_project(&state).await?;
+    let worktree_root = state.inner.checkpoint_roots.read().await.get(&id).cloned();
+    let project = match &worktree_root {
+        Some(root) => project_at(&project, root),
+        None => project,
+    };
     let mut restored = Vec::new();
     let mut repos = BTreeMap::new();
     for (relative, contents) in &checkpoint.files {
@@ -146,4 +178,31 @@ pub(crate) async fn restore_checkpoint(
         repos.insert(relative.clone(), key);
     }
     Ok(Json(json!({ "restored": restored, "repos": repos })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn worktree_project_rebases_the_active_repo_to_the_worktree_root() {
+        let project: Project = serde_json::from_value(json!({
+            "id": "p",
+            "name": "p",
+            "workspaceRoot": "/workspace",
+            "repos": [
+                { "key": "app", "path": "apps/app" },
+                { "key": "lib", "path": "libs/lib" }
+            ],
+            "activeRepo": "app",
+        }))
+        .expect("project");
+        let root = FsPath::new("/workspace/apps/app/.fluid-coding/worktrees/local-12");
+        let scoped = project_at(&project, root);
+        assert_eq!(scoped.workspace_root, root.to_string_lossy());
+        assert_eq!(scoped.repos.len(), 1);
+        assert_eq!(scoped.repos[0].key, "app");
+        assert_eq!(scoped.repos[0].path, ".");
+    }
 }

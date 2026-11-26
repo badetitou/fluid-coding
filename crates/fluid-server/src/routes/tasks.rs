@@ -3,13 +3,14 @@ use axum::{
     extract::{Path, Query, State},
 };
 use fluid_core::{
-    ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch, TaskProviderManifest, TaskQuery,
-    TaskSource, TaskStatus, local_key, make_brief, provider_manifests, serialize_local_markdown,
+    AgentRequest, ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch,
+    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, handoff_prompt, local_key, make_brief,
+    provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{AppState, error::ApiError, time::now_iso};
+use crate::{AppState, agents, error::ApiError, time::now_iso};
 
 pub(crate) async fn list_tasks(
     State(state): State<AppState>,
@@ -84,12 +85,19 @@ pub(crate) async fn get_task(
 pub(crate) struct StartTaskResponse {
     branch: String,
     created: bool,
+    reused: bool,
+    worktree: String,
+    conversation_id: String,
+    agent: String,
+    messages: Vec<String>,
 }
 
-/// Creates or switches to the task's branch in the active repo. Refuses over uncommitted work.
+/// Starts the selected task in an isolated worktree and runs the Fluid Agent on its brief. The main
+/// checkout and its uncommitted work are never touched.
 pub(crate) async fn start_task(
     State(state): State<AppState>,
     Path(key): Path<String>,
+    Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
     let task = state
         .inner
@@ -114,25 +122,65 @@ pub(crate) async fn start_task(
             .active()
             .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
     };
-    let outcome = tokio::task::spawn_blocking(move || fluid_index::start_branch(&project, &branch))
-        .await
-        .map_err(|error| ApiError::internal(format!("branch task stopped: {error}")))?;
-    match outcome {
-        Ok(start) => Ok(Json(StartTaskResponse {
-            branch: start.branch,
-            created: start.created,
-        })),
-        Err(error @ fluid_index::BranchStartError::Dirty) => {
-            Err(ApiError::conflict(error.to_string()))
-        }
-        Err(error @ fluid_index::BranchStartError::InvalidName(_))
-        | Err(error @ fluid_index::BranchStartError::NoActiveRepo) => {
-            Err(ApiError::bad_request(error))
-        }
-        Err(error @ fluid_index::BranchStartError::Git(_)) => {
-            Err(ApiError::internal(error.to_string()))
+    let task_key = task.key.clone();
+    let worktree_branch = branch.clone();
+    let worktree_project = project.clone();
+    let worktree = tokio::task::spawn_blocking(move || {
+        fluid_index::start_task_worktree(&worktree_project, &task_key, &worktree_branch)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
+
+    let context = brief_context(&query);
+    let brief = make_brief(&task, &context);
+    let request = AgentRequest {
+        conversation_id: Some(agents::new_conversation_id()),
+        task_key: task.key.clone(),
+        prompt: handoff_prompt(&brief),
+        trust: Default::default(),
+        files: context.files_to_read.clone(),
+        brief: serde_json::to_value(&brief).ok(),
+    };
+    let agent = agents::build(
+        agents::FLUID_ID,
+        &state.inner.settings_path,
+        Some(worktree.path.clone()),
+    )
+    .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
+    let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
+    let provider = response.agent.clone();
+    let conversation_id = agents::record_run(
+        &state,
+        &provider,
+        &request,
+        &mut response,
+        Some(worktree.path.clone()),
+    )
+    .await?;
+
+    if task.source == TaskSource::Local {
+        let mut tasks = state.inner.tasks.write().await;
+        if let Some(stored) = tasks.get_mut(&task.key) {
+            stored.branch = Some(branch.clone());
+            stored.apply(
+                &TaskPatch {
+                    status: Some(TaskStatus::InProgress),
+                    ..Default::default()
+                },
+                &now_iso(),
+            );
         }
     }
+
+    Ok(Json(StartTaskResponse {
+        branch: worktree.branch,
+        created: worktree.created,
+        reused: worktree.reused,
+        worktree: worktree.path.to_string_lossy().to_string(),
+        conversation_id,
+        agent: response.agent,
+        messages: response.messages,
+    }))
 }
 
 pub(crate) async fn create_task(
@@ -236,20 +284,7 @@ pub(crate) async fn task_brief(
     Path(key): Path<String>,
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<TaskBrief>, ApiError> {
-    let split = |value: Option<String>| {
-        value
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .map(str::to_string)
-            .collect::<Vec<_>>()
-    };
-    let context = TaskContext {
-        files_to_read: split(query.files),
-        commands: split(query.commands),
-        rules: split(query.rules),
-    };
+    let context = brief_context(&query);
     let tasks = state.inner.tasks.read().await;
     let task = tasks
         .get(&key)
@@ -262,6 +297,24 @@ pub(crate) struct BriefQuery {
     files: Option<String>,
     commands: Option<String>,
     rules: Option<String>,
+}
+
+fn brief_context(query: &BriefQuery) -> TaskContext {
+    let split = |value: &Option<String>| {
+        value
+            .as_deref()
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    TaskContext {
+        files_to_read: split(&query.files),
+        commands: split(&query.commands),
+        rules: split(&query.rules),
+    }
 }
 
 pub(crate) async fn task_local_markdown(

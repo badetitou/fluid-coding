@@ -78,7 +78,7 @@ export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
           type="button"
           className="btn btn-small"
           onClick={() => onStart(task.key)}
-          title="Create or switch to this task's branch in the active repo"
+          title="Create an isolated worktree and run the Fluid Agent on this brief"
         >
           Start work
         </button>

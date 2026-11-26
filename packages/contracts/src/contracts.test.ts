@@ -7,6 +7,7 @@ import {
   mcpTools,
   pharoConfigSchema,
   tagAssignmentSchema,
+  startTaskResponseSchema,
   taskDraftSchema,
 } from './index';
 
@@ -184,5 +185,22 @@ describe('mcpTools', () => {
     expect(taskDraftSchema.parse({ title: 'One issue' }).source).toBe('auto');
     expect(taskDraftSchema.parse({ title: 'One issue', source: 'github' }).source).toBe('github');
     expect(taskDraftSchema.safeParse({ title: 'One issue', source: 'jira' }).success).toBe(false);
+  });
+
+  it('validates the worktree-backed Start Work handoff', () => {
+    const started = startTaskResponseSchema.parse({
+      branch: '12-add-task-tracking',
+      created: true,
+      reused: false,
+      worktree: '/repo/.fluid-coding/worktrees/local-12',
+      conversationId: 'chat-1',
+      agent: 'opencode',
+      messages: [],
+    });
+    expect(started.agent).toBe('opencode');
+    expect(started.messages).toEqual([]);
+    expect(
+      startTaskResponseSchema.safeParse({ ...started, conversationId: '' }).success,
+    ).toBe(false);
   });
 });

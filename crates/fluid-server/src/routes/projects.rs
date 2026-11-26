@@ -5,7 +5,7 @@ use axum::{
 use fluid_core::{Project, Repo};
 use std::path::Path as FsPath;
 
-use crate::{AppState, CreateProjectRequest, ProjectPatch, error::ApiError};
+use crate::{AppState, CreateProjectRequest, ProjectPatch, error::ApiError, project_tasks};
 
 pub(crate) async fn list(State(state): State<AppState>) -> Json<Vec<Project>> {
     Json(state.inner.projects.read().await.list())
@@ -29,7 +29,11 @@ pub(crate) async fn create(
     State(state): State<AppState>,
     Json(request): Json<CreateProjectRequest>,
 ) -> Result<Json<Project>, ApiError> {
-    let project = state.inner.projects.write().await.upsert(request)?;
+    let project = {
+        let mut registry = state.inner.projects.write().await;
+        registry.upsert(request)?
+    };
+    project_tasks::replace(&state, &project, false).await?;
     select_session_root(&state, &project).await;
     Ok(Json(project))
 }
@@ -47,6 +51,15 @@ pub(crate) async fn activate(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Project>, ApiError> {
+    let project = state
+        .inner
+        .projects
+        .read()
+        .await
+        .get(&id)
+        .ok_or_else(|| ApiError::not_found(format!("project `{id}` not found")))?;
+    let demo_mode = project_tasks::is_demo(&state, &project).await;
+    project_tasks::replace(&state, &project, demo_mode).await?;
     let project = state.inner.projects.write().await.activate(&id)?;
     select_session_root(&state, &project).await;
     state.setup().mark_project_selected();
@@ -84,7 +97,7 @@ mod tests {
     use serde_json::{Value, json};
     use std::{
         fs,
-        path::PathBuf,
+        path::{Path, PathBuf},
         time::{SystemTime, UNIX_EPOCH},
     };
     use tower::ServiceExt;
@@ -213,5 +226,73 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    fn issue(root: &Path, title: &str) {
+        let issues = root.join(".claude/issues");
+        fs::create_dir_all(&issues).expect("issues dir");
+        fs::write(
+            issues.join("1-task.md"),
+            format!("---\nid: 1\ntitle: {title}\nstatus: todo\n---\nBody\n"),
+        )
+        .expect("issue");
+    }
+
+    async fn task_titles(router: &Router) -> Vec<String> {
+        let (status, tasks) = call(router, Method::GET, "/api/tasks", Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        tasks
+            .as_array()
+            .expect("tasks")
+            .iter()
+            .map(|task| task["title"].as_str().expect("title").to_string())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn activating_a_project_replaces_the_task_board() {
+        let sandbox = Sandbox::new();
+        let state = AppState::try_new_in(sandbox.0.clone()).expect("state");
+        let router = Router::new().nest("/api", crate::routes::api(state));
+        for (id, title) in [("atlas", "Atlas issue"), ("model", "Model issue")] {
+            let root = sandbox.0.join(id);
+            issue(&root, title);
+            let (status, _) = call(
+                &router,
+                Method::POST,
+                "/api/projects",
+                json!({
+                    "id": id,
+                    "name": id,
+                    "root": root.to_string_lossy(),
+                    "repos": [{ "key": "main", "path": "." }],
+                }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+        }
+
+        // Creating a project activates it; its own issues replace the startup board.
+        assert_eq!(task_titles(&router).await, ["Model issue"]);
+
+        let (status, _) = call(
+            &router,
+            Method::POST,
+            "/api/projects/atlas/activate",
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(task_titles(&router).await, ["Atlas issue"]);
+
+        let (status, _) = call(
+            &router,
+            Method::POST,
+            "/api/projects/model/activate",
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(task_titles(&router).await, ["Model issue"]);
     }
 }

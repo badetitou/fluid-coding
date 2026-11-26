@@ -4,6 +4,7 @@ use axum::{
     Router,
     http::{Method, StatusCode},
 };
+use fluid_core::{AgentRequest, AgentResponse, PatchProposal, TrustMode};
 use serde_json::{Value, json};
 
 #[tokio::test]
@@ -118,6 +119,84 @@ async fn proposes_applies_and_restores_across_repositories() {
     assert_eq!(restored["repos"]["lib/b.txt"], "core");
     assert_eq!(std::fs::read_to_string(&web).expect("web"), "one\ntwo\n");
     assert_eq!(std::fs::read_to_string(&core).expect("core"), "one\ntwo\n");
+}
+
+#[tokio::test]
+async fn task_patches_apply_and_restore_in_their_worktree() {
+    let workspace = Sandbox::new("task-worktree");
+    write_project(
+        &workspace.0,
+        json!([{ "key": "app", "path": "apps/app" }]),
+        "app",
+    );
+    let repo = workspace.0.join("apps/app");
+    let main = repo.join("src/hello.txt");
+    let worktree = repo.join(".fluid-coding/worktrees/local-12");
+    let worktree_file = worktree.join("src/hello.txt");
+    for file in [&main, &worktree_file] {
+        std::fs::create_dir_all(file.parent().expect("parent")).expect("directory");
+        std::fs::write(file, "one\ntwo\n").expect("seed file");
+    }
+    let state = AppState::try_new_in(workspace.0.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state.clone()));
+    let request = AgentRequest {
+        conversation_id: None,
+        task_key: "local:12".into(),
+        prompt: "Work in the task worktree".into(),
+        trust: TrustMode::Propose,
+        files: Vec::new(),
+        brief: None,
+    };
+    let proposal: PatchProposal =
+        serde_json::from_value(proposal("src/hello.txt", "two", "TWO")).expect("proposal");
+    let mut response = AgentResponse {
+        agent: "fluid".into(),
+        session: "session-1".into(),
+        patches: vec![proposal],
+        messages: Vec::new(),
+        narrative: None,
+    };
+    crate::agents::record_run(
+        &state,
+        "fluid",
+        &request,
+        &mut response,
+        Some(worktree.clone()),
+    )
+    .await
+    .expect("record run");
+    let id = response.patches[0].id.clone();
+
+    let (status, applied) = call(
+        &router,
+        Method::POST,
+        &format!("/api/edits/{id}/apply"),
+        json!({ "trust": "edit" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(
+        std::fs::read_to_string(&worktree_file).expect("worktree file"),
+        "one\nTWO\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&main).expect("main file"),
+        "one\ntwo\n"
+    );
+
+    let checkpoint = applied["checkpointId"].as_str().expect("checkpoint");
+    let (status, _) = call(
+        &router,
+        Method::POST,
+        &format!("/api/checkpoints/{checkpoint}/restore"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        std::fs::read_to_string(&worktree_file).expect("restored worktree"),
+        "one\ntwo\n"
+    );
 }
 
 #[tokio::test]
