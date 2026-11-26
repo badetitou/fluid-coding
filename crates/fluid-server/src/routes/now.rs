@@ -5,8 +5,7 @@ use std::collections::BTreeSet;
 
 use axum::{Json, extract::State};
 use fluid_core::{
-    ChatSession, ChatSessionSummary, Checkpoint, PatchProposal, TagAssignment, TagStatus, Task,
-    TaskStatus, branch_name,
+    ChatSession, PatchProposal, TagAssignment, TagStatus, Task, TaskStatus, branch_name,
 };
 
 use crate::AppState;
@@ -24,8 +23,8 @@ pub(crate) struct NowInputs<'a> {
     pub latest: Option<&'a ChatSession>,
     pub tasks: &'a [Task],
     pub patches: &'a [PatchProposal],
-    /// Checkpoints created by applying a patch are labelled `before <patch id>`.
-    pub checkpoints: &'a [Checkpoint],
+    /// Ids recorded by `apply_patch`; those proposals are no longer pending.
+    pub applied: &'a BTreeSet<String>,
     pub tags: &'a [TagAssignment],
     pub warnings: &'a [String],
     pub errors: Vec<SectionError>,
@@ -35,22 +34,19 @@ pub(crate) fn aggregate(
     inputs: NowInputs<'_>,
     worktree_of: impl Fn(&str) -> Option<String>,
 ) -> Now {
-    let applied: BTreeSet<&str> = inputs
-        .checkpoints
-        .iter()
-        .filter_map(|checkpoint| checkpoint.label.strip_prefix("before "))
-        .collect();
     let pending: Vec<&PatchProposal> = inputs
         .patches
         .iter()
-        .filter(|patch| !applied.contains(patch.id.as_str()))
+        .filter(|patch| !inputs.applied.contains(&patch.id))
         .collect();
 
     let current_agent = inputs.latest.map(|session| {
-        let waiting = !session.task_key.is_empty()
-            && pending
+        // Waiting: the session's latest turn proposed a patch that is still pending.
+        let waiting = session.turns.last().is_some_and(|turn| {
+            turn.patches
                 .iter()
-                .any(|patch| patch.task_key == session.task_key);
+                .any(|proposed| pending.iter().any(|patch| patch.id == proposed.id))
+        });
         CurrentAgent {
             session_id: session.id.clone(),
             title: session.title.clone(),
@@ -62,17 +58,17 @@ pub(crate) fn aggregate(
                 AgentStatus::Done
             },
             turn_count: session.turns.len(),
-            trust: serde_json::to_value(session.trust)
-                .ok()
-                .and_then(|value| value.as_str().map(str::to_string)),
+            trust: session.trust,
             started_at: session.created_at.clone(),
             updated_at: session.updated_at.clone(),
         }
     });
 
+    // A linked task that is done or still todo is not "current": fall back to the in-progress one.
     let linked = current_agent
         .as_ref()
-        .and_then(|agent| inputs.tasks.iter().find(|task| task.key == agent.task_key));
+        .and_then(|agent| inputs.tasks.iter().find(|task| task.key == agent.task_key))
+        .filter(|task| matches!(task.status, TaskStatus::InProgress | TaskStatus::InReview));
     let task = linked.or_else(|| {
         inputs
             .tasks
@@ -141,7 +137,7 @@ fn next_task(tasks: &[Task]) -> Option<NextTask> {
     todo.first().map(|task| NextTask {
         key: task.key.clone(),
         title: task.title.clone(),
-        source: format!("{:?}", task.source).to_ascii_lowercase(),
+        source: task.source,
         milestone: task.milestone.clone(),
         labels: task.labels.clone(),
         body_excerpt: excerpt(&task.body),
@@ -192,21 +188,14 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let latest = read_latest_session(&state, &mut errors).await;
     let tasks: Vec<Task> = state.inner.tasks.read().await.values().cloned().collect();
     let patches: Vec<PatchProposal> = state.inner.patches.read().await.values().cloned().collect();
-    let checkpoints: Vec<Checkpoint> = state
-        .inner
-        .checkpoints
-        .read()
-        .await
-        .list()
-        .cloned()
-        .collect();
+    let applied: BTreeSet<String> = state.inner.applied_patches.read().await.clone();
     let tags: Vec<TagAssignment> = state.inner.tags.read().await.values().cloned().collect();
     let project = state.inner.projects.read().await.active();
     let inputs = NowInputs {
         latest: latest.as_ref(),
         tasks: &tasks,
         patches: &patches,
-        checkpoints: &checkpoints,
+        applied: &applied,
         tags: &tags,
         warnings: &state.inner.warnings,
         errors,
@@ -218,23 +207,16 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     Json(now)
 }
 
-/// One directory read for the list, one file read for the newest session.
+/// One pass over the session files: the newest session, fully parsed.
 async fn read_latest_session(
     state: &AppState,
     errors: &mut Vec<SectionError>,
 ) -> Option<ChatSession> {
-    let store = state.inner.chat_sessions.lock().await;
-    let result = store.list().and_then(|summaries: Vec<ChatSessionSummary>| {
-        summaries
-            .first()
-            .map(|first| store.get(&first.id))
-            .transpose()
-    });
-    match result {
+    match state.inner.chat_sessions.lock().await.latest() {
         Ok(session) => session,
         Err(error) => {
             errors.push(SectionError {
-                field: "currentAgent".into(),
+                field: NowField::CurrentAgent,
                 message: error.to_string(),
             });
             None

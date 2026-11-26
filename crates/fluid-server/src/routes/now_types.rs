@@ -1,6 +1,6 @@
 //! Wire types of `GET /api/now`; camelCase, mirrored by `packages/contracts/src/now.ts`.
 
-use fluid_core::TaskStatus;
+use fluid_core::{TaskSource, TaskStatus, TrustMode};
 use serde::Serialize;
 
 /// A counted list: `count` is the full size, `items` is capped so the payload stays small.
@@ -38,7 +38,7 @@ pub(crate) struct CurrentAgent {
     pub task_key: String,
     pub status: AgentStatus,
     pub turn_count: usize,
-    pub trust: Option<String>,
+    pub trust: TrustMode,
     pub started_at: String,
     pub updated_at: String,
 }
@@ -59,7 +59,7 @@ pub(crate) struct CurrentTask {
 pub(crate) struct NextTask {
     pub key: String,
     pub title: String,
-    pub source: String,
+    pub source: TaskSource,
     pub milestone: Option<String>,
     pub labels: Vec<String>,
     pub body_excerpt: String,
@@ -104,11 +104,18 @@ pub(crate) struct ReviewQueue {
     pub in_review_tasks: Queue<ReviewTask>,
 }
 
+/// Fields of [`Now`] whose source can fail to read.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum NowField {
+    CurrentAgent,
+}
+
 /// A source that failed to read; the rest of the aggregate is still served.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SectionError {
-    pub field: String,
+    pub field: NowField,
     pub message: String,
 }
 

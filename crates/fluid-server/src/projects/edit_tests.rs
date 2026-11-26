@@ -27,6 +27,8 @@ async fn propose_apply_and_restore_a_patch() {
     let id = proposed["id"].as_str().expect("id");
     assert_eq!(id, "edit-1");
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\ntwo\n");
+    let (_, now) = call(&router, Method::GET, "/api/now", Value::Null).await;
+    assert_eq!(now["toReview"]["patches"]["count"], 1, "proposed");
 
     let (status, applied) = call(
         &router,
@@ -39,6 +41,8 @@ async fn propose_apply_and_restore_a_patch() {
     let checkpoint = applied["checkpointId"].as_str().expect("checkpoint id");
     assert_eq!(applied["files"][0], "src/hello.txt");
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\nTWO\n");
+    let (_, now) = call(&router, Method::GET, "/api/now", Value::Null).await;
+    assert_eq!(now["toReview"]["patches"]["count"], 0, "applied");
 
     let (status, checkpoints) = call(&router, Method::GET, "/api/checkpoints", Value::Null).await;
     assert_eq!(status, StatusCode::OK);
@@ -55,6 +59,8 @@ async fn propose_apply_and_restore_a_patch() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(restored["restored"][0], "src/hello.txt");
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\ntwo\n");
+    let (_, now) = call(&router, Method::GET, "/api/now", Value::Null).await;
+    assert_eq!(now["toReview"]["patches"]["count"], 1, "restored");
 }
 
 #[tokio::test]

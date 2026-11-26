@@ -1,5 +1,6 @@
 use super::*;
 use crate::routes::test_support::get;
+use TaskStatus as Status;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
@@ -7,6 +8,8 @@ const TASKS: &str = include_str!("../../../../fixtures/contracts/tasks.json");
 const SESSIONS: &str = include_str!("../../../../fixtures/contracts/chat-sessions.json");
 const TAGS: &str = include_str!("../../../../fixtures/contracts/tags.json");
 const NOW: &str = include_str!("../../../../fixtures/contracts/now.json");
+
+static NO_APPLIED: BTreeSet<String> = BTreeSet::new();
 
 fn tasks() -> Vec<Task> {
     serde_json::from_str(TASKS).expect("tasks fixture")
@@ -21,11 +24,21 @@ fn inputs<'a>(
         latest,
         tasks,
         patches,
-        checkpoints: &[],
+        applied: &NO_APPLIED,
         tags: &[],
         warnings: &[],
         errors: Vec::new(),
     }
+}
+
+/// The fixture session whose latest turn proposed `edit-1`.
+fn session_with_patch() -> ChatSession {
+    let mut sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
+    let mut session = sessions.remove(0);
+    if let Some(turn) = session.turns.last_mut() {
+        turn.patches = vec![patch("edit-1", "local:12")];
+    }
+    session
 }
 
 fn patch(id: &str, task_key: &str) -> PatchProposal {
@@ -56,10 +69,10 @@ fn empty_state_has_no_sections() {
 
 #[test]
 fn session_with_task_key_links_the_task_and_waits_on_its_patch() {
-    let sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
+    let session = session_with_patch();
     let tasks = tasks();
     let patches = [patch("edit-1", "local:12")];
-    let now = aggregate(inputs(&tasks, sessions.first(), &patches), |key| {
+    let now = aggregate(inputs(&tasks, Some(&session), &patches), |key| {
         (key == "local:12").then(|| "/wt/local-12".to_string())
     });
     let agent = now.current_agent.expect("agent");
@@ -73,16 +86,43 @@ fn session_with_task_key_links_the_task_and_waits_on_its_patch() {
 }
 
 #[test]
-fn applied_patch_is_not_pending() {
+fn agent_is_done_when_its_latest_turn_proposed_nothing_pending() {
+    let sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
+    let tasks = tasks();
+    // A pending patch for the same task, but not proposed by this session's latest turn.
+    let patches = [patch("edit-9", "local:12")];
+    let now = aggregate(inputs(&tasks, sessions.first(), &patches), |_| None);
+    assert_eq!(now.current_agent.expect("agent").status, AgentStatus::Done);
+}
+
+#[test]
+fn applied_patch_is_not_pending_and_the_agent_stops_waiting() {
+    let session = session_with_patch();
     let tasks = tasks();
     let patches = [patch("edit-1", "local:12")];
-    let checkpoint: Checkpoint = serde_json::from_value(json!({
-        "id": "cp-1", "label": "before edit-1", "createdAt": "2026-11-25T10:06:00Z", "files": {},
-    }))
-    .expect("checkpoint");
-    let mut input = inputs(&tasks, None, &patches);
-    input.checkpoints = std::slice::from_ref(&checkpoint);
-    assert_eq!(aggregate(input, |_| None).to_review.patches.count, 0);
+    let applied = BTreeSet::from(["edit-1".to_string()]);
+    let mut input = inputs(&tasks, Some(&session), &patches);
+    input.applied = &applied;
+    let now = aggregate(input, |_| None);
+    assert_eq!(now.to_review.patches.count, 0);
+    assert_eq!(now.current_agent.expect("agent").status, AgentStatus::Done);
+}
+
+#[test]
+fn a_linked_task_that_is_done_or_unknown_falls_back_to_in_progress() {
+    let sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
+    let mut session = sessions[0].clone();
+    let tasks = [
+        task(7, Status::Done, None),
+        task(3, Status::InProgress, None),
+    ];
+    session.task_key = "local:7".into();
+    let now = aggregate(inputs(&tasks, Some(&session), &[]), |_| None);
+    assert_eq!(now.current_task.expect("task").key, "local:3");
+    session.task_key = "local:404".into();
+    let now = aggregate(inputs(&tasks, Some(&session), &[]), |_| None);
+    assert_eq!(now.current_task.expect("task").key, "local:3");
+    assert_eq!(now.current_agent.expect("agent").task_key, "local:404");
 }
 
 #[test]
@@ -95,8 +135,6 @@ fn without_a_session_the_in_progress_task_is_current() {
     assert_eq!(now.current_task.expect("task").key, "local:1");
     assert_eq!(now.current_agent, None);
 }
-
-use TaskStatus as Status;
 
 #[test]
 fn next_task_orders_by_milestone_then_number() {
@@ -124,12 +162,12 @@ fn queues_cap_items_but_keep_the_count() {
 
 #[test]
 fn matches_the_shared_fixture() {
-    let sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
+    let session = session_with_patch();
     let tags: Vec<TagAssignment> = serde_json::from_str(TAGS).expect("tags");
     let tasks = tasks();
     let patches = [patch("edit-1", "local:12")];
     let warnings = ["unknown task status `parked` in .claude/issues/1-demo.md".to_string()];
-    let mut input = inputs(&tasks, sessions.first(), &patches);
+    let mut input = inputs(&tasks, Some(&session), &patches);
     input.tags = &tags;
     input.warnings = &warnings;
     let now = aggregate(input, |key| {
@@ -148,4 +186,19 @@ async fn route_serves_the_aggregate_from_one_request() {
     assert!(body["nextTask"]["key"].is_string());
     assert!(body["toReview"]["patches"]["count"].is_number());
     assert_eq!(body["errors"], json!([]));
+}
+
+#[tokio::test]
+async fn an_unreadable_session_file_degrades_only_current_agent() {
+    let dir = std::env::temp_dir().join(format!("fluid-now-{}", std::process::id()));
+    let sessions = dir.join(".fluid-coding/sessions");
+    std::fs::create_dir_all(&sessions).expect("dir");
+    std::fs::write(sessions.join("broken.json"), "{ not json").expect("write");
+    let state = AppState::try_new_in(dir.clone()).expect("state");
+    let Json(now) = super::get(State(state)).await;
+    assert_eq!(now.current_agent, None);
+    assert_eq!(now.errors.len(), 1);
+    assert_eq!(now.errors[0].field, NowField::CurrentAgent);
+    assert!(now.next_task.is_some(), "other sections still served");
+    let _ = std::fs::remove_dir_all(dir);
 }

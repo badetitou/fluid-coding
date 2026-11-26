@@ -97,7 +97,8 @@ details[open] summary { border-bottom: 1px solid var(--line-soft); }
 .states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .skel { height: 10px; border-radius: 4px; background: var(--panel-3); }
 
-/* Narrow: one column in numeric order 1..6 */
+/* Narrow: one column in numeric order 1..6. The target is a container query on the content area
+   (see the layout fix in home-now.md); a viewport media query is kept only so this static file works. */
 @media (max-width: 1180px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
   .col { display: contents; }

@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use fluid_core::{
     CheckpointStore, CodeGraph, CodeMatrix, Impact, ImpactRequest, MatrixSpec, PatchProposal,
@@ -23,6 +27,8 @@ pub(crate) struct Inner {
     pub(crate) tasks: RwLock<TaskStore>,
     pub(crate) patches: RwLock<BTreeMap<String, PatchProposal>>,
     /// Worktree root for patches produced by task runs; absent means the active workspace.
+    /// Ids of proposals applied by `apply_patch`, recorded after every file write succeeded.
+    pub(crate) applied_patches: RwLock<BTreeSet<String>>,
     pub(crate) patch_roots: RwLock<BTreeMap<String, PathBuf>>,
     pub(crate) checkpoints: RwLock<CheckpointStore>,
     /// Worktree root for checkpoints created from a task run, so restore targets the same tree.
@@ -132,6 +138,7 @@ impl AppState {
                 tags: RwLock::new(tags),
                 tasks: RwLock::new(TaskStore::from_tasks(data.tasks)),
                 patches: RwLock::new(BTreeMap::new()),
+                applied_patches: RwLock::new(BTreeSet::new()),
                 patch_roots: RwLock::new(BTreeMap::new()),
                 checkpoints: RwLock::new(CheckpointStore::default()),
                 checkpoint_roots: RwLock::new(BTreeMap::new()),

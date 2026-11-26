@@ -18,19 +18,21 @@ server source that fills it, read once per request.
 
 | Field | Source (server) | Available now? |
 |---|---|---|
-| `currentAgent` | `ChatSessionStore` (`crates/fluid-server/src/chat_sessions.rs`): most recent session by `updatedAt`, plus the in-flight run registry | session yes; live status needs a run registry (see open points) |
-| `currentTask` | `currentAgent.taskKey` → task store (`project_tasks.rs`), else first `in_progress` task | yes (statuses partial until W2) |
-| `currentTask.worktree` | branch recorded by `start_task` (`routes/tasks.rs`) + `fluid_index` worktree path (ADR-0029) | yes |
-| `currentTask.changedFiles` | `git status --porcelain` run **in the worktree** (fluid-index) | needs one fluid-index call |
-| `currentTask.lastCheckpoint` | checkpoint store, filtered by `repo == worktree` | yes |
-| `nextTask` | task store: first `todo`, sorted by milestone, then priority label, then number (pure fn in `fluid-core`) | partial until W2 |
-| `toReview.patches` | edit plugin `list_patches` (`PatchProposal.taskKey`, files, summary) | yes |
-| `toReview.checks` | checks for the current worktree | main checkout only today |
-| `reviewQueue` | tags with `status = proposed`, orphaned tags, tasks `in_review` | tags yes; tasks after W2 |
-| `modelHealth` | model bridge analysis (cycles, impacted cells) + index / task-parse warnings | warnings yes; cycles after W5 |
+| `currentAgent` | `ChatSessionStore` (`crates/fluid-server/src/chat_sessions.rs`): most recent session by `updatedAt` (one pass over the session files). Status is `waiting` or `done` only | session yes; `running`/`failed` need a run registry and a recorded turn error, which do not exist |
+| `currentTask` | `currentAgent.taskKey` → task store (`project_tasks.rs`), accepted only when `in_progress` or `in_review`, else the lowest-numbered `in_progress` task | yes |
+| `currentTask.worktree` | `fluid_index::existing_task_worktree` (read-only, ADR-0029 path); branch = `task.branch`, else the derived `branch_name` when the worktree exists | yes |
+| `currentTask.changedFiles` | `git status --porcelain` run **in the worktree** (fluid-index) | **deferred**, not served |
+| `currentTask.lastCheckpoint` | checkpoint store; checkpoints carry no repo field, only `checkpoint_roots` maps them to a worktree | **deferred**, not served |
+| `nextTask` | task store: first `todo`, sorted by milestone (lexical string order, tasks without a milestone last), then number, then key. `Task` has no priority field, so priority is not in the order | yes, without priority |
+| `toReview.patches` | patch store minus `AppState.applied_patches` (written by `apply_patch` after all writes succeed, cleared when the matching `before <id>` checkpoint is restored). Serves id, taskKey, summary, file count; no age or +/- counts (proposals have no timestamp) | yes |
+| `toReview.checks` | checks for the current worktree | **deferred**, not served |
+| `reviewQueue` | tags with `status = proposed`, tasks `in_review` (counts + first 5). Orphaned tags are **deferred** (need a graph key set per request) | yes |
+| `modelHealth` | index / task-parse warnings are served as `warnings` (startup snapshot, not refreshed on project switch). Cycles and impacted cells are **deferred** to W5 | warnings only |
 
-Each field is independently nullable and carries its own `error?: string`, so one failing source
-degrades one card, never the page.
+Each field is independently nullable. A source that fails to read adds one entry to the top-level
+`errors: [{ field, message }]` (`field` is an enum of the aggregate's fields; today only `currentAgent`,
+the only source that does I/O that can fail), so one failing source degrades one card, never the page.
+The other sources are in memory and cannot fail.
 
 ## Section order and cards
 
@@ -92,11 +94,13 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 �
 
 ## Deferred
 
-- **Until W2 (task persistence + status vocabulary):** `nextTask` ordering by priority, `in_review`
-  tasks in the queue, **Mark in review**, a `parked`/`blocked` status. Until then: `nextTask` = first
-  `todo` by milestone then number; the queue shows tags only; parse warnings appear in Model health.
+- **Until W2 (task persistence + status vocabulary):** `nextTask` ordering by priority, **Mark in
+  review**, a `parked`/`blocked` status. `currentTask`, `nextTask` and the `in_review` queue are served
+  now: they only use `todo`, `in_progress` and `in_review`, which survive ADR-0032.
 - **Until W5 (model bridge served):** cycles and impacted cells in Model health. Until then the card
   shows warnings only and says "cycle analysis not available yet".
+- **Not served yet:** `currentTask.changedFiles`, `currentTask.lastCheckpoint`, `toReview.checks`,
+  `modelHealth` cycles / impacted cells, orphaned tags.
 - Worktree-scoped checks: shown when the checks runner accepts a root; until then the card says
   "checks: main checkout".
 
@@ -127,5 +131,5 @@ struct (generated, AGENTS.md rule 6) with a zod schema at the fetch boundary and
 
 - Session status: `ChatSession` has no status field. `running` needs the in-flight run registry,
   `failed` needs the last turn's error recorded. Proposed derivation, to confirm: in-flight → running;
-  pending patches for the session's task → waiting; last turn error → failed; otherwise done.
+  the session's latest turn proposed a patch still pending → waiting (implemented, session-specific); last turn error → failed; otherwise done.
 - Branch format: the code produces `{number}-{slug}` (`fluid_core::branch_name`), not `task/{number}-…`.

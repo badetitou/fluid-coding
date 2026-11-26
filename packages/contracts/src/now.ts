@@ -9,6 +9,7 @@ const queueSchema = <T extends z.ZodTypeAny>(item: T) =>
   z.object({ count: z.number().int().nonnegative(), items: z.array(item) });
 
 /** `running` and `failed` need a run registry and a recorded turn error, which do not exist yet. */
+/** `waiting`: the session's latest turn proposed a patch that is still pending. */
 export const nowAgentStatusSchema = z.enum(['waiting', 'done']);
 
 export const nowAgentSchema = z.object({
@@ -18,7 +19,7 @@ export const nowAgentSchema = z.object({
   taskKey: z.string(),
   status: nowAgentStatusSchema,
   turnCount: z.number().int().nonnegative(),
-  trust: z.string(),
+  trust: z.enum(['propose', 'edit', 'auto']),
   startedAt: z.string(),
   updatedAt: z.string(),
 });
@@ -67,6 +68,6 @@ export const nowSchema = z.object({
   }),
   warnings: queueSchema(z.string()),
   /** One entry per source that failed to read; the other fields are still served. */
-  errors: z.array(z.object({ field: z.string(), message: z.string() })),
+  errors: z.array(z.object({ field: z.enum(['currentAgent']), message: z.string() })),
 });
 export type Now = z.infer<typeof nowSchema>;

@@ -38,6 +38,16 @@ impl ChatSessionStore {
     }
 
     pub(crate) fn list(&self) -> Result<Vec<ChatSessionSummary>, ChatSessionError> {
+        Ok(self.read_all()?.iter().map(ChatSession::summary).collect())
+    }
+
+    /// The most recently updated session, parsed in the same single pass over the files as `list`.
+    pub(crate) fn latest(&self) -> Result<Option<ChatSession>, ChatSessionError> {
+        Ok(self.read_all()?.into_iter().next())
+    }
+
+    /// Every session, newest `updated_at` first; each file is read and parsed once.
+    fn read_all(&self) -> Result<Vec<ChatSession>, ChatSessionError> {
         if !self.root.exists() {
             return Ok(Vec::new());
         }
@@ -47,7 +57,7 @@ impl ChatSessionStore {
             if path.extension().and_then(|value| value.to_str()) != Some("json") {
                 continue;
             }
-            sessions.push(self.read_path(&path)?.summary());
+            sessions.push(self.read_path(&path)?);
         }
         sessions.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
         Ok(sessions)
@@ -253,6 +263,26 @@ mod tests {
             store.get("chat-1"),
             Err(ChatSessionError::NotFound(_))
         ));
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn latest_is_the_most_recently_updated_session() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        assert!(store.latest().expect("empty").is_none());
+        for (id, at) in [
+            ("chat-a", "2026-01-01T00:02:00Z"),
+            ("chat-b", "2026-01-01T00:01:00Z"),
+        ] {
+            store
+                .record(id, "fake", &request("Prompt"), &response(), at)
+                .expect("record");
+        }
+        assert_eq!(
+            store.latest().expect("latest").map(|s| s.id).as_deref(),
+            Some("chat-a")
+        );
         fs::remove_dir_all(root).expect("cleanup");
     }
 
