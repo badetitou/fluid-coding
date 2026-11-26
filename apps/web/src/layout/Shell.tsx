@@ -36,7 +36,9 @@ export function Shell() {
         <div className="shell-main">
           <div className="shell-body" data-dock={dockOpen ? 'open' : 'closed'}>
             <main id="main" className="shell-content" tabIndex={-1}>
-              <Outlet />
+              <Suspense fallback={null}>
+                <Outlet />
+              </Suspense>
             </main>
             {dockOpen ? <Suspense fallback={null}>
               <AgentDock onClose={() => setDockOpen(false)} />
