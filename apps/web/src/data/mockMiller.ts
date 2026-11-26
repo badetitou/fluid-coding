@@ -1,5 +1,5 @@
 import type { Miller, MillerEntry } from '@fluid-coding/contracts';
-import { miller } from '../mock/data';
+import { miller } from '../mock/miller';
 
 /** Demo miller listing for `pnpm dev`: the same shape as /api/miller, built from the static fixture. */
 export function mockMillerListing(query: URLSearchParams): Miller {

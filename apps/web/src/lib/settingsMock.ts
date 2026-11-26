@@ -5,7 +5,7 @@ import {
   type GeneralSettingsView,
   type ProjectSettingsView,
 } from '@fluid-coding/contracts';
-import { repo } from '../mock/data';
+import { repo } from '../mock/repo';
 import { applyPatchToView } from '../settings/model';
 
 /** Mock-first fixtures: the same shapes the Rust server returns, parsed by the shared contracts. */
