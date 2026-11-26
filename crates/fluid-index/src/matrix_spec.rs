@@ -1,39 +1,32 @@
-//! Deterministic layer × domain classification from the real directory structure. No LLM and no
-//! inferred semantics: a cell assignment only records where an entity was actually found.
+//! Deterministic layer × domain classification. Without `.fluid/matrix.json` a repo uses the real
+//! top-level directory buckets; with one, its path rules decide. No LLM and no inferred semantics:
+//! a cell assignment only records where an entity was actually found.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use fluid_core::{CellAssignment, CodeGraph, Layer, MatrixSpec};
+use fluid_core::{CellAssignment, CodeEntity, CodeGraph, Layer, MatrixSpec};
+
+use crate::matrix_file::{MatrixFile, ROOT_LAYER};
 
 /// Canonical top-level buckets, in display order. Anything else falls into `root`.
 const BUCKETS: [&str; 7] = ["src", "apps", "crates", "packages", "tests", "docs", "root"];
 
-pub(crate) fn build(graph: &CodeGraph) -> MatrixSpec {
-    let mut used_layers = BTreeSet::new();
+/// `rules` holds the valid `.fluid/matrix.json` files by repo key.
+pub(crate) fn build(graph: &CodeGraph, rules: &[(String, MatrixFile)]) -> MatrixSpec {
+    let mut layers: BTreeMap<String, Layer> = BTreeMap::new();
     let mut domains = BTreeSet::new();
+    let mut assignments = Vec::with_capacity(graph.entities.len());
     for entity in &graph.entities {
-        used_layers.insert(layer_of(entity.file.as_deref()));
-        domains.insert(domain_of(entity));
-    }
-    let layers = BUCKETS
-        .iter()
-        .enumerate()
-        .filter(|(_, bucket)| used_layers.contains(**bucket))
-        .map(|(order, bucket)| Layer {
-            id: (*bucket).to_string(),
-            label: (*bucket).to_string(),
-            order: order as u32,
-        })
-        .collect();
-    let assignments = graph
-        .entities
-        .iter()
-        .map(|entity| CellAssignment {
+        let (layer, domain) = classify(entity, rules, &mut layers);
+        domains.insert(domain.clone());
+        assignments.push(CellAssignment {
             key: entity.key.clone(),
-            layer: layer_of(entity.file.as_deref()),
-            domain: domain_of(entity),
-        })
-        .collect();
+            layer,
+            domain,
+        });
+    }
+    let mut layers: Vec<Layer> = layers.into_values().collect();
+    layers.sort_by(|left, right| (left.order, &left.id).cmp(&(right.order, &right.id)));
     MatrixSpec {
         layers,
         domains: domains.into_iter().collect(),
@@ -41,7 +34,50 @@ pub(crate) fn build(graph: &CodeGraph) -> MatrixSpec {
     }
 }
 
-fn layer_of(file: Option<&str>) -> String {
+fn classify(
+    entity: &CodeEntity,
+    rules: &[(String, MatrixFile)],
+    layers: &mut BTreeMap<String, Layer>,
+) -> (String, String) {
+    let repo = repo_of(entity);
+    let file = rules
+        .iter()
+        .find(|(key, _)| *key == repo)
+        .map(|(_, file)| file);
+    let Some(file) = file else {
+        let bucket = bucket_of(entity.file.as_deref());
+        let order = BUCKETS
+            .iter()
+            .position(|b| *b == bucket)
+            .unwrap_or(BUCKETS.len()) as u32;
+        layers.entry(bucket.clone()).or_insert_with(|| Layer {
+            id: bucket.clone(),
+            label: bucket.clone(),
+            order,
+        });
+        return (bucket, repo);
+    };
+    let relative = entity
+        .file
+        .as_deref()
+        .and_then(|path| path.split_once('/'))
+        .map_or("", |(_, tail)| tail);
+    let (id, label, order) = match file.layer_of(relative) {
+        Some(rule) => (rule.id.clone(), rule.label.clone(), rule.order),
+        None => {
+            let after_all = file.layers.iter().map(|l| l.order).max().unwrap_or(0) + 1;
+            (ROOT_LAYER.to_string(), ROOT_LAYER.to_string(), after_all)
+        }
+    };
+    layers.entry(id.clone()).or_insert(Layer {
+        id: id.clone(),
+        label,
+        order,
+    });
+    (id, file.domain_of(&repo, relative))
+}
+
+fn bucket_of(file: Option<&str>) -> String {
     let bucket = file
         .and_then(|file| file.split_once('/'))
         .and_then(|(_, tail)| tail.split('/').next())
@@ -53,7 +89,7 @@ fn layer_of(file: Option<&str>) -> String {
     }
 }
 
-fn domain_of(entity: &fluid_core::CodeEntity) -> String {
+fn repo_of(entity: &CodeEntity) -> String {
     entity
         .file
         .as_deref()

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { projectTrustSchema } from './project';
 import { themeIdSchema } from './theme';
 
 // General settings are machine-level LLM configuration; project settings describe the local repo.
@@ -64,8 +65,10 @@ export const projectSettingsViewSchema = z.object({
   name: z.string(),
   root: z.string(),
   repos: z.array(projectSettingsRepoSchema).default([]),
-  defaultTrust: z.enum(['propose', 'edit', 'auto']),
+  defaultTrust: projectTrustSchema,
   plugins: z.array(z.string()).default([]),
+  // A PATCH replaces the whole settings object; the view must expose tags so they survive the round trip.
+  tags: z.array(z.string()).default([]),
   taskProviders: z.array(z.string()).default([]),
   dataSource: z.enum(['real', 'demo']),
   warnings: z.array(z.string()).default([]),

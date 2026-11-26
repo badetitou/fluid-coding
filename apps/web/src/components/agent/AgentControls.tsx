@@ -1,0 +1,103 @@
+import {
+  agentTrustModeSchema,
+  llmProviderIdSchema,
+  type AgentTrustMode,
+  type GeneralSettingsView,
+  type LlmProviderId,
+} from '@fluid-coding/contracts';
+import { providerModel } from '../../settings/model';
+
+export interface AgentControlsState {
+  /** Run-level trust for this turn; distinct from the project default stored in the manifest. */
+  trust: AgentTrustMode;
+  settings: GeneralSettingsView | null;
+  files: number;
+  busy: boolean;
+  canSend: boolean;
+  contextOpen: boolean;
+  settingsOpen: boolean;
+}
+
+export interface AgentControlsActions {
+  onTrust(value: AgentTrustMode): void;
+  onProvider(id: LlmProviderId): void;
+  onModel(model: string): void;
+  onToggleContext(): void;
+  onToggleSettings(): void;
+  onRun(): void;
+}
+
+interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; }
+
+/** Same three values as `projectTrustSchema`, but this select changes only the current run. */
+const modes: { value: AgentTrustMode; label: string }[] = [
+  { value: 'propose', label: 'propose' },
+  { value: 'edit', label: 'edit' },
+  { value: 'auto', label: 'auto' },
+];
+
+/** Compact terminal-style status row: mode, provider, model, context and send. */
+export function AgentControls({ state, actions }: AgentControlsProps) {
+  const { trust, settings, files, busy, canSend, contextOpen, settingsOpen } = state;
+  const provider = settings?.providers.find((item) => item.id === settings.selected);
+  const models = provider?.models ?? [];
+  const model = provider && settings ? providerModel(provider, settings.effectiveCommand) : null;
+
+  return (
+    <div className="composer-meta">
+      <div className="composer-chips">
+        <label className="composer-chip composer-chip-select" data-kind="mode">
+          <select
+            aria-label="Agent mode"
+            value={trust}
+            onChange={(event) => actions.onTrust(agentTrustModeSchema.parse(event.target.value))}
+          >
+            {modes.map((mode) => (
+              <option key={mode.value} value={mode.value}>{mode.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="composer-chip composer-chip-select" data-kind="provider">
+          <select
+            aria-label="LLM provider"
+            value={settings?.selected ?? ''}
+            disabled={!settings}
+            onChange={(event) => actions.onProvider(llmProviderIdSchema.parse(event.target.value))}
+          >
+            {!settings ? <option value="">loading…</option> : null}
+            {settings && !settings.selected ? <option value="">choose provider</option> : null}
+            {settings?.providers.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="composer-chip composer-chip-select" data-kind="model">
+          <select
+            aria-label="Model"
+            value={model ?? ''}
+            disabled={models.length === 0}
+            onChange={(event) => {
+              const chosen = models.find((item) => item === event.target.value);
+              if (chosen) actions.onModel(chosen);
+            }}
+          >
+            {models.length === 0 ? <option value="">default</option> : null}
+            {models.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        <button type="button" className="composer-chip composer-chip-context" data-active={contextOpen}
+          aria-label="Workspace context" aria-pressed={contextOpen} onClick={actions.onToggleContext}>
+          <span aria-hidden="true">◇</span> {files}
+        </button>
+      </div>
+      <div className="composer-meta-actions">
+        <button type="button" className="composer-icon" aria-label="Task and agent settings"
+          aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}>⚙</button>
+        <button type="submit" className="send-button" disabled={busy || !canSend}
+          aria-label="Send message" title="Send with Enter · Shift+Enter for a newline">
+          {busy ? '•••' : '↵'}
+        </button>
+      </div>
+    </div>
+  );
+}

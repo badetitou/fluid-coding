@@ -1,113 +1,23 @@
 import { useCallback, useEffect, useReducer } from 'react';
-import {
-  setupGuidedInputSchema,
-  setupRequestSchema,
-  type SetupApplyResult,
-  type SetupGuidedInput,
-  type SetupProposal,
-  type SetupRequest,
-  type SetupStatus,
-} from '@fluid-coding/contracts';
+import type { SetupGuidedInput, SetupProposal, SetupRequest } from '@fluid-coding/contracts';
 import { setupApi } from '../api/setup';
-import { seedGuidedFromDetection } from '../app/setupSeed';
 import { errorMessage } from '../lib/agentWorkbench';
+import { missingPermissions, type SetupMode } from '../lib/setupCore';
+import { folderNameFromPath, normalizeFolder } from '../lib/setupFolder';
 import {
   mergeProposal,
-  missingPermissions,
   togglePlugin as togglePluginInProposal,
   type ProposalPatch,
-  type SetupMode,
-} from '../lib/setup';
+} from '../lib/setupEdit';
+import { initialState, setupReducer, type SetupState } from '../lib/setupReducer';
+import { buildSetupRequest } from '../lib/setupRequest';
 
-export interface SetupState {
-  mode: SetupMode;
-  guided: SetupGuidedInput;
-  chatText: string;
-  status: SetupStatus | null;
-  proposal: SetupProposal | null;
-  allowedPermissions: string[];
-  busy: boolean;
-  applying: boolean;
-  applied: SetupApplyResult | null;
+interface RunResult {
   error: string | null;
-  /** True once detected facts have seeded the form; never re-seed after that. */
-  detectionSeeded: boolean;
-  guidedDirty: boolean;
+  proposal: SetupProposal | null;
 }
 
-type SetupAction =
-  | { type: 'mode'; value: SetupMode }
-  | { type: 'guided'; value: Partial<SetupGuidedInput> }
-  | { type: 'chatText'; value: string }
-  | { type: 'status'; value: SetupStatus }
-  | { type: 'proposal'; value: SetupProposal }
-  | { type: 'permission'; permission: string; allowed: boolean }
-  | { type: 'busy'; value: boolean }
-  | { type: 'applying'; value: boolean }
-  | { type: 'applied'; value: SetupApplyResult }
-  | { type: 'error'; value: string | null };
-
-const initialState: SetupState = {
-  mode: 'guided',
-  guided: setupGuidedInputSchema.parse({ repos: [{ repoKey: 'app', path: '.' }] }),
-  chatText: '',
-  status: null,
-  proposal: null,
-  allowedPermissions: [],
-  busy: false,
-  applying: false,
-  applied: null,
-  error: null,
-  detectionSeeded: false,
-  guidedDirty: false,
-};
-
-function setupReducer(state: SetupState, action: SetupAction): SetupState {
-  switch (action.type) {
-    case 'mode':
-      return { ...state, mode: action.value, error: null };
-    case 'guided':
-      return {
-        ...state,
-        guided: { ...state.guided, ...action.value },
-        guidedDirty: true,
-        error: null,
-      };
-    case 'chatText':
-      return { ...state, chatText: action.value, error: null };
-    case 'status': {
-      const seeded = seedGuidedFromDetection(state.guided, action.value.detectedWorkspace, {
-        seeded: state.detectionSeeded,
-        dirty: state.guidedDirty,
-      });
-      return { ...state, status: action.value, guided: seeded.guided, detectionSeeded: seeded.seeded };
-    }
-    case 'proposal':
-      return {
-        ...state,
-        proposal: action.value,
-        applied: null,
-        allowedPermissions: [],
-        error: null,
-      };
-    case 'permission': {
-      const allowed = action.allowed
-        ? [...new Set([...state.allowedPermissions, action.permission])]
-        : state.allowedPermissions.filter((permission) => permission !== action.permission);
-      return { ...state, allowedPermissions: allowed };
-    }
-    case 'busy':
-      return { ...state, busy: action.value };
-    case 'applying':
-      return { ...state, applying: action.value };
-    case 'applied':
-      return { ...state, applied: action.value, error: null };
-    case 'error':
-      return { ...state, error: action.value };
-    default:
-      return state;
-  }
-}
+export type { SetupState } from '../lib/setupReducer';
 
 export interface SetupController {
   state: SetupState;
@@ -115,6 +25,10 @@ export interface SetupController {
   patchGuided(patch: Partial<SetupGuidedInput>): void;
   setChatText(text: string): void;
   propose(): Promise<void>;
+  /** Resolves to the error message, or null when a proposal was received. */
+  detect(folder: string): Promise<string | null>;
+  /** Resolves to the new proposal, or null on error, so the page can follow its folder. */
+  describe(): Promise<SetupProposal | null>;
   editProposal(patch: ProposalPatch): void;
   togglePlugin(pluginId: string): void;
   setPermission(permission: string, allowed: boolean): void;
@@ -140,46 +54,68 @@ export function useSetup(): SetupController {
     };
   }, []);
 
-  const propose = useCallback(async () => {
-    let request: SetupRequest;
-    try {
-      if (state.mode === 'guided') {
-        if (!state.guided.name.trim() || !state.guided.root.trim()) {
-          dispatch({ type: 'error', value: 'Enter a project name and root path before proposing.' });
-          return;
+  const run = useCallback(
+    async (mode: SetupMode, guided: SetupGuidedInput, chatText: string): Promise<RunResult> => {
+      let request: SetupRequest;
+      try {
+        const built = buildSetupRequest(mode, guided, chatText);
+        if (!built.ok) {
+          dispatch({ type: 'error', value: built.message });
+          return { error: built.message, proposal: null };
         }
-        request = setupRequestSchema.parse({ mode: 'guided', guided: state.guided });
-      } else {
-        if (!state.chatText.trim()) {
-          dispatch({ type: 'error', value: 'Describe the project you want to set up.' });
-          return;
-        }
-        request = setupRequestSchema.parse({
-          mode: 'chat',
-          text: state.chatText,
-          // Chat derives repos, languages and plugins from the text and the scan.
-          guided: setupGuidedInputSchema.parse({
-            name: state.guided.name,
-            root: state.guided.root,
-            trust: state.guided.trust,
-            taskProvider: state.guided.taskProvider,
-          }),
-        });
+        request = built.request;
+      } catch (error) {
+        dispatch({ type: 'error', value: errorMessage(error) });
+        return { error: errorMessage(error), proposal: null };
       }
-    } catch (error) {
-      dispatch({ type: 'error', value: errorMessage(error) });
-      return;
-    }
-    dispatch({ type: 'error', value: null });
-    dispatch({ type: 'busy', value: true });
-    try {
-      dispatch({ type: 'proposal', value: await setupApi.propose(request) });
-    } catch (error) {
-      dispatch({ type: 'error', value: errorMessage(error) });
-    } finally {
-      dispatch({ type: 'busy', value: false });
-    }
-  }, [state.mode, state.guided, state.chatText]);
+      dispatch({ type: 'error', value: null });
+      dispatch({ type: 'busy', value: true });
+      try {
+        const proposal = await setupApi.propose(request);
+        dispatch({ type: 'proposal', value: proposal });
+        return { error: null, proposal };
+      } catch (error) {
+        dispatch({ type: 'error', value: errorMessage(error) });
+        return { error: errorMessage(error), proposal: null };
+      } finally {
+        dispatch({ type: 'busy', value: false });
+      }
+    },
+    [],
+  );
+
+  const propose = useCallback(
+    async () => {
+      await run(state.mode, state.guided, state.chatText);
+    },
+    [run, state.mode, state.guided, state.chatText],
+  );
+
+  /** One-field flow: the folder becomes the guided root, the name defaults to its last segment. */
+  const detect = useCallback(
+    async (folder: string) => {
+      const root = normalizeFolder(folder);
+      const detected = state.status?.detectedWorkspace;
+      const known = detected && detected.root === root ? detected.name : '';
+      // Empty repos/languages/plugins let the server scan decide, as for any fresh proposal.
+      const guided = {
+        ...state.guided,
+        root,
+        name: known || folderNameFromPath(root),
+        repos: [],
+        languages: [],
+        plugins: [],
+      };
+      dispatch({ type: 'guided', value: guided });
+      return (await run('guided', guided, state.chatText)).error;
+    },
+    [run, state.guided, state.chatText, state.status],
+  );
+
+  const describe = useCallback(
+    async () => (await run('chat', state.guided, state.chatText)).proposal,
+    [run, state.guided, state.chatText],
+  );
 
   const editProposal = useCallback(
     (patch: ProposalPatch) => {
@@ -240,6 +176,8 @@ export function useSetup(): SetupController {
     patchGuided: (patch) => dispatch({ type: 'guided', value: patch }),
     setChatText: (text) => dispatch({ type: 'chatText', value: text }),
     propose,
+    detect,
+    describe,
     editProposal,
     togglePlugin,
     setPermission: (permission, allowed) => dispatch({ type: 'permission', permission, allowed }),

@@ -1,13 +1,14 @@
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
-
-use fluid_core::{
-    CheckpointStore, CodeGraph, CodeMatrix, Impact, ImpactRequest, MatrixSpec, PatchProposal,
-    TagIndex, TaskStore, analyze_impact, build_matrix,
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+    sync::Arc,
 };
+
+use fluid_core::{CheckpointStore, PatchProposal};
 use serde::ser::Error as _;
 use tokio::sync::{Mutex, RwLock};
 
-use crate::{RegistryError, demo, forge::ForgeService};
+use crate::{RegistryError, demo, forge::ForgeService, workspace::WorkspaceSnapshot};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -15,14 +16,12 @@ pub(crate) struct AppState {
 }
 
 pub(crate) struct Inner {
-    pub(crate) graph: CodeGraph,
-    pub(crate) spec: MatrixSpec,
-    pub(crate) matrix: CodeMatrix,
-    pub(crate) impact: Impact,
-    pub(crate) tags: RwLock<TagIndex>,
-    pub(crate) tasks: RwLock<TaskStore>,
+    /// The one project's indexed facts, replaced as a whole when another project is activated.
+    pub(crate) workspace: RwLock<Arc<WorkspaceSnapshot>>,
     pub(crate) patches: RwLock<BTreeMap<String, PatchProposal>>,
     /// Worktree root for patches produced by task runs; absent means the active workspace.
+    /// Ids of proposals applied by `apply_patch`, recorded after every file write succeeded.
+    pub(crate) applied_patches: RwLock<BTreeSet<String>>,
     pub(crate) patch_roots: RwLock<BTreeMap<String, PathBuf>>,
     pub(crate) checkpoints: RwLock<CheckpointStore>,
     /// Worktree root for checkpoints created from a task run, so restore targets the same tree.
@@ -36,11 +35,6 @@ pub(crate) struct Inner {
     pub(crate) settings_path: PathBuf,
     /// Ollama daemon address, resolved once; tests point at a port with no daemon.
     pub(crate) ollama_base_url: String,
-    /// `real` when a configured project was indexed, `demo` when no project exists yet.
-    pub(crate) data_source: &'static str,
-    pub(crate) warnings: Vec<String>,
-    pub(crate) generation: String,
-    pub(crate) changed_files: Vec<String>,
     /// Agent sessions recorded from runs since the server started, oldest first.
     pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
     /// Durable chat transcripts stored under the active project's `.fluid-coding/sessions/`.
@@ -68,6 +62,11 @@ impl AppState {
 
     pub(crate) fn forge(&self) -> &ForgeService {
         &self.inner.forge
+    }
+
+    /// A stable view of the active project's derived facts for one request.
+    pub(crate) async fn workspace(&self) -> Arc<WorkspaceSnapshot> {
+        self.inner.workspace.read().await.clone()
     }
 
     /// Test entry point: resolves the local index under `<workspace>/.fluid-home`, never the real home.
@@ -102,36 +101,25 @@ impl AppState {
             .active()
             .map(|project| PathBuf::from(project.workspace_root))
             .unwrap_or_else(|| PathBuf::from("."));
-        let data: fluid_index::DemoFields = if configured {
+        let (fields, data_source) = if configured {
             let project = registry
                 .active()
                 .ok_or_else(|| serde_json::Error::custom("no active project"))?;
-            fluid_index::load(&project)
-                .map_err(|error| serde_json::Error::custom(error.to_string()))?
-                .into_demo_fields()
+            (
+                fluid_index::load(&project)
+                    .map_err(|error| serde_json::Error::custom(error.to_string()))?
+                    .into_demo_fields(),
+                "real",
+            )
         } else {
-            demo::load()?.into()
+            (demo::load()?.into(), "demo")
         };
-        let generation = data.generation;
-        let matrix = build_matrix(&data.graph, &data.spec, &generation);
-        let request = ImpactRequest {
-            base: "main".into(),
-            head: None,
-            changed_files: data.changed.files.clone(),
-            changed_symbols: data.changed.symbols.clone(),
-            max_depth: 3,
-        };
-        let impact = analyze_impact(&data.graph, &data.spec, &request);
-        let tags = TagIndex::from_tags(data.tags);
+        let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source));
         Ok(Self {
             inner: Arc::new(Inner {
-                graph: data.graph,
-                spec: data.spec,
-                matrix,
-                impact,
-                tags: RwLock::new(tags),
-                tasks: RwLock::new(TaskStore::from_tasks(data.tasks)),
+                workspace: RwLock::new(workspace),
                 patches: RwLock::new(BTreeMap::new()),
+                applied_patches: RwLock::new(BTreeSet::new()),
                 patch_roots: RwLock::new(BTreeMap::new()),
                 checkpoints: RwLock::new(CheckpointStore::default()),
                 checkpoint_roots: RwLock::new(BTreeMap::new()),
@@ -140,10 +128,6 @@ impl AppState {
                 forge,
                 settings_path,
                 ollama_base_url,
-                data_source: if configured { "real" } else { "demo" },
-                warnings: data.warnings,
-                generation,
-                changed_files: data.changed.files,
                 sessions: RwLock::new(Vec::new()),
                 chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
                     &session_root,
@@ -197,19 +181,18 @@ mod tests {
     async fn configured_project_replaces_the_demo_fixtures() {
         let path = workspace();
         let state = AppState::try_new_in(path.clone()).expect("real state");
-        assert_eq!(state.inner.data_source, "real");
-        assert_eq!(state.inner.generation, "real:real-one");
+        let workspace = state.workspace().await;
+        assert_eq!(workspace.data_source, "real");
+        assert_eq!(workspace.generation, "real:real-one");
         assert!(
-            state
-                .inner
+            workspace
                 .graph
                 .entities
                 .iter()
                 .any(|entity| entity.key.contains("Widget"))
         );
         assert!(
-            state
-                .inner
+            workspace
                 .tasks
                 .read()
                 .await
@@ -219,8 +202,8 @@ mod tests {
         fs::remove_dir_all(path).expect("cleanup");
     }
 
-    #[test]
-    fn no_project_keeps_the_demo_fallback() {
+    #[tokio::test]
+    async fn no_project_keeps_the_demo_fallback() {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -228,8 +211,9 @@ mod tests {
         let path = std::env::temp_dir().join(format!("fluid-demo-{nanos}-{}", std::process::id()));
         fs::create_dir_all(&path).expect("workspace");
         let state = AppState::try_new_in(path.clone()).expect("demo state");
-        assert_eq!(state.inner.data_source, "demo");
-        assert!(state.inner.generation.starts_with("demo@"));
+        let workspace = state.workspace().await;
+        assert_eq!(workspace.data_source, "demo");
+        assert!(workspace.generation.starts_with("demo@"));
         fs::remove_dir_all(path).expect("cleanup");
     }
 }

@@ -44,10 +44,10 @@ describe('status bar', () => {
 
     expect(html).toContain('<details class="status-details"');
     expect(html).toContain('fluid-server · ok');
-    expect(html).toContain('real project');
-    expect(html).toContain('128 symbols · 12 cells');
-    expect(html).toContain('href="/code"');
     expect(html).toContain('href="/setup"');
+    expect(html).not.toContain('Change the connected project');
+    expect(html).not.toContain('128 symbols · 12 cells');
+    expect(html).not.toContain('Open the indexed code map');
     expect(html).toContain('git not found');
     expect(html).toContain('Refresh from server');
     expect(html).not.toContain('href="/changes"');

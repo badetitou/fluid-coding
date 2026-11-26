@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-coding/contracts';
-import { api } from '../api/client';
+import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
+import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
+import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
 import { creationNotice } from '../lib/tasks';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
 
@@ -9,6 +10,7 @@ const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --wo
 
 export function useTasksBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [warnings, setWarnings] = useState<TaskWarning[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [brief, setBrief] = useState<TaskBrief | null>(null);
   const [search, setSearch] = useState('');
@@ -20,7 +22,9 @@ export function useTasksBoard() {
 
   const refresh = useCallback(async () => {
     try {
-      setTasks(await api.tasks());
+      const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings().catch((): TaskWarning[] => [])]);
+      setTasks(loaded);
+      setWarnings(found);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'failed to load tasks');
@@ -68,14 +72,19 @@ export function useTasksBoard() {
   );
 
   const create = useCallback(
-    async (draft: TaskDraft) => {
+    async (draft: TaskDraft, subtasks: string[] = []) => {
       try {
-        const created = await api.createTask(draft);
+        const created = await createTaskWithSubtasks(api, draft, subtasks);
         await refresh();
         setSelectedKey(created.key);
         setNotice(creationNotice(created));
         setShowForm(false);
       } catch (cause) {
+        // A failed sub-task still leaves the parent issue behind: list it before reporting the error.
+        if (cause instanceof SubtaskCreationError) {
+          await refresh();
+          setSelectedKey(cause.parent.key);
+        }
         setError(cause instanceof Error ? cause.message : 'failed to create task');
       }
     },
@@ -111,6 +120,7 @@ export function useTasksBoard() {
     tasks: visible,
     selected: tasks.find((task) => task.key === selectedKey) ?? null,
     brief,
+    warnings,
     search,
     source,
     showForm,

@@ -39,9 +39,10 @@ pub(crate) async fn get(
     Query(query): Query<MillerQuery>,
 ) -> Result<Json<MillerResponse>, ApiError> {
     let listing = {
-        let tags = state.inner.tags.read().await;
+        let workspace = state.workspace().await;
+        let tags = workspace.tags.read().await;
         miller_listing(
-            &state.inner.graph,
+            &workspace.graph,
             &tags,
             query.package.as_deref(),
             query.class.as_deref(),

@@ -54,7 +54,6 @@ export function TagsPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow=".fluid/tags · durable annotations"
         title="Tag queue"
         actions={
           <div className="header-pills">

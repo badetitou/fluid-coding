@@ -207,9 +207,9 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
             .prompt
             .contains("Implement task local:1 — First task")
     );
+    let workspace = state.workspace().await;
     assert_eq!(
-        state
-            .inner
+        workspace
             .tasks
             .read()
             .await
@@ -218,6 +218,8 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
             .status,
         TaskStatus::InProgress
     );
+    let issue = fs::read_to_string(path.join(".claude/issues/1-first.md")).expect("issue file");
+    assert!(issue.contains("status: in-progress") && issue.contains("branch: 1-first-task"));
     fs::remove_dir_all(path).expect("cleanup");
 }
 

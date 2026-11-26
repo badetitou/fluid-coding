@@ -1,0 +1,67 @@
+{
+  "generation": "real:model-fixture",
+  "cycles": [
+    [
+      "app::src/Loop.java#Loop#ping",
+      "app::src/Loop.java#Loop#pong"
+    ]
+  ],
+  "cyclicEntities": 2,
+  "propagation": [
+    {
+      "key": "app::src/Loop.java#Loop#ping",
+      "distance": 0,
+      "direction": "Callers"
+    },
+    {
+      "key": "app::src/Loop.java#Loop#pong",
+      "distance": 1,
+      "direction": "Callers"
+    }
+  ],
+  "degrees": [
+    {
+      "key": "app::src/Loop.java#Loop#ping",
+      "name": "ping",
+      "kind": "method",
+      "file": "app/src/Loop.java",
+      "incoming": 1,
+      "outgoing": 1,
+      "total": 2
+    },
+    {
+      "key": "app::src/Loop.java#Loop#pong",
+      "name": "pong",
+      "kind": "method",
+      "file": "app/src/Loop.java",
+      "incoming": 1,
+      "outgoing": 1,
+      "total": 2
+    },
+    {
+      "key": "app::src/Loop.java#Loop#spin",
+      "name": "spin",
+      "kind": "method",
+      "file": "app/src/Loop.java",
+      "incoming": 1,
+      "outgoing": 1,
+      "total": 2
+    }
+  ],
+  "unused": [
+    {
+      "key": "app::src/Loop.java#Loop#lonely",
+      "name": "lonely",
+      "kind": "method",
+      "file": "app/src/Loop.java"
+    }
+  ],
+  "unusedCount": 1,
+  "entityCount": 5,
+  "relationCount": 3,
+  "warnings": [],
+  "selfCalls": [
+    "app::src/Loop.java#Loop#spin"
+  ],
+  "selfCallCount": 1
+}

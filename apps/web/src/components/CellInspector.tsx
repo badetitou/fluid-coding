@@ -10,6 +10,7 @@ import {
 } from '../lib/structure';
 import type { PillTone } from './Pill';
 import { Pill } from './Pill';
+import { SymbolSection } from './SymbolSection';
 
 const stateTone: Record<ReturnType<typeof cellState>, PillTone> = {
   changed: 'danger',
@@ -58,22 +59,7 @@ export function CellInspector({ cell }: { cell: Cell }) {
           </div>
         </div>
 
-        <section className="inspector-section">
-          <h3>Symbols</h3>
-          {symbols.length > 0 ? (
-            <ul className="symbol-list">
-              {symbols.map((symbol) => (
-                <li key={symbol.key}>
-                  <span className="symbol-kind">{symbol.kind}</span>
-                  <span className="symbol-name">{symbol.name}</span>
-                  <code className="symbol-file">{symbol.file}</code>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No symbols recorded in the demo fixture.</p>
-          )}
-        </section>
+        <SymbolSection symbols={symbols} />
 
         <section className="inspector-section">
           <h3>Relations</h3>

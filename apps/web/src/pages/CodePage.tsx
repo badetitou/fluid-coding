@@ -23,7 +23,6 @@ export function CodePage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="code · miller columns"
         title="Inspect the symbols"
         actions={
           <>

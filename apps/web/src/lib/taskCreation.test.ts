@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { taskSchema, type Task, type TaskDraft } from '@fluid-coding/contracts';
+import { SubtaskCreationError, createTaskWithSubtasks, type TaskCreator } from './taskCreation';
+
+const draft: TaskDraft = { title: 'Export CSV', body: '## Context', source: 'auto', labels: [] };
+
+function taskFor(input: TaskDraft, key: string): Task {
+  const source = key.startsWith('local') ? 'local' : 'github';
+  return taskSchema.parse({
+    version: 1,
+    key,
+    source,
+    title: input.title,
+    body: input.body,
+    parent: input.parent,
+    labels: input.labels,
+    createdAt: '2026-11-26T10:00:00Z',
+    updatedAt: '2026-11-26T10:00:00Z',
+  });
+}
+
+/** A fake creator that records every draft and can fail on a chosen call. */
+function fakeCreator(options: { source?: 'local' | 'github'; failOnCall?: number } = {}) {
+  const calls: TaskDraft[] = [];
+  const creator: TaskCreator = {
+    async createTask(input) {
+      calls.push(input);
+      if (options.failOnCall === calls.length) throw new Error('disk full');
+      const key = options.source === 'github' && calls.length === 1 ? 'github:o/r#4' : `local:${calls.length}`;
+      return taskFor(input, key);
+    },
+  };
+  return { creator, calls };
+}
+
+describe('createTaskWithSubtasks', () => {
+  it('writes the sub-tasks as a checklist and creates them as children of a local issue', async () => {
+    const { creator, calls } = fakeCreator();
+    const created = await createTaskWithSubtasks(creator, draft, ['Parse rows', 'Add test']);
+
+    expect(created.key).toBe('local:1');
+    expect(calls[0]?.body).toBe('## Context\n\n## Sub-tasks\n- [ ] Parse rows\n- [ ] Add test\n');
+    expect(calls.slice(1)).toEqual([
+      { title: 'Parse rows', body: '', source: 'local', parent: 'local:1', labels: [] },
+      { title: 'Add test', body: '', source: 'local', parent: 'local:1', labels: [] },
+    ]);
+  });
+
+  it('keeps the checklist only for a forge issue, with no child tasks', async () => {
+    const { creator, calls } = fakeCreator({ source: 'github' });
+    const created = await createTaskWithSubtasks(creator, draft, ['Parse rows']);
+
+    expect(created.source).toBe('github');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body).toContain('- [ ] Parse rows');
+  });
+
+  it('creates just the issue when there are no sub-tasks', async () => {
+    const { creator, calls } = fakeCreator();
+    await createTaskWithSubtasks(creator, draft);
+    expect(calls).toEqual([{ ...draft, body: '## Context' }]);
+  });
+
+  it('reports the parent when a sub-task fails, so it is not created twice', async () => {
+    const { creator } = fakeCreator({ failOnCall: 2 });
+    const error = await createTaskWithSubtasks(creator, draft, ['Parse rows']).catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(SubtaskCreationError);
+    expect((error as SubtaskCreationError).parent.key).toBe('local:1');
+    expect((error as Error).message).toBe('Created local:1, but a sub-task failed: disk full');
+  });
+
+  it('lets a failure to create the parent through unchanged', async () => {
+    const creator: TaskCreator = {
+      createTask: () => Promise.reject(new Error('forge refused')),
+    };
+    await expect(createTaskWithSubtasks(creator, draft)).rejects.toThrow('forge refused');
+  });
+});

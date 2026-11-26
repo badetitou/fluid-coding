@@ -4,6 +4,9 @@ Updated: 2026-11-26
 
 ## Now
 
+- Target user workflow (chat → Todo → Start work / autowork → Review → main), with status per step:
+  [docs/workflow.md](./docs/workflow.md). Steps 1–4.1 exist; autowork queue, review comment loop and
+  merge into `main` are next.
 - Design locked: Structure workbench, MCP + opencode + Claude Code through one `AgentPort`,
   `.fluid/` tags, extracted fluid platform.
 - **First POC scope is the full loop, not a read-only viewer** ([ADR-0012](./docs/decisions/ADR-0012-poc-scope.md)):
@@ -46,6 +49,8 @@ Updated: 2026-11-26
 - Agent/narrative plugins wired into the server: `fluid`, `fake`, `opencode`, `claude-code` behind
   `AgentPort`, plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
   `/api/agents/*` and `/api/narrative/*`; zod contracts in `packages/contracts/src/agents.ts`.
+- Agent CLI resolution also searches `~/.local/bin` and `~/.opencode/bin`, so task intake and the
+  dock find opencode even when the macOS app is launched from Finder without shell-profile `PATH`.
 - **Ollama is selectable in Settings → General** ([ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md)):
   the five-provider list now includes `ollama`. The server reads the user's installed models from
   Ollama's local `/api/tags`, proposes the first one and remembers the last saved choice as a command
@@ -58,6 +63,9 @@ Updated: 2026-11-26
   the Tasks board creates or reuses a per-task git worktree under `.fluid-coding/worktrees/`, runs the
   Fluid Agent from Settings on the deterministic brief, opens the recorded conversation in the dock,
   and scopes patch apply/checkpoint restore to that worktree. The dirty main checkout is untouched.
+- **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md)): the Board's create form
+  has an "Explain with the agent" chat; `POST /api/tasks/intake` returns a draft issue with sub-tasks,
+  which the user reviews before the normal `POST /api/tasks` creates it.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.
@@ -120,6 +128,11 @@ Updated: 2026-11-26
 - General settings apply as soon as they change: theme, rail position, provider, command overrides
   and trace toggles update the UI and the Agent dock immediately, then persist through one debounced,
   serialized write. There is no Save button; failures surface inline.
+- The Settings header pill is honest about connectivity: it follows `/api/health` for the reported
+  dataSource, a pending check or an error, and says `demo fixtures` in local mock mode instead of
+  inferring `server connected` from build mode. The Project tab shows its read errors in an alert;
+  `docs/settings.md` now matches the autosave-only General panel, rail/tracing toggles and the
+  read-only project configured through `/setup`.
 - The project name in the top bar opens a scrollable switcher for configured projects, with a direct
   path to create another project through setup. A small GitHub/GitLab logo next to it opens the active
   repo on its platform, using the sanitized git `origin`.
@@ -136,7 +149,10 @@ Updated: 2026-11-26
   per-line scrollbars) with a Scroll/Wrap layout toggle; the Code page keeps the bundled Monaco
   editor. The panel is resizable by dragging its left divider (320–720 px, arrows and
   double-click-to-reset included); the width is remembered in browser-local shell state. The top bar
-  toggles the dock with a small icon-only button.
+  toggles the dock with a small icon-only button. The composer is a compact terminal-style bar
+  (`›` prompt, `Enter` to send, `Shift+Enter` for a newline) with chip selects for trust
+  (`propose`/`edit`/`auto`), provider and discovered model, all backed by the same machine-level
+  General settings; the unimplemented `@`/`/` hints are gone.
 - Chat history is durable per project in `.fluid-coding/sessions/`: successful runs append atomic
   JSON records, and the dock can list, reopen, rename, and delete conversations across restarts.
 - **Session analysis page** ([ADR-0028](./docs/decisions/ADR-0028-session-analysis-rendering.md)):

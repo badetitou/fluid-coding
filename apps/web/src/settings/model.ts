@@ -44,6 +44,12 @@ export function commandWithModel(provider: LlmProvider, model: string): string {
   return provider.modelCommand?.replace('{model}', model) ?? provider.command;
 }
 
+/** Patch for a model chosen in the dock; unknown models produce no write. */
+export function modelPatch(provider: LlmProvider, model: string): GeneralSettingsPatch {
+  if (!provider.models.includes(model)) return {};
+  return { commands: { [provider.id]: commandWithModel(provider, model) } };
+}
+
 /** Builds the smallest patch that expresses the user's explicit edits. */
 export function buildGeneralPatch(
   view: GeneralSettingsView,

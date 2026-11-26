@@ -6,7 +6,10 @@ mod forge;
 mod general;
 mod languages;
 mod miller;
+mod model;
 mod narrative;
+mod now;
+mod now_types;
 mod projects;
 mod repo;
 mod session_analysis;
@@ -14,7 +17,10 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_forge;
+mod task_intake;
+mod task_local;
 mod tasks;
+mod tools;
 mod worktrees;
 
 use axum::{
@@ -49,13 +55,18 @@ pub(crate) fn api(state: AppState) -> Router {
             get(chat::get).patch(chat::rename).delete(chat::delete),
         )
         .route("/miller", get(miller::get))
+        .route("/now", get(now::get))
         .route("/impact", get(general::impact))
+        .route("/model/analysis", get(model::analysis))
         .route("/graph", get(general::graph))
         .route("/entity/{key}", get(general::entity))
         .route("/relations/{key}", get(general::relations))
         .route("/tags", get(general::tags).post(general::upsert_tag))
+        .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
+        .route("/tasks/intake", post(task_intake::intake))
+        .route("/tasks/warnings", get(task_local::warnings))
         .route(
             "/tasks/{key}",
             get(tasks::get_task).patch(tasks::patch_task),

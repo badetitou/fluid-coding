@@ -7,11 +7,14 @@ import {
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
+  modelAnalysisSchema,
+  nowSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
   taskQuery,
   taskPath,
   taskSchema,
+  taskWarningSchema,
 } from './index';
 
 // Shared with the Rust tests. One coherent workspace: same cells, symbols and
@@ -120,6 +123,13 @@ describe('tasks fixture', () => {
     expect(tasks.every((task) => task.version === 1)).toBe(true);
   });
 
+  it('parses the task warnings fixture shared with Rust', () => {
+    const warnings = taskWarningSchema.array().parse(loadFixture('task-warnings.json'));
+
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]?.path).toBe('.claude/issues/1-demo-videos.md');
+  });
+
   it('builds a query string and encodes task keys', () => {
     expect(
       taskQuery({ statuses: ['todo', 'in_review'], source: 'github', labels: ['p0'] }),
@@ -147,5 +157,38 @@ describe('session graph fixture', () => {
       'exception',
     );
     expect(trace.spans.every((span) => span.contentRef === null)).toBe(true);
+  });
+});
+
+describe('model analysis fixture', () => {
+  it('parses and stays internally coherent', () => {
+    const analysis = modelAnalysisSchema.parse(loadFixture('model-analysis.json'));
+    const ranked = analysis.degrees.map((row) => row.total);
+
+    expect(analysis.cycles).toHaveLength(1);
+    expect(analysis.cyclicEntities).toBe(analysis.cycles.flat().length);
+    expect(analysis.selfCallCount).toBe(analysis.selfCalls.length);
+    expect(ranked).toEqual([...ranked].sort((a, b) => b - a));
+    for (const row of analysis.degrees) expect(row.total).toBe(row.incoming + row.outgoing);
+    expect(analysis.unusedCount).toBeGreaterThanOrEqual(analysis.unused.length);
+  });
+
+  it('rejects a one-entity cycle and a negative count', () => {
+    const base = loadFixture('model-analysis.json') as Record<string, unknown>;
+    expect(modelAnalysisSchema.safeParse({ ...base, cycles: [['a']] }).success).toBe(false);
+    expect(modelAnalysisSchema.safeParse({ ...base, unusedCount: -1 }).success).toBe(false);
+  });
+});
+
+describe('now fixture', () => {
+  it('parses and links the agent, its task and the pending patch', () => {
+    const now = nowSchema.parse(loadFixture('now.json'));
+
+    expect(now.currentAgent?.taskKey).toBe(now.currentTask?.key);
+    expect(now.currentAgent?.status).toBe('waiting');
+    expect(now.toReview.patches.items[0]?.taskKey).toBe(now.currentTask?.key);
+    expect(now.nextTask?.key).not.toBe(now.currentTask?.key);
+    expect(now.reviewQueue.proposedTags.count).toBe(now.reviewQueue.proposedTags.items.length);
+    expect(now.errors).toEqual([]);
   });
 });

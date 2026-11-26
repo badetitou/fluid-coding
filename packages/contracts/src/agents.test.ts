@@ -128,7 +128,7 @@ describe('plugin manifest contracts', () => {
     kind: 'agent' as const,
     version: '0.1.0',
     capabilities: ['run', 'patch', 'checkpoint-request'],
-    config: { command: 'opencode', args: ['run', '--output-format', 'json'] },
+    config: { command: 'opencode', args: ['run', '--format', 'json'] },
     runtime: 'process' as const,
     host: 'server' as const,
     entry: 'opencode',

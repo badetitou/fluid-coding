@@ -10,8 +10,8 @@ use fluid_core::{
 use crate::{
     AppState,
     error::ApiError,
-    project_tasks,
     setup::{self, EnrichmentInput, FilesystemSetup, strip_chat_paths},
+    workspace,
 };
 
 pub(crate) fn api() -> Router<AppState> {
@@ -129,7 +129,7 @@ pub(crate) async fn apply(
             .ok_or_else(|| ApiError::internal("applied project is missing from the registry"))?;
         (result, project)
     };
-    project_tasks::replace(&state, &project, false).await?;
+    workspace::replace(&state, &project, false).await?;
     state.setup().mark_project_selected();
     Ok(Json(result))
 }

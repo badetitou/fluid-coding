@@ -30,7 +30,6 @@ export function ChangesPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow={`${repo.base ?? 'base'} → working tree`}
         title="Changes"
         actions={
           <div className="header-pills">

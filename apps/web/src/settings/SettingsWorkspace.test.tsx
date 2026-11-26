@@ -1,10 +1,13 @@
+import type { ProjectSettingsView } from '@fluid-coding/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { mockGeneralView, mockProjectView, mockUnconfiguredProjectView } from '../lib/settingsMock';
 import { GeneralSettingsPanel } from './GeneralSettingsPanel';
+import { draftFromView } from './projectModel';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
 import { SettingsWorkspace } from './SettingsWorkspace';
 import type { GeneralSettingsController } from './useGeneralSettings';
+import type { ProjectSettingsController } from './useProjectSettings';
 
 function controller(): GeneralSettingsController {
   return {
@@ -19,6 +22,21 @@ function controller(): GeneralSettingsController {
   };
 }
 
+function projectController(view: ProjectSettingsView): ProjectSettingsController {
+  return {
+    view,
+    draft: draftFromView(view),
+    dirty: false,
+    saving: false,
+    saved: false,
+    error: null,
+    setDefaultTrust: () => undefined,
+    setPlugins: () => undefined,
+    setTaskProviders: () => undefined,
+    save: () => undefined,
+  };
+}
+
 describe('settings workspace', () => {
   it('renders the three accessible tabs and honours the initial tab', () => {
     const markup = renderToStaticMarkup(<SettingsWorkspace initialTab="project" />);
@@ -29,6 +47,13 @@ describe('settings workspace', () => {
     expect(markup).toMatch(/id="settings-tab-general"[^>]*aria-selected="false"/);
     expect(markup).toContain('id="settings-panel-project"');
     expect(markup).toContain('Reading local project settings…');
+  });
+
+  it('shows demo fixtures instead of claiming a server connection in mock mode', () => {
+    const markup = renderToStaticMarkup(<SettingsWorkspace />);
+    expect(markup).toContain('demo fixtures');
+    expect(markup).not.toContain('server connected');
+    expect(markup).not.toContain('demo data');
   });
 
   it('renders all five providers with detected badges and command overrides', () => {
@@ -50,22 +75,71 @@ describe('settings workspace', () => {
   });
 
   it('shows the configured project, its demo source and the reconfigure link', () => {
-    const markup = renderToStaticMarkup(<ProjectSettingsPanel view={mockProjectView()} />);
+    const markup = renderToStaticMarkup(
+      <ProjectSettingsPanel controller={projectController(mockProjectView())} />,
+    );
     expect(markup).toContain('fluid-coding');
     expect(markup).toContain('>demo<');
     expect(markup).toContain('apps/web');
-    expect(markup).toContain('default trust');
+    expect(markup).toContain('aria-label="default trust"');
+    expect(markup).toContain('aria-label="plugins"');
+    expect(markup).toContain('value="ts-static, rust-static"');
+    expect(markup).toContain('Save project settings');
     expect(markup).toContain('href="/setup"');
     expect(markup).toContain('Reconfigure this project');
   });
 
+  it('shows save progress and inline errors from the controller', () => {
+    const view = mockProjectView();
+    const saving = renderToStaticMarkup(
+      <ProjectSettingsPanel controller={{ ...projectController(view), dirty: true, saving: true }} />,
+    );
+    expect(saving).toContain('Saving…');
+    const failed = renderToStaticMarkup(
+      <ProjectSettingsPanel
+        controller={{ ...projectController(view), error: 'PATCH /projects failed: read-only' }}
+      />,
+    );
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain('PATCH /projects failed: read-only');
+  });
+
   it('shows an honest empty state when no project is configured', () => {
     const markup = renderToStaticMarkup(
-      <ProjectSettingsPanel view={mockUnconfiguredProjectView()} />,
+      <ProjectSettingsPanel controller={projectController(mockUnconfiguredProjectView())} />,
     );
     expect(markup).toContain('No project configured');
     expect(markup).toContain('/work/not-connected');
     expect(markup).not.toContain('apps/web');
     expect(markup).toContain('Reconfigure this project');
+  });
+
+  it('surfaces a project read error in an alert instead of staying silent', () => {
+    const markup = renderToStaticMarkup(
+      <ProjectSettingsPanel
+        controller={{
+          ...projectController(mockProjectView()),
+          view: null,
+          draft: null,
+          error: '/settings/project failed: 500',
+        }}
+      />,
+    );
+    expect(markup).toMatch(
+      /role="alert"[^>]*>Could not load or save project settings: \/settings\/project failed: 500/,
+    );
+    expect(markup).toContain('Project settings are unavailable.');
+    expect(markup).not.toContain('Reading local project settings…');
+  });
+
+  it('keeps the project view visible when a read error is reported', () => {
+    const markup = renderToStaticMarkup(
+      <ProjectSettingsPanel
+        controller={{ ...projectController(mockProjectView()), error: 'stale health snapshot' }}
+      />,
+    );
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain('fluid-coding');
+    expect(markup).toContain('stale health snapshot');
   });
 });

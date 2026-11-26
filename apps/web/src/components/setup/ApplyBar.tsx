@@ -16,7 +16,7 @@ export function ApplyBar({ canApply, applying, reason, onApply }: ApplyBarProps)
             disabled={!canApply || applying}
             onClick={onApply}
           >
-            {applying ? 'Applying…' : 'Apply setup'}
+            {applying ? 'Creating…' : 'Create project'}
           </button>
           <span className="panel-note">
             {reason ?? 'Writes .fluid-coding/project.json, updates the index and opens the map.'}

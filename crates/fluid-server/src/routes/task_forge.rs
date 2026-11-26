@@ -69,7 +69,8 @@ pub(super) async fn refresh(
     };
     if !target.connected {
         state
-            .inner
+            .workspace()
+            .await
             .tasks
             .write()
             .await
@@ -89,7 +90,8 @@ pub(super) async fn refresh(
         })
         .collect::<Vec<_>>();
     state
-        .inner
+        .workspace()
+        .await
         .tasks
         .write()
         .await

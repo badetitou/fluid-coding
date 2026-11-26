@@ -47,6 +47,14 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
+/** A problem found reading local issue files; served by `GET /api/tasks/warnings`. */
+export const taskWarningSchema = z.object({
+  /** Repo-relative path of the offending file. */
+  path: z.string().min(1),
+  message: z.string().min(1),
+});
+export type TaskWarning = z.infer<typeof taskWarningSchema>;
+
 /** `auto` lets the server send the issue to the connected forge of the active repo. */
 export const taskDraftSourceSchema = z.enum(['auto', 'local', 'github', 'gitlab']);
 export type TaskDraftSource = z.infer<typeof taskDraftSourceSchema>;
@@ -162,3 +170,31 @@ export const startTaskResponseSchema = z.object({
   messages: z.array(z.string()).default([]),
 });
 export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;
+
+/** One turn of the task intake chat. The assistant turns are the agent's replies. */
+export const taskIntakeMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().min(1),
+});
+export type TaskIntakeMessage = z.infer<typeof taskIntakeMessageSchema>;
+
+/** An issue the agent proposes, with optional sub-tasks. Titles are one line each. */
+export const taskIntakeDraftSchema = z.object({
+  title: z.string().min(1),
+  body: z.string().default(''),
+  subtasks: z.array(z.string().min(1)).default([]),
+});
+export type TaskIntakeDraft = z.infer<typeof taskIntakeDraftSchema>;
+
+/** `POST /api/tasks/intake`: the conversation so far, ending with the user's latest message. */
+export const taskIntakeRequestSchema = z.object({
+  messages: z.array(taskIntakeMessageSchema).min(1),
+});
+export type TaskIntakeRequest = z.infer<typeof taskIntakeRequestSchema>;
+
+/** The agent's answer: a reply to show, and a draft once it has enough detail. */
+export const taskIntakeReplySchema = z.object({
+  reply: z.string().min(1),
+  draft: taskIntakeDraftSchema.nullable(),
+});
+export type TaskIntakeReply = z.infer<typeof taskIntakeReplySchema>;

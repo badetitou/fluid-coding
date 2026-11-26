@@ -4,6 +4,7 @@ import { TaskBoard } from '../components/TaskBoard';
 import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
+import { TaskWarnings } from '../components/TaskWarnings';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { openCount } from '../lib/tasks';
 
@@ -14,7 +15,6 @@ export function TasksPage() {
   return (
     <div className="page page-tasks">
       <PageHeader
-        eyebrow="Workbench / Tasks"
         title="Board"
         actions={
           <>
@@ -52,6 +52,7 @@ export function TasksPage() {
         <GitHubConnect kind="github" onConnected={() => void board.refresh()} />
         <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
+      <TaskWarnings warnings={board.warnings} />
       {board.error ? <p className="task-error">{board.error}</p> : null}
       {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
       {board.showForm ? (

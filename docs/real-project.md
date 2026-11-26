@@ -74,8 +74,9 @@ feed the existing `build_matrix`, `analyze_impact`, `TagIndex::from_tags` and `T
 calls unchanged.
 
 `GET /api/health` exposes `dataSource` (`real` or `demo`), `generation` (`real:<project.id>` for a
-configured project), `projectId` and the indexer `warnings`. The status bar shows that source and
-the warning count, so a mock run is never mistaken for work on real code.
+configured project), `projectId` and the indexer `warnings`. The expandable status panel shows that
+source, while the status bar shows the warning count, so a mock run is never mistaken for work on
+real code.
 
 ## Use a real agent and a trust/checkpoint flow
 

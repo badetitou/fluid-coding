@@ -125,6 +125,27 @@ const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, check
     expect(ws.glyphs['business:review']).toEqual([]);
   });
 
+  it('passes the server role of a symbol through and omits it for source', () => {
+    const withRole = serverWorkspace({
+      health,
+      matrix,
+      impact,
+      graph: {
+        ...graph,
+        entities: graph.entities.map((entity) =>
+          entity.key === 'k:TagStore' ? { ...entity, role: 'test' as const } : entity,
+        ),
+      },
+      tags,
+      changes,
+      checks,
+      sessions,
+      repo,
+    });
+    expect(withRole.glyphs['business:tags']?.[0]?.role).toBe('test');
+    expect(ws.glyphs['business:tags']?.[0]).not.toHaveProperty('role');
+  });
+
   it('drops rejected tags and maps the rest to the shell row shape', () => {
     expect(ws.tags).toEqual([
       {

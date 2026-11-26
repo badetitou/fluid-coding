@@ -1,0 +1,52 @@
+.provider-fact-list {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.provider-fact {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.provider-fact-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.provider-fact-id {
+  color: var(--teal);
+  font-size: 11px;
+}
+
+.provider-fact-detail {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.provider-fact-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.provider-fact-meta span {
+  padding: 2px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  color: var(--ink-3);
+  font: 10px var(--mono);
+}
+
+.agent-empty {
+  padding: 12px 14px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}

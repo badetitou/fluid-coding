@@ -5,6 +5,7 @@ import {
   applyPatchToView,
   buildGeneralPatch,
   commandWithModel,
+  modelPatch,
   nextSettingsTab,
   providerModel,
 } from './model';
@@ -70,6 +71,10 @@ describe('settings workspace model', () => {
     });
     const chosen = saved.providers.find((provider) => provider.id === 'ollama');
     expect(chosen && providerModel(chosen, chosen.command)).toBe('qwen2.5-coder:7b');
+    expect(modelPatch(ollama, 'qwen2.5-coder:7b')).toEqual({
+      commands: { ollama: 'ollama run qwen2.5-coder:7b' },
+    });
+    expect(modelPatch(ollama, 'not-installed')).toEqual({});
   });
 
   it('applies a saved patch to a view without touching state or storage', () => {

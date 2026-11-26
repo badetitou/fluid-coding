@@ -9,7 +9,6 @@ use axum::{
     routing::post,
 };
 use tower_http::{
-    cors::CorsLayer,
     services::{ServeDir, ServeFile},
     trace::TraceLayer,
 };
@@ -22,23 +21,37 @@ mod demo;
 mod error;
 mod forge;
 mod llm;
-mod project_tasks;
+mod process_path;
 mod projects;
 mod routes;
+mod security;
 mod session_traces;
 mod settings;
 mod setup;
 mod telemetry;
 mod time;
+mod workspace;
 
 #[cfg(test)]
+mod security_tests;
+#[cfg(test)]
 mod session_traces_tests;
+#[cfg(test)]
+mod workspace_tests;
 
 pub(crate) use app_state::AppState;
 pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, RegistryError};
 
-pub fn demo_app() -> Result<Router, serde_json::Error> {
-    Ok(app(AppState::try_new()?))
+/// `port` is the loopback port the listener is bound to; it defines the allowed Host and Origin.
+pub fn demo_app(port: u16) -> Result<Router, serde_json::Error> {
+    Ok(secured_app(
+        AppState::try_new()?,
+        security::Policy::from_env(port),
+    ))
+}
+
+fn secured_app(state: AppState, policy: security::Policy) -> Router {
+    security::secure(app(state), policy)
 }
 
 fn app(state: AppState) -> Router {
@@ -55,7 +68,6 @@ fn app(state: AppState) -> Router {
     let mut app = Router::new()
         .nest("/api", api)
         .merge(telemetry)
-        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
     if index.exists() {
         app = app.fallback_service(static_files(&dist, &index));

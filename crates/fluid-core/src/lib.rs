@@ -13,11 +13,13 @@ pub mod miller;
 pub mod model;
 pub mod plugins;
 pub mod projects;
+pub mod role;
 pub mod session_graph;
 pub mod sessions;
 pub mod setup;
 pub mod tags;
 pub mod tasks;
+pub mod tools;
 
 pub use change::*;
 pub use checks::*;
@@ -35,11 +37,13 @@ pub use plugins::language_providers::*;
 pub use plugins::narrative::*;
 pub use plugins::registry::*;
 pub use projects::*;
+pub use role::*;
 pub use session_graph::*;
 pub use sessions::*;
 pub use setup::*;
 pub use tags::*;
 pub use tasks::*;
+pub use tools::*;
 
 /// Version of the wire contract. Bump on breaking changes.
 pub const CONTRACT_VERSION: u32 = 1;

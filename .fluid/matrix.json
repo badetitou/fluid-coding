@@ -1,0 +1,12 @@
+{
+  "layers": [
+    { "id": "web-pages", "label": "apps/web · pages", "order": 0, "paths": ["apps/web/src/pages/", "apps/web/src/app/", "apps/web/src/settings/"] },
+    { "id": "web-features", "label": "apps/web · features/components", "order": 1, "paths": ["apps/web/src/components/", "apps/web/src/layout/", "apps/web/src/hooks/"] },
+    { "id": "web-entities", "label": "apps/web · data/lib", "order": 2, "paths": ["apps/web/src/data/", "apps/web/src/lib/", "apps/web/src/api/", "apps/web/src/mock/", "apps/web/src/themes/"] },
+    { "id": "packages", "label": "packages", "order": 3, "paths": ["packages/"] },
+    { "id": "server", "label": "fluid-server", "order": 4, "paths": ["crates/fluid-server/", "crates/fluid-cli/"] },
+    { "id": "index", "label": "fluid-index", "order": 5, "paths": ["crates/fluid-index/"] },
+    { "id": "core", "label": "fluid-core / wasm", "order": 6, "paths": ["crates/fluid-core/", "crates/fluid-wasm/"] }
+  ],
+  "domains": { "by": "second-segment" }
+}

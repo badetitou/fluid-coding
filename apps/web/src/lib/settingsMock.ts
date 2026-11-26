@@ -5,7 +5,7 @@ import {
   type GeneralSettingsView,
   type ProjectSettingsView,
 } from '@fluid-coding/contracts';
-import { repo } from '../mock/data';
+import { repo } from '../mock/repo';
 import { applyPatchToView } from '../settings/model';
 
 /** Mock-first fixtures: the same shapes the Rust server returns, parsed by the shared contracts. */
@@ -16,7 +16,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
     {
       id: 'opencode',
       label: 'opencode',
-      command: 'opencode run --output-format json',
+      command: 'opencode run --format json',
       detected: false,
       path: null,
       source: 'default',
@@ -72,6 +72,7 @@ const initialProject = projectSettingsViewSchema.parse({
   ],
   defaultTrust: 'propose',
   plugins: ['ts-static', 'rust-static'],
+  tags: ['core', 'frontend'],
   taskProviders: ['local', 'github'],
   dataSource: 'demo',
   warnings: ['Indexed from mock fixtures; no local project was read.'],
@@ -101,6 +102,7 @@ export function mockUnconfiguredProjectView(): ProjectSettingsView {
     repos: [],
     defaultTrust: 'propose',
     plugins: [],
+    tags: [],
     taskProviders: [],
     dataSource: 'demo',
     warnings: [],

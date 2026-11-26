@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::model::{
     DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings,
     ModelCatalog, PROVIDERS, RailPosition, find_executable, provider_label,
-    selected_command_with_models,
+    selected_command_with_models, upgrade_saved_command,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,7 +50,10 @@ pub fn view(
         .iter()
         .map(|definition| {
             let (command, source) = match settings.commands.get(definition.id) {
-                Some(command) => (command.clone(), DetectionSource::Override),
+                Some(command) => (
+                    upgrade_saved_command(definition.id, command),
+                    DetectionSource::Override,
+                ),
                 None => {
                     let proposed = catalog
                         .get(definition.id)

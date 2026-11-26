@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
 
 interface PageHeaderProps {
-  eyebrow?: string;
   title: string;
   actions?: ReactNode;
 }
 
-export function PageHeader({ eyebrow, title, actions }: PageHeaderProps) {
+export function PageHeader({ title, actions }: PageHeaderProps) {
   return (
     <header className="page-header">
       <div className="page-heading">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1>{title}</h1>
       </div>
       {actions ? <div className="page-actions">{actions}</div> : null}
