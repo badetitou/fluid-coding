@@ -197,9 +197,11 @@ fn token_is_redacted_in_debug_and_never_in_account_responses() {
 
 #[test]
 fn change_brief_mapping_uses_existing_vocabulary_and_facts_only() {
-    let brief_value = to_change_brief(&sample_detail());
-    let brief: ChangeBrief =
+    let brief = to_change_brief(&sample_detail());
+    let brief_value = serde_json::to_value(&brief).expect("brief serializes");
+    let round_trip: ChangeBrief =
         serde_json::from_value(brief_value.clone()).expect("known brief shape");
+    assert_eq!(round_trip.id, brief.id);
     assert_eq!(brief.id, "github:badetitou/fluid#8");
     assert_eq!(brief.base, "main");
     assert_eq!(brief.head.as_deref(), Some("forge-port"));

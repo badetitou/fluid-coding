@@ -183,7 +183,8 @@ impl ForgeService {
             })
             .await?;
         match response {
-            ForgeResponse::Review(detail) => Ok(to_change_brief(&detail)),
+            ForgeResponse::Review(detail) => serde_json::to_value(to_change_brief(&detail))
+                .map_err(|error| forge_error(&format!("change brief: {error}"))),
             _ => Err(forge_error("unexpected forge response")),
         }
     }

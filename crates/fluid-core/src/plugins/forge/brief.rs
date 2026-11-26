@@ -8,7 +8,7 @@ use crate::change::{
 
 /// Map a forge review onto the existing Change Brief vocabulary. Facts only: no body, commit
 /// message or reviewer opinion becomes evidence; checks contribute their URL as evidence.
-pub fn to_change_brief(detail: &ForgeReviewDetail) -> serde_json::Value {
+pub fn to_change_brief(detail: &ForgeReviewDetail) -> ChangeBrief {
     let files: Vec<FileChange> = detail
         .files
         .iter()
@@ -43,7 +43,7 @@ pub fn to_change_brief(detail: &ForgeReviewDetail) -> serde_json::Value {
         })
         .collect();
     let risk = assess_risk(&checks, &[]);
-    let brief = ChangeBrief {
+    ChangeBrief {
         version: 1,
         id: detail.summary.id.clone(),
         base: detail.summary.target_branch.clone(),
@@ -57,6 +57,5 @@ pub fn to_change_brief(detail: &ForgeReviewDetail) -> serde_json::Value {
         risk,
         intent: None,
         narrative: None,
-    };
-    serde_json::to_value(brief).expect("ChangeBrief is always serializable")
+    }
 }
