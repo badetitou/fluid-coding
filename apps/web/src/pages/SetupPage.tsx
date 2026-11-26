@@ -35,13 +35,37 @@ export function SetupPage() {
   const applied = state.applied;
   const launchRoot = state.status?.detectedWorkspace?.root ?? null;
 
+  // Detection is serialised: input changed meanwhile is queued and the latest value runs next.
+  const running = useRef(false);
+  const pending = useRef<string | null>(null);
   const detect = async (value?: string) => {
     const target = normalizeFolder(value ?? folder);
-    if (!target || state.busy) return;
+    if (!target) return;
+    if (running.current) {
+      pending.current = target;
+      return;
+    }
     if (target === checked && phase.kind === 'detected') return;
-    setChecked(target);
+    running.current = true;
+    let next: string | null = target;
+    while (next) {
+      setChecked(next);
+      setDetectError(null);
+      setDetectError(await setup.detect(next));
+      next = pending.current && pending.current !== next ? pending.current : null;
+      pending.current = null;
+    }
+    running.current = false;
+  };
+
+  // Chat may describe another project: Create and the card then follow that proposal's folder.
+  const describe = async () => {
+    const described = await setup.describe();
+    if (!described) return;
+    const root = normalizeFolder(described.project.root);
+    setFolder(root);
+    setChecked(root);
     setDetectError(null);
-    setDetectError(await setup.detect(target));
   };
 
   // Common case: the launch directory is already a project, so one click is enough.
@@ -97,7 +121,7 @@ export function SetupPage() {
             value={state.chatText}
             busy={state.busy}
             onChange={setup.setChatText}
-            onSend={setup.describe}
+            onSend={() => void describe()}
           />
         </SetupDetails>
         {detected ? (

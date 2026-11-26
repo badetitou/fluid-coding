@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer } from 'react';
-import type { SetupGuidedInput, SetupRequest } from '@fluid-coding/contracts';
+import type { SetupGuidedInput, SetupProposal, SetupRequest } from '@fluid-coding/contracts';
 import { setupApi } from '../api/setup';
 import { errorMessage } from '../lib/agentWorkbench';
 import { missingPermissions, type SetupMode } from '../lib/setupCore';
@@ -12,6 +12,11 @@ import {
 import { initialState, setupReducer, type SetupState } from '../lib/setupReducer';
 import { buildSetupRequest } from '../lib/setupRequest';
 
+interface RunResult {
+  error: string | null;
+  proposal: SetupProposal | null;
+}
+
 export type { SetupState } from '../lib/setupReducer';
 
 export interface SetupController {
@@ -22,7 +27,8 @@ export interface SetupController {
   propose(): Promise<void>;
   /** Resolves to the error message, or null when a proposal was received. */
   detect(folder: string): Promise<string | null>;
-  describe(): Promise<void>;
+  /** Resolves to the new proposal, or null on error, so the page can follow its folder. */
+  describe(): Promise<SetupProposal | null>;
   editProposal(patch: ProposalPatch): void;
   togglePlugin(pluginId: string): void;
   setPermission(permission: string, allowed: boolean): void;
@@ -49,27 +55,28 @@ export function useSetup(): SetupController {
   }, []);
 
   const run = useCallback(
-    async (mode: SetupMode, guided: SetupGuidedInput, chatText: string): Promise<string | null> => {
+    async (mode: SetupMode, guided: SetupGuidedInput, chatText: string): Promise<RunResult> => {
       let request: SetupRequest;
       try {
         const built = buildSetupRequest(mode, guided, chatText);
         if (!built.ok) {
           dispatch({ type: 'error', value: built.message });
-          return built.message;
+          return { error: built.message, proposal: null };
         }
         request = built.request;
       } catch (error) {
         dispatch({ type: 'error', value: errorMessage(error) });
-        return errorMessage(error);
+        return { error: errorMessage(error), proposal: null };
       }
       dispatch({ type: 'error', value: null });
       dispatch({ type: 'busy', value: true });
       try {
-        dispatch({ type: 'proposal', value: await setupApi.propose(request) });
-        return null;
+        const proposal = await setupApi.propose(request);
+        dispatch({ type: 'proposal', value: proposal });
+        return { error: null, proposal };
       } catch (error) {
         dispatch({ type: 'error', value: errorMessage(error) });
-        return errorMessage(error);
+        return { error: errorMessage(error), proposal: null };
       } finally {
         dispatch({ type: 'busy', value: false });
       }
@@ -86,7 +93,7 @@ export function useSetup(): SetupController {
 
   /** One-field flow: the folder becomes the guided root, the name defaults to its last segment. */
   const detect = useCallback(
-    (folder: string) => {
+    async (folder: string) => {
       const root = normalizeFolder(folder);
       const detected = state.status?.detectedWorkspace;
       const known = detected && detected.root === root ? detected.name : '';
@@ -100,15 +107,13 @@ export function useSetup(): SetupController {
         plugins: [],
       };
       dispatch({ type: 'guided', value: guided });
-      return run('guided', guided, state.chatText);
+      return (await run('guided', guided, state.chatText)).error;
     },
     [run, state.guided, state.chatText, state.status],
   );
 
   const describe = useCallback(
-    async () => {
-      await run('chat', state.guided, state.chatText);
-    },
+    async () => (await run('chat', state.guided, state.chatText)).proposal,
     [run, state.guided, state.chatText],
   );
 
