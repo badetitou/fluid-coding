@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Now mockup</title>
+<!-- Static mockup for docs/design/home-now.md. Tokens copied from apps/web/src/themes/theme.css
+     (fluid-dark and badetitou-light). No scripts. -->
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a1018; --bg-2: #0e1723; --panel: #121d2b; --panel-2: #172436; --panel-3: #1c2b3f;
+  --line: #26374d; --line-soft: #1d2b3d; --ink: #e7eef8; --ink-2: #adbdcf; --ink-3: #7d90a8;
+  --teal: #2dd4bf; --teal-dim: #123a3a; --violet: #a78bfa; --violet-dim: #2a2246;
+  --amber: #fbbf24; --amber-dim: #3a2c12; --red: #f87171; --red-dim: #3a1f26; --green: #34d399; --green-dim: #103028;
+  --on-accent: #041c1b; --hero-start: #15293a;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+  --r: 10px; --rail: 36px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f9fafb; --bg-2: #ffffff; --panel: #f9fafb; --panel-2: #ffffff; --panel-3: #f3f4f6;
+    --line: #d1d5db; --line-soft: #e5e7eb; --ink: #111827; --ink-2: #374151; --ink-3: #6b7280;
+    --teal: #3b82f6; --teal-dim: #dbeafe; --violet: #9333ea; --violet-dim: #f3e8ff;
+    --amber: #b45309; --amber-dim: #fef3c7; --red: #dc2626; --red-dim: #fee2e2; --green: #15803d; --green-dim: #dcfce7;
+    --on-accent: #ffffff; --hero-start: #eff6ff;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, p, ul { margin: 0; } ul { padding: 0; list-style: none; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+a { color: inherit; text-decoration: none; }
+
+/* Shell (simplified) */
+.shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
+.rail { border-right: 1px solid var(--line); background: var(--bg-2); display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 14px; }
+.rail i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--ink-3); }
+.rail i.on { border-color: var(--teal); background: var(--teal-dim); }
+.content { padding: 26px 30px 48px; min-width: 0; }
+.page { display: flex; flex-direction: column; gap: 18px; max-width: 1320px; margin: 0 auto; }
+
+/* Primitives (match styles.css) */
+.eyebrow { color: var(--ink-3); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--ink-2); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.pill.accent { background: var(--teal-dim); color: var(--teal); border-color: transparent; }
+.pill.good { background: var(--green-dim); color: var(--green); border-color: transparent; }
+.pill.warn { background: var(--amber-dim); color: var(--amber); border-color: transparent; }
+.pill.danger { background: var(--red-dim); color: var(--red); border-color: transparent; }
+.pill.violet { background: var(--violet-dim); color: var(--violet); border-color: transparent; }
+.running .dot { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .running .dot { animation: none; } }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--ink); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
+.link { color: var(--teal); font-size: 12px; font-weight: 600; }
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: hidden; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.panel-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.num { color: var(--ink-3); font: 11px var(--mono); }
+.panel-sub { margin-top: 2px; color: var(--ink-3); font: 11px var(--mono); overflow-wrap: anywhere; }
+.panel-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
+.kv dt { color: var(--ink-3); } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.add { color: var(--green); } .del { color: var(--red); }
+.files li, .rows li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line-soft); font-size: 12px; }
+.files li:first-child, .rows li:first-child { border-top: 0; }
+.files li span:first-child, .rows .t { font-family: var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st { font: 11px var(--mono); color: var(--amber); width: 14px; flex: none; }
+.muted { color: var(--ink-3); font-size: 12px; }
+.bar { display: inline-block; width: 46px; height: 4px; border-radius: 2px; background: var(--panel-3); vertical-align: middle; margin-left: 6px; }
+.bar i { display: block; height: 100%; border-radius: 2px; background: var(--violet); }
+
+/* Header */
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.head h1 { font-size: 26px; letter-spacing: -.02em; margin-top: 4px; }
+
+/* Grid: Now (left) / Next (right) */
+.grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.agent { border-left: 3px solid var(--teal); background: linear-gradient(120deg, var(--hero-start), var(--panel) 60%); }
+.agent .big { font-size: 16px; font-weight: 700; }
+.patch { border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); }
+.patch-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+details summary { cursor: pointer; list-style: none; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+details summary::-webkit-details-marker { display: none; }
+details summary::after { content: '▸'; color: var(--ink-3); }
+details[open] summary::after { content: '▾'; }
+details[open] summary { border-bottom: 1px solid var(--line-soft); }
+.empty { border-style: dashed; background: transparent; }
+.empty .panel-body { color: var(--ink-3); font-size: 13px; }
+.section-label { color: var(--ink-3); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin: 6px 0 -6px; }
+.states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.skel { height: 10px; border-radius: 4px; background: var(--panel-3); }
+
+/* Narrow: one column in numeric order 1..6 */
+@media (max-width: 1180px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .col { display: contents; }
+  .grid > .col > * { order: var(--o); }
+}
+@media (max-width: 720px) {
+  .shell { grid-template-columns: 1fr; }
+  .rail { flex-direction: row; justify-content: center; padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .content { padding: 16px 16px 32px; }
+  .head h1 { font-size: 21px; }
+  .kv { grid-template-columns: 1fr; gap: 0; } .kv dt { margin-top: 6px; }
+  .states { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Navigation"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></nav>
+  <main class="content">
+    <div class="page">
+      <header class="head">
+        <div>
+          <p class="eyebrow"><span class="dot" style="color:var(--teal)"></span>fluid-coding · main</p>
+          <h1>Recording demo videos</h1>
+        </div>
+        <div class="actions"><a class="btn" href="#">Open change review</a><a class="btn" href="#">Tasks board</a></div>
+      </header>
+
+      <div class="grid">
+        <!-- NOW column -->
+        <div class="col">
+          <!-- 1. Current agent -->
+          <section class="panel agent" style="--o:1" aria-label="Current agent">
+            <div class="panel-head">
+              <div><div class="panel-title"><span class="num">1</span>Current agent</div>
+                <div class="panel-sub">claude · via Fluid Agent · trust: review</div></div>
+              <span class="pill accent running"><span class="dot"></span>running · 12m</span>
+            </div>
+            <div class="panel-body">
+              <p class="big">Start work: Record demo videos in demo/</p>
+              <p class="muted">Task <code>local:1</code> · 3 turns · last message 40 s ago: “Writing demo/scripts/record.sh, then the Now page walkthrough.”</p>
+              <div class="actions"><a class="btn primary" href="#">Open conversation</a><a class="btn" href="#">Stop</a></div>
+            </div>
+          </section>
+
+          <!-- 2. Current task -->
+          <section class="panel" style="--o:2" aria-label="Current task">
+            <div class="panel-head">
+              <div><div class="panel-title"><span class="num">2</span>Current task</div>
+                <div class="panel-sub">local:1 · milestone M0 · demo, docs</div></div>
+              <span class="pill accent">in progress</span>
+            </div>
+            <div class="panel-body">
+              <p style="font-weight:700">Record demo videos in demo/</p>
+              <dl class="kv">
+                <dt>branch</dt><dd><code>1-record-demo-videos-in-demo</code></dd>
+                <dt>worktree</dt><dd><code>.fluid-coding/worktrees/local-1-3f9a2c/</code></dd>
+                <dt>checkpoint</dt><dd>before “Add recording script” · 6 min ago</dd>
+              </dl>
+              <ul class="files" aria-label="Changed files in worktree">
+                <li><span><span class="st">A</span>demo/scripts/record.sh</span><span><span class="add">+41</span></span></li>
+                <li><span><span class="st">A</span>demo/README.md</span><span><span class="add">+18</span></span></li>
+                <li><span><span class="st">M</span>docs/setup.md</span><span><span class="add">+4</span> <span class="del">−1</span></span></li>
+                <li><span><span class="st">M</span>package.json</span><span><span class="add">+1</span></span></li>
+              </ul>
+              <div class="actions"><a class="btn" href="#">Open worktree diff</a><a class="btn" href="#">Reveal in Finder</a></div>
+            </div>
+          </section>
+
+          <!-- 4. To review -->
+          <section class="panel" style="--o:4" aria-label="To review">
+            <div class="panel-head">
+              <div><div class="panel-title"><span class="num">4</span>To review</div>
+                <div class="panel-sub">2 patches · checks on worktree local-1</div></div>
+              <span class="pill warn"><span class="dot"></span>waiting on you</span>
+            </div>
+            <div class="panel-body">
+              <div class="patch">
+                <div class="patch-top"><strong>Add recording script for the Now walkthrough</strong><span class="num">2 min</span></div>
+                <span class="muted"><code>local:1</code> · demo/scripts/record.sh, demo/README.md · <span class="add">+59</span></span>
+                <div class="actions"><a class="btn primary" href="#">Review</a><a class="btn" href="#">Apply</a></div>
+              </div>
+              <div class="patch">
+                <div class="patch-top"><strong>Document demo prerequisites in setup guide</strong><span class="num">5 min</span></div>
+                <span class="muted"><code>local:1</code> · docs/setup.md · <span class="add">+4</span> <span class="del">−1</span></span>
+                <div class="actions"><a class="btn primary" href="#">Review</a><a class="btn" href="#">Apply</a></div>
+              </div>
+              <ul class="rows" aria-label="Checks">
+                <li><span class="t">layer · apps/web → packages only</span><span class="pill good">pass</span></li>
+                <li><span class="t">typecheck · pnpm -r typecheck</span><span class="pill good">pass</span></li>
+                <li><span class="t">shellcheck · demo/scripts/record.sh</span><span class="pill warn">1 warn</span></li>
+              </ul>
+            </div>
+          </section>
+        </div>
+
+        <!-- NEXT column -->
+        <div class="col">
+          <!-- 3. Next task -->
+          <section class="panel" style="--o:3" aria-label="Next task">
+            <div class="panel-head">
+              <div><div class="panel-title"><span class="num">3</span>Next task</div>
+                <div class="panel-sub">first todo · milestone M0 · 3 more todo</div></div>
+              <span class="pill">todo</span>
+            </div>
+            <div class="panel-body">
+              <p style="font-weight:700"><code style="color:var(--teal)">local:2</code> Persist local tasks to .claude/issues</p>
+              <p class="muted">POST /api/tasks adds the task in memory only; write it through the core parser and number from the max file id.</p>
+              <div class="actions"><a class="btn primary" href="#">Start work</a><a class="link" href="#">Open in board →</a></div>
+            </div>
+          </section>
+
+          <!-- 5. Review queue -->
+          <section class="panel" style="--o:5" aria-label="Review queue">
+            <div class="panel-head">
+              <div><div class="panel-title"><span class="num">5</span>Review queue</div>
+                <div class="panel-sub">3 proposed tags · 1 in review · 1 orphaned</div></div>
+              <a class="link" href="#">Review →</a>
+            </div>
+            <div class="panel-body">
+              <ul class="rows">
+                <li><span class="t">crates/fluid-index/src/model_bridge.rs → layer:index</span><span class="num">82%<span class="bar"><i style="width:82%"></i></span></span></li>
+                <li><span class="t">apps/web/src/pages/NowPage.tsx → area:home</span><span class="num">74%<span class="bar"><i style="width:74%"></i></span></span></li>
+                <li><span class="t">crates/fluid-server/src/chat_sessions.rs → area:agents</span><span class="num">61%<span class="bar"><i style="width:61%"></i></span></span></li>
+                <li><span class="t">local:3 Accept parked status in task parser</span><span class="pill violet">in review</span></li>
+                <li><span class="t">tag area:legacy-brief · target missing</span><span class="pill danger">orphaned</span></li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 6. Model health (collapsed) -->
+          <details class="panel" style="--o:6">
+            <summary><span class="panel-title"><span class="num">6</span>Model health</span>
+              <span class="pill warn">0 cycles · 2 impacted · 1 warning</span></summary>
+            <div class="panel-body">
+              <ul class="rows">
+                <li><span class="t">cycles</span><span class="num">0</span></li>
+                <li><span class="t">impacted cells · crates, apps</span><span class="num">2</span></li>
+                <li><span class="t" style="color:var(--amber)">unknown task status 'parked' · .claude/issues/1-demo-videos.md</span><span class="num">warn</span></li>
+              </ul>
+              <p class="muted">Cycle analysis arrives with W5 (model bridge served).</p>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Reference: empty / loading / error states -->
+      <p class="section-label">States (reference, not part of the page)</p>
+      <div class="states">
+        <section class="panel empty" aria-label="Empty current task">
+          <div class="panel-head"><div class="panel-title">Current task</div></div>
+          <div class="panel-body">No task in progress.<div class="actions"><a class="btn primary" href="#">Start work on local:2</a></div></div>
+        </section>
+        <section class="panel" aria-label="Loading">
+          <div class="panel-head"><div class="panel-title">Current agent</div></div>
+          <div class="panel-body"><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div><div class="skel" style="width:30%;height:26px"></div></div>
+        </section>
+        <section class="panel" aria-label="Error">
+          <div class="panel-head"><div class="panel-title">To review</div><span class="pill danger">error</span></div>
+          <div class="panel-body"><span class="muted">Could not read patch proposals: edit plugin unavailable.</span><div class="actions"><a class="btn" href="#">Retry</a></div></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
