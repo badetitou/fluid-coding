@@ -5,8 +5,8 @@ import {
   type SetupProposal,
   type SetupStatus,
 } from '@fluid-coding/contracts';
-import { seedGuidedFromDetection } from '../app/setupSeed';
-import type { SetupMode } from '../lib/setupCore';
+import { seedGuidedFromDetection } from './setupSeed';
+import type { SetupMode } from './setupCore';
 
 export interface SetupState {
   mode: SetupMode;

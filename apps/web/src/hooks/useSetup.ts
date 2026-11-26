@@ -9,10 +9,10 @@ import {
   type ProposalPatch,
   type SetupMode,
 } from '../lib/setup';
-import { initialState, setupReducer, type SetupState } from './setupReducer';
+import { initialState, setupReducer, type SetupState } from '../lib/setupReducer';
 import { buildSetupRequest } from '../lib/setupRequest';
 
-export type { SetupState } from './setupReducer';
+export type { SetupState } from '../lib/setupReducer';
 
 export interface SetupController {
   state: SetupState;

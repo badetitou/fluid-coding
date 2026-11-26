@@ -1,6 +1,6 @@
 import { setupGuidedInputSchema } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
-import { mockSetupProposal } from '../lib/setupMock';
+import { mockSetupProposal } from './setupMock';
 import { initialState, setupReducer } from './setupReducer';
 
 describe('setupReducer', () => {
