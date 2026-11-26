@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home chat mode mockup</title>
+<!-- Static mockup for issue #22: Home "Now" page switches from the card grid to a chat view once the
+     first message is sent. Tokens copied from home-now-mockup.html (fluid-dark / badetitou-light via
+     prefers-color-scheme). Scripted replies, no network. Layout in docs/design/home-task-composer.md. -->
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a1018; --bg-2: #0e1723; --panel: #121d2b; --panel-2: #172436; --panel-3: #1c2b3f;
+  --line: #26374d; --line-soft: #1d2b3d; --ink: #e7eef8; --ink-2: #adbdcf; --ink-3: #7d90a8;
+  --teal: #2dd4bf; --teal-dim: #123a3a; --violet: #a78bfa; --violet-dim: #2a2246;
+  --amber: #fbbf24; --amber-dim: #3a2c12; --red: #f87171; --green: #34d399; --green-dim: #103028;
+  --on-accent: #041c1b; --hero-start: #15293a;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+  --r: 10px; --rail: 36px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f9fafb; --bg-2: #ffffff; --panel: #f9fafb; --panel-2: #ffffff; --panel-3: #f3f4f6;
+    --line: #d1d5db; --line-soft: #e5e7eb; --ink: #111827; --ink-2: #374151; --ink-3: #6b7280;
+    --teal: #3b82f6; --teal-dim: #dbeafe; --violet: #9333ea; --violet-dim: #f3e8ff;
+    --amber: #b45309; --amber-dim: #fef3c7; --red: #dc2626; --green: #15803d; --green-dim: #dcfce7;
+    --on-accent: #ffffff; --hero-start: #eff6ff;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, p, ul, ol { margin: 0; } ul, ol { padding: 0; list-style: none; }
+code { font-family: var(--mono); font-size: .92em; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
+.rail { border-right: 1px solid var(--line); background: var(--bg-2); display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 14px; }
+.rail i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--ink-3); }
+.rail i.on { border-color: var(--teal); background: var(--teal-dim); }
+.content { padding: 0 30px; min-width: 0; }
+.page { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding: 0 0 48px; }
+
+/* Mockup controls (not part of the app) */
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; margin-bottom: 8px; border-bottom: 1px dashed var(--line); font-size: 12px; color: var(--ink-3); }
+.ctl .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.ctl .seg button { border: 0; border-right: 1px solid var(--line); background: var(--panel-2); padding: 5px 10px; font-size: 12px; font-weight: 600; }
+.ctl .seg button:last-child { border-right: 0; }
+.ctl .seg button[aria-pressed=true] { background: var(--teal-dim); color: var(--teal); }
+.ctl label { display: inline-flex; gap: 5px; align-items: center; }
+.rm-note { flex-basis: 100%; }
+
+.eyebrow { color: var(--ink-3); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--ink-2); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.pill.accent { background: var(--teal-dim); color: var(--teal); border-color: transparent; }
+.pill.warn { background: var(--amber-dim); color: var(--amber); border-color: transparent; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: hidden; }
+.panel-head { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.panel-title { font-size: 14px; font-weight: 700; }
+.panel-sub { margin-top: 2px; color: var(--ink-3); font: 11px var(--mono); overflow-wrap: anywhere; }
+.panel-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.muted { color: var(--ink-3); font-size: 12px; }
+
+/* Header: the same slot holds the Now title and the chat title. */
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-top: 14px; min-height: 84px; }
+.head h1 { font-size: 26px; letter-spacing: -.02em; margin-top: 4px; }
+.head .back { display: none; }
+[data-mode=chat] .head .back { display: inline-flex; }
+[data-mode=chat] .head h1 { font-size: 20px; }
+[data-mode=chat] .head .now-actions { display: none; }
+.now-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.head-text { min-width: 0; }
+
+/* Composer: ONE element. In Now it is in the flow under the header; in chat it is pinned to the
+   bottom of the viewport (position: fixed). JS animates between the two (FLIP). */
+.composer-slot { height: 108px; }
+[data-mode=chat] .composer-slot { height: 0; }
+.composer { position: relative; z-index: 5; transform-origin: top left; }
+[data-mode=chat] .composer {
+  position: fixed; bottom: 0; left: var(--rail); right: 0; padding: 0 30px 16px;
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+  pointer-events: none;
+}
+[data-mode=chat] .composer .field { pointer-events: auto; max-width: 860px; margin: 0 auto; box-shadow: 0 8px 28px rgb(0 0 0 / .25); }
+.field { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.field:focus-within { border-color: var(--teal); }
+.prompt { display: flex; gap: 10px; align-items: flex-start; }
+.prompt b { color: var(--teal); font: 700 16px/1.5 var(--mono); }
+.prompt textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; padding: 0; }
+.prompt textarea::placeholder { color: var(--ink-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chips .pill[aria-disabled=true] { opacity: .55; }
+.chips .status { color: var(--ink-3); font-size: 11px; margin-left: auto; }
+.send { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--teal); color: var(--on-accent); font-weight: 700; flex: none; }
+.send:disabled { opacity: .4; cursor: default; }
+
+/* Now grid */
+.grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+section.agent { border-left: 3px solid var(--teal); background: linear-gradient(120deg, var(--hero-start), var(--panel) 60%); }
+[data-mode=chat] .grid { display: none; }
+
+/* Chat view */
+.chat { display: none; }
+[data-mode=chat] .chat { display: block; }
+.log { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding: 8px 0 170px; }
+.msg { display: flex; flex-direction: column; gap: 4px; max-width: min(78%, 620px); min-width: 0; }
+.msg p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg .who { font-size: 11px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.user .body { background: var(--teal); color: var(--on-accent); border-radius: 14px 14px 4px 14px; padding: 8px 13px; }
+.msg.agent { align-self: flex-start; max-width: min(88%, 680px); }
+.msg.agent .body { padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.typing span { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--ink-3); animation: blink 1.2s ease-in-out infinite; }
+.typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 50% { opacity: .25; } }
+.draft { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.draft h2 { font-size: 13px; }
+.draft ul { color: var(--ink-2); font-size: 12px; }
+.draft li { padding: 2px 0; }
+.draft li::before { content: '☐ '; color: var(--ink-3); }
+
+@media (max-width: 1180px) { .grid { grid-template-columns: minmax(0, 1fr); } .col { display: contents; } .grid > .col > * { order: var(--o); } }
+@media (max-width: 720px) {
+  .shell { grid-template-columns: 1fr; }
+  .rail { flex-direction: row; justify-content: center; padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .content { padding: 0 16px; }
+  .head h1 { font-size: 21px; }
+  .composer-slot { height: 132px; }
+  [data-mode=chat] .composer { left: 0; padding: 0 12px 12px; }
+  .chips .status { display: none; }
+  .msg, .msg.agent { max-width: 92%; }
+}
+@media (prefers-reduced-motion: reduce) { .typing span { animation: none; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Navigation"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></nav>
+  <main class="content" id="app" data-mode="now">
+    <div class="page">
+      <div class="ctl" role="group" aria-label="Mockup controls (not part of the app)">
+        <span>Mockup:</span>
+        <span class="seg">
+          <button type="button" id="s1" aria-pressed="true">1 Now cards</button>
+          <button type="button" id="s2" aria-pressed="false">2 Transition (slow x4)</button>
+          <button type="button" id="s3" aria-pressed="false">3 Chat</button>
+        </span>
+        <label><input type="checkbox" id="slow"> Slow motion x4</label>
+        <span class="rm-note">Reduced motion: with <code>prefers-reduced-motion: reduce</code> every duration is 0, the switch is instant (no fade, no move, no stagger). Status: <b id="rm">checking</b>.</span>
+      </div>
+
+      <header class="head">
+        <div class="head-text">
+          <p class="eyebrow"><span class="dot" style="color:var(--teal)"></span><span id="eyebrow">fluid-coding · main</span></p>
+          <h1 id="title" tabindex="-1">Recording demo videos</h1>
+        </div>
+        <div class="now-actions"><button class="btn" type="button">Open change review</button><button class="btn" type="button">Tasks board</button></div>
+        <button class="btn back" id="back" type="button" aria-label="Back to Now">← Back to Now</button>
+      </header>
+
+      <div class="composer-slot"></div>
+      <section class="composer" id="composer" aria-label="Task composer">
+        <div class="field">
+          <div class="prompt">
+            <b aria-hidden="true">›</b>
+            <textarea id="input" rows="2" aria-label="Describe a task for this project" placeholder="Describe a task for this project…"></textarea>
+            <button class="send" id="send" type="button" aria-label="Send" title="Send (⌘ Enter)">↑</button>
+          </div>
+          <div class="chips">
+            <span class="pill" aria-disabled="true" title="The intake sends no files">@ context</span>
+            <span class="pill" aria-disabled="true" title="Fixed to propose for intake">mode: propose</span>
+            <span class="pill">claude</span><span class="pill">sonnet</span>
+            <span class="status">Creates in fluid-coding · ⌘ Enter</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid" id="grid">
+        <div class="col">
+          <section class="panel agent card" style="--o:1" aria-label="Current agent">
+            <div class="panel-head"><div><div class="panel-title">Current agent</div><div class="panel-sub">claude · via Fluid Agent · trust: review</div></div><span class="pill accent">running · 12m</span></div>
+            <div class="panel-body"><p style="font-weight:700;font-size:16px">Start work: Record demo videos in demo/</p><p class="muted">Task <code>local:1</code> · 3 turns · last message 40 s ago</p><div class="actions"><button class="btn primary" type="button">Open conversation</button><button class="btn" type="button">Stop</button></div></div>
+          </section>
+          <section class="panel card" style="--o:2" aria-label="Current task">
+            <div class="panel-head"><div><div class="panel-title">Current task</div><div class="panel-sub">local:1 · milestone M0</div></div><span class="pill accent">in progress</span></div>
+            <div class="panel-body"><p style="font-weight:700">Record demo videos in demo/</p><p class="muted">branch <code>1-record-demo-videos-in-demo</code></p></div>
+          </section>
+          <section class="panel card" style="--o:4" aria-label="To review">
+            <div class="panel-head"><div><div class="panel-title">To review</div><div class="panel-sub">2 patches</div></div><span class="pill warn">waiting on you</span></div>
+            <div class="panel-body"><p style="font-weight:700">Add recording script for the Now walkthrough</p><div class="actions"><button class="btn primary" type="button">Review</button><button class="btn" type="button">Apply</button></div></div>
+          </section>
+        </div>
+        <div class="col">
+          <section class="panel card" style="--o:3" aria-label="Next task">
+            <div class="panel-head"><div><div class="panel-title">Next task</div><div class="panel-sub">first todo · milestone M0</div></div><span class="pill">todo</span></div>
+            <div class="panel-body"><p style="font-weight:700"><code style="color:var(--teal)">local:2</code> Persist local tasks to .claude/issues</p><div class="actions"><button class="btn primary" type="button">Start work</button></div></div>
+          </section>
+          <section class="panel card" style="--o:5" aria-label="Review queue">
+            <div class="panel-head"><div><div class="panel-title">Review queue</div><div class="panel-sub">3 proposed tags · 1 orphaned</div></div></div>
+            <div class="panel-body"><p class="muted">crates/fluid-index/src/model_bridge.rs → layer:index · 82%</p></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="chat" id="chat" aria-label="Conversation with the Fluid Agent">
+        <ol class="log" id="log" aria-live="polite"></ol>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var app = $('#app'), comp = $('#composer'), log = $('#log'), input = $('#input'), send = $('#send');
+  var slow = $('#slow'), reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var EASE = 'cubic-bezier(.2,.8,.2,1)';
+  var script = [
+    { role: 'user', text: 'Add a dark mode toggle to Settings' },
+    { role: 'agent', text: 'Should it follow the system setting by default, or start in light?' },
+    { role: 'user', text: 'Follow the system, with a manual override.' },
+    { role: 'agent', text: 'Got it. I drafted a task with 3 sub-tasks. Review it, then create it.', draft: true }
+  ];
+  var step = 0, busy = false;
+
+  function k() { return reduce.matches ? 0 : (slow.checked ? 4 : 1); }
+  function ms(n) { return n * k(); }
+  // Animate transform/opacity only; resolves immediately when motion is reduced.
+  function anim(el, frames, o) {
+    if (k() === 0 || !el.animate) return Promise.resolve();
+    return el.animate(frames, Object.assign({ easing: EASE, fill: 'both' }, o)).finished.catch(function () {});
+  }
+  function pause(n) { return k() === 0 ? Promise.resolve() : new Promise(function (r) { setTimeout(r, ms(n)); }); }
+  function cards() { return [].slice.call(document.querySelectorAll('.card')); }
+  function mark(n) { ['s1', 's2', 's3'].forEach(function (id, i) { $('#' + id).setAttribute('aria-pressed', String(i + 1 === n)); }); }
+
+  function setHeader(chat) {
+    $('#title').textContent = chat ? 'New task chat' : 'Recording demo videos';
+    $('#eyebrow').textContent = chat ? 'fluid-coding · Fluid Agent · claude' : 'fluid-coding · main';
+  }
+
+  function addMsg(m, instant) {
+    var li = document.createElement('li');
+    li.className = 'msg ' + m.role;
+    var who = document.createElement('span'); who.className = 'who';
+    who.textContent = m.role === 'user' ? 'You' : 'Fluid Agent · claude';
+    var body = document.createElement('div'); body.className = 'body';
+    var p = document.createElement('p'); p.textContent = m.text; body.appendChild(p);
+    if (m.draft) body.appendChild(draftCard());
+    li.appendChild(who); li.appendChild(body); log.appendChild(li);
+    if (!instant) anim(li, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: ms(260) });
+    li.scrollIntoView({ block: 'nearest', behavior: k() ? 'smooth' : 'auto' });
+    return li;
+  }
+  function draftCard() {
+    var s = document.createElement('section'); s.className = 'draft panel'; s.setAttribute('aria-label', 'Proposed task');
+    s.innerHTML = '<div class="panel-body"><h2 tabindex="-1">Proposed task · Add a dark mode toggle to Settings</h2>' +
+      '<ul><li>Add theme preference to General settings</li><li>Follow prefers-color-scheme by default</li><li>Manual override control with tests</li></ul>' +
+      '<p class="muted">Target: resolved on create (connected forge, else local board)</p>' +
+      '<div class="actions"><button class="btn" type="button">Discard</button><button class="btn primary" type="button">Create task</button></div></div>';
+    return s;
+  }
+  function typing() {
+    var li = document.createElement('li'); li.className = 'msg agent';
+    li.innerHTML = '<span class="who">Fluid Agent · claude</span><div class="body typing" aria-label="Thinking"><p><span></span><span></span><span></span></p></div>';
+    log.appendChild(li); li.scrollIntoView({ block: 'nearest' }); return li;
+  }
+  function reply() {
+    var t = typing();
+    return pause(900).then(function () {
+      t.remove();
+      var m = script[step]; if (m && m.role === 'agent') { step++; addMsg(m); }
+      else addMsg({ role: 'agent', text: '(Mockup ends here: scripted replies only.)' });
+    });
+  }
+
+  // Phase 1: cards fade up and out, staggered. Phase 2: composer FLIPs to the bottom, chat fades in.
+  async function toChat() {
+    if (app.dataset.mode === 'chat') return;
+    await Promise.all(cards().map(function (c, i) {
+      return anim(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: ms(220), delay: ms(i * 35) });
+    }));
+    var a = comp.getBoundingClientRect(), fieldA = comp.querySelector('.field').getBoundingClientRect();
+    app.dataset.mode = 'chat'; setHeader(true);
+    cards().forEach(function (c) { c.getAnimations().forEach(function (x) { x.cancel(); }); });
+    var b = comp.getBoundingClientRect(), fieldB = comp.querySelector('.field').getBoundingClientRect();
+    var dx = fieldA.left - fieldB.left, dy = fieldA.top - fieldB.top;
+    comp.querySelectorAll('.field').forEach(function (f) {
+      anim(f, [{ transform: 'translate(' + dx + 'px,' + dy + 'px)', width: fieldA.width + 'px', transformOrigin: 'top left' },
+               { transform: 'none', width: fieldB.width + 'px', transformOrigin: 'top left' }], { duration: ms(480) });
+    });
+    anim($('#chat'), [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: ms(420), delay: ms(120) });
+    anim($('.head .back'), [{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: ms(300), delay: ms(200) });
+    return pause(480);
+  }
+  async function toNow() {
+    if (app.dataset.mode === 'now') return;
+    await anim($('#chat'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }], { duration: ms(200) });
+    var fieldA = comp.querySelector('.field').getBoundingClientRect();
+    app.dataset.mode = 'now'; setHeader(false);
+    $('#chat').getAnimations().forEach(function (x) { x.cancel(); });
+    var fieldB = comp.querySelector('.field').getBoundingClientRect();
+    anim(comp.querySelector('.field'), [{ transform: 'translate(' + (fieldA.left - fieldB.left) + 'px,' + (fieldA.top - fieldB.top) + 'px)', width: fieldA.width + 'px', transformOrigin: 'top left' },
+      { transform: 'none', width: fieldB.width + 'px', transformOrigin: 'top left' }], { duration: ms(480) });
+    cards().forEach(function (c, i) {
+      anim(c, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: ms(360), delay: ms(160 + i * 45) });
+    });
+    return pause(600);
+  }
+
+  async function doSend() {
+    var text = input.value.trim(); if (!text || busy) return;
+    busy = true; send.disabled = true;
+    var was = app.dataset.mode;
+    input.value = '';
+    if (was === 'now') { await toChat(); mark(2); }
+    var m = script[step]; if (m && m.role === 'user') step++;
+    addMsg({ role: 'user', text: text });
+    await reply();
+    prefill(); busy = false; send.disabled = !input.value.trim(); input.focus(); mark(3);
+  }
+  function prefill() { var m = script[step]; input.value = (m && m.role === 'user') ? m.text : ''; send.disabled = !input.value.trim(); }
+
+  function reset(chat) {
+    log.innerHTML = ''; step = 0;
+    app.dataset.mode = chat ? 'chat' : 'now'; setHeader(chat);
+    [].concat(cards(), [$('#chat'), comp.querySelector('.field')]).forEach(function (e) { e.getAnimations().forEach(function (x) { x.cancel(); }); });
+    if (chat) { script.forEach(function (m) { addMsg(m, true); }); step = script.length; input.value = ''; }
+    else prefill();
+    send.disabled = !input.value.trim();
+  }
+
+  send.addEventListener('click', doSend);
+  input.addEventListener('input', function () { send.disabled = busy || !input.value.trim(); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); doSend(); } });
+  $('#back').addEventListener('click', async function () { if (busy) return; busy = true; await toNow(); mark(1); busy = false; $('#title').focus(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && app.dataset.mode === 'chat') $('#back').click(); });
+  $('#s1').addEventListener('click', function () { busy = false; reset(false); mark(1); });
+  $('#s3').addEventListener('click', function () { busy = false; reset(true); mark(3); });
+  $('#s2').addEventListener('click', function () { busy = false; slow.checked = true; reset(false); mark(2); window.scrollTo(0, 0); doSend(); });
+  function rm() { $('#rm').textContent = reduce.matches ? 'reduce is ON: instant switch' : 'no preference: animated'; }
+  rm(); reduce.addEventListener('change', rm);
+  reset(false);
+})();
+</script>
+</body>
+</html>
