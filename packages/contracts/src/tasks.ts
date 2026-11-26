@@ -157,8 +157,9 @@ export function taskQuery(params: {
 export const taskPath = (key: string): string => encodeURIComponent(key);
 
 /**
- * `POST /api/tasks/{key}/start`: the task's isolated worktree and the Fluid Agent run it launched.
- * `created` describes the branch, `reused` an existing worktree for that branch.
+ * `POST /api/tasks/{key}/start`: the task's isolated worktree and the conversation the Fluid Agent
+ * run writes. The run continues in the background; the conversation's last turn is `pending` until
+ * it settles. `created` describes the branch, `reused` an existing worktree for that branch.
  */
 export const startTaskResponseSchema = z.object({
   branch: z.string().min(1),
@@ -167,7 +168,6 @@ export const startTaskResponseSchema = z.object({
   worktree: z.string().min(1),
   conversationId: z.string().min(1),
   agent: z.string().min(1),
-  messages: z.array(z.string()).default([]),
 });
 export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;
 

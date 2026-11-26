@@ -105,11 +105,13 @@ export type AgentResponse = z.infer<typeof agentResponseSchema>;
 
 export const chatTurnSchema = z.object({
   prompt: z.string(),
-  agentSession: nonBlank,
+  // Blank only while `pending`: a background run has no agent session until it settles.
+  agentSession: z.string(),
   messages: z.array(z.string()),
   patches: z.array(patchProposalSchema),
   narrative: z.string().nullable(),
   createdAt: nonBlank,
+  pending: z.boolean().default(false),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 

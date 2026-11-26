@@ -139,6 +139,46 @@ pub(crate) async fn record_run(
     Ok(conversation_id)
 }
 
+/// Runs an agent turn that no request awaits: Start work has already returned the conversation id
+/// and written its pending turn. The turn is settled with the response, or with the failure, so the
+/// transcript never stays pending.
+pub(crate) async fn settle_background_run(
+    state: crate::AppState,
+    agent: Box<dyn AgentPort>,
+    request: fluid_core::AgentRequest,
+    root: PathBuf,
+) {
+    let conversation_id = request.conversation_id.clone().unwrap_or_default();
+    let outcome = agent.run(&request).await.map_err(|error| error.to_string());
+    let now = crate::time::now_iso();
+    match outcome {
+        Ok(mut response) => {
+            let provider = response.agent.clone();
+            if record_run(&state, &provider, &request, &mut response, Some(root))
+                .await
+                .is_err()
+            {
+                let failure = "the run finished but could not be saved";
+                settle_failure(&state, &conversation_id, failure, &now).await;
+            }
+        }
+        Err(error) => settle_failure(&state, &conversation_id, &error, &now).await,
+    }
+}
+
+async fn settle_failure(state: &crate::AppState, conversation_id: &str, error: &str, now: &str) {
+    tracing::warn!(%conversation_id, %error, "background agent run failed");
+    if let Err(save) = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .fail(conversation_id, error, now)
+    {
+        tracing::error!(%conversation_id, %save, "could not settle the background run");
+    }
+}
+
 fn unique_patch_id(patches: &BTreeMap<String, PatchProposal>, requested: &str) -> String {
     let base = if requested.trim().is_empty() {
         "patch"

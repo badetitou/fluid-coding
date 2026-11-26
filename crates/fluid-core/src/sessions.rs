@@ -14,6 +14,9 @@ pub struct ChatTurn {
     pub patches: Vec<PatchProposal>,
     pub narrative: Option<String>,
     pub created_at: String,
+    /// True while the background run that fills this turn has not settled yet (Start work).
+    #[serde(default)]
+    pub pending: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

@@ -32,7 +32,9 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const { state } = workbench;
   const patches = state.response?.patches ?? [];
   const identity = agentIdentity(state.settings);
-  const status = state.busy ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
+  // A Start work run keeps its conversation pending after the request returned: that is still work.
+  const running = state.busy || Boolean(state.turns.at(-1)?.pending);
+  const status = running ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
   const dockStyle = { '--dock-width': `${dockWidth.width}px` } as CSSProperties;
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
           <div className="dock-scroll chat-scroll">
             {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome onPrompt={workbench.setPrompt} /> : null}
             <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
-              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={state.busy} />
+              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running} />
             {patches.length > 0 ? (
               <button type="button" className="change-summary" onClick={() => setTab('changes')}>
                 <span className="change-summary-icon">⌁</span>
@@ -103,7 +105,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
             ) : null}
           </div>
           <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,
-            prompt: state.prompt, trust: state.trust, busy: state.busy, files: workspace.files.map((file) => file.path) }}
+            prompt: state.prompt, trust: state.trust, busy: running, files: workspace.files.map((file) => file.path) }}
             actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
               onTrust: workbench.setTrust, onProvider: workbench.setProvider,
               onModel: workbench.setModel, onRun: () => void workbench.run() }} />

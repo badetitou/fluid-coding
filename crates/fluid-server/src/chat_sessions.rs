@@ -67,6 +67,51 @@ impl ChatSessionStore {
         self.read_path(&self.path(id)?)
     }
 
+    /// Writes a conversation whose run has not finished yet, so Start work can open it at once. The
+    /// turn stays `pending` until `record` settles it with the response, or `fail` with an error.
+    pub(crate) fn start_run(
+        &self,
+        id: &str,
+        provider: &str,
+        request: &AgentRequest,
+        now: &str,
+    ) -> Result<ChatSession, ChatSessionError> {
+        // Validates the id; the conversation is new, so nothing on disk is overwritten.
+        self.path(id)?;
+        let session = ChatSession {
+            id: id.to_string(),
+            title: title_from_prompt(&request.prompt),
+            created_at: now.to_string(),
+            updated_at: now.to_string(),
+            task_key: request.task_key.clone(),
+            agent: provider.to_string(),
+            trust: request.trust,
+            turns: vec![ChatTurn {
+                prompt: request.prompt.clone(),
+                agent_session: String::new(),
+                messages: Vec::new(),
+                patches: Vec::new(),
+                narrative: None,
+                created_at: now.to_string(),
+                pending: true,
+            }],
+        };
+        self.write(&session)?;
+        Ok(session)
+    }
+
+    /// Settles the pending turn of a background run with its error, so the transcript never stays
+    /// pending after the run failed.
+    pub(crate) fn fail(&self, id: &str, error: &str, now: &str) -> Result<(), ChatSessionError> {
+        let mut session = self.get(id)?;
+        if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
+            turn.pending = false;
+            turn.messages = vec![format!("The run failed: {error}")];
+        }
+        session.updated_at = now.to_string();
+        self.write(&session)
+    }
+
     pub(crate) fn record(
         &self,
         id: &str,
@@ -83,6 +128,7 @@ impl ChatSessionStore {
             patches: response.patches.clone(),
             narrative: response.narrative.clone(),
             created_at: now.to_string(),
+            pending: false,
         };
         let mut session = if path.exists() {
             self.read_path(&path)?
@@ -102,7 +148,10 @@ impl ChatSessionStore {
         session.task_key = request.task_key.clone();
         session.agent = provider.to_string();
         session.trust = request.trust;
-        session.turns.push(turn);
+        match session.turns.last_mut().filter(|turn| turn.pending) {
+            Some(pending) => *pending = turn,
+            None => session.turns.push(turn),
+        }
         self.write(&session)?;
         Ok(session)
     }
@@ -279,6 +328,50 @@ mod tests {
             store.get("chat-1"),
             Err(ChatSessionError::NotFound(_))
         ));
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn a_pending_run_is_settled_in_place_or_failed() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .start_run(
+                "chat-2",
+                "fluid",
+                &request("Implement task"),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("start");
+        assert!(store.get("chat-2").expect("get").turns[0].pending);
+        store
+            .record(
+                "chat-2",
+                "fake",
+                &request("Implement task"),
+                &response(),
+                "2026-01-01T00:01:00Z",
+            )
+            .expect("settle");
+        let settled = store.get("chat-2").expect("get");
+        assert_eq!(settled.turns.len(), 1);
+        assert!(!settled.turns[0].pending);
+        assert_eq!(settled.turns[0].agent_session, "agent-1");
+
+        store
+            .start_run(
+                "chat-3",
+                "fluid",
+                &request("Implement task"),
+                "2026-01-01T00:02:00Z",
+            )
+            .expect("start");
+        store
+            .fail("chat-3", "no provider", "2026-01-01T00:03:00Z")
+            .expect("fail");
+        let failed = store.get("chat-3").expect("get");
+        assert!(!failed.turns[0].pending);
+        assert_eq!(failed.turns[0].messages, ["The run failed: no provider"]);
         fs::remove_dir_all(root).expect("cleanup");
     }
 
