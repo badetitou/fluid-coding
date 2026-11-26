@@ -496,6 +496,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .dock-identity span { color: var(--ink-3); font: 10px var(--mono); }
 .dock-identity i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
 .dock-identity i[data-state='idle'] { background: var(--amber, var(--ink-3)); box-shadow: none; }
+.dock-sheet-toggle { display: none; }
 .dock-head-actions .icon-btn { width: 28px; height: 28px; border: 0; background: transparent; font-size: 17px; }
 .dock-tabs { display: flex; gap: 4px; padding: 7px 12px 0; border-bottom: 1px solid var(--line); }
 .dock-tabs button { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 10px 9px; border: 0; background: transparent; color: var(--ink-3); font-size: 12px; }
@@ -763,12 +764,18 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
   .nav-label { position: static; width: auto; height: auto; clip-path: none; }
   .rail-meta { display: none; }
   .shell-content { padding: 16px 14px 32px; }
-  .shell-body[data-dock='open'] { flex-direction: column; }
-  .dock-resizer { display: none; }
-  .agent-dock { flex: none; align-self: stretch; width: 100%; min-width: 0; max-width: none; height: min(72vh, 680px); max-height: 100%; border-left: 0; border-top: 1px solid var(--line); }
   .task-board { grid-template-columns: repeat(4, minmax(200px, 1fr)); }
   .budget-head, .budget-row { grid-template-columns: minmax(0, 1fr) 70px; }
   .budget-head span:last-child, .budget-measured { display: none; }
+}
+/* Narrow dock: the agent dock becomes a bottom sheet below 900 px so the page stays visible. */
+@media (max-width: 900px) {
+  .shell-body[data-dock='open'] { flex-direction: column; }
+  .dock-resizer { display: none; }
+  .agent-dock { flex: none; align-self: stretch; width: 100%; min-width: 0; max-width: none; height: 44vh; max-height: 100%; border-left: 0; border-top: 1px solid var(--line); transition: height 0.2s ease; }
+  .agent-dock[data-sheet='full'] { height: 82vh; }
+  .shell-body[data-dock='open'] .shell-content { flex: 1 1 0; min-height: 96px; }
+  .dock-sheet-toggle { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

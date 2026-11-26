@@ -9,6 +9,7 @@ import {
   type TaskWorkStarted,
 } from '../lib/agentEvents';
 import { agentIdentity, displayAgent } from '../lib/agentIdentity';
+import { toggledSheet, type DockSheet } from '../layout/dockSheet';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
 import { ChatWelcome } from './agent/ChatWelcome';
@@ -24,6 +25,7 @@ type DockTab = 'chat' | 'changes' | 'history';
 
 export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
+  const [sheet, setSheet] = useState<DockSheet>('peek');
   const workbench = useAgentWorkbench();
   const workspace = useWorkspaceFiles();
   const dockWidth = useDockWidth();
@@ -52,7 +54,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
   }, [workbench.openSession]);
 
   return (
-    <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" style={dockStyle}>
+    <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" data-sheet={sheet} style={dockStyle}>
       <DockResizer width={dockWidth.width} onResize={dockWidth.resize}
         onCommit={dockWidth.commit} onReset={dockWidth.reset} />
       <header className="dock-head">
@@ -65,6 +67,10 @@ export function AgentDock({ onClose }: AgentDockProps) {
         <div className="dock-head-actions">
           <button type="button" className="icon-btn" onClick={() => { workbench.reset(); setTab('chat'); }}
             aria-label="New conversation" title="New conversation">＋</button>
+          <button type="button" className="icon-btn dock-sheet-toggle" onClick={() => setSheet(toggledSheet)}
+            aria-pressed={sheet === 'full'} title={sheet === 'full' ? 'Show the page' : 'Expand'}
+            aria-label={sheet === 'full' ? 'Show the page behind the agent' : 'Expand the agent'}>
+            {sheet === 'full' ? '⌄' : '⌃'}</button>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close agent dock">×</button>
         </div>
       </header>

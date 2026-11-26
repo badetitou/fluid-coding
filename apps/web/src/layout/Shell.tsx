@@ -3,13 +3,14 @@ import { Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import { AgentDock } from '../components/AgentDock';
 import { openDockEvent, taskWorkStartedEvent } from '../lib/agentEvents';
+import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
 import { useRailPosition } from './useRailPosition';
 
 export function Shell() {
-  const [dockOpen, setDockOpen] = useState(true);
+  const [dockOpen, setDockOpen] = useState(() => initialDockOpen(window.innerWidth));
   const railPosition = useRailPosition();
 
   useEffect(() => {
