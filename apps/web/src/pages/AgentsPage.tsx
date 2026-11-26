@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
@@ -7,11 +6,13 @@ import { SessionList } from '../components/SessionList';
 import { Metric } from '../components/Metric';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { useToolCatalog } from '../hooks/useToolCatalog';
-import { analysisHref } from '../lib/analysisUrl';
 import { ForgeAccountsPanel } from './agents/ForgeAccountsPanel';
 import { ProviderList } from './agents/ProviderList';
 import { activeSessionCount, detectedProviderCount } from './agents/model';
 import { useAgentFacts } from './agents/useAgentFacts';
+import { ChatHistoryPanel } from './agents/ChatHistoryPanel';
+import { SessionsActions } from './agents/SessionsActions';
+import { useSessionRemoval } from './agents/useSessionRemoval';
 import './agents/agents.css';
 
 interface AgentsPageProps {
@@ -19,7 +20,7 @@ interface AgentsPageProps {
 }
 
 export function AgentsPage({ embedded = false }: AgentsPageProps) {
-  const { sessions } = useWorkspace();
+  const { sessions, remove, clear, error: removalError } = useSessionRemoval(useWorkspace().sessions);
   const facts = useAgentFacts();
   const { tools, error: toolsError } = useToolCatalog();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -70,16 +71,24 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             title="Sessions"
             subtitle="review queue · working tree"
             actions={
-              selectedIds.length ? (
-                <Link className="text-link" to={analysisHref(selectedIds)}>
-                  Analyser ({selectedIds.length})
-                </Link>
-              ) : null
+              <SessionsActions
+                selectedIds={selectedIds}
+                canClear={sessions.length > 0}
+                onClear={clear}
+              />
             }
             flush
           >
-            <SessionList sessions={sessions} selectedIds={selectedIds} onToggle={toggleSession} />
+            {removalError ? <p className="task-error">{removalError}</p> : null}
+            <SessionList
+              sessions={sessions}
+              selectedIds={selectedIds}
+              onToggle={toggleSession}
+              onDelete={remove}
+            />
           </Panel>
+
+          <ChatHistoryPanel />
 
           <Panel
             title="Tools"

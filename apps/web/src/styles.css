@@ -857,6 +857,11 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .session-select { display: flex; align-items: center; }
 .session-select input { accent-color: var(--teal); }
 .session-analyse, .history-analyse { font-size: 10px; }
+.session-delete { font-size: 10px; background: none; border: 0; padding: 0; color: var(--ink-3); cursor: pointer; }
+.session-delete:hover { color: var(--rose, var(--violet)); }
+.sessions-actions { display: flex; align-items: center; gap: 10px; }
+.session-clear { font-size: 11px; background: none; border: 0; padding: 0; cursor: pointer; }
+.session-delete:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .history-analyse { color: var(--teal); }
 .history-analyse:hover { text-decoration: underline; }
 @media (max-width: 1180px) {

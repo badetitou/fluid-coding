@@ -137,6 +137,7 @@ export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
 export const chatSessionListSchema = z.array(chatSessionSummarySchema);
 export const renameChatSessionSchema = z.object({ title: nonBlank });
 export const deleteChatSessionResultSchema = z.object({ deleted: nonBlank });
+export const clearChatSessionsResultSchema = z.object({ cleared: z.number().int().nonnegative() });
 
 /** CLI output is untrusted before the adapter maps it to an AgentResponse. */
 export const agentCliOutputSchema = agentResponseSchema.extend({

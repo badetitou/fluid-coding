@@ -22,9 +22,16 @@ interface SessionListProps {
   compact?: boolean;
   selectedIds?: readonly string[];
   onToggle?(id: string): void;
+  onDelete?(id: string): void;
 }
 
-export function SessionList({ sessions, compact = false, selectedIds = [], onToggle }: SessionListProps) {
+export function SessionList({
+  sessions,
+  compact = false,
+  selectedIds = [],
+  onToggle,
+  onDelete,
+}: SessionListProps) {
   const selected = new Set(selectedIds);
   return (
     <ul className={`session-list${compact ? ' is-compact' : ''}`}>
@@ -55,6 +62,16 @@ export function SessionList({ sessions, compact = false, selectedIds = [], onTog
             >
               Analyser
             </Link>
+          ) : null}
+          {onDelete ? (
+            <button
+              type="button"
+              className="session-delete text-link"
+              onClick={() => onDelete(session.id)}
+              aria-label={`Delete ${session.title} from agent memory`}
+            >
+              Delete
+            </button>
           ) : null}
           {!compact ? <p className="session-note">{session.note}</p> : null}
           <div className="session-stats">

@@ -34,6 +34,7 @@ export {
   chatSessionListSchema,
   renameChatSessionSchema,
   deleteChatSessionResultSchema,
+  clearChatSessionsResultSchema,
   agentCliOutputSchema,
   type AgentCliOutput,
   narrativeRequestSchema,

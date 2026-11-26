@@ -46,6 +46,11 @@ export const agentSessionSchema = z.object({
 });
 export type AgentSession = z.infer<typeof agentSessionSchema>;
 
+/** Answer of `DELETE /api/sessions/{id}`: the id that was forgotten. */
+export const deleteAgentSessionResultSchema = z.object({ deleted: z.string().min(1) });
+/** Answer of `DELETE /api/sessions`: how many recorded sessions were forgotten. */
+export const clearAgentSessionsResultSchema = z.object({ cleared: z.number().int().nonnegative() });
+
 export const millerEntrySchema = z.object({
   key: z.string().min(1),
   name: z.string().min(1),

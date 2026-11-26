@@ -48,3 +48,8 @@ pub(crate) async fn delete(
     state.inner.chat_sessions.lock().await.delete(&id)?;
     Ok(Json(json!({ "deleted": id })))
 }
+
+pub(crate) async fn clear(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let cleared = state.inner.chat_sessions.lock().await.clear()?;
+    Ok(Json(json!({ "cleared": cleared })))
+}
