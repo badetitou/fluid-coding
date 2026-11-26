@@ -79,3 +79,29 @@ mod tests {
         );
     }
 }
+
+/// A problem found while reading local issue files, surfaced by `GET /api/tasks/warnings`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TaskWarning {
+    /// Repo-relative path of the offending file, e.g. `.claude/issues/1-demo-videos.md`.
+    pub path: String,
+    pub message: String,
+}
+
+#[cfg(test)]
+mod warning_tests {
+    use super::TaskWarning;
+
+    #[test]
+    fn task_warnings_match_the_shared_fixture() {
+        let fixture = include_str!("../../../../fixtures/contracts/task-warnings.json");
+        let warnings: Vec<TaskWarning> = serde_json::from_str(fixture).expect("fixture");
+        assert_eq!(warnings.len(), 2);
+        assert_eq!(warnings[0].path, ".claude/issues/1-demo-videos.md");
+        let round: serde_json::Value = serde_json::to_value(&warnings).expect("serialize");
+        assert_eq!(
+            round,
+            serde_json::from_str::<serde_json::Value>(fixture).expect("json")
+        );
+    }
+}

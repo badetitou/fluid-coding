@@ -54,9 +54,20 @@ pub fn gitlab_key(project: &str, iid: u64) -> String {
     format!("gitlab:{project}#{iid}")
 }
 
+/// Task title slug as in `board.py` (`slug(title)[:40]`): lowercase ASCII words joined by `-`,
+/// at most 40 characters, `task` when nothing usable remains (empty or non-ASCII titles).
+pub fn task_slug(title: &str) -> String {
+    if !title.chars().any(|ch| ch.is_ascii_alphanumeric()) {
+        return "task".into();
+    }
+    let slug = crate::tags::slugify(title);
+    let cut = slug.chars().take(40).collect::<String>();
+    cut.trim_end_matches('-').to_string()
+}
+
 pub fn branch_name(task: &Task) -> String {
     let number = task.number.unwrap_or(0);
-    format!("{number}-{}", crate::tags::slugify(&task.title))
+    format!("{number}-{}", task_slug(&task.title))
 }
 
 pub fn commit_footer(task: &Task) -> String {
@@ -127,6 +138,21 @@ mod tests {
         let task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
         assert_eq!(branch_name(&task), "12-add-task-tracking");
         assert_eq!(commit_footer(&task), "Refs #12");
+        let long = Task::local(
+            3,
+            "a".repeat(30) + " " + &"b".repeat(30),
+            "2026-11-25T10:00:00Z",
+        );
+        assert_eq!(branch_name(&long).len(), "3-".len() + 40);
+        assert!(!branch_name(&long).ends_with('-'));
         assert!(github_key("badetitou/fluid", 12).ends_with("#12"));
+    }
+
+    #[test]
+    fn slug_falls_back_to_task_for_empty_or_non_ascii_titles() {
+        assert_eq!(task_slug(""), "task");
+        assert_eq!(task_slug("  --  "), "task");
+        assert_eq!(task_slug("日本語のタイトル"), "task");
+        assert_eq!(task_slug("Café déjà vu"), "caf-d-j-vu");
     }
 }

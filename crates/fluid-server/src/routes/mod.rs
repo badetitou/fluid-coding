@@ -14,6 +14,7 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_forge;
+mod task_local;
 mod tasks;
 
 use axum::{
@@ -54,6 +55,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tags", get(general::tags).post(general::upsert_tag))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
+        .route("/tasks/warnings", get(task_local::warnings))
         .route(
             "/tasks/{key}",
             get(tasks::get_task).patch(tasks::patch_task),

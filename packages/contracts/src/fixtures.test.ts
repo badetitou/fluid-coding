@@ -12,6 +12,7 @@ import {
   taskQuery,
   taskPath,
   taskSchema,
+  taskWarningSchema,
 } from './index';
 
 // Shared with the Rust tests. One coherent workspace: same cells, symbols and
@@ -118,6 +119,13 @@ describe('tasks fixture', () => {
     expect(new Set(tasks.map((task) => task.source))).toEqual(new Set(['local', 'github', 'gitlab']));
     expect(tasks.find((task) => task.key === 'local:13')?.parent).toBe('local:12');
     expect(tasks.every((task) => task.version === 1)).toBe(true);
+  });
+
+  it('parses the task warnings fixture shared with Rust', () => {
+    const warnings = taskWarningSchema.array().parse(loadFixture('task-warnings.json'));
+
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]?.path).toBe('.claude/issues/1-demo-videos.md');
   });
 
   it('builds a query string and encodes task keys', () => {

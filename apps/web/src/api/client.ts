@@ -6,6 +6,7 @@ import {
   taskQuery as taskQueryString,
   startTaskResponseSchema,
   taskSchema,
+  taskWarningSchema,
   type StartTaskResponse,
   type Task,
   type TaskBrief,
@@ -13,6 +14,7 @@ import {
   type TaskDraft,
   type TaskPatch,
   type TaskProviderManifest,
+  type TaskWarning,
 } from '@fluid-coding/contracts';
 import { tasks as seedTasks } from '../mock/tasks';
 import { taskBrief as makeMockBrief } from '../lib/taskBrief';
@@ -126,6 +128,10 @@ export const api = {
     return getJson<unknown>(`/tasks${taskQueryString(query)}`).then((value) =>
       taskSchema.array().parse(value),
     );
+  },
+  taskWarnings(): Promise<TaskWarning[]> {
+    if (apiMode === 'mock') return Promise.resolve([]);
+    return getJson<unknown>('/tasks/warnings').then((value) => taskWarningSchema.array().parse(value));
   },
   createTask(draft: TaskDraft): Promise<Task> {
     const valid = taskDraftSchema.parse(draft);

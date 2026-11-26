@@ -42,7 +42,12 @@ pub(crate) fn app() -> Router {
 }
 
 pub(crate) async fn get(uri: &str) -> (StatusCode, Value) {
-    let response = app()
+    get_on(&app(), uri).await
+}
+
+pub(crate) async fn get_on(app: &Router, uri: &str) -> (StatusCode, Value) {
+    let response = app
+        .clone()
         .oneshot(Request::get(uri).body(Body::empty()).expect("request"))
         .await
         .expect("response");
