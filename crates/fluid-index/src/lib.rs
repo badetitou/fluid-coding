@@ -32,6 +32,7 @@ pub use worktree::{TaskWorktree, WorktreeStartError, start_task_worktree};
 mod error;
 mod files;
 mod graph;
+mod matrix_file;
 mod matrix_spec;
 mod model_bridge;
 mod model_rows;
@@ -114,7 +115,8 @@ pub fn load(project: &Project) -> Result<WorkspaceData, IndexError> {
     let plugins = builtin_language_plugins();
     let files = files::collect(project, &mut warnings)?;
     let graph = graph::build(project, &files, &plugins, &mut warnings);
-    let spec = matrix_spec::build(&graph);
+    let rules = matrix_file::load(project, &mut warnings);
+    let spec = matrix_spec::build(&graph, &rules);
     let changed = changes::collect(project, &graph, &mut warnings);
     let tags = tags::load(project, &mut warnings);
     let tasks = tasks::load(project, &mut warnings);
