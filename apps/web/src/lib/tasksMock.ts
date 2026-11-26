@@ -1,14 +1,9 @@
-import { taskSchema, type Task, type TaskDraft } from '@fluid-coding/contracts';
+import { taskQuery, taskSchema, type Task, type TaskDraft } from '@fluid-coding/contracts';
 
-export interface TaskFilter {
-  source?: string | undefined;
-  statuses?: readonly string[] | undefined;
-  labels?: readonly string[] | undefined;
-  search?: string | undefined;
-}
+export type TaskQueryParams = Parameters<typeof taskQuery>[0];
 
 /** Mock-mode equivalent of the server's task query. */
-export function filterTasks(tasks: readonly Task[], query: TaskFilter): Task[] {
+export function filterTasks(tasks: readonly Task[], query: TaskQueryParams): Task[] {
   let result = [...tasks];
   if (query.source) result = result.filter((task) => task.source === query.source);
   if (query.statuses?.length) {

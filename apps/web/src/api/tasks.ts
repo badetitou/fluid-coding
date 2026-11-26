@@ -15,13 +15,13 @@ import {
   type TaskProviderManifest,
 } from '@fluid-coding/contracts';
 import { tasks as seedTasks } from '../mock/tasks';
-import { buildLocalTask, filterTasks } from '../lib/tasksMock';
+import { buildLocalTask, filterTasks, type TaskQueryParams } from '../lib/tasksMock';
 import { taskBrief as makeMockBrief } from '../lib/taskBrief';
 import { apiMode, getJson, sendJson } from './client';
 
 // Task seam: mock-first, /api/tasks when VITE_API_MODE=server. Responses are zod-validated.
 
-export type TaskQueryParams = Parameters<typeof taskQueryString>[0];
+export type { TaskQueryParams };
 
 const mockTasks: Task[] = [...seedTasks];
 
