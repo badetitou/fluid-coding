@@ -23,3 +23,17 @@ export function takePendingTaskWork(): TaskWorkStarted | null {
   pending = null;
   return handoff;
 }
+
+/** Fired when an agent turn ends, so the Home page refetches its aggregate. */
+export const agentTurnFinishedEvent = 'fluid:agent-turn-finished';
+
+export function announceAgentTurnFinished(): void {
+  window.dispatchEvent(new CustomEvent(agentTurnFinishedEvent));
+}
+
+/** Asks the shell to open the agent dock (Home "Open dock" when no run exists yet). */
+export const openDockEvent = 'fluid:open-dock';
+
+export function announceOpenDock(): void {
+  window.dispatchEvent(new Event(openDockEvent));
+}

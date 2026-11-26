@@ -6,6 +6,7 @@ import {
   type CheckpointSummary,
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
+import { announceAgentTurnFinished } from '../lib/agentEvents';
 import {
   agentWorkbenchReducer,
   errorMessage,
@@ -73,6 +74,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
       dispatch({ type: 'error', value: errorMessage(error) });
     } finally {
       dispatch({ type: 'busy', value: false });
+      announceAgentTurnFinished();
     }
   }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions]);
 
