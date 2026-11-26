@@ -35,6 +35,7 @@ mod graph;
 mod matrix_spec;
 mod model_bridge;
 mod tags;
+mod task_files;
 mod tasks;
 
 pub use error::IndexError;
@@ -42,6 +43,8 @@ pub use model_bridge::{
     DEFAULT_MAX_DEPTH, ImpactRow, ModelAnalysis, analyze, analyze_with_depth, analyze_with_seeds,
     to_model,
 };
+pub use task_files::{TaskWriteError, create_local_task, next_local_number, save_local_task};
+pub use tasks::load_local_tasks;
 
 use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
 

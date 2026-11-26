@@ -16,11 +16,27 @@ pub enum TaskError {
     InvalidId(String),
 }
 
-type Meta = BTreeMap<String, Option<String>>;
+pub(super) type Meta = BTreeMap<String, Option<String>>;
+
+/// A parsed local issue plus what the file said that the `Task` cannot carry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedIssue {
+    pub task: Task,
+    /// Original `status:` token as written in the file, `None` when the key was absent.
+    pub status_token: Option<String>,
+    /// Non-fatal problems, e.g. an unknown status that loaded as `todo`.
+    pub warnings: Vec<String>,
+}
 
 /// Parse the badetitou-team local issue format: Markdown with `key: value` frontmatter. Unknown keys
 /// are preserved so `board.py` and existing project workflows keep working.
 pub fn parse_local_markdown(text: &str) -> Result<Task, TaskError> {
+    parse_local_issue(text).map(|issue| issue.task)
+}
+
+/// Like [`parse_local_markdown`], also reporting the original status token and warnings. An unknown
+/// status loads as `todo` with a warning instead of dropping the issue (ADR-0032 rule 4).
+pub fn parse_local_issue(text: &str) -> Result<ParsedIssue, TaskError> {
     let (meta, body) = split_frontmatter(text)?;
     let id = required(&meta, "id")?;
     let number = id
@@ -31,8 +47,11 @@ pub fn parse_local_markdown(text: &str) -> Result<Task, TaskError> {
         .get("status")
         .and_then(Option::as_deref)
         .unwrap_or("todo");
-    let status = TaskStatus::parse(status_text)
-        .ok_or_else(|| TaskError::UnknownStatus(status_text.to_string()))?;
+    let mut warnings = Vec::new();
+    let status = TaskStatus::parse(status_text).unwrap_or_else(|| {
+        warnings.push(TaskError::UnknownStatus(status_text.to_string()).to_string());
+        TaskStatus::Todo
+    });
     let created_at = normalize_date(meta.get("created").and_then(Option::as_deref));
     let updated_at = meta
         .get("updated")
@@ -43,7 +62,7 @@ pub fn parse_local_markdown(text: &str) -> Result<Task, TaskError> {
     let remote_key =
         optional(&meta, "remote_key").or_else(|| derive_remote_key(remote_url.as_deref()));
 
-    Ok(Task {
+    let task = Task {
         version: 1,
         key: local_key(number),
         source: TaskSource::Local,
@@ -69,6 +88,14 @@ pub fn parse_local_markdown(text: &str) -> Result<Task, TaskError> {
             changes: list(&meta, "changes"),
             pull_requests: list(&meta, "pull_requests"),
         },
+    };
+    Ok(ParsedIssue {
+        task,
+        status_token: meta
+            .get("status")
+            .and_then(Option::as_deref)
+            .map(str::to_string),
+        warnings,
     })
 }
 
@@ -112,7 +139,7 @@ pub fn default_body() -> String {
     "## Context\n\n## Acceptance criteria\n- [ ] \n\n## Out of scope\n".to_string()
 }
 
-fn split_frontmatter(text: &str) -> Result<(Meta, String), TaskError> {
+pub(super) fn split_frontmatter(text: &str) -> Result<(Meta, String), TaskError> {
     let text = text.trim_start();
     let rest = text
         .strip_prefix("---\n")
@@ -163,7 +190,7 @@ fn list(meta: &Meta, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn joined(values: &[String]) -> Option<String> {
+pub(super) fn joined(values: &[String]) -> Option<String> {
     if values.is_empty() {
         None
     } else {
@@ -171,11 +198,11 @@ fn joined(values: &[String]) -> Option<String> {
     }
 }
 
-fn kv(key: &str, value: Option<String>) -> String {
+pub(super) fn kv(key: &str, value: Option<String>) -> String {
     format!("{}: {}", key, value.unwrap_or_else(|| "null".into()))
 }
 
-fn single_line(value: &str) -> String {
+pub(super) fn single_line(value: &str) -> String {
     value.replace(['\r', '\n'], " ")
 }
 

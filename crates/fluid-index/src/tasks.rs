@@ -3,12 +3,29 @@
 
 use std::{collections::BTreeSet, fs, path::Path};
 
-use fluid_core::{Project, Task, parse_local_markdown};
+use fluid_core::{Project, Task, TaskWarning, parse_local_issue};
 
 pub(crate) fn load(project: &Project, warnings: &mut Vec<String>) -> Vec<Task> {
+    let (tasks, found) = scan(project);
+    warnings.extend(found.into_iter().map(|warning| warning.message));
+    tasks
+}
+
+/// Local issues plus every problem found reading them. Unknown statuses load as `todo` with a
+/// warning; nothing is dropped except unreadable, malformed or duplicate files.
+pub fn load_local_tasks(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
+    scan(project)
+}
+
+pub(crate) fn local_enabled(project: &Project) -> bool {
     let configured = &project.settings.task_providers;
-    if !configured.is_empty() && !configured.iter().any(|provider| provider == "local") {
-        return Vec::new();
+    configured.is_empty() || configured.iter().any(|provider| provider == "local")
+}
+
+fn scan(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
+    let mut warnings = Vec::new();
+    if !local_enabled(project) {
+        return (Vec::new(), warnings);
     }
 
     let root = Path::new(&project.workspace_root);
@@ -23,10 +40,10 @@ pub(crate) fn load(project: &Project, warnings: &mut Vec<String>) -> Vec<Task> {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => {
-                warnings.push(format!(
-                    "cannot read local issues in repo `{}`: {error}",
-                    repo.key
-                ));
+                warnings.push(TaskWarning {
+                    path: format!("{}/.claude/issues", repo.path),
+                    message: format!("cannot read local issues in repo `{}`: {error}", repo.key),
+                });
                 continue;
             }
         };
@@ -48,28 +65,48 @@ pub(crate) fn load(project: &Project, warnings: &mut Vec<String>) -> Vec<Task> {
             let file = match project.scope_path(&repo.key, &relative) {
                 Ok(scoped) => scoped.absolute_path,
                 Err(error) => {
-                    warnings.push(format!("invalid issue path `{relative}`: {error}"));
+                    warnings.push(warn(
+                        &relative,
+                        format!("invalid issue path `{relative}`: {error}"),
+                    ));
                     continue;
                 }
             };
             let text = match fs::read_to_string(&file) {
                 Ok(text) => text,
                 Err(error) => {
-                    warnings.push(format!("cannot read issue `{relative}`: {error}"));
+                    warnings.push(warn(
+                        &relative,
+                        format!("cannot read issue `{relative}`: {error}"),
+                    ));
                     continue;
                 }
             };
-            let task = match parse_local_markdown(&text) {
-                Ok(task) => task,
+            let task = match parse_local_issue(&text) {
+                Ok(issue) => {
+                    for message in issue.warnings {
+                        warnings.push(warn(
+                            &relative,
+                            format!("issue `{relative}`: {message}; loaded as todo"),
+                        ));
+                    }
+                    issue.task
+                }
                 Err(error) => {
-                    warnings.push(format!("invalid issue `{relative}`: {error}"));
+                    warnings.push(warn(
+                        &relative,
+                        format!("invalid issue `{relative}`: {error}"),
+                    ));
                     continue;
                 }
             };
             if !seen.insert(task.key.clone()) {
-                warnings.push(format!(
-                    "duplicate task `{}` in repo `{}`; skipped",
-                    task.key, repo.key
+                warnings.push(warn(
+                    &relative,
+                    format!(
+                        "duplicate task `{}` in repo `{}`; skipped",
+                        task.key, repo.key
+                    ),
                 ));
                 continue;
             }
@@ -77,5 +114,12 @@ pub(crate) fn load(project: &Project, warnings: &mut Vec<String>) -> Vec<Task> {
         }
     }
     tasks.sort_by(|left, right| left.key.cmp(&right.key));
-    tasks
+    (tasks, warnings)
+}
+
+fn warn(path: &str, message: String) -> TaskWarning {
+    TaskWarning {
+        path: path.to_string(),
+        message,
+    }
 }
