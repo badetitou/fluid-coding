@@ -19,6 +19,7 @@ pub mod sessions;
 pub mod setup;
 pub mod tags;
 pub mod tasks;
+pub mod tools;
 
 pub use change::*;
 pub use checks::*;
@@ -42,6 +43,7 @@ pub use sessions::*;
 pub use setup::*;
 pub use tags::*;
 pub use tasks::*;
+pub use tools::*;
 
 /// Version of the wire contract. Bump on breaking changes.
 pub const CONTRACT_VERSION: u32 = 1;

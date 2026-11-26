@@ -6,6 +6,7 @@ import { Pill } from '../components/Pill';
 import { SessionList } from '../components/SessionList';
 import { Metric } from '../components/Metric';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { useToolCatalog } from '../hooks/useToolCatalog';
 import { analysisHref } from '../lib/analysisUrl';
 import { ForgeAccountsPanel } from './agents/ForgeAccountsPanel';
 import { ProviderList } from './agents/ProviderList';
@@ -20,8 +21,10 @@ interface AgentsPageProps {
 export function AgentsPage({ embedded = false }: AgentsPageProps) {
   const { sessions } = useWorkspace();
   const facts = useAgentFacts();
+  const { tools, error: toolsError } = useToolCatalog();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const activeSessions = activeSessionCount(sessions);
+  const writeTools = tools.filter((tool) => tool.access === 'write').length;
   const toggleSession = (id: string) =>
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -40,12 +43,14 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
                 {activeSessions} active
               </Pill>
               <Pill tone="muted">{facts.agents.length} agent manifests</Pill>
+              <Pill tone="muted">{tools.length} tools</Pill>
             </div>
           }
         />
       )}
 
       {facts.error ? <p className="task-error">{facts.error}</p> : null}
+      {toolsError ? <p className="task-error">Tool catalogue unavailable: {toolsError}</p> : null}
 
       <div className="metric-strip">
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />
@@ -56,6 +61,7 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
           value={detectedProviderCount(facts.general)}
           detail="General settings"
         />
+        <Metric label="tools" value={tools.length} detail={`${writeTools} write · /api/tools`} />
       </div>
 
       <div className="agents-layout">
@@ -75,11 +81,27 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             <SessionList sessions={sessions} selectedIds={selectedIds} onToggle={toggleSession} />
           </Panel>
 
-          <Panel title="MCP tools" subtitle="not exposed by the server yet" flush>
-            <p className="agent-empty">
-              Tool catalogue not exposed by the server yet. No tool list is shown until GET
-              /api/tools exists.
-            </p>
+          <Panel
+            title="Tools"
+            subtitle="descriptors served by the running agent server"
+            actions={<Pill tone="muted">{writeTools} write</Pill>}
+            flush
+          >
+            {!toolsError && tools.length === 0 ? (
+              <p className="panel-note">No tools are served by this server.</p>
+            ) : null}
+            <ul className="tool-grid">
+              {tools.map((tool) => (
+                <li key={tool.name} className="tool-card" data-access={tool.access}>
+                  <div className="tool-title">
+                    <code className="tool-name">{tool.name}</code>
+                    <Pill tone={tool.access === 'write' ? 'violet' : 'muted'}>{tool.access}</Pill>
+                  </div>
+                  <p className="tool-summary">{tool.summary}</p>
+                  {tool.params ? <code className="tool-params">{tool.params}</code> : null}
+                </li>
+              ))}
+            </ul>
           </Panel>
 
           <ProviderList

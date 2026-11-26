@@ -32,6 +32,8 @@ import {
   type PluginManifest,
   type RestoreCheckpointResult,
   type SessionGraph,
+  type ToolDescriptor,
+  toolCatalogSchema,
 } from '@fluid-coding/contracts';
 import { apiMode, deleteJson, getJson, sendJson } from './client';
 import {
@@ -161,6 +163,12 @@ export const codingApi = {
   narrativePlugins(): Promise<PluginManifest[]> {
     if (apiMode === 'mock') return Promise.resolve(mockNarrativePlugins());
     return getJson<unknown>('/narrative/plugins').then((value) => narrativePluginsSchema.parse(value));
+  },
+
+  /** Server-owned tool catalogue; mock mode has no server, so it exposes no tools. */
+  tools(): Promise<ToolDescriptor[]> {
+    if (apiMode === 'mock') return Promise.resolve([]);
+    return getJson<unknown>('/tools').then((value) => toolCatalogSchema.parse(value));
   },
 
   narrative(id: string, request: NarrativeRequest): Promise<NarrativeResponse> {

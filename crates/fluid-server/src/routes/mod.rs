@@ -20,6 +20,7 @@ mod task_forge;
 mod task_intake;
 mod task_local;
 mod tasks;
+mod tools;
 
 use axum::{
     Router,
@@ -59,6 +60,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/entity/{key}", get(general::entity))
         .route("/relations/{key}", get(general::relations))
         .route("/tags", get(general::tags).post(general::upsert_tag))
+        .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
         .route("/tasks/intake", post(task_intake::intake))

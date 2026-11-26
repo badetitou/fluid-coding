@@ -100,7 +100,9 @@ describe('agents tab', () => {
     ]) {
       expect(html).not.toContain(invented);
     }
-    expect(html).toContain('Tool catalogue not exposed by the server yet');
+    expect(html).toContain('descriptors served by the running agent server');
+    expect(html).toContain('No tools are served by this server.');
+    expect(html).toContain('/api/tools');
     expect(html).toContain('Demo mode: no forge accounts are available');
   });
 });
