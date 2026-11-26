@@ -262,7 +262,7 @@ async fn change_brief_maps_review_facts_without_body_text() {
     let ForgeResponse::Review(detail) = response else {
         panic!("expected a review response");
     };
-    let brief: Value = to_change_brief(&detail);
+    let brief: Value = serde_json::to_value(to_change_brief(&detail)).expect("serialize brief");
     assert_eq!(brief["id"], "github:badetitou/fluid#8");
     assert_eq!(brief["base"], "main");
     assert_eq!(brief["head"], "forge-port");

@@ -45,9 +45,9 @@ pub use model_bridge::{
     DEFAULT_MAX_DEPTH, ImpactRow, ModelAnalysis, analyze, analyze_with_depth, analyze_with_seeds,
     to_model,
 };
+pub use model_rows::{DegreeRow, MAX_DEGREE_ROWS, MAX_UNUSED_ROWS, UnusedRow};
 pub use task_files::{TaskWriteError, create_local_task, next_local_number, update_local_task};
 pub use tasks::load_local_tasks;
-pub use model_rows::{DegreeRow, MAX_DEGREE_ROWS, MAX_UNUSED_ROWS, UnusedRow};
 
 use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
 
