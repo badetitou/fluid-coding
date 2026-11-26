@@ -93,7 +93,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
       {tab === 'chat' ? (
         <>
           <div className="dock-scroll chat-scroll">
-            {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome onPrompt={workbench.setPrompt} /> : null}
+            {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome /> : null}
             <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
               agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running} />
             {patches.length > 0 ? (
