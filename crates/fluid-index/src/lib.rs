@@ -26,11 +26,13 @@ mod changes;
 mod baseline;
 mod branch;
 mod worktree;
+mod worktree_list;
 
 pub use baseline::{BaselineAnalysis, analyze_at as analyze_baseline};
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
 pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
+pub use worktree_list::{WorktreeEntry, WorktreeListError, linked_task_key, list_worktrees};
 mod error;
 mod files;
 mod graph;

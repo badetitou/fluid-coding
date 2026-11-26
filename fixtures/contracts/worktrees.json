@@ -1,0 +1,23 @@
+[
+  {
+    "path": "/work/fluid-coding",
+    "branch": "main",
+    "ahead": 0,
+    "isMain": true,
+    "taskKey": null
+  },
+  {
+    "path": "/work/fluid-coding/.fluid-coding/worktrees/local-16-0123456789abcdef",
+    "branch": "16-worktree-switcher",
+    "ahead": 2,
+    "isMain": false,
+    "taskKey": "local:16"
+  },
+  {
+    "path": "/work/scratch",
+    "branch": null,
+    "ahead": null,
+    "isMain": false,
+    "taskKey": null
+  }
+]

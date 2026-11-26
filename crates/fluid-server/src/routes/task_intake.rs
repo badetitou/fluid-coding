@@ -137,16 +137,22 @@ pub(crate) fn build_prompt(messages: &[IntakeMessage]) -> String {
 }
 
 /// Reads the first JSON object in the agent output and checks the fields the web client relies on.
+/// Output with no usable JSON object is shown as a plain reply with no draft.
 pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
-    let start = text
-        .find('{')
-        .ok_or_else(|| "the agent reply has no JSON object".to_string())?;
-    let end = text
-        .rfind('}')
-        .filter(|end| *end >= start)
-        .ok_or_else(|| "the agent reply has no closing brace".to_string())?;
-    let mut reply: IntakeReply = serde_json::from_str(&text[start..=end])
-        .map_err(|error| format!("the agent reply is not a valid intake reply: {error}"))?;
+    let plain = text.trim();
+    if plain.is_empty() {
+        return Err("the agent reply is empty".into());
+    }
+    let parsed = text.find('{').and_then(|start| {
+        let end = text.rfind('}').filter(|end| *end >= start)?;
+        serde_json::from_str::<IntakeReply>(&text[start..=end]).ok()
+    });
+    let Some(mut reply) = parsed else {
+        return Ok(IntakeReply {
+            reply: plain.to_string(),
+            draft: None,
+        });
+    };
     reply.reply = reply.reply.trim().to_string();
     if reply.reply.is_empty() {
         return Err("the agent reply has an empty reply".into());
@@ -205,9 +211,27 @@ mod tests {
     }
 
     #[test]
-    fn rejects_output_without_a_json_object() {
-        assert!(parse_reply("I cannot help with that.").is_err());
-        assert!(parse_reply("} before {").is_err());
+    fn shows_output_without_a_json_object_as_a_plain_reply() {
+        let reply = parse_reply("  I cannot help with that.\n").expect("plain");
+        assert_eq!(reply.reply, "I cannot help with that.");
+        assert!(reply.draft.is_none());
+        assert_eq!(
+            parse_reply("} before {").expect("plain").reply,
+            "} before {"
+        );
+        assert_eq!(
+            parse_reply("Try {this} one").expect("plain").reply,
+            "Try {this} one"
+        );
+        assert!(parse_reply("  \n").is_err());
+    }
+
+    #[test]
+    fn reads_a_fenced_json_reply() {
+        let text =
+            "```json\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export\"}}\n```";
+        let reply = parse_reply(text).expect("fenced");
+        assert_eq!(reply.draft.expect("draft").title, "Export");
     }
 
     #[test]
