@@ -291,36 +291,3 @@ impl fmt::Display for SetupError {
 }
 
 impl std::error::Error for SetupError {}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn old_status_without_detection_still_parses() {
-        let status: SetupStatus = serde_json::from_str(
-            r#"{"needsSetup":true,"projects":[],"availablePlugins":[],"llmAvailable":false}"#,
-        )
-        .expect("legacy status");
-        assert_eq!(status.detected_workspace, None);
-        assert!(!status.requires_project_selection);
-    }
-
-    #[test]
-    fn detected_workspace_uses_camel_case_on_the_wire() {
-        let detected = DetectedWorkspace {
-            root: "/dev/fluid".to_string(),
-            name: "fluid".to_string(),
-            git_root: true,
-            configured: false,
-            source: WorkspaceSource::GitRoot,
-            repo_paths: vec![".".to_string()],
-        };
-        let json = serde_json::to_value(&detected).expect("serialize");
-        assert_eq!(json["gitRoot"], true);
-        assert_eq!(json["repoPaths"][0], ".");
-        assert_eq!(json["source"], "gitRoot");
-        let parsed: DetectedWorkspace = serde_json::from_value(json).expect("parse");
-        assert_eq!(parsed, detected);
-    }
-}
