@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use fluid_core::{ForgeKind, PluginError};
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, Method, StatusCode};
 use serde_json::Value;
 
 use super::{StoredAccount, forge_error};
@@ -72,9 +72,28 @@ impl<'a> ForgeHttp<'a> {
 
     /// Writes reach the same token-bearing service as reads; no token or URL enters an error.
     pub(super) async fn post(&self, path: &str, payload: &Value) -> Result<Value, PluginError> {
+        self.write(Method::POST, path, payload).await
+    }
+
+    /// GitHub updates an issue with PATCH, GitLab with PUT.
+    pub(super) async fn update(
+        &self,
+        method: Method,
+        path: &str,
+        payload: &Value,
+    ) -> Result<Value, PluginError> {
+        self.write(method, path, payload).await
+    }
+
+    async fn write(
+        &self,
+        method: Method,
+        path: &str,
+        payload: &Value,
+    ) -> Result<Value, PluginError> {
         let response = self
             .client
-            .post(self.url(path))
+            .request(method, self.url(path))
             .bearer_auth(&self.account.token)
             .timeout(Duration::from_secs(20))
             .json(payload)

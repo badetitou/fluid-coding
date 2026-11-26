@@ -1,3 +1,4 @@
+mod issue_close_tests;
 mod issue_create_tests;
 mod mock;
 mod review_tests;

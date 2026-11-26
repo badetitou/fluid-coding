@@ -6,7 +6,7 @@ import { z } from 'zod';
 export const taskSourceSchema = z.enum(['local', 'github', 'gitlab']);
 export type TaskSource = z.infer<typeof taskSourceSchema>;
 
-export const taskStatusSchema = z.enum(['todo', 'in_progress', 'in_review', 'done']);
+export const taskStatusSchema = z.enum(['todo', 'in_progress', 'in_review', 'done', 'archived']);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 
 export const taskStatusLabels: Record<TaskStatus, string> = {
@@ -14,6 +14,7 @@ export const taskStatusLabels: Record<TaskStatus, string> = {
   in_progress: 'In Progress',
   in_review: 'In Review',
   done: 'Done',
+  archived: 'Archived',
 };
 
 export const taskLinksSchema = z.object({

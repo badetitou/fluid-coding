@@ -5,17 +5,19 @@ import {
   type TaskStatus,
 } from '@fluid-coding/contracts';
 
-export const taskStatuses: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done'];
+/** Board columns. `archived` is a status, but it lives in its own view, never in a column. */
+export type BoardStatus = Exclude<TaskStatus, 'archived'>;
+export const taskStatuses: BoardStatus[] = ['todo', 'in_progress', 'in_review', 'done'];
 
-export function groupByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
-  const board: Record<TaskStatus, Task[]> = {
+export function groupByStatus(tasks: Task[]): Record<BoardStatus, Task[]> {
+  const board: Record<BoardStatus, Task[]> = {
     todo: [],
     in_progress: [],
     in_review: [],
     done: [],
   };
   for (const task of tasks) {
-    board[task.status].push(task);
+    if (task.status !== 'archived') board[task.status].push(task);
   }
   for (const column of Object.values(board)) {
     column.sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
@@ -63,7 +65,7 @@ export function taskOpenUrl(remoteUrl: string | undefined): string | null {
 }
 
 export function openCount(tasks: Task[]): number {
-  return tasks.filter((task) => task.status !== 'done').length;
+  return tasks.filter((task) => task.status !== 'done' && task.status !== 'archived').length;
 }
 
 export function acceptanceProgress(brief: TaskBrief): string {
@@ -72,6 +74,7 @@ export function acceptanceProgress(brief: TaskBrief): string {
 }
 
 export function nextStatus(status: TaskStatus): TaskStatus {
+  if (status === 'archived') return status;
   const index = taskStatuses.indexOf(status);
   return taskStatuses[Math.min(index + 1, taskStatuses.length - 1)] ?? status;
 }

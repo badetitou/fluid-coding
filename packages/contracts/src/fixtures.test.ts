@@ -118,7 +118,8 @@ describe('tasks fixture', () => {
   it('parses local, GitHub and GitLab issues on one board', () => {
     const tasks = taskSchema.array().parse(loadFixture('tasks.json'));
 
-    expect(tasks).toHaveLength(4);
+    expect(tasks).toHaveLength(5);
+    expect(tasks.find((task) => task.key === 'local:14')?.status).toBe('archived');
     expect(new Set(tasks.map((task) => task.source))).toEqual(new Set(['local', 'github', 'gitlab']));
     expect(tasks.find((task) => task.key === 'local:13')?.parent).toBe('local:12');
     expect(tasks.every((task) => task.version === 1)).toBe(true);

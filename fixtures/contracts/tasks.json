@@ -103,5 +103,25 @@
       "changes": [],
       "pullRequests": []
     }
+  },
+  {
+    "version": 1,
+    "key": "local:14",
+    "source": "local",
+    "number": 14,
+    "title": "Drop the old board experiment",
+    "body": "## Context\nSuperseded.\n\n## Acceptance criteria\n- [ ] Nothing\n\n## Out of scope\nEverything.",
+    "status": "archived",
+    "children": [],
+    "labels": [],
+    "assignees": [],
+    "createdAt": "2026-11-21T08:00:00Z",
+    "updatedAt": "2026-11-26T09:00:00Z",
+    "links": {
+      "symbols": [],
+      "cells": [],
+      "changes": [],
+      "pullRequests": []
+    }
   }
 ]

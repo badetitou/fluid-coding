@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{Task, TaskQuery, TaskSource, model::default_limit};
+use super::{Task, TaskQuery, TaskSource, TaskStatus, model::default_limit};
 
 impl Default for TaskQuery {
     fn default() -> Self {
@@ -104,7 +104,14 @@ impl TaskStore {
             .map(|value| value.to_ascii_lowercase());
         let mut tasks =
             self.values()
-                .filter(|task| query.statuses.is_empty() || query.statuses.contains(&task.status))
+                .filter(|task| {
+                    // Archived tasks only appear when a query names the status explicitly.
+                    if query.statuses.is_empty() {
+                        task.status != TaskStatus::Archived
+                    } else {
+                        query.statuses.contains(&task.status)
+                    }
+                })
                 .filter(|task| query.source.is_none_or(|source| task.source == source))
                 .filter(|task| {
                     query.labels.is_empty()
@@ -147,7 +154,7 @@ impl TaskStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tasks::{TaskPatch, TaskStatus, providers::local_key};
+    use crate::tasks::{TaskPatch, providers::local_key};
 
     fn task(number: u64, status: TaskStatus, labels: &[&str]) -> Task {
         let mut task = Task::local(number, format!("Task {number}"), "2026-11-25T10:00:00Z");
@@ -189,5 +196,26 @@ mod tests {
             store.get("local:1").map(|t| t.children.clone()),
             Some(vec![local_key(2)])
         );
+    }
+
+    #[test]
+    fn archived_tasks_are_hidden_unless_the_query_asks_for_them() {
+        let store = TaskStore::from_tasks([
+            task(1, TaskStatus::Todo, &[]),
+            task(2, TaskStatus::Archived, &[]),
+        ]);
+        let keys = |query: &TaskQuery| {
+            store
+                .list(query)
+                .into_iter()
+                .map(|task| task.key)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(keys(&TaskQuery::default()), vec![local_key(1)]);
+        let archived = TaskQuery {
+            statuses: vec![TaskStatus::Archived],
+            ..TaskQuery::default()
+        };
+        assert_eq!(keys(&archived), vec![local_key(2)]);
     }
 }

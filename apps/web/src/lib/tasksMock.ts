@@ -6,9 +6,10 @@ export type TaskQueryParams = Parameters<typeof taskQuery>[0];
 export function filterTasks(tasks: readonly Task[], query: TaskQueryParams): Task[] {
   let result = [...tasks];
   if (query.source) result = result.filter((task) => task.source === query.source);
-  if (query.statuses?.length) {
-    result = result.filter((task) => query.statuses?.includes(task.status));
-  }
+  // Like the server: archived tasks only show when the query names the status.
+  result = query.statuses?.length
+    ? result.filter((task) => query.statuses?.includes(task.status))
+    : result.filter((task) => task.status !== 'archived');
   if (query.labels?.length) {
     result = result.filter((task) => query.labels?.some((label) => task.labels.includes(label)));
   }

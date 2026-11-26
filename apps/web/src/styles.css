@@ -569,6 +569,19 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-card-open:hover { background: var(--teal-dim); color: var(--teal); }
 .task-advance { justify-self: end; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-3); color: var(--ink-2); font-size: 10px; }
 .task-advance:hover { border-color: var(--teal); color: var(--teal); }
+.task-card-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.task-delete { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink-3); font-size: 10px; }
+.task-delete:hover { border-color: var(--red); background: var(--red-dim); color: var(--red); }
+.btn-danger { border-color: var(--red); background: var(--red-dim); color: var(--red); }
+.btn-danger:hover:not(:disabled) { background: var(--red); color: var(--bg); }
+.confirm-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.confirm-dialog { width: min(420px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-2); box-shadow: 0 18px 55px rgba(0, 0, 0, 0.35); }
+.confirm-dialog h2 { margin: 0 0 8px; font-size: 15px; }
+.confirm-dialog p { margin: 0 0 16px; color: var(--ink-2); font-size: 13px; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.archived-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.archived-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.archived-title { flex: 1; min-width: 0; color: var(--ink-2); }
 .task-create { max-width: 640px; }
 .task-create .task-body-input { min-height: 120px; }
 .task-detail { position: sticky; top: 0; }
