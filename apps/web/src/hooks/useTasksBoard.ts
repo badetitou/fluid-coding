@@ -21,7 +21,7 @@ export function useTasksBoard() {
 
   const refresh = useCallback(async () => {
     try {
-      const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings()]);
+      const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings().catch((): TaskWarning[] => [])]);
       setTasks(loaded);
       setWarnings(found);
       setError(null);

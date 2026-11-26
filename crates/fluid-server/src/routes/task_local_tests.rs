@@ -146,3 +146,132 @@ async fn demo_mode_has_no_warnings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(warnings, json!([]));
 }
+
+#[tokio::test]
+async fn a_patch_keeps_edits_made_on_disk_since_the_last_load() {
+    let root = project_copy();
+    let app = app_on(&root);
+    let file = root.join(".claude/issues/1-demo-videos.md");
+    fs::write(&file, PARKED.replace("Body.", "Body edited by board.py.")).expect("external edit");
+    let (status, moved) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/local%3A1",
+        json!({ "status": "in_review" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        moved["body"]
+            .as_str()
+            .is_some_and(|b| b.contains("edited by board.py"))
+    );
+    let text = fs::read_to_string(&file).expect("file");
+    assert!(text.contains("Body edited by board.py.") && text.contains("status: in-review"));
+    fs::remove_dir_all(root).ok();
+}
+
+#[tokio::test]
+async fn patching_a_task_whose_file_vanished_is_a_404_and_refreshes_the_cache() {
+    let root = project_copy();
+    let app = app_on(&root);
+    fs::remove_file(root.join(".claude/issues/1-demo-videos.md")).expect("remove");
+    let (status, _) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/local%3A1",
+        json!({ "status": "done" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, tasks) = get_on(&app, "/api/tasks").await;
+    assert_eq!(tasks, json!([]));
+    assert_eq!(
+        fs::read_dir(root.join(".claude/issues"))
+            .expect("dir")
+            .count(),
+        0
+    );
+    fs::remove_dir_all(root).ok();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failed_patch_leaves_the_cache_and_the_file_untouched() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = project_copy();
+    let app = app_on(&root);
+    let dir = root.join(".claude/issues");
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).expect("read-only");
+    let (status, _) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/local%3A1",
+        json!({ "status": "done" }),
+    )
+    .await;
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).expect("restore");
+    // Running as root would ignore the mode; then the write simply succeeds.
+    if status == StatusCode::INTERNAL_SERVER_ERROR {
+        let (_, tasks) = get_on(&app, "/api/tasks").await;
+        assert_eq!(tasks[0]["status"], "todo");
+        let text = fs::read_to_string(dir.join("1-demo-videos.md")).expect("file");
+        assert!(text.contains("status: parked"));
+        let names = fs::read_dir(&dir).expect("dir").count();
+        assert_eq!(names, 1, "no temp file left behind");
+    }
+    fs::remove_dir_all(root).ok();
+}
+
+#[tokio::test]
+async fn concurrent_creations_get_distinct_numbers() {
+    let root = project_copy();
+    let app = app_on(&root);
+    let create = |title: &'static str| {
+        write_on(
+            &app,
+            Method::POST,
+            "/api/tasks",
+            json!({ "title": title, "source": "local" }),
+        )
+    };
+    let ((s1, a), (s2, b), (s3, c)) = tokio::join!(create("One"), create("Two"), create("Three"));
+    assert!([s1, s2, s3].iter().all(|s| *s == StatusCode::OK));
+    let mut keys = [a, b, c]
+        .iter()
+        .map(|t| t["key"].as_str().unwrap_or_default().to_string())
+        .collect::<Vec<_>>();
+    keys.sort();
+    assert_eq!(keys, ["local:2", "local:3", "local:4"]);
+    assert_eq!(
+        fs::read_dir(root.join(".claude/issues"))
+            .expect("dir")
+            .count(),
+        4
+    );
+    fs::remove_dir_all(root).ok();
+}
+
+#[tokio::test]
+async fn startup_and_reload_both_link_children() {
+    let root = project_copy();
+    fs::write(
+        root.join(".claude/issues/2-child.md"),
+        "---\nid: 2\ntitle: Child\nstatus: todo\nparent: 1\n---\nBody\n",
+    )
+    .expect("child");
+    let app = app_on(&root);
+    let (_, parent) = get_on(&app, "/api/tasks/local%3A1").await;
+    assert_eq!(parent["children"], json!(["local:2"]));
+    let (_, created) = write_on(
+        &app,
+        Method::POST,
+        "/api/tasks",
+        json!({ "title": "Another", "source": "local", "parent": "local:1" }),
+    )
+    .await;
+    assert_eq!(created["key"], "local:3");
+    let (_, parent) = get_on(&app, "/api/tasks/local%3A1").await;
+    assert_eq!(parent["children"], json!(["local:2", "local:3"]));
+    fs::remove_dir_all(root).ok();
+}

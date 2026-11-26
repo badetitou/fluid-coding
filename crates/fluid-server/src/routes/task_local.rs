@@ -3,7 +3,10 @@
 //! them after every write. Without a project (demo fixtures) tasks stay in memory only.
 
 use axum::{Json, extract::State};
-use fluid_core::{Project, Task, TaskDraft, TaskPatch, TaskSource, TaskStore, TaskWarning};
+use fluid_core::{
+    Project, Task, TaskDraft, TaskPatch, TaskSource, TaskStatus, TaskStore, TaskWarning,
+};
+use fluid_index::TaskWriteError;
 
 use crate::{AppState, error::ApiError, time::now_iso};
 
@@ -17,16 +20,16 @@ async fn persistent_project(state: &AppState) -> Option<Project> {
     }
 }
 
+/// Runs a blocking file operation; the inner result keeps the typed write error.
 async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, fluid_index::TaskWriteError> + Send + 'static,
-) -> Result<T, ApiError> {
+    work: impl FnOnce() -> Result<T, TaskWriteError> + Send + 'static,
+) -> Result<Result<T, TaskWriteError>, ApiError> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|error| ApiError::internal(format!("task write stopped: {error}")))?
-        .map_err(ApiError::from)
+        .map_err(|error| ApiError::internal(format!("task write stopped: {error}")))
 }
 
-/// Replaces the local snapshot with what is on disk, then rebuilds the in-memory child links.
+/// Replaces the local snapshot with what is on disk (children are re-linked by the store).
 async fn reload(project: &Project, tasks: &mut TaskStore) -> Result<(), ApiError> {
     let project = project.clone();
     let (local, _warnings) =
@@ -34,16 +37,6 @@ async fn reload(project: &Project, tasks: &mut TaskStore) -> Result<(), ApiError
             .await
             .map_err(|error| ApiError::internal(format!("task reload stopped: {error}")))?;
     tasks.replace_source(TaskSource::Local, local);
-    let links = tasks
-        .values()
-        .filter(|task| task.source == TaskSource::Local)
-        .filter_map(|task| task.parent.clone().map(|parent| (parent, task.key.clone())))
-        .collect::<Vec<_>>();
-    for (parent, child) in links {
-        if let Some(parent) = tasks.get_mut(&parent) {
-            parent.children.push(child);
-        }
-    }
     Ok(())
 }
 
@@ -78,37 +71,77 @@ pub(super) async fn create_local(
         return Ok(task);
     };
     let written_project = project.clone();
-    let created = blocking(move || fluid_index::create_local_task(&written_project, build)).await?;
+    let created =
+        blocking(move || fluid_index::create_local_task(&written_project, build)).await??;
     reload(&project, tasks).await?;
     Ok(tasks.get(&created.key).cloned().unwrap_or(created))
 }
 
-/// Applies a patch to a local task and persists it before the cache changes.
+/// Applies a patch to a local task. The file on disk is re-read under the store lock and the patch
+/// is applied to that, so edits made outside fluid (board.py, an agent) are never overwritten. The
+/// cache changes only after the write succeeded; a vanished file reloads the cache and is a 404.
 pub(super) async fn patch_local(
     state: &AppState,
     tasks: &mut TaskStore,
     key: &str,
     patch: &TaskPatch,
 ) -> Result<Task, ApiError> {
-    let mut task = tasks
+    let cached = tasks
         .get(key)
         .cloned()
         .ok_or_else(|| ApiError::not_found("task not found"))?;
-    if task.source != TaskSource::Local {
+    if cached.source != TaskSource::Local {
         return Err(ApiError::bad_request(
             "connected forge issues are read-only",
         ));
     }
-    task.apply(patch, &now_iso());
+    let now = now_iso();
     let Some(project) = persistent_project(state).await else {
+        let mut task = cached;
+        task.apply(patch, &now);
         tasks.upsert(task.clone());
         return Ok(task);
     };
+    let number = cached
+        .number
+        .ok_or_else(|| ApiError::bad_request("local task has no number"))?;
     let written_project = project.clone();
-    let to_save = task.clone();
-    blocking(move || fluid_index::save_local_task(&written_project, &to_save)).await?;
+    let patch = patch.clone();
+    let written = blocking(move || {
+        fluid_index::update_local_task(&written_project, number, |task| task.apply(&patch, &now))
+    })
+    .await;
+    if let Err(error) = written? {
+        if matches!(error, TaskWriteError::NotFound(_)) {
+            // The file vanished or stopped parsing: show what is really on disk.
+            reload(&project, tasks).await?;
+        }
+        return Err(error.into());
+    }
     reload(&project, tasks).await?;
-    Ok(tasks.get(key).cloned().unwrap_or(task))
+    tasks
+        .get(key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found after reload"))
+}
+
+/// Moves a local task to in-progress on its branch; forge tasks are left alone.
+pub(super) async fn mark_started(
+    state: &AppState,
+    task: &Task,
+    branch: &str,
+) -> Result<(), ApiError> {
+    if task.source != TaskSource::Local {
+        return Ok(());
+    }
+    let patch = TaskPatch {
+        status: Some(TaskStatus::InProgress),
+        branch: Some(branch.to_string()),
+        ..Default::default()
+    };
+    let mut tasks = state.inner.tasks.write().await;
+    patch_local(state, &mut tasks, &task.key, &patch).await?;
+    Ok(())
 }
 
 /// `GET /api/tasks/warnings`: problems found reading local issue files. Always empty in demo mode.

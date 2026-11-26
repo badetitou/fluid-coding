@@ -110,7 +110,9 @@ impl From<TaskWriteError> for ApiError {
             TaskWriteError::Disabled | TaskWriteError::NoRepo | TaskWriteError::NotLocal => {
                 Self::bad_request(error)
             }
-            TaskWriteError::InvalidPath(_)
+            TaskWriteError::NotFound(_) => Self::not_found(error.to_string()),
+            TaskWriteError::NumberOverflow
+            | TaskWriteError::InvalidPath(_)
             | TaskWriteError::Read { .. }
             | TaskWriteError::Write { .. } => Self::internal(error.to_string()),
         }

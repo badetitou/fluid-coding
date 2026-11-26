@@ -131,6 +131,8 @@ pub(crate) async fn start_task(
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
 
+    // Persist before the agent runs, so a crash mid-run never loses the in-progress state.
+    super::task_local::mark_started(&state, &task, &branch).await?;
     let context = brief_context(&query);
     let brief = make_brief(&task, &context);
     let request = AgentRequest {
@@ -157,16 +159,6 @@ pub(crate) async fn start_task(
         Some(worktree.path.clone()),
     )
     .await?;
-
-    if task.source == TaskSource::Local {
-        let mut tasks = state.inner.tasks.write().await;
-        let patch = TaskPatch {
-            status: Some(TaskStatus::InProgress),
-            branch: Some(branch.clone()),
-            ..Default::default()
-        };
-        super::task_local::patch_local(&state, &mut tasks, &task.key, &patch).await?;
-    }
 
     Ok(Json(StartTaskResponse {
         branch: worktree.branch,
