@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
-import { bodyWithSubtasks } from '../lib/taskIntake';
+import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
 import { creationNotice } from '../lib/tasks';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
 
@@ -74,18 +74,17 @@ export function useTasksBoard() {
   const create = useCallback(
     async (draft: TaskDraft, subtasks: string[] = []) => {
       try {
-        const created = await api.createTask({ ...draft, body: bodyWithSubtasks(draft.body, subtasks) });
-        // Local tasks also get real sub-tasks; forge issues keep the checklist until forges support them.
-        if (created.source === 'local') {
-          for (const subtask of subtasks) {
-            await api.createTask({ title: subtask, body: '', source: 'local', parent: created.key, labels: [] });
-          }
-        }
+        const created = await createTaskWithSubtasks(api, draft, subtasks);
         await refresh();
         setSelectedKey(created.key);
         setNotice(creationNotice(created));
         setShowForm(false);
       } catch (cause) {
+        // A failed sub-task still leaves the parent issue behind: list it before reporting the error.
+        if (cause instanceof SubtaskCreationError) {
+          await refresh();
+          setSelectedKey(cause.parent.key);
+        }
         setError(cause instanceof Error ? cause.message : 'failed to create task');
       }
     },

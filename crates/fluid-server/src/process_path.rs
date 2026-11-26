@@ -1,10 +1,11 @@
 //! Finds the executables that local agents and narrative adapters spawn. A server started from the
 //! macOS app or a Finder launch inherits a minimal PATH, so Homebrew, the official Ollama installer
-//! (`/usr/local/bin`) and `~/.local/bin` are searched after the inherited entries. A stat only: no
-//! shell is evaluated and nothing is spawned here.
+//! (`/usr/local/bin`) and the per-user install locations (`~/.local/bin`, `~/.opencode/bin`) are
+//! searched after the inherited entries. A stat only: no shell is evaluated and nothing is spawned
+//! here.
 
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs,
     path::{Path, PathBuf},
 };
@@ -12,14 +13,32 @@ use std::{
 /// Install locations a GUI-launched process often lacks on PATH.
 const EXTRA_DIRS: &[&str] = &["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"];
 
+/// Per-user install locations appended to the inherited PATH, relative to `HOME`.
+const HOME_BIN_DIRS: &[&str] = &[".local/bin", ".opencode/bin"];
+
 /// The inherited PATH entries followed by the install locations above, in search order.
 fn search_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect())
-        .unwrap_or_default();
+    search_dirs_from(
+        std::env::var_os("PATH").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    )
+}
+
+/// Pure version of [`search_dirs`], so the search order can be tested without touching the process
+/// environment.
+fn search_dirs_from(path: Option<&OsStr>, home: Option<&OsStr>) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = path
+        .map(std::env::split_paths)
+        .into_iter()
+        .flatten()
+        .collect();
     dirs.extend(EXTRA_DIRS.iter().map(PathBuf::from));
-    if let Some(home) = std::env::var_os("HOME") {
-        dirs.push(PathBuf::from(home).join(".local/bin"));
+    if let Some(home) = home {
+        dirs.extend(
+            HOME_BIN_DIRS
+                .iter()
+                .map(|relative| PathBuf::from(home).join(relative)),
+        );
     }
     dirs
 }
@@ -115,5 +134,38 @@ mod tests {
             resolve_program("fluid-definitely-missing-program"),
             PathBuf::from("fluid-definitely-missing-program")
         );
+    }
+
+    #[test]
+    fn searches_user_bin_dirs_after_the_inherited_and_system_dirs() {
+        let dirs = search_dirs_from(
+            Some(OsStr::new("/custom/bin")),
+            Some(OsStr::new("/Users/fluid")),
+        );
+        assert_eq!(
+            dirs,
+            vec![
+                PathBuf::from("/custom/bin"),
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/opt/homebrew/sbin"),
+                PathBuf::from("/usr/local/bin"),
+                PathBuf::from("/Users/fluid/.local/bin"),
+                PathBuf::from("/Users/fluid/.opencode/bin"),
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_an_opencode_installed_under_home_without_an_inherited_path() {
+        let home = scratch_dir("home");
+        let bin = home.join(".opencode/bin");
+        fs::create_dir_all(&bin).expect("opencode bin dir");
+        write_program(&bin, "fluid-test-opencode", 0o755);
+        let found = find_in(
+            &search_dirs_from(None, Some(home.as_os_str())),
+            "fluid-test-opencode",
+        );
+        assert_eq!(found, Some(bin.join("fluid-test-opencode")));
     }
 }

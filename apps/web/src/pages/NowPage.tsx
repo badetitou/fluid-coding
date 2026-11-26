@@ -10,15 +10,18 @@ import { NowHeader } from '../components/now/NowHeader';
 import { NowSkeleton } from '../components/now/NowSkeleton';
 import { ReviewCard } from '../components/now/ReviewCard';
 import { ReviewQueueCard } from '../components/now/ReviewQueueCard';
+import { TaskComposer } from '../components/now/TaskComposer';
 import { eyebrowLabel, fieldError, headerTitle, startDisabledReason } from './now/model';
 import { useNow } from './now/useNow';
 import { useNowActions } from './now/useNowActions';
+import { useTaskComposer } from './now/useTaskComposer';
 
 /** Home: what an agent is doing, what I am working on, what is next, what waits for review. */
 export function NowPage() {
   const { repo } = useWorkspace();
   const { now, loading, refreshing, error, refetch } = useNow();
   const actions = useNowActions(now, refetch);
+  const composer = useTaskComposer(() => refetch(true));
   // Captured once per successful load, so elapsed labels never re-render on a timer.
   const nowMs = useMemo(() => Date.now(), [now]);
 
@@ -29,11 +32,14 @@ export function NowPage() {
       refreshing={refreshing}
     />
   );
+  // The entry point stays usable even when /api/now is loading or failed.
+  const composerBar = <TaskComposer controller={composer} projectName={repo.name} />;
 
   if (!now) {
     return (
       <div className="now-page">
         {header}
+        {composerBar}
         {loading ? (
           <NowSkeleton />
         ) : (
@@ -73,6 +79,7 @@ export function NowPage() {
   return (
     <div className="now-page">
       {header}
+      {composerBar}
       {error ? (
         <div className="now-notice" role="alert">
           <span>Could not refresh Home: {error}</span>

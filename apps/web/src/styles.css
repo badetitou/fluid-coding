@@ -972,3 +972,19 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-intake-role { font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.04em; }
 .task-subtasks { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .task-subtasks li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Home task composer: full width of the Now page, same shell as the dock composer. */
+.home-composer { display: grid; gap: 10px; width: 100%; min-width: 0; }
+.home-composer-bar { margin: 0; }
+.home-composer-bar textarea:disabled { opacity: 0.6; }
+.home-composer-notice { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--ink-2); font-size: 13px; }
+.home-composer-notice a { color: var(--teal); }
+.home-composer-log { max-height: 180px; }
+.home-draft { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--line)); border-radius: var(--r); background: var(--panel); min-width: 0; }
+.home-draft-title { margin: 0; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.home-draft-body p { margin: 2px 0 0; color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
+.home-draft-subtasks { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 12px; }
+.home-draft-more { color: var(--ink-3); list-style: none; margin-left: -18px; }
+.home-draft-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.home-draft-actions small { color: var(--ink-3); font-size: 11px; }
+.home-composer-log:empty { display: none; }

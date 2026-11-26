@@ -46,6 +46,8 @@ Updated: 2026-11-26
 - Agent/narrative plugins wired into the server: `fluid`, `fake`, `opencode`, `claude-code` behind
   `AgentPort`, plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
   `/api/agents/*` and `/api/narrative/*`; zod contracts in `packages/contracts/src/agents.ts`.
+- Agent CLI resolution also searches `~/.local/bin` and `~/.opencode/bin`, so task intake and the
+  dock find opencode even when the macOS app is launched from Finder without shell-profile `PATH`.
 - **Ollama is selectable in Settings → General** ([ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md)):
   the five-provider list now includes `ollama`. The server reads the user's installed models from
   Ollama's local `/api/tags`, proposes the first one and remembers the last saved choice as a command
