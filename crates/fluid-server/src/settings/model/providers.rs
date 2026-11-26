@@ -34,7 +34,7 @@ pub const PROVIDERS: [ProviderDefinition; 5] = [
         id: "opencode",
         label: "opencode",
         default_command: "opencode run --format json",
-        model_command: None,
+        model_command: Some("opencode run -m {model} --format json"),
     },
     ProviderDefinition {
         id: "codex",
