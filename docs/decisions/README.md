@@ -32,5 +32,6 @@
 | [0031](./ADR-0031-mcp-tool-server.md) | MCP tool server: stdio bridge `fluid-coding mcp` proxying fluid-server | proposed |
 | [0034](./ADR-0034-generated-contracts.md) | TypeScript contracts are generated from Rust wire structs (ts-rs) | proposed |
 | [0035](./ADR-0035-task-intake-chat.md) | Task intake: explain an issue to the agent, then create it | accepted |
+| [0036](./ADR-0036-settings-scope-single-source.md) | One source of truth for project trust and settings | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

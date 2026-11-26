@@ -235,3 +235,24 @@
 .settings-reconfigure:hover {
   color: var(--teal);
 }
+
+.project-setting-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.project-setting-field input,
+.project-setting-field select {
+  width: min(260px, 60%);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 12px var(--mono);
+}

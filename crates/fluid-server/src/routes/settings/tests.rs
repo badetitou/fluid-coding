@@ -11,6 +11,12 @@ use crate::{
     settings::model::{DetectionSource, RailPosition},
 };
 
+// Shared with the zod tests. The manifest is the source of truth; the view is its wire projection.
+const PROJECT_MANIFEST_FIXTURE: &str =
+    include_str!("../../../../../fixtures/contracts/project.json");
+const PROJECT_VIEW_FIXTURE: &str =
+    include_str!("../../../../../fixtures/contracts/settings-project.json");
+
 async fn get_json(app: &Router, uri: &str) -> Value {
     let response = app
         .clone()
@@ -123,4 +129,42 @@ async fn project_view_parses_without_a_configured_project() {
         view.data_source,
         super::project::DataSourceView::Demo
     ));
+    assert!(view.tags.is_empty());
+}
+
+#[test]
+fn project_view_fixture_matches_rust_wire() {
+    let expected: Value = serde_json::from_str(PROJECT_VIEW_FIXTURE).expect("fixture json");
+    let view: super::project::ProjectSettingsView =
+        serde_json::from_value(expected.clone()).expect("view");
+    assert_eq!(view.tags, vec!["core", "frontend"]);
+    assert_eq!(serde_json::to_value(view).expect("serialise"), expected);
+}
+
+#[tokio::test]
+async fn project_view_exposes_tags_from_the_active_manifest() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let workspace = std::env::temp_dir().join(format!(
+        "fluid-settings-project-{nanos}-{}",
+        std::process::id()
+    ));
+    let config = workspace.join(".fluid-coding");
+    std::fs::create_dir_all(&config).expect("config dir");
+    std::fs::write(config.join("project.json"), PROJECT_MANIFEST_FIXTURE).expect("manifest");
+
+    let state = crate::AppState::try_new_in(workspace.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    let view: super::project::ProjectSettingsView =
+        serde_json::from_value(get_json(&router, "/api/settings/project").await).expect("view");
+
+    assert!(view.configured);
+    assert_eq!(view.id.as_deref(), Some("atlas"));
+    assert_eq!(view.default_trust, super::project::TrustView::Edit);
+    assert_eq!(view.plugins, vec!["typescript-native", "rust-native"]);
+    assert_eq!(view.tags, vec!["core", "frontend"]);
+    assert_eq!(view.task_providers, vec!["local", "github"]);
+    let _ = std::fs::remove_dir_all(workspace);
 }

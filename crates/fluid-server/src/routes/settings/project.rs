@@ -51,6 +51,9 @@ pub(super) struct ProjectSettingsView {
     pub(super) repos: Vec<ProjectRepoView>,
     pub(super) default_trust: TrustView,
     pub(super) plugins: Vec<String>,
+    // Older views may omit it; a PATCH replaces all settings, so tags must be visible here.
+    #[serde(default)]
+    pub(super) tags: Vec<String>,
     pub(super) task_providers: Vec<String>,
     pub(super) data_source: DataSourceView,
     pub(super) warnings: Vec<String>,
@@ -62,7 +65,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
         .is_configured()
         .then(|| registry.active())
         .flatten();
-    let (id, name, root, repos, default_trust, plugins, task_providers) = match project {
+    let (id, name, root, repos, default_trust, plugins, tags, task_providers) = match project {
         Some(project) => (
             Some(project.id),
             project.name,
@@ -78,6 +81,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
                 .collect(),
             TrustView::from(project.settings.default_trust),
             project.settings.plugins,
+            project.settings.tags,
             project.settings.task_providers,
         ),
         None => (
@@ -86,6 +90,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
             fallback_root(),
             Vec::new(),
             TrustView::Propose,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
         ),
@@ -104,6 +109,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
         repos,
         default_trust,
         plugins,
+        tags,
         task_providers,
         data_source,
         warnings: workspace.warnings.clone(),

@@ -91,29 +91,3 @@ export const providerCatalog: ProviderInfo[] = [
     detail: 'image stopped · live provider',
   },
 ];
-
-export type TrustMode = 'propose-first' | 'checkpoint' | 'read-only';
-
-export interface TrustModeInfo {
-  id: TrustMode;
-  label: string;
-  summary: string;
-}
-
-export const trustModes: TrustModeInfo[] = [
-  {
-    id: 'propose-first',
-    label: 'Propose first',
-    summary: 'Agent writes land as proposals. A human accepts tags and patches before they stick.',
-  },
-  {
-    id: 'checkpoint',
-    label: 'Checkpoint',
-    summary: 'Agents apply directly, but a checkpoint and revert point precedes every write.',
-  },
-  {
-    id: 'read-only',
-    label: 'Read only',
-    summary: 'Tools may read the graph. Writes are refused and audited in the session log.',
-  },
-];

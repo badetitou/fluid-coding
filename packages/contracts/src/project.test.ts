@@ -116,6 +116,64 @@ describe('project validation', () => {
   });
 });
 
+describe('project patch contract', () => {
+  it('mirrors the Rust ProjectPatch fields and keeps every settings field', () => {
+    const patch = projectPatchSchema.parse({
+      name: 'Atlas workspace',
+      activeRepo: 'core',
+      repos: [
+        { key: 'web', path: 'apps/web' },
+        { key: 'core', path: 'crates/core' },
+      ],
+      settings: {
+        defaultTrust: 'auto',
+        plugins: ['typescript-native'],
+        tags: ['core', 'frontend'],
+        taskProviders: ['local', 'github'],
+      },
+      relations: [
+        {
+          fromRepo: 'web',
+          toRepo: 'core',
+          kind: 'dependency',
+          target: '@atlas/core',
+          evidence: 'package.json',
+        },
+      ],
+      unknown: true,
+    });
+    expect(patch).toEqual({
+      name: 'Atlas workspace',
+      activeRepo: 'core',
+      repos: patch.repos,
+      settings: {
+        defaultTrust: 'auto',
+        plugins: ['typescript-native'],
+        tags: ['core', 'frontend'],
+        taskProviders: ['local', 'github'],
+      },
+      relations: patch.relations,
+    });
+    expect(projectPatchSchema.parse({ settings: {} }).settings).toEqual({
+      defaultTrust: 'propose',
+      plugins: [],
+      tags: [],
+      taskProviders: [],
+    });
+  });
+
+  it('rejects invalid trust, repo paths and repo keys before a PATCH is sent', () => {
+    expect(projectPatchSchema.safeParse({ settings: { defaultTrust: 'read-only' } }).success).toBe(
+      false,
+    );
+    expect(
+      projectPatchSchema.safeParse({ repos: [{ key: 'web', path: '../outside' }] }).success,
+    ).toBe(false);
+    expect(projectPatchSchema.safeParse({ activeRepo: 'Bad Key' }).success).toBe(false);
+    expect(projectPatchSchema.safeParse({ repos: [] }).success).toBe(false);
+  });
+});
+
 describe('namespacing helpers', () => {
   it('keeps provider keys local and prefixes at project level', () => {
     expect(makeNamespacedKey('core', 'src/lib.rs#run')).toBe('core::src/lib.rs#run');

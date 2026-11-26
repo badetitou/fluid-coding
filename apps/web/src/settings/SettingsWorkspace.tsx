@@ -82,7 +82,7 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         {tab === 'general' ? (
           <GeneralSettingsPanel controller={general} />
         ) : tab === 'project' ? (
-          <ProjectSettingsPanel view={project.view} error={project.error} />
+          <ProjectSettingsPanel controller={project} />
         ) : (
           <AgentsPage embedded />
         )}
