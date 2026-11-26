@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-coding/contracts';
-import { api } from '../api/client';
+import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { creationNotice } from '../lib/tasks';
 import { announceTaskWorkStarted } from '../lib/agentEvents';

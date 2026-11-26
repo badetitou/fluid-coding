@@ -1,0 +1,99 @@
+import {
+  taskBriefSchema,
+  taskDraftSchema,
+  taskPath,
+  taskProviderManifestSchema,
+  taskQuery as taskQueryString,
+  startTaskResponseSchema,
+  taskSchema,
+  type StartTaskResponse,
+  type Task,
+  type TaskBrief,
+  type TaskContext,
+  type TaskDraft,
+  type TaskPatch,
+  type TaskProviderManifest,
+} from '@fluid-coding/contracts';
+import { tasks as seedTasks } from '../mock/tasks';
+import { buildLocalTask, filterTasks } from '../lib/tasksMock';
+import { taskBrief as makeMockBrief } from '../lib/taskBrief';
+import { apiMode, getJson, sendJson } from './client';
+
+// Task seam: mock-first, /api/tasks when VITE_API_MODE=server. Responses are zod-validated.
+
+export type TaskQueryParams = Parameters<typeof taskQueryString>[0];
+
+const mockTasks: Task[] = [...seedTasks];
+
+function briefQuery(context: TaskContext): string {
+  const params = new URLSearchParams();
+  if (context.filesToRead.length) params.set('files', context.filesToRead.join(','));
+  if (context.commands.length) params.set('commands', context.commands.join(','));
+  if (context.rules.length) params.set('rules', context.rules.join(','));
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export const api = {
+  mode: apiMode,
+  startTask(key: string, context: TaskContext = { filesToRead: [], commands: [], rules: [] }): Promise<StartTaskResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
+    }
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
+      (value) => startTaskResponseSchema.parse(value),
+    );
+  },
+  tasks(query: TaskQueryParams = {}): Promise<Task[]> {
+    if (apiMode === 'mock') {
+      return Promise.resolve(filterTasks(mockTasks, query));
+    }
+    return getJson<unknown>(`/tasks${taskQueryString(query)}`).then((value) =>
+      taskSchema.array().parse(value),
+    );
+  },
+  createTask(draft: TaskDraft): Promise<Task> {
+    const valid = taskDraftSchema.parse(draft);
+    if (apiMode === 'mock') {
+      const task = buildLocalTask(valid, mockTasks, new Date().toISOString());
+      mockTasks.push(task);
+      return Promise.resolve(task);
+    }
+    return sendJson<Task>('/tasks', 'POST', valid).then((value) => taskSchema.parse(value));
+  },
+  patchTask(key: string, patch: TaskPatch): Promise<Task> {
+    if (apiMode === 'mock') {
+      const task = mockTasks.find((item) => item.key === key);
+      if (!task) return Promise.reject(new Error(`unknown task ${key}`));
+      Object.assign(task, patch, { updatedAt: new Date().toISOString() });
+      return Promise.resolve(taskSchema.parse(task));
+    }
+    return sendJson<Task>(`/tasks/${taskPath(key)}`, 'PATCH', patch).then((value) =>
+      taskSchema.parse(value),
+    );
+  },
+  taskBrief(key: string, context: TaskContext): Promise<TaskBrief> {
+    if (apiMode === 'mock') {
+      const task = mockTasks.find((item) => item.key === key);
+      if (!task) return Promise.reject(new Error(`unknown task ${key}`));
+      return Promise.resolve(makeMockBrief(task, context));
+    }
+    return getJson<unknown>(`/tasks/${taskPath(key)}/brief${briefQuery(context)}`).then((value) =>
+      taskBriefSchema.parse(value),
+    );
+  },
+  taskProviders(): Promise<TaskProviderManifest[]> {
+    if (apiMode === 'mock') {
+      return Promise.resolve(
+        taskProviderManifestSchema.array().parse([
+          { id: 'local', label: 'Local board', kind: 'local', capabilities: { read: true, create: true, update: true, moveStatus: true, subTasks: true, board: true, milestone: true, pullRequests: false } },
+          { id: 'github', label: 'GitHub', kind: 'github', capabilities: { read: true, create: true, update: true, moveStatus: true, subTasks: true, board: true, milestone: true, pullRequests: true } },
+          { id: 'gitlab', label: 'GitLab', kind: 'gitlab', capabilities: { read: true, create: true, update: true, moveStatus: true, subTasks: true, board: true, milestone: true, pullRequests: true } },
+        ]),
+      );
+    }
+    return getJson<unknown>('/tasks/providers').then((value) =>
+      taskProviderManifestSchema.array().parse(value),
+    );
+  },
+};
