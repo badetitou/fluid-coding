@@ -8,7 +8,7 @@ use fluid_core::{PluginError, SetupError, TagError};
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::WorktreeStartError;
+use fluid_index::{TaskWriteError, WorktreeStartError};
 use serde_json::json;
 
 #[derive(Debug)]
@@ -100,6 +100,19 @@ impl From<WorktreeStartError> for ApiError {
             WorktreeStartError::Io(_) | WorktreeStartError::Git(_) => {
                 Self::internal(error.to_string())
             }
+        }
+    }
+}
+
+impl From<TaskWriteError> for ApiError {
+    fn from(error: TaskWriteError) -> Self {
+        match error {
+            TaskWriteError::Disabled | TaskWriteError::NoRepo | TaskWriteError::NotLocal => {
+                Self::bad_request(error)
+            }
+            TaskWriteError::InvalidPath(_)
+            | TaskWriteError::Read { .. }
+            | TaskWriteError::Write { .. } => Self::internal(error.to_string()),
         }
     }
 }
