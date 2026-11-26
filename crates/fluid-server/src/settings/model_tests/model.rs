@@ -1,0 +1,212 @@
+use super::*;
+
+#[test]
+fn defaults_have_five_known_providers_and_no_selection() {
+    let settings = GeneralSettings::default();
+    assert_eq!(settings.version, 1);
+    assert_eq!(settings.selected, None);
+    assert!(settings.commands.is_empty());
+    assert_eq!(settings.theme, DEFAULT_THEME);
+    assert_eq!(settings.rail_position, RailPosition::Left);
+    assert_eq!(
+        PROVIDERS.map(|provider| (provider.id, provider.label, provider.default_command)),
+        [
+            ("opencode", "opencode", "opencode run --output-format json"),
+            ("codex", "Codex", "codex exec --json"),
+            ("claude", "Claude", "claude -p --output-format json"),
+            ("copilot", "Copilot", "copilot -p"),
+            ("ollama", "Ollama", ""),
+        ]
+    );
+    assert_eq!(
+        PROVIDERS.last().and_then(|provider| provider.model_command),
+        Some("ollama run {model}")
+    );
+}
+
+#[test]
+fn theme_ids_are_stable_and_validated() {
+    assert_eq!(
+        THEMES,
+        [
+            "fluid-dark",
+            "badetitou-light",
+            "badetitou-dark",
+            "solarized-light",
+            "solarized-dark",
+            "high-contrast",
+        ]
+    );
+    assert!(THEMES.iter().copied().all(is_known_theme));
+    assert!(!is_known_theme("badetitou"));
+    assert_eq!(
+        serde_json::from_str::<GeneralSettings>(r#"{"version":1}"#).expect("old config"),
+        GeneralSettings::default()
+    );
+    assert_eq!(
+        serde_json::from_str::<GeneralSettings>(r#"{"version":1,"theme":"solarized-dark"}"#)
+            .expect("themed config")
+            .theme,
+        "solarized-dark"
+    );
+}
+
+#[test]
+fn patch_distinguishes_absent_from_null_and_ignores_unknown_keys() {
+    let empty: GeneralSettingsPatch = serde_json::from_str(r#"{"unrelated":true}"#).expect("patch");
+    assert_eq!(empty.selected, None);
+    assert_eq!(empty.theme, None);
+    assert_eq!(empty.rail_position, None);
+    let clear: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":null}"#).expect("patch");
+    assert_eq!(clear.selected, Some(None));
+    let set: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":"codex"}"#).expect("patch");
+    assert_eq!(set.selected, Some(Some("codex".into())));
+    let themed: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"theme":"high-contrast"}"#).expect("patch");
+    assert_eq!(themed.theme.as_deref(), Some("high-contrast"));
+    let positioned: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"railPosition":"right"}"#).expect("patch");
+    assert_eq!(positioned.rail_position, Some(RailPosition::Right));
+}
+
+#[test]
+fn patch_rejects_unknown_ids_and_shell_metacharacters() {
+    let mut settings = GeneralSettings::default();
+    let patch = GeneralSettingsPatch {
+        selected: Some(Some("opencode".into())),
+        commands: BTreeMap::from([("codex".into(), " codex --full-access ".into())]),
+        theme: Some("badetitou-dark".into()),
+        rail_position: Some(RailPosition::Right),
+        session_tracing: Some(false),
+        capture_gen_ai_content: Some(true),
+    };
+    apply_patch(&mut settings, &patch).expect("valid patch");
+    assert_eq!(settings.selected.as_deref(), Some("opencode"));
+    assert_eq!(settings.theme, "badetitou-dark");
+    assert_eq!(settings.rail_position, RailPosition::Right);
+    assert!(!settings.session_tracing, "tracing can be disabled");
+    assert!(
+        settings.capture_gen_ai_content,
+        "content capture is explicit opt-in"
+    );
+    assert_eq!(
+        settings.commands.get("codex").unwrap(),
+        "codex --full-access"
+    );
+
+    let unknown = GeneralSettingsPatch {
+        selected: Some(Some("gemini".into())),
+        commands: BTreeMap::new(),
+        theme: None,
+        rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
+    };
+    assert!(apply_patch(&mut settings, &unknown).is_err());
+    assert_eq!(settings.selected.as_deref(), Some("opencode"));
+
+    let unknown_theme = GeneralSettingsPatch {
+        selected: None,
+        commands: BTreeMap::new(),
+        theme: Some("neon".into()),
+        rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
+    };
+    assert!(apply_patch(&mut settings, &unknown_theme).is_err());
+    assert_eq!(settings.theme, "badetitou-dark");
+
+    let unknown_command_id = GeneralSettingsPatch {
+        selected: None,
+        commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
+        theme: None,
+        rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
+    };
+    assert!(apply_patch(&mut settings, &unknown_command_id).is_err());
+
+    for command in [
+        "",
+        "  ",
+        "claude -p; rm -rf /",
+        "claude | tee x",
+        "claude `id`",
+        "claude\nwhoami",
+        "claude \"x\"",
+    ] {
+        let patch = GeneralSettingsPatch {
+            selected: None,
+            commands: BTreeMap::from([("claude".into(), command.into())]),
+            theme: None,
+            rail_position: None,
+            session_tracing: None,
+            capture_gen_ai_content: None,
+        };
+        assert!(apply_patch(&mut settings, &patch).is_err(), "{command}");
+    }
+    assert!(!settings.commands.contains_key("claude"));
+
+    let clear = GeneralSettingsPatch {
+        selected: Some(None),
+        commands: BTreeMap::new(),
+        theme: None,
+        rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
+    };
+    apply_patch(&mut settings, &clear).expect("clear");
+    assert_eq!(settings.selected, None);
+}
+
+#[test]
+fn selection_resolves_to_an_overridable_command() {
+    assert_eq!(selected_command(&GeneralSettings::default()), None);
+    assert_eq!(provider_label("codex"), Some("Codex"));
+    assert_eq!(provider_label("unknown"), None);
+
+    let mut settings = GeneralSettings {
+        selected: Some("claude".into()),
+        ..GeneralSettings::default()
+    };
+    assert_eq!(
+        selected_command(&settings),
+        Some(("claude".into(), "claude -p --output-format json".into()))
+    );
+
+    settings
+        .commands
+        .insert("claude".into(), "claude -p --verbose".into());
+    assert_eq!(
+        selected_command(&settings),
+        Some(("claude".into(), "claude -p --verbose".into()))
+    );
+}
+
+#[test]
+fn session_tracing_defaults_on_but_content_capture_defaults_off() {
+    let legacy: GeneralSettings =
+        serde_json::from_str(r#"{"version":1,"theme":"fluid-dark"}"#).expect("legacy settings");
+    assert!(legacy.session_tracing);
+    assert!(!legacy.capture_gen_ai_content);
+    assert_eq!(sanitize(legacy.clone()), Some(legacy.clone()));
+
+    let mut settings = legacy;
+    let patch = GeneralSettingsPatch {
+        session_tracing: Some(false),
+        capture_gen_ai_content: Some(true),
+        ..Default::default()
+    };
+    apply_patch(&mut settings, &patch).expect("valid patch");
+    assert!(!settings.session_tracing);
+    assert!(settings.capture_gen_ai_content);
+    let round_trip: GeneralSettings =
+        serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
+            .expect("deserialize");
+    assert_eq!(round_trip, settings);
+
+    let unchanged = GeneralSettingsPatch::default();
+    apply_patch(&mut settings, &unchanged).expect("empty patch");
+    assert!(!settings.session_tracing);
+    assert!(settings.capture_gen_ai_content);
+}

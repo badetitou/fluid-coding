@@ -15,7 +15,7 @@ impl ForgeService {
         token: &str,
     ) -> Result<ForgeAccount, PluginError> {
         let mut accounts = self.accounts.write().await;
-        let id = accounts
+        let existing = accounts
             .values()
             .find(|entry| {
                 entry.public.kind == kind
@@ -23,8 +23,11 @@ impl ForgeService {
                     && entry.public.username == username
                     && entry.public.base_url == base_url
             })
-            .map(|entry| entry.public.id.clone())
-            .unwrap_or_else(|| next_account_id(&accounts, kind));
+            .map(|entry| entry.public.id.clone());
+        let id = match existing {
+            Some(id) => id,
+            None => next_account_id(&accounts, kind)?,
+        };
         let public = ForgeAccount {
             id: id.clone(),
             kind,
