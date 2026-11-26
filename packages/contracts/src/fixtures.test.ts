@@ -8,6 +8,7 @@ import {
   codeMatrixSchema,
   impactSchema,
   modelAnalysisSchema,
+  nowSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
   taskQuery,
@@ -176,5 +177,18 @@ describe('model analysis fixture', () => {
     const base = loadFixture('model-analysis.json') as Record<string, unknown>;
     expect(modelAnalysisSchema.safeParse({ ...base, cycles: [['a']] }).success).toBe(false);
     expect(modelAnalysisSchema.safeParse({ ...base, unusedCount: -1 }).success).toBe(false);
+  });
+});
+
+describe('now fixture', () => {
+  it('parses and links the agent, its task and the pending patch', () => {
+    const now = nowSchema.parse(loadFixture('now.json'));
+
+    expect(now.currentAgent?.taskKey).toBe(now.currentTask?.key);
+    expect(now.currentAgent?.status).toBe('waiting');
+    expect(now.toReview.patches.items[0]?.taskKey).toBe(now.currentTask?.key);
+    expect(now.nextTask?.key).not.toBe(now.currentTask?.key);
+    expect(now.reviewQueue.proposedTags.count).toBe(now.reviewQueue.proposedTags.items.length);
+    expect(now.errors).toEqual([]);
   });
 });

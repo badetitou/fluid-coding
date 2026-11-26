@@ -120,6 +120,7 @@ pub(crate) async fn apply_patch(
     for (relative, path, contents) in &prepared.updates {
         write_atomic(relative, path, contents)?;
     }
+    state.inner.applied_patches.write().await.insert(id.clone());
     Ok(Json(json!({
         "checkpointId": checkpoint.id,
         "files": proposal.files.iter().map(|file| &file.path).collect::<Vec<_>>(),
@@ -176,6 +177,10 @@ pub(crate) async fn restore_checkpoint(
         write_atomic(relative, &scoped.absolute_path, contents)?;
         restored.push(relative.clone());
         repos.insert(relative.clone(), key);
+    }
+    // Apply labels its checkpoint `before <patch id>`; restoring it makes that proposal pending again.
+    if let Some(patch_id) = checkpoint.label.strip_prefix("before ") {
+        state.inner.applied_patches.write().await.remove(patch_id);
     }
     Ok(Json(json!({ "restored": restored, "repos": repos })))
 }

@@ -28,7 +28,7 @@ mod worktree;
 
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
-pub use worktree::{TaskWorktree, WorktreeStartError, start_task_worktree};
+pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
 mod error;
 mod files;
 mod graph;
