@@ -86,6 +86,13 @@ describe('agents tab', () => {
     expect(html).toContain('Connect GitLab');
   });
 
+  it('offers to delete each recorded session, and to clear them all', () => {
+    const html = render();
+    expect(html).toContain('Delete Real session from agent memory');
+    expect(html).toContain('Clear all');
+    expect(html).toContain('Conversations');
+  });
+
   it('drops the invented catalogue, model names and local trust selector', () => {
     const html = render();
     for (const invented of [

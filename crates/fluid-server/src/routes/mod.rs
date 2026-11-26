@@ -26,7 +26,7 @@ mod worktrees;
 
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 
 use crate::AppState;
@@ -48,9 +48,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/worktrees", get(worktrees::list))
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
-        .route("/sessions", get(sessions::list))
+        .route("/sessions", get(sessions::list).delete(sessions::clear))
+        .route("/sessions/{id}", delete(sessions::delete))
         .route("/session-analysis", get(session_analysis::analyze))
-        .route("/chat/sessions", get(chat::list))
+        .route("/chat/sessions", get(chat::list).delete(chat::clear))
         .route(
             "/chat/sessions/{id}",
             get(chat::get).patch(chat::rename).delete(chat::delete),

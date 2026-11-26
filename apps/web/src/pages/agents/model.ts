@@ -123,3 +123,11 @@ export function activeSessionCount(sessions: readonly Session[]): number {
 export function detectedProviderCount(view: GeneralSettingsView | null): number {
   return view?.providers.filter((provider) => provider.detected).length ?? 0;
 }
+
+/** The recorded sessions minus the ones already forgotten in this view. */
+export function visibleSessions<T extends { id: string }>(
+  sessions: readonly T[],
+  removed: ReadonlySet<string>,
+): T[] {
+  return sessions.filter((session) => !removed.has(session.id));
+}

@@ -126,6 +126,22 @@ impl ChatSessionStore {
         fs::remove_file(path).map_err(io_error)
     }
 
+    /// Removes every stored conversation file and returns how many were removed.
+    pub(crate) fn clear(&self) -> Result<usize, ChatSessionError> {
+        if !self.root.exists() {
+            return Ok(0);
+        }
+        let mut removed = 0;
+        for entry in fs::read_dir(&self.root).map_err(io_error)? {
+            let path = entry.map_err(io_error)?.path();
+            if path.extension().and_then(|value| value.to_str()) == Some("json") {
+                fs::remove_file(path).map_err(io_error)?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+
     fn path(&self, id: &str) -> Result<PathBuf, ChatSessionError> {
         if id.is_empty()
             || id.len() > 80
@@ -263,6 +279,34 @@ mod tests {
             store.get("chat-1"),
             Err(ChatSessionError::NotFound(_))
         ));
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn clears_every_stored_conversation() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .record(
+                "chat-1",
+                "fake",
+                &request("One"),
+                &response(),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("record");
+        store
+            .record(
+                "chat-2",
+                "fake",
+                &request("Two"),
+                &response(),
+                "2026-01-01T00:01:00Z",
+            )
+            .expect("record");
+        assert_eq!(store.clear().expect("clear"), 2);
+        assert!(store.list().expect("list").is_empty());
+        assert_eq!(store.clear().expect("clear again"), 0);
         fs::remove_dir_all(root).expect("cleanup");
     }
 

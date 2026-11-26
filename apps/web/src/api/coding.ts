@@ -7,6 +7,9 @@ import {
   checkpointListSchema,
   chatSessionListSchema,
   chatSessionSchema,
+  clearAgentSessionsResultSchema,
+  deleteAgentSessionResultSchema,
+  clearChatSessionsResultSchema,
   deleteChatSessionResultSchema,
   languageProviderManifestsSchema,
   languageQueryResultSchema,
@@ -116,6 +119,30 @@ export const codingApi = {
     const body = renameChatSessionSchema.parse({ title });
     if (apiMode === 'mock') return Promise.resolve(mockRenameChatSession(id, body.title));
     return sendJson<unknown>(`/chat/sessions/${segment(id)}`, 'PATCH', body).then((value) => chatSessionSchema.parse(value));
+  },
+
+  /** Forgets one agent session recorded in server memory; its chat conversation is kept. */
+  deleteAgentSession(id: string): Promise<string> {
+    if (apiMode === 'mock') return Promise.resolve(id);
+    return deleteJson<unknown>(`/sessions/${segment(id)}`).then((value) =>
+      deleteAgentSessionResultSchema.parse(value).deleted,
+    );
+  },
+
+  /** Forgets every agent session recorded in server memory; chat conversations are kept. */
+  clearAgentSessions(): Promise<number> {
+    if (apiMode === 'mock') return Promise.resolve(0);
+    return deleteJson<unknown>('/sessions').then((value) =>
+      clearAgentSessionsResultSchema.parse(value).cleared,
+    );
+  },
+
+  /** Removes every stored chat conversation under `.fluid-coding/sessions`. */
+  clearChatSessions(): Promise<number> {
+    if (apiMode === 'mock') return Promise.resolve(0);
+    return deleteJson<unknown>('/chat/sessions').then((value) =>
+      clearChatSessionsResultSchema.parse(value).cleared,
+    );
   },
 
   deleteChatSession(id: string): Promise<string> {

@@ -13,6 +13,7 @@ import {
   forgeFacts,
   languageFacts,
   llmFacts,
+  visibleSessions,
 } from './model';
 
 const agents = agentPluginsSchema.parse([
@@ -176,5 +177,14 @@ describe('agent tab model', () => {
     expect(activeSessionCount(sessions)).toBe(1);
     expect(detectedProviderCount(general)).toBe(1);
     expect(detectedProviderCount(null)).toBe(0);
+  });
+});
+
+describe('visibleSessions', () => {
+  it('hides only the forgotten sessions and keeps the order of the rest', () => {
+    const sessions = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(visibleSessions(sessions, new Set(['b']))).toEqual([{ id: 'a' }, { id: 'c' }]);
+    expect(visibleSessions(sessions, new Set())).toEqual(sessions);
+    expect(sessions).toHaveLength(3);
   });
 });
