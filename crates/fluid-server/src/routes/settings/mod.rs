@@ -14,7 +14,9 @@ use project::project_get;
 use crate::{
     AppState,
     error::ApiError,
-    settings::{self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, PROVIDERS, ollama},
+    settings::{
+        self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, PROVIDERS, ollama, opencode,
+    },
 };
 
 pub(crate) fn api() -> Router<AppState> {
@@ -52,13 +54,20 @@ pub(crate) async fn general_patch(
 
 /// A runtime that is stopped or unreachable simply reports no models; settings still load.
 async fn installed_catalog(state: &AppState) -> ModelCatalog {
+    let mut catalog = ModelCatalog::new();
     match ollama::installed_models(&state.inner.ollama_base_url).await {
-        Ok(models) => ModelCatalog::from([("ollama".to_string(), models)]),
-        Err(error) => {
-            tracing::warn!("{error}");
-            ModelCatalog::new()
+        Ok(models) => {
+            catalog.insert("ollama".to_string(), models);
         }
+        Err(error) => tracing::warn!("{error}"),
     }
+    match opencode::installed_models().await {
+        Ok(models) => {
+            catalog.insert("opencode".to_string(), models);
+        }
+        Err(error) => tracing::warn!("{error}"),
+    }
+    catalog
 }
 
 /// Saving a selection with no explicit command remembers the first installed model, so the agent

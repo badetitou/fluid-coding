@@ -5,6 +5,7 @@
 
 pub(crate) mod model;
 pub(crate) mod ollama;
+pub(crate) mod opencode;
 mod store;
 mod view;
 
