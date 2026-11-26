@@ -14,8 +14,13 @@ record the result in the PR.
 | First contentful paint, local | < 300 ms | Playwright trace, throttled CPU 4× |
 | Initial JS, gzip | < 150 KB | `scripts/check-bundle.mjs` |
 | Map at 5,000 cells | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
+| Session graph build, 10k spans p95 | < 20 ms | criterion bench for `build_session_graph` |
+| Analysis canvas, 300 visible nodes | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Memory, 1M LOC | < 300 MB | RSS after index and 100 requests |
 | Idle CPU | ~0% | no polling; SSE only while a job runs |
+
+The `@xyflow/react` v13 chunk for the lazy `/analysis` route is excluded from the 150 KB initial JS
+budget; its gzip size is still recorded in the PR when the chunk lands.
 
 WASM adds: one transfer of the graph per generation, no per-cell crossing, worker-owned instance,
 and a hard cap of 50 ms main-thread work per interaction.
@@ -35,3 +40,7 @@ and a hard cap of 50 ms main-thread work per interaction.
 
 Not measured yet. The scaffold has no benchmark harness. First task: add criterion benches for
 `build_matrix` and `analyze_impact`, and the bundle check after the first web build.
+
+The canvas gate is **not measured yet**; it stays a target until the Playwright rAF trace runs during
+dogfood. A first criterion run of `build_session_graph` on 10k spans came in around 5.4 ms with
+`maxNodes: 1000` and reduced sample settings; that is an early signal, not the p95 gate above.

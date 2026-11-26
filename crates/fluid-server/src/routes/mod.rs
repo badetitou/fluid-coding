@@ -9,6 +9,7 @@ mod miller;
 mod narrative;
 mod projects;
 mod repo;
+mod session_analysis;
 mod sessions;
 mod settings;
 mod setup;
@@ -22,6 +23,8 @@ use axum::{
 
 use crate::AppState;
 
+#[cfg(test)]
+pub(crate) mod session_analysis_tests;
 #[cfg(test)]
 pub(crate) mod test_support;
 
@@ -37,6 +40,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
         .route("/sessions", get(sessions::list))
+        .route("/session-analysis", get(session_analysis::analyze))
         .route("/chat/sessions", get(chat::list))
         .route(
             "/chat/sessions/{id}",

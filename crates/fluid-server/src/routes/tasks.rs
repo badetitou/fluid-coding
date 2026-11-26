@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, Query, State},
 };
 use fluid_core::{
-    Task, TaskBrief, TaskContext, TaskDraft, TaskPatch, TaskProviderManifest, TaskQuery,
+    ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch, TaskProviderManifest, TaskQuery,
     TaskSource, TaskStatus, local_key, make_brief, provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
@@ -139,13 +139,54 @@ pub(crate) async fn create_task(
     State(state): State<AppState>,
     Json(draft): Json<TaskDraft>,
 ) -> Result<Json<Task>, ApiError> {
-    if draft.source != TaskSource::Local {
-        return Err(ApiError::bad_request(
-            "only local issues can be created in this prototype",
-        ));
-    }
     if draft.title.trim().is_empty() {
         return Err(ApiError::bad_request("task title cannot be blank"));
+    }
+    let requested = draft.source.source();
+    let target = super::task_forge::resolve(&state, requested).await?;
+    let remote = match requested {
+        Some(TaskSource::Local) => None,
+        Some(source @ (TaskSource::Github | TaskSource::Gitlab)) => Some(
+            target
+                .filter(|target| target.source == source && target.connected)
+                .ok_or_else(|| {
+                    ApiError::bad_request(format!(
+                        "{} is not connected for the active repository",
+                        source.as_str()
+                    ))
+                })?,
+        ),
+        None => target.filter(|target| target.connected),
+    };
+    if let Some(target) = remote {
+        if draft.parent.is_some() {
+            return Err(ApiError::bad_request(
+                "forge issues cannot be created as sub-tasks yet",
+            ));
+        }
+        if draft.milestone.is_some() {
+            return Err(ApiError::bad_request(
+                "forge issues cannot be created with a milestone yet",
+            ));
+        }
+        let issue = state
+            .forge()
+            .create_issue(
+                target.kind,
+                &target.slug,
+                &draft.title,
+                &draft.body,
+                &draft.labels,
+            )
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+        let task = match target.kind {
+            ForgeKind::GitHub => fluid_core::github_issue_task(&target.slug, &issue),
+            ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, &issue),
+        }
+        .ok_or_else(|| ApiError::internal("forge returned an issue the board cannot display"))?;
+        state.inner.tasks.write().await.upsert(task.clone());
+        return Ok(Json(task));
     }
     let mut tasks = state.inner.tasks.write().await;
     if let Some(parent) = &draft.parent {

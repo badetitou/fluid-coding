@@ -33,9 +33,9 @@ links in TypeScript.
    into a 10–20 line handoff with branch `<number>-<slug>` and footer `Refs #<number>`, plus files,
    commands and rules supplied as context.
 4. **Capabilities describe providers, not connections.** `/api/tasks/providers` returns manifests
-   with read/create/update/moveStatus/subTasks/board/milestone/pullRequests flags. Only local tasks
-   can be created, and writes mutate the in-memory store. GitHub and GitLab exist as keys, fixtures
-   and advertised capabilities; live forge adapters are a later slice.
+   with read/create/update/moveStatus/subTasks/board/milestone/pullRequests flags. Originally only
+   local tasks could be created; [ADR-0023](./ADR-0023-forge-issue-creation.md) adds server-side
+   creation on a connected forge. Local writes still mutate the in-memory store.
 5. **Rust owns the wire.** camelCase JSON from `fluid-core` is mirrored by zod schemas in
    `packages/contracts/src/tasks.ts` and checked by `fixtures/contracts/tasks.json`. The web Tasks
    board stays mock-first; `VITE_API_MODE=server` points it at Rust.
@@ -54,7 +54,8 @@ Negative:
 - Status naming has two encodings: snake_case on the wire, kebab-case in local frontmatter. Core maps
   both, and they must stay aligned with `board.py` and forge labels.
 - GitHub/GitLab entries are not live; capability flags must not be read as "sync implemented".
-- Create/patch is not durable yet; file persistence and forge writes remain outstanding.
+- Local create/patch is not durable yet; file persistence remains outstanding. Forge creation is
+  covered by [ADR-0023](./ADR-0023-forge-issue-creation.md).
 - Task keys contain `:` and `#`, so clients must percent-encode path segments.
 
 ## Alternatives considered

@@ -25,7 +25,6 @@ export function CodePage() {
       <PageHeader
         eyebrow="code · miller columns"
         title="Inspect the symbols"
-        description="Inspect packages, classes and methods, or switch to the local editor. The browser never parses the graph; it renders the server's symbol slice."
         actions={
           <>
             <div className="segmented code-mode" aria-label="Code surface">

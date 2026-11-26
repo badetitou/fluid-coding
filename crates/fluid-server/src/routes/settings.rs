@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     error::ApiError,
-    settings::{self, GeneralSettingsPatch, GeneralSettingsView},
+    settings::{self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, PROVIDERS, ollama},
 };
 
 pub(crate) fn api() -> Router<AppState> {
@@ -23,9 +23,11 @@ pub(crate) fn api() -> Router<AppState> {
 
 pub(crate) async fn general_get(State(state): State<AppState>) -> Json<GeneralSettingsView> {
     let settings = settings::read(&state.inner.settings_path);
+    let catalog = installed_catalog(&state).await;
     Json(settings::view(
         &settings,
         std::env::var_os("PATH").as_deref(),
+        &catalog,
     ))
 }
 
@@ -34,13 +36,47 @@ pub(crate) async fn general_patch(
     Json(patch): Json<GeneralSettingsPatch>,
 ) -> Result<Json<GeneralSettingsView>, ApiError> {
     let path = &state.inner.settings_path;
+    let catalog = installed_catalog(&state).await;
     let mut config = settings::read(path);
     settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
+    remember_first_model(&mut config, &catalog);
     settings::write(path, &config).map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(Json(settings::view(
         &config,
         std::env::var_os("PATH").as_deref(),
+        &catalog,
     )))
+}
+
+/// A runtime that is stopped or unreachable simply reports no models; settings still load.
+async fn installed_catalog(state: &AppState) -> ModelCatalog {
+    match ollama::installed_models(&state.inner.ollama_base_url).await {
+        Ok(models) => ModelCatalog::from([("ollama".to_string(), models)]),
+        Err(error) => {
+            tracing::warn!("{error}");
+            ModelCatalog::new()
+        }
+    }
+}
+
+/// Saving a selection with no explicit command remembers the first installed model, so the agent
+/// never falls back to a guessed model name. An existing override wins.
+fn remember_first_model(settings: &mut settings::GeneralSettings, catalog: &ModelCatalog) {
+    for provider in PROVIDERS {
+        if settings.selected.as_deref() != Some(provider.id)
+            || settings.commands.contains_key(provider.id)
+        {
+            continue;
+        }
+        if let (Some(model), Some(template)) = (
+            catalog.get(provider.id).and_then(|models| models.first()),
+            provider.model_command,
+        ) {
+            settings
+                .commands
+                .insert(provider.id.to_string(), template.replace("{model}", model));
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,7 +218,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn general_view_lists_all_four_providers() {
+    async fn general_view_lists_all_five_providers() {
         let value = get_json(&app(), "/api/settings/general").await;
         let view: super::GeneralSettingsView = serde_json::from_value(value).expect("view");
         assert_eq!(view.version, 1);
@@ -191,7 +227,7 @@ mod tests {
                 .iter()
                 .map(|provider| provider.id.as_str())
                 .collect::<Vec<_>>(),
-            ["opencode", "codex", "claude", "copilot"]
+            ["opencode", "codex", "claude", "copilot", "ollama"]
         );
         assert!(
             view.providers
@@ -201,6 +237,33 @@ mod tests {
         );
         assert_eq!(view.effective_command, "claude -p");
         assert_eq!(view.rail_position, RailPosition::Left);
+    }
+
+    #[test]
+    fn saving_a_provider_with_models_remembers_the_first_installed_model() {
+        let mut settings = crate::settings::GeneralSettings {
+            selected: Some("ollama".into()),
+            ..crate::settings::GeneralSettings::default()
+        };
+        let catalog = crate::settings::ModelCatalog::from([(
+            "ollama".to_string(),
+            vec!["llama3:latest".into(), "qwen2.5-coder:7b".into()],
+        )]);
+        super::remember_first_model(&mut settings, &catalog);
+        assert_eq!(
+            settings.commands.get("ollama").map(String::as_str),
+            Some("ollama run llama3:latest")
+        );
+
+        // An explicit choice is the last remembered one and wins over the default.
+        settings
+            .commands
+            .insert("ollama".into(), "ollama run qwen2.5-coder:7b".into());
+        super::remember_first_model(&mut settings, &catalog);
+        assert_eq!(
+            settings.commands.get("ollama").map(String::as_str),
+            Some("ollama run qwen2.5-coder:7b")
+        );
     }
 
     #[tokio::test]

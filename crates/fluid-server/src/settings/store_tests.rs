@@ -62,6 +62,8 @@ fn write_creates_the_home_and_round_trips() {
         ]),
         theme: "badetitou-light".into(),
         rail_position: RailPosition::Right,
+        session_tracing: true,
+        capture_gen_ai_content: false,
     };
     write(&path, &settings).expect("write");
     assert!(path.is_file());

@@ -11,10 +11,22 @@ import type {
 } from '@fluid-coding/contracts';
 
 const health = {
+  status: 'ok',
+  service: 'fluid-server',
+  version: '0.1.0',
+  contract: 1,
   dataSource: 'real' as const,
   generation: 'real:model',
-  warnings: ['index warning'],
   projectId: 'model',
+  projectCount: 2,
+  warnings: ['index warning'],
+  symbols: 42,
+  cells: 2,
+  layers: 1,
+  domains: 2,
+  tags: 3,
+  tasks: 7,
+  changedFileCount: 1,
 };
 
 const matrix: CodeMatrix = {
@@ -146,6 +158,7 @@ const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, check
   it('carries the source, generation and warnings from health', () => {
     expect(ws.source).toBe('real');
     expect(ws.generation).toBe('real:model');
+    expect(ws.health).toEqual(health);
     expect(ws.warnings).toEqual(['index warning']);
     expect(ws.repo).toMatchObject({ name: 'Model', base: 'main', branch: 'feature/x', ahead: 2, root: '/work/model', remoteUrl: 'https://github.com/badetitou/Model.git' });
   });

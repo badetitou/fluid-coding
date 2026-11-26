@@ -14,7 +14,8 @@ use std::{
 };
 
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
-const SCOPE: &str = "read_api";
+/// `api` covers both issue snapshots and issue creation; `read_api` cannot write issues.
+const SCOPE: &str = "api";
 const DEFAULT_INTERVAL: u64 = 5;
 
 #[derive(Debug, Clone)]
@@ -72,7 +73,7 @@ impl ForgeService {
                 .unwrap_or_else(|| "unknown reason".into());
             let detail: String = detail.chars().take(160).collect();
             return Err(forge_error(&format!(
-                "GitLab refused the sign-in request: {detail}. Check that the application allows the Device grant and the read_api scope"
+                "GitLab refused the sign-in request: {detail}. Check that the application allows the Device grant and the api scope"
             )));
         }
         let value: Value = response

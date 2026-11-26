@@ -56,7 +56,6 @@ export function TagsPage() {
       <PageHeader
         eyebrow=".fluid/tags · durable annotations"
         title="Tag queue"
-        description="Tags are files in the repository, keyed by a provider-stable symbol key. Agent proposals are distinct and stay local until a human accepts them."
         actions={
           <div className="header-pills">
             <Pill tone="violet" dot>

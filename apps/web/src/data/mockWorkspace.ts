@@ -17,7 +17,8 @@ export const mockWorkspace: WorkspaceData = {
   source: 'mock',
   projectId: 'fluid-coding-demo',
   generation: 'g-0128',
-  index: repo.index,
+  // Demo mode has no server to report health; the status bar says so instead of faking counts.
+  health: null,
   warnings: [],
   repo: {
     name: repo.name,

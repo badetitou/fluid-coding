@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 
 use axum::{
     Router,
-    extract::Request,
+    extract::{DefaultBodyLimit, Request},
     http::header::{CACHE_CONTROL, HeaderValue},
     middleware,
     response::Response,
+    routing::post,
 };
 use tower_http::{
     cors::CorsLayer,
@@ -23,9 +24,14 @@ mod forge;
 mod llm;
 mod projects;
 mod routes;
+mod session_traces;
 mod settings;
 mod setup;
+mod telemetry;
 mod time;
+
+#[cfg(test)]
+mod session_traces_tests;
 
 pub(crate) use app_state::AppState;
 pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, RegistryError};
@@ -35,12 +41,19 @@ pub fn demo_app() -> Result<Router, serde_json::Error> {
 }
 
 fn app(state: AppState) -> Router {
-    let api = routes::api(state);
+    let api = routes::api(state.clone());
+    let telemetry = Router::new()
+        .route(
+            "/_telemetry/v1/traces",
+            post(telemetry::ingest).layer(DefaultBodyLimit::max(telemetry::MAX_OTLP_BYTES + 1)),
+        )
+        .with_state(state);
 
     let dist = std::env::var("FLUID_WEB_DIST").unwrap_or_else(|_| "apps/web/dist".into());
     let index = PathBuf::from(&dist).join("index.html");
     let mut app = Router::new()
         .nest("/api", api)
+        .merge(telemetry)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
     if index.exists() {

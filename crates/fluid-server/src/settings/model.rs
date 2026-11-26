@@ -1,4 +1,7 @@
 //! Pure model for machine-level LLM settings. No I/O, no processes, no environment reads here.
+//!
+//! The selected provider is the source of truth for the in-app Fluid Agent. Resolving it stays
+//! pure: the agent adapter owns the process boundary.
 
 use std::{
     collections::BTreeMap,
@@ -10,6 +13,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 pub const GENERAL_SETTINGS_FILE: &str = "general-settings.json";
+/// Display fallback only. Without an explicit selection the Fluid Agent refuses to run.
 pub const DEFAULT_EFFECTIVE_COMMAND: &str = "claude -p";
 pub const DEFAULT_THEME: &str = "fluid-dark";
 
@@ -46,34 +50,90 @@ pub struct ProviderDefinition {
     pub id: &'static str,
     pub label: &'static str,
     pub default_command: &'static str,
+    /// Template for providers with a discoverable model list. `{model}` is replaced with a model
+    /// installed on the user's machine; no model name is ever hard-coded for them.
+    pub model_command: Option<&'static str>,
 }
 
 /// Stable ids and defaults. The order is the display order in the UI.
-pub const PROVIDERS: [ProviderDefinition; 4] = [
+pub const PROVIDERS: [ProviderDefinition; 5] = [
     ProviderDefinition {
         id: "opencode",
         label: "opencode",
-        default_command: "opencode",
+        default_command: "opencode run --output-format json",
+        model_command: None,
     },
     ProviderDefinition {
         id: "codex",
         label: "Codex",
-        default_command: "codex",
+        default_command: "codex exec --json",
+        model_command: None,
     },
     ProviderDefinition {
         id: "claude",
         label: "Claude",
-        default_command: "claude",
+        default_command: "claude -p --output-format json",
+        model_command: None,
     },
     ProviderDefinition {
         id: "copilot",
         label: "Copilot",
-        default_command: "copilot",
+        default_command: "copilot -p",
+        model_command: None,
+    },
+    ProviderDefinition {
+        id: "ollama",
+        label: "Ollama",
+        // No guessed model: the command is built from the installed list once the user saves.
+        default_command: "",
+        model_command: Some("ollama run {model}"),
     },
 ];
 
+/// Provider id → installed model names, read from the provider's local runtime by an adapter.
+pub type ModelCatalog = BTreeMap<String, Vec<String>>;
+
 pub fn is_known_provider(id: &str) -> bool {
     PROVIDERS.iter().any(|provider| provider.id == id)
+}
+
+pub fn provider_label(id: &str) -> Option<&'static str> {
+    PROVIDERS
+        .iter()
+        .find(|provider| provider.id == id)
+        .map(|provider| provider.label)
+}
+
+/// The provider selected in General settings and the command that will actually be spawned.
+/// An override wins over the provider default. No selection, or a provider with no usable command
+/// (for example Ollama before a model was chosen), means no agent run.
+pub fn selected_command(settings: &GeneralSettings) -> Option<(String, String)> {
+    // The empty catalog keeps the agent from ever guessing a model at run time: providers without
+    // model discovery still resolve to their default command, Ollama resolves to nothing.
+    selected_command_with_models(settings, &ModelCatalog::new())
+}
+
+/// Resolution used by the settings view, with the models discovered on this machine. An explicit
+/// command wins; otherwise a discovered model fills the provider's template; otherwise the
+/// provider's own default command applies. Saving that proposal persists it as an override, so the
+/// agent itself never needs to discover models.
+pub fn selected_command_with_models(
+    settings: &GeneralSettings,
+    catalog: &ModelCatalog,
+) -> Option<(String, String)> {
+    let id = settings.selected.as_deref()?;
+    if let Some(command) = settings.commands.get(id) {
+        return (!command.trim().is_empty()).then(|| (id.to_string(), command.clone()));
+    }
+    let provider = PROVIDERS.iter().find(|provider| provider.id == id)?;
+    if let (Some(model), Some(template)) = (
+        catalog.get(id).and_then(|models| models.first()),
+        provider.model_command,
+    ) {
+        return Some((id.to_string(), template.replace("{model}", model)));
+    }
+    (!provider.default_command.is_empty())
+        .then(|| (id.to_string(), provider.default_command.to_string()))
 }
 
 pub fn is_known_theme(id: &str) -> bool {
@@ -92,10 +152,20 @@ pub struct GeneralSettings {
     pub theme: String,
     #[serde(default)]
     pub rail_position: RailPosition,
+    /// Instrument local agent runs with the loopback OTLP receiver. Metadata only by default.
+    #[serde(default = "default_true")]
+    pub session_tracing: bool,
+    /// Opt in to prompt and tool content in captured spans. Off by default.
+    #[serde(default)]
+    pub capture_gen_ai_content: bool,
 }
 
 fn default_theme() -> String {
     DEFAULT_THEME.to_string()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for GeneralSettings {
@@ -106,6 +176,8 @@ impl Default for GeneralSettings {
             commands: BTreeMap::new(),
             theme: default_theme(),
             rail_position: RailPosition::default(),
+            session_tracing: true,
+            capture_gen_ai_content: false,
         }
     }
 }
@@ -135,6 +207,8 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     }
     settings.theme = value.theme;
     settings.rail_position = value.rail_position;
+    settings.session_tracing = value.session_tracing;
+    settings.capture_gen_ai_content = value.capture_gen_ai_content;
     Some(settings)
 }
 
@@ -156,6 +230,12 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves the stored navigation position untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rail_position: Option<RailPosition>,
+    /// An absent field leaves session tracing at its current value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_tracing: Option<bool>,
+    /// An absent field leaves content capture at its current value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture_gen_ai_content: Option<bool>,
 }
 
 fn deserialize_selected<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
@@ -234,6 +314,12 @@ pub fn apply_patch(
     }
     if let Some(position) = patch.rail_position {
         settings.rail_position = position;
+    }
+    if let Some(enabled) = patch.session_tracing {
+        settings.session_tracing = enabled;
+    }
+    if let Some(enabled) = patch.capture_gen_ai_content {
+        settings.capture_gen_ai_content = enabled;
     }
     for (id, command) in &patch.commands {
         settings

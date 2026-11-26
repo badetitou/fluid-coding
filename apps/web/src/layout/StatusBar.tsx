@@ -1,35 +1,34 @@
+import { useState } from 'react';
 import { apiMode } from '../api/client';
-import { useWorkspace } from '../app/WorkspaceDataProvider';
-
-const sourceLabel = { real: 'real project', demo: 'demo data', mock: 'mock data' } as const;
+import { useReloadWorkspace, useWorkspace } from '../app/WorkspaceDataProvider';
+import { StatusBarView } from './StatusBarView';
 
 export function StatusBar() {
-  const ws = useWorkspace();
+  const workspace = useWorkspace();
+  const reload = useReloadWorkspace();
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      await reload();
+    } catch (reason: unknown) {
+      setRefreshError(reason instanceof Error ? reason.message : 'Could not reload the workspace.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
-    <footer className="status-bar" aria-label="Workspace status">
-      <div className="status-group">
-        <span className="status-item">
-          <span className="status-dot is-online" aria-hidden="true" />
-          fluid-server · online
-        </span>
-        <span className="status-item">{sourceLabel[ws.source]}</span>
-        {ws.index !== null ? (
-          <span className="status-item">
-            index <b>{ws.index}</b>
-          </span>
-        ) : null}
-        <span className="status-item">generation {ws.generation}</span>
-      </div>
-      <div className="status-group">
-        {ws.warnings.length > 0 ? (
-          <span className="status-item" title={ws.warnings.join('\n')}>
-            index warnings · {ws.warnings.length}
-          </span>
-        ) : null}
-        <span className="status-item status-mode">{apiMode === 'mock' ? 'local demo' : 'server'}</span>
-        <span className="status-item">FAF budget · 150 KB</span>
-      </div>
-    </footer>
+    <StatusBarView
+      workspace={workspace}
+      mode={apiMode}
+      refreshing={refreshing}
+      refreshError={refreshError}
+      onRefresh={() => void refresh()}
+    />
   );
 }

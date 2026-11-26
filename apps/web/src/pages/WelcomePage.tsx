@@ -32,7 +32,6 @@ export function WelcomePage() {
         <div className="welcome-brand" aria-hidden="true">f</div>
         <p className="eyebrow">fluid-coding</p>
         <h1 id="welcome-title">Welcome back</h1>
-        <p className="welcome-lead">Open a recent local project, or create a new workspace.</p>
 
         <div className="welcome-actions">
           <Link className="btn btn-primary" to="/setup">Create a new project</Link>

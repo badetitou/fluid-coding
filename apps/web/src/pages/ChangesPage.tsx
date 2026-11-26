@@ -32,7 +32,6 @@ export function ChangesPage() {
       <PageHeader
         eyebrow={`${repo.base ?? 'base'} → working tree`}
         title="Changes"
-        description="The unified diff, its structure impact and the tag proposals around it. Actions stay disabled in the read-only prototype."
         actions={
           <div className="header-pills">
             <Pill tone="warn" dot>

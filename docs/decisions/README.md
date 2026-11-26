@@ -23,5 +23,8 @@
 | [0019](./ADR-0019-bundled-forge-client-ids.md) | Bundled forge OAuth client ids | accepted |
 | [0020](./ADR-0020-native-shell-external-links.md) | Native shell hands external links to the OS | accepted |
 | [0021](./ADR-0021-forge-home-outside-workspace.md) | Forge secrets live in the user's fluid home | accepted |
+| [0026](./ADR-0026-ollama-provider.md) | Ollama is a selectable local LLM provider | accepted |
+| [0027](./ADR-0027-genai-trace-model.md) | Local GenAI trace model from loopback OTLP spans | accepted |
+| [0028](./ADR-0028-session-analysis-rendering.md) | Session analysis uses a lazy React Flow canvas | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

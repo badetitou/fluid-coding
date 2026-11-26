@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useAgentWorkbench } from '../hooks/useAgentWorkbench';
 import { useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
+import { agentIdentity, displayAgent } from '../lib/agentIdentity';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
 import { ChatWelcome } from './agent/ChatWelcome';
+import { DockResizer } from './agent/DockResizer';
+import { useDockWidth } from './agent/useDockWidth';
 import { ChatHistory } from './agent/ChatHistory';
 import { CheckpointPanel } from './agent/CheckpointPanel';
 import { NarrativePanel } from './agent/NarrativePanel';
@@ -17,15 +21,23 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
   const workbench = useAgentWorkbench();
   const workspace = useWorkspaceFiles();
+  const dockWidth = useDockWidth();
   const { state } = workbench;
   const patches = state.response?.patches ?? [];
+  const identity = agentIdentity(state.settings);
+  const status = state.busy ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
+  const dockStyle = { '--dock-width': `${dockWidth.width}px` } as CSSProperties;
 
   return (
-    <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant">
+    <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" style={dockStyle}>
+      <DockResizer width={dockWidth.width} onResize={dockWidth.resize}
+        onCommit={dockWidth.commit} onReset={dockWidth.reset} />
       <header className="dock-head">
         <div className="dock-identity">
           <span className="assistant-mark" aria-hidden="true">✦</span>
-          <div><strong>Fluid Agent</strong><span><i /> Ready · {state.pluginId}</span></div>
+          <div><strong>Fluid Agent</strong><span>
+            <i data-state={identity.configured ? 'ready' : 'idle'} /> {status} · {identity.label}
+          </span></div>
         </div>
         <div className="dock-head-actions">
           <button type="button" className="icon-btn" onClick={() => { workbench.reset(); setTab('chat'); }}
@@ -52,7 +64,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
           <div className="dock-scroll chat-scroll">
             {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome onPrompt={workbench.setPrompt} /> : null}
             <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
-              agent={state.response?.agent ?? state.pluginId} busy={state.busy} />
+              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={state.busy} />
             {patches.length > 0 ? (
               <button type="button" className="change-summary" onClick={() => setTab('changes')}>
                 <span className="change-summary-icon">⌁</span>
@@ -61,10 +73,10 @@ export function AgentDock({ onClose }: AgentDockProps) {
               </button>
             ) : null}
           </div>
-          <AgentRunForm state={{ plugins: state.plugins, pluginId: state.pluginId, taskKey: state.taskKey,
+          <AgentRunForm state={{ identity, taskKey: state.taskKey,
             prompt: state.prompt, trust: state.trust, busy: state.busy, files: workspace.files.map((file) => file.path) }}
-            actions={{ onPlugin: workbench.setPlugin, onTaskKey: workbench.setTaskKey,
-              onPrompt: workbench.setPrompt, onTrust: workbench.setTrust, onRun: () => void workbench.run() }} />
+            actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
+              onTrust: workbench.setTrust, onRun: () => void workbench.run() }} />
         </>
       ) : null}
 

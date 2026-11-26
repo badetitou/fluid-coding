@@ -35,7 +35,6 @@ export function StructurePage() {
       <PageHeader
         eyebrow="structure · layer × domain"
         title="The shape of the change"
-        description={`${stats.changed} cells changed, ${stats.impacted} impacted. Hover or focus a cell to inspect its symbols and relations; click to open the code slice.`}
         actions={
           <div className="segmented" role="group" aria-label="Matrix lens">
             <button

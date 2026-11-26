@@ -95,7 +95,8 @@ checkpoint. Workspace-escaping paths are rejected.
 - Git is optional: if the binary is missing or `git status` fails, changes are empty with a warning.
 - At most 2000 files and 512 KiB per file are read; symlinks, hidden directories, `node_modules`,
   `target`, `dist`, `build` and `.fluid-coding` are skipped with warnings where actionable.
-- Local tasks are read-only here; POST/PATCH still update the in-memory store until local Markdown
-  write-back lands. Tags are loaded, not watched.
+- Local POST/PATCH still update the in-memory store until local Markdown write-back lands; creation
+  can now write a real issue on a connected forge ([ADR-0023](./decisions/ADR-0023-forge-issue-creation.md)).
+  Tags are loaded, not watched.
 - Non-UTF-8 files, malformed tags/issues and duplicate task keys are reported in `warnings` and
   skipped; they never become invented entities.

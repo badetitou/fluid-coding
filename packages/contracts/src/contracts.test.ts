@@ -7,6 +7,7 @@ import {
   mcpTools,
   pharoConfigSchema,
   tagAssignmentSchema,
+  taskDraftSchema,
 } from './index';
 
 const target = {
@@ -177,5 +178,11 @@ describe('mcpTools', () => {
     expect(listing.tags[0]?.tag.status).toBe('accepted');
     expect(listing.tags[0]?.orphaned).toBe(false);
     expect(mcpTools.listTags.input.parse({}).limit).toBe(200);
+  });
+
+  it('routes a task draft to the connected forge unless a target is explicit', () => {
+    expect(taskDraftSchema.parse({ title: 'One issue' }).source).toBe('auto');
+    expect(taskDraftSchema.parse({ title: 'One issue', source: 'github' }).source).toBe('github');
+    expect(taskDraftSchema.safeParse({ title: 'One issue', source: 'jira' }).success).toBe(false);
   });
 });

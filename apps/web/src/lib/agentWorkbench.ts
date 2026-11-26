@@ -5,14 +5,15 @@ import type {
   ChatSessionSummary,
   ChatTurn,
   CheckpointList,
+  GeneralSettingsView,
   NarrativeResponse,
-  PluginManifest,
 } from '@fluid-coding/contracts';
 import type { ApplicablePatch } from './patches';
 
 export interface AgentWorkbenchState {
-  plugins: PluginManifest[];
+  /** Stable virtual agent id; the provider behind it comes from General settings. */
   pluginId: string;
+  settings: GeneralSettingsView | null;
   taskKey: string;
   prompt: string;
   submittedPrompt: string | null;
@@ -31,8 +32,8 @@ export interface AgentWorkbenchState {
 }
 
 export const initialAgentWorkbenchState: AgentWorkbenchState = {
-  plugins: [],
-  pluginId: 'fake',
+  pluginId: 'fluid',
+  settings: null,
   taskKey: 'local:12',
   prompt: 'Add deterministic orphan detection and leave a reviewable patch.',
   submittedPrompt: null,
@@ -51,8 +52,7 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
 };
 
 export type AgentWorkbenchAction =
-  | { type: 'plugins'; value: PluginManifest[] }
-  | { type: 'plugin'; value: string }
+  | { type: 'settings'; value: GeneralSettingsView }
   | { type: 'taskKey'; value: string }
   | { type: 'prompt'; value: string }
   | { type: 'submit'; value: { prompt: string; conversationId: string } }
@@ -74,10 +74,8 @@ export function agentWorkbenchReducer(
   action: AgentWorkbenchAction,
 ): AgentWorkbenchState {
   switch (action.type) {
-    case 'plugins':
-      return { ...state, plugins: action.value };
-    case 'plugin':
-      return { ...state, pluginId: action.value };
+    case 'settings':
+      return { ...state, settings: action.value };
     case 'taskKey':
       return { ...state, taskKey: action.value };
     case 'prompt':
@@ -107,7 +105,6 @@ export function agentWorkbenchReducer(
         ...state,
         activeConversationId: action.value.id,
         taskKey: action.value.taskKey,
-        pluginId: action.value.agent,
         trust: action.value.trust,
         prompt: turn?.prompt ?? '',
         submittedPrompt: turn?.prompt ?? null,
@@ -151,8 +148,8 @@ export function agentWorkbenchReducer(
     case 'reset':
       return {
         ...initialAgentWorkbenchState,
-        plugins: state.plugins,
         pluginId: state.pluginId,
+        settings: state.settings,
         checkpoints: state.checkpoints,
         sessions: state.sessions,
       };

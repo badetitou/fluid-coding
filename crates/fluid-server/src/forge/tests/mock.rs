@@ -1,7 +1,7 @@
 //! Std-only HTTP mock: one canned response per connection, no external test server or network.
 
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     sync::{
         Arc, Mutex,
@@ -17,10 +17,18 @@ use serde_json::Value;
 const GITHUB_JSON: &str = include_str!("fixtures/github.json");
 const GITLAB_JSON: &str = include_str!("fixtures/gitlab.json");
 
+#[derive(Clone)]
+struct SeenRequest {
+    method: String,
+    path: String,
+    authorization: String,
+    body: Value,
+}
+
 pub(crate) struct MockServer {
     base_url: String,
     stop: Arc<AtomicBool>,
-    seen: Arc<Mutex<Vec<(String, String)>>>,
+    seen: Arc<Mutex<Vec<SeenRequest>>>,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -69,7 +77,7 @@ impl MockServer {
             .lock()
             .expect("request log")
             .iter()
-            .map(|(path, _)| path.clone())
+            .map(|request| request.path.clone())
             .collect()
     }
 
@@ -78,7 +86,18 @@ impl MockServer {
             .lock()
             .expect("request log")
             .iter()
-            .map(|(_, authorization)| authorization.clone())
+            .map(|request| request.authorization.clone())
+            .collect()
+    }
+
+    /// JSON bodies of POST requests, paired with their path, in arrival order.
+    pub(crate) fn writes(&self) -> Vec<(String, Value)> {
+        self.seen
+            .lock()
+            .expect("request log")
+            .iter()
+            .filter(|request| request.method == "POST")
+            .map(|request| (request.path.clone(), request.body.clone()))
             .collect()
     }
 
@@ -99,7 +118,7 @@ impl Drop for MockServer {
 fn serve(
     mut stream: std::net::TcpStream,
     kind: ForgeKind,
-    requests: &Arc<Mutex<Vec<(String, String)>>>,
+    requests: &Arc<Mutex<Vec<SeenRequest>>>,
 ) {
     let mut reader = BufReader::new(match stream.try_clone() {
         Ok(clone) => clone,
@@ -109,27 +128,40 @@ fn serve(
     if reader.read_line(&mut request_line).unwrap_or_default() == 0 {
         return;
     }
+    let mut words = request_line.split_whitespace();
+    let method = words.next().unwrap_or("GET").to_string();
+    let path = words.next().unwrap_or("/").to_string();
     let mut authorization = String::new();
+    let mut length = 0usize;
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line).unwrap_or_default() == 0 || line == "\r\n" {
             break;
         }
-        if line.to_ascii_lowercase().starts_with("authorization:") {
+        let lower = line.to_ascii_lowercase();
+        if lower.starts_with("authorization:") {
             authorization = line["authorization:".len()..].trim().to_string();
+        } else if lower.starts_with("content-length:") {
+            length = line["content-length:".len()..]
+                .trim()
+                .parse()
+                .unwrap_or_default();
         }
     }
-    let path = request_line
-        .split_whitespace()
-        .nth(1)
-        .unwrap_or("/")
-        .to_string();
-    requests
-        .lock()
-        .expect("request log")
-        .push((path.clone(), authorization));
+    let mut bytes = vec![0; length];
+    let body = if length > 0 && reader.read_exact(&mut bytes).is_ok() {
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    } else {
+        Value::Null
+    };
+    requests.lock().expect("request log").push(SeenRequest {
+        method: method.clone(),
+        path: path.clone(),
+        authorization,
+        body,
+    });
 
-    let (status, body) = response(kind, &path);
+    let (status, body) = response(kind, &method, &path);
     let head = format!(
         "HTTP/1.1 {status} STATUS\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -139,35 +171,37 @@ fn serve(
     let _ = stream.flush();
 }
 
-fn response(kind: ForgeKind, path: &str) -> (u16, String) {
+fn response(kind: ForgeKind, method: &str, path: &str) -> (u16, String) {
     let fixture: Value = serde_json::from_str(match kind {
         ForgeKind::GitHub => GITHUB_JSON,
         ForgeKind::GitLab => GITLAB_JSON,
     })
     .expect("valid fixture");
     let route = path.split('?').next().unwrap_or(path);
-    let key = match (kind, route) {
-        (ForgeKind::GitHub, "/api/v3/user/repos") => "repos",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls") => "pulls",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8") => "pull8",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/9") => "pull9",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8/files") => "files8",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/9/files") => "files9",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8/commits") => "commits8",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/9/commits") => "commits9",
-        (ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/commits/abc123def/check-runs") => {
+    let key = match (method, kind, route) {
+        ("POST", ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/issues") => "createdIssue",
+        ("POST", ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/issues") => "createdIssue",
+        ("GET", ForgeKind::GitHub, "/api/v3/user/repos") => "repos",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls") => "pulls",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8") => "pull8",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/9") => "pull9",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8/files") => "files8",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/9/files") => "files9",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8/commits") => "commits8",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/9/commits") => "commits9",
+        (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/commits/abc123def/check-runs") => {
             "checkRuns8"
         }
-        (ForgeKind::GitLab, "/api/v4/projects") => "projects",
-        (ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests") => "mrs",
-        (ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12") => "mr12",
-        (ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12/changes") => {
+        (_, ForgeKind::GitLab, "/api/v4/projects") => "projects",
+        (_, ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests") => "mrs",
+        (_, ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12") => "mr12",
+        (_, ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12/changes") => {
             "changes12"
         }
-        (ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12/commits") => {
+        (_, ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12/commits") => {
             "commits12"
         }
-        (ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12/statuses") => {
+        (_, ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/merge_requests/12/statuses") => {
             "statuses12"
         }
         // Everything else is deliberately unavailable: the adapters must degrade optional data.

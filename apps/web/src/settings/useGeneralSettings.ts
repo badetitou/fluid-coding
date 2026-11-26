@@ -8,8 +8,8 @@ import type {
 import { settingsApi } from '../api/settings';
 import { errorMessage } from '../lib/agentWorkbench';
 import { applyTheme, DEFAULT_THEME_ID, resolveThemeId } from '../themes/applyTheme';
-import { buildGeneralPatch, type CommandDrafts } from './model';
-import { announceRailPosition } from './events';
+import { buildGeneralPatch, type CommandDrafts, type TracingDraft } from './model';
+import { announceGeneralSettings, announceRailPosition } from './events';
 
 export interface GeneralSettingsController {
   view: GeneralSettingsView | null;
@@ -23,6 +23,9 @@ export interface GeneralSettingsController {
   setTheme?(id: ThemeId): void;
   railPosition?: RailPosition;
   setRailPosition?(position: RailPosition): void;
+  /** Optional for embedders that do not surface trace settings. */
+  tracing?: TracingDraft;
+  setTracing?(patch: Partial<TracingDraft>): void;
   select(id: LlmProviderId): void;
   setCommand(id: LlmProviderId, command: string): void;
   save(): Promise<void>;
@@ -35,6 +38,10 @@ export function useGeneralSettings(): GeneralSettingsController {
   const [selected, setSelected] = useState<LlmProviderId | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME_ID);
   const [railPosition, setRailPositionState] = useState<RailPosition>('left');
+  const [tracing, setTracingState] = useState<TracingDraft>({
+    sessionTracing: true,
+    captureGenAiContent: false,
+  });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +56,10 @@ export function useGeneralSettings(): GeneralSettingsController {
         setSelected(value.selected);
         setThemeState(applyTheme(value.theme));
         setRailPositionState(value.railPosition);
+        setTracingState({
+          sessionTracing: value.sessionTracing,
+          captureGenAiContent: value.captureGenAiContent,
+        });
       })
       .catch((cause: unknown) => {
         if (active) setError(errorMessage(cause));
@@ -79,9 +90,14 @@ export function useGeneralSettings(): GeneralSettingsController {
     setSaved(false);
   }, []);
 
+  const setTracing = useCallback((patch: Partial<TracingDraft>) => {
+    setTracingState((current) => ({ ...current, ...patch }));
+    setSaved(false);
+  }, []);
+
   const save = useCallback(async () => {
     if (!view || saving) return;
-    const patch = buildGeneralPatch(view, selected, drafts, theme, railPosition);
+    const patch = buildGeneralPatch(view, selected, drafts, theme, railPosition, tracing);
     setSaving(true);
     try {
       const next = await settingsApi.patchGeneral(patch);
@@ -89,7 +105,12 @@ export function useGeneralSettings(): GeneralSettingsController {
       setSelected(next.selected);
       setThemeState(applyTheme(next.theme));
       setRailPositionState(next.railPosition);
+      setTracingState({
+        sessionTracing: next.sessionTracing,
+        captureGenAiContent: next.captureGenAiContent,
+      });
       announceRailPosition(next.railPosition);
+      announceGeneralSettings(next);
       setDrafts({});
       setSaved(true);
       setError(null);
@@ -98,7 +119,7 @@ export function useGeneralSettings(): GeneralSettingsController {
     } finally {
       setSaving(false);
     }
-  }, [view, selected, drafts, theme, railPosition, saving]);
+  }, [view, selected, drafts, theme, railPosition, tracing, saving]);
 
   return {
     view,
@@ -106,12 +127,14 @@ export function useGeneralSettings(): GeneralSettingsController {
     selected,
     theme,
     railPosition,
+    tracing,
     saving,
     saved,
     error,
     select,
     setTheme,
     setRailPosition,
+    setTracing,
     setCommand,
     save,
   };

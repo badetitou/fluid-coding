@@ -7,6 +7,7 @@ use fluid_core::{PluginError, SetupError, TagError};
 
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
+use crate::session_traces::SessionTraceError;
 use serde_json::json;
 
 #[derive(Debug)]
@@ -40,6 +41,13 @@ impl ApiError {
     pub(crate) fn not_found(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::NOT_FOUND,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn payload_too_large(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::PAYLOAD_TOO_LARGE,
             message: message.into(),
         }
     }
@@ -85,6 +93,17 @@ impl From<ChatSessionError> for ApiError {
             ChatSessionError::InvalidId => Self::bad_request(message),
             ChatSessionError::NotFound(_) => Self::not_found(message),
             ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
+        }
+    }
+}
+
+impl From<SessionTraceError> for ApiError {
+    fn from(error: SessionTraceError) -> Self {
+        let message = error.to_string();
+        match &error {
+            SessionTraceError::InvalidId => Self::bad_request(message),
+            SessionTraceError::TooLarge(_) => Self::payload_too_large(message),
+            SessionTraceError::Io(_) | SessionTraceError::Json(_) => Self::internal(message),
         }
     }
 }

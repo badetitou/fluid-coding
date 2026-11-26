@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { generalSettingsViewSchema } from '@fluid-coding/contracts';
 import { mockGeneralView } from '../lib/settingsMock';
-import { applyPatchToView, buildGeneralPatch, nextSettingsTab } from './model';
+import {
+  applyPatchToView,
+  buildGeneralPatch,
+  commandWithModel,
+  nextSettingsTab,
+  providerModel,
+} from './model';
 
 describe('settings workspace model', () => {
   it('switches tabs with arrows, Home and End', () => {
@@ -16,7 +22,7 @@ describe('settings workspace model', () => {
   it('builds a minimal patch with only explicit changes', () => {
     const view = mockGeneralView();
     expect(buildGeneralPatch(view, view.selected, {})).toEqual({});
-    expect(buildGeneralPatch(view, 'codex', { claude: 'claude -p' })).toEqual({
+    expect(buildGeneralPatch(view, 'codex', { claude: 'claude -p --output-format json' })).toEqual({
       selected: 'codex',
     });
     expect(buildGeneralPatch(view, view.selected, { codex: 'codex --full-access' })).toEqual({
@@ -25,6 +31,44 @@ describe('settings workspace model', () => {
     expect(buildGeneralPatch(view, view.selected, {}, view.theme, 'right')).toEqual({
       railPosition: 'right',
     });
+  });
+
+  it('builds and applies the local trace settings patch', () => {
+    const view = mockGeneralView();
+    expect(
+      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, {
+        sessionTracing: view.sessionTracing,
+        captureGenAiContent: view.captureGenAiContent,
+      }),
+    ).toEqual({});
+    expect(
+      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, {
+        sessionTracing: false,
+        captureGenAiContent: true,
+      }),
+    ).toEqual({ sessionTracing: false, captureGenAiContent: true });
+    const next = generalSettingsViewSchema.parse(
+      applyPatchToView(view, { sessionTracing: false, captureGenAiContent: true }),
+    );
+    expect(next.sessionTracing).toBe(false);
+    expect(next.captureGenAiContent).toBe(true);
+    expect(view.sessionTracing).toBe(true);
+    expect(view.captureGenAiContent).toBe(false);
+  });
+
+  it('proposes the first installed model and rebuilds the command from the provider template', () => {
+    const view = mockGeneralView();
+    const ollama = view.providers.find((provider) => provider.id === 'ollama');
+    expect(ollama).toBeDefined();
+    if (!ollama) return;
+    expect(providerModel(ollama, ollama.command)).toBe('llama3:latest');
+    expect(commandWithModel(ollama, 'qwen2.5-coder:7b')).toBe('ollama run qwen2.5-coder:7b');
+
+    const saved = applyPatchToView(view, {
+      commands: { ollama: 'ollama run qwen2.5-coder:7b' },
+    });
+    const chosen = saved.providers.find((provider) => provider.id === 'ollama');
+    expect(chosen && providerModel(chosen, chosen.command)).toBe('qwen2.5-coder:7b');
   });
 
   it('applies a saved patch to a view without touching state or storage', () => {

@@ -1,6 +1,15 @@
 import type { Task } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
-import { groupByStatus, nextStatus, openCount, sourceMark, taskStatuses } from './tasks';
+import {
+  creationNotice,
+  groupByStatus,
+  nextStatus,
+  openCount,
+  sourceMark,
+  taskDescription,
+  taskOpenUrl,
+  taskStatuses,
+} from './tasks';
 
 function task(overrides: Partial<Task>): Task {
   return {
@@ -63,6 +72,37 @@ describe('sourceMark', () => {
   });
 });
 
+describe('taskDescription', () => {
+  it('takes the first prose paragraph without Markdown headings', () => {
+    expect(
+      taskDescription(
+        '## Context\nOne board across local, GitHub and GitLab.\nmore context\n\n## Acceptance criteria\n- [ ] API routes',
+      ),
+    ).toBe('One board across local, GitHub and GitLab. more context');
+  });
+
+  it('strips a leading checklist marker and returns empty for a headings-only body', () => {
+    expect(taskDescription('- [x] Normalized task model\n- [ ] API routes')).toBe(
+      'Normalized task model',
+    );
+    expect(taskDescription('## Context\n\n## Out of scope')).toBe('');
+  });
+});
+
+describe('taskOpenUrl', () => {
+  it('keeps http(s) issue URLs', () => {
+    expect(taskOpenUrl('https://github.com/a/b/issues/12')).toBe(
+      'https://github.com/a/b/issues/12',
+    );
+    expect(taskOpenUrl(undefined)).toBeNull();
+  });
+
+  it('refuses other schemes and malformed URLs', () => {
+    expect(taskOpenUrl('javascript:alert(1)')).toBeNull();
+    expect(taskOpenUrl('not a url')).toBeNull();
+  });
+});
+
 describe('openCount', () => {
   it('counts every task that is not done', () => {
     expect(
@@ -91,5 +131,22 @@ describe('nextStatus', () => {
   it('keeps done tasks in the last column', () => {
     expect(nextStatus('done')).toBe('done');
     expect(taskStatuses.at(-1)).toBe(nextStatus(taskStatuses.at(-1) ?? 'todo'));
+  });
+});
+
+describe('creationNotice', () => {
+  it('names the local board for a local issue', () => {
+    expect(creationNotice(task({ key: 'local:14', source: 'local' }))).toBe(
+      'Created local:14 in the local board.',
+    );
+  });
+
+  it('names the forge for a remote issue', () => {
+    expect(creationNotice(task({ key: 'github:o/r#4', source: 'github' }))).toBe(
+      'Created github:o/r#4 on GitHub.',
+    );
+    expect(creationNotice(task({ key: 'gitlab:g/p#2', source: 'gitlab' }))).toBe(
+      'Created gitlab:g/p#2 on GitLab.',
+    );
   });
 });

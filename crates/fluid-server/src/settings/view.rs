@@ -8,8 +8,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::model::{
-    DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings, PROVIDERS,
-    RailPosition, find_executable,
+    DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings,
+    ModelCatalog, PROVIDERS, RailPosition, find_executable, provider_label,
+    selected_command_with_models,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +22,10 @@ pub struct LlmProviderView {
     pub detected: bool,
     pub path: Option<String>,
     pub source: DetectionSource,
+    /// Models discovered on the user's machine; empty when the runtime is unavailable.
+    pub models: Vec<String>,
+    /// Command template with a `{model}` placeholder, when the provider supports model selection.
+    pub model_command: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,18 +37,29 @@ pub struct GeneralSettingsView {
     pub effective_command: String,
     pub theme: String,
     pub rail_position: RailPosition,
+    pub session_tracing: bool,
+    pub capture_gen_ai_content: bool,
 }
 
-pub fn view(settings: &GeneralSettings, path_env: Option<&OsStr>) -> GeneralSettingsView {
+pub fn view(
+    settings: &GeneralSettings,
+    path_env: Option<&OsStr>,
+    catalog: &ModelCatalog,
+) -> GeneralSettingsView {
     let providers = PROVIDERS
         .iter()
         .map(|definition| {
             let (command, source) = match settings.commands.get(definition.id) {
                 Some(command) => (command.clone(), DetectionSource::Override),
-                None => (
-                    definition.default_command.to_string(),
-                    DetectionSource::Default,
-                ),
+                None => {
+                    let proposed = catalog
+                        .get(definition.id)
+                        .and_then(|models| models.first())
+                        .zip(definition.model_command)
+                        .map(|(model, template)| template.replace("{model}", model))
+                        .unwrap_or_else(|| definition.default_command.to_string());
+                    (proposed, DetectionSource::Default)
+                }
             };
             let program = command.split_whitespace().next().unwrap_or_default();
             let path = find_executable(path_env, program);
@@ -54,19 +70,16 @@ pub fn view(settings: &GeneralSettings, path_env: Option<&OsStr>) -> GeneralSett
                 path: path.map(|path| path.to_string_lossy().into_owned()),
                 command,
                 source,
+                models: catalog.get(definition.id).cloned().unwrap_or_default(),
+                model_command: definition.model_command.map(str::to_string),
             }
         })
         .collect();
-    let effective_command = settings
-        .selected
-        .as_deref()
-        .and_then(|id| {
-            settings.commands.get(id).cloned().or_else(|| {
-                PROVIDERS
-                    .iter()
-                    .find(|provider| provider.id == id)
-                    .map(|provider| provider.default_command.into())
-            })
+    let effective_command = selected_command_with_models(settings, catalog)
+        .map(|(_, command)| command)
+        .or_else(|| {
+            let label = provider_label(settings.selected.as_deref()?)?;
+            Some(format!("{label}: no installed model"))
         })
         .unwrap_or_else(|| DEFAULT_EFFECTIVE_COMMAND.to_string());
     GeneralSettingsView {
@@ -76,6 +89,8 @@ pub fn view(settings: &GeneralSettings, path_env: Option<&OsStr>) -> GeneralSett
         effective_command,
         theme: settings.theme.clone(),
         rail_position: settings.rail_position,
+        session_tracing: settings.session_tracing,
+        capture_gen_ai_content: settings.capture_gen_ai_content,
     }
 }
 

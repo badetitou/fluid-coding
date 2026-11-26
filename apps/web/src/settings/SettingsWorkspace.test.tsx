@@ -32,16 +32,21 @@ describe('settings workspace', () => {
     expect(markup).toContain('Reading local project settings…');
   });
 
-  it('renders all four providers with detected badges and command overrides', () => {
+  it('renders all five providers with detected badges and command overrides', () => {
     const markup = renderToStaticMarkup(<GeneralSettingsPanel controller={controller()} />);
-    for (const id of ['opencode', 'codex', 'claude', 'copilot']) {
+    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'ollama']) {
       expect(markup).toContain(`data-provider="${id}"`);
     }
     expect(markup).toContain('Detected');
     expect(markup).toContain('Not found');
     expect(markup).toContain('aria-label="Command override for Claude"');
-    expect(markup).toContain('value="claude -p"');
+    expect(markup).toContain('value="claude -p --output-format json"');
+    expect(markup).toContain('aria-label="Model for Ollama"');
+    expect(markup).toContain('value="llama3:latest"');
+    expect(markup).toContain('value="qwen2.5-coder:7b"');
     expect(markup).toContain('Save general settings');
+    expect(markup).toContain('Record local agent traces');
+    expect(markup).toContain('Capture prompts and tool content');
   });
 
   it('shows the configured project, its demo source and the reconfigure link', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentRequestSchema, pluginManifestSchema } from '@fluid-coding/contracts';
+import { agentRequestSchema } from '@fluid-coding/contracts';
 import {
   agentWorkbenchReducer,
   errorMessage,
@@ -7,6 +7,7 @@ import {
   patchesFromResponse,
 } from './agentWorkbench';
 import { mockAgentResponse } from './mockCoding';
+import { mockGeneralView } from './settingsMock';
 
 const response = mockAgentResponse(
   agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'fix the parser' }),
@@ -18,7 +19,7 @@ describe('agentWorkbenchReducer', () => {
       type: 'run',
       value: response,
     });
-    expect(running.response?.agent).toBe('fake');
+    expect(running.response?.agent).toBe('fluid');
     expect(running.applied).toEqual([]);
 
     const patch = patchesFromResponse(running.response)[0];
@@ -47,7 +48,7 @@ describe('agentWorkbenchReducer', () => {
   it('reopens a persisted conversation at its latest turn', () => {
     const loaded = agentWorkbenchReducer(initialAgentWorkbenchState, { type: 'loadSession', value: {
       id: 'chat-1', title: 'Parser', createdAt: '2026-01-01', updatedAt: '2026-01-02',
-      taskKey: 'local:12', agent: 'fake', trust: 'propose', turns: [{ prompt: 'Follow up',
+      taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [{ prompt: 'Follow up',
         agentSession: 'agent-2', messages: ['done'], patches: response.patches,
         narrative: null, createdAt: '2026-01-02' }],
     } });
@@ -56,16 +57,17 @@ describe('agentWorkbenchReducer', () => {
     expect(loaded.response?.session).toBe('agent-2');
   });
 
-  it('starts a clean conversation without losing loaded plugins or checkpoints', () => {
+  it('starts a clean conversation without losing settings or checkpoints', () => {
+    const settings = mockGeneralView();
     const configured = {
       ...initialAgentWorkbenchState,
-      plugins: [pluginManifestSchema.parse({ id: 'fake', label: 'Fake', kind: 'agent', version: '0.1.0' })],
+      settings,
       checkpoints: [{ id: 'cp-1', label: 'before edit', createdAt: '2026-01-01', files: ['a.ts'], fileRepos: {} }],
       submittedPrompt: 'old request',
     };
     const reset = agentWorkbenchReducer(configured, { type: 'reset' });
     expect(reset.submittedPrompt).toBeNull();
-    expect(reset.plugins).toEqual(configured.plugins);
+    expect(reset.settings).toEqual(settings);
     expect(reset.checkpoints).toEqual(configured.checkpoints);
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-coding/contracts';
 import { api } from '../api/client';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
+import { creationNotice } from '../lib/tasks';
 
 const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
 
@@ -71,6 +72,7 @@ export function useTasksBoard() {
         const created = await api.createTask(draft);
         await refresh();
         setSelectedKey(created.key);
+        setNotice(creationNotice(created));
         setShowForm(false);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'failed to create task');

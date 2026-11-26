@@ -18,6 +18,8 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setTheme = () => undefined,
     railPosition = 'left',
     setRailPosition = () => undefined,
+    tracing = { sessionTracing: true, captureGenAiContent: false },
+    setTracing = () => undefined,
     saving,
     saved,
     error,
@@ -52,6 +54,28 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
         <p className="settings-note">
           Theme tokens come from fluid’s design system, including both badetitou modes. The choice
           is stored outside the project and applied when you save.
+        </p>
+      </Panel>
+      <Panel title="Session analysis" subtitle="machine-level · applied on save">
+        <label className="tracing-setting">
+          <input
+            type="checkbox"
+            checked={tracing.sessionTracing}
+            onChange={(event) => setTracing({ sessionTracing: event.target.checked })}
+          />
+          <span>Record local agent traces</span>
+        </label>
+        <label className="tracing-setting">
+          <input
+            type="checkbox"
+            checked={tracing.captureGenAiContent}
+            onChange={(event) => setTracing({ captureGenAiContent: event.target.checked })}
+          />
+          <span>Capture prompts and tool content</span>
+        </label>
+        <p className="settings-note">
+          Traces are stored in <code>.fluid-coding/traces/</code> and never leave the machine. Prompt
+          and tool payloads stay off unless you opt in.
         </p>
       </Panel>
       <Panel

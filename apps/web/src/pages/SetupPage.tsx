@@ -45,9 +45,6 @@ export function SetupPage() {
       <PageHeader
         eyebrow="local project setup"
         title={hasDetectedWorkspace ? 'Connect this project' : 'Create a new project'}
-        description={hasDetectedWorkspace
-          ? 'fluid-coding was launched against the local project below. Refine the detected facts, then review and apply.'
-          : 'Choose an existing local directory, describe its repositories, then review and create the fluid-coding project.'}
         actions={<SetupTabs value={state.mode} onChange={setMode} />}
       />
 

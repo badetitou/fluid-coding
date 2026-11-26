@@ -47,10 +47,14 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
+/** `auto` lets the server send the issue to the connected forge of the active repo. */
+export const taskDraftSourceSchema = z.enum(['auto', 'local', 'github', 'gitlab']);
+export type TaskDraftSource = z.infer<typeof taskDraftSourceSchema>;
+
 export const taskDraftSchema = z.object({
   title: z.string().min(1),
   body: z.string().default(''),
-  source: taskSourceSchema.default('local'),
+  source: taskDraftSourceSchema.default('auto'),
   parent: z.string().optional(),
   labels: z.array(z.string()).default([]),
   milestone: z.string().optional(),

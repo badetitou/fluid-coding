@@ -7,6 +7,7 @@ import {
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
+  sessionTraceSchema,
   tagAssignmentSchema,
   taskQuery,
   taskPath,
@@ -132,5 +133,19 @@ describe('chat sessions fixture', () => {
     const sessions = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
     expect(sessions[0]?.turns[0]?.prompt).toBe('Review the parser changes');
     expect(sessions[0]?.trust).toBe('propose');
+  });
+});
+
+describe('session graph fixture', () => {
+  it('parses the parent session, nested subagent, tool batch and error span', () => {
+    const trace = sessionTraceSchema.parse(loadFixture('session-graph.json'));
+    const tools = trace.spans.filter((span) => span.operation === 'execute_tool');
+
+    expect(trace.sessions.map((session) => session.id)).toEqual(['chat-42', 'agent-7']);
+    expect(tools.map((span) => span.toolName)).toEqual(['read_file', 'grep', 'read_file']);
+    expect(trace.spans.find((span) => span.errorType === 'tool_error')?.operation).toBe(
+      'exception',
+    );
+    expect(trace.spans.every((span) => span.contentRef === null)).toBe(true);
   });
 });

@@ -1,0 +1,172 @@
+//! One batched route for the lazy analysis canvas. All selected sessions are resolved and their
+//! spans are read in a single pass before the pure core builds the graph.
+
+use std::collections::BTreeSet;
+
+use axum::{
+    Json,
+    extract::{Query, State},
+};
+use fluid_core::session_graph::{
+    GraphOptions, SessionGraph, SessionTrace, TraceSession, TraceSpan, build_session_graph,
+};
+use serde::Deserialize;
+
+use crate::{
+    AppState,
+    chat_sessions::ChatSessionError,
+    error::ApiError,
+    session_traces::{is_valid_id, safe_id},
+};
+
+const DEFAULT_MAX_NODES: usize = 300;
+const DEFAULT_MAX_CALLS: usize = 8;
+const MAX_NODES: usize = 2_000;
+const MAX_CALLS: usize = 100;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AnalysisQuery {
+    ids: String,
+    #[serde(default)]
+    expand: String,
+    #[serde(default = "default_max_nodes")]
+    max_nodes: usize,
+    #[serde(default = "default_max_calls")]
+    max_calls_per_batch: usize,
+}
+
+fn default_max_nodes() -> usize {
+    DEFAULT_MAX_NODES
+}
+
+fn default_max_calls() -> usize {
+    DEFAULT_MAX_CALLS
+}
+
+pub(crate) async fn analyze(
+    State(state): State<AppState>,
+    Query(query): Query<AnalysisQuery>,
+) -> Result<Json<SessionGraph>, ApiError> {
+    let ids = parse_ids(&query.ids, 20, "ids")?;
+    let expand = parse_ids(&query.expand, 200, "expand")?;
+    let options = GraphOptions {
+        max_nodes: bounded(query.max_nodes, MAX_NODES, "maxNodes")?,
+        max_calls_per_batch: bounded(query.max_calls_per_batch, MAX_CALLS, "maxCallsPerBatch")?,
+        expanded: expand,
+    };
+
+    let spans = state.inner.traces.lock().await.load_all()?;
+    let chat_store = state.inner.chat_sessions.lock().await;
+    let agent_sessions = state.inner.sessions.read().await;
+    let mut sessions = Vec::with_capacity(ids.len());
+    let mut selected = Vec::new();
+    let mut seen_spans = BTreeSet::new();
+
+    for id in ids {
+        let (title, agent, provider, conversation_id) = match chat_store.get(&id) {
+            Ok(chat) => {
+                let agent = chat.agent.clone();
+                (chat.title, agent.clone(), agent, Some(chat.id))
+            }
+            Err(ChatSessionError::NotFound(_)) => agent_sessions
+                .iter()
+                .find(|session| session.id == id)
+                .map(|session| {
+                    (
+                        session.title.clone(),
+                        session.provider.clone(),
+                        session.provider.clone(),
+                        None,
+                    )
+                })
+                .unwrap_or_else(|| {
+                    (
+                        "Unknown session".into(),
+                        String::new(),
+                        String::new(),
+                        Some(id.clone()),
+                    )
+                }),
+            Err(error) => return Err(error.into()),
+        };
+
+        let keys = correlation_keys(&id, conversation_id.as_deref());
+        let session_spans: Vec<TraceSpan> = spans
+            .iter()
+            .filter(|span| {
+                span.conversation_id
+                    .as_deref()
+                    .is_some_and(|value| keys.iter().any(|key| value == key))
+                    || span
+                        .session_id
+                        .as_deref()
+                        .is_some_and(|value| keys.iter().any(|key| value == key))
+            })
+            .filter(|span| seen_spans.insert(span.span_id.clone()))
+            .cloned()
+            .collect();
+        let start_ms = session_spans.first().map_or(0, |span| span.start_ms);
+        let end_ms = session_spans.last().map_or(0, |span| span.end_ms);
+        sessions.push(TraceSession {
+            id,
+            title,
+            agent,
+            provider,
+            conversation_id,
+            start_ms,
+            end_ms,
+        });
+        selected.extend(session_spans);
+    }
+    selected.sort_by_key(|span| span.start_ms);
+
+    let trace = SessionTrace {
+        sessions,
+        spans: selected,
+    };
+    Ok(Json(build_session_graph(&trace, &options)))
+}
+
+fn correlation_keys(id: &str, conversation_id: Option<&str>) -> Vec<String> {
+    let mut keys = BTreeSet::new();
+    keys.insert(id.to_string());
+    keys.insert(safe_id(id));
+    if let Some(conversation) = conversation_id {
+        keys.insert(conversation.to_string());
+        keys.insert(safe_id(conversation));
+    }
+    keys.into_iter().filter(|key| !key.is_empty()).collect()
+}
+
+fn parse_ids(value: &str, max: usize, name: &str) -> Result<Vec<String>, ApiError> {
+    let mut ids = BTreeSet::new();
+    for raw in value.split(',') {
+        let id = raw.trim();
+        if id.is_empty() {
+            continue;
+        }
+        if !is_valid_id(id) {
+            return Err(ApiError::bad_request(format!("invalid {name} id `{id}`")));
+        }
+        if !ids.insert(id.to_string()) {
+            continue;
+        }
+        if ids.len() > max {
+            return Err(ApiError::bad_request(format!(
+                "too many {name} ids (max {max})"
+            )));
+        }
+    }
+    if name == "ids" && ids.is_empty() {
+        return Err(ApiError::bad_request("ids is required"));
+    }
+    Ok(ids.into_iter().collect())
+}
+
+fn bounded(value: usize, max: usize, name: &str) -> Result<usize, ApiError> {
+    if value == 0 || value > max {
+        return Err(ApiError::bad_request(format!("{name} must be 1..={max}")));
+    }
+    Ok(value)
+}

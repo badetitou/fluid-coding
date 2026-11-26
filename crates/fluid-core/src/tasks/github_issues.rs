@@ -205,6 +205,11 @@ mod tests {
         let task = github_issue_task("a/b", &issue).expect("task");
         assert_eq!(task.key, "github:a/b#12");
         assert_eq!(task.status, TaskStatus::Todo);
+        assert_eq!(task.body, "Details");
+        assert_eq!(
+            task.remote_url.as_deref(),
+            Some("https://github.com/a/b/issues/12")
+        );
         assert_eq!(task.labels, ["core"]);
         assert_eq!(task.assignees, ["benoit"]);
         assert_eq!(task.milestone.as_deref(), Some("v0.2"));
@@ -232,6 +237,11 @@ mod tests {
         });
         let task = gitlab_issue_task("a/b", &issue).expect("task");
         assert_eq!(task.key, "gitlab:a/b#4");
+        assert_eq!(task.body, "Details");
+        assert_eq!(
+            task.remote_url.as_deref(),
+            Some("https://gitlab.com/a/b/-/issues/4")
+        );
         assert_eq!(task.labels, ["backend"]);
         assert_eq!(task.assignees, ["alice"]);
     }

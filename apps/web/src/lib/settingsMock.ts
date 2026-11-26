@@ -16,7 +16,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
     {
       id: 'opencode',
       label: 'opencode',
-      command: 'opencode',
+      command: 'opencode run --output-format json',
       detected: false,
       path: null,
       source: 'default',
@@ -24,7 +24,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
     {
       id: 'codex',
       label: 'Codex',
-      command: 'codex',
+      command: 'codex exec --json',
       detected: false,
       path: null,
       source: 'default',
@@ -32,7 +32,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
     {
       id: 'claude',
       label: 'Claude',
-      command: 'claude -p',
+      command: 'claude -p --output-format json',
       detected: true,
       path: '/usr/local/bin/claude',
       source: 'default',
@@ -40,14 +40,24 @@ const initialGeneral = generalSettingsViewSchema.parse({
     {
       id: 'copilot',
       label: 'Copilot',
-      command: 'copilot',
+      command: 'copilot -p',
       detected: false,
       path: null,
       source: 'default',
     },
+    {
+      id: 'ollama',
+      label: 'Ollama',
+      command: 'ollama run llama3:latest',
+      detected: false,
+      path: null,
+      source: 'default',
+      models: ['llama3:latest', 'qwen2.5-coder:7b'],
+      modelCommand: 'ollama run {model}',
+    },
   ],
   selected: 'claude',
-  effectiveCommand: 'claude -p',
+  effectiveCommand: 'claude -p --output-format json',
   railPosition: 'left',
 });
 

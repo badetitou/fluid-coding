@@ -7,3 +7,5 @@ export function SettingsPage() {
   const initialTab = location.pathname.endsWith('/agents') ? 'agents' : 'general';
   return <SettingsWorkspace initialTab={initialTab} />;
 }
+
+export default SettingsPage;

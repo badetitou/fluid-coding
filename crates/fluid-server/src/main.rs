@@ -13,9 +13,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
         )
         .init();
 
-    let addr: SocketAddr = std::env::var("FLUID_ADDR")
-        .unwrap_or_else(|_| "127.0.0.1:4200".into())
-        .parse()?;
+    let raw_addr = std::env::var("FLUID_ADDR").unwrap_or_else(|_| "127.0.0.1:4200".into());
+    let addr: SocketAddr = raw_addr.parse()?;
+    if !addr.ip().is_loopback() {
+        return Err(format!("FLUID_ADDR must be loopback, got `{raw_addr}`").into());
+    }
     let listener = TcpListener::bind(addr).await?;
     info!(%addr, "fluid-server listening");
     axum::serve(listener, demo_app()?)

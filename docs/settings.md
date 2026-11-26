@@ -9,18 +9,30 @@ The **General** tab manages the LLM providers available on this machine:
 
 | id | label | default command |
 | --- | --- | --- |
-| `opencode` | opencode | `opencode` |
-| `codex` | Codex | `codex` |
-| `claude` | Claude | `claude` |
-| `copilot` | Copilot | `copilot` |
+| `opencode` | opencode | `opencode run --output-format json` |
+| `codex` | Codex | `codex exec --json` |
+| `claude` | Claude | `claude -p --output-format json` |
+| `copilot` | Copilot | `copilot -p` |
+| `ollama` | Ollama | from the first installed model |
+
+Defaults are one-shot and, where supported, ask for JSON so the dock can show a real answer or a
+real error. They can be overridden per provider. Ollama has no hard-coded model: the server reads
+the names from the local daemon (`GET /api/tags`, `OLLAMA_HOST` or `http://127.0.0.1:11434`), the UI
+offers those names, and saving remembers `ollama run <model>`. The first installed model is the
+proposed default; the last saved choice wins on later runs
+([ADR-0026](./decisions/ADR-0026-ollama-provider.md)). With no installed model the dock reports the
+missing model instead of guessing. Ollama's CLI returns plain text rather than the agent JSON
+object, so the dock shows the answer as a message; patches still require a model that follows the
+requested JSON contract.
 
 - **Autodetection** is a deterministic `PATH` lookup of the first token of the effective command.
   It does not spawn a process, run a shell or call the network. A path is reported only when it is
   a file with an executable bit (on Unix); directories and non-executable files are ignored.
 - **Overrides** replace the default command for one provider. Commands are plain argv tokens:
   blank values and shell metacharacters (`; & | $ \` newlines quotes `< >`) are rejected.
-- **Selection** chooses the provider whose effective command is shown; with no selection the
-  effective command is the documented default `claude -p`.
+- **Selection** chooses the provider used by the Fluid Agent in the dock; with no selection the
+  settings view still shows the documented `claude -p` as a display fallback, but the agent refuses
+  to run until a provider is chosen explicitly ([ADR-0024](./decisions/ADR-0024-fluid-agent-selected-provider.md)).
 - **Storage**: `<home>/.fluid-coding/general-settings.json`, version `1`, with `selected`,
   `commands`, `theme` and `railPosition`. `<home>` is `FLUID_CODING_HOME`, otherwise `HOME`, with
   `<FLUID_WORKSPACE>/.fluid-home` and `./.fluid-home` as last-resort fallbacks

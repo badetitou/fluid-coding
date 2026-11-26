@@ -1,0 +1,186 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use fluid_core::{
+    ChatSession, ChatTurn, SessionStatus, TrustMode,
+    session_graph::{SessionGraph, TraceSpan},
+};
+use serde_json::Value;
+use tower::ServiceExt;
+
+use crate::AppState;
+
+fn workspace(label: &str) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    std::env::temp_dir().join(format!(
+        "fluid-analysis-{label}-{nanos}-{}",
+        std::process::id()
+    ))
+}
+
+fn state(label: &str) -> (AppState, PathBuf) {
+    let root = workspace(label);
+    fs::create_dir_all(&root).expect("workspace");
+    (AppState::try_new_in(root.clone()).expect("state"), root)
+}
+
+fn span(span_id: &str, conversation: &str, session: &str, start_ms: i64) -> TraceSpan {
+    TraceSpan {
+        span_id: span_id.into(),
+        parent_span_id: None,
+        trace_id: "trace-1".into(),
+        conversation_id: Some(conversation.into()),
+        session_id: Some(session.into()),
+        operation: "chat".into(),
+        name: "chat".into(),
+        agent_name: Some("fake".into()),
+        provider_name: Some("fake".into()),
+        start_ms,
+        end_ms: start_ms + 10,
+        duration_ms: 10,
+        tokens: None,
+        error_type: None,
+        tool_name: None,
+        tool_call_id: None,
+        content_ref: None,
+        attributes: Vec::new(),
+    }
+}
+
+fn seed_chat(root: &Path) {
+    let path = root.join(".fluid-coding/sessions/chat-1.json");
+    fs::create_dir_all(path.parent().expect("sessions dir")).expect("create sessions");
+    let chat = ChatSession {
+        id: "chat-1".into(),
+        title: "Parser work".into(),
+        created_at: "2026-01-01T00:00:00Z".into(),
+        updated_at: "2026-01-01T00:01:00Z".into(),
+        task_key: "local:1".into(),
+        agent: "fake".into(),
+        trust: TrustMode::Propose,
+        turns: vec![ChatTurn {
+            prompt: "Fix the parser".into(),
+            agent_session: "agent-9".into(),
+            messages: Vec::new(),
+            patches: Vec::new(),
+            narrative: None,
+            created_at: "2026-01-01T00:00:00Z".into(),
+        }],
+    };
+    fs::write(path, serde_json::to_string(&chat).expect("serialize chat")).expect("write chat");
+}
+
+async fn get_json(app: &Router, uri: &str) -> (StatusCode, Value) {
+    let response = app
+        .clone()
+        .oneshot(Request::get(uri).body(Body::empty()).expect("request"))
+        .await
+        .expect("response");
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 4_000_000)
+        .await
+        .expect("body");
+    let body = serde_json::from_slice(&bytes)
+        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
+    (status, body)
+}
+
+#[tokio::test]
+async fn batches_two_sessions_in_one_request() {
+    let (state, root) = state("batch");
+    seed_chat(&root);
+    state
+        .inner
+        .sessions
+        .write()
+        .await
+        .push(fluid_core::AgentSession {
+            id: "agent-9".into(),
+            provider: "fake".into(),
+            model: None,
+            title: "External run".into(),
+            status: SessionStatus::Idle,
+            files: 0,
+            additions: None,
+            deletions: None,
+            note: String::new(),
+        });
+    {
+        let store = state.inner.traces.lock().await;
+        store
+            .append(
+                "chat-1",
+                &[
+                    span("span-1", "chat-1", "agent-9", 10),
+                    span("span-2", "chat-1", "agent-9", 20),
+                ],
+            )
+            .expect("chat spans");
+        store
+            .append("agent-9", &[span("span-3", "agent-9", "agent-9", 30)])
+            .expect("agent spans");
+    }
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    let (status, body) = get_json(
+        &router,
+        "/api/session-analysis?ids=chat-1,agent-9&expand=span-2",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let graph: SessionGraph = serde_json::from_value(body).expect("graph");
+    let ids = graph
+        .sessions
+        .iter()
+        .map(|session| session.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(ids, ["agent-9", "chat-1"]);
+    assert!(graph.stats.node_count >= 2, "both sessions are nodes");
+    assert!(graph.stats.tool_call_count == 0);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn unknown_ids_produce_empty_sessions_not_errors() {
+    let (state, root) = state("unknown");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    let (status, body) = get_json(&router, "/api/session-analysis?ids=missing").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let graph: SessionGraph = serde_json::from_value(body).expect("graph");
+    assert_eq!(graph.sessions.len(), 1);
+    assert_eq!(graph.sessions[0].id, "missing");
+    assert!(
+        graph
+            .nodes
+            .iter()
+            .all(|node| node.span_id.as_deref() != Some("missing"))
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn rejects_bad_ids_and_out_of_range_options() {
+    let (state, root) = state("invalid");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    for uri in [
+        "/api/session-analysis",
+        "/api/session-analysis?ids=../secret",
+        "/api/session-analysis?ids=chat-1&maxNodes=0",
+        "/api/session-analysis?ids=chat-1&maxCallsPerBatch=1000",
+        "/api/session-analysis?ids=chat-1,chat-2,chat-3,chat-4,chat-5,chat-6,chat-7,chat-8,chat-9,chat-10,chat-11,chat-12,chat-13,chat-14,chat-15,chat-16,chat-17,chat-18,chat-19,chat-20,chat-21",
+    ] {
+        let (status, body) = get_json(&router, uri).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}: {body}");
+    }
+    let _ = fs::remove_dir_all(root);
+}

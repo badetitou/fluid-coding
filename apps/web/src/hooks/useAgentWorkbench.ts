@@ -5,9 +5,12 @@ import {
   narrativeRequestSchema,
   type AgentTrustMode,
   type CheckpointSummary,
+  type GeneralSettingsView,
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
+import { settingsApi } from '../api/settings';
 import { apiMode } from '../api/client';
+import { generalSettingsChangedEvent } from '../settings/events';
 import {
   agentWorkbenchReducer,
   errorMessage,
@@ -19,7 +22,6 @@ import { useWorkspaceFiles } from './useWorkspaceFiles';
 
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
-  setPlugin(value: string): void;
   setTaskKey(value: string): void;
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
@@ -55,18 +57,37 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   }, []);
 
   useEffect(() => {
-    codingApi
-      .agentPlugins()
-      .then((plugins) => dispatch({ type: 'plugins', value: plugins }))
+    let active = true;
+    settingsApi
+      .general()
+      .then((view) => {
+        if (active) dispatch({ type: 'settings', value: view });
+      })
       .catch((error: unknown) => dispatch({ type: 'error', value: errorMessage(error) }));
+    const onSettingsChanged = (event: Event) => {
+      const view = (event as CustomEvent<GeneralSettingsView>).detail;
+      if (view) dispatch({ type: 'settings', value: view });
+    };
+    window.addEventListener(generalSettingsChangedEvent, onSettingsChanged);
     void reloadCheckpoints();
     void reloadSessions();
+    return () => {
+      active = false;
+      window.removeEventListener(generalSettingsChangedEvent, onSettingsChanged);
+    };
   }, [reloadCheckpoints, reloadSessions]);
 
   const run = useCallback(async () => {
     const prompt = state.prompt.trim();
     if (!prompt) {
       dispatch({ type: 'error', value: 'Describe what you want the agent to do.' });
+      return;
+    }
+    if (state.settings && !state.settings.selected) {
+      dispatch({
+        type: 'error',
+        value: 'Choose an LLM provider in Settings → General before sending a message.',
+      });
       return;
     }
     const conversationId = state.activeConversationId ??
@@ -91,7 +112,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.activeConversationId, workspace.files, reloadSessions]);
+  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions]);
 
   const openSession = useCallback(async (id: string) => {
     dispatch({ type: 'busy', value: true });
@@ -199,7 +220,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
 
   return {
     state,
-    setPlugin: (value) => dispatch({ type: 'plugin', value }),
     setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => dispatch({ type: 'trust', value }),

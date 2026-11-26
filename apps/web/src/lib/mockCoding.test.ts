@@ -37,7 +37,7 @@ describe('mockAgentResponse', () => {
   });
 
   it('lists the real agent plugin ids and enforces apply trust', () => {
-    expect(mockAgentPlugins().map((plugin) => plugin.id)).toEqual(['fake', 'opencode', 'claude-code']);
+    expect(mockAgentPlugins().map((plugin) => plugin.id)).toEqual(['fluid', 'opencode', 'claude-code']);
     expect(mockApplyEdit('edit-1', 'edit').files.length).toBeGreaterThan(0);
     expect(() => mockApplyEdit('edit-1', 'propose')).toThrow(/propose/);
   });

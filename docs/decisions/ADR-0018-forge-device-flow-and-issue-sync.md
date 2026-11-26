@@ -4,7 +4,8 @@
 - Date: 2026-11-25
 - Amends: [ADR-0016](./ADR-0016-forge-accounts-and-review.md),
   [ADR-0017](./ADR-0017-github-device-flow-and-issues.md)
-- Amended by: [ADR-0019](./ADR-0019-bundled-forge-client-ids.md)
+- Amended by: [ADR-0019](./ADR-0019-bundled-forge-client-ids.md),
+  [ADR-0023](./ADR-0023-forge-issue-creation.md)
 
 ## Context
 
@@ -36,8 +37,9 @@ without exposing an OAuth token to the web layer or putting credentials in the r
   bundles their public client ids in the app; `FLUID_*` variables remain optional overrides.
 - GitLab OAuth access tokens can expire; this slice does not yet persist or rotate refresh tokens.
   Reconnection is required after expiration.
-- The normalized remote tasks can produce a local Change Brief and start a local branch, while
-  create/update/status operations remain local-only.
+- The normalized remote tasks can produce a local Change Brief and start a local branch.
+  [ADR-0023](./ADR-0023-forge-issue-creation.md) adds remote creation; update and status operations
+  remain local-only.
 
 ## Dogfood note
 

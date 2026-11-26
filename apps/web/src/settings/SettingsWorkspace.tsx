@@ -33,7 +33,6 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
       <PageHeader
         eyebrow="settings · general, project and agents"
         title="Settings"
-        description="General settings are machine-level LLM choices. Project settings describe the connected local checkout."
         actions={
           <Pill tone="accent" mono={false}>
             {apiMode === 'mock' ? 'demo data' : 'server connected'}

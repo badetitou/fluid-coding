@@ -181,8 +181,9 @@ fixture/TS follow. Never change Rust to satisfy a hand-written TypeScript shape.
 Task types live in `crates/fluid-core/src/tasks/`; `packages/contracts/src/tasks.ts` mirrors them and
 `fixtures/contracts/tasks.json` is the drift alarm. See [ADR-0011](../decisions/ADR-0011-task-tracking.md).
 
-Enums: `TaskSource` = `local`, `github`, `gitlab`; `TaskStatus` = `todo`, `in_progress`, `in_review`,
-`done` (snake_case on the wire; local frontmatter uses `todo`, `in-progress`, `in-review`, `done`).
+Enums: `TaskSource` = `local`, `github`, `gitlab`; `TaskDraftSource` = `auto`, `local`, `github`,
+`gitlab` (default `auto`); `TaskStatus` = `todo`, `in_progress`, `in_review`, `done` (snake_case on
+the wire; local frontmatter uses `todo`, `in-progress`, `in-review`, `done`).
 
 Stable keys: `local:12`, `github:owner/repo#12`, `gitlab:group/project#7`. They are opaque and
 percent-encoded in path segments.
@@ -233,9 +234,9 @@ Routes under `/api`:
 | Route | Notes |
 | --- | --- |
 | `GET /tasks` | `statuses`, `labels` are comma-separated; also `source`, `milestone`, `parent` (`root` for top-level), `search`, `limit` (default 200), `offset` |
-| `POST /tasks` | creates a local task only; `source: github`/`gitlab` is rejected |
+| `POST /tasks` | `source: auto` (default) creates on the connected forge of the active repo, else locally; explicit `local`/`github`/`gitlab` pins the target and reports a typed error when it is unavailable |
 | `GET /tasks/providers` | manifests with capability flags; advertisement only, not a live connection |
-| `GET`, `PATCH /tasks/{key}` | read or patch a normalized task; no forge write |
+| `GET`, `PATCH /tasks/{key}` | read or patch a task; status updates remain local-only |
 | `GET /tasks/{key}/brief` | `files`, `commands`, `rules` are comma-separated context lists |
 | `GET /tasks/{key}/local.md` | `{ "markdown": "..." }` for local tasks only |
 
@@ -244,8 +245,9 @@ Local Markdown uses `board.py` frontmatter (`id`, `title`, `status`, `parent`, `
 body with `## Context`, `## Acceptance criteria` checkboxes and `## Out of scope`. Parsing tolerates
 unknown keys; serialization emits that shape so the file stays usable by `board.py`.
 
-GitHub/GitLab are represented only as normalized snapshots, fixtures and provider capabilities. No
-forge API calls are made in this slice; adapters are a later implementation step.
+GitHub/GitLab snapshots are refreshed from the forge on `GET /tasks`; `POST /tasks` with a connected
+account creates a real issue there and normalizes the response into the same `Task` shape
+([ADR-0023](../decisions/ADR-0023-forge-issue-creation.md)). Tokens never leave the server.
 
 The same types back three read-only MCP tools: `list_tasks` (filtered task list), `get_task` (one
 normalized task) and `task_brief` (deterministic handoff with optional files/commands/rules). Write

@@ -1,0 +1,16 @@
+//! Pure trace → graph transform for agent session analysis.
+//!
+//! No I/O, clock or async here: the server collects spans and passes a `SessionTrace` in, this module
+//! returns a deterministic, size-bounded graph. All vectors and maps are ordered, so the same input
+//! always serializes to the same JSON.
+
+mod batch;
+mod layout;
+mod model;
+mod resolve;
+
+#[cfg(test)]
+mod tests;
+
+pub use layout::build_session_graph;
+pub use model::*;

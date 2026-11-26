@@ -16,12 +16,11 @@ export function TasksPage() {
       <PageHeader
         eyebrow="Workbench / Tasks"
         title="Board"
-        description="One board for local issues, GitHub issues and GitLab work items. Each card links to code and becomes a short brief for an agent."
         actions={
           <>
             <span className="pill">{openCount(board.tasks)} open</span>
             <button type="button" className="btn btn-primary" onClick={() => board.setShowForm(true)}>
-              New task
+              New issue
             </button>
           </>
         }

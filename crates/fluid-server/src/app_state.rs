@@ -30,6 +30,8 @@ pub(crate) struct Inner {
     pub(crate) forge: Arc<ForgeService>,
     /// Machine-level settings path, resolved once so requests never depend on the working directory.
     pub(crate) settings_path: PathBuf,
+    /// Ollama daemon address, resolved once; tests point at a port with no daemon.
+    pub(crate) ollama_base_url: String,
     /// `real` when a configured project was indexed, `demo` when no project exists yet.
     pub(crate) data_source: &'static str,
     pub(crate) warnings: Vec<String>,
@@ -39,6 +41,8 @@ pub(crate) struct Inner {
     pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
     /// Durable chat transcripts stored under the active project's `.fluid-coding/sessions/`.
     pub(crate) chat_sessions: Mutex<crate::chat_sessions::ChatSessionStore>,
+    /// OTLP spans stored under the active project's `.fluid-coding/traces/`.
+    pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
 }
 
 impl AppState {
@@ -50,7 +54,8 @@ impl AppState {
         let setup = crate::setup::SetupContext::from_env(&workspace);
         let forge = Arc::new(ForgeService::new(crate::forge::forge_home(&workspace)));
         let settings_path = crate::settings::general_settings_path();
-        Self::try_new_with_registry(registry, setup, forge, settings_path)
+        let ollama_base_url = crate::settings::ollama::base_url_from_env();
+        Self::try_new_with_registry(registry, setup, forge, settings_path, ollama_base_url)
     }
 
     pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
@@ -70,7 +75,13 @@ impl AppState {
         let setup = crate::setup::SetupContext::in_home(home.clone());
         let forge = Arc::new(ForgeService::new(home.join("forge")));
         let settings_path = crate::settings::settings_path_in(&home);
-        Self::try_new_with_registry(registry, setup, forge, settings_path)
+        Self::try_new_with_registry(
+            registry,
+            setup,
+            forge,
+            settings_path,
+            crate::settings::ollama::TEST_BASE_URL.to_string(),
+        )
     }
 
     fn try_new_with_registry(
@@ -78,6 +89,7 @@ impl AppState {
         setup: crate::setup::SetupContext,
         forge: Arc<ForgeService>,
         settings_path: PathBuf,
+        ollama_base_url: String,
     ) -> Result<Self, serde_json::Error> {
         // The configured project is the source of truth. Without one, keep the POC demo so first
         // run, tests and smoke checks still have a workspace to render.
@@ -121,6 +133,7 @@ impl AppState {
                 setup,
                 forge,
                 settings_path,
+                ollama_base_url,
                 data_source: if configured { "real" } else { "demo" },
                 warnings: data.warnings,
                 generation,
@@ -129,6 +142,7 @@ impl AppState {
                 chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
                     &session_root,
                 )),
+                traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
             }),
         })
     }

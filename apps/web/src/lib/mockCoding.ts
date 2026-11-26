@@ -39,7 +39,7 @@ function stableId(prefix: string, input: string): string {
 
 export function mockAgentPlugins() {
   return agentPluginsSchema.parse([
-    { id: 'fake', label: 'Fake agent', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'local'] },
+    { id: 'fluid', label: 'Fluid Agent (demo)', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'local'] },
     { id: 'opencode', label: 'opencode', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
     { id: 'claude-code', label: 'Claude Code', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
   ]);
@@ -69,12 +69,12 @@ export function mockAgentResponse(input: AgentRequest): AgentResponse {
     baseCheckpoint: 'cp-demo',
   });
   return agentResponseSchema.parse({
-    agent: 'fake',
+    agent: 'fluid',
     session: stableId('session', request.taskKey),
     patches: [patch],
     messages: [
-      `Read ${target.path} from the local fixture.`,
-      `Prepared one patch at trust \`${request.trust}\`.`,
+      'Demo mode: no CLI was started; this patch comes from local fixtures.',
+      `Read ${target.path} and prepared one patch at trust \`${request.trust}\`.`,
     ],
     narrative: null,
   });

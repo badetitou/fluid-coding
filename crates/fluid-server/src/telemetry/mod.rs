@@ -1,0 +1,52 @@
+//! Loopback-only OTLP/HTTP JSON receiver. It never forwards a batch: spans are normalized and
+//! appended to the active project's local trace store.
+
+mod env;
+mod otlp;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+
+use axum::{body::Bytes, extract::State, http::StatusCode};
+
+use crate::{AppState, error::ApiError, session_traces::safe_id, settings};
+
+pub(crate) use env::{RunTelemetry, endpoint_port, traceparent};
+pub(crate) use otlp::{parse, spans};
+
+pub(crate) const MAX_OTLP_BYTES: usize = 2 * 1024 * 1024;
+
+pub(crate) async fn ingest(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<StatusCode, ApiError> {
+    if body.len() > MAX_OTLP_BYTES {
+        return Err(ApiError::payload_too_large(format!(
+            "OTLP batch is {} bytes (limit {MAX_OTLP_BYTES})",
+            body.len()
+        )));
+    }
+    let request = parse(&body)
+        .map_err(|error| ApiError::bad_request(format!("invalid OTLP JSON: {error}")))?;
+    let config = settings::read(&state.inner.settings_path);
+    let spans = spans(&request, config.capture_gen_ai_content);
+    let mut grouped: BTreeMap<String, Vec<fluid_core::session_graph::TraceSpan>> = BTreeMap::new();
+    for span in spans {
+        let conversation = span
+            .conversation_id
+            .as_deref()
+            .map(safe_id)
+            .filter(|id| !id.is_empty())
+            .or_else(|| Some(safe_id(&span.trace_id)))
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(|| "unknown".into());
+        grouped.entry(conversation).or_default().push(span);
+    }
+    let store = state.inner.traces.lock().await;
+    for (conversation, batch) in grouped {
+        store.append(&conversation, &batch)?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}

@@ -140,6 +140,8 @@ export const api = {
       const now = new Date().toISOString();
       const task = taskSchema.parse({
         ...valid,
+        // Mock mode has no forge accounts: `auto` always lands on the local kanban.
+        source: 'local',
         version: 1,
         key: `local:${number}`,
         number,

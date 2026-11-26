@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ReactFlowProvider } from '@xyflow/react';
+import '@xyflow/react/style.css';
+import type { SessionGraph } from '@fluid-coding/contracts';
+import { fetchSessionAnalysis } from '../api/coding';
+import { EmptyState } from '../components/EmptyState';
+import { PageHeader } from '../components/PageHeader';
+import { Pill } from '../components/Pill';
+import { AnalysisActionsProvider } from '../components/session-analysis/context';
+import { TraceCanvas } from '../components/session-analysis/TraceCanvas';
+import { TraceInspector } from '../components/session-analysis/TraceInspector';
+import {
+  analysisParams,
+  focusNode,
+  formatDuration,
+  parseAnalysisQuery,
+  toggleExpand,
+} from '../lib/sessionAnalysis';
+
+/** Lazy route: the React Flow chunk and its CSS never enter the initial bundle. */
+export function SessionAnalysisPage() {
+  const [params, setParams] = useSearchParams();
+  const query = useMemo(() => parseAnalysisQuery(params), [params]);
+  const idsKey = query.ids.join(',');
+  const expandKey = query.expand.join(',');
+  const [graph, setGraph] = useState<SessionGraph | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!idsKey) {
+      setGraph(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    fetchSessionAnalysis(idsKey.split(','), expandKey ? expandKey.split(',') : [])
+      .then(
+        (value) => {
+          if (active) setGraph(value);
+        },
+        (reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : 'analysis request failed');
+        },
+      )
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [idsKey, expandKey]);
+
+  const onToggleExpand = useCallback(
+    (spanId: string) => setParams(analysisParams(toggleExpand(query, spanId))),
+    [query, setParams],
+  );
+  const onSelect = useCallback(
+    (nodeId: string) => setParams(analysisParams(focusNode(query, nodeId || null))),
+    [query, setParams],
+  );
+  const actions = useMemo(() => ({ onToggleExpand, onSelect }), [onToggleExpand, onSelect]);
+
+  return (
+    <div className="page analysis-page">
+      <PageHeader
+        eyebrow="session analysis · OTel GenAI trace"
+        title="Where the run went"
+        actions={
+          <div className="header-pills">
+            <Pill tone="accent">{graph?.stats.nodeCount ?? 0} nodes</Pill>
+            <Pill tone="muted">{graph?.stats.toolCallCount ?? 0} calls</Pill>
+            <Pill tone={graph && graph.stats.droppedNodes > 0 ? 'warn' : 'muted'}>
+              {graph?.stats.droppedNodes ?? 0} dropped
+            </Pill>
+          </div>
+        }
+      />
+
+      {error ? (
+        <p className="task-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {!query.ids.length ? (
+        <EmptyState
+          title="No session selected"
+          detail="Open a conversation from Agents or the agent dock to inspect its trace."
+        />
+      ) : loading ? (
+        <div className="workspace-state" role="status">
+          Loading trace…
+        </div>
+      ) : !graph ? null : graph.nodes.length === 0 ? (
+        <EmptyState
+          title="No spans captured"
+          detail="This session has no telemetry yet. Tracing is on by default for local agent runs."
+        />
+      ) : (
+        <div className="analysis-layout">
+          <ReactFlowProvider>
+            <AnalysisActionsProvider value={actions}>
+              <div className="analysis-canvas-panel">
+                <TraceCanvas graph={graph} selectedId={query.selected} />
+              </div>
+              <TraceInspector selectedId={query.selected} />
+            </AnalysisActionsProvider>
+          </ReactFlowProvider>
+        </div>
+      )}
+      {graph ? (
+        <p className="page-footnote">
+          {graph.sessions.length} session{graph.sessions.length === 1 ? '' : 's'} ·{' '}
+          {formatDuration(graph.stats.totalDurationMs)} recorded
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export default SessionAnalysisPage;

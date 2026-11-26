@@ -43,12 +43,15 @@ impl<'a> ForgeHttp<'a> {
         }
     }
 
+    fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.root)
+    }
+
     /// `None` means the endpoint reported 404: adapters degrade optional data instead of failing.
     pub(super) async fn get(&self, path: &str) -> Result<Option<Value>, PluginError> {
-        let url = format!("{}{path}", self.root);
         let response = self
             .client
-            .get(&url)
+            .get(self.url(path))
             .bearer_auth(&self.account.token)
             .timeout(Duration::from_secs(20))
             .send()
@@ -64,6 +67,32 @@ impl<'a> ForgeHttp<'a> {
             .json::<Value>()
             .await
             .map(Some)
+            .map_err(|_| forge_error("invalid forge response"))
+    }
+
+    /// Writes reach the same token-bearing service as reads; no token or URL enters an error.
+    pub(super) async fn post(&self, path: &str, payload: &Value) -> Result<Value, PluginError> {
+        let response = self
+            .client
+            .post(self.url(path))
+            .bearer_auth(&self.account.token)
+            .timeout(Duration::from_secs(20))
+            .json(payload)
+            .send()
+            .await
+            .map_err(|_| forge_error("forge request failed"))?;
+        let status = response.status();
+        if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+            return Err(forge_error(
+                "forge refused the write; check account permissions",
+            ));
+        }
+        if !status.is_success() {
+            return Err(forge_error("forge request failed"));
+        }
+        response
+            .json::<Value>()
+            .await
             .map_err(|_| forge_error("invalid forge response"))
     }
 }

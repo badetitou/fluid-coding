@@ -121,7 +121,7 @@ export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
     source: health.dataSource,
     projectId: health.projectId,
     generation: health.generation,
-    index: null,
+    health,
     warnings: health.warnings,
     repo: {
       name: repo.name ?? health.projectId ?? 'workspace',

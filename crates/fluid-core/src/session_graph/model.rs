@@ -1,0 +1,137 @@
+//! Wire types for session analysis. Rust owns these shapes; TypeScript mirrors them by hand and the
+//! shared JSON fixture is the drift alarm.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUsage {
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SpanAttribute {
+    pub key: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TraceSpan {
+    pub span_id: String,
+    pub parent_span_id: Option<String>,
+    pub trace_id: String,
+    pub conversation_id: Option<String>,
+    pub session_id: Option<String>,
+    pub operation: String,
+    pub name: String,
+    pub agent_name: Option<String>,
+    pub provider_name: Option<String>,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub duration_ms: u64,
+    pub tokens: Option<TokenUsage>,
+    pub error_type: Option<String>,
+    pub tool_name: Option<String>,
+    pub tool_call_id: Option<String>,
+    pub content_ref: Option<String>,
+    pub attributes: Vec<SpanAttribute>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TraceSession {
+    pub id: String,
+    pub title: String,
+    pub agent: String,
+    pub provider: String,
+    pub conversation_id: Option<String>,
+    pub start_ms: i64,
+    pub end_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionTrace {
+    pub sessions: Vec<TraceSession>,
+    pub spans: Vec<TraceSpan>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphOptions {
+    pub max_nodes: usize,
+    pub max_calls_per_batch: usize,
+    pub expanded: Vec<String>,
+}
+
+impl Default for GraphOptions {
+    fn default() -> Self {
+        Self {
+            max_nodes: 300,
+            max_calls_per_batch: 8,
+            expanded: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphNode {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+    pub session_id: String,
+    pub span_id: Option<String>,
+    pub parent_id: Option<String>,
+    pub depth: u32,
+    pub lane: u32,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub duration_ms: u64,
+    pub tokens: Option<TokenUsage>,
+    pub expandable: bool,
+    pub expanded: bool,
+    pub children: Vec<String>,
+    pub content_ref: Option<String>,
+    pub error_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphEdge {
+    pub id: String,
+    pub source: String,
+    pub target: String,
+    pub call_count: u32,
+    pub total_duration_ms: u64,
+    pub avg_duration_ms: u64,
+    pub error_count: u32,
+    pub intensity: f64,
+    pub label: String,
+    pub tool_names: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphStats {
+    pub node_count: usize,
+    pub edge_count: usize,
+    pub tool_call_count: u32,
+    pub total_duration_ms: u64,
+    pub dropped_nodes: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionGraph {
+    pub sessions: Vec<TraceSession>,
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+    pub stats: GraphStats,
+}

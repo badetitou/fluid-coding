@@ -9,8 +9,9 @@ use std::{
 use super::{
     model::{
         DEFAULT_EFFECTIVE_COMMAND, DEFAULT_THEME, DetectionSource, GENERAL_SETTINGS_FILE,
-        GeneralSettings, GeneralSettingsPatch, PROVIDERS, RailPosition, THEMES, apply_patch,
-        find_executable, is_known_theme, sanitize,
+        GeneralSettings, GeneralSettingsPatch, ModelCatalog, PROVIDERS, RailPosition, THEMES,
+        apply_patch, find_executable, is_known_theme, provider_label, sanitize, selected_command,
+        selected_command_with_models,
     },
     view::{resolve_home, settings_path_in, view},
 };
@@ -36,7 +37,7 @@ fn make_executable(path: &Path) {
 }
 
 #[test]
-fn defaults_have_four_known_providers_and_no_selection() {
+fn defaults_have_five_known_providers_and_no_selection() {
     let settings = GeneralSettings::default();
     assert_eq!(settings.version, 1);
     assert_eq!(settings.selected, None);
@@ -46,11 +47,16 @@ fn defaults_have_four_known_providers_and_no_selection() {
     assert_eq!(
         PROVIDERS.map(|provider| (provider.id, provider.label, provider.default_command)),
         [
-            ("opencode", "opencode", "opencode"),
-            ("codex", "Codex", "codex"),
-            ("claude", "Claude", "claude"),
-            ("copilot", "Copilot", "copilot"),
+            ("opencode", "opencode", "opencode run --output-format json"),
+            ("codex", "Codex", "codex exec --json"),
+            ("claude", "Claude", "claude -p --output-format json"),
+            ("copilot", "Copilot", "copilot -p"),
+            ("ollama", "Ollama", ""),
         ]
+    );
+    assert_eq!(
+        PROVIDERS.last().and_then(|provider| provider.model_command),
+        Some("ollama run {model}")
     );
 }
 
@@ -66,6 +72,8 @@ fn config_round_trips_and_rejects_invalid_files() {
         commands: BTreeMap::from([("opencode".into(), "opencode --cwd .".into())]),
         theme: "badetitou-light".into(),
         rail_position: RailPosition::Right,
+        session_tracing: true,
+        capture_gen_ai_content: false,
     };
     let text = serde_json::to_string(&settings).expect("serialize");
     let parsed: GeneralSettings = serde_json::from_str(&text).expect("parse");
@@ -195,11 +203,18 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         commands: BTreeMap::from([("codex".into(), " codex --full-access ".into())]),
         theme: Some("badetitou-dark".into()),
         rail_position: Some(RailPosition::Right),
+        session_tracing: Some(false),
+        capture_gen_ai_content: Some(true),
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
     assert_eq!(settings.selected.as_deref(), Some("opencode"));
     assert_eq!(settings.theme, "badetitou-dark");
     assert_eq!(settings.rail_position, RailPosition::Right);
+    assert!(!settings.session_tracing, "tracing can be disabled");
+    assert!(
+        settings.capture_gen_ai_content,
+        "content capture is explicit opt-in"
+    );
     assert_eq!(
         settings.commands.get("codex").unwrap(),
         "codex --full-access"
@@ -210,6 +225,8 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         commands: BTreeMap::new(),
         theme: None,
         rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
     };
     assert!(apply_patch(&mut settings, &unknown).is_err());
     assert_eq!(settings.selected.as_deref(), Some("opencode"));
@@ -219,6 +236,8 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         commands: BTreeMap::new(),
         theme: Some("neon".into()),
         rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
     };
     assert!(apply_patch(&mut settings, &unknown_theme).is_err());
     assert_eq!(settings.theme, "badetitou-dark");
@@ -228,6 +247,8 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
         theme: None,
         rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
     };
     assert!(apply_patch(&mut settings, &unknown_command_id).is_err());
 
@@ -245,6 +266,8 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
             commands: BTreeMap::from([("claude".into(), command.into())]),
             theme: None,
             rail_position: None,
+            session_tracing: None,
+            capture_gen_ai_content: None,
         };
         assert!(apply_patch(&mut settings, &patch).is_err(), "{command}");
     }
@@ -255,6 +278,8 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         commands: BTreeMap::new(),
         theme: None,
         rail_position: None,
+        session_tracing: None,
+        capture_gen_ai_content: None,
     };
     apply_patch(&mut settings, &clear).expect("clear");
     assert_eq!(settings.selected, None);
@@ -318,9 +343,11 @@ fn view_reports_detection_overrides_and_effective_command() {
         commands: BTreeMap::from([("opencode".into(), "opencode --print".into())]),
         theme: "solarized-light".into(),
         rail_position: RailPosition::Right,
+        session_tracing: true,
+        capture_gen_ai_content: false,
     };
-    let unchanged = view(&GeneralSettings::default(), None);
-    assert_eq!(unchanged.providers.len(), 4);
+    let unchanged = view(&GeneralSettings::default(), None, &ModelCatalog::new());
+    assert_eq!(unchanged.providers.len(), PROVIDERS.len());
     assert_eq!(unchanged.effective_command, DEFAULT_EFFECTIVE_COMMAND);
     assert_eq!(unchanged.theme, DEFAULT_THEME);
     assert!(
@@ -351,7 +378,7 @@ fn view_reports_detection_overrides_and_effective_command() {
     fs::write(dir.join("opencode"), "program").expect("program");
     let path = std::env::join_paths([dir.as_os_str()]).expect("PATH");
 
-    let rendered = view(&settings, Some(path.as_os_str()));
+    let rendered = view(&settings, Some(path.as_os_str()), &ModelCatalog::new());
     let opencode = rendered
         .providers
         .iter()
@@ -376,7 +403,120 @@ fn view_reports_detection_overrides_and_effective_command() {
             ..GeneralSettings::default()
         },
         None,
+        &ModelCatalog::new(),
     );
-    assert_eq!(selected_default.effective_command, "claude");
+    assert_eq!(
+        selected_default.effective_command,
+        "claude -p --output-format json"
+    );
     fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn selection_resolves_to_an_overridable_command() {
+    assert_eq!(selected_command(&GeneralSettings::default()), None);
+    assert_eq!(provider_label("codex"), Some("Codex"));
+    assert_eq!(provider_label("unknown"), None);
+
+    let mut settings = GeneralSettings {
+        selected: Some("claude".into()),
+        ..GeneralSettings::default()
+    };
+    assert_eq!(
+        selected_command(&settings),
+        Some(("claude".into(), "claude -p --output-format json".into()))
+    );
+
+    settings
+        .commands
+        .insert("claude".into(), "claude -p --verbose".into());
+    assert_eq!(
+        selected_command(&settings),
+        Some(("claude".into(), "claude -p --verbose".into()))
+    );
+}
+
+#[test]
+fn ollama_proposes_installed_models_and_never_guesses_one() {
+    assert_eq!(provider_label("ollama"), Some("Ollama"));
+    let settings = GeneralSettings {
+        selected: Some("ollama".into()),
+        ..GeneralSettings::default()
+    };
+    // No saved command and no installed models: the agent must refuse, not guess a model name.
+    assert_eq!(selected_command(&settings), None);
+    let empty_catalog = ModelCatalog::new();
+    assert_eq!(
+        selected_command_with_models(&settings, &empty_catalog),
+        None
+    );
+    let honest_view = view(&settings, None, &empty_catalog);
+    assert_eq!(honest_view.effective_command, "Ollama: no installed model");
+
+    let catalog = ModelCatalog::from([(
+        "ollama".to_string(),
+        vec!["llama3:latest".into(), "qwen2.5-coder:7b".into()],
+    )]);
+    // The first installed model is the proposed default until a choice is saved.
+    assert_eq!(
+        selected_command_with_models(&settings, &catalog),
+        Some(("ollama".into(), "ollama run llama3:latest".into()))
+    );
+    let rendered = view(&settings, None, &catalog);
+    let ollama = rendered
+        .providers
+        .iter()
+        .find(|provider| provider.id == "ollama")
+        .expect("ollama provider");
+    assert_eq!(ollama.models, ["llama3:latest", "qwen2.5-coder:7b"]);
+    assert_eq!(ollama.model_command.as_deref(), Some("ollama run {model}"));
+    assert_eq!(ollama.command, "ollama run llama3:latest");
+    assert_eq!(ollama.source, DetectionSource::Default);
+    assert_eq!(rendered.effective_command, "ollama run llama3:latest");
+
+    // Saving a choice persists it as a command override, which wins over the catalog.
+    let with_model = GeneralSettings {
+        commands: BTreeMap::from([("ollama".into(), "ollama run qwen2.5-coder:7b".into())]),
+        ..settings
+    };
+    assert_eq!(
+        selected_command(&with_model),
+        Some(("ollama".into(), "ollama run qwen2.5-coder:7b".into()))
+    );
+    let saved = view(&with_model, None, &catalog);
+    let ollama = saved
+        .providers
+        .iter()
+        .find(|provider| provider.id == "ollama")
+        .expect("ollama provider");
+    assert_eq!(ollama.source, DetectionSource::Override);
+    assert_eq!(saved.effective_command, "ollama run qwen2.5-coder:7b");
+}
+
+#[test]
+fn session_tracing_defaults_on_but_content_capture_defaults_off() {
+    let legacy: GeneralSettings =
+        serde_json::from_str(r#"{"version":1,"theme":"fluid-dark"}"#).expect("legacy settings");
+    assert!(legacy.session_tracing);
+    assert!(!legacy.capture_gen_ai_content);
+    assert_eq!(sanitize(legacy.clone()), Some(legacy.clone()));
+
+    let mut settings = legacy;
+    let patch = GeneralSettingsPatch {
+        session_tracing: Some(false),
+        capture_gen_ai_content: Some(true),
+        ..Default::default()
+    };
+    apply_patch(&mut settings, &patch).expect("valid patch");
+    assert!(!settings.session_tracing);
+    assert!(settings.capture_gen_ai_content);
+    let round_trip: GeneralSettings =
+        serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
+            .expect("deserialize");
+    assert_eq!(round_trip, settings);
+
+    let unchanged = GeneralSettingsPatch::default();
+    apply_patch(&mut settings, &unchanged).expect("empty patch");
+    assert!(!settings.session_tracing);
+    assert!(settings.capture_gen_ai_content);
 }

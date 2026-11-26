@@ -1,9 +1,10 @@
 import { useState, type KeyboardEvent } from 'react';
-import type { AgentTrustMode, PluginManifest } from '@fluid-coding/contracts';
+import { Link } from 'react-router-dom';
+import type { AgentTrustMode } from '@fluid-coding/contracts';
+import type { AgentIdentity } from '../../lib/agentIdentity';
 
 export interface AgentRunFormState {
-  plugins: PluginManifest[];
-  pluginId: string;
+  identity: AgentIdentity;
   taskKey: string;
   prompt: string;
   trust: AgentTrustMode;
@@ -12,7 +13,6 @@ export interface AgentRunFormState {
 }
 
 export interface AgentRunFormActions {
-  onPlugin(value: string): void;
   onTaskKey(value: string): void;
   onPrompt(value: string): void;
   onTrust(value: AgentTrustMode): void;
@@ -31,7 +31,6 @@ export function AgentRunForm({ state, actions }: AgentRunFormProps) {
   const [mode, setMode] = useState('ask');
   const [showContext, setShowContext] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const plugins = state.plugins.length > 0 ? state.plugins : [{ id: state.pluginId, label: state.pluginId }];
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
@@ -59,11 +58,14 @@ export function AgentRunForm({ state, actions }: AgentRunFormProps) {
         </div>
       ) : null}
       {showSettings ? (
-        <div className="composer-popover composer-settings">
-          <label>Agent<select value={state.pluginId} onChange={(event) => actions.onPlugin(event.target.value)}>
-            {plugins.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.label}</option>)}
-          </select></label>
+        <div className="composer-popover composer-agent" aria-label="Active agent">
+          <strong>Active agent</strong>
+          <code>{state.identity.label}</code>
+          <small>{state.identity.configured
+            ? state.identity.command
+            : 'Choose a provider in Settings → General.'}</small>
           <label>Issue<input value={state.taskKey} onChange={(event) => actions.onTaskKey(event.target.value)} /></label>
+          <Link to="/settings">Change provider</Link>
         </div>
       ) : null}
       <textarea aria-label="Message to agent" rows={3} value={state.prompt}
@@ -83,7 +85,7 @@ export function AgentRunForm({ state, actions }: AgentRunFormProps) {
           aria-label="Send message" title="Send (⌘ Enter)">{state.busy ? '•••' : '↑'}</button>
       </div>
       <div className="composer-status">
-        <span>{state.pluginId}</span><span>·</span><span>{mode}</span><span>·</span><span>⌘ Enter to send</span>
+        <span>{state.identity.label}</span><span>·</span><span>{mode}</span><span>·</span><span>⌘ Enter to send</span>
       </div>
     </form>
   );

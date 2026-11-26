@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-11-25
+Updated: 2026-11-26
 
 ## Now
 
@@ -30,7 +30,8 @@ Updated: 2026-11-25
 ## Works
 
 - `packages/contracts`: zod contracts for graph, tags, change briefs, language providers, MCP tools,
-  tasks, edits and agents/narrative; 40 tests pass. Three task read tools share the task schemas.
+  tasks, edits, agents/narrative and session traces/graphs; 87 tests pass. Three task read tools share
+  the task schemas.
 - `packages/contracts/src/tasks.ts`: Task, draft/patch, provider manifests, brief schemas and query
   helpers; fixture `fixtures/contracts/tasks.json`.
 - `crates/fluid-core`: pure types + matrix/impact/tag logic with unit tests; `tasks/` adds the Task
@@ -40,19 +41,32 @@ Updated: 2026-11-25
 - Edit slice: `/api/edits/propose`, list/get/apply plus `/api/checkpoints` and restore; workspace
   traversal is rejected, `propose` cannot apply, and every write checkpoints prior contents. zod
   contracts in `packages/contracts/src/edit.ts`.
-- Agent/narrative plugins wired into the server: `fake`, `opencode`, `claude-code` behind `AgentPort`,
-  plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
+- Agent/narrative plugins wired into the server: `fluid`, `fake`, `opencode`, `claude-code` behind
+  `AgentPort`, plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
   `/api/agents/*` and `/api/narrative/*`; zod contracts in `packages/contracts/src/agents.ts`.
+- **Ollama is selectable in Settings → General** ([ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md)):
+  the five-provider list now includes `ollama`. The server reads the user's installed models from
+  Ollama's local `/api/tags`, proposes the first one and remembers the last saved choice as a command
+  override; no model name is hard-coded and a stopped daemon yields an honest empty list.
+- **The dock's Fluid Agent is real** ([ADR-0024](./docs/decisions/ADR-0024-fluid-agent-selected-provider.md)):
+  `fluid` reads the provider selected in Settings → General, spawns its configured CLI with the prompt
+  as argv in the active project root, and maps JSON or plain text to a validated `AgentResponse`.
+  CLI errors surface in the dock; with no selection the run is refused. `fake` is now demo-only.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.
 - `crates/fluid-server`: axum app with health, matrix, impact, tags and `/api/tasks*` routes
-  (list, create-local, get/patch, providers, brief, `local.md`).
+  (list, create, get/patch, providers, brief, `local.md`).
+- **Board issue creation routes to the connected forge** ([ADR-0023](./docs/decisions/ADR-0023-forge-issue-creation.md)):
+  `POST /api/tasks` defaults to `source: auto`, posting a real GitHub/GitLab issue for the active repo
+  when an account is connected, and falling back to the local kanban otherwise. Explicit targets and
+  a typed missing-connection error keep the routing predictable; the Board shows where the issue landed.
 - GitHub and GitLab OAuth device flows keep tokens server-side and load the active repository's open
   issues into the normalized task board when that provider is configured. The public OAuth client ids
   are bundled ([ADR-0019](./docs/decisions/ADR-0019-bundled-forge-client-ids.md)), so the sign-in
   buttons work without environment variables; `FLUID_*` variables remain optional overrides. Remote
-  issues are read-only; GitHub pull requests are excluded.
+  issues are read-only for updates and status moves; creation is covered by ADR-0023. GitHub pull
+  requests are excluded.
 - Forge secrets live under `~/.fluid-coding/forge` by default, outside every checkout
   ([ADR-0021](./docs/decisions/ADR-0021-forge-home-outside-workspace.md)).
 - GitHub Cloud issue sync uses `https://api.github.com` verbatim; the Enterprise `/api/v3` suffix is
@@ -60,6 +74,10 @@ Updated: 2026-11-25
 - The macOS shell hands external `http:`, `https:` and `vscode:` links to the OS launcher, so
   verification URLs, task links and "Open in VS Code" work from the embedded WKWebView
   ([ADR-0020](./docs/decisions/ADR-0020-native-shell-external-links.md)).
+- The macOS window fuses the web topbar with the native title bar: hidden transparent title,
+  full-size content view, an AppKit drag strip because WKWebView ignores `-webkit-app-region`,
+  and a `data-shell="mac"` CSS safe area that leaves the browser topbar unchanged
+  ([ADR-0025](./docs/decisions/ADR-0025-macos-unified-titlebar.md)).
 - `crates/fluid-wasm`: facade over `fluid-core`.
 - `crates/fluid-cli`: local executable with embedded web assets, loopback-only binding, port fallback
   and typed errors. On macOS it opens a native WKWebView window; `--no-open`/`--print-url` stay
@@ -68,8 +86,9 @@ Updated: 2026-11-25
   `~/Applications` by default.
 - **Real projects**: `crates/fluid-index` scans configured repos with the built-in language plugins,
   reads `.claude/issues/*.md`, `.fluid/tags/*.json` and `git status`, and `AppState` uses it instead of
-  fixtures whenever a project is configured. `GET /api/health` exposes `dataSource` and indexer
-  warnings; the status bar shows them. No project yet means demo mode.
+  fixtures whenever a project is configured. `GET /api/health` exposes `dataSource`, counts and indexer
+  warnings; the status bar expands those server facts, links to Changes/Tags/Tasks/Code/setup and can
+  reload the workspace. Demo mode says there is no server instead of printing invented stats.
 - **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts.
   Apply writes `.fluid-coding/project.json` and activates it; nothing is written before explicit
   Apply, and hallucinated plugin ids are dropped.
@@ -94,13 +113,27 @@ Updated: 2026-11-25
 - Full editing UI: persistent agent dock, patch review/apply, checkpoint restore, and a separate
   narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
-  stays at 132.9 KiB gzip; Monaco is a non-initial chunk.
+  is 148.4 KiB gzip; Monaco and the analysis canvas are non-initial chunks.
 - The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
   agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
-  tab for patch review and reversible checkpoints.
+  tab for patch review and reversible checkpoints. The unified diff scrolls as one block (no
+  per-line scrollbars) with a Scroll/Wrap layout toggle; the Code page keeps the bundled Monaco
+  editor. The panel is resizable by dragging its left divider (320–720 px, arrows and
+  double-click-to-reset included); the width is remembered in browser-local shell state. The top bar
+  toggles the dock with a small icon-only button.
 - Chat history is durable per project in `.fluid-coding/sessions/`: successful runs append atomic
   JSON records, and the dock can list, reopen, rename, and delete conversations across restarts.
-- Rust modules split to ≤300 lines for `tasks/` and `server/`; full Rust gate passes.
+- **Session analysis page** ([ADR-0028](./docs/decisions/ADR-0028-session-analysis-rendering.md)):
+  Agents opens a dedicated lazy `/analysis` route for one session or a multi-selection. React Flow 13
+  renders the Rust-built graph with zoom/pan/node drag, tool calls aggregated into one intensity-coded
+  arrow per segment, expandable subagent groups with breadcrumbs, and an inspector. Its 85.7 KiB gzip
+  chunk is non-initial; the full gate passes with initial JS at 148.4 KiB.
+- **Local GenAI traces** ([ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md)): the server accepts
+  OTLP/HTTP JSON on loopback only, normalizes a pinned GenAI semantic-convention subset into
+  `.fluid-coding/traces/*.jsonl`, injects the endpoint into spawned provider CLIs, and serves
+  `GET /api/session-analysis` in one batched request. Prompts and tool payloads stay off unless
+  `captureGenAiContent` is enabled in Settings → General.
+- Rust modules split to ≤300 lines for `tasks/`, `server/` and `session_graph/`; full Rust gate passes.
 - Demo reels in `demo/` are built from real app screenshots by `scripts/make-demo-videos.sh`; task
   [local:1](./.claude/issues/1-demo-videos.md) is done.
 
@@ -110,14 +143,22 @@ Updated: 2026-11-25
    Pages repo (the private repo's plan cannot host Pages), with docs, demo videos and a **Test me**
    button.
 2. Verify the installed `.app` in server mode and harden the typed web client against Rust.
-3. Persist local tasks to `.claude/issues/*.md`; POST/PATCH currently update the in-memory store only.
-4. Add forge pagination/cache, GitLab token refresh, GitHub sub-issues/Projects and GitLab work
+3. Dogfood session analysis with a real opencode/Claude CLI run: confirm OTLP correlation, tool-batch
+   aggregation, subagent groups and the 60 fps / 10k-span budgets; record measured numbers in the
+   PR.
+4. Add retroactive trace import from `opencode.db` / Claude `.jsonl` behind the same core model.
+5. Persist local tasks to `.claude/issues/*.md`; POST/PATCH currently update the in-memory store only.
+6. Add forge pagination/cache, GitLab token refresh, GitHub sub-issues/Projects and GitLab work
    items/boards/milestones. Open issue snapshots now work for both providers.
-5. Add benchmark harness for matrix/impact; keep the bundle-size gate.
-6. Start P0 in the fluid repo: publishable contracts package, then engine ports.
+7. Add benchmark harness for matrix/impact; keep the bundle-size gate.
+8. Start P0 in the fluid repo: publishable contracts package, then engine ports.
 
 ## Blockers
 
+- Session analysis only sees runs emitted after tracing was enabled; older sessions show an explicit
+  "trace non disponible" state until retroactive import lands.
+- GenAI semantic conventions are still Development status; provider span variants are normalized by
+  the pinned adapter subset and need real-CLI verification.
 - P0 in `../fluid` requires a branch/PR; not started.
 - SymbolLinker (Structure ids ↔ Model SCIP keys) still needs a real-repo spike.
 - GitLab access-token refresh is not persisted; reconnection is needed after expiration.
@@ -125,16 +166,26 @@ Updated: 2026-11-25
 
 ## Decisions
 
+- [ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md): Ollama is a selectable local LLM provider;
+  its default command is plain text, not JSON.
+- [ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md): local loopback OTLP traces, pinned GenAI
+  semconv subset and a pure `fluid-core` graph builder; content capture is opt-in.
+- [ADR-0028](./docs/decisions/ADR-0028-session-analysis-rendering.md): session analysis is a lazy React
+  Flow canvas with Rust-computed layout, not a new primary nav item.
 - [ADR-0012](./docs/decisions/ADR-0012-poc-scope.md): first POC includes editing, adapters,
   Monaco/LSP, more providers and optional LLM narrative.
 - [ADR-0019](./docs/decisions/ADR-0019-bundled-forge-client-ids.md): bundled public OAuth client ids
   so forge sign-in needs no environment variable.
 - [ADR-0020](./docs/decisions/ADR-0020-native-shell-external-links.md): the native shell hands
   external links to the OS launcher.
+- [ADR-0025](./docs/decisions/ADR-0025-macos-unified-titlebar.md): the web topbar shares the macOS
+  title bar band; an AppKit strip restores window dragging under WKWebView.
 - [ADR-0021](./docs/decisions/ADR-0021-forge-home-outside-workspace.md): forge secrets live in the
   user's fluid home, not in the workspace.
 - [ADR-0011](./docs/decisions/ADR-0011-task-tracking.md): normalized Task domain; local writes now,
   forge adapters later.
+- [ADR-0023](./docs/decisions/ADR-0023-forge-issue-creation.md): Board creation goes to the connected
+  forge, otherwise to the local kanban; GitLab device scope becomes `api`.
 - [ADR-0010](./docs/decisions/ADR-0010-rust-core-wasm.md): Rust backend, WASM core, FAF budgets.
 - [ADR-0007](./docs/decisions/ADR-0007-change-brief-trust.md): default trust mode is `propose`;
   `edit`/`auto` are explicit and always checkpoint.

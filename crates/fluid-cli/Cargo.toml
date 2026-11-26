@@ -24,6 +24,7 @@ thiserror.workspace = true
 wry = { version = "0.57.4", default-features = false }
 tao = { version = "0.37.3", default-features = false, features = ["rwh_06"] }
 # A real main menu is required for AppKit edit key equivalents (⌘C/⌘V/⌘X/⌘A/⌘Z).
+# NSView/NSWindow are used by the transparent titlebar drag strip.
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSApplication",
@@ -31,5 +32,8 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSMenu",
   "NSMenuItem",
   "NSResponder",
+  "NSView",
+  "NSWindow",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString"] }
+raw-window-handle = "0.6"

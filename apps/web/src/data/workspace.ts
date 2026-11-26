@@ -1,3 +1,4 @@
+import type { HealthSnapshot } from '../app/health';
 import type { Cell, CheckResult, Edge, FileChange, Glyph, Session, TagRow } from '../mock/data';
 
 /** Where the workspace data came from. `mock` is demo data for `pnpm dev` only. */
@@ -18,7 +19,8 @@ export interface WorkspaceData {
   source: WorkspaceSource;
   projectId: string | null;
   generation: string;
-  index: string | null;
+  /** Server facts from `/api/health`; null in local demo mode, where no server exists. */
+  health: HealthSnapshot | null;
   warnings: string[];
   repo: RepoInfo;
   layers: { id: string; label: string; order: number }[];

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { FirstRunGate } from './app/FirstRunGate';
 import { WorkspaceDataProvider } from './app/WorkspaceDataProvider';
@@ -8,9 +9,12 @@ import { CodePage } from './pages/CodePage';
 import { ChangesPage } from './pages/ChangesPage';
 import { TagsPage } from './pages/TagsPage';
 import { TasksPage } from './pages/TasksPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
 import { WelcomePage } from './pages/WelcomePage';
+
+// First lazy route: React Flow and its CSS stay out of the initial 150 KiB budget.
+const SessionAnalysisPage = lazy(() => import('./pages/SessionAnalysisPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 function WorkspaceDataLayout() {
   return (
@@ -35,8 +39,16 @@ export function App() {
               <Route path="tags" element={<TagsPage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="settings/agents" element={<SettingsPage />} />
+              <Route
+                path="analysis"
+                element={
+                  <Suspense fallback={null}>
+                    <SessionAnalysisPage />
+                  </Suspense>
+                }
+              />
+              <Route path="settings" element={<Suspense fallback={null}><SettingsPage /></Suspense>} />
+              <Route path="settings/agents" element={<Suspense fallback={null}><SettingsPage /></Suspense>} />
               <Route path="setup" element={<SetupPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

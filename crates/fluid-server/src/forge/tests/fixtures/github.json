@@ -82,5 +82,16 @@
       },
       { "name": "lint", "status": "in_progress", "conclusion": null }
     ]
+  },
+  "createdIssue": {
+    "number": 77,
+    "title": "Created from board",
+    "state": "open",
+    "body": "Body from board",
+    "labels": [{ "name": "agents" }],
+    "assignees": [],
+    "html_url": "https://github.com/badetitou/fluid/issues/77",
+    "created_at": "2026-11-26T10:00:00Z",
+    "updated_at": "2026-11-26T10:00:00Z"
   }
 }

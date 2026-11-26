@@ -1,0 +1,117 @@
+import { z } from 'zod';
+
+// Mirrors fluid_core::session_graph. Rust structs own the wire shape; zod validates the analysis
+// response and shared fixture. Fields are camelCase and Option<T> is always present as null.
+
+export const tokenUsageSchema = z.object({
+  input: z.number().int().nonnegative(),
+  output: z.number().int().nonnegative(),
+  cacheRead: z.number().int().nonnegative(),
+});
+export type TokenUsage = z.infer<typeof tokenUsageSchema>;
+
+export const spanAttributeSchema = z.object({
+  key: z.string(),
+  value: z.string(),
+});
+export type SpanAttribute = z.infer<typeof spanAttributeSchema>;
+
+export const traceSpanSchema = z.object({
+  spanId: z.string(),
+  parentSpanId: z.string().nullable(),
+  traceId: z.string(),
+  conversationId: z.string().nullable(),
+  sessionId: z.string().nullable(),
+  operation: z.string(),
+  name: z.string(),
+  agentName: z.string().nullable(),
+  providerName: z.string().nullable(),
+  startMs: z.number().int(),
+  endMs: z.number().int(),
+  durationMs: z.number().int().nonnegative(),
+  tokens: tokenUsageSchema.nullable(),
+  errorType: z.string().nullable(),
+  toolName: z.string().nullable(),
+  toolCallId: z.string().nullable(),
+  contentRef: z.string().nullable(),
+  attributes: z.array(spanAttributeSchema),
+});
+export type TraceSpan = z.infer<typeof traceSpanSchema>;
+
+export const traceSessionSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  agent: z.string(),
+  provider: z.string(),
+  conversationId: z.string().nullable(),
+  startMs: z.number().int(),
+  endMs: z.number().int(),
+});
+export type TraceSession = z.infer<typeof traceSessionSchema>;
+
+export const sessionTraceSchema = z.object({
+  sessions: z.array(traceSessionSchema),
+  spans: z.array(traceSpanSchema),
+});
+export type SessionTrace = z.infer<typeof sessionTraceSchema>;
+
+export const graphOptionsSchema = z.object({
+  maxNodes: z.number().int().nonnegative().default(300),
+  maxCallsPerBatch: z.number().int().nonnegative().default(8),
+  expanded: z.array(z.string()).default([]),
+});
+export type GraphOptions = z.infer<typeof graphOptionsSchema>;
+
+export const graphNodeSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  label: z.string(),
+  sessionId: z.string(),
+  spanId: z.string().nullable(),
+  parentId: z.string().nullable(),
+  depth: z.number().int().nonnegative(),
+  lane: z.number().int().nonnegative(),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().nonnegative(),
+  height: z.number().nonnegative(),
+  durationMs: z.number().int().nonnegative(),
+  tokens: tokenUsageSchema.nullable(),
+  expandable: z.boolean(),
+  expanded: z.boolean(),
+  children: z.array(z.string()),
+  contentRef: z.string().nullable(),
+  errorType: z.string().nullable(),
+});
+export type GraphNode = z.infer<typeof graphNodeSchema>;
+
+export const graphEdgeSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
+  callCount: z.number().int().nonnegative(),
+  totalDurationMs: z.number().int().nonnegative(),
+  avgDurationMs: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  intensity: z.number().min(0).max(1),
+  label: z.string(),
+  toolNames: z.array(z.string()),
+});
+export type GraphEdge = z.infer<typeof graphEdgeSchema>;
+
+export const graphStatsSchema = z.object({
+  nodeCount: z.number().int().nonnegative(),
+  edgeCount: z.number().int().nonnegative(),
+  toolCallCount: z.number().int().nonnegative(),
+  totalDurationMs: z.number().int().nonnegative(),
+  droppedNodes: z.number().int().nonnegative(),
+});
+export type GraphStats = z.infer<typeof graphStatsSchema>;
+
+export const sessionGraphSchema = z.object({
+  sessions: z.array(traceSessionSchema),
+  nodes: z.array(graphNodeSchema),
+  edges: z.array(graphEdgeSchema),
+  stats: graphStatsSchema,
+});
+export type SessionGraph = z.infer<typeof sessionGraphSchema>;

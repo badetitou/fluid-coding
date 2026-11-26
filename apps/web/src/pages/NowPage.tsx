@@ -28,11 +28,6 @@ export function NowPage() {
             working tree · main → HEAD
           </p>
           <h1>Review the current change.</h1>
-          <p className="hero-lead">
-            {plural(briefFacts.changedCells.length, 'structure cell')} changed and{' '}
-            {briefFacts.impactedCells.length} are impacted across{' '}
-            {plural(briefFacts.files, 'file')}. Facts first, then the diff.
-          </p>
           <div className="hero-actions">
             <Link className="btn btn-primary" to="/changes">
               Open change review

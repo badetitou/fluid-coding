@@ -53,6 +53,11 @@ describe('settings wire contract', () => {
     expect(generalSettingsViewSchema.parse({ ...general, railPosition: undefined }).railPosition).toBe(
       'left',
     );
+    expect(generalSettingsViewSchema.parse(general).sessionTracing).toBe(true);
+    expect(generalSettingsViewSchema.parse(general).captureGenAiContent).toBe(false);
+    expect(
+      generalSettingsViewSchema.parse({ ...general, sessionTracing: false, captureGenAiContent: true }),
+    ).toMatchObject({ sessionTracing: false, captureGenAiContent: true });
     expect(llmProviderSchema.parse(provider).detected).toBe(true);
     const parsed = projectSettingsViewSchema.parse(project);
     expect(parsed.repos[0]?.key).toBe('web');
@@ -60,6 +65,28 @@ describe('settings wire contract', () => {
     expect(
       projectSettingsViewSchema.parse({ ...project, configured: false, id: null, repos: [] }),
     ).toMatchObject({ configured: false, repos: [] });
+  });
+
+  it('accepts Ollama as a selectable local provider', () => {
+    expect(llmProviderIdSchema.parse('ollama')).toBe('ollama');
+    const ollama = llmProviderSchema.parse({
+      ...provider,
+      id: 'ollama',
+      label: 'Ollama',
+      command: 'ollama run llama3',
+    });
+    expect(ollama.id).toBe('ollama');
+    expect(ollama.models).toEqual([]);
+    expect(ollama.modelCommand).toBeNull();
+    expect(llmProviderSchema.parse({ ...ollama, models: ['llama3:latest'], modelCommand: 'ollama run {model}' })).toMatchObject({
+      models: ['llama3:latest'],
+      modelCommand: 'ollama run {model}',
+    });
+    expect(generalSettingsPatchSchema.parse({ selected: 'ollama' }).selected).toBe('ollama');
+    const patch = generalSettingsPatchSchema.parse({
+      commands: { ollama: 'ollama run qwen2.5-coder:7b' },
+    });
+    expect(patch.commands).toEqual({ ollama: 'ollama run qwen2.5-coder:7b' });
   });
 
   it('rejects unknown providers, bad versions and out-of-range enums', () => {
@@ -91,6 +118,11 @@ describe('settings wire contract', () => {
       'badetitou-light',
     );
     expect(generalSettingsPatchSchema.parse({ railPosition: 'right' }).railPosition).toBe('right');
+    expect(generalSettingsPatchSchema.parse({ sessionTracing: false }).sessionTracing).toBe(false);
+    expect(
+      generalSettingsPatchSchema.parse({ captureGenAiContent: true }).captureGenAiContent,
+    ).toBe(true);
+    expect(generalSettingsPatchSchema.parse({}).sessionTracing).toBeUndefined();
     expect(generalSettingsPatchSchema.safeParse({ railPosition: 'top' }).success).toBe(false);
     expect(generalSettingsPatchSchema.safeParse({ theme: 'unknown' }).success).toBe(false);
     expect(generalSettingsPatchSchema.parse({}).commands).toBeUndefined();

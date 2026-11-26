@@ -3,9 +3,10 @@
 use crate::{error::AppError, server::Bound};
 use axum::Router;
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalPosition, LogicalSize},
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop, EventLoopWindowTarget},
+    platform::macos::WindowBuilderExtMacOS,
     platform::run_return::EventLoopExtRunReturn,
     window::WindowBuilder,
 };
@@ -14,6 +15,16 @@ use wry::{NewWindowResponse, WebViewBuilder};
 
 const WINDOW_WIDTH: f64 = 1280.0;
 const WINDOW_HEIGHT: f64 = 800.0;
+
+/// Injected before page scripts: CSS reserves the traffic-light band only in
+/// this shell, never in a plain browser.
+const SHELL_MARKER_JS: &str = "document.documentElement.dataset.shell='mac';\
+                               document.documentElement.dataset.fullscreen='false';";
+
+/// AppKit hides the traffic lights in fullscreen, so the reserved band drops.
+fn fullscreen_js(fullscreen: bool) -> String {
+    format!("document.documentElement.dataset.fullscreen='{fullscreen}';")
+}
 
 /// Links that leave the app: forge verification pages, issue URLs and the VS Code escape hatch.
 /// The local server origin is excluded so in-app navigation keeps working.
@@ -57,11 +68,17 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
     let window = WindowBuilder::new()
         .with_title("fluid-coding")
         .with_inner_size(LogicalSize::new(WINDOW_WIDTH, WINDOW_HEIGHT))
+        .with_titlebar_transparent(true)
+        .with_title_hidden(true)
+        .with_fullsize_content_view(true)
+        .with_traffic_light_inset(LogicalPosition::new(16.0, 10.0))
         .build(&event_loop)?;
     let local_origin = url.to_string();
     let navigation_origin = local_origin.clone();
     let webview = WebViewBuilder::new()
         .with_url(url)
+        .with_transparent(true)
+        .with_initialization_script(SHELL_MARKER_JS)
         .with_navigation_handler(move |candidate| {
             if is_external(&candidate, &navigation_origin) {
                 open_external(&candidate);
@@ -79,6 +96,9 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
             }
         })
         .build(&window)?;
+    // A CSS drag region cannot move a WKWebView window; the AppKit strip can.
+    // It is hidden in fullscreen, where AppKit removes the traffic lights.
+    let drag_strip = crate::drag::install(&window);
     window.set_focus();
     let _ = webview.focus();
 
@@ -99,6 +119,7 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
     });
 
     let mut shutdown = Some(shutdown_tx);
+    let mut was_fullscreen = false;
     event_loop.run_return(
         |event: Event<'_, ()>, _: &EventLoopWindowTarget<()>, control_flow| {
             *control_flow = ControlFlow::Wait;
@@ -108,6 +129,20 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
             } = &event
             {
                 let _ = webview.focus();
+            }
+            if let Event::WindowEvent {
+                event: WindowEvent::Resized(_),
+                ..
+            } = &event
+            {
+                let is_fullscreen = window.fullscreen().is_some();
+                if is_fullscreen != was_fullscreen {
+                    was_fullscreen = is_fullscreen;
+                    if let Some(strip) = drag_strip.as_ref() {
+                        strip.setHidden(is_fullscreen);
+                    }
+                    let _ = webview.evaluate_script(&fullscreen_js(is_fullscreen));
+                }
             }
             if let Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -130,7 +165,7 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
 
 #[cfg(test)]
 mod tests {
-    use super::is_external;
+    use super::{SHELL_MARKER_JS, fullscreen_js, is_external};
 
     #[test]
     fn external_links_are_detected_without_capturing_the_local_app() {
@@ -142,5 +177,13 @@ mod tests {
         assert!(is_external("https://gitlab.com/oauth/device", origin));
         assert!(is_external("vscode://file/Users/me/repo/src/a.ts", origin));
         assert!(!is_external("javascript:alert(1)", origin));
+    }
+
+    #[test]
+    fn shell_marker_is_scoped_and_fullscreen_state_is_typed() {
+        assert!(SHELL_MARKER_JS.contains("dataset.shell='mac'"));
+        assert!(SHELL_MARKER_JS.contains("dataset.fullscreen='false'"));
+        assert!(fullscreen_js(true).contains("dataset.fullscreen='true'"));
+        assert!(fullscreen_js(false).contains("dataset.fullscreen='false'"));
     }
 }

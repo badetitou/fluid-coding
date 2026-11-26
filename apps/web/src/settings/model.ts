@@ -1,6 +1,7 @@
 import type {
   GeneralSettingsPatch,
   GeneralSettingsView,
+  LlmProvider,
   LlmProviderId,
   RailPosition,
   ThemeId,
@@ -25,6 +26,24 @@ export function nextSettingsTab(
 
 export type CommandDrafts = Partial<Record<LlmProviderId, string>>;
 
+/** Draft of the local trace settings; both values are always present in the controller. */
+export interface TracingDraft {
+  sessionTracing: boolean;
+  captureGenAiContent: boolean;
+}
+
+/** The model named in a command, or the first discovered one before a choice is saved. */
+export function providerModel(provider: LlmProvider, command: string): string | null {
+  if (provider.models.length === 0) return null;
+  const tokens = command.trim().split(/\s+/);
+  return provider.models.find((model) => tokens.includes(model)) ?? provider.models[0] ?? null;
+}
+
+/** Rebuilds the command for a discovered model using the provider's own template. */
+export function commandWithModel(provider: LlmProvider, model: string): string {
+  return provider.modelCommand?.replace('{model}', model) ?? provider.command;
+}
+
 /** Builds the smallest patch that expresses the user's explicit edits. */
 export function buildGeneralPatch(
   view: GeneralSettingsView,
@@ -32,12 +51,22 @@ export function buildGeneralPatch(
   drafts: CommandDrafts,
   theme?: ThemeId,
   railPosition?: RailPosition,
+  tracing?: TracingDraft,
 ): GeneralSettingsPatch {
   const patch: GeneralSettingsPatch = {};
   if (selected !== view.selected) patch.selected = selected;
   if (theme !== undefined && theme !== view.theme) patch.theme = theme;
   if (railPosition !== undefined && railPosition !== view.railPosition) {
     patch.railPosition = railPosition;
+  }
+  if (tracing?.sessionTracing !== undefined && tracing.sessionTracing !== view.sessionTracing) {
+    patch.sessionTracing = tracing.sessionTracing;
+  }
+  if (
+    tracing?.captureGenAiContent !== undefined &&
+    tracing.captureGenAiContent !== view.captureGenAiContent
+  ) {
+    patch.captureGenAiContent = tracing.captureGenAiContent;
   }
   const commands: NonNullable<GeneralSettingsPatch['commands']> = {};
   for (const provider of view.providers) {
@@ -71,6 +100,8 @@ export function applyPatchToView(
     providers,
     theme: patch.theme ?? view.theme,
     railPosition: patch.railPosition ?? view.railPosition,
+    sessionTracing: patch.sessionTracing ?? view.sessionTracing,
+    captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
     effectiveCommand: chosen?.command ?? 'claude -p',
   };
 }

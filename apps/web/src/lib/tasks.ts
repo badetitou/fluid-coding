@@ -38,6 +38,30 @@ export function sourceMark(source: Task['source']): string {
   }
 }
 
+/** First prose paragraph of an issue body, without Markdown headings or list markers. */
+export function taskDescription(body: string): string {
+  const lines = body.split(/\r?\n/).map((line) => line.trim());
+  const start = lines.findIndex((line) => line.length > 0 && !/^#{1,6}\s/.test(line));
+  if (start < 0) return '';
+  const paragraph: string[] = [];
+  for (const [index, line] of lines.slice(start).entries()) {
+    if (!line || (index > 0 && /^[-*+]\s/.test(line))) break;
+    paragraph.push(line);
+  }
+  return paragraph.join(' ').replace(/^[-*+]\s+(?:\[[ xX]\]\s+)?/, '').trim();
+}
+
+/** Only http(s) issue URLs become links; never trust another scheme from the wire. */
+export function taskOpenUrl(remoteUrl: string | undefined): string | null {
+  if (!remoteUrl) return null;
+  try {
+    const url = new URL(remoteUrl);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function openCount(tasks: Task[]): number {
   return tasks.filter((task) => task.status !== 'done').length;
 }
@@ -50,4 +74,11 @@ export function acceptanceProgress(brief: TaskBrief): string {
 export function nextStatus(status: TaskStatus): TaskStatus {
   const index = taskStatuses.indexOf(status);
   return taskStatuses[Math.min(index + 1, taskStatuses.length - 1)] ?? status;
+}
+
+/** Tells the user where the server actually wrote a new issue. */
+export function creationNotice(task: Task): string {
+  if (task.source === 'local') return `Created ${task.key} in the local board.`;
+  const forge = task.source === 'github' ? 'GitHub' : 'GitLab';
+  return `Created ${task.key} on ${forge}.`;
 }

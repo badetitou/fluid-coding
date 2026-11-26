@@ -14,7 +14,7 @@ export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
   return (
     <aside className="task-detail panel">
       <div className="panel-head">
-        <div>
+        <div className="panel-heading">
           <p className="eyebrow">Task brief · {task.source}</p>
           <h2 className="panel-title">{task.title}</h2>
         </div>

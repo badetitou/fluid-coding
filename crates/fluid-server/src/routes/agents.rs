@@ -8,7 +8,10 @@ use axum::{
     routing::post,
 };
 use fluid_core::{AgentRequest, AgentResponse, PluginManifest};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use crate::{AppState, agents, error::ApiError};
 
@@ -30,7 +33,14 @@ pub(crate) async fn run(
     if request.task_key.trim().is_empty() {
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
-    let agent = agents::build(&id).ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
+    let cwd = {
+        let projects = state.inner.projects.read().await;
+        projects
+            .active()
+            .map(|project| PathBuf::from(project.workspace_root))
+    };
+    let agent = agents::build(&id, &state.inner.settings_path, cwd)
+        .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let response = agent.run(&request).await.map_err(ApiError::bad_request)?;
     let session = fluid_core::session_from_run(&id, &request.prompt, &response);
     let conversation_id = request
@@ -39,7 +49,7 @@ pub(crate) async fn run(
         .unwrap_or_else(new_conversation_id);
     state.inner.chat_sessions.lock().await.record(
         &conversation_id,
-        &id,
+        &response.agent,
         &request,
         &response,
         &crate::time::now_iso(),
@@ -107,7 +117,7 @@ mod tests {
             .iter()
             .filter_map(|plugin| plugin["id"].as_str())
             .collect();
-        assert_eq!(ids, ["fake", "opencode", "claude-code"]);
+        assert_eq!(ids, ["fluid", "fake", "opencode", "claude-code"]);
     }
 
     #[tokio::test]
@@ -120,6 +130,18 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["agent"], "fake");
         assert_eq!(body["patches"].as_array().expect("patches").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn fluid_agent_asks_for_a_provider_when_general_settings_have_none() {
+        let (status, body) = post_json(
+            "/fluid/run",
+            json!({ "taskKey": "local:12", "prompt": "fix the parser" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let message = body["error"].as_str().expect("error message");
+        assert!(message.contains("Settings"), "{message}");
     }
 
     #[tokio::test]

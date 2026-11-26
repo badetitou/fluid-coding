@@ -1,0 +1,112 @@
+//! Process-local telemetry environment for spawned agent CLIs. No global config file is touched.
+
+use std::{
+    collections::BTreeMap,
+    process::Command,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use crate::settings::GeneralSettings;
+
+pub(crate) const DEFAULT_PORT: u16 = 4200;
+
+/// The CLI sets `FLUID_OTLP_PORT` after it binds the loopback listener; `fluid-server` uses
+/// `FLUID_ADDR`. A missing or malformed value falls back to the documented default port.
+pub(crate) fn endpoint_port() -> u16 {
+    std::env::var("FLUID_OTLP_PORT")
+        .ok()
+        .and_then(|value| value.parse::<u16>().ok())
+        .or_else(|| {
+            std::env::var("FLUID_ADDR").ok().and_then(|address| {
+                address
+                    .rsplit(':')
+                    .next()
+                    .and_then(|port| port.parse().ok())
+            })
+        })
+        .unwrap_or(DEFAULT_PORT)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RunTelemetry {
+    pub(crate) enabled: bool,
+    pub(crate) capture_content: bool,
+    pub(crate) port: u16,
+    pub(crate) traceparent: String,
+}
+
+impl RunTelemetry {
+    pub(crate) fn new(settings: &GeneralSettings, port: u16, seed: &str) -> Self {
+        Self {
+            enabled: settings.session_tracing,
+            capture_content: settings.capture_gen_ai_content,
+            port,
+            traceparent: traceparent(seed),
+        }
+    }
+
+    pub(crate) fn disabled() -> Self {
+        Self {
+            enabled: false,
+            capture_content: false,
+            port: DEFAULT_PORT,
+            traceparent: traceparent("disabled"),
+        }
+    }
+
+    /// Pure so the exact spawn environment can be asserted without starting a process.
+    pub(crate) fn env(&self, provider_id: &str) -> BTreeMap<String, String> {
+        let mut env = BTreeMap::new();
+        if !self.enabled {
+            return env;
+        }
+        env.insert("CLAUDE_CODE_ENABLE_TELEMETRY".into(), "1".into());
+        env.insert("CLAUDE_CODE_ENHANCED_TELEMETRY_BETA".into(), "1".into());
+        env.insert("OTEL_EXPORTER_OTLP_ENDPOINT".into(), endpoint(self.port));
+        env.insert(
+            "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL".into(),
+            "http/json".into(),
+        );
+        env.insert("OTEL_TRACES_EXPORTER".into(), "otlp".into());
+        if provider_id.eq_ignore_ascii_case("opencode") {
+            env.insert("OPENCODE_EXPERIMENTAL_OTEL".into(), "1".into());
+            env.insert("OPENCODE_TRACEPARENT".into(), self.traceparent.clone());
+        }
+        // Content flags are absent, not false: a provider must not capture prompts unless asked.
+        if self.capture_content {
+            env.insert("OTEL_LOG_USER_PROMPTS".into(), "1".into());
+            env.insert("OTEL_LOG_TOOL_DETAILS".into(), "1".into());
+            env.insert("OTEL_LOG_TOOL_CONTENT".into(), "1".into());
+        }
+        env
+    }
+
+    pub(crate) fn apply(&self, command: &mut Command, provider_id: &str) {
+        for (key, value) in self.env(provider_id) {
+            command.env(key, value);
+        }
+    }
+}
+
+fn endpoint(port: u16) -> String {
+    format!("http://127.0.0.1:{port}")
+}
+
+/// W3C `traceparent`: version, a 32-hex trace id and a 16-hex span id. Time and pid keep runs
+/// distinct without a random dependency in the server; the seed ties it to a conversation.
+pub(crate) fn traceparent(seed: &str) -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos() as u64;
+    let pid = std::process::id() as u64;
+    let hash = fnv1a(seed.as_bytes()) as u32;
+    let span_tail = nanos as u32;
+    format!("00-{nanos:016x}{pid:08x}{hash:08x}-{hash:08x}{span_tail:08x}-01")
+}
+
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3)
+    })
+}

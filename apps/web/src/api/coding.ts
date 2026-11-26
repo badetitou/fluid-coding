@@ -16,6 +16,7 @@ import {
   narrativeResponseSchema,
   restoreCheckpointResultSchema,
   renameChatSessionSchema,
+  sessionGraphSchema,
   type AgentRequest,
   type AgentResponse,
   type AgentTrustMode,
@@ -30,6 +31,7 @@ import {
   type NarrativeResponse,
   type PluginManifest,
   type RestoreCheckpointResult,
+  type SessionGraph,
 } from '@fluid-coding/contracts';
 import { apiMode, deleteJson, getJson, sendJson } from './client';
 import {
@@ -50,6 +52,34 @@ import {
 } from '../lib/mockCoding';
 
 const segment = (value: string): string => encodeURIComponent(value);
+
+/** One request for the whole selection; the server builds the graph and owns expansion. */
+export function fetchSessionAnalysis(ids: string[], expand: string[]): Promise<SessionGraph> {
+  const params = new URLSearchParams();
+  if (ids.length) params.set('ids', ids.slice(0, 20).join(','));
+  if (expand.length) params.set('expand', expand.slice(0, 20).join(','));
+  if (apiMode === 'mock') {
+    return Promise.resolve(
+      sessionGraphSchema.parse({
+        sessions: ids.map((id) => ({
+          id,
+          title: id,
+          agent: '',
+          provider: '',
+          conversationId: null,
+          startMs: 0,
+          endMs: 0,
+        })),
+        nodes: [],
+        edges: [],
+        stats: { nodeCount: 0, edgeCount: 0, toolCallCount: 0, totalDurationMs: 0, droppedNodes: 0 },
+      }),
+    );
+  }
+  return getJson<unknown>(`/session-analysis?${params.toString()}`).then((value) =>
+    sessionGraphSchema.parse(value),
+  );
+}
 
 /** Validated seam for the chat-editing, language-provider and narrative routes. */
 export const codingApi = {

@@ -124,7 +124,17 @@ mod tests {
         let (status, json) = get("/api/health").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(json["status"], "ok");
+        assert_eq!(json["service"], "fluid-server");
+        assert!(
+            json["version"]
+                .as_str()
+                .is_some_and(|version| !version.is_empty())
+        );
         assert_eq!(json["contract"], fluid_core::CONTRACT_VERSION);
+        assert_eq!(json["dataSource"], "demo");
+        assert!(json["projectCount"].as_u64().is_some());
+        assert!(json["tasks"].as_u64().is_some());
+        assert!(json["changedFiles"].as_array().is_some());
         assert!(json["symbols"].as_u64().unwrap_or_default() > 0);
         assert!(json["cells"].as_u64().unwrap_or_default() > 0);
     }

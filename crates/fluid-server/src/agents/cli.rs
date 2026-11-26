@@ -1,129 +1,114 @@
-//! CLI-backed agent adapters. Prompts are passed as argv (never a shell string) and every value
+//! Command execution for configured agents. Prompts are argv, never a shell string; every value
 //! returned by a CLI is parsed into the core contract before it reaches a caller.
 
-use std::{future::Future, pin::Pin, process::Command};
+use std::{future::Future, path::PathBuf, pin::Pin, process::Command};
 
-use fluid_core::{
-    AgentPort, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PatchProposal, PluginError,
-    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime, TrustMode,
-};
+use fluid_core::{AgentRequest, AgentResponse, PatchProposal, PluginError, TrustMode};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::task::spawn_blocking;
 
-use super::{CLAUDE_CODE_ID, OPENCODE_ID, checkpoint_notice};
+use crate::telemetry::RunTelemetry;
 
-#[derive(Debug, Clone, Copy)]
-struct Config {
-    id: &'static str,
-    label: &'static str,
-    program: &'static str,
-    args: &'static [&'static str],
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CliConfig {
+    pub(crate) plugin_id: String,
+    pub(crate) provider_id: String,
+    pub(crate) label: String,
+    pub(crate) command: String,
+    pub(crate) cwd: Option<PathBuf>,
+    /// Injected only when General settings enable session tracing.
+    pub(crate) telemetry: RunTelemetry,
 }
 
-const OPENCODE: Config = Config {
-    id: OPENCODE_ID,
-    label: "opencode CLI",
-    program: "opencode",
-    args: &["run", "--output-format", "json"],
-};
-
-const CLAUDE_CODE: Config = Config {
-    id: CLAUDE_CODE_ID,
-    label: "Claude Code CLI",
-    program: "claude",
-    args: &["-p", "--output-format", "json"],
-};
-
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct OpencodeAgent;
-
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct ClaudeCodeAgent;
-
-impl AgentPort for OpencodeAgent {
-    fn manifest(&self) -> PluginManifest {
-        manifest(&OPENCODE)
+impl CliConfig {
+    pub(crate) fn program(&self) -> &str {
+        self.command.split_whitespace().next().unwrap_or_default()
     }
 
-    fn run<'a>(
-        &'a self,
-        request: &'a AgentRequest,
-    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
-        run(request, &OPENCODE)
+    fn argv(&self) -> Vec<String> {
+        self.command
+            .split_whitespace()
+            .map(str::to_string)
+            .collect()
     }
 }
 
-impl AgentPort for ClaudeCodeAgent {
-    fn manifest(&self) -> PluginManifest {
-        manifest(&CLAUDE_CODE)
-    }
-
-    fn run<'a>(
-        &'a self,
-        request: &'a AgentRequest,
-    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
-        run(request, &CLAUDE_CODE)
-    }
-}
-
-fn manifest(config: &Config) -> PluginManifest {
-    PluginManifest {
-        id: config.id.into(),
-        label: config.label.into(),
-        kind: PluginKind::Agent,
-        version: "0.1.0".into(),
-        capabilities: vec!["run".into(), "patch".into(), "checkpoint-request".into()],
-        config: Some(serde_json::json!({
-            "command": config.program,
-            "args": config.args,
-        })),
-        runtime: PluginRuntime::Process,
-        host: PluginHost::Server,
-        entry: config.program.into(),
-        permissions: vec![PluginPermission::ProcessSpawn, PluginPermission::NetworkOut],
-        slots: Vec::new(),
-        contract_version: CURRENT_CONTRACT_VERSION,
-    }
-}
-
-fn run<'a>(
-    request: &'a AgentRequest,
-    config: &'static Config,
-) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
-    let owned = request.clone();
+/// Spawns the configured CLI on a blocking thread. The request and config are owned, so callers
+/// may build them from settings without borrowing state across the future.
+pub(crate) fn run(
+    request: AgentRequest,
+    config: CliConfig,
+) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send>> {
+    let plugin = config.plugin_id.clone();
     Box::pin(async move {
-        spawn_blocking(move || execute(owned, config))
+        spawn_blocking(move || execute(&request, &config))
             .await
-            .map_err(|error| PluginError::new(config.id, format!("agent task failed: {error}")))?
+            .map_err(|error| PluginError::new(plugin, format!("agent task failed: {error}")))?
     })
 }
 
-fn execute(request: AgentRequest, config: &'static Config) -> Result<AgentResponse, PluginError> {
+fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, PluginError> {
     if request.task_key.trim().is_empty() {
-        return Err(PluginError::new(config.id, "taskKey must not be empty"));
+        return Err(PluginError::new(
+            config.plugin_id.clone(),
+            "taskKey must not be empty",
+        ));
     }
-    let prompt = build_prompt(&request);
-    let mut command = Command::new(config.program);
-    command.args(config.args.iter().copied());
-    command.arg(prompt);
+    let argv = config.argv();
+    let Some(program) = argv.first().cloned() else {
+        return Err(PluginError::new(
+            config.plugin_id.clone(),
+            "no command configured for the selected provider",
+        ));
+    };
+    let mut command = Command::new(program);
+    command.args(argv.iter().skip(1)).arg(build_prompt(request));
+    if let Some(root) = &config.cwd {
+        command.current_dir(root);
+    }
+    let telemetry = RunTelemetry {
+        traceparent: crate::telemetry::traceparent(&run_seed(request)),
+        ..config.telemetry.clone()
+    };
+    telemetry.apply(&mut command, &config.provider_id);
     let output = command.output().map_err(|error| {
         PluginError::new(
-            config.id,
-            format!("cannot start `{}`: {error}", config.program),
+            config.plugin_id.clone(),
+            format!("cannot start `{}`: {error}", config.command),
         )
     })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let detail: String = stderr.trim().chars().take(400).collect();
         return Err(PluginError::new(
-            config.id,
-            format!("`{}` exited {}: {detail}", config.program, output.status),
+            config.plugin_id.clone(),
+            format!("`{}` exited {}: {detail}", config.command, output.status),
         ));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let value = parse_json(&stdout, config.id)?;
-    to_agent_response(&value, &request, config.id)
+    let text = stdout.trim();
+    if text.is_empty() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = stderr.trim();
+        let message = if detail.is_empty() {
+            "Agent CLI returned no output."
+        } else {
+            detail
+        };
+        return Ok(text_response(message, request, config));
+    }
+    match parse_json(text, &config.plugin_id) {
+        Ok(value) => to_agent_response(&value, request, &config.provider_id),
+        Err(_) => Ok(text_response(text, request, config)),
+    }
+}
+
+fn run_seed(request: &AgentRequest) -> String {
+    request
+        .conversation_id
+        .clone()
+        .unwrap_or_else(|| request.task_key.clone())
 }
 
 fn build_prompt(request: &AgentRequest) -> String {
@@ -202,31 +187,48 @@ fn parse_messages(value: &Value, plugin: &str) -> Result<Vec<String>, PluginErro
     Ok(Vec::new())
 }
 
+fn text_response(text: &str, request: &AgentRequest, config: &CliConfig) -> AgentResponse {
+    let conversation = request
+        .conversation_id
+        .clone()
+        .unwrap_or_else(|| request.task_key.clone());
+    AgentResponse {
+        agent: config.provider_id.clone(),
+        session: format!("{}-{conversation}", config.provider_id),
+        patches: Vec::new(),
+        messages: vec![text.to_string()],
+        narrative: None,
+    }
+}
+
 fn to_agent_response(
     value: &Value,
     request: &AgentRequest,
-    plugin: &str,
+    provider_id: &str,
 ) -> Result<AgentResponse, PluginError> {
     if !value.is_object() {
-        return Err(PluginError::new(plugin, "agent JSON must be an object"));
+        return Err(PluginError::new(
+            provider_id,
+            "agent JSON must be an object",
+        ));
     }
-    let patches = match parse_field::<Vec<PatchProposal>>(value, "patches", plugin)? {
+    let patches = match parse_field::<Vec<PatchProposal>>(value, "patches", provider_id)? {
         Some(patches) => patches,
-        None => match parse_field::<PatchProposal>(value, "patch", plugin)? {
+        None => match parse_field::<PatchProposal>(value, "patch", provider_id)? {
             Some(patch) => vec![patch],
             None => Vec::new(),
         },
     };
-    let mut messages = parse_messages(value, plugin)?;
+    let mut messages = parse_messages(value, provider_id)?;
     if matches!(request.trust, TrustMode::Edit | TrustMode::Auto)
         && value.get("checkpoint").and_then(Value::as_bool) == Some(true)
     {
-        messages.push(checkpoint_notice());
+        messages.push(crate::agents::checkpoint_notice());
     }
     Ok(AgentResponse {
-        agent: string_field(value, &["agent"]).unwrap_or_else(|| plugin.to_string()),
+        agent: string_field(value, &["agent"]).unwrap_or_else(|| provider_id.to_string()),
         session: string_field(value, &["session", "sessionID", "session_id"])
-            .unwrap_or_else(|| format!("{plugin}-{}", request.task_key)),
+            .unwrap_or_else(|| format!("{provider_id}-{}", request.task_key)),
         patches,
         messages,
         narrative: value
@@ -251,6 +253,17 @@ mod tests {
         }
     }
 
+    fn config(command: &str) -> CliConfig {
+        CliConfig {
+            plugin_id: "fluid".into(),
+            provider_id: "claude".into(),
+            label: "Claude".into(),
+            command: command.into(),
+            cwd: None,
+            telemetry: RunTelemetry::disabled(),
+        }
+    }
+
     fn output() -> Value {
         serde_json::json!({
             "agent": "opencode", "session": "session-7", "messages": ["done"], "checkpoint": true,
@@ -260,9 +273,18 @@ mod tests {
         })
     }
 
+    #[test]
+    fn configured_command_is_split_into_argv_without_a_shell() {
+        assert_eq!(
+            config("codex exec --json").argv(),
+            ["codex", "exec", "--json"]
+        );
+        assert_eq!(config("codex exec --json").program(), "codex");
+    }
+
     #[tokio::test]
     async fn parses_patches_and_ignores_checkpoint_in_propose_mode() {
-        let response = to_agent_response(&output(), &request(TrustMode::Propose), OPENCODE_ID)
+        let response = to_agent_response(&output(), &request(TrustMode::Propose), "opencode")
             .expect("valid output");
         assert_eq!(response.session, "session-7");
         assert_eq!(response.patches.len(), 1);
@@ -272,9 +294,13 @@ mod tests {
     #[tokio::test]
     async fn checkpoint_flag_is_only_an_advisory_message_in_edit_mode() {
         let response =
-            to_agent_response(&output(), &request(TrustMode::Edit), OPENCODE_ID).expect("valid");
+            to_agent_response(&output(), &request(TrustMode::Edit), "opencode").expect("valid");
         assert_eq!(response.patches.len(), 1);
-        assert!(response.messages.contains(&checkpoint_notice()));
+        assert!(
+            response
+                .messages
+                .contains(&crate::agents::checkpoint_notice())
+        );
         assert!(response.patches[0].base_checkpoint.is_none());
     }
 
@@ -282,9 +308,38 @@ mod tests {
     fn rejects_malformed_patches_and_non_json_output() {
         let mut bad = output();
         bad["patches"] = serde_json::json!({ "unexpected": true });
-        assert!(to_agent_response(&bad, &request(TrustMode::Propose), OPENCODE_ID).is_err());
-        assert!(parse_json("not json at all", OPENCODE_ID).is_err());
-        let noisy = parse_json("starting...\n{\"agent\":\"x\"}", OPENCODE_ID).expect("json line");
+        assert!(to_agent_response(&bad, &request(TrustMode::Propose), "opencode").is_err());
+        assert!(parse_json("not json at all", "fluid").is_err());
+        let noisy = parse_json("starting...\n{\"agent\":\"x\"}", "fluid").expect("json line");
         assert_eq!(noisy["agent"], "x");
+    }
+
+    #[test]
+    fn plain_cli_output_becomes_a_message_from_the_selected_provider() {
+        let response = execute(
+            &request(TrustMode::Propose),
+            &config("echo hello from the CLI"),
+        )
+        .expect("echo succeeds");
+        assert_eq!(response.agent, "claude");
+        let messages = response.messages;
+        assert_eq!(messages.len(), 1);
+        assert!(
+            messages[0].starts_with("hello from the CLI"),
+            "unexpected CLI output: {}",
+            messages[0]
+        );
+        assert!(response.patches.is_empty());
+    }
+
+    #[test]
+    fn a_missing_program_is_reported_as_a_plugin_error() {
+        let error = execute(
+            &request(TrustMode::Propose),
+            &config("/definitely/not/a/fluid-agent-program --flag"),
+        )
+        .expect_err("missing program");
+        assert_eq!(error.plugin, "fluid");
+        assert!(error.message.contains("cannot start"));
     }
 }

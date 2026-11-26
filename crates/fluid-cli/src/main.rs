@@ -1,5 +1,7 @@
 mod args;
 mod assets;
+#[cfg(target_os = "macos")]
+mod drag;
 mod error;
 mod extract;
 #[cfg(target_os = "macos")]
@@ -37,6 +39,10 @@ fn main() -> Result<(), AppError> {
         .build()?;
     let bound = runtime.block_on(server::bind(options.port))?;
     let url = format!("http://127.0.0.1:{}", bound.port);
+    // Agent CLIs read this when the server injects the loopback OTLP endpoint. It is set after the
+    // port fallback is resolved and before any agent can be spawned by a request.
+    // SAFETY: no request handler or spawned agent exists yet.
+    unsafe { std::env::set_var("FLUID_OTLP_PORT", bound.port.to_string()) };
 
     if options.print_url {
         println!("{url}");

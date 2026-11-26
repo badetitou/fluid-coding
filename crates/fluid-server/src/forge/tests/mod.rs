@@ -1,3 +1,4 @@
+mod issue_create_tests;
 mod mock;
 
 pub(crate) use mock::MockServer;

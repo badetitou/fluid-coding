@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { analysisHref } from '../lib/analysisUrl';
 import type { Session } from '../mock/data';
 import type { PillTone } from './Pill';
 import { Pill } from './Pill';
@@ -19,13 +20,26 @@ const providerTone = (provider: string): PillTone => {
 interface SessionListProps {
   sessions: Session[];
   compact?: boolean;
+  selectedIds?: readonly string[];
+  onToggle?(id: string): void;
 }
 
-export function SessionList({ sessions, compact = false }: SessionListProps) {
+export function SessionList({ sessions, compact = false, selectedIds = [], onToggle }: SessionListProps) {
+  const selected = new Set(selectedIds);
   return (
     <ul className={`session-list${compact ? ' is-compact' : ''}`}>
       {sessions.map((session) => (
         <li key={session.id} className="session" data-status={session.status}>
+          {onToggle ? (
+            <label className="session-select">
+              <input
+                type="checkbox"
+                checked={selected.has(session.id)}
+                onChange={() => onToggle(session.id)}
+                aria-label={`Select ${session.title} for analysis`}
+              />
+            </label>
+          ) : null}
           <div className="session-top">
             <Pill tone={providerTone(session.provider)}>{session.provider}</Pill>
             <span className="session-model">{session.model ?? '—'}</span>
@@ -34,6 +48,14 @@ export function SessionList({ sessions, compact = false }: SessionListProps) {
           <Link className="session-title" to="/changes" title="Review this session's working tree">
             {session.title}
           </Link>
+          {onToggle ? (
+            <Link
+              className="session-analyse text-link"
+              to={analysisHref([session.id])}
+            >
+              Analyser
+            </Link>
+          ) : null}
           {!compact ? <p className="session-note">{session.note}</p> : null}
           <div className="session-stats">
             <span>{session.files} files</span>

@@ -54,8 +54,9 @@ pub(crate) async fn activate(
 }
 
 async fn select_session_root(state: &AppState, project: &Project) {
-    *state.inner.chat_sessions.lock().await =
-        crate::chat_sessions::ChatSessionStore::new(FsPath::new(&project.workspace_root));
+    let root = FsPath::new(&project.workspace_root);
+    *state.inner.chat_sessions.lock().await = crate::chat_sessions::ChatSessionStore::new(root);
+    *state.inner.traces.lock().await = crate::session_traces::SessionTraceStore::new(root);
 }
 
 pub(crate) async fn repos(

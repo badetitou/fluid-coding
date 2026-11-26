@@ -3,7 +3,7 @@ import { themeIdSchema } from './theme';
 
 // General settings are machine-level LLM configuration; project settings describe the local repo.
 
-export const llmProviderIdSchema = z.enum(['opencode', 'codex', 'claude', 'copilot']);
+export const llmProviderIdSchema = z.enum(['opencode', 'codex', 'claude', 'copilot', 'ollama']);
 export type LlmProviderId = z.infer<typeof llmProviderIdSchema>;
 
 export const llmDetectionSourceSchema = z.enum(['override', 'default']);
@@ -16,6 +16,10 @@ export const llmProviderSchema = z.object({
   detected: z.boolean(),
   path: z.string().nullable(),
   source: llmDetectionSourceSchema,
+  // Models discovered on the machine; empty when the provider has no model discovery.
+  models: z.array(z.string()).default([]),
+  // Command template with a `{model}` placeholder when model selection is supported.
+  modelCommand: z.string().nullable().default(null),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
@@ -31,6 +35,9 @@ export const generalSettingsViewSchema = z.object({
   theme: themeIdSchema.default('fluid-dark'),
   // Older servers omit it; preserve the historical left-hand rail.
   railPosition: railPositionSchema.default('left'),
+  // Local session traces are on by default; capturing payloads stays opt-in.
+  sessionTracing: z.boolean().default(true),
+  captureGenAiContent: z.boolean().default(false),
 });
 export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 
@@ -39,6 +46,8 @@ export const generalSettingsPatchSchema = z.object({
   commands: z.partialRecord(llmProviderIdSchema, z.string()).optional(),
   theme: themeIdSchema.optional(),
   railPosition: railPositionSchema.optional(),
+  sessionTracing: z.boolean().optional(),
+  captureGenAiContent: z.boolean().optional(),
 });
 export type GeneralSettingsPatch = z.infer<typeof generalSettingsPatchSchema>;
 

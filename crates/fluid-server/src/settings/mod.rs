@@ -1,8 +1,10 @@
 //! General, machine-level settings. Project-specific settings stay in `.fluid-coding/project.json`.
 //!
-//! LLM selection is enrichment only: it never changes deterministic facts or writes to a repo.
+//! LLM selection drives the in-app Fluid Agent, but it never changes deterministic facts or writes
+//! to a repo. The process boundary stays in the agent adapter.
 
 pub(crate) mod model;
+pub(crate) mod ollama;
 mod store;
 mod view;
 
@@ -11,7 +13,10 @@ mod model_tests;
 #[cfg(test)]
 mod store_tests;
 
-pub(crate) use model::{GeneralSettingsPatch, apply_patch};
+pub(crate) use model::{
+    GeneralSettings, GeneralSettingsPatch, ModelCatalog, PROVIDERS, apply_patch, provider_label,
+    selected_command,
+};
 pub(crate) use store::{read, write};
 #[cfg(test)]
 pub(crate) use view::settings_path_in;

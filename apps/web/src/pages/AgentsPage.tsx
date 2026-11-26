@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
@@ -11,6 +12,7 @@ import {
   type TrustMode,
 } from '../lib/agents';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { analysisHref } from '../lib/analysisUrl';
 
 const writeTools = mcpToolCatalog.filter((tool) => tool.access === 'write').length;
 
@@ -21,14 +23,18 @@ interface AgentsPageProps {
 export function AgentsPage({ embedded = false }: AgentsPageProps) {
   const { sessions } = useWorkspace();
   const [trust, setTrust] = useState<TrustMode>('propose-first');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const activeSessions = sessions.filter((session) => session.status !== 'idle').length;
+  const toggleSession = (id: string) =>
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
 
   return (
     <div className={embedded ? 'agents-settings' : 'page'}>
       {embedded ? null : <PageHeader
         eyebrow="agents · AgentPort + MCP"
         title="Agents are guests"
-        description="Claude Code, opencode and Pharo PLexus reach the same graph through one MCP surface. Writes require a trust mode and leave an audit trail."
         actions={
           <div className="header-pills">
             <Pill tone="accent" dot>
@@ -48,8 +54,19 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
 
       <div className="agents-layout">
         <div className="agents-main">
-          <Panel title="Sessions" subtitle="review queue · working tree" flush>
-            <SessionList sessions={sessions} />
+          <Panel
+            title="Sessions"
+            subtitle="review queue · working tree"
+            actions={
+              selectedIds.length ? (
+                <Link className="text-link" to={analysisHref(selectedIds)}>
+                  Analyser ({selectedIds.length})
+                </Link>
+              ) : null
+            }
+            flush
+          >
+            <SessionList sessions={sessions} selectedIds={selectedIds} onToggle={toggleSession} />
           </Panel>
 
           <Panel
