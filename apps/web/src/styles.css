@@ -540,6 +540,10 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-toolbar .search-input { max-width: 380px; }
 .task-connect { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .github-connect { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.task-warnings { padding: 8px 12px; border: 1px solid #6b5020; border-radius: 7px; background: var(--amber-dim); color: var(--amber); font-size: 12px; }
+.task-warnings summary { cursor: pointer; }
+.task-warnings ul { margin: 6px 0 0; padding-left: 18px; }
+.task-warnings code { font-family: var(--mono, monospace); }
 .task-error { padding: 9px 12px; border: 1px solid #6d3037; border-radius: 7px; background: var(--red-dim); color: var(--red); font-size: 12px; }
 .tasks-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; align-items: start; }
 .task-board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 10px; min-width: 0; overflow-x: auto; padding-bottom: 8px; }

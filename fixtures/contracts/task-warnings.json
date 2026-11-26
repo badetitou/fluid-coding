@@ -1,0 +1,10 @@
+[
+  {
+    "path": ".claude/issues/1-demo-videos.md",
+    "message": "issue `.claude/issues/1-demo-videos.md`: unknown task status `parked`; loaded as todo"
+  },
+  {
+    "path": ".claude/issues/7-broken.md",
+    "message": "invalid issue `.claude/issues/7-broken.md`: local issue has no frontmatter"
+  }
+]

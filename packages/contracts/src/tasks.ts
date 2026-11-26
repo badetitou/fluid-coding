@@ -47,6 +47,14 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
+/** A problem found reading local issue files; served by `GET /api/tasks/warnings`. */
+export const taskWarningSchema = z.object({
+  /** Repo-relative path of the offending file. */
+  path: z.string().min(1),
+  message: z.string().min(1),
+});
+export type TaskWarning = z.infer<typeof taskWarningSchema>;
+
 /** `auto` lets the server send the issue to the connected forge of the active repo. */
 export const taskDraftSourceSchema = z.enum(['auto', 'local', 'github', 'gitlab']);
 export type TaskDraftSource = z.infer<typeof taskDraftSourceSchema>;

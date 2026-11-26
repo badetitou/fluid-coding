@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource } from '@fluid-coding/contracts';
+import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
 import { api } from '../api/client';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { creationNotice } from '../lib/tasks';
@@ -9,6 +9,7 @@ const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --wo
 
 export function useTasksBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [warnings, setWarnings] = useState<TaskWarning[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [brief, setBrief] = useState<TaskBrief | null>(null);
   const [search, setSearch] = useState('');
@@ -20,7 +21,9 @@ export function useTasksBoard() {
 
   const refresh = useCallback(async () => {
     try {
-      setTasks(await api.tasks());
+      const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings()]);
+      setTasks(loaded);
+      setWarnings(found);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'failed to load tasks');
@@ -111,6 +114,7 @@ export function useTasksBoard() {
     tasks: visible,
     selected: tasks.find((task) => task.key === selectedKey) ?? null,
     brief,
+    warnings,
     search,
     source,
     showForm,
