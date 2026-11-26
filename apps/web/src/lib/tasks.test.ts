@@ -150,3 +150,13 @@ describe('creationNotice', () => {
     );
   });
 });
+
+describe('archived tasks', () => {
+  it('stay out of the board columns and the open count', () => {
+    const tasks = [task({ key: 'local:1' }), task({ key: 'local:2', number: 2, status: 'archived' })];
+    const board = groupByStatus(tasks);
+    expect(Object.values(board).flat().map((item) => item.key)).toEqual(['local:1']);
+    expect(openCount(tasks)).toBe(1);
+    expect(nextStatus('archived')).toBe('archived');
+  });
+});

@@ -43,6 +43,8 @@ pub enum TaskStatus {
     InProgress,
     InReview,
     Done,
+    /// Soft-deleted local task: hidden from the board unless asked for, restorable.
+    Archived,
 }
 
 impl TaskStatus {
@@ -52,6 +54,7 @@ impl TaskStatus {
             Self::InProgress => 1,
             Self::InReview => 2,
             Self::Done => 3,
+            Self::Archived => 4,
         }
     }
 
@@ -61,6 +64,7 @@ impl TaskStatus {
             Self::InProgress => "In Progress",
             Self::InReview => "In Review",
             Self::Done => "Done",
+            Self::Archived => "Archived",
         }
     }
 
@@ -70,6 +74,7 @@ impl TaskStatus {
             Self::InProgress => "in-progress",
             Self::InReview => "in-review",
             Self::Done => "done",
+            Self::Archived => "archived",
         }
     }
 
@@ -78,7 +83,7 @@ impl TaskStatus {
         match self {
             Self::InProgress => Some("workflow::in progress"),
             Self::InReview => Some("workflow::in review"),
-            Self::Todo | Self::Done => None,
+            Self::Todo | Self::Done | Self::Archived => None,
         }
     }
 
@@ -88,6 +93,7 @@ impl TaskStatus {
             "in-progress" | "inprogress" | "in progress" => Some(Self::InProgress),
             "in-review" | "inreview" | "in review" => Some(Self::InReview),
             "done" | "closed" => Some(Self::Done),
+            "archived" => Some(Self::Archived),
             _ => None,
         }
     }
@@ -246,5 +252,12 @@ mod tests {
             Some("workflow::in review")
         );
         assert_eq!(TaskStatus::Done.gitlab_label(), None);
+        assert_eq!(TaskStatus::parse("archived"), Some(TaskStatus::Archived));
+        assert_eq!(TaskStatus::Archived.frontmatter(), "archived");
+        assert_eq!(TaskStatus::Archived.gitlab_label(), None);
+        assert_eq!(
+            serde_json::to_string(&TaskStatus::Archived).unwrap(),
+            "\"archived\""
+        );
     }
 }

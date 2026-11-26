@@ -5,8 +5,9 @@ use serde_json::{Value, json};
 
 use super::{
     ForgeService, StoredAccount, forge_error,
-    http::{ForgeHttp, encode_path},
+    http::{ForgeHttp, encode_path, valid_project},
 };
+use reqwest::Method;
 
 impl ForgeService {
     pub(crate) async fn has_account(&self, kind: ForgeKind) -> bool {
@@ -76,6 +77,41 @@ impl ForgeService {
             .post(&path, &payload)
             .await
     }
+
+    /// Closes one issue on the forge. A missing account, an invalid project path or a refused write
+    /// is an error, so callers never treat a failed close as done.
+    pub(crate) async fn close_issue(
+        &self,
+        kind: ForgeKind,
+        slug: &str,
+        number: u64,
+    ) -> Result<(), PluginError> {
+        if !valid_project(slug) || number == 0 {
+            return Err(forge_error("invalid issue reference"));
+        }
+        let account = self.issue_account(kind).await?;
+        let (method, path, payload) = close_request(kind, slug, number);
+        ForgeHttp::new(&self.client, &account)
+            .update(method, &path, &payload)
+            .await
+            .map(|_| ())
+    }
+}
+
+/// GitHub closes with `PATCH {state}`; GitLab with `PUT {state_event}`.
+fn close_request(kind: ForgeKind, slug: &str, number: u64) -> (Method, String, Value) {
+    match kind {
+        ForgeKind::GitHub => (
+            Method::PATCH,
+            format!("/repos/{slug}/issues/{number}"),
+            json!({ "state": "closed" }),
+        ),
+        ForgeKind::GitLab => (
+            Method::PUT,
+            format!("/projects/{}/issues/{number}", encode_path(slug)),
+            json!({ "state_event": "close" }),
+        ),
+    }
 }
 
 /// GitHub takes a label array; GitLab takes one comma-separated `labels` string.
@@ -101,6 +137,18 @@ fn issue_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_requests_use_each_forges_verb_and_payload() {
+        let (method, path, payload) = close_request(ForgeKind::GitHub, "owner/repo", 7);
+        assert_eq!(method, Method::PATCH);
+        assert_eq!(path, "/repos/owner/repo/issues/7");
+        assert_eq!(payload, json!({ "state": "closed" }));
+        let (method, path, payload) = close_request(ForgeKind::GitLab, "group/repo", 3);
+        assert_eq!(method, Method::PUT);
+        assert_eq!(path, "/projects/group%2Frepo/issues/3");
+        assert_eq!(payload, json!({ "state_event": "close" }));
+    }
 
     #[test]
     fn issue_requests_use_each_forges_payload_shape() {

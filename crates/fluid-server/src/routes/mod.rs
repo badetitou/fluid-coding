@@ -17,6 +17,7 @@ mod session_analysis;
 mod sessions;
 mod settings;
 mod setup;
+mod task_archive;
 mod task_forge;
 mod task_intake;
 mod task_local;
@@ -73,6 +74,8 @@ pub(crate) fn api(state: AppState) -> Router {
             "/tasks/{key}",
             get(tasks::get_task).patch(tasks::patch_task),
         )
+        .route("/tasks/{key}/archive", post(task_archive::archive))
+        .route("/tasks/{key}/restore", post(task_archive::restore))
         .route("/tasks/{key}/start", post(tasks::start_task))
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))

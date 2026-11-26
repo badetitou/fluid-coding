@@ -91,6 +91,29 @@ export const api = {
       taskSchema.parse(value),
     );
   },
+  /** Local tasks are archived, forge issues are closed on the forge; failures reject. */
+  archiveTask(key: string): Promise<Task> {
+    if (apiMode === 'mock') {
+      const task = mockTasks.find((item) => item.key === key);
+      if (!task) return Promise.reject(new Error(`unknown task ${key}`));
+      task.status = task.source === 'local' ? 'archived' : 'done';
+      return Promise.resolve(taskSchema.parse(task));
+    }
+    return sendJson<Task>(`/tasks/${taskPath(key)}/archive`, 'POST', {}).then((value) =>
+      taskSchema.parse(value),
+    );
+  },
+  restoreTask(key: string): Promise<Task> {
+    if (apiMode === 'mock') {
+      const task = mockTasks.find((item) => item.key === key);
+      if (!task) return Promise.reject(new Error(`unknown task ${key}`));
+      task.status = 'todo';
+      return Promise.resolve(taskSchema.parse(task));
+    }
+    return sendJson<Task>(`/tasks/${taskPath(key)}/restore`, 'POST', {}).then((value) =>
+      taskSchema.parse(value),
+    );
+  },
   taskBrief(key: string, context: TaskContext): Promise<TaskBrief> {
     if (apiMode === 'mock') {
       const task = mockTasks.find((item) => item.key === key);
