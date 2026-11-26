@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { apiMode, type ApiMode } from '../api/client';
 import type { WorkspaceData } from '../data/workspace';
-import { dotClass, serviceLabel, sourceLabel, statusFacts, warningLabel } from './statusModel';
+import { dotClass, serviceLabel, statusFacts, warningLabel } from './statusModel';
 
 interface StatusBarViewProps {
   workspace: WorkspaceData;
@@ -86,14 +86,6 @@ export function StatusBarView({
             ) : null}
           </div>
         </details>
-        <Link className="status-item status-link" to="/setup" title="Change the connected project">
-          {sourceLabel(workspace.source, mode)}
-        </Link>
-        {health ? (
-          <Link className="status-item status-link" to="/code" title="Open the indexed code map">
-            {health.symbols} symbols · {health.cells} cells
-          </Link>
-        ) : null}
       </div>
       <div className="status-group">
         {warnings.length > 0 ? (
