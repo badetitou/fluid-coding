@@ -179,9 +179,6 @@ Updated: 2026-11-26
 - SymbolLinker (Structure ids ↔ Model SCIP keys) still needs a real-repo spike.
 - GitLab access-token refresh is not persisted; reconnection is needed after expiration.
 - Live Pharo needs the PLexus/MCP adapter; the static Tonel provider is the POC fallback.
-- Moving the window by dragging the topbar does not work in the installed macOS `.app`: the AppKit
-  drag strip from [ADR-0025](./docs/decisions/ADR-0025-macos-unified-titlebar.md) does not move the
-  window. Only the unit-tested parts are verified; the manual check in the installed app fails.
 
 ## Decisions
 
