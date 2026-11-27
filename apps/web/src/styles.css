@@ -378,8 +378,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .tok-fn { color: var(--teal); }
 .tok-punct { color: #93a7bd; }
 .diff-totals { display: flex; gap: 10px; font: 11px var(--mono); }
-.diff-layout button { padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); font: 11px var(--mono); }
-.diff-layout button[aria-pressed='true'] { background: var(--teal-dim); color: var(--teal); }
+.diff-layout button, .trace-layout button { padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); font: 11px var(--mono); }
+.diff-layout button[aria-pressed='true'], .trace-layout button[aria-pressed='true'] { background: var(--teal-dim); color: var(--teal); }
 .diff-hunk { padding: 5px 14px; background: var(--violet-dim); color: var(--violet); font: 11px var(--mono); white-space: pre; }
 .diff-line { grid-template-columns: 42px 42px 16px minmax(0, 1fr); align-items: baseline; }
 .diff-line.ctx { background: transparent; }

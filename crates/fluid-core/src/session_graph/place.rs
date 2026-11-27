@@ -2,6 +2,8 @@
 //! node placed earlier never moves when a live trace grows, and the same trace always gets the same
 //! layout. Nodes nested inside a tool batch are positioned by their batch and are not placed here.
 
+use std::collections::BTreeSet;
+
 use super::layout::Builder;
 use super::model::GraphNode;
 use super::resolve::{LANE_WIDTH, Y_STEP};
@@ -24,6 +26,9 @@ impl<'a> Builder<'a> {
         depth: u32,
         size: (f64, f64),
     ) -> (f64, f64) {
+        if let Some(slot) = anchor.and_then(|id| self.group_slot(id)) {
+            return self.free_spot(slot.0, slot.1, size);
+        }
         let mut x = lane as f64 * LANE_WIDTH;
         let mut y = f64::from(depth.saturating_add(1)) * Y_STEP;
         if let Some(parent) = anchor
@@ -36,12 +41,30 @@ impl<'a> Builder<'a> {
         self.free_spot(x, y, size)
     }
 
-    /// Moves `x` right past each placed node the box would touch until the box is free.
-    pub(super) fn free_spot(&self, mut x: f64, y: f64, size: (f64, f64)) -> (f64, f64) {
+    /// Moves `x` right past each placed node the box would touch until the box is free. An open
+    /// sub-agent group does not count: its content is being placed inside it.
+    pub(super) fn free_spot(&self, x: f64, y: f64, size: (f64, f64)) -> (f64, f64) {
+        let open: BTreeSet<usize> = self
+            .placed
+            .iter()
+            .copied()
+            .filter(|&index| self.is_open_group(index))
+            .collect();
+        self.free_spot_excluding(x, y, size, &open)
+    }
+
+    pub(super) fn free_spot_excluding(
+        &self,
+        mut x: f64,
+        y: f64,
+        size: (f64, f64),
+        exclude: &BTreeSet<usize>,
+    ) -> (f64, f64) {
         loop {
             let next = self
                 .placed
                 .iter()
+                .filter(|index| !exclude.contains(index))
                 .map(|&index| &self.nodes[index])
                 .find(|node| collides(node, x, y, size))
                 .map(|node| node.x + node.width + GAP_X);

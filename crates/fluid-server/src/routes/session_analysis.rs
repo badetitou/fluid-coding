@@ -8,8 +8,8 @@ use axum::{
     extract::{Query, State},
 };
 use fluid_core::session_graph::{
-    GraphOptions, SessionGraph, SessionTrace, TraceSession, TraceSpan, assemble_spans,
-    build_session_graph, transcript_spans,
+    GraphOptions, LayoutDirection, SessionGraph, SessionTrace, TraceSession, TraceSpan,
+    assemble_spans, build_session_graph, transcript_spans,
 };
 use serde::Deserialize;
 
@@ -20,10 +20,12 @@ use crate::{
     session_traces::{is_valid_id, safe_id},
 };
 
-const DEFAULT_MAX_NODES: usize = 300;
-const DEFAULT_MAX_CALLS: usize = 8;
+// An open batch shows its calls: a run's batches routinely hold dozens, and every row it leaves
+// out is counted as dropped. The canvas only renders what is on screen.
+const DEFAULT_MAX_NODES: usize = 1_000;
+const DEFAULT_MAX_CALLS: usize = 200;
 const MAX_NODES: usize = 2_000;
-const MAX_CALLS: usize = 100;
+const MAX_CALLS: usize = 500;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,6 +37,8 @@ pub(crate) struct AnalysisQuery {
     max_nodes: usize,
     #[serde(default = "default_max_calls")]
     max_calls_per_batch: usize,
+    #[serde(default)]
+    direction: LayoutDirection,
 }
 
 fn default_max_nodes() -> usize {
@@ -55,6 +59,7 @@ pub(crate) async fn analyze(
         max_nodes: bounded(query.max_nodes, MAX_NODES, "maxNodes")?,
         max_calls_per_batch: bounded(query.max_calls_per_batch, MAX_CALLS, "maxCallsPerBatch")?,
         expanded: expand,
+        direction: query.direction,
     };
 
     // Older traces were stored before provider spans were adapted, so they are adapted on read too.

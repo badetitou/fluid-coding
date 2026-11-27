@@ -1,3 +1,4 @@
+import { Position } from '@xyflow/react';
 import type { GraphNode, SessionGraph } from '@fluid-coding/contracts';
 import { clipExcerpt, formatDuration } from './flowFormat';
 import type {
@@ -53,16 +54,42 @@ export function toFlowGraph(graph: SessionGraph): {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]));
   const hidden = hiddenNodeIds(graph.nodes);
   const visible = graph.nodes.filter((node) => !hidden.has(node.id));
-  const groups = new Set(visible.filter((node) => node.kind === 'subagent').map((node) => node.id));
+  // Containers draw their children inside their box: a subagent group and an open tool batch. Their
+  // children are React Flow children, so they move with the box and cannot be dragged out of it.
+  const containers = new Set(
+    visible
+      .filter((node) => node.kind === 'subagent' || (node.kind === 'toolBatch' && node.expanded))
+      .map((node) => node.id),
+  );
+
+  // The nearest container above a node holds it, even through a turn in between: the server lays a
+  // sub-agent's whole subtree out inside its box.
+  const containerOf = (node: GraphNode): GraphNode | undefined => {
+    const seen = new Set<string>();
+    let cursor = node.parentId ? byId.get(node.parentId) : undefined;
+    while (cursor && !seen.has(cursor.id)) {
+      if (containers.has(cursor.id)) return cursor;
+      seen.add(cursor.id);
+      cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
+    }
+    return undefined;
+  };
+
+  // Edges leave a node on the side the tree grows towards and enter the next one opposite.
+  const right = graph.direction === 'right';
+  const sourcePosition = right ? Position.Right : Position.Bottom;
+  const targetPosition = right ? Position.Left : Position.Top;
 
   const nodes: TraceFlowNode[] = visible.map((node) => {
-    const parent = node.parentId && groups.has(node.parentId) ? byId.get(node.parentId) : undefined;
+    const parent = containerOf(node);
     return {
       id: node.id,
+      sourcePosition,
+      targetPosition,
       type: node.kind === 'subagent' ? 'subagent' : 'trace',
       position: { x: node.x - (parent?.x ?? 0), y: node.y - (parent?.y ?? 0) },
       style: { width: node.width, height: node.height },
-      ...(parent ? { parentId: parent.id } : {}),
+      ...(parent ? { parentId: parent.id, extent: 'parent' as const } : {}),
       // A batch inside a subagent is lifted with its group; its tool rows must stay above it.
       ...(node.kind === 'tool' ? { zIndex: TOOL_Z_INDEX } : {}),
       data: {
@@ -89,7 +116,10 @@ export function toFlowGraph(graph: SessionGraph): {
   const edges: TraceFlowEdge[] = [];
   for (const edge of graph.edges) {
     if (!visibleIds.has(edge.source) || !visibleIds.has(edge.target)) continue;
-    const isBatch = byId.get(edge.source)?.kind === 'toolBatch' || edge.callCount > 1;
+    // Edges with calls carry them into a tool batch or an MCP server; the rest link a node to its
+    // parent and carry no label.
+    const isBatch = edge.callCount > 0;
+    const target = byId.get(edge.target);
     const data: TraceEdgeData = {
       callCount: edge.callCount,
       totalDurationMs: edge.totalDurationMs,
@@ -98,7 +128,7 @@ export function toFlowGraph(graph: SessionGraph): {
       intensity: edge.intensity,
       label: edge.label,
       toolNames: [...edge.toolNames],
-      expandSpanId: byId.get(edge.source)?.spanId ?? null,
+      expandSpanId: target?.kind === 'toolBatch' ? (target.spanId ?? null) : null,
     };
     edges.push({
       id: edge.id,
@@ -106,7 +136,7 @@ export function toFlowGraph(graph: SessionGraph): {
       target: edge.target,
       type: isBatch ? 'toolBatch' : 'smoothstep',
       data,
-      label: isBatch ? `${edge.callCount} × · ${formatDuration(edge.avgDurationMs)}` : edge.label,
+      ...(isBatch ? { label: `${edge.callCount} × · ${formatDuration(edge.avgDurationMs)}` } : {}),
     });
   }
   return { nodes, edges };

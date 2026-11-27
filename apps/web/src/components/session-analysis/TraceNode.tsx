@@ -3,7 +3,13 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { formatDuration, type TraceFlowNode } from '../../lib/sessionAnalysis';
 import { useAnalysisActions } from './context';
 
-function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
+function TraceNodeView({
+  id,
+  data,
+  selected,
+  sourcePosition,
+  targetPosition,
+}: NodeProps<TraceFlowNode>) {
   const { onToggleExpand, onSelect } = useAnalysisActions();
   const spanId = data.spanId;
   const tokens = data.tokens
@@ -19,7 +25,7 @@ function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
       data-selected={selected ? 'true' : undefined}
       data-error={data.errorType ? 'true' : undefined}
     >
-      <Handle type="target" position={Position.Left} className="trace-handle" isConnectable={false} />
+      <Handle type="target" position={targetPosition ?? Position.Top} className="trace-handle" isConnectable={false} />
       <button type="button" className="trace-node-body" onClick={() => onSelect(id)}>
         <span className="trace-node-kind">{data.kind === 'mcpServer' ? 'MCP server' : data.kind}</span>
         <strong className="trace-node-label">{data.label}</strong>
@@ -50,7 +56,7 @@ function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
           {data.expanded ? '−' : data.childCount > 0 ? `+${data.childCount}` : '+'}
         </button>
       ) : null}
-      <Handle type="source" position={Position.Right} className="trace-handle" isConnectable={false} />
+      <Handle type="source" position={sourcePosition ?? Position.Bottom} className="trace-handle" isConnectable={false} />
     </div>
   );
 }

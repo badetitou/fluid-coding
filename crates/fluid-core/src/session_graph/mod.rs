@@ -6,6 +6,8 @@
 
 mod assemble;
 mod batch;
+mod edges;
+mod groups;
 mod layout;
 mod mcp;
 mod model;

@@ -133,8 +133,9 @@ fn a_transcript_graph_shows_the_subagent_and_its_calls() {
         .count();
     assert_eq!(turns, 2);
     assert_eq!(graph.stats.tool_call_count, 6);
+    // The sub-agent's own 2 calls sit inside its box; the turn's 4 arrive on edges.
     let batched: u32 = graph.edges.iter().map(|edge| edge.call_count).sum();
-    assert_eq!(batched, 6);
+    assert_eq!(batched, 4);
     let inner = graph
         .nodes
         .iter()
@@ -160,18 +161,18 @@ fn calls_after_a_subagent_returns_stay_with_the_turn() {
         .find(|node| node.kind == "toolBatch" && node.label == "Edit")
         .expect("the call after the sub-agent has its own batch");
     assert_eq!(after.parent_id.as_deref(), Some(first_turn.id.as_str()));
-    let subagent_calls: u32 = graph
-        .edges
+    let subagent = graph
+        .nodes
         .iter()
-        .filter(|edge| {
-            graph
-                .nodes
-                .iter()
-                .any(|n| n.id == edge.source && n.kind == "subagent")
-        })
-        .map(|edge| edge.call_count)
-        .sum();
-    assert_eq!(subagent_calls, 2);
+        .find(|node| node.kind == "subagent")
+        .expect("subagent");
+    let inside: Vec<&str> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.parent_id.as_deref() == Some(subagent.id.as_str()))
+        .map(|node| node.label.as_str())
+        .collect();
+    assert_eq!(inside, ["2 tool calls"]);
 }
 
 #[test]

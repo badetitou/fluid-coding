@@ -40,5 +40,6 @@
 | [0044](./ADR-0044-agent-questions-in-dock.md) | Agent questions are answered in the dock | proposed |
 | [0046](./ADR-0046-analysis-from-transcript.md) | Session analysis falls back to the chat transcript | proposed |
 | [0047](./ADR-0047-every-run-traced.md) | Every agent run is traced: Claude, opencode and Ollama | proposed |
+| [0048](./ADR-0048-analysis-tree-layout.md) | The analysis canvas is a linked tree, down or right | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
