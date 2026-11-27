@@ -1,0 +1,8 @@
+/* Phone layout (<= 720 px). Desktop above 900 px is untouched. Tokens only; no hardcoded colours. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px); }
+html, body { overflow-x: hidden; overscroll-behavior-y: none; }
+
+@media (max-width: 720px) {
+  .topbar { padding-top: calc(8px + var(--safe-top)); padding-left: calc(14px + var(--safe-left)); padding-right: calc(14px + var(--safe-right)); }
+  .status-bar { padding-left: calc(14px + var(--safe-left)); padding-right: calc(14px + var(--safe-right)); overflow-x: auto; }
+}
