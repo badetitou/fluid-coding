@@ -43,6 +43,9 @@ function breadcrumbsFor(node: GraphNode, byId: Map<string, GraphNode>): TraceCru
   return crumbs;
 }
 
+/** Above any group-nested batch, which React Flow lifts by its nesting depth. */
+export const TOOL_Z_INDEX = 10;
+
 export function toFlowGraph(graph: SessionGraph): {
   nodes: TraceFlowNode[];
   edges: TraceFlowEdge[];
@@ -60,6 +63,8 @@ export function toFlowGraph(graph: SessionGraph): {
       position: { x: node.x - (parent?.x ?? 0), y: node.y - (parent?.y ?? 0) },
       style: { width: node.width, height: node.height },
       ...(parent ? { parentId: parent.id } : {}),
+      // A batch inside a subagent is lifted with its group; its tool rows must stay above it.
+      ...(node.kind === 'tool' ? { zIndex: TOOL_Z_INDEX } : {}),
       data: {
         kind: node.kind as TraceKind,
         label: node.label,

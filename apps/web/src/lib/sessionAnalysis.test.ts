@@ -5,6 +5,7 @@ import {
   edgePaint,
   focusNode,
   parseAnalysisQuery,
+  TOOL_Z_INDEX,
   toFlowGraph,
   toggleExpand,
 } from './sessionAnalysis';
@@ -154,5 +155,27 @@ describe('graph to React Flow mapping', () => {
     expect(edges).toHaveLength(1);
     expect(edges[0]?.type).toBe('toolBatch');
     expect(edges[0]?.data?.expandSpanId).toBe('span-root');
+  });
+
+  it('draws the tool rows of an expanded batch above the batch inside a subagent', () => {
+    const graph: SessionGraph = {
+      ...graphWithChildren(true),
+      nodes: [
+        node('group', { kind: 'subagent', children: ['batch'], expandable: true, expanded: true }),
+        node('batch', {
+          kind: 'toolBatch',
+          parentId: 'group',
+          children: ['row'],
+          expandable: true,
+          expanded: true,
+        }),
+        node('row', { kind: 'tool', parentId: 'batch' }),
+      ],
+      edges: [],
+    };
+    const { nodes } = toFlowGraph(graph);
+    expect(nodes.find((item) => item.id === 'batch')?.parentId).toBe('group');
+    expect(nodes.find((item) => item.id === 'row')?.zIndex).toBe(TOOL_Z_INDEX);
+    expect(nodes.find((item) => item.id === 'batch')?.zIndex).toBeUndefined();
   });
 });

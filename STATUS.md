@@ -199,6 +199,10 @@ Updated: 2026-11-27
   renders the Rust-built graph with zoom/pan/node drag, tool calls aggregated into one intensity-coded
   arrow per segment, expandable subagent groups with breadcrumbs, and an inspector. Its 85.7 KiB gzip
   chunk is non-initial; the full gate passes with initial JS at 148.5 KiB.
+- **Session analysis reads the chat transcript** ([ADR-0046](./docs/decisions/ADR-0046-analysis-from-transcript.md)):
+  a conversation with no matching telemetry is drawn from its stored turns: one turn node, tool-call
+  batches and a group per sub-agent with its own calls. Calls made after a sub-agent returns stay
+  with the turn, expanded batches show their tool rows above the batch, and breadcrumbs stay on one line.
 - **Local GenAI traces** ([ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md)): the server accepts
   OTLP/HTTP JSON on loopback only, normalizes a pinned GenAI semantic-convention subset into
   `.fluid-coding/traces/*.jsonl`, injects the endpoint into spawned provider CLIs, and serves

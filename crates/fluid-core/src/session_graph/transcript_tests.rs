@@ -1,0 +1,207 @@
+//! Spans rebuilt from a chat transcript, and the graph they produce.
+
+use super::*;
+use crate::TrustMode;
+use crate::sessions::{AgentTranscript, ChatSession, ChatTurn, ToolActivity, ToolStatus};
+
+fn tool(id: &str, name: &str, status: ToolStatus) -> ToolActivity {
+    ToolActivity {
+        id: id.into(),
+        name: name.into(),
+        summary: format!("{name} input"),
+        status,
+        output: None,
+        run: None,
+        position: 0,
+        question: None,
+    }
+}
+
+fn turn(prompt: &str, tools: Vec<ToolActivity>) -> ChatTurn {
+    ChatTurn {
+        prompt: prompt.into(),
+        agent_session: String::new(),
+        messages: Vec::new(),
+        patches: Vec::new(),
+        narrative: None,
+        created_at: "2026-11-27T10:00:00Z".into(),
+        pending: false,
+        tools,
+    }
+}
+
+fn chat(turns: Vec<ChatTurn>) -> ChatSession {
+    ChatSession {
+        id: "chat-1".into(),
+        title: "Fix the parser".into(),
+        created_at: "2026-11-27T10:00:00Z".into(),
+        updated_at: "2026-11-27T10:00:00Z".into(),
+        task_key: String::new(),
+        agent: "claude".into(),
+        trust: TrustMode::Auto,
+        turns,
+    }
+}
+
+fn with_subagent() -> ChatSession {
+    let mut task = tool("task_1", "Task", ToolStatus::Done);
+    task.summary = "Find the parser".into();
+    task.run = Some(AgentTranscript {
+        messages: vec!["Looking.".into()],
+        tools: vec![
+            tool("in_1", "Grep", ToolStatus::Done),
+            tool("in_2", "Read", ToolStatus::Done),
+        ],
+        open: false,
+    });
+    chat(vec![
+        turn(
+            "Fix the parser",
+            vec![
+                tool("a", "Read", ToolStatus::Done),
+                tool("b", "Bash", ToolStatus::Failed),
+                task,
+                tool("c", "Edit", ToolStatus::Done),
+            ],
+        ),
+        turn("Now add a test", vec![tool("d", "Write", ToolStatus::Done)]),
+    ])
+}
+
+fn trace(chat: &ChatSession) -> SessionTrace {
+    SessionTrace {
+        sessions: vec![TraceSession {
+            id: chat.id.clone(),
+            title: chat.title.clone(),
+            agent: chat.agent.clone(),
+            provider: chat.agent.clone(),
+            conversation_id: Some(chat.id.clone()),
+            start_ms: 0,
+            end_ms: 0,
+        }],
+        spans: transcript_spans(chat),
+    }
+}
+
+#[test]
+fn every_turn_tool_and_subagent_becomes_a_span_in_order() {
+    let spans = transcript_spans(&with_subagent());
+    let ops: Vec<(&str, &str)> = spans
+        .iter()
+        .map(|span| (span.operation.as_str(), span.name.as_str()))
+        .collect();
+    assert_eq!(
+        ops,
+        vec![
+            ("chat", "Fix the parser"),
+            ("execute_tool", "Read"),
+            ("execute_tool", "Bash"),
+            ("invoke_agent", "Task · Find the parser"),
+            ("execute_tool", "Grep"),
+            ("execute_tool", "Read"),
+            ("execute_tool", "Edit"),
+            ("chat", "Now add a test"),
+            ("execute_tool", "Write"),
+        ]
+    );
+    assert!(
+        spans
+            .windows(2)
+            .all(|pair| pair[0].start_ms < pair[1].start_ms)
+    );
+    assert!(spans.iter().all(|span| span.duration_ms == 0));
+    assert_eq!(spans[2].error_type.as_deref(), Some("tool_error"));
+    assert_eq!(spans[4].parent_span_id, Some(spans[3].span_id.clone()));
+    assert_eq!(spans[6].parent_span_id, Some(spans[0].span_id.clone()));
+}
+
+#[test]
+fn a_transcript_graph_shows_the_subagent_and_its_calls() {
+    let chat = with_subagent();
+    let graph = build_session_graph(&trace(&chat), &GraphOptions::default());
+
+    let subagent = graph
+        .nodes
+        .iter()
+        .find(|node| node.kind == "subagent")
+        .expect("subagent node");
+    assert_eq!(subagent.label, "Task · Find the parser");
+    let turns = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == "turn")
+        .count();
+    assert_eq!(turns, 2);
+    assert_eq!(graph.stats.tool_call_count, 6);
+    let batched: u32 = graph.edges.iter().map(|edge| edge.call_count).sum();
+    assert_eq!(batched, 6);
+    let inner = graph
+        .nodes
+        .iter()
+        .find(|node| node.kind == "toolBatch" && node.parent_id.as_deref() == Some(&subagent.id))
+        .expect("the sub-agent's calls are grouped under it");
+    assert!(subagent.children.contains(&inner.id));
+    assert_eq!(inner.label, "2 tool calls");
+}
+
+#[test]
+fn calls_after_a_subagent_returns_stay_with_the_turn() {
+    let chat = with_subagent();
+    let graph = build_session_graph(&trace(&chat), &GraphOptions::default());
+
+    let first_turn = graph
+        .nodes
+        .iter()
+        .find(|node| node.kind == "turn")
+        .expect("turn");
+    let after = graph
+        .nodes
+        .iter()
+        .find(|node| node.kind == "toolBatch" && node.label == "Edit")
+        .expect("the call after the sub-agent has its own batch");
+    assert_eq!(after.parent_id.as_deref(), Some(first_turn.id.as_str()));
+    let subagent_calls: u32 = graph
+        .edges
+        .iter()
+        .filter(|edge| {
+            graph
+                .nodes
+                .iter()
+                .any(|n| n.id == edge.source && n.kind == "subagent")
+        })
+        .map(|edge| edge.call_count)
+        .sum();
+    assert_eq!(subagent_calls, 2);
+}
+
+#[test]
+fn an_empty_transcript_gives_no_spans_and_blank_prompts_get_a_label() {
+    assert!(transcript_spans(&chat(Vec::new())).is_empty());
+    let spans = transcript_spans(&chat(vec![turn("  ", Vec::new())]));
+    assert_eq!(spans.len(), 1);
+    assert_eq!(spans[0].name, "Turn 1");
+}
+
+#[test]
+fn long_prompts_are_clipped_to_their_first_line() {
+    let long = format!("{}\nsecond line", "x".repeat(200));
+    let spans = transcript_spans(&chat(vec![turn(&long, Vec::new())]));
+    assert_eq!(spans[0].name.chars().count(), 81);
+    assert!(spans[0].name.ends_with('…'));
+}
+
+#[test]
+fn span_ids_are_short_safe_and_unique() {
+    let spans = transcript_spans(&with_subagent());
+    let mut ids: Vec<&str> = spans.iter().map(|span| span.span_id.as_str()).collect();
+    assert!(ids.iter().all(|id| {
+        id.len() <= 80
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    }));
+    assert_eq!(ids[0], "chat-1-t1");
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), spans.len());
+}

@@ -851,6 +851,11 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .trace-node[data-selected='true'] { border-color: var(--teal); box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 35%, transparent); }
 .trace-node-body { display: grid; align-content: center; gap: 3px; min-width: 0; flex: 1; padding: 9px 11px; border: 0; background: transparent; text-align: left; }
 .trace-node-kind { color: var(--ink-3); font: 9px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+/* Tool rows are 48px tall: name and timing only, so the name is never squeezed out. */
+.trace-node[data-kind='tool'] .trace-node-kind { display: none; }
+.trace-node[data-kind='tool'] .trace-node-body { padding: 6px 10px; }
+/* An open batch keeps its header at the top, above the tool rows drawn inside it. */
+.trace-node[data-expanded='true'] .trace-node-body { align-content: start; }
 .trace-node-label { overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .trace-node-meta { display: flex; flex-wrap: wrap; gap: 6px; color: var(--ink-2); font: 10px var(--mono); }
 .trace-token-badge { padding: 0 5px; border-radius: 999px; background: var(--teal-dim); color: var(--teal); }
@@ -862,8 +867,9 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 
 .trace-group { display: grid; align-content: start; gap: 6px; width: 100%; height: 100%; padding: 10px; border: 1px dashed var(--violet); border-radius: 12px; background: color-mix(in srgb, var(--violet-dim) 35%, var(--panel)); }
 .trace-group[data-selected='true'] { border-style: solid; border-color: var(--teal); }
-.trace-breadcrumb { display: flex; flex-wrap: wrap; gap: 2px; color: var(--ink-3); font: 10px var(--mono); }
-.trace-breadcrumb button { padding: 0; border: 0; background: transparent; color: var(--violet); font: inherit; }
+.trace-breadcrumb { display: flex; flex-wrap: nowrap; gap: 2px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--ink-3); font: 10px var(--mono); }
+.trace-breadcrumb > span { display: flex; min-width: 0; flex: 0 1 auto; }
+.trace-breadcrumb button { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--violet); font: inherit; }
 .trace-breadcrumb button:hover { text-decoration: underline; }
 .trace-group-head { display: grid; gap: 3px; }
 .trace-group-toggle { justify-self: start; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--ink-2); font: 10px var(--mono); }

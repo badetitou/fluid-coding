@@ -44,6 +44,8 @@ mod session_analysis_opencode_tests;
 #[cfg(test)]
 pub(crate) mod session_analysis_tests;
 #[cfg(test)]
+mod session_analysis_transcript_tests;
+#[cfg(test)]
 mod teams_assistant_tests;
 #[cfg(test)]
 mod teams_tests;
