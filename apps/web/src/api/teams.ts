@@ -1,4 +1,11 @@
-import { teamsDocumentSchema, type Team } from '@fluid-coding/contracts';
+import {
+  teamsAssistantReplySchema,
+  teamsAssistantRequestSchema,
+  teamsDocumentSchema,
+  type Team,
+  type TeamsAssistantReply,
+  type TeamsAssistantRequest,
+} from '@fluid-coding/contracts';
 import { apiMode, getJson, sendJson } from './client';
 
 // Mock mode keeps the document in memory so `pnpm dev` without the server still works.
@@ -20,5 +27,17 @@ export const teamsApi = {
     }
     const value = await sendJson<unknown>('/teams', 'PUT', body);
     return teamsDocumentSchema.parse(value).teams;
+  },
+};
+
+/** POST /api/teams/assistant: one chat turn. It only proposes; saving stays on `teamsApi.save`. */
+export const teamsAssistantApi = {
+  async ask(request: TeamsAssistantRequest): Promise<TeamsAssistantReply> {
+    const body = teamsAssistantRequestSchema.parse(request);
+    if (apiMode === 'mock') {
+      return { reply: 'The assistant needs the server (VITE_API_MODE=server).', proposal: null };
+    }
+    const value = await sendJson<unknown>('/teams/assistant', 'POST', body);
+    return teamsAssistantReplySchema.parse(value);
   },
 };

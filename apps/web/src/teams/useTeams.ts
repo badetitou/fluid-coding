@@ -18,6 +18,8 @@ export interface TeamsController {
   saved: boolean;
   edit(next: Team[]): void;
   save(): void;
+  /** Saves `next` as the new document (accepted proposal); resolves true on success. */
+  apply(next: Team[]): Promise<boolean>;
   reload(): void;
 }
 
@@ -64,20 +66,33 @@ export function useTeams(): TeamsController {
     setJustSaved(false);
   }, []);
 
-  const save = useCallback(() => {
-    const sent = draft;
+  const persist = useCallback((sent: Team[]): Promise<boolean> => {
     setSaving(true);
     setSaveError(null);
-    teamsApi
+    return teamsApi
       .save(sent)
       .then((teams) => {
         setSaved(teams);
         setDraft((current) => settleDraft(current, sent, teams));
         setJustSaved(true);
+        return true;
       })
-      .catch((cause: unknown) => setSaveError(errorMessage(cause)))
+      .catch((cause: unknown) => {
+        setSaveError(errorMessage(cause));
+        return false;
+      })
       .finally(() => setSaving(false));
-  }, [draft]);
+  }, []);
+
+  const save = useCallback(() => void persist(draft), [draft, persist]);
+  // An accepted proposal replaces the draft too, so the editor shows what was saved.
+  const apply = useCallback(
+    (next: Team[]) => {
+      setDraft(next);
+      return persist(next);
+    },
+    [persist],
+  );
 
   const reload = useCallback(() => setRevision((current) => current + 1), []);
   const problems = useMemo(() => validateTeams(draft, providers), [draft, providers]);
@@ -94,6 +109,7 @@ export function useTeams(): TeamsController {
     saved: justSaved,
     edit,
     save,
+    apply,
     reload,
   };
 }
