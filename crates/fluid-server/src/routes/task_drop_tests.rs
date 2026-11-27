@@ -97,3 +97,16 @@ async fn starting_by_drop_needs_a_configured_project() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[test]
+fn the_drop_request_fixture_parses_as_the_wire_request() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/contracts/task-drop.json"
+    ))
+    .expect("fixture");
+    let request: super::DropRequest =
+        serde_json::from_value(fixture["request"].clone()).expect("request");
+    assert_eq!(request.column, "doing");
+    assert_eq!(request.files, vec!["AGENTS.md".to_string()]);
+    assert_eq!(request.commands, vec!["cargo test --workspace".to_string()]);
+}
