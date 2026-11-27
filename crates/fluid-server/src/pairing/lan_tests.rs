@@ -174,3 +174,18 @@ async fn loopback_serves_the_management_routes_without_redeem() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn http2_requests_carry_the_host_in_the_uri_authority() {
+    let state = state();
+    let app = crate::lan_app(state.clone(), ORIGIN);
+    let h2 = Request::get(format!("https://{HOST}/pair"))
+        .body(Body::empty())
+        .expect("request");
+    // No web assets in tests, so a passed Host check shows as 404 rather than 403.
+    assert_eq!(call(&app, h2).await.status(), StatusCode::NOT_FOUND);
+    let foreign = Request::get("https://evil.example:4301/pair")
+        .body(Body::empty())
+        .expect("request");
+    assert_eq!(call(&app, foreign).await.status(), StatusCode::FORBIDDEN);
+}

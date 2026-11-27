@@ -156,7 +156,12 @@ fn cors_layer(shared: SharedPolicy) -> CorsLayer {
 
 async fn guard(State(shared): State<SharedPolicy>, request: Request, next: Next) -> Response {
     let headers = request.headers();
-    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+    // HTTP/2 (the pairing listener negotiates it) has no Host header: the authority is in the URI.
+    let authority = request.uri().authority().map(|a| a.as_str());
+    let host = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .or(authority);
     let origin = headers
         .get(header::ORIGIN)
         .map(|v| v.to_str().unwrap_or("null"));
