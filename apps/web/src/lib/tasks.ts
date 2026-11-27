@@ -1,5 +1,6 @@
 import {
   taskStatusLabels,
+  type ChatSessionSummary,
   type Task,
   type TaskBrief,
   type TaskStatus,
@@ -66,6 +67,18 @@ export function taskOpenUrl(remoteUrl: string | undefined): string | null {
 
 export function openCount(tasks: Task[]): number {
   return tasks.filter((task) => task.status !== 'done' && task.status !== 'archived').length;
+}
+
+/** Latest recorded conversation of a task's agent run, if any. Ties the review to its trace. */
+export function latestSessionForTask(
+  sessions: ChatSessionSummary[],
+  taskKey: string,
+): ChatSessionSummary | null {
+  return (
+    sessions
+      .filter((session) => session.taskKey === taskKey)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0] ?? null
+  );
 }
 
 export function acceptanceProgress(brief: TaskBrief): string {

@@ -1,8 +1,9 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { ChatSessionSummary, Task } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   creationNotice,
   groupByStatus,
+  latestSessionForTask,
   nextStatus,
   openCount,
   sourceMark,
@@ -131,6 +132,27 @@ describe('nextStatus', () => {
   it('keeps done tasks in the last column', () => {
     expect(nextStatus('done')).toBe('done');
     expect(taskStatuses.at(-1)).toBe(nextStatus(taskStatuses.at(-1) ?? 'todo'));
+  });
+});
+
+describe('latestSessionForTask', () => {
+  const session = (id: string, taskKey: string, updatedAt: string): ChatSessionSummary => ({
+    id,
+    title: id,
+    updatedAt,
+    taskKey,
+    agent: 'fluid',
+    turnCount: 1,
+  });
+
+  it('picks the newest conversation of the reviewed task only', () => {
+    const sessions = [
+      session('old', 'local:1', '2026-11-26T10:00:00Z'),
+      session('other', 'local:2', '2026-11-27T10:00:00Z'),
+      session('latest', 'local:1', '2026-11-27T09:00:00Z'),
+    ];
+    expect(latestSessionForTask(sessions, 'local:1')?.id).toBe('latest');
+    expect(latestSessionForTask(sessions, 'local:3')).toBeNull();
   });
 });
 

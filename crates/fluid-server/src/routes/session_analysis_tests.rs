@@ -58,20 +58,20 @@ fn span(span_id: &str, conversation: &str, session: &str, start_ms: i64) -> Trac
     }
 }
 
-fn seed_chat(root: &Path) {
-    let path = root.join(".fluid-coding/sessions/chat-1.json");
+fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &str) {
+    let path = root.join(format!(".fluid-coding/sessions/{id}.json"));
     fs::create_dir_all(path.parent().expect("sessions dir")).expect("create sessions");
     let chat = ChatSession {
-        id: "chat-1".into(),
+        id: id.into(),
         title: "Parser work".into(),
         created_at: "2026-01-01T00:00:00Z".into(),
         updated_at: "2026-01-01T00:01:00Z".into(),
-        task_key: "local:1".into(),
+        task_key: task_key.into(),
         agent: "fake".into(),
         trust: TrustMode::Propose,
         turns: vec![ChatTurn {
             prompt: "Fix the parser".into(),
-            agent_session: "agent-9".into(),
+            agent_session: agent_session.into(),
             messages: Vec::new(),
             patches: Vec::new(),
             narrative: None,
@@ -101,7 +101,7 @@ async fn get_json(app: &Router, uri: &str) -> (StatusCode, Value) {
 #[tokio::test]
 async fn batches_two_sessions_in_one_request() {
     let (state, root) = state("batch");
-    seed_chat(&root);
+    seed_chat(&root, "chat-1", "local:1", "agent-9");
     state
         .inner
         .sessions
@@ -149,6 +149,109 @@ async fn batches_two_sessions_in_one_request() {
     assert_eq!(ids, ["agent-9", "chat-1"]);
     assert!(graph.stats.node_count >= 2, "both sessions are nodes");
     assert!(graph.stats.tool_call_count == 0);
+    let _ = fs::remove_dir_all(root);
+}
+
+async fn state_with_task_worktree(label: &str) -> (AppState, PathBuf, PathBuf) {
+    let root = workspace(label);
+    fs::create_dir_all(root.join(".fluid-coding")).expect("config dir");
+    fs::create_dir_all(root.join(".claude/issues")).expect("issues");
+    fs::write(
+        root.join(".fluid-coding/project.json"),
+        r#"{"version":1,"id":"review-one","name":"Review one","repos":[{"key":"app","path":"."}]}"#,
+    )
+    .expect("manifest");
+    fs::write(root.join("a.txt"), "one\n").expect("source");
+    fs::write(
+        root.join(".claude/issues/1-first.md"),
+        "---\nid: 1\ntitle: First task\nstatus: todo\n---\nBody\n",
+    )
+    .expect("issue");
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .status()
+            .expect("git");
+        assert!(status.success(), "git {args:?} failed");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "a.txt"]);
+    git(&["commit", "-q", "-m", "init"]);
+
+    let state = AppState::try_new_in(root.clone()).expect("state");
+    let project = state
+        .inner
+        .projects
+        .read()
+        .await
+        .active()
+        .expect("active project");
+    let worktree =
+        fluid_index::start_task_worktree(&project, "local:1", "1-first-task").expect("worktree");
+    *state.inner.review.write().await = Some(crate::review::ReviewTarget {
+        branch: "1-first-task".into(),
+        path: worktree.path.clone(),
+        base: "main".into(),
+    });
+    (state, root, worktree.path)
+}
+
+#[tokio::test]
+async fn reviewing_a_task_worktree_scopes_session_analysis_to_its_run() {
+    let (state, root, worktree) = state_with_task_worktree("review-scope").await;
+    assert!(worktree.is_dir(), "the task worktree exists");
+    seed_chat(&root, "chat-task", "local:1", "agent-task");
+    seed_chat(&root, "chat-other", "local:2", "agent-other");
+    {
+        let store = state.inner.traces.lock().await;
+        store
+            .append(
+                "chat-task",
+                &[span("task-span", "chat-task", "agent-task", 10)],
+            )
+            .expect("task spans");
+        store
+            .append(
+                "chat-other",
+                &[span("other-span", "chat-other", "agent-other", 20)],
+            )
+            .expect("other spans");
+    }
+    let router = Router::new().nest("/api", crate::routes::api(state.clone()));
+
+    let (status, body) = get_json(&router, "/api/session-analysis?ids=chat-task,chat-other").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let graph: SessionGraph = serde_json::from_value(body).expect("scoped graph");
+    assert_eq!(
+        graph
+            .sessions
+            .iter()
+            .map(|session| session.id.as_str())
+            .collect::<Vec<_>>(),
+        ["chat-task"]
+    );
+    let span_ids: Vec<&str> = graph
+        .nodes
+        .iter()
+        .filter_map(|node| node.span_id.as_deref())
+        .collect();
+    assert_eq!(span_ids, ["task-span"]);
+
+    // Switching back to the main checkout makes the other runs visible again.
+    *state.inner.review.write().await = None;
+    let (status, body) = get_json(&router, "/api/session-analysis?ids=chat-task,chat-other").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let graph: SessionGraph = serde_json::from_value(body).expect("main graph");
+    assert_eq!(graph.sessions.len(), 2);
+    let span_ids: Vec<&str> = graph
+        .nodes
+        .iter()
+        .filter_map(|node| node.span_id.as_deref())
+        .collect();
+    assert_eq!(span_ids, ["task-span", "other-span"]);
     let _ = fs::remove_dir_all(root);
 }
 
