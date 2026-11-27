@@ -1,13 +1,34 @@
 import { useNodesData } from '@xyflow/react';
+import { Link } from 'react-router-dom';
 import { EmptyState } from '../EmptyState';
 import { formatDuration, type TraceFlowNode } from '../../lib/sessionAnalysis';
 import { useAnalysisActions } from './context';
+import { contentNotice } from './contentNotice';
 
 interface TraceInspectorProps {
   selectedId: string | null;
+  /** The General setting `captureGenAiContent`; `null` while it is loading. */
+  captureContent: boolean | null;
 }
 
-export function TraceInspector({ selectedId }: TraceInspectorProps) {
+function ContentMissing({ captureContent }: { captureContent: boolean | null }) {
+  const notice = contentNotice(captureContent);
+  if (notice.kind === 'off') {
+    return (
+      <p className="trace-content-off">
+        Content capture is off, so prompts and tool payloads are not recorded. Turn on{' '}
+        <strong>Capture prompts and tool content</strong> in{' '}
+        <Link to="/settings">Settings → General</Link> to record them on future runs.
+      </p>
+    );
+  }
+  if (notice.kind === 'empty') {
+    return <p className="trace-content-off">This span recorded no prompt or tool content.</p>;
+  }
+  return <p className="trace-content-off">No prompt or tool content recorded for this span.</p>;
+}
+
+export function TraceInspector({ selectedId, captureContent }: TraceInspectorProps) {
   const selected = useNodesData<TraceFlowNode>(selectedId ?? '');
   const { onToggleExpand } = useAnalysisActions();
 
@@ -61,10 +82,7 @@ export function TraceInspector({ selectedId }: TraceInspectorProps) {
         {data.contentRef ? (
           <code>{data.contentRef}</code>
         ) : (
-          <p className="trace-content-off">
-            Content not captured. Enable captureGenAiContent in Settings to record prompts and tool
-            payloads on future runs.
-          </p>
+          <ContentMissing captureContent={captureContent} />
         )}
       </div>
       {data.expandable && spanId ? (
