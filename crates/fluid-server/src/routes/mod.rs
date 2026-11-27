@@ -1,4 +1,5 @@
 mod agents;
+mod branches;
 mod changes;
 mod chat;
 mod edit;
@@ -61,6 +62,8 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/repo", get(repo::get))
         .route("/worktrees", get(worktrees::list))
         .route("/review", get(review::get).post(review::select))
+        .route("/branches/delete-preview", get(branches::preview))
+        .route("/branches/delete", post(branches::delete))
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
         .route("/sessions", get(sessions::list).delete(sessions::clear))

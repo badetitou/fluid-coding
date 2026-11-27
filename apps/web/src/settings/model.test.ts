@@ -88,3 +88,19 @@ describe('settings workspace model', () => {
     expect(view.selected).toBe('claude');
   });
 });
+
+describe('branch delete confirmation patch', () => {
+  it('writes the setting only when it differs from the saved view', () => {
+    const view = generalSettingsViewSchema.parse({
+      version: 1,
+      providers: [],
+      selected: null,
+      effectiveCommand: 'claude -p',
+    });
+    expect(buildGeneralPatch(view, null, {}, undefined, undefined, undefined, true)).toEqual({});
+    expect(buildGeneralPatch(view, null, {}, undefined, undefined, undefined, false)).toEqual({
+      confirmBranchDelete: false,
+    });
+    expect(applyPatchToView(view, { confirmBranchDelete: false }).confirmBranchDelete).toBe(false);
+  });
+});

@@ -81,6 +81,12 @@ Updated: 2026-11-27
   recorded conversations. Switching back to the main checkout restores the full session list.
   GitHub/GitLab tasks get a draft PR/MR from the agent; the board reads draft as In Progress and
   ready as In Review.
+- **Delete a local branch from the branch selector** (#80): each branch row in the topbar selector has
+  a Delete action. Removal runs in Rust: `POST /api/branches/delete` force-removes the
+  branch's worktree, then the local branch; `GET /api/branches/delete-preview` lists uncommitted files
+  and unmerged commits for the confirmation. The base branch and the main checkout's branch are refused
+  (409) and the selector shows the reason. The remote is never touched. The General setting "Do you want
+  to confirm each time" (on by default) gates a permanent-delete dialog that informs but never blocks.
 - **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md),
   [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md)): the Board's create form and Now have
   an "Explain with the agent" chat. `POST /api/tasks/intake` starts a durable background run and

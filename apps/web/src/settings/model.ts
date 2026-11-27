@@ -58,6 +58,7 @@ export function buildGeneralPatch(
   theme?: ThemeId,
   railPosition?: RailPosition,
   tracing?: TracingDraft,
+  confirmBranchDelete?: boolean,
 ): GeneralSettingsPatch {
   const patch: GeneralSettingsPatch = {};
   if (selected !== view.selected) patch.selected = selected;
@@ -73,6 +74,9 @@ export function buildGeneralPatch(
     tracing.captureGenAiContent !== view.captureGenAiContent
   ) {
     patch.captureGenAiContent = tracing.captureGenAiContent;
+  }
+  if (confirmBranchDelete !== undefined && confirmBranchDelete !== view.confirmBranchDelete) {
+    patch.confirmBranchDelete = confirmBranchDelete;
   }
   const commands: NonNullable<GeneralSettingsPatch['commands']> = {};
   for (const provider of view.providers) {
@@ -109,6 +113,7 @@ export function applyPatchToView(
     railPosition: patch.railPosition ?? view.railPosition,
     sessionTracing: patch.sessionTracing ?? view.sessionTracing,
     captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
+    confirmBranchDelete: patch.confirmBranchDelete ?? view.confirmBranchDelete,
     effectiveCommand: chosen?.command ?? 'claude -p',
   };
 }

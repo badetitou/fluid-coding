@@ -14,6 +14,7 @@ fn config_round_trips_and_rejects_invalid_files() {
         rail_position: RailPosition::Right,
         session_tracing: true,
         capture_gen_ai_content: false,
+        confirm_branch_delete: true,
     };
     let text = serde_json::to_string(&settings).expect("serialize");
     let parsed: GeneralSettings = serde_json::from_str(&text).expect("parse");
@@ -150,6 +151,7 @@ fn view_reports_detection_overrides_and_effective_command() {
         rail_position: RailPosition::Right,
         session_tracing: true,
         capture_gen_ai_content: false,
+        confirm_branch_delete: true,
     };
     let unchanged = view(&GeneralSettings::default(), None, &ModelCatalog::new());
     assert_eq!(unchanged.providers.len(), PROVIDERS.len());

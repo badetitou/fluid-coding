@@ -9,6 +9,7 @@ const option = (branch: string, kind: ReviewOption['kind']): ReviewOption => ({
   taskKey: kind === 'task' ? 'local:1' : null,
   ahead: kind === 'branch' ? null : 1,
   current: false,
+  deleteBlocker: null,
 });
 
 const options = [

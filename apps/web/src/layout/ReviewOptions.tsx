@@ -4,7 +4,10 @@ import { groupReviewOptions } from './reviewModel';
 interface ReviewOptionsProps {
   options: ReviewOption[];
   busyBranch: string | null;
+  /** The branch whose deletion is running, if any. */
+  deleting: string | null;
   onChoose: (option: ReviewOption) => void;
+  onDelete: (option: ReviewOption) => void;
 }
 
 const sectionTitles = {
@@ -14,8 +17,9 @@ const sectionTitles = {
 } as const;
 
 /** The branch list of the review menu, grouped by where each branch is checked out. */
-export function ReviewOptions({ options, busyBranch, onChoose }: ReviewOptionsProps) {
+export function ReviewOptions({ options, busyBranch, deleting, onChoose, onDelete }: ReviewOptionsProps) {
   const groups = groupReviewOptions(options);
+  const busy = busyBranch !== null || deleting !== null;
   const sections = [
     { title: 'Main checkout', items: groups.main ? [groups.main] : [] },
     { title: sectionTitles.tasks, items: groups.tasks },
@@ -29,24 +33,39 @@ export function ReviewOptions({ options, busyBranch, onChoose }: ReviewOptionsPr
           <div key={section.title}>
             <p className="project-menu-label">{section.title}</p>
             {section.items.map((option) => (
-              <button
-                type="button"
-                className="project-menu-item"
-                data-active={option.current}
-                disabled={option.current || busyBranch !== null}
-                onClick={() => onChoose(option)}
-                key={`${option.kind}:${option.branch}`}
-              >
-                <span>
-                  <b>{option.branch}</b>
-                  <small>
-                    {option.taskKey ?? (option.kind === 'main' ? 'main checkout' : option.kind)}
-                  </small>
-                </span>
-                {option.ahead !== null ? <span className="branch-ahead">+{option.ahead}</span> : null}
-                {busyBranch === option.branch ? <span className="project-active">Opening…</span> : null}
-                {option.current ? <span className="project-active">Reviewing</span> : null}
-              </button>
+              <div className="review-option" key={`${option.kind}:${option.branch}`}>
+                <div className="review-option-row">
+                  <button
+                    type="button"
+                    className="project-menu-item"
+                    data-active={option.current}
+                    disabled={option.current || busy}
+                    onClick={() => onChoose(option)}
+                  >
+                    <span>
+                      <b>{option.branch}</b>
+                      <small>
+                        {option.taskKey ?? (option.kind === 'main' ? 'main checkout' : option.kind)}
+                      </small>
+                    </span>
+                    {option.ahead !== null ? <span className="branch-ahead">+{option.ahead}</span> : null}
+                    {busyBranch === option.branch ? <span className="project-active">Opening…</span> : null}
+                    {option.current ? <span className="project-active">Reviewing</span> : null}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-small review-option-delete"
+                    disabled={option.deleteBlocker !== null || busy}
+                    aria-label={`Delete branch ${option.branch}`}
+                    onClick={() => onDelete(option)}
+                  >
+                    {deleting === option.branch ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
+                {option.deleteBlocker !== null ? (
+                  <small className="review-option-reason">Cannot delete: {option.deleteBlocker}</small>
+                ) : null}
+              </div>
             ))}
           </div>
         ),

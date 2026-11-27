@@ -19,6 +19,8 @@ export const reviewOptionSchema = z.object({
   taskKey: z.string().nullable(),
   ahead: z.number().int().nonnegative().nullable(),
   current: z.boolean(),
+  // Why the branch cannot be deleted from the selector (base branch, main checkout); null when it can.
+  deleteBlocker: z.string().nullable(),
 });
 export type ReviewOption = z.infer<typeof reviewOptionSchema>;
 

@@ -39,6 +39,7 @@ pub struct GeneralSettingsView {
     pub rail_position: RailPosition,
     pub session_tracing: bool,
     pub capture_gen_ai_content: bool,
+    pub confirm_branch_delete: bool,
 }
 
 pub fn view(
@@ -94,6 +95,7 @@ pub fn view(
         rail_position: settings.rail_position,
         session_tracing: settings.session_tracing,
         capture_gen_ai_content: settings.capture_gen_ai_content,
+        confirm_branch_delete: settings.confirm_branch_delete,
     }
 }
 

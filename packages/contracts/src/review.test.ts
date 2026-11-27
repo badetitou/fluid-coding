@@ -8,6 +8,7 @@ const task = {
   taskKey: 'local:1',
   ahead: 1,
   current: true,
+  deleteBlocker: null,
 } as const;
 
 describe('review state contract', () => {
@@ -15,9 +16,25 @@ describe('review state contract', () => {
     const state = reviewStateSchema.parse({
       active: { branch: '1-first-task', path: task.path, base: 'main', taskKey: 'local:1' },
       options: [
-        { branch: 'main', kind: 'main', path: '/repo', taskKey: null, ahead: 0, current: false },
+        {
+          branch: 'main',
+          kind: 'main',
+          path: '/repo',
+          taskKey: null,
+          ahead: 0,
+          current: false,
+          deleteBlocker: 'checked out in the main checkout',
+        },
         task,
-        { branch: 'spike', kind: 'branch', path: null, taskKey: null, ahead: null, current: false },
+        {
+          branch: 'spike',
+          kind: 'branch',
+          path: null,
+          taskKey: null,
+          ahead: null,
+          current: false,
+          deleteBlocker: null,
+        },
       ],
     });
     expect(state.options).toHaveLength(3);
