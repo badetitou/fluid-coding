@@ -1,0 +1,17 @@
+{
+  "offer": {
+    "url": "https://192.168.1.24:4301/pair#Zk3q8mJt0xYc1VwQ2nR5bLhD7sUaEoPi9GfTjKyXvMc",
+    "qrSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\"></svg>",
+    "address": "192.168.1.24:4301",
+    "expiresAt": "2026-11-27T10:05:00Z",
+    "fingerprint": "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
+  },
+  "status": {
+    "active": true,
+    "address": "192.168.1.24:4301",
+    "devices": [
+      { "id": "d3b07384d113edec", "label": "iPhone · Safari", "pairedAt": "2026-11-27T10:01:12Z" }
+    ]
+  },
+  "idle": { "active": false, "address": null, "devices": [] }
+}
