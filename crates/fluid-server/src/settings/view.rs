@@ -24,6 +24,8 @@ pub struct LlmProviderView {
     pub source: DetectionSource,
     /// Models discovered on the user's machine; empty when the runtime is unavailable.
     pub models: Vec<String>,
+    /// Whether `models` are installed on the machine, rather than the backend's known aliases.
+    pub models_installed: bool,
     /// Command template with a `{model}` placeholder, when the provider supports model selection.
     pub model_command: Option<String>,
 }
@@ -73,6 +75,7 @@ pub fn view(
                 command,
                 source,
                 models: catalog.get(definition.id).cloned().unwrap_or_default(),
+                models_installed: definition.models_installed,
                 model_command: definition.model_command.map(str::to_string),
             }
         })

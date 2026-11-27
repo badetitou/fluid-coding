@@ -37,6 +37,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
       path: '/usr/local/bin/claude',
       source: 'default',
       models: ['opus', 'sonnet', 'haiku'],
+      modelsInstalled: false,
       modelCommand: 'claude -p --output-format json --model {model}',
     },
     {
@@ -55,6 +56,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
       path: null,
       source: 'default',
       models: ['llama3:latest', 'qwen2.5-coder:7b'],
+      modelsInstalled: true,
       modelCommand: 'ollama run {model}',
     },
   ],

@@ -66,6 +66,8 @@ describe('settings workspace', () => {
     expect(markup).toContain('aria-label="Command override for Claude"');
     expect(markup).toContain('value="claude -p --output-format json"');
     expect(markup).toContain('aria-label="Model for Ollama"');
+    // Claude's models are the backend's known aliases, offered in the chat selector, not installed here.
+    expect(markup).not.toContain('aria-label="Model for Claude"');
     expect(markup).toContain('value="llama3:latest"');
     expect(markup).toContain('value="qwen2.5-coder:7b"');
     expect(markup).toContain('applied as you change it');

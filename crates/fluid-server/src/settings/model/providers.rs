@@ -26,10 +26,10 @@ pub struct ProviderDefinition {
     /// Template for providers with a discoverable model list. `{model}` is replaced with a model
     /// installed on the user's machine; no model name is ever hard-coded for them.
     pub model_command: Option<&'static str>,
-    /// Whether the first model in the catalog becomes the proposed command. Installed-model
-    /// providers (opencode, Ollama) propose it; Claude keeps its own default and only offers the
-    /// known models as explicit choices.
-    pub proposes_model: bool,
+    /// Whether the model list is read from the user's machine (opencode, Ollama). Only those
+    /// propose their first model and show it as an installed model; Claude's known aliases are
+    /// offered as explicit choices and never proposed.
+    pub models_installed: bool,
 }
 
 /// Model aliases the Claude Code CLI accepts with `--model`. They are the models this backend
@@ -53,28 +53,28 @@ pub const PROVIDERS: [ProviderDefinition; 5] = [
         label: "opencode",
         default_command: "opencode run --format json",
         model_command: Some("opencode run -m {model} --format json"),
-        proposes_model: true,
+        models_installed: true,
     },
     ProviderDefinition {
         id: "codex",
         label: "Codex",
         default_command: "codex exec --json",
         model_command: None,
-        proposes_model: false,
+        models_installed: false,
     },
     ProviderDefinition {
         id: "claude",
         label: "Claude",
         default_command: "claude -p --output-format json",
         model_command: Some("claude -p --output-format json --model {model}"),
-        proposes_model: false,
+        models_installed: false,
     },
     ProviderDefinition {
         id: "copilot",
         label: "Copilot",
         default_command: "copilot -p",
         model_command: None,
-        proposes_model: false,
+        models_installed: false,
     },
     ProviderDefinition {
         id: "ollama",
@@ -82,7 +82,7 @@ pub const PROVIDERS: [ProviderDefinition; 5] = [
         // No guessed model: the command is built from the installed list once the user saves.
         default_command: "",
         model_command: Some("ollama run {model}"),
-        proposes_model: true,
+        models_installed: true,
     },
 ];
 
@@ -99,7 +99,7 @@ pub fn proposed_model<'a>(
     provider: &ProviderDefinition,
     catalog: &'a ModelCatalog,
 ) -> Option<&'a str> {
-    if !provider.proposes_model {
+    if !provider.models_installed {
         return None;
     }
     catalog
