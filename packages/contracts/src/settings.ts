@@ -29,6 +29,10 @@ export type LlmProvider = z.infer<typeof llmProviderSchema>;
 export const railPositionSchema = z.enum(['left', 'right']);
 export type RailPosition = z.infer<typeof railPositionSchema>;
 
+/** Changes view grouping: the flat list, or the tree shaped by `fluid-core`. */
+export const changesViewModeSchema = z.enum(['list', 'tree']);
+export type ChangesViewMode = z.infer<typeof changesViewModeSchema>;
+
 export const generalSettingsViewSchema = z.object({
   version: z.literal(1),
   providers: z.array(llmProviderSchema),
@@ -43,6 +47,8 @@ export const generalSettingsViewSchema = z.object({
   captureGenAiContent: z.boolean().default(false),
   // Asks before the branch selector deletes a branch and its worktree; on unless the user opts out.
   confirmBranchDelete: z.boolean().default(true),
+  // Older servers omit it; the Changes view keeps its historical flat list.
+  changesViewMode: changesViewModeSchema.default('list'),
 });
 export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 
@@ -56,6 +62,7 @@ export const generalSettingsPatchSchema = z.object({
   sessionTracing: z.boolean().optional(),
   captureGenAiContent: z.boolean().optional(),
   confirmBranchDelete: z.boolean().optional(),
+  changesViewMode: changesViewModeSchema.optional(),
 });
 export type GeneralSettingsPatch = z.infer<typeof generalSettingsPatchSchema>;
 

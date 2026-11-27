@@ -1,4 +1,5 @@
 import type {
+  ChangesViewMode,
   GeneralSettingsPatch,
   GeneralSettingsView,
   LlmProvider,
@@ -75,6 +76,7 @@ export function buildGeneralPatch(
   railPosition?: RailPosition,
   tracing?: TracingDraft,
   confirmBranchDelete?: boolean,
+  changesViewMode?: ChangesViewMode,
 ): GeneralSettingsPatch {
   const patch: GeneralSettingsPatch = {};
   if (selected !== view.selected) patch.selected = selected;
@@ -93,6 +95,9 @@ export function buildGeneralPatch(
   }
   if (confirmBranchDelete !== undefined && confirmBranchDelete !== view.confirmBranchDelete) {
     patch.confirmBranchDelete = confirmBranchDelete;
+  }
+  if (changesViewMode !== undefined && changesViewMode !== view.changesViewMode) {
+    patch.changesViewMode = changesViewMode;
   }
   const commands: NonNullable<GeneralSettingsPatch['commands']> = {};
   for (const provider of view.providers) {
@@ -138,6 +143,7 @@ export function applyPatchToView(
     sessionTracing: patch.sessionTracing ?? view.sessionTracing,
     captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
     confirmBranchDelete: patch.confirmBranchDelete ?? view.confirmBranchDelete,
+    changesViewMode: patch.changesViewMode ?? view.changesViewMode,
     effectiveCommand: chosen?.command ?? 'claude -p',
   };
 }

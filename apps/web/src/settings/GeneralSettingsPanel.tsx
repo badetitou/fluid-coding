@@ -22,6 +22,8 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setTracing = () => undefined,
     confirmBranchDelete = true,
     setConfirmBranchDelete = () => undefined,
+    changesViewMode = 'list',
+    setChangesViewMode = () => undefined,
     saving,
     saved,
     error,
@@ -35,7 +37,7 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     <div className="settings-panel-stack">
       <Panel title="Appearance" subtitle="machine-level · applied as you change it">
         <ThemeSelect value={theme ?? view.theme ?? DEFAULT_THEME_ID} onChange={setTheme} />
-        <div className="rail-position-setting">
+        <div className="setting-row">
           <span>Navigation bar</span>
           <div className="segmented" aria-label="Navigation bar position">
             {(['left', 'right'] as const).map((position) => (
@@ -48,6 +50,23 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
                 onClick={() => setRailPosition(position)}
               >
                 {position === 'left' ? 'Left' : 'Right'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setting-row">
+          <span>Changes view</span>
+          <div className="segmented" aria-label="Changes view mode">
+            {(['list', 'tree'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className="filter-btn"
+                data-active={changesViewMode === mode}
+                aria-pressed={changesViewMode === mode}
+                onClick={() => setChangesViewMode(mode)}
+              >
+                {mode === 'list' ? 'List' : 'Tree'}
               </button>
             ))}
           </div>

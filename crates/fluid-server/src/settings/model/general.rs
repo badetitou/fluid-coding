@@ -24,6 +24,15 @@ pub enum RailPosition {
     Right,
 }
 
+/// How the Changes view groups files. Machine-level and independent of any repository.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChangesViewMode {
+    #[default]
+    List,
+    Tree,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneralSettings {
@@ -45,6 +54,9 @@ pub struct GeneralSettings {
     /// Ask before deleting a branch and its worktree from the branch selector. On by default.
     #[serde(default = "default_true")]
     pub confirm_branch_delete: bool,
+    /// Flat file list or the tree shaped by `fluid-core`. The list stays the default.
+    #[serde(default)]
+    pub changes_view_mode: ChangesViewMode,
 }
 
 fn default_theme() -> String {
@@ -66,6 +78,7 @@ impl Default for GeneralSettings {
             session_tracing: true,
             capture_gen_ai_content: false,
             confirm_branch_delete: true,
+            changes_view_mode: ChangesViewMode::List,
         }
     }
 }
@@ -98,6 +111,7 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     settings.session_tracing = value.session_tracing;
     settings.capture_gen_ai_content = value.capture_gen_ai_content;
     settings.confirm_branch_delete = value.confirm_branch_delete;
+    settings.changes_view_mode = value.changes_view_mode;
     Some(settings)
 }
 
@@ -131,6 +145,9 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves the branch-delete confirmation at its current value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm_branch_delete: Option<bool>,
+    /// An absent field leaves the Changes view mode untouched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes_view_mode: Option<ChangesViewMode>,
 }
 
 fn deserialize_selected<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
@@ -223,6 +240,9 @@ pub fn apply_patch(
     }
     if let Some(enabled) = patch.confirm_branch_delete {
         settings.confirm_branch_delete = enabled;
+    }
+    if let Some(mode) = patch.changes_view_mode {
+        settings.changes_view_mode = mode;
     }
     for (id, command) in &patch.commands {
         settings
