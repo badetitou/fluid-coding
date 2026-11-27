@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use axum::{Json, extract::State};
 use fluid_core::{AgentRequest, TrustMode};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::{AppState, agents, error::ApiError};
 
@@ -149,10 +150,7 @@ pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
     if plain.is_empty() {
         return Err("the agent reply is empty".into());
     }
-    let parsed = text.find('{').and_then(|start| {
-        let end = text.rfind('}').filter(|end| *end >= start)?;
-        serde_json::from_str::<IntakeReply>(&text[start..=end]).ok()
-    });
+    let parsed = read_object(text).and_then(|value| reply_from_value(&value));
     let Some(mut reply) = parsed else {
         return Ok(IntakeReply {
             reply: plain.to_string(),
@@ -178,6 +176,32 @@ pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
         }
     }
     Ok(reply)
+}
+
+/// The first JSON object in `text`, from its first `{` to its last `}`.
+fn read_object(text: &str) -> Option<Value> {
+    let start = text.find('{')?;
+    let end = text.rfind('}').filter(|end| *end >= start)?;
+    serde_json::from_str::<Value>(&text[start..=end]).ok()
+}
+
+/// Reads the intake reply from a JSON object. The model sometimes answers in the agent contract
+/// (`agent`, `session`, `patches`, `messages`) instead of the bare reply, so the reply is looked for
+/// inside `messages`, either as an object or as a JSON string. Each level is shorter than the one
+/// before, so the recursion ends.
+fn reply_from_value(value: &Value) -> Option<IntakeReply> {
+    if let Ok(reply) = serde_json::from_value::<IntakeReply>(value.clone()) {
+        return Some(reply);
+    }
+    value
+        .get("messages")?
+        .as_array()?
+        .iter()
+        .find_map(|message| match message {
+            Value::Object(_) => reply_from_value(message),
+            Value::String(inner) => read_object(inner).and_then(|object| reply_from_value(&object)),
+            _ => None,
+        })
 }
 
 #[cfg(test)]
@@ -238,6 +262,33 @@ mod tests {
             "```json\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export\"}}\n```";
         let reply = parse_reply(text).expect("fenced");
         assert_eq!(reply.draft.expect("draft").title, "Export");
+    }
+
+    #[test]
+    fn reads_the_reply_inside_an_agent_contract_envelope() {
+        // Shape seen in the task chat: the model wrapped its reply in the agent contract, with the
+        // reply object itself as a message. The question must reach the user, not the raw JSON.
+        let text = r#"{"agent":"task-intake","session":null,"patches":[],"messages":[{"reply":"Which scope?","draft":null}],"narrative":"Read STATUS.md"}"#;
+        let reply = parse_reply(text).expect("envelope");
+        assert_eq!(reply.reply, "Which scope?");
+        assert!(reply.draft.is_none());
+    }
+
+    #[test]
+    fn reads_a_draft_inside_an_envelope_with_string_messages() {
+        let text = r#"{"agent":"opencode","session":"s","patches":[],"messages":["{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export CSV\", \"subtasks\": [\"Add button\"]}}"]}"#;
+        let draft = parse_reply(text).expect("envelope").draft.expect("draft");
+        assert_eq!(draft.title, "Export CSV");
+        assert_eq!(draft.subtasks, vec!["Add button"]);
+    }
+
+    #[test]
+    fn envelope_without_a_reply_stays_a_plain_reply() {
+        let text =
+            r#"{"agent":"x","session":"s","patches":[],"messages":[{"title":"no reply here"}]}"#;
+        let reply = parse_reply(text).expect("plain");
+        assert_eq!(reply.reply, text);
+        assert!(reply.draft.is_none());
     }
 
     #[test]
