@@ -5,6 +5,7 @@ pub mod local;
 pub mod local_save;
 pub mod model;
 pub mod providers;
+pub mod pull_requests;
 pub mod store;
 
 pub mod github_issues;
@@ -16,4 +17,5 @@ pub use local::*;
 pub use local_save::*;
 pub use model::*;
 pub use providers::*;
+pub use pull_requests::*;
 pub use store::*;
