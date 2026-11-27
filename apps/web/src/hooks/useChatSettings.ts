@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GeneralSettingsPatch, GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
+import { settingsApi } from '../api/settings';
 import { modelPatch } from '../settings/model';
 import {
   announceExternalGeneralSettings,
@@ -25,8 +26,7 @@ export function useChatSettings(): ChatSettingsController {
 
   useEffect(() => {
     let active = true;
-    // Settings schemas stay out of the initial bundle until a chat field needs them.
-    void import('../api/settings').then(({ settingsApi }) => settingsApi.general()).then(
+    void settingsApi.general().then(
       (view) => { if (active) setSettings(view); },
       (cause: unknown) => { if (active) setError(errorMessage(cause)); },
     );
@@ -45,7 +45,6 @@ export function useChatSettings(): ChatSettingsController {
 
   const changeSettings = useCallback(async (patch: GeneralSettingsPatch) => {
     try {
-      const { settingsApi } = await import('../api/settings');
       const view = await settingsApi.patchGeneral(patch);
       setSettings(view);
       setError(null);
