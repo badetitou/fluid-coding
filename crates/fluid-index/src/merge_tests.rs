@@ -19,6 +19,9 @@ fn temp_repo(tag: &str) -> (PathBuf, Project) {
     }))
     .expect("project");
     git_ok(&dir, &["init", "-q", "-b", "main"]);
+    // The merge commit needs an identity; CI runners have none configured globally.
+    git_ok(&dir, &["config", "user.name", "t"]);
+    git_ok(&dir, &["config", "user.email", "t@example.com"]);
     fs::write(dir.join("a.txt"), "one\n").expect("write");
     commit(&dir, "init");
     git_ok(&dir, &["checkout", "-q", "-b", "work"]);
