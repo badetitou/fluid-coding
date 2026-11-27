@@ -1,5 +1,7 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
+import type { ChatSession } from '@fluid-coding/contracts';
 import { api } from '../../api/tasks';
+import { usePendingTurnPolling } from '../../hooks/usePendingTurnPolling';
 import type { ComposerState } from './taskComposer';
 import { createComposerRunner, type TaskApi } from './composerRunner';
 
@@ -16,6 +18,20 @@ export function useTaskComposer(onCreated: () => void, client: TaskApi = api): T
   const [runner] = useState(() => createComposerRunner(client, onCreated));
   runner.onCreated = onCreated;
   const state = useSyncExternalStore(runner.subscribe, runner.getState);
+
+  // The same timer the dock uses follows this conversation: the turn is shown while it streams,
+  // and only the settled turn is parsed into a draft.
+  const onProgress = useCallback((session: ChatSession) => { runner.intakeProgress(session.turns); }, [runner]);
+  const onSettled = useCallback((session: ChatSession) => { runner.intakeSettled(session); }, [runner]);
+  const onError = useCallback((message: string) => { runner.intakeFailed(message); }, [runner]);
+  usePendingTurnPolling({
+    conversationId: state.conversationId,
+    pending: state.phase === 'asking' && !!state.conversationId,
+    onProgress,
+    onSettled,
+    onError,
+  });
+
   return {
     ...state,
     offline: runner.offline,

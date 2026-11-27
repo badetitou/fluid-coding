@@ -1,0 +1,120 @@
+use super::*;
+
+fn user(content: &str) -> IntakeMessage {
+    IntakeMessage {
+        role: IntakeRole::User,
+        content: content.into(),
+    }
+}
+
+fn assistant(content: &str) -> IntakeMessage {
+    IntakeMessage {
+        role: IntakeRole::Assistant,
+        content: content.into(),
+    }
+}
+
+#[test]
+fn accepts_a_question_turn_without_a_draft() {
+    let reply =
+        parse_reply(r#"{"reply": "Which screen is affected?", "draft": null}"#).expect("question");
+    assert_eq!(reply.reply, "Which screen is affected?");
+    assert!(reply.draft.is_none());
+}
+
+#[test]
+fn reads_a_draft_wrapped_in_prose() {
+    let text = "Here it is:\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \" Export CSV \", \
+                \"body\": \"## Context\", \"subtasks\": [\"Add button\", \" Test export \"]}}\nThanks";
+    let reply = parse_reply(text).expect("draft");
+    let draft = reply.draft.expect("draft present");
+    assert_eq!(draft.title, "Export CSV");
+    assert_eq!(draft.subtasks, vec!["Add button", "Test export"]);
+}
+
+#[test]
+fn shows_output_without_a_json_object_as_a_plain_reply() {
+    let reply = parse_reply("  I cannot help with that.\n").expect("plain");
+    assert_eq!(reply.reply, "I cannot help with that.");
+    assert!(reply.draft.is_none());
+    assert_eq!(
+        parse_reply("} before {").expect("plain").reply,
+        "} before {"
+    );
+    assert_eq!(
+        parse_reply("Try {this} one").expect("plain").reply,
+        "Try {this} one"
+    );
+    assert!(parse_reply("  \n").is_err());
+}
+
+#[test]
+fn reads_a_fenced_json_reply() {
+    let text = "```json\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export\"}}\n```";
+    let reply = parse_reply(text).expect("fenced");
+    assert_eq!(reply.draft.expect("draft").title, "Export");
+}
+
+#[test]
+fn reads_the_reply_inside_an_agent_contract_envelope() {
+    let text = r#"{"agent":"task-intake","session":null,"patches":[],"messages":[{"reply":"Which scope?","draft":null}],"narrative":"Read STATUS.md"}"#;
+    let reply = parse_reply(text).expect("envelope");
+    assert_eq!(reply.reply, "Which scope?");
+    assert!(reply.draft.is_none());
+}
+
+#[test]
+fn reads_a_draft_inside_an_envelope_with_string_messages() {
+    let text = r#"{"agent":"opencode","session":"s","patches":[],"messages":["{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export CSV\", \"subtasks\": [\"Add button\"]}}"]}"#;
+    let draft = parse_reply(text).expect("envelope").draft.expect("draft");
+    assert_eq!(draft.title, "Export CSV");
+    assert_eq!(draft.subtasks, vec!["Add button"]);
+}
+
+#[test]
+fn envelope_without_a_reply_stays_a_plain_reply() {
+    let text = r#"{"agent":"x","session":"s","patches":[],"messages":[{"title":"no reply here"}]}"#;
+    let reply = parse_reply(text).expect("plain");
+    assert_eq!(reply.reply, text);
+    assert!(reply.draft.is_none());
+}
+
+#[test]
+fn rejects_blank_titles_subtasks_and_replies() {
+    assert!(parse_reply(r#"{"reply": "x", "draft": {"title": "  "}}"#).is_err());
+    assert!(parse_reply(r#"{"reply": "x", "draft": {"title": "ok", "subtasks": [" "]}}"#).is_err());
+    assert!(parse_reply(r#"{"reply": " ", "draft": null}"#).is_err());
+}
+
+#[test]
+fn validates_the_transcript_shape() {
+    assert!(validate_messages(&[]).is_err());
+    assert!(validate_messages(&[user("idea"), assistant("question")]).is_err());
+    assert!(validate_messages(&[user("   ")]).is_err());
+    assert!(validate_messages(&[user("idea")]).is_ok());
+    let long = vec![user("idea"); MAX_MESSAGES + 1];
+    assert!(validate_messages(&long).is_err());
+    assert!(validate_messages(&[user(&"x".repeat(MAX_MESSAGE_BYTES + 1))]).is_err());
+}
+
+#[test]
+fn prompt_keeps_the_transcript_in_order() {
+    let prompt = build_prompt(&[user("Add export"), assistant("Which format?"), user("CSV")]);
+    let first = prompt.find("User: Add export").expect("first");
+    let second = prompt.find("Assistant: Which format?").expect("second");
+    let third = prompt.find("User: CSV").expect("third");
+    assert!(first < second && second < third);
+    assert!(prompt.contains("ONLY one JSON object"));
+}
+
+#[test]
+fn the_shared_fixture_matches_the_rust_reply() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/contracts/task-intake.json"
+    ))
+    .expect("fixture");
+    let reply: IntakeReply = serde_json::from_value(fixture["reply"].clone()).expect("reply");
+    let start: IntakeStart = serde_json::from_value(fixture["start"].clone()).expect("start");
+    assert_eq!(start.agent, "fluid");
+    assert_eq!(reply.draft.expect("draft").title, "Add export");
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TaskIntakeDraft, TaskIntakeReply } from '@fluid-coding/contracts';
+import type { ChatTurn, TaskIntakeDraft, TaskIntakeReply } from '@fluid-coding/contracts';
 import {
   canCreate,
   canDiscard,
@@ -22,6 +22,7 @@ const draft: TaskIntakeDraft = {
 
 const question: TaskIntakeReply = { reply: 'Which format?', draft: null };
 const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft };
+const streaming = [{ prompt: 'Export', messages: ['Reading the brief'], tools: [], pending: true }] as unknown as ChatTurn[];
 
 /** Sends `text` and returns the state with the request in flight. */
 function sending(state: ComposerState, text: string): ComposerState {
@@ -66,6 +67,34 @@ describe('composerReducer', () => {
     expect(again.request).toBe(asking.request);
     expect(again.messages).toHaveLength(1);
     expect(again.input).toBe('second');
+  });
+
+  it('remembers the started conversation and stores the pending turn for the live view', () => {
+    const asking = sending(initialComposerState, 'Export CSV');
+    const started = composerReducer(asking, {
+      type: 'intake-start', request: asking.request, conversationId: 'chat-intake-1',
+    });
+    expect(started.conversationId).toBe('chat-intake-1');
+    const streamingState = composerReducer(started, {
+      type: 'intake-progress', request: asking.request, turns: streaming,
+    });
+    expect(streamingState.progress).toEqual(streaming);
+    expect(streamingState.draft).toBeNull();
+    expect(streamingState.phase).toBe('asking');
+  });
+
+  it('clears the live turn on settle, and ignores progress from an older request', () => {
+    const asking = sending(initialComposerState, 'Export CSV');
+    const stale = composerReducer(asking, { type: 'intake-progress', request: 0, turns: streaming });
+    expect(stale.progress).toEqual([]);
+    const started = composerReducer(asking, {
+      type: 'intake-start', request: asking.request, conversationId: 'chat-intake-1',
+    });
+    const live = composerReducer(started, {
+      type: 'intake-progress', request: asking.request, turns: streaming,
+    });
+    const done = composerReducer(live, { type: 'intake-ok', request: asking.request, reply: proposal });
+    expect(done).toMatchObject({ conversationId: null, progress: [], draft: draft });
   });
 
   it('a question reply stays idle with no draft', () => {
@@ -214,6 +243,17 @@ describe('presentation helpers', () => {
 });
 
 describe('reducer edge cases from review', () => {
+  it('a failed run drops the live turn: partial text is never shown as a draft', () => {
+    const asking = sending(initialComposerState, 'Export CSV');
+    const live = composerReducer(asking, {
+      type: 'intake-progress', request: asking.request, turns: streaming,
+    });
+    const failed = composerReducer(live, {
+      type: 'intake-fail', request: asking.request, message: 'stopped by the user',
+    });
+    expect(failed).toMatchObject({ progress: [], conversationId: null, draft: null, phase: 'idle' });
+  });
+
   it('keeps text typed while asking when the intake fails, instead of overwriting it', () => {
     const asking = sending(initialComposerState, 'Export CSV');
     const typing = composerReducer(asking, { type: 'input', value: 'actually JSON' });

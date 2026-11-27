@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-11-26
+Updated: 2026-11-27
 
 ## Now
 
@@ -81,9 +81,13 @@ Updated: 2026-11-26
   recorded conversations. Switching back to the main checkout restores the full session list.
   GitHub/GitLab tasks get a draft PR/MR from the agent; the board reads draft as In Progress and
   ready as In Review.
-- **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md)): the Board's create form
-  has an "Explain with the agent" chat; `POST /api/tasks/intake` returns a draft issue with sub-tasks,
-  which the user reviews before the normal `POST /api/tasks` creates it.
+- **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md),
+  [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md)): the Board's create form and Now have
+  an "Explain with the agent" chat. `POST /api/tasks/intake` starts a durable background run and
+  returns its conversation id; Now shows its streamed text, tool calls and breadcrumbs while it works,
+  then `GET /api/tasks/intake/{id}` returns the parsed draft issue with sub-tasks. The user reviews it
+  before the normal `POST /api/tasks` creates it. Intake conversations appear in dock history but are
+  still propose-only, with no shared active conversation.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.
@@ -235,6 +239,8 @@ Updated: 2026-11-26
 
 - [ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md): the Analysis delta compares the
   change with its PR/MR target branch, or `HEAD` when unknown, never with invented counts.
+- [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md): task intake runs durably in the
+  background; Now and the dock share the polling hook and activity renderer, not an active conversation.
 - [ADR-0038](./docs/decisions/ADR-0038-shared-chat-field.md): Home and the dock share one chat field
   and provider/model selection, but keep independent intake and agent flows.
 - [ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md): Start Work runs the configured

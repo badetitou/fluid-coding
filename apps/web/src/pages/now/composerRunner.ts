@@ -1,9 +1,11 @@
+import type { ChatSession, ChatTurn } from '@fluid-coding/contracts';
 import { createTaskWithSubtasks, SubtaskCreationError } from '../../lib/taskCreation';
+import { errorMessage } from '../../lib/agentWorkbench';
 import { creationNotice } from '../../lib/tasks';
 import { api } from '../../api/tasks';
 
 /** The part of the task API the composer uses; tests pass a fake. */
-export type TaskApi = Pick<typeof api, 'mode' | 'intakeTask' | 'createTask'>;
+export type TaskApi = Pick<typeof api, 'mode' | 'intakeTask' | 'intakeResult' | 'createTask'>;
 
 import { canCreate, canSend, composerReducer, initialComposerState, type ComposerEvent, type ComposerState } from './taskComposer';
 
@@ -15,6 +17,11 @@ export interface ComposerRunner {
   onCreated: () => void;
   setInput(value: string): void;
   send(): void;
+  /** The pending turn's live text and tools, stored for `NowChat` by the shared polling hook. */
+  intakeProgress(turns: ChatTurn[]): void;
+  /** The run settled: ask the server for the parsed reply, never read a draft from partial text. */
+  intakeSettled(session: ChatSession): void;
+  intakeFailed(message: string): void;
   create(): void;
   discard(): void;
 }
@@ -48,14 +55,31 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
       const request = state.request;
       const messages = state.messages;
       client.intakeTask(messages).then(
-        (reply) => dispatch({ type: 'intake-ok', request, reply }),
+        (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
         (cause: unknown) =>
           dispatch({
             type: 'intake-fail',
             request,
-            message: cause instanceof Error ? cause.message : 'the intake failed',
+            message: errorMessage(cause),
           }),
       );
+    },
+    intakeProgress(turns) {
+      if (state.phase !== 'asking') return;
+      dispatch({ type: 'intake-progress', request: state.request, turns });
+    },
+    intakeSettled(session) {
+      if (state.phase !== 'asking') return;
+      const request = state.request;
+      client.intakeResult(session.id).then(
+        (reply) => dispatch({ type: 'intake-ok', request, reply }),
+        (cause: unknown) =>
+          dispatch({ type: 'intake-fail', request, message: errorMessage(cause) }),
+      );
+    },
+    intakeFailed(message) {
+      if (state.phase !== 'asking') return;
+      dispatch({ type: 'intake-fail', request: state.request, message });
     },
     create() {
       if (!canCreate(state.phase, state.draft) || !state.draft) return;
