@@ -41,7 +41,8 @@ fn mode_line(trust: TrustMode, access: Access) -> &'static str {
             "Mode: edit and run. Your current directory is an isolated git worktree for this task. \
              Edit files there directly with your own tools and run the checks listed in the request; \
              fix failures before you answer. When the checks pass, commit on the current branch with \
-             the commit footer from the request. Never touch files outside this directory, never push, \
+             the commit footer from the request. Push only the task branch, and only as the request's \
+             delivery rule says. Never touch files outside this directory, never push to another branch, \
              never switch or create branches."
         }
         (Access::Edit, _) => {
@@ -111,7 +112,8 @@ mod tests {
         let prompt = build_prompt(&request(TrustMode::Auto), Access::EditAndRun);
         assert!(prompt.contains("isolated git worktree"));
         assert!(prompt.contains("run the checks"));
-        assert!(prompt.contains("never push"));
+        assert!(prompt.contains("Push only the task branch"));
+        assert!(prompt.contains("never push to another branch"));
         assert!(!prompt.contains("Never write files"));
         let edit = build_prompt(&request(TrustMode::Edit), Access::Edit);
         assert!(edit.contains("Edit files"));
