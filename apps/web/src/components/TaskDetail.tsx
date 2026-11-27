@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Task, TaskBrief, TaskPatch } from '@fluid-coding/contracts';
 import { acceptanceProgress } from '../lib/tasks';
 import { takesReviewComment } from '../lib/taskComment';
+import { TaskPullRequests } from './TaskPullRequests';
 import { TaskReviewComment } from './TaskReviewComment';
 
 interface TaskDetailProps {
@@ -61,6 +62,7 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
         ) : (
           <p className="muted">Building the brief…</p>
         )}
+        {task.source === 'github' ? <TaskPullRequests taskKey={task.key} /> : null}
         {takesReviewComment(task) ? <TaskReviewComment onSend={(text) => onComment(task.key, text)} /> : null}
         {task.links.pullRequests.map((url) => (
           <a key={url} className="brief-link" href={url} target="_blank" rel="noreferrer">
