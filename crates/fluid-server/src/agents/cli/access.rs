@@ -1,9 +1,10 @@
 //! What a configured agent may do in its run, and the provider flags that grant it (ADR-0040).
 //! Only a task worktree ever receives write access; the main checkout stays read-only.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use fluid_core::TrustMode;
+use fluid_core::{AttachmentRef, AttachmentStatus, TrustMode};
 
 /// Where an agent process runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,6 +95,26 @@ pub(crate) fn permission_args(provider_id: &str, access: Access, argv: &[String]
         .collect()
 }
 
+/// Read access for the files a message attaches (ADR-0049). Claude Code only reads outside its working
+/// directory when that directory is granted, so each folder of a ready attachment gets one
+/// `--add-dir=<dir>`. The `=` form keeps the prompt that follows from being read as a directory. Other
+/// providers get nothing here: their reads of these files are not granted by the server.
+pub(crate) fn attachment_dir_args(provider_id: &str, attachments: &[AttachmentRef]) -> Vec<String> {
+    if provider_id != "claude" {
+        return Vec::new();
+    }
+    let folders: BTreeSet<String> = attachments
+        .iter()
+        .filter(|attachment| attachment.status == Some(AttachmentStatus::Ready))
+        .filter_map(|attachment| Path::new(&attachment.absolute_path).parent())
+        .map(|folder| folder.to_string_lossy().into_owned())
+        .collect();
+    folders
+        .into_iter()
+        .map(|folder| format!("--add-dir={folder}"))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +193,30 @@ mod tests {
         for provider in ["codex", "copilot", "ollama"] {
             assert!(permission_args(provider, Access::EditAndRun, &[]).is_empty());
         }
+    }
+
+    #[test]
+    fn claude_may_read_the_folder_of_each_ready_attachment_only() {
+        let reference = |path: &str, status| AttachmentRef {
+            id: path.into(),
+            name: "f".into(),
+            absolute_path: path.into(),
+            media_type: "application/pdf".into(),
+            size_bytes: None,
+            modified_at: None,
+            status: Some(status),
+        };
+        let attachments = [
+            reference("/Users/me/Documents/spec.pdf", AttachmentStatus::Ready),
+            reference("/Users/me/Documents/other.pdf", AttachmentStatus::Ready),
+            reference("/Users/me/Movies/demo.mp4", AttachmentStatus::Unsupported),
+            reference("/Users/me/Desktop/gone.png", AttachmentStatus::Missing),
+        ];
+        assert_eq!(
+            attachment_dir_args("claude", &attachments),
+            vec!["--add-dir=/Users/me/Documents".to_string()]
+        );
+        assert!(attachment_dir_args("opencode", &attachments).is_empty());
+        assert!(attachment_dir_args("claude", &[]).is_empty());
     }
 }

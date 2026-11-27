@@ -37,7 +37,7 @@ pub(crate) use runs::stop_run;
 
 /// The failure recorded when the user stops a run; the transcript shows it as the run's outcome.
 pub(crate) const STOPPED_BY_USER: &str = "Run stopped by the user.";
-use access::{Access, permission_args};
+use access::{Access, attachment_dir_args, permission_args};
 use parse::{answer_response, document_response, event_stream_text, text_response};
 use prompt::{build_prompt, run_seed};
 use stream::{StreamState, final_answer, streamed_argv};
@@ -122,6 +122,10 @@ fn execute(
     command
         .args(argv.iter().skip(1))
         .args(permission_args(&config.provider_id, access, &argv))
+        .args(attachment_dir_args(
+            &config.provider_id,
+            &request.attachments,
+        ))
         .arg(build_prompt(request, access))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

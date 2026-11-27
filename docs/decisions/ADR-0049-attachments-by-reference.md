@@ -23,15 +23,23 @@ caches.
    `{ id, name, absolutePath, mediaType, sizeBytes, modifiedAt }`. The server records the absolute
    path and the metadata it read when the user attached the file. Nothing is written next to the file
    or into the project.
-2. **Reads of external paths are explicit and validated in Rust.** A route validates that the path is
-   absolute, is a regular file, and exists at attach time. It returns a typed error for a missing,
-   moved, unreadable or non-file path. No path is read implicitly: an attachment is read only when the
-   user sends the message that carries it. The read is limited to the attachment list of that message.
+2. **Reads of external paths are explicit and validated in Rust.** The agent run routes (`run`, `start`)
+   refuse a reference with a relative path or a message with more than 10 attachments (400). Each
+   reference is then checked at send time: its status is `missing`, `unreadable`, `unsupported` or
+   `ready`. A missing or unreadable file is not a request error; the run goes ahead and the status
+   reaches the agent. No path is read implicitly: a file is looked at only when the user sends the
+   message that carries it.
+   Checking at attach time (a separate route when the user picks a file) is not built yet.
 3. **Support is decided by media type, in Rust.** Images (`image/png`, `image/jpeg`, `image/webp`,
-   `image/gif`) and PDFs (`application/pdf`) are supported: their content is handed to the agent
-   through `AgentPort`. Other types (for example `video/*`) are reported as `unsupported`. A PDF that
-   cannot be read is reported as `unreadable`. Each attachment has a per-item status; the chat shows
-   it, and the agent receives the status so it says so in its reply.
+   `image/gif`) and PDFs (`application/pdf`) are supported. Other types (for example `video/*`) are
+   reported as `unsupported`. A PDF without a PDF header is reported as `unreadable`. Each attachment
+   has a per-item status; the chat shows it, and the agent receives the status in its prompt so it
+   says so in its reply.
+   The reference travels to the agent in `AgentRequest.attachments` through `AgentPort`. The agent reads
+   a ready file with its own read tool. The server does not extract or inline its content. Claude Code
+   may read outside its working directory only when that folder is granted, so for a ready attachment
+   the server adds `--add-dir=<folder of the file>` to the run. Other providers get no extra grant; a
+   file they cannot open is for them to report in their reply.
 4. **The chat shows references, not previews.** The UI renders each attachment as a filename chip with
    its status. Thumbnails and PDF first-page previews are out of scope.
 5. **Failure is visible.** A reference whose file is missing or moved produces a visible error on its
@@ -39,12 +47,13 @@ caches.
 
 ## Consequences
 
-- The server now reads files outside the project root. This is the first such read. It is limited to
-  attachments the user explicitly sent, and each read is traced like other agent inputs.
-- The agent receives external content through `AgentPort`; no adapter gets a private file loop
-  (AGENTS.md rule 5).
-- Attachments are stored with the chat session, so the reference survives a reload. A file moved after
-  attachment shows as missing on the next send; the reference is not re-resolved silently.
+- The server now looks at files outside the project root: the status check opens the file's header.
+  It is limited to attachments the user explicitly sent. The run is not separately traced for these reads yet.
+- The agent reads external files through its own tools, granted by `AgentPort` run arguments; no adapter
+  gets a private file loop (AGENTS.md rule 5). Granting a folder gives the run read access to every file
+  in it, not only the attached one; this is the cost of the Claude CLI's permission model.
+- A file moved after it was attached shows as missing on the next send; the reference is never re-resolved
+  silently. Storing attachments on the chat turn so the chip survives a reload is not built yet.
 - Contract changes (Rust structs, `packages/contracts`, fixtures) are required and tested on both sides.
 
 ## Alternatives considered
