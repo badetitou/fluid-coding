@@ -9,6 +9,9 @@ use std::{
 use crate::settings::GeneralSettings;
 
 pub(crate) const DEFAULT_PORT: u16 = 4200;
+/// Resource attribute every exported span carries, so the receiver files it under the chat that
+/// started the run whatever ids the provider uses for its own sessions.
+pub(crate) const CONVERSATION_ATTRIBUTE: &str = "fluid.conversation.id";
 
 /// The CLI sets `FLUID_OTLP_PORT` after it binds the loopback listener; `fluid-server` uses
 /// `FLUID_ADDR`. A missing or malformed value falls back to the documented default port.
@@ -33,6 +36,8 @@ pub(crate) struct RunTelemetry {
     pub(crate) capture_content: bool,
     pub(crate) port: u16,
     pub(crate) traceparent: String,
+    /// The chat this run belongs to; set per run, since one agent serves many conversations.
+    pub(crate) conversation: Option<String>,
 }
 
 impl RunTelemetry {
@@ -42,6 +47,7 @@ impl RunTelemetry {
             capture_content: settings.capture_gen_ai_content,
             port,
             traceparent: traceparent(seed),
+            conversation: None,
         }
     }
 
@@ -51,6 +57,7 @@ impl RunTelemetry {
             capture_content: false,
             port: DEFAULT_PORT,
             traceparent: traceparent("disabled"),
+            conversation: None,
         }
     }
 
@@ -68,6 +75,18 @@ impl RunTelemetry {
             "http/json".into(),
         );
         env.insert("OTEL_TRACES_EXPORTER".into(), "otlp".into());
+        if let Some(conversation) = self
+            .conversation
+            .as_deref()
+            .map(crate::session_traces::safe_id)
+        {
+            if !conversation.is_empty() {
+                env.insert(
+                    "OTEL_RESOURCE_ATTRIBUTES".into(),
+                    format!("{CONVERSATION_ATTRIBUTE}={conversation}"),
+                );
+            }
+        }
         if provider_id.eq_ignore_ascii_case("opencode") {
             env.insert("OPENCODE_EXPERIMENTAL_OTEL".into(), "1".into());
             env.insert("OPENCODE_TRACEPARENT".into(), self.traceparent.clone());
@@ -79,6 +98,41 @@ impl RunTelemetry {
             env.insert("OTEL_LOG_TOOL_CONTENT".into(), "1".into());
         }
         env
+    }
+
+    /// The same settings for one run of `conversation`.
+    pub(crate) fn for_conversation(&self, conversation: Option<&str>) -> Self {
+        Self {
+            conversation: conversation.map(str::to_string),
+            ..self.clone()
+        }
+    }
+
+    /// Flags a traced run needs. `opencode run` otherwise hands the prompt to the desktop app's
+    /// background service, which never saw this environment and exports nothing; `--standalone`
+    /// keeps the run in a private server that inherits it. `ollama run` exports no spans at all, so
+    /// `--verbose` makes it print token counts the run reports as usage instead.
+    pub(crate) fn args(&self, provider_id: &str, argv: &[String]) -> Vec<String> {
+        let mut out = argv.to_vec();
+        if !self.enabled {
+            return out;
+        }
+        let flag = match provider_id {
+            "opencode" => "--standalone",
+            "ollama" => "--verbose",
+            _ => return out,
+        };
+        let has = |name: &str| {
+            out.iter()
+                .any(|arg| arg == name || arg.starts_with(&format!("{name}=")))
+        };
+        if has(flag) || (flag == "--standalone" && has("--server")) {
+            return out;
+        }
+        if let Some(position) = out.iter().position(|arg| arg == "run") {
+            out.insert(position + 1, flag.to_string());
+        }
+        out
     }
 
     pub(crate) fn apply(&self, command: &mut Command, provider_id: &str) {

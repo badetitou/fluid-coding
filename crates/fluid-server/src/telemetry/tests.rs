@@ -13,7 +13,7 @@ use tower::ServiceExt;
 use super::{MAX_OTLP_BYTES, RunTelemetry, ingest, otlp, otlp::MAX_VALUE_CHARS, parse, spans};
 use crate::{AppState, settings::GeneralSettings};
 
-fn batch() -> Value {
+pub(super) fn batch() -> Value {
     json!({
       "resourceSpans": [{
         "resource": { "attributes": [{ "key": "service.name", "value": { "stringValue": "opencode" } }] },
@@ -139,6 +139,15 @@ fn spawn_env_defaults_to_metadata_only() {
         "content flags stay absent by default: {env:?}"
     );
     assert!(!env.contains_key("OPENCODE_TRACEPARENT"));
+    assert!(
+        !env.contains_key("OTEL_RESOURCE_ATTRIBUTES"),
+        "no conversation, no tag"
+    );
+    let tagged = telemetry.for_conversation(Some("chat-1")).env("claude");
+    assert_eq!(
+        tagged.get("OTEL_RESOURCE_ATTRIBUTES").map(String::as_str),
+        Some("fluid.conversation.id=chat-1")
+    );
 
     env = telemetry.env("opencode");
     let traceparent = env

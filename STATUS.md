@@ -203,6 +203,11 @@ Updated: 2026-11-27
   a conversation with no matching telemetry is drawn from its stored turns: one turn node, tool-call
   batches and a group per sub-agent with its own calls. Calls made after a sub-agent returns stay
   with the turn, expanded batches show their tool rows above the batch, and breadcrumbs stay on one line.
+- **Every run is traced** ([ADR-0047](./docs/decisions/ADR-0047-every-run-traced.md)): runs carry
+  `fluid.conversation.id` as an OTLP resource attribute, `opencode run` runs `--standalone` and
+  `ollama run` runs `--verbose` when tracing is on, and the server records one timed run span per
+  background run. Claude shows model calls, tools and nested sub-agents with tokens; opencode the
+  same with child sessions nested; Ollama each turn's duration, usage and failure.
 - **Local GenAI traces** ([ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md)): the server accepts
   OTLP/HTTP JSON on loopback only, normalizes a pinned GenAI semantic-convention subset into
   `.fluid-coding/traces/*.jsonl`, injects the endpoint into spawned provider CLIs, and serves

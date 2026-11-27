@@ -1,10 +1,18 @@
 //! Loopback-only OTLP/HTTP JSON receiver. It never forwards a batch: spans are normalized and
 //! appended to the active project's local trace store.
 
+mod claude;
 mod env;
 mod normalize;
+mod opencode;
 mod otlp;
 
+#[cfg(test)]
+mod claude_tests;
+#[cfg(test)]
+mod env_tests;
+#[cfg(test)]
+mod opencode_tests;
 #[cfg(test)]
 mod tests;
 
@@ -14,8 +22,10 @@ use axum::{body::Bytes, extract::State, http::StatusCode};
 
 use crate::{AppState, error::ApiError, session_traces::safe_id, settings};
 
-pub(crate) use env::{RunTelemetry, endpoint_port, traceparent};
+pub(crate) use claude::adapt_claude;
+pub(crate) use env::{CONVERSATION_ATTRIBUTE, RunTelemetry, endpoint_port, traceparent};
 pub(crate) use normalize::{is_opencode, normalize};
+pub(crate) use opencode::nest_opencode_subagents;
 pub(crate) use otlp::{parse, spans};
 
 pub(crate) const MAX_OTLP_BYTES: usize = 2 * 1024 * 1024;

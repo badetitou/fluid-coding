@@ -66,6 +66,8 @@ pub enum AgentEvent {
     /// The agent's own id for this run, known as soon as it exists. It is what the agent's traces
     /// carry, so session analysis can follow the run while it is still going.
     Session(String),
+    /// Token usage the provider reported for the run, for CLIs that export no telemetry (Ollama).
+    Usage(crate::session_graph::TokenUsage),
 }
 
 /// The user's answer to a question an agent asked. `answer` is keyed by the question item's `key`:
@@ -117,12 +119,14 @@ pub trait AgentPort: Send + Sync {
 pub struct RunProgress {
     root: AgentTranscript,
     session: Option<String>,
+    usage: Option<crate::session_graph::TokenUsage>,
 }
 
 impl RunProgress {
     pub fn apply(&mut self, event: AgentEvent) {
         match event {
             AgentEvent::Session(id) => self.session = Some(id),
+            AgentEvent::Usage(usage) => self.usage = Some(usage),
             event => self.root.apply(event),
         }
     }
@@ -139,6 +143,11 @@ impl RunProgress {
 
     pub fn tools(&self) -> &[ToolActivity] {
         &self.root.tools
+    }
+
+    /// Token usage the run reported, if its provider reports any outside telemetry.
+    pub fn usage(&self) -> Option<&crate::session_graph::TokenUsage> {
+        self.usage.as_ref()
     }
 }
 
@@ -171,7 +180,7 @@ impl AgentTranscript {
                 }
             }
             // A session id belongs to the run, not to a transcript: `RunProgress` keeps it.
-            AgentEvent::Session(_) => {}
+            AgentEvent::Session(_) | AgentEvent::Usage(_) => {}
             AgentEvent::Nested { parent, event } => {
                 match find_tool_mut(&mut self.tools, &parent) {
                     Some(tool) => tool

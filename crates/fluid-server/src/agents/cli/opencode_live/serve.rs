@@ -58,7 +58,10 @@ pub(super) async fn start(
     if let Some(workdir) = &config.cwd {
         command.current_dir(workdir.path());
     }
-    config.telemetry.apply(&mut command, &config.provider_id);
+    config
+        .telemetry
+        .for_conversation(conversation_id)
+        .apply(&mut command, &config.provider_id);
     let child = command.spawn().map_err(|error| {
         PluginError::new(
             plugin.clone(),
