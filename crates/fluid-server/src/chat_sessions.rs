@@ -374,6 +374,7 @@ mod tests {
 
     fn request(prompt: &str) -> AgentRequest {
         AgentRequest {
+            model: None,
             conversation_id: Some("chat-1".into()),
             task_key: "local:1".into(),
             prompt: prompt.into(),

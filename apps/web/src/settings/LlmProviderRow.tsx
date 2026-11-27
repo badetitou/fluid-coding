@@ -42,7 +42,7 @@ export function LlmProviderRow({
         />
         <span className="llm-provider-source">{provider.source}</span>
       </div>
-      {provider.models.length > 0 ? (
+      {provider.models.length > 0 && provider.modelsInstalled ? (
         <label className="llm-provider-model">
           <span>Installed model</span>
           <select

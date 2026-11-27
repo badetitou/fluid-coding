@@ -82,6 +82,7 @@ mod tests {
 
     fn request(trust: TrustMode) -> AgentRequest {
         AgentRequest {
+            model: None,
             conversation_id: None,
             task_key: "local:1".into(),
             prompt: "Implement task local:1".into(),

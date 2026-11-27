@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { generalSettingsViewSchema } from '@fluid-coding/contracts';
 import { mockGeneralView } from '../lib/settingsMock';
 import {
+  DEFAULT_MODEL,
   applyPatchToView,
   buildGeneralPatch,
   commandWithModel,
   modelPatch,
   nextSettingsTab,
   providerModel,
+  selectedModel,
 } from './model';
 
 describe('settings workspace model', () => {
@@ -86,6 +88,61 @@ describe('settings workspace model', () => {
     expect(next.providers.find((provider) => provider.id === 'opencode')?.source).toBe('override');
     expect(next.providers.find((provider) => provider.id === 'claude')?.source).toBe('default');
     expect(view.selected).toBe('claude');
+  });
+});
+
+describe('chat model selection', () => {
+  const claudeOf = (view: ReturnType<typeof mockGeneralView>) =>
+    view.providers.find((provider) => provider.id === 'claude');
+
+  it('keeps default when the saved command names no model', () => {
+    const view = mockGeneralView();
+    const claude = claudeOf(view);
+    expect(claude).toBeDefined();
+    if (!claude) return;
+    expect(claude.models).toEqual(['opus', 'sonnet', 'haiku']);
+    expect(providerModel(claude, claude.command)).toBeNull();
+    expect(selectedModel(view)).toBeUndefined();
+  });
+
+  it('writes the chosen model as the command and sends it with the chat request', () => {
+    const view = mockGeneralView();
+    const claude = claudeOf(view);
+    if (!claude) throw new Error('claude provider missing');
+    expect(modelPatch(claude, 'sonnet')).toEqual({
+      commands: { claude: 'claude -p --output-format json --model sonnet' },
+    });
+    const chosen = generalSettingsViewSchema.parse(
+      applyPatchToView(view, modelPatch(claude, 'sonnet')),
+    );
+    expect(selectedModel(chosen)).toBe('sonnet');
+    expect(modelPatch(claude, 'not-a-model')).toEqual({});
+  });
+
+  it('clears the override when default is chosen, back to the provider default', () => {
+    const view = mockGeneralView();
+    const claude = claudeOf(view);
+    if (!claude) throw new Error('claude provider missing');
+    expect(DEFAULT_MODEL).toBe('');
+    expect(modelPatch(claude, DEFAULT_MODEL)).toEqual({ clearCommands: ['claude'] });
+
+    const chosen = applyPatchToView(view, modelPatch(claude, 'opus'));
+    const reset = generalSettingsViewSchema.parse(
+      applyPatchToView(chosen, modelPatch(claude, DEFAULT_MODEL), {
+        claude: 'claude -p --output-format json',
+      }),
+    );
+    const after = claudeOf(reset);
+    expect(after?.command).toBe('claude -p --output-format json');
+    expect(after?.source).toBe('default');
+    expect(selectedModel(reset)).toBeUndefined();
+  });
+
+  it('writes no clear for a provider without a model template', () => {
+    const view = mockGeneralView();
+    const codex = view.providers.find((provider) => provider.id === 'codex');
+    if (!codex) throw new Error('codex provider missing');
+    expect(modelPatch(codex, DEFAULT_MODEL)).toEqual({});
   });
 });
 

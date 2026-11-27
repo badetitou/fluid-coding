@@ -54,6 +54,7 @@ pub(super) async fn run(
     validate_messages(&request.messages).map_err(ApiError::bad_request)?;
     let known = provider_ids();
     let agent_request = AgentRequest {
+        model: None,
         conversation_id: None,
         task_key: SCRIPTED_TASK.into(),
         prompt: prompt(&request, &known),

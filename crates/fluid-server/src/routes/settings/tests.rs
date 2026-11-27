@@ -168,3 +168,25 @@ async fn project_view_exposes_tags_from_the_active_manifest() {
     assert_eq!(view.task_providers, vec!["local", "github"]);
     let _ = std::fs::remove_dir_all(workspace);
 }
+
+#[tokio::test]
+async fn general_view_offers_the_known_claude_models_next_to_default() {
+    let value = get_json(&app(), "/api/settings/general").await;
+    let view: super::GeneralSettingsView = serde_json::from_value(value).expect("view");
+    let claude = view
+        .providers
+        .iter()
+        .find(|provider| provider.id == "claude")
+        .expect("claude provider");
+    assert_eq!(claude.models, ["opus", "sonnet", "haiku"]);
+    assert!(
+        !claude.models_installed,
+        "known aliases are not installed models"
+    );
+    assert_eq!(
+        claude.model_command.as_deref(),
+        Some("claude -p --output-format json --model {model}")
+    );
+    assert_eq!(claude.command, "claude -p --output-format json");
+    assert_eq!(claude.source, DetectionSource::Default);
+}

@@ -91,6 +91,8 @@ export const agentRequestSchema = z.object({
   trust: agentTrustModeSchema.default('propose'),
   files: z.array(nonBlank).default([]),
   brief: z.record(z.string(), z.unknown()).nullable().optional(),
+  // Model chosen in the chat selector for this run; absent means the saved provider command.
+  model: nonBlank.optional(),
 });
 export type AgentRequest = z.infer<typeof agentRequestSchema>;
 

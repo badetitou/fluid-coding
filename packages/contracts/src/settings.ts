@@ -19,6 +19,8 @@ export const llmProviderSchema = z.object({
   source: llmDetectionSourceSchema,
   // Models discovered on the machine; empty when the provider has no model discovery.
   models: z.array(z.string()).default([]),
+  // True when `models` are installed on this machine; false for the backend's known aliases.
+  modelsInstalled: z.boolean().default(true),
   // Command template with a `{model}` placeholder when model selection is supported.
   modelCommand: z.string().nullable().default(null),
 });
@@ -47,6 +49,8 @@ export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 export const generalSettingsPatchSchema = z.object({
   selected: llmProviderIdSchema.nullable().optional(),
   commands: z.partialRecord(llmProviderIdSchema, z.string()).optional(),
+  // Drops these providers' command overrides, so their own proposal applies again.
+  clearCommands: z.array(llmProviderIdSchema).optional(),
   theme: themeIdSchema.optional(),
   railPosition: railPositionSchema.optional(),
   sessionTracing: z.boolean().optional(),

@@ -81,6 +81,7 @@ pub(crate) async fn intake(
         .last()
         .map(|message| message.content.clone());
     let agent_request = AgentRequest {
+        model: None,
         conversation_id: request.conversation_id,
         task_key: INTAKE_TASK_KEY.into(),
         prompt,

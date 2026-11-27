@@ -98,6 +98,10 @@ describe('settings wire contract', () => {
       modelCommand: 'ollama run {model}',
     });
     expect(generalSettingsPatchSchema.parse({ selected: 'ollama' }).selected).toBe('ollama');
+    expect(
+      generalSettingsPatchSchema.parse({ clearCommands: ['claude'] }).clearCommands,
+    ).toEqual(['claude']);
+    expect(generalSettingsPatchSchema.safeParse({ clearCommands: ['gemini'] }).success).toBe(false);
     const patch = generalSettingsPatchSchema.parse({
       commands: { ollama: 'ollama run qwen2.5-coder:7b' },
     });

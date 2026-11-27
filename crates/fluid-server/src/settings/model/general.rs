@@ -113,6 +113,9 @@ pub struct GeneralSettingsPatch {
     pub selected: Option<Option<String>>,
     #[serde(default)]
     pub commands: BTreeMap<String, String>,
+    /// Providers whose command override is dropped, so their own proposal applies again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clear_commands: Vec<String>,
     /// An absent field leaves the stored theme untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
@@ -188,6 +191,11 @@ pub fn apply_patch(
         }
         validate_command(command)?;
     }
+    for id in &patch.clear_commands {
+        if !is_known_provider(id) {
+            return Err(SettingsError::UnknownProvider(id.clone()));
+        }
+    }
     if let Some(Some(id)) = &patch.selected {
         if !is_known_provider(id) {
             return Err(SettingsError::UnknownProvider(id.clone()));
@@ -220,6 +228,10 @@ pub fn apply_patch(
         settings
             .commands
             .insert(id.clone(), validate_command(command)?);
+    }
+    // Clearing drops the override, so the provider's own proposal applies again.
+    for id in &patch.clear_commands {
+        settings.commands.remove(id);
     }
     Ok(())
 }

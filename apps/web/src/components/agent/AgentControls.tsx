@@ -5,7 +5,7 @@ import {
   type GeneralSettingsView,
   type LlmProviderId,
 } from '@fluid-coding/contracts';
-import { providerModel } from '../../settings/model';
+import { DEFAULT_MODEL, providerModel } from '../../settings/model';
 
 export interface AgentControlsState {
   /** Run-level trust for this turn; distinct from the project default stored in the manifest. */
@@ -53,7 +53,7 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
   } = state;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
   const models = provider?.models ?? [];
-  const model = provider && settings ? providerModel(provider, settings.effectiveCommand) : null;
+  const model = provider ? providerModel(provider, provider.command) : null;
 
   return (
     <div className="composer-meta">
@@ -88,14 +88,11 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
         <label className="composer-chip composer-chip-select" data-kind="model">
           <select
             aria-label="Model"
-            value={model ?? ''}
+            value={model ?? DEFAULT_MODEL}
             disabled={models.length === 0}
-            onChange={(event) => {
-              const chosen = models.find((item) => item === event.target.value);
-              if (chosen) actions.onModel(chosen);
-            }}
+            onChange={(event) => actions.onModel(event.target.value)}
           >
-            {models.length === 0 ? <option value="">default</option> : null}
+            <option value={DEFAULT_MODEL}>default</option>
             {models.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
