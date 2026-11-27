@@ -102,6 +102,7 @@ project proposal to the filesystem. The read endpoint is `GET /api/settings/proj
 
 Forge accounts and agent sessions/conversations are outside the General/Project split: forge
 connections are managed from their own surface and agent work happens in the dock and on the Agents
-tab. Language providers and performance budgets also belong to their own surfaces. General settings
+tab. Agent teams (`.fluid/teams.json`) have their own **Teams** rail view, just above the Settings
+gear, not a Settings tab. Language providers and performance budgets also belong to their own surfaces. General settings
 contain only machine-level provider commands and selection, theme, rail position and tracing flags;
 the Project tab is read-only and holds no machine-level secrets or overrides.

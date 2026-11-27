@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import railCss from '../styles.css?raw';
 import { navMarkNames } from './NavMark';
-import { navItems, navItemsFor } from './NavRail';
+import { bottomNavItems, navItems, navItemsFor } from './NavRail';
 
 describe('primary navigation', () => {
   it('keeps setup, agents and the bottom settings action out of primary items', () => {
     expect(navItems.some((item) => item.to === '/setup')).toBe(false);
     expect(navItems.some((item) => item.label === 'Setup')).toBe(false);
     expect(navItems.some((item) => item.to === '/settings')).toBe(false);
+  });
+
+  it('puts Teams in the bottom group directly above the Settings gear', () => {
+    expect(bottomNavItems.map((item) => item.label)).toEqual(['Teams', 'Settings']);
+    expect(bottomNavItems.map((item) => item.to)).toEqual(['/teams', '/settings']);
+    expect(navItems.some((item) => item.to === '/teams')).toBe(false);
   });
 
   it('uses workspace counts for badges and does not invent agent notifications', () => {
@@ -21,7 +27,7 @@ describe('primary navigation', () => {
 
 describe('navigation rail icons', () => {
   it('gives every destination its own named glyph', () => {
-    const marks = [...navItems.map((item) => item.mark), 'settings' as const];
+    const marks = [...navItems, ...bottomNavItems].map((item) => item.mark);
 
     expect(new Set(marks).size).toBe(marks.length);
     for (const mark of marks) expect(navMarkNames).toContain(mark);
@@ -29,7 +35,7 @@ describe('navigation rail icons', () => {
 
   it('draws the glyphs as strokes scaled from the rail width', () => {
     expect(railCss).toMatch(/\.nav-mark \{[^}]*stroke: currentColor/);
-    expect(railCss).not.toMatch(/\.mark-(now|structure|code|changes|tags|tasks|settings)/);
+    expect(railCss).not.toMatch(/\.mark-(now|structure|code|changes|tags|tasks|teams|settings)/);
   });
 });
 

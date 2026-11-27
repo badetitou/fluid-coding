@@ -6,7 +6,7 @@ import { addTeam, removeTeam } from './model';
 import { useTeams } from './useTeams';
 import './teams.css';
 
-/** Settings > Agents: visual groups of agent members stored in `.fluid/teams.json`. */
+/** Teams view: visual groups of agent members stored in `.fluid/teams.json`. */
 export function TeamsPanel() {
   const teams = useTeams();
   const [name, setName] = useState('');

@@ -12,6 +12,7 @@ const CodePage = lazy(() => import('./pages/CodePage').then((module) => ({ defau
 const ChangesPage = lazy(() => import('./pages/ChangesPage').then((module) => ({ default: module.ChangesPage })));
 const TagsPage = lazy(() => import('./pages/TagsPage').then((module) => ({ default: module.TagsPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((module) => ({ default: module.TasksPage })));
+const TeamsPage = lazy(() => import('./pages/TeamsPage').then((module) => ({ default: module.TeamsPage })));
 const SetupPage = lazy(() => import('./pages/SetupPage').then((module) => ({ default: module.SetupPage })));
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })));
 const SessionAnalysisPage = lazy(() => import('./pages/SessionAnalysisPage'));
@@ -39,6 +40,7 @@ export function App() {
               <Route path="changes" element={<ChangesPage />} />
               <Route path="tags" element={<TagsPage />} />
               <Route path="tasks" element={<TasksPage />} />
+              <Route path="teams" element={<TeamsPage />} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
               <Route path="analysis" element={<SessionAnalysisPage />} />
               <Route path="settings" element={<SettingsPage />} />

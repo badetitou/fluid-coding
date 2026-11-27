@@ -7,6 +7,7 @@ export type NavMarkName =
   | 'changes'
   | 'tags'
   | 'tasks'
+  | 'teams'
   | 'settings';
 
 /**
@@ -54,6 +55,15 @@ const shapes: Record<NavMarkName, ReactNode> = {
       <path d="m5.5 7.5 1.3 1.3L9.2 6.4" />
       <rect x="3.5" y="14" width="7" height="7" rx="1.5" />
       <path d="M13 7.5h7.5M13 17.5h5" />
+    </>
+  ),
+  teams: (
+    <>
+      <circle cx="12" cy="7.5" r="3" />
+      <path d="M6.5 20v-1.5a5.5 5.5 0 0 1 11 0V20" />
+      <circle cx="4.5" cy="10.5" r="2" />
+      <circle cx="19.5" cy="10.5" r="2" />
+      <path d="M1.5 18v-.8a3 3 0 0 1 3-3M22.5 18v-.8a3 3 0 0 0-3-3" />
     </>
   ),
   settings: (
