@@ -1,12 +1,12 @@
 ---
 id: 1
 title: Record demo videos in demo/
-status: in-progress
+status: archived
 parent: null
 branch: 1-record-demo-videos-in-demo
 remote: null
 created: 2026-11-25T00:00:00Z
-updated: 2026-11-27T09:48:58Z
+updated: 2026-11-27T13:14:17Z
 labels: demo, docs
 assignees: claude
 milestone: M0
