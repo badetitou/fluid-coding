@@ -95,3 +95,4 @@ export {
 export * from './worktrees';
 export * from './review';
 export * from './branches';
+export * from './pairing';

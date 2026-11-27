@@ -43,6 +43,8 @@ pub(crate) struct Inner {
     pub(crate) chat_sessions: Mutex<crate::chat_sessions::ChatSessionStore>,
     /// OTLP spans stored under the active project's `.fluid-coding/traces/`.
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
+    /// Opt-in network listener and paired devices (ADR-0049).
+    pub(crate) pairing: Arc<crate::pairing::PairingService>,
 }
 
 impl AppState {
@@ -60,6 +62,10 @@ impl AppState {
 
     pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
         &self.inner.setup
+    }
+
+    pub(crate) fn pairing(&self) -> &crate::pairing::PairingService {
+        &self.inner.pairing
     }
 
     pub(crate) fn forge(&self) -> &ForgeService {
@@ -136,6 +142,7 @@ impl AppState {
                     &session_root,
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
+                pairing: Arc::new(crate::pairing::PairingService::default()),
             }),
         })
     }
