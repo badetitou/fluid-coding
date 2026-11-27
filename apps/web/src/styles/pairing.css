@@ -23,6 +23,11 @@
 .pair-device-name small { color: var(--ink-3); }
 .pair-dialog .confirm-actions { margin-top: 16px; flex-wrap: wrap; }
 
+.pair-landing { display: grid; align-content: center; justify-items: start; gap: 8px; min-height: 100dvh; max-width: 420px; margin: 0 auto; padding: 24px; color: var(--ink); }
+.pair-landing h1 { margin: 0; font-size: 20px; }
+.pair-landing p { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.pair-landing [role='alert'] { color: var(--red); }
+
 @media (prefers-reduced-motion: no-preference) {
   .pair-backdrop { animation: pair-fade 160ms ease-out; }
   .pair-dialog { animation: pair-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
