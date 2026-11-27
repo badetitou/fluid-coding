@@ -53,6 +53,11 @@ is edit plus checks. The task worktree is the isolation those modes assume.
    | `codex`, `copilot`, `ollama` | none (follow-up) | none (follow-up) |
 5. **Start Work runs in `auto`.** The brief carries `Check:` commands and a commit footer; the
    worktree is the review unit.
+6. **Auto delivers a forge task as a pull request.** For a GitHub or GitLab task, the agent pushes
+   the task branch only (never force, never the base branch), opens a draft request after its first
+   commit, pushes after each step, and marks the request ready for review once the checks pass and the
+   work is finished. Local tasks get no request. This amends the "never push" rule of decision 3 for
+   edit + run only; the request's delivery rule is the only source of push permission.
 
 ## Consequences
 

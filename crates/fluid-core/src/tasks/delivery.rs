@@ -14,10 +14,12 @@ pub fn delivery_instructions(task: &Task) -> Option<String> {
         .map(|number| format!("Closes #{number}"))
         .unwrap_or_else(|| "Reference the issue".to_string());
     Some(format!(
-        "Delivery: when the work is committed, push the branch and open a draft pull request \
-         (GitHub: `gh pr create --draft`; GitLab: `glab mr create --draft`) into the base branch. \
-         Title it with the task title, put `{closes}` in the body, and keep it a draft. \
-         Report its URL. Do not mark it ready for review; the author does that when they are done."
+        "Delivery: as soon as the first step is committed, push the task branch and open a draft \
+         pull request (GitHub: `gh pr create --draft`; GitLab: `glab mr create --draft`) into the base \
+         branch. Title it with the task title and put `{closes}` in the body. Then work step by step: \
+         commit each step on the task branch and push after each commit. When every check passes and \
+         the work is finished, mark the request ready for review (GitHub: `gh pr ready`; GitLab: \
+         `glab mr update --ready`). Report its URL. Never force-push and never push to the base branch."
     ))
 }
 

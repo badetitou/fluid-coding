@@ -241,6 +241,8 @@ mod tests {
         let prompt = handoff_prompt_for(&brief, &remote);
         assert!(prompt.contains("open a draft pull request"));
         assert!(prompt.contains("Closes #31"));
-        assert!(prompt.contains("Do not mark it ready for review"));
+        assert!(prompt.contains("commit each step on the task branch and push after each commit"));
+        assert!(prompt.contains("mark the request ready for review"));
+        assert!(!prompt.contains("Do not mark it ready"));
     }
 }
