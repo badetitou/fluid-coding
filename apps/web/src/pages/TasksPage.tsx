@@ -6,6 +6,7 @@ import { TaskBoard } from '../components/TaskBoard';
 import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
+import { TaskRefreshButton, TaskRefreshStatus } from '../components/TaskRefresh';
 import { TaskWarnings } from '../components/TaskWarnings';
 import { useReviewTask } from '../hooks/useReviewTask';
 import { useTasksBoard } from '../hooks/useTasksBoard';
@@ -25,6 +26,7 @@ export function TasksPage() {
         actions={
           <>
             <span className="pill">{openCount(board.tasks)} open</span>
+            <TaskRefreshButton state={board.refreshState} onRefresh={() => void board.refresh()} />
             <button
               type="button"
               className="btn"
@@ -66,6 +68,7 @@ export function TasksPage() {
         <GitHubConnect kind="github" onConnected={() => void board.refresh()} />
         <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
+      <TaskRefreshStatus state={board.refreshState} />
       <TaskWarnings warnings={board.warnings} />
       {board.error ? <p className="task-error">{board.error}</p> : null}
       {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
