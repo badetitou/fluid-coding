@@ -4,20 +4,36 @@
 use serde_json::Value;
 
 use super::task_intake::{IntakeMessage, IntakeReply, IntakeRole};
+use super::task_intake_set::{IntakeSetItem, normalize_set};
 
-/// Asks for one JSON object, so the reply can be parsed without trusting prose.
-pub(crate) fn build_prompt(messages: &[IntakeMessage]) -> String {
-    build_prompt_with(
-        "You help the user turn an idea into an issue for this repository. \
+/// Asks for one JSON object, so the reply can be parsed without trusting prose. `current` is the set
+/// the user is looking at: the agent edits it and returns the whole result in `set` (#99).
+pub(crate) fn build_prompt(messages: &[IntakeMessage], current: &[IntakeSetItem]) -> String {
+    let mut intro = String::from(
+        "You help the user turn an idea into issues for this repository. \
          Ask at most two short questions per turn about the goal, scope and acceptance criteria. \
-         Once the outcome is clear, propose a draft.\n\
+         Once the outcome is clear, propose the issues.\n\
          Reply with ONLY one JSON object, with no text around it, in this shape:\n\
          {\"reply\": \"<what you say to the user>\", \"draft\": null | {\"title\": \"<one-line outcome>\", \
          \"body\": \"<markdown with Context, Acceptance criteria as - [ ] items, and Out of scope>\", \
-         \"subtasks\": [\"<small step>\"]}}\n\
-         Set \"draft\" to null while you still need answers.\n\nConversation so far:\n",
-        messages,
-    )
+         \"subtasks\": [\"<small step>\"]}, \"set\": null | [{\"ref\": \"<short unique id, e.g. a>\", \
+         \"title\": \"<one-line outcome>\", \"body\": \"<markdown>\", \
+         \"parent\": null | \"<ref of a parent issue in the set>\", \"related\": [\"<ref of a linked issue>\"]}]}\n\
+         Use \"draft\" for one issue. Use \"set\" when the idea needs several issues: either linked issues \
+         without a parent (\"related\"), or child issues whose \"parent\" is another issue you propose. \
+         Never fill both. Each reply carries the complete proposal for this round: set \"draft\" and \"set\" \
+         to null while you still need answers, and return the whole set again when you change it.\n",
+    );
+    if !current.is_empty() {
+        let json = serde_json::to_string(current).unwrap_or_else(|_| "[]".into());
+        intro.push_str(
+            "The set the user is reviewing now is below. Edit it: add, change or remove items, and \
+             return the whole resulting set in \"set\".\n",
+        );
+        intro.push_str(&format!("Current set: {json}\n"));
+    }
+    intro.push_str("\nConversation so far:\n");
+    build_prompt_with(&intro, messages)
 }
 
 /// Appends the transcript to `intro`; shared by the intake and the Teams assistant.
@@ -49,6 +65,7 @@ pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
         return Ok(IntakeReply {
             reply: plain.to_string(),
             draft: None,
+            set: None,
         });
     };
     reply.reply = reply.reply.trim().to_string();
@@ -68,6 +85,15 @@ pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
         if draft.subtasks.iter().any(String::is_empty) {
             return Err("the agent draft has a blank sub-task".into());
         }
+    }
+    if let Some(items) = reply.set.as_mut() {
+        normalize_set(items)?;
+        if items.is_empty() {
+            reply.set = None;
+        }
+    }
+    if reply.draft.is_some() && reply.set.is_some() {
+        return Err("the agent proposed both a draft and a set".into());
     }
     Ok(reply)
 }

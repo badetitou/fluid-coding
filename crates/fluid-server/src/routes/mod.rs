@@ -24,6 +24,7 @@ mod task_comment;
 mod task_forge;
 mod task_intake;
 mod task_intake_reply;
+mod task_intake_set;
 mod task_local;
 mod task_merge;
 mod task_pull_requests;

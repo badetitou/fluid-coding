@@ -37,3 +37,39 @@ describe('task intake contracts', () => {
     ).toBe(true);
   });
 });
+
+describe('task intake set contracts (#99)', () => {
+  it('reads a set of linked issues and a parent with children', () => {
+    const reply = taskIntakeReplySchema.parse({
+      reply: 'Three issues.',
+      draft: null,
+      set: [
+        { ref: 'p', title: 'Export', body: 'Context' },
+        { ref: 'c', title: 'CSV button', parent: 'p' },
+        { ref: 'd', title: 'Docs', related: ['p'] },
+      ],
+    });
+    expect(reply.set?.[0]).toEqual({ ref: 'p', title: 'Export', body: 'Context', parent: null, related: [] });
+    expect(reply.set?.[1]?.parent).toBe('p');
+    expect(reply.set?.[2]?.related).toEqual(['p']);
+  });
+
+  it('treats a reply without a set field as no set', () => {
+    expect(taskIntakeReplySchema.parse({ reply: 'Which scope?', draft: null }).set).toBeNull();
+  });
+
+  it('rejects a blank set item title and ref', () => {
+    expect(taskIntakeReplySchema.safeParse({ reply: 'x', draft: null, set: [{ ref: 'a', title: '' }] }).success).toBe(false);
+    expect(taskIntakeReplySchema.safeParse({ reply: 'x', draft: null, set: [{ ref: '', title: 'A' }] }).success).toBe(false);
+  });
+
+  it('sends the current set with the request, defaulting to none', () => {
+    const messages = [{ role: 'user', content: 'Add export' }];
+    expect(taskIntakeRequestSchema.parse({ messages }).currentSet).toEqual([]);
+    const withSet = taskIntakeRequestSchema.parse({
+      messages,
+      currentSet: [{ ref: 'a', title: 'Add export' }],
+    });
+    expect(withSet.currentSet[0]).toMatchObject({ ref: 'a', parent: null, related: [] });
+  });
+});
