@@ -4,9 +4,12 @@ use std::collections::BTreeSet;
 
 use super::layout::Builder;
 use super::model::{GraphEdge, GraphNode, TokenUsage, TraceSpan};
-use super::resolve::{
-    LANE_WIDTH, Y_STEP, add_tokens, lane_u32, reserve, session_for_span, span_identity,
-};
+use super::resolve::{add_tokens, lane_u32, reserve, session_for_span, span_identity};
+
+const BATCH_WIDTH: f64 = 220.0;
+const COLLAPSED_HEIGHT: f64 = 80.0;
+const BATCH_HEADER: f64 = 72.0;
+const TOOL_ROW: f64 = 56.0;
 
 const MAX_TOOL_NAMES: usize = 8;
 
@@ -57,7 +60,18 @@ impl<'a> Builder<'a> {
         let summary = summarize_batch(&self.trace.spans, &indices);
         let batch_id = self.reserve(format!("batch:{}", span_identity(span, first)));
         let depth = self.depths[first];
-        let (x, y) = self.position(lane, depth);
+        // The box is sized for every tool row it may show, so it is final before it is placed.
+        let allowed = if expanded {
+            self.options.max_calls_per_batch.min(indices.len())
+        } else {
+            0
+        };
+        let height = if expanded {
+            (BATCH_HEADER + allowed as f64 * TOOL_ROW).max(COLLAPSED_HEIGHT)
+        } else {
+            COLLAPSED_HEIGHT
+        };
+        let (x, y) = self.place_node(Some(&source_id), lane, depth, (BATCH_WIDTH, height));
         let node = GraphNode {
             id: batch_id.clone(),
             kind: "toolBatch".into(),
@@ -69,8 +83,8 @@ impl<'a> Builder<'a> {
             lane: lane_u32(lane),
             x,
             y,
-            width: 220.0,
-            height: 80.0,
+            width: BATCH_WIDTH,
+            height,
             duration_ms: summary.total_duration_ms,
             tokens: summary.tokens.clone(),
             expandable: true,
@@ -79,7 +93,7 @@ impl<'a> Builder<'a> {
             content_ref: summary.content_ref.clone(),
             error_type: summary.error_type.clone(),
         };
-        if !self.push_node(node) {
+        if !self.push_placed(node) {
             self.dropped = self.dropped.saturating_add(extra_drops);
             return;
         }
@@ -88,7 +102,6 @@ impl<'a> Builder<'a> {
         }
         let mut children = Vec::new();
         if expanded {
-            let allowed = self.options.max_calls_per_batch.min(indices.len());
             for (offset, &index) in indices.iter().take(allowed).enumerate() {
                 let tool = &self.trace.spans[index];
                 let tool_id = self.reserve(format!("tool:{}", span_identity(tool, index)));
@@ -102,7 +115,7 @@ impl<'a> Builder<'a> {
                     depth: depth.saturating_add(1),
                     lane: lane_u32(lane),
                     x: x + 24.0,
-                    y: y + 64.0 + offset as f64 * 56.0,
+                    y: y + 64.0 + offset as f64 * TOOL_ROW,
                     width: 180.0,
                     height: 48.0,
                     duration_ms: tool.duration_ms,
@@ -122,10 +135,7 @@ impl<'a> Builder<'a> {
             self.dropped = self.dropped.saturating_add(omitted as u32);
         }
         if let Some(&position) = self.node_index.get(&batch_id) {
-            self.nodes[position].children = children.clone();
-            self.nodes[position].height = self.nodes[position]
-                .height
-                .max(72.0 + children.len() as f64 * 56.0);
+            self.nodes[position].children = children;
         }
         self.batches.push(BatchPlan {
             id: batch_id,
@@ -153,9 +163,13 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+        // Subagent groups grow to hold their nested spans. Session headers keep their fixed size:
+        // their children sit in the row below, so growing them would overlap the first row.
         for node in &mut self.nodes {
-            if matches!(node.kind.as_str(), "session" | "subagent") && !node.children.is_empty() {
-                node.height = node.height.max(72.0 + node.children.len() as f64 * 56.0);
+            if node.kind == "subagent" && !node.children.is_empty() {
+                node.height = node
+                    .height
+                    .max(BATCH_HEADER + node.children.len() as f64 * TOOL_ROW);
             }
         }
     }
@@ -198,10 +212,6 @@ impl<'a> Builder<'a> {
         self.node_index.insert(node.id.clone(), self.nodes.len());
         self.nodes.push(node);
         true
-    }
-
-    pub(super) fn position(&self, lane: usize, depth: u32) -> (f64, f64) {
-        (lane as f64 * LANE_WIDTH, f64::from(depth) * Y_STEP)
     }
 }
 

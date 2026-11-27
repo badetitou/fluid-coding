@@ -7,6 +7,7 @@
 mod batch;
 mod layout;
 mod model;
+mod place;
 mod resolve;
 
 #[cfg(test)]

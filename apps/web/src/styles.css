@@ -834,7 +834,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .trace-canvas .react-flow__controls-button { border-color: var(--line); background: var(--panel-2); color: var(--ink-2); fill: currentColor; }
 .trace-canvas .react-flow__controls-button:hover { background: var(--panel-3); }
 .trace-canvas .react-flow__attribution { background: color-mix(in srgb, var(--panel) 80%, transparent); }
-.trace-canvas-count { position: absolute; right: 10px; bottom: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--ink-3); font: 10px var(--mono); pointer-events: none; }
+.trace-canvas-count { position: absolute; right: 10px; top: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--ink-3); font: 10px var(--mono); pointer-events: none; }
 
 .trace-node { position: relative; display: flex; align-items: stretch; width: 100%; height: 100%; border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 22px color-mix(in srgb, var(--bg) 55%, transparent); }
 .trace-node[data-kind='turn'] { border-left-color: var(--violet); }

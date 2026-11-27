@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::batch::BatchPlan;
 use super::model::{GraphNode, GraphOptions, GraphStats, SessionGraph, SessionTrace, TokenUsage};
+use super::place::{LANE_ROOT_HEIGHT, LANE_ROOT_WIDTH};
 use super::resolve::{
     LANE_WIDTH, assign_lanes, dimensions, first_ids, lane_totals, lane_u32, parents, reserve,
     resolve_order, resolve_roots, session_for_span, span_identity, span_kind,
@@ -24,6 +25,8 @@ pub(super) struct Builder<'a> {
     pub(super) used_ids: BTreeSet<String>,
     pub(super) node_index: BTreeMap<String, usize>,
     pub(super) nodes: Vec<GraphNode>,
+    /// Indices into `nodes` of top-level nodes; their positions are final once placed.
+    pub(super) placed: Vec<usize>,
     pub(super) pending: Vec<usize>,
     pub(super) batches: Vec<BatchPlan>,
     pub(super) dropped: u32,
@@ -135,6 +138,7 @@ impl<'a> Builder<'a> {
             used_ids,
             node_index: BTreeMap::new(),
             nodes: Vec::new(),
+            placed: Vec::new(),
             pending: Vec::new(),
             batches: Vec::new(),
             dropped: 0,
@@ -149,6 +153,11 @@ impl<'a> Builder<'a> {
             let id = self.lane_root_ids[lane].clone().unwrap_or_default();
             let session = &self.trace.sessions[lane];
             let (duration, tokens) = self.lane_totals.get(lane).cloned().unwrap_or_default();
+            let (x, y) = self.free_spot(
+                lane as f64 * LANE_WIDTH,
+                0.0,
+                (LANE_ROOT_WIDTH, LANE_ROOT_HEIGHT),
+            );
             let node = GraphNode {
                 id: id.clone(),
                 kind: "session".into(),
@@ -158,10 +167,10 @@ impl<'a> Builder<'a> {
                 parent_id: None,
                 depth: 0,
                 lane: lane_u32(lane),
-                x: lane as f64 * LANE_WIDTH,
-                y: 0.0,
-                width: 260.0,
-                height: 80.0,
+                x,
+                y,
+                width: LANE_ROOT_WIDTH,
+                height: LANE_ROOT_HEIGHT,
                 duration_ms: duration,
                 tokens,
                 expandable: false,
@@ -170,7 +179,7 @@ impl<'a> Builder<'a> {
                 content_ref: None,
                 error_type: None,
             };
-            let added = self.push_node(node);
+            let added = self.push_placed(node);
             if !added {
                 self.lane_root_ids[lane] = None;
             }
@@ -203,8 +212,16 @@ impl<'a> Builder<'a> {
                     .and_then(|parent| self.span_node_ids.get(parent).cloned().flatten());
                 let id = self.reserve(format!("span:{}", span_identity(span, index)));
                 let kind = span_kind(span, parent_node.is_some());
-                let (x, y) = self.position(lane, self.depths[index]);
                 let (width, height) = dimensions(kind);
+                let anchor_id = parent_node
+                    .clone()
+                    .or_else(|| self.lane_root_ids.get(lane).cloned().flatten());
+                let (x, y) = self.place_node(
+                    anchor_id.as_deref(),
+                    lane,
+                    self.depths[index],
+                    (width, height),
+                );
                 let node = GraphNode {
                     id: id.clone(),
                     kind: kind.into(),
@@ -231,7 +248,7 @@ impl<'a> Builder<'a> {
                     content_ref: span.content_ref.clone(),
                     error_type: span.error_type.clone(),
                 };
-                let added = self.push_node(node);
+                let added = self.push_placed(node);
                 if added {
                     self.span_node_ids[index] = Some(id.clone());
                 }

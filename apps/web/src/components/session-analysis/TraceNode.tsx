@@ -46,7 +46,7 @@ function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
             onToggleExpand(spanId);
           }}
         >
-          {data.expanded ? '−' : `+${data.childCount}`}
+          {data.expanded ? '−' : data.childCount > 0 ? `+${data.childCount}` : '+'}
         </button>
       ) : null}
       <Handle type="source" position={Position.Right} className="trace-handle" isConnectable={false} />
