@@ -13,7 +13,7 @@ export function PairButton({ mode }: PairButtonProps) {
   const [open, setOpen] = useState(false);
   const demo = mode === 'mock';
   // A paired phone reaches this same shell, but pairing is managed from the computer only.
-  if (!isLoopbackHost(window.location.hostname)) return null;
+  if (typeof window !== 'undefined' && !isLoopbackHost(window.location.hostname)) return null;
   return (
     <>
       <button
