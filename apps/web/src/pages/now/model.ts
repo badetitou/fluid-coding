@@ -32,11 +32,12 @@ export function elapsedLabel(fromIso: string, nowMs: number): string {
 }
 
 export interface AgentPill {
-  tone: 'warn' | 'good';
+  tone: 'warn' | 'good' | 'accent';
   label: string;
 }
 
-export function agentPill(status: 'waiting' | 'done'): AgentPill {
+export function agentPill(status: 'running' | 'waiting' | 'done'): AgentPill {
+  if (status === 'running') return { tone: 'accent', label: 'running' };
   return status === 'waiting'
     ? { tone: 'warn', label: 'waiting on you' }
     : { tone: 'good', label: 'done' };

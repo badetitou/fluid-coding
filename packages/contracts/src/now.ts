@@ -9,9 +9,8 @@ import { taskStatusSchema } from './tasks';
 const queueSchema = <T extends z.ZodTypeAny>(item: T) =>
   z.object({ count: z.number().int().nonnegative(), items: z.array(item) });
 
-/** `running` and `failed` need a run registry and a recorded turn error, which do not exist yet. */
-/** `waiting`: the session's latest turn proposed a patch that is still pending. */
-export const nowAgentStatusSchema = z.enum(['waiting', 'done']);
+/** `running`: the latest turn is still pending. `waiting`: its patch is still pending. `failed` is not emitted yet. */
+export const nowAgentStatusSchema = z.enum(['running', 'waiting', 'done']);
 
 export const nowAgentSchema = z.object({
   sessionId: z.string(),

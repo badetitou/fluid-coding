@@ -14,11 +14,16 @@ function UserTurn({ prompt }: { prompt: string }) {
 }
 
 function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
+  // A turn still running is stored as `pending` with no messages yet: show that it is working.
+  const working = !turn || turn.pending;
   return <article className="chat-turn is-agent"><div className="chat-avatar" aria-hidden="true">✦</div>
     <div className="chat-content"><span className="chat-author">{agent}</span>
       {turn ? turn.messages.map((message, index) =>
-        <p key={`${index}-${message.slice(0, 12)}`}>{message}</p>) :
-        <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>}
+        <p key={`${index}-${message.slice(0, 12)}`}>{message}</p>) : null}
+      {working ? <div className="agent-working" role="status">
+        <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>
+        <small>Working… the answer appears here when the run finishes.</small>
+      </div> : null}
     </div></article>;
 }
 

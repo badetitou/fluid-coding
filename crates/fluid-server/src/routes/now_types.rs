@@ -20,11 +20,12 @@ impl<T> Queue<T> {
     }
 }
 
-/// Only states derivable from stored data. `running` needs an in-flight run registry and `failed`
-/// needs the last turn's error to be recorded; neither exists yet, so they are not emitted.
+/// Only states derivable from stored data. `running` is the latest turn still `pending`; `failed`
+/// needs the last turn's error to be recorded and is not emitted yet.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum AgentStatus {
+    Running,
     Waiting,
     Done,
 }

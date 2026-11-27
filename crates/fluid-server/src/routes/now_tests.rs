@@ -122,6 +122,19 @@ fn agent_is_done_when_its_latest_turn_proposed_nothing_pending() {
 }
 
 #[test]
+fn a_pending_latest_turn_is_running_not_done() {
+    let mut session = session_with_patch();
+    session.turns.last_mut().expect("turn").patches.clear();
+    session.turns.last_mut().expect("turn").pending = true;
+    let tasks = tasks();
+    let now = aggregate(inputs(&tasks, Some(&session), &[]), |_| None);
+    assert_eq!(
+        now.current_agent.expect("agent").status,
+        AgentStatus::Running
+    );
+}
+
+#[test]
 fn applied_patch_is_not_pending_and_the_agent_stops_waiting() {
     let session = session_with_patch();
     let tasks = tasks();

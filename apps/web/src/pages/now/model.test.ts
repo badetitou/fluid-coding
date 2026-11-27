@@ -87,6 +87,10 @@ describe('agentPill', () => {
   it('maps done to a good tone', () => {
     expect(agentPill('done')).toEqual({ tone: 'good', label: 'done' });
   });
+
+  it('maps running to an accent tone, not done', () => {
+    expect(agentPill('running')).toEqual({ tone: 'accent', label: 'running' });
+  });
 });
 
 describe('fieldError', () => {
