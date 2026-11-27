@@ -10,6 +10,7 @@ import {
   type LlmProviderId,
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
+import { settingsApi } from '../api/settings';
 import { announceAgentTurnFinished } from '../lib/agentEvents';
 import { defaultTrustStorage, readAgentTrust, writeAgentTrust } from '../lib/agentTrustPref';
 import { announceExternalGeneralSettings } from '../settings/events';
@@ -98,8 +99,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   // The dock edits the same machine-level settings as Settings → General, through the typed API.
   const changeSettings = useCallback(async (patch: GeneralSettingsPatch) => {
     try {
-      // Settings are only opened on demand; keep their schemas out of the initial bundle.
-      const { settingsApi } = await import('../api/settings');
       const view = await settingsApi.patchGeneral(patch);
       dispatch({ type: 'settings', value: view });
       announceExternalGeneralSettings(view);
