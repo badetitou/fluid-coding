@@ -105,6 +105,7 @@ async fn wait_for_settled(state: &crate::AppState, id: &str) -> fluid_core::Chat
 
 fn intake_request(prompt: &str) -> AgentRequest {
     AgentRequest {
+        model: None,
         conversation_id: None,
         task_key: "task-intake".into(),
         prompt: prompt.into(),

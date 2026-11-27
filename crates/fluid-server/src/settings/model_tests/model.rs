@@ -1,5 +1,5 @@
 use super::*;
-use crate::settings::model::claude_models;
+use crate::settings::model::{claude_models, command_for_model, is_valid_model_name};
 
 #[test]
 fn defaults_have_five_known_providers_and_no_selection() {
@@ -297,4 +297,22 @@ fn clearing_a_provider_drops_its_override_back_to_the_proposal() {
         selected_command(&settings),
         Some(("claude".into(), "claude -p --output-format json".into()))
     );
+}
+
+#[test]
+fn a_run_model_is_validated_and_built_from_the_provider_template() {
+    assert_eq!(
+        command_for_model("claude", "opus"),
+        Ok("claude -p --output-format json --model opus".into())
+    );
+    assert_eq!(
+        command_for_model("ollama", "qwen2.5-coder:7b"),
+        Ok("ollama run qwen2.5-coder:7b".into())
+    );
+    assert!(command_for_model("claude", "opus; rm -rf /").is_err());
+    assert!(command_for_model("claude", "two words").is_err());
+    assert!(command_for_model("codex", "sonnet").is_err());
+    assert!(command_for_model("gemini", "sonnet").is_err());
+    assert!(is_valid_model_name("llama3:latest"));
+    assert!(!is_valid_model_name(""));
 }

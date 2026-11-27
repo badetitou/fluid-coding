@@ -89,6 +89,12 @@ impl FluidAgent {
             let settings = settings::read(&settings_path);
             let (provider_id, command) = selected_command(&settings)
                 .ok_or_else(|| PluginError::new(FLUID_ID, NO_PROVIDER))?;
+            // A model chosen in the chat applies to this run only; the saved command is unchanged.
+            let command = match request.model.as_deref() {
+                Some(model) => settings::command_for_model(&provider_id, model)
+                    .map_err(|error| PluginError::new(FLUID_ID, error))?,
+                None => command,
+            };
             let config = CliConfig {
                 plugin_id: FLUID_ID.into(),
                 label: provider_label(&provider_id)
@@ -130,6 +136,7 @@ mod tests {
 
     fn request() -> AgentRequest {
         AgentRequest {
+            model: None,
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),
@@ -161,6 +168,43 @@ mod tests {
         let error = agent.run(&request()).await.expect_err("no provider");
         assert_eq!(error.plugin, FLUID_ID);
         assert!(error.message.contains("Settings"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_run_model_that_the_provider_cannot_take() {
+        let root = path("model");
+        std::fs::create_dir_all(&root).expect("dir");
+        let file = root.join("general-settings.json");
+        let mut settings = settings::read(&file);
+        apply_patch(
+            &mut settings,
+            &GeneralSettingsPatch {
+                selected: Some(Some("claude".into())),
+                ..Default::default()
+            },
+        )
+        .expect("patch");
+        write(&file, &settings).expect("write");
+        let agent = FluidAgent::new(&file, Some(Workdir::Project(root.clone())));
+
+        let mut shell = request();
+        shell.model = Some("opus; rm -rf /".into());
+        let error = agent
+            .run(&shell)
+            .await
+            .expect_err("unsafe model is refused");
+        assert!(error.to_string().contains("invalid model name"), "{error}");
+
+        let mut codex = request();
+        codex.model = Some("sonnet".into());
+        settings.selected = Some("codex".into());
+        write(&file, &settings).expect("write");
+        let error = agent.run(&codex).await.expect_err("codex takes no model");
+        assert!(
+            error.to_string().contains("does not take a model"),
+            "{error}"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 

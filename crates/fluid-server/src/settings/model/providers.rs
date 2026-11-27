@@ -34,6 +34,8 @@ pub struct ProviderDefinition {
 
 /// Model aliases the Claude Code CLI accepts with `--model`. They are the models this backend
 /// knows about; the chat selector lists them next to "default" (which passes no `--model`).
+const MAX_MODEL_NAME_LEN: usize = 160;
+
 pub const CLAUDE_MODELS: [&str; 3] = ["opus", "sonnet", "haiku"];
 
 /// The catalog entry for Claude, shaped like the installed-model lists of the other providers.
@@ -104,6 +106,31 @@ pub fn proposed_model<'a>(
         .get(provider.id)
         .and_then(|models| models.first())
         .map(String::as_str)
+}
+
+/// A model name that is safe to put in a command template: no whitespace, quotes or shell syntax.
+pub fn is_valid_model_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_MODEL_NAME_LEN
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-'))
+}
+
+/// The command for one run with a model chosen in the chat. The template comes from the provider
+/// definition and the model is validated first, so the argv never carries shell syntax.
+pub fn command_for_model(provider_id: &str, model: &str) -> Result<String, String> {
+    if !is_valid_model_name(model) {
+        return Err(format!("invalid model name: {model}"));
+    }
+    let provider = PROVIDERS
+        .iter()
+        .find(|provider| provider.id == provider_id)
+        .ok_or_else(|| format!("unknown provider: {provider_id}"))?;
+    let template = provider
+        .model_command
+        .ok_or_else(|| format!("{} does not take a model", provider.label))?;
+    Ok(template.replace("{model}", model))
 }
 
 pub fn provider_label(id: &str) -> Option<&'static str> {
