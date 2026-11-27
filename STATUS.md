@@ -193,6 +193,11 @@ Updated: 2026-11-27
   narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
   is 147.7 KiB gzip; Monaco, both chat fields and the analysis canvas are non-initial chunks.
+- **Changes has a List/Tree toggle** (#102, [ADR-0049](./docs/decisions/ADR-0049-changes-tree-view.md)):
+  the tree is shaped in pure `fluid-core` (folders with changes only, collapsed single-child chains)
+  and returned with the flat diffs in one `/api/changes` response. The choice is a machine-level
+  General setting (`changesViewMode`, `list` by default), editable from the page or Settings, and it
+  survives reload/restart. Empty state and ellipsized long paths work in both modes.
 - The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
   agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
   tab for patch review and reversible checkpoints. The unified diff scrolls as one block (no

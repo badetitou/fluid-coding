@@ -406,6 +406,12 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .file-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--mono); }
 .file-stats { display: flex; gap: 7px; font: 10px var(--mono); white-space: nowrap; }
 .file-list-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--ink-3); font: 10px var(--mono); }
+.tree-list .file-item { grid-template-columns: 14px 18px minmax(0, 1fr) auto; }
+.tree-caret { color: var(--ink-3); font: 10px var(--mono); }
+.tree-row.is-folder .tree-label { color: var(--ink-2); font-weight: 600; }
+.file-status.is-folder { color: var(--violet); background: rgba(167, 139, 250, 0.12); }
+.tree-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--mono); }
+.settings-error { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); color: var(--red); font: 11px var(--mono); }
 .diff-column { min-width: 0; }
 .brief-column { min-width: 0; }
 .brief-sticky { position: sticky; top: 0; }
