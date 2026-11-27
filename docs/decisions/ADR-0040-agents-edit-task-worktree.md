@@ -44,11 +44,12 @@ is edit plus checks. The task worktree is the isolation those modes assume.
    current branch with the brief's commit footer. The answer is the same JSON object with
    `messages` (what changed, check results) and no patches.
 4. **Permission flags are per provider, added by the adapter.** A pure table maps provider and access
-   to extra argv inserted before the prompt. A flag already present in the user's command wins.
+   to extra argv inserted before the prompt. A flag already present in the user's command wins; for
+   Claude, any `--permission-mode` the user set also suppresses shell access.
    | Provider | Edit | Edit + run |
    |---|---|---|
    | `claude` | `--permission-mode acceptEdits` | `--permission-mode acceptEdits --allowedTools=Bash` |
-   | `opencode` | `--auto` | `--auto` |
+   | `opencode` | none (edits by default) | `--auto` |
    | `codex`, `copilot`, `ollama` | none (follow-up) | none (follow-up) |
 5. **Start Work runs in `auto`.** The brief carries `Check:` commands and a commit footer; the
    worktree is the review unit.
@@ -63,9 +64,12 @@ Positive:
 
 Negative:
 
-- In the worktree, opencode `--auto` and Claude `--allowedTools=Bash` allow any shell command. The
-  isolation is a git worktree, not a sandbox: a hostile command can still reach the rest of the
-  machine. The prompt forbids leaving the worktree; nothing enforces it.
+- Isolation is prompt-only. In edit + run, opencode `--auto` and Claude `--allowedTools=Bash` approve
+  any shell command. The worktree lives at `<repo>/.fluid-coding/worktrees/…`, so the main checkout
+  is `../..` from the agent's cwd: an agent can still write there or `git push`. The prompt forbids
+  it; nothing enforces it. A git worktree is not a sandbox.
+- In edit (no run), opencode's default permissions still allow shell; "do not run commands that
+  change state" is enforced for Claude only. No caller uses edit today: Start Work sends `auto`.
 - Work done in the worktree does not appear in Review's patch list; users open the worktree or its
   branch. Showing the worktree diff in Review is a follow-up.
 - Codex (`codex exec` is read-only by default) and Copilot (`copilot -p` needs tool approval) still
