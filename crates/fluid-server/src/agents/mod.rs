@@ -1,13 +1,15 @@
 //! Agent adapters behind the pure `fluid_core::AgentPort` seam.
 //!
-//! Adapters may start a local CLI, but they never write repository files: they return patch
-//! proposals only. The edit plugin is the authority for applying patches and creating checkpoints.
+//! Adapters start a local CLI. In the main checkout they never write repository files: they return
+//! patch proposals, and the edit plugin applies patches and creates checkpoints. Only in a task
+//! worktree, in `edit` or `auto` trust, may the CLI edit files and run checks there (ADR-0040).
 
 mod cli;
 mod configured;
 pub(crate) mod fake;
 mod fluid;
 
+pub(crate) use cli::Workdir;
 pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use fluid::FluidAgent;
@@ -41,7 +43,7 @@ pub(crate) fn registry() -> Vec<PluginManifest> {
 pub(crate) fn build(
     id: &str,
     settings_path: &Path,
-    cwd: Option<PathBuf>,
+    cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
     match id {
         FLUID_ID => Some(Box::new(FluidAgent::new(settings_path, cwd))),
@@ -63,7 +65,7 @@ fn configured(
     provider_id: &str,
     label: &str,
     settings_path: &Path,
-    cwd: Option<PathBuf>,
+    cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
     let command = crate::settings::model::PROVIDERS
         .iter()

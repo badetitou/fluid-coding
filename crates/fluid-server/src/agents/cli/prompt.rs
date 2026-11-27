@@ -1,6 +1,9 @@
-//! Prompt text and run seed for a configured agent CLI.
+//! Prompt text and run seed for a configured agent CLI. The instructions follow the resolved
+//! access level (ADR-0040): read-only runs propose patches, worktree runs edit in place.
 
 use fluid_core::{AgentRequest, TrustMode};
+
+use super::access::Access;
 
 pub(super) fn run_seed(request: &AgentRequest) -> String {
     request
@@ -9,7 +12,7 @@ pub(super) fn run_seed(request: &AgentRequest) -> String {
         .unwrap_or_else(|| request.task_key.clone())
 }
 
-pub(super) fn build_prompt(request: &AgentRequest) -> String {
+pub(super) fn build_prompt(request: &AgentRequest, access: Access) -> String {
     let files = if request.files.is_empty() {
         "files needed for the task".to_string()
     } else {
@@ -20,17 +23,105 @@ pub(super) fn build_prompt(request: &AgentRequest) -> String {
         .as_ref()
         .and_then(|value| serde_json::to_string(value).ok())
         .unwrap_or_else(|| "null".into());
-    let trust = match request.trust {
-        TrustMode::Propose => "propose: return patches only, do not write files",
-        TrustMode::Edit => "edit: you may request a checkpoint, do not write files",
-        TrustMode::Auto => "auto: you may request a checkpoint, do not write files",
-    };
     format!(
-        "You are an agent behind fluid-coding's AgentPort. Use the read-only MCP tools for facts.\n\
-         Task key: {}\nTrust mode: {}\nFiles: {}\nBrief facts: {}\nUser request: {}\n\
-         Return one JSON object with `agent`, `session`, `patches`, `messages` and optional `narrative`.\n\
-         Each patch has `id`, `taskKey`, `files` (`path`, `hunks` with `oldStart`, `oldLines`, `newLines`), `summary`.\n\
-         In edit/auto you may set `checkpoint: true`; the edit plugin enforces checkpoints. Never write files yourself.",
-        request.task_key, trust, files, brief, request.prompt
+        "You are an agent behind fluid-coding's AgentPort.\n{}\n\
+         Task key: {}\nFiles: {}\nBrief facts: {}\nUser request: {}\n{}",
+        mode_line(request.trust, access),
+        request.task_key,
+        files,
+        brief,
+        request.prompt,
+        answer_contract(access),
     )
+}
+
+fn mode_line(trust: TrustMode, access: Access) -> &'static str {
+    match (access, trust) {
+        (Access::EditAndRun, _) => {
+            "Mode: edit and run. Your current directory is an isolated git worktree for this task. \
+             Edit files there directly with your own tools and run the checks listed in the request; \
+             fix failures before you answer. When the checks pass, commit on the current branch with \
+             the commit footer from the request. Never touch files outside this directory, never push, \
+             never switch or create branches."
+        }
+        (Access::Edit, _) => {
+            "Mode: edit. Your current directory is an isolated git worktree for this task. Edit files \
+             there directly with your own tools. Do not run commands that change state, do not commit, \
+             never touch files outside this directory."
+        }
+        (Access::ReadOnly, TrustMode::Propose) => {
+            "Mode: propose. Read the repository with your own read-only tools; return patches only, \
+             do not write files."
+        }
+        (Access::ReadOnly, TrustMode::Edit | TrustMode::Auto) => {
+            "Mode: propose (this directory is not a task worktree). Read the repository with your own \
+             read-only tools; return patches only and you may request a checkpoint. Do not write files."
+        }
+    }
+}
+
+fn answer_contract(access: Access) -> &'static str {
+    match access {
+        Access::ReadOnly => {
+            "Return one JSON object with `agent`, `session`, `patches`, `messages` and optional `narrative`.\n\
+             Each patch has `id`, `taskKey`, `files` (`path`, `hunks` with `oldStart`, `oldLines`, `newLines`), `summary`.\n\
+             You may set `checkpoint: true`; the edit plugin enforces checkpoints. Never write files yourself."
+        }
+        Access::Edit | Access::EditAndRun => {
+            "When you are done, return one JSON object with `agent`, `session`, `messages` (what you \
+             changed, and each check with its result) and optional `narrative`. Leave `patches` empty: \
+             your changes are already in the worktree."
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(trust: TrustMode) -> AgentRequest {
+        AgentRequest {
+            conversation_id: None,
+            task_key: "local:1".into(),
+            prompt: "Implement task local:1".into(),
+            trust,
+            files: Vec::new(),
+            brief: None,
+        }
+    }
+
+    #[test]
+    fn no_prompt_points_at_mcp_tools_that_are_not_passed() {
+        for access in [Access::ReadOnly, Access::Edit, Access::EditAndRun] {
+            let prompt = build_prompt(&request(TrustMode::Auto), access);
+            assert!(!prompt.contains("MCP"), "{prompt}");
+        }
+    }
+
+    #[test]
+    fn read_only_runs_keep_the_patch_contract() {
+        let prompt = build_prompt(&request(TrustMode::Propose), Access::ReadOnly);
+        assert!(prompt.contains("return patches only"));
+        assert!(prompt.contains("Never write files yourself"));
+        assert!(prompt.contains("`oldStart`"));
+    }
+
+    #[test]
+    fn worktree_runs_edit_in_place_and_run_the_checks() {
+        let prompt = build_prompt(&request(TrustMode::Auto), Access::EditAndRun);
+        assert!(prompt.contains("isolated git worktree"));
+        assert!(prompt.contains("run the checks"));
+        assert!(prompt.contains("never push"));
+        assert!(!prompt.contains("Never write files"));
+        let edit = build_prompt(&request(TrustMode::Edit), Access::Edit);
+        assert!(edit.contains("Edit files"));
+        assert!(edit.contains("do not commit"));
+    }
+
+    #[test]
+    fn edit_outside_a_worktree_falls_back_to_proposals() {
+        let prompt = build_prompt(&request(TrustMode::Edit), Access::ReadOnly);
+        assert!(prompt.contains("not a task worktree"));
+        assert!(prompt.contains("Do not write files"));
+    }
 }

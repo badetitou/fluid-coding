@@ -18,7 +18,7 @@ use crate::{
 };
 
 use super::FLUID_ID;
-use super::cli::{self, CliConfig};
+use super::cli::{self, CliConfig, Workdir};
 
 const NO_PROVIDER: &str = "No LLM provider selected. Choose one in Settings → General, then save.";
 
@@ -42,11 +42,11 @@ pub(crate) fn manifest() -> PluginManifest {
 #[derive(Debug, Clone)]
 pub(crate) struct FluidAgent {
     settings_path: PathBuf,
-    cwd: Option<PathBuf>,
+    cwd: Option<Workdir>,
 }
 
 impl FluidAgent {
-    pub(crate) fn new(settings_path: &Path, cwd: Option<PathBuf>) -> Self {
+    pub(crate) fn new(settings_path: &Path, cwd: Option<Workdir>) -> Self {
         Self {
             settings_path: settings_path.to_path_buf(),
             cwd,
@@ -160,7 +160,7 @@ mod tests {
         )
         .expect("patch");
         write(&file, &settings).expect("write");
-        let agent = FluidAgent::new(&file, Some(root.clone()));
+        let agent = FluidAgent::new(&file, Some(Workdir::Project(root.clone())));
         let response = agent.run(&request()).await.expect("echo runs");
         assert_eq!(response.agent, "claude");
         assert_eq!(response.patches.len(), 0);

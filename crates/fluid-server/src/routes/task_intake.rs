@@ -55,7 +55,7 @@ pub(crate) async fn intake(
     let agent = agents::build(
         agents::FLUID_ID,
         &state.inner.settings_path,
-        active_workspace(&state).await,
+        active_workspace(&state).await.map(agents::Workdir::Project),
     )
     .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
     let agent_request = AgentRequest {

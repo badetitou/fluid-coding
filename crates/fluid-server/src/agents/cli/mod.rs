@@ -1,7 +1,7 @@
 //! Command execution for configured agents. Prompts are argv, never a shell string; every value
 //! returned by a CLI is parsed into the core contract before it reaches a caller.
 
-use std::{future::Future, path::PathBuf, pin::Pin, process::Command};
+use std::{future::Future, pin::Pin, process::Command};
 
 use fluid_core::{AgentRequest, AgentResponse, PluginError};
 use tokio::task::spawn_blocking;
@@ -9,11 +9,14 @@ use tokio::task::spawn_blocking;
 use crate::process_path::{child_path, resolve_program};
 use crate::telemetry::RunTelemetry;
 
+mod access;
 mod parse;
 mod prompt;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use access::Workdir;
+use access::{Access, permission_args};
 use parse::{answer_response, event_stream_text, parse_json, text_response, to_agent_response};
 use prompt::{build_prompt, run_seed};
 
@@ -23,7 +26,8 @@ pub(crate) struct CliConfig {
     pub(crate) provider_id: String,
     pub(crate) label: String,
     pub(crate) command: String,
-    pub(crate) cwd: Option<PathBuf>,
+    /// Where the process runs; only a task worktree may receive write access (ADR-0040).
+    pub(crate) cwd: Option<Workdir>,
     /// Injected only when General settings enable session tracing.
     pub(crate) telemetry: RunTelemetry,
 }
@@ -69,13 +73,17 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
             "no command configured for the selected provider",
         ));
     };
+    let access = Access::resolve(request.trust, config.cwd.as_ref());
     let mut command = Command::new(resolve_program(&program));
-    command.args(argv.iter().skip(1)).arg(build_prompt(request));
+    command
+        .args(argv.iter().skip(1))
+        .args(permission_args(&config.provider_id, access, &argv))
+        .arg(build_prompt(request, access));
     if let Some(path) = child_path() {
         command.env("PATH", path);
     }
-    if let Some(root) = &config.cwd {
-        command.current_dir(root);
+    if let Some(workdir) = &config.cwd {
+        command.current_dir(workdir.path());
     }
     let telemetry = RunTelemetry {
         traceparent: crate::telemetry::traceparent(&run_seed(request)),
