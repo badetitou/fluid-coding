@@ -171,6 +171,6 @@ async fn loopback_serves_the_management_routes_without_redeem() {
     assert_eq!(call(&app, status).await.status(), StatusCode::OK);
     assert_eq!(
         call(&app, redeem("x")).await.status(),
-        StatusCode::FORBIDDEN
+        StatusCode::NOT_FOUND
     );
 }
