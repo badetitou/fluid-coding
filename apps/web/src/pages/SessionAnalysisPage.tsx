@@ -8,6 +8,7 @@ import { Pill } from '../components/Pill';
 import { AnalysisActionsProvider } from '../components/session-analysis/context';
 import { TraceCanvas } from '../components/session-analysis/TraceCanvas';
 import { TraceInspector } from '../components/session-analysis/TraceInspector';
+import { useCaptureContent } from '../components/session-analysis/useCaptureContent';
 import { useLiveAnalysis } from '../components/session-analysis/useLiveAnalysis';
 import {
   analysisParams,
@@ -24,6 +25,7 @@ export function SessionAnalysisPage() {
   const idsKey = query.ids.join(',');
   const expandKey = query.expand.join(',');
   const { graph, error, loading, live } = useLiveAnalysis(idsKey, expandKey);
+  const captureContent = useCaptureContent();
 
   const onToggleExpand = useCallback(
     (spanId: string) => setParams(analysisParams(toggleExpand(query, spanId))),
@@ -82,7 +84,7 @@ export function SessionAnalysisPage() {
               <div className="analysis-canvas-panel">
                 <TraceCanvas graph={graph} selectedId={query.selected} live={live} />
               </div>
-              <TraceInspector selectedId={query.selected} />
+              <TraceInspector selectedId={query.selected} captureContent={captureContent} />
             </AnalysisActionsProvider>
           </ReactFlowProvider>
         </div>

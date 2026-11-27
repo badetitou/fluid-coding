@@ -88,8 +88,10 @@ impl RunTelemetry {
     }
 }
 
+/// OTLP/HTTP exporters append `/v1/traces` to the base endpoint, so the base must end with the
+/// route prefix the server mounts (`/_telemetry/v1/traces`), not the bare origin.
 fn endpoint(port: u16) -> String {
-    format!("http://127.0.0.1:{port}")
+    format!("http://127.0.0.1:{port}/_telemetry")
 }
 
 /// W3C `traceparent`: version, a 32-hex trace id and a 16-hex span id. Time and pid keep runs
