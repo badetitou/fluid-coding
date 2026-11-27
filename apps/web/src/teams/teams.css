@@ -40,3 +40,26 @@
 .team-editor-fields { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .team-save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .team-save-row .task-error { flex: 1 1 200px; margin: 0; }
+
+.assistant-log { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 12px; }
+.assistant-msg { margin: 0; padding: 8px 10px; border-radius: var(--r); background: var(--panel-2); white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.assistant-msg.is-user { background: var(--bg-2); }
+.assistant-who { display: block; color: var(--ink-3); font: 11px var(--mono); }
+.assistant-wait { margin: 0; }
+.assistant-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 12px; }
+.assistant-input { flex: 1 1 240px; min-width: 0; resize: vertical; font: inherit; }
+.proposal { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--teal); border-radius: var(--r); animation: team-in 160ms ease-out; }
+.proposal-title { margin: 0; font-size: 13px; }
+.proposal-teams, .proposal-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.proposal-team { display: grid; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.proposal-team.is-removed .proposal-name { text-decoration: line-through; }
+.proposal-team-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.proposal-name { min-width: 0; overflow-wrap: anywhere; }
+.proposal-member { display: flex; gap: 8px; min-width: 0; font-size: 12px; }
+.proposal-mark { flex: none; width: 64px; color: var(--ink-3); font: 11px var(--mono); }
+.proposal-member.is-added .proposal-mark { color: var(--green, var(--teal)); }
+.proposal-member.is-removed .proposal-mark { color: var(--red); }
+.proposal-member.is-removed .proposal-text { text-decoration: line-through; color: var(--ink-3); }
+.proposal-member.is-changed .proposal-mark { color: var(--amber, var(--ink-2)); }
+.proposal-text { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .proposal { animation: none; } }

@@ -5,7 +5,7 @@
 
 mod cli;
 mod configured;
-mod fake;
+pub(crate) mod fake;
 mod fluid;
 
 pub(crate) use configured::ConfiguredAgent;

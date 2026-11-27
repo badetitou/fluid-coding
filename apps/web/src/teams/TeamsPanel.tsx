@@ -3,12 +3,11 @@ import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { TeamCard } from './TeamCard';
 import { addTeam, removeTeam } from './model';
-import { useTeams } from './useTeams';
+import type { TeamsController } from './useTeams';
 import './teams.css';
 
 /** Teams view: visual groups of agent members stored in `.fluid/teams.json`. */
-export function TeamsPanel() {
-  const teams = useTeams();
+export function TeamsPanel({ teams }: { teams: TeamsController }) {
   const [name, setName] = useState('');
   const { draft, problems, providers } = teams;
   const nameInput = useRef<HTMLInputElement>(null);

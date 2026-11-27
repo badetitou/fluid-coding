@@ -12,6 +12,30 @@ use super::{FAKE_ID, checkpoint_notice};
 /// Demo file path: deliberately never created. The patch is a proposal, not a write.
 const DEMO_PATH: &str = "__fluid_fake_agent_demo__.ts";
 
+/// Task key of the Teams assistant: the double answers with the user's last message, verbatim, so
+/// tests script both plain replies and JSON proposals. The message `fail` makes the run fail.
+pub(crate) const SCRIPTED_TASK: &str = "teams-assistant";
+
+fn scripted(request: &AgentRequest) -> Result<AgentResponse, PluginError> {
+    let line = request
+        .prompt
+        .lines()
+        .rev()
+        .find_map(|line| line.strip_prefix("User: "))
+        .unwrap_or_default()
+        .trim();
+    if line == "fail" {
+        return Err(PluginError::new(FAKE_ID, "scripted failure"));
+    }
+    Ok(AgentResponse {
+        agent: FAKE_ID.into(),
+        session: "fake-session-scripted".into(),
+        patches: Vec::new(),
+        messages: vec![line.to_string()],
+        narrative: None,
+    })
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct FakeAgent;
 
@@ -40,6 +64,9 @@ impl AgentPort for FakeAgent {
         Box::pin(async move {
             if request.task_key.trim().is_empty() {
                 return Err(PluginError::new(FAKE_ID, "taskKey must not be empty"));
+            }
+            if request.task_key == SCRIPTED_TASK {
+                return scripted(request);
             }
             let hunk = PatchHunk {
                 old_start: 1,
