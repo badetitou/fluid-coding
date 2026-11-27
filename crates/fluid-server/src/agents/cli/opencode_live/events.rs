@@ -126,6 +126,7 @@ impl LiveRun {
                     status: ToolStatus::Running,
                     output: None,
                     run: None,
+                    position: 0,
                 };
                 update.events = self.route(&session, AgentEvent::ToolStarted(tool));
             }
