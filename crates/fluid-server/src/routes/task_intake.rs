@@ -5,8 +5,11 @@
 
 use std::path::PathBuf;
 
-use axum::{Json, extract::State};
-use fluid_core::{AgentRequest, TrustMode};
+use axum::{
+    Json,
+    extract::{Path, State},
+};
+use fluid_core::{AgentPort, AgentRequest, TrustMode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -48,10 +51,18 @@ pub(crate) struct IntakeReply {
     pub draft: Option<IntakeDraft>,
 }
 
+/// The run starts in the background: the client gets this at once, then follows the pending turn.
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IntakeStart {
+    pub(crate) conversation_id: String,
+    pub(crate) agent: String,
+}
+
 pub(crate) async fn intake(
     State(state): State<AppState>,
     Json(request): Json<IntakeRequest>,
-) -> Result<Json<IntakeReply>, ApiError> {
+) -> Result<Json<IntakeStart>, ApiError> {
     validate_messages(&request.messages).map_err(ApiError::bad_request)?;
     let agent = agents::build(
         agents::FLUID_ID,
@@ -59,21 +70,93 @@ pub(crate) async fn intake(
         active_workspace(&state).await.map(agents::Workdir::Project),
     )
     .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
+    let prompt = build_prompt(&request.messages);
+    let title = request
+        .messages
+        .last()
+        .map(|message| message.content.clone());
     let agent_request = AgentRequest {
         conversation_id: None,
         task_key: "task-intake".into(),
-        prompt: build_prompt(&request.messages),
+        prompt,
         trust: TrustMode::Propose,
         files: Vec::new(),
         brief: None,
     };
-    let response = agent
-        .run(&agent_request)
+    start_intake(&state, agent, agent_request, title)
         .await
-        .map_err(ApiError::bad_request)?;
-    parse_reply(&response.messages.join("\n"))
         .map(Json)
-        .map_err(ApiError::bad_request)
+}
+
+/// Registers the durable conversation before spawning the run, so a client can poll it immediately.
+/// `root` stays `None`: an intake run never moves a task to review.
+pub(crate) async fn start_intake(
+    state: &AppState,
+    agent: Box<dyn AgentPort>,
+    mut request: AgentRequest,
+    title: Option<String>,
+) -> Result<IntakeStart, ApiError> {
+    let conversation_id = agents::new_conversation_id();
+    request.conversation_id = Some(conversation_id.clone());
+    state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .start_run_with_title(
+            &conversation_id,
+            agents::FLUID_ID,
+            &request,
+            &crate::time::now_iso(),
+            title.as_deref(),
+        )?;
+    let started = IntakeStart {
+        conversation_id: conversation_id.clone(),
+        agent: agents::FLUID_ID.to_string(),
+    };
+    tokio::spawn(agents::settle_background_run(
+        state.clone(),
+        agent,
+        request,
+        None,
+    ));
+    Ok(started)
+}
+
+/// Reads the final answer of a settled intake run. Parsing stays on the server, where the existing
+/// `parse_reply` owns the `{reply, draft}` contract; the web client only validates the result.
+pub(crate) async fn result(
+    State(state): State<AppState>,
+    Path(conversation_id): Path<String>,
+) -> Result<Json<IntakeReply>, ApiError> {
+    let session = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .get(&conversation_id)?;
+    if session.task_key != "task-intake" {
+        return Err(ApiError::bad_request("not an intake conversation"));
+    }
+    let turn = session
+        .turns
+        .last()
+        .ok_or_else(|| ApiError::internal("the intake run has no turn"))?;
+    if turn.pending {
+        return Err(ApiError::bad_request("the intake run is still in progress"));
+    }
+    if let Some(error) = turn
+        .messages
+        .first()
+        .and_then(|message| message.strip_prefix("The run failed: "))
+    {
+        return Err(ApiError::bad_gateway(format!(
+            "the intake agent failed: {error}"
+        )));
+    }
+    parse_reply(&turn.messages.join("\n"))
+        .map(Json)
+        .map_err(ApiError::bad_gateway)
 }
 
 async fn active_workspace(state: &AppState) -> Option<PathBuf> {
@@ -205,118 +288,8 @@ fn reply_from_value(value: &Value) -> Option<IntakeReply> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn user(content: &str) -> IntakeMessage {
-        IntakeMessage {
-            role: IntakeRole::User,
-            content: content.into(),
-        }
-    }
-
-    fn assistant(content: &str) -> IntakeMessage {
-        IntakeMessage {
-            role: IntakeRole::Assistant,
-            content: content.into(),
-        }
-    }
-
-    #[test]
-    fn accepts_a_question_turn_without_a_draft() {
-        let reply = parse_reply(r#"{"reply": "Which screen is affected?", "draft": null}"#)
-            .expect("question");
-        assert_eq!(reply.reply, "Which screen is affected?");
-        assert!(reply.draft.is_none());
-    }
-
-    #[test]
-    fn reads_a_draft_wrapped_in_prose() {
-        let text = "Here it is:\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \" Export CSV \", \
-                    \"body\": \"## Context\", \"subtasks\": [\"Add button\", \" Test export \"]}}\nThanks";
-        let reply = parse_reply(text).expect("draft");
-        let draft = reply.draft.expect("draft present");
-        assert_eq!(draft.title, "Export CSV");
-        assert_eq!(draft.subtasks, vec!["Add button", "Test export"]);
-    }
-
-    #[test]
-    fn shows_output_without_a_json_object_as_a_plain_reply() {
-        let reply = parse_reply("  I cannot help with that.\n").expect("plain");
-        assert_eq!(reply.reply, "I cannot help with that.");
-        assert!(reply.draft.is_none());
-        assert_eq!(
-            parse_reply("} before {").expect("plain").reply,
-            "} before {"
-        );
-        assert_eq!(
-            parse_reply("Try {this} one").expect("plain").reply,
-            "Try {this} one"
-        );
-        assert!(parse_reply("  \n").is_err());
-    }
-
-    #[test]
-    fn reads_a_fenced_json_reply() {
-        let text =
-            "```json\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export\"}}\n```";
-        let reply = parse_reply(text).expect("fenced");
-        assert_eq!(reply.draft.expect("draft").title, "Export");
-    }
-
-    #[test]
-    fn reads_the_reply_inside_an_agent_contract_envelope() {
-        // Shape seen in the task chat: the model wrapped its reply in the agent contract, with the
-        // reply object itself as a message. The question must reach the user, not the raw JSON.
-        let text = r#"{"agent":"task-intake","session":null,"patches":[],"messages":[{"reply":"Which scope?","draft":null}],"narrative":"Read STATUS.md"}"#;
-        let reply = parse_reply(text).expect("envelope");
-        assert_eq!(reply.reply, "Which scope?");
-        assert!(reply.draft.is_none());
-    }
-
-    #[test]
-    fn reads_a_draft_inside_an_envelope_with_string_messages() {
-        let text = r#"{"agent":"opencode","session":"s","patches":[],"messages":["{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export CSV\", \"subtasks\": [\"Add button\"]}}"]}"#;
-        let draft = parse_reply(text).expect("envelope").draft.expect("draft");
-        assert_eq!(draft.title, "Export CSV");
-        assert_eq!(draft.subtasks, vec!["Add button"]);
-    }
-
-    #[test]
-    fn envelope_without_a_reply_stays_a_plain_reply() {
-        let text =
-            r#"{"agent":"x","session":"s","patches":[],"messages":[{"title":"no reply here"}]}"#;
-        let reply = parse_reply(text).expect("plain");
-        assert_eq!(reply.reply, text);
-        assert!(reply.draft.is_none());
-    }
-
-    #[test]
-    fn rejects_blank_titles_subtasks_and_replies() {
-        assert!(parse_reply(r#"{"reply": "x", "draft": {"title": "  "}}"#).is_err());
-        assert!(
-            parse_reply(r#"{"reply": "x", "draft": {"title": "ok", "subtasks": [" "]}}"#).is_err()
-        );
-        assert!(parse_reply(r#"{"reply": " ", "draft": null}"#).is_err());
-    }
-
-    #[test]
-    fn validates_the_transcript_shape() {
-        assert!(validate_messages(&[]).is_err());
-        assert!(validate_messages(&[user("idea"), assistant("question")]).is_err());
-        assert!(validate_messages(&[user("   ")]).is_err());
-        assert!(validate_messages(&[user("idea")]).is_ok());
-        let long = vec![user("idea"); MAX_MESSAGES + 1];
-        assert!(validate_messages(&long).is_err());
-    }
-
-    #[test]
-    fn prompt_keeps_the_transcript_in_order() {
-        let prompt = build_prompt(&[user("Add export"), assistant("Which format?"), user("CSV")]);
-        let first = prompt.find("User: Add export").expect("first");
-        let second = prompt.find("Assistant: Which format?").expect("second");
-        let third = prompt.find("User: CSV").expect("third");
-        assert!(first < second && second < third);
-        assert!(prompt.contains("ONLY one JSON object"));
-    }
-}
+#[path = "task_intake_run_tests.rs"]
+mod run_tests;
+#[cfg(test)]
+#[path = "task_intake_tests.rs"]
+mod tests;

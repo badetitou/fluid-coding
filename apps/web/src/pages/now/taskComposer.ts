@@ -1,4 +1,4 @@
-import type { TaskIntakeDraft, TaskIntakeMessage, TaskIntakeReply } from '@fluid-coding/contracts';
+import type { ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeReply } from '@fluid-coding/contracts';
 import { appendTurn } from '../../lib/taskIntake';
 
 /** `idle` → `asking` (intake running) → `proposed` (draft shown) → `creating` → `idle`. */
@@ -9,6 +9,10 @@ export interface ComposerState {
   /** The text of the message being asked, kept so a failed intake can give it back. */
   sent: string | null;
   messages: TaskIntakeMessage[];
+  /** The durable conversation whose pending turn is being followed, if the run is in flight. */
+  conversationId: string | null;
+  /** The pending turn as the agent writes it: streamed text, tools and sub-agents included. */
+  progress: ChatTurn[];
   draft: TaskIntakeDraft | null;
   phase: ComposerPhase;
   error: string | null;
@@ -20,6 +24,8 @@ export interface ComposerState {
 export type ComposerEvent =
   | { type: 'input'; value: string }
   | { type: 'send'; offline: boolean }
+  | { type: 'intake-start'; request: number; conversationId: string }
+  | { type: 'intake-progress'; request: number; turns: ChatTurn[] }
   | { type: 'intake-ok'; request: number; reply: TaskIntakeReply }
   | { type: 'intake-fail'; request: number; message: string }
   | { type: 'create' }
@@ -31,6 +37,8 @@ export const initialComposerState: ComposerState = {
   input: '',
   sent: null,
   messages: [],
+  conversationId: null,
+  progress: [],
   draft: null,
   phase: 'idle',
   error: null,
@@ -75,11 +83,21 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         input: '',
         sent: content,
         messages: appendTurn(state.messages, { role: 'user', content }),
+        conversationId: null,
+        progress: [],
         phase: 'asking',
         error: null,
         notice: null,
         request: state.request + 1,
       };
+    }
+    case 'intake-start': {
+      if (event.request !== state.request) return state;
+      return { ...state, conversationId: event.conversationId };
+    }
+    case 'intake-progress': {
+      if (event.request !== state.request) return state;
+      return { ...state, progress: event.turns };
     }
     case 'intake-ok': {
       if (event.request !== state.request) return state;
@@ -88,6 +106,8 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         ...state,
         sent: null,
         messages: appendTurn(state.messages, { role: 'assistant', content: reply.reply }),
+        conversationId: null,
+        progress: [],
         draft: reply.draft,
         phase: reply.draft ? 'proposed' : 'idle',
       };
@@ -102,6 +122,8 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         input: restore ? (state.sent ?? '') : state.input,
         sent: null,
         messages: state.messages.slice(0, -1),
+        conversationId: null,
+        progress: [],
         error: event.message,
         phase: state.draft ? 'proposed' : 'idle',
       };

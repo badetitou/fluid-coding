@@ -86,11 +86,26 @@ impl ChatSessionStore {
         request: &AgentRequest,
         now: &str,
     ) -> Result<ChatSession, ChatSessionError> {
+        self.start_run_with_title(id, provider, request, now, None)
+    }
+
+    /// A caller that already knows the user's words (task intake) can name the conversation after
+    /// them, instead of after the agent's prompt instructions.
+    pub(crate) fn start_run_with_title(
+        &self,
+        id: &str,
+        provider: &str,
+        request: &AgentRequest,
+        now: &str,
+        title: Option<&str>,
+    ) -> Result<ChatSession, ChatSessionError> {
         // Validates the id; the conversation is new, so nothing on disk is overwritten.
         self.path(id)?;
         let session = ChatSession {
             id: id.to_string(),
-            title: title_from_prompt(&request.prompt),
+            title: title
+                .map(short_title)
+                .unwrap_or_else(|| title_from_prompt(&request.prompt)),
             created_at: now.to_string(),
             updated_at: now.to_string(),
             task_key: request.task_key.clone(),
@@ -317,14 +332,11 @@ impl ChatSessionStore {
 }
 
 fn title_from_prompt(prompt: &str) -> String {
-    let title: String = prompt
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .chars()
-        .take(80)
-        .collect();
+    short_title(prompt.lines().next().unwrap_or_default())
+}
+
+fn short_title(text: &str) -> String {
+    let title: String = text.trim().chars().take(80).collect();
     if title.is_empty() {
         "New conversation".into()
     } else {

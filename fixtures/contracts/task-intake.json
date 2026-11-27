@@ -1,0 +1,19 @@
+{
+  "request": {
+    "messages": [
+      { "role": "user", "content": "Add CSV export to the Board" }
+    ]
+  },
+  "start": {
+    "conversationId": "chat-intake-export",
+    "agent": "fluid"
+  },
+  "reply": {
+    "reply": "Draft ready.",
+    "draft": {
+      "title": "Add export",
+      "body": "## Context\n\nUsers need CSV output.",
+      "subtasks": ["Add button", "Test export"]
+    }
+  }
+}

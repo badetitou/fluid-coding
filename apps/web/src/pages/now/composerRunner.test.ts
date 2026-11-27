@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { Task, TaskDraft, TaskIntakeDraft, TaskIntakeReply } from '@fluid-coding/contracts';
+import type {
+  ChatSession, ChatTurn, Task, TaskDraft, TaskIntakeDraft, TaskIntakeReply, TaskIntakeStart,
+} from '@fluid-coding/contracts';
 import { taskSchema } from '@fluid-coding/contracts';
 import { createComposerRunner, type TaskApi } from './composerRunner';
 
 const draft: TaskIntakeDraft = { title: 'Export CSV', body: '## Context', subtasks: ['Parse'] };
 const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft };
+const start: TaskIntakeStart = { conversationId: 'chat-intake-1', agent: 'fluid' };
+const settled = (id = start.conversationId) =>
+  ({ id, turns: [{ pending: false }] }) as unknown as ChatSession;
+const streaming: ChatTurn[] = [{ prompt: 'Export CSV', messages: ['Reading the brief'], tools: [], pending: true }] as unknown as ChatTurn[];
 
 function taskFor(input: TaskDraft, key: string): Task {
   return taskSchema.parse({
@@ -20,16 +26,23 @@ function taskFor(input: TaskDraft, key: string): Task {
   });
 }
 
-/** A fake API whose intake and creation resolve when the test says so. */
-function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number } = {}) {
+/** A fake API whose start, result and creation resolve when the test says so. */
+function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; resultFails?: boolean } = {}) {
   const intakeCalls: number[] = [];
+  const resultCalls: string[] = [];
   const creates: TaskDraft[] = [];
-  const pending: Array<() => void> = [];
+  const pendingStarts: Array<() => void> = [];
+  const pendingResults: Array<() => void> = [];
   const client: TaskApi = {
     mode: options.mode ?? 'server',
     intakeTask(messages) {
       intakeCalls.push(messages.length);
-      return new Promise<TaskIntakeReply>((resolve) => pending.push(() => resolve(proposal)));
+      return new Promise<TaskIntakeStart>((resolve) => pendingStarts.push(() => resolve(start)));
+    },
+    intakeResult(id) {
+      resultCalls.push(id);
+      if (options.resultFails) return Promise.reject(new Error('the intake agent failed: boom'));
+      return new Promise<TaskIntakeReply>((resolve) => pendingResults.push(() => resolve(proposal)));
     },
     createTask(input) {
       creates.push(input);
@@ -37,10 +50,27 @@ function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number } =
       return Promise.resolve(taskFor(input, `local:${creates.length}`));
     },
   };
-  return { client, intakeCalls, creates, resolveNext: () => pending.shift()?.() };
+  return {
+    client,
+    intakeCalls,
+    resultCalls,
+    creates,
+    resolveStart: () => pendingStarts.shift()?.(),
+    resolveResult: () => pendingResults.shift()?.(),
+  };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Sends, starts the durable run, settles it, then returns the parsed reply. */
+async function completeIntake(api: ReturnType<typeof fakeApi>, runner: ReturnType<typeof createComposerRunner>) {
+  runner.send();
+  api.resolveStart();
+  await flush();
+  runner.intakeSettled(settled());
+  api.resolveResult();
+  await flush();
+}
 
 describe('createComposerRunner', () => {
   it('refuses a second send in the same tick: one intake call only', () => {
@@ -53,48 +83,82 @@ describe('createComposerRunner', () => {
     expect(intakeCalls).toEqual([1]);
   });
 
-  it('runs a proposal to a created task and calls onCreated', async () => {
-    const { client, creates, resolveNext } = fakeApi();
-    let created = 0;
-    const runner = createComposerRunner(client, () => (created += 1));
+  it('shows the pending turn without treating partial text as a draft', async () => {
+    const api = fakeApi();
+    const runner = createComposerRunner(api.client, () => undefined);
     runner.setInput('Export CSV');
     runner.send();
-    resolveNext();
+    api.resolveStart();
     await flush();
+    runner.intakeProgress(streaming);
+    expect(runner.getState()).toMatchObject({
+      phase: 'asking', conversationId: start.conversationId, draft: null, progress: streaming,
+    });
+
+    runner.intakeSettled(settled());
+    api.resolveResult();
+    await flush();
+    expect(runner.getState()).toMatchObject({ phase: 'proposed', conversationId: null, progress: [] });
+    expect(api.resultCalls).toEqual([start.conversationId]);
+  });
+
+  it('runs a proposal to a created task and calls onCreated', async () => {
+    const api = fakeApi();
+    let created = 0;
+    const runner = createComposerRunner(api.client, () => (created += 1));
+    runner.setInput('Export CSV');
+    await completeIntake(api, runner);
     expect(runner.getState().phase).toBe('proposed');
 
     runner.create();
     await flush();
-    expect(creates[0]).toMatchObject({ title: 'Export CSV', source: 'auto' });
+    expect(api.creates[0]).toMatchObject({ title: 'Export CSV', source: 'auto' });
     expect(runner.getState()).toMatchObject({ phase: 'idle', draft: null });
     expect(runner.getState().notice?.key).toBe('local:1');
     expect(created).toBe(1);
   });
 
   it('a reply that arrives after Discard does not bring the draft back', async () => {
-    const { client, resolveNext } = fakeApi();
-    const runner = createComposerRunner(client, () => undefined);
+    const api = fakeApi();
+    const runner = createComposerRunner(api.client, () => undefined);
     runner.setInput('Export CSV');
     runner.send();
-    runner.discard();
-    resolveNext();
+    api.resolveStart();
     await flush();
-    expect(runner.getState()).toMatchObject({ draft: null, phase: 'idle', messages: [] });
+    runner.discard();
+    runner.intakeSettled(settled());
+    api.resolveResult();
+    await flush();
+    expect(runner.getState()).toMatchObject({ draft: null, phase: 'idle', messages: [], progress: [] });
   });
 
   it('reports a sub-task failure and calls onCreated, without keeping a retryable draft', async () => {
-    const { client, resolveNext } = fakeApi({ createFailsOn: 2 });
+    const api = fakeApi({ createFailsOn: 2 });
     let created = 0;
-    const runner = createComposerRunner(client, () => (created += 1));
+    const runner = createComposerRunner(api.client, () => (created += 1));
     runner.setInput('Export CSV');
-    runner.send();
-    resolveNext();
-    await flush();
+    await completeIntake(api, runner);
     runner.create();
     await flush();
     expect(runner.getState()).toMatchObject({ draft: null, phase: 'idle' });
     expect(runner.getState().error).toBe('Created local:1, but a sub-task failed: disk full');
     expect(created).toBe(1);
+  });
+
+  it('restores the typed message and shows no draft when the settled run failed', async () => {
+    const api = fakeApi({ resultFails: true });
+    const runner = createComposerRunner(api.client, () => undefined);
+    runner.setInput('  Export CSV  ');
+    runner.send();
+    api.resolveStart();
+    await flush();
+    runner.intakeProgress(streaming);
+    runner.intakeSettled(settled());
+    await flush();
+    expect(runner.getState()).toMatchObject({
+      input: 'Export CSV', messages: [], draft: null, phase: 'idle', progress: [], conversationId: null,
+    });
+    expect(runner.getState().error).toBe('the intake agent failed: boom');
   });
 
   it('is offline in mock mode and never calls the intake', () => {

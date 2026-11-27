@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { prefersReducedMotion } from '../../pages/now/chatMode';
+import { AgentActivity } from '../agent/AgentActivity';
 import { TaskDraftCard } from './TaskDraftCard';
 
 interface NowChatProps {
@@ -9,17 +10,18 @@ interface NowChatProps {
   agentLabel: string;
 }
 
-/** The Home conversation: my messages as right-aligned bubbles, the agent's replies as plain text. */
+/** The Home conversation: my messages as right-aligned bubbles, the agent's replies as a live run. */
 export function NowChat({ controller, agentLabel }: NowChatProps) {
-  const { messages, phase, draft } = controller;
+  const { messages, phase, draft, progress, sent, conversationId } = controller;
+  const asking = phase === 'asking';
   const end = useRef<HTMLDivElement>(null);
   const turns = messages.length;
 
-  // Follow the conversation: the newest turn, the typing indicator or the draft stays in view.
+  // Follow the conversation: the newest turn, the live activity or the draft stays in view.
   useEffect(() => {
     const reduced = prefersReducedMotion();
     end.current?.scrollIntoView({ block: 'end', behavior: reduced ? 'auto' : 'smooth' });
-  }, [turns, phase, draft]);
+  }, [turns, phase, draft, progress]);
 
   return (
     <section className="now-chat" aria-label="Conversation with the Fluid Agent">
@@ -27,18 +29,17 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
         <p className="now-chat-empty">No messages yet. Describe a task below, or go back to Now.</p>
       ) : null}
       <ol className="now-chat-log" aria-live="polite">
-        {messages.map((message, index) => (
+        {/* While asking, the latest user turn belongs to the live run below, not to this short log. */}
+        {(asking ? messages.slice(0, -1) : messages).map((message, index) => (
           <li key={index} className={`now-msg ${message.role === 'user' ? 'user' : 'agent'}`}>
             <span className="now-msg-who">{message.role === 'user' ? 'You' : agentLabel}</span>
             <p className="now-msg-body">{message.content}</p>
           </li>
         ))}
-        {phase === 'asking' ? (
-          <li className="now-msg agent">
-            <span className="now-msg-who">{agentLabel}</span>
-            <p className="now-typing" role="status" aria-label="Thinking">
-              <span /><span /><span />
-            </p>
+        {asking ? (
+          <li className="now-activity">
+            <AgentActivity turns={progress} pendingPrompt={sent} agent={agentLabel} busy
+              conversationId={conversationId} />
           </li>
         ) : null}
         {draft ? (

@@ -12,6 +12,9 @@ import {
   nowSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
+  taskIntakeReplySchema,
+  taskIntakeRequestSchema,
+  taskIntakeStartSchema,
   taskQuery,
   taskPath,
   taskSchema,
@@ -137,6 +140,20 @@ describe('tasks fixture', () => {
       taskQuery({ statuses: ['todo', 'in_review'], source: 'github', labels: ['p0'] }),
     ).toBe('?statuses=todo%2Cin_review&source=github&labels=p0');
     expect(taskPath('github:badetitou/fluid#88')).toBe('github%3Abadetitou%2Ffluid%2388');
+  });
+});
+
+describe('task intake fixture', () => {
+  it('starts a durable run and settles it with the same parsed reply as Rust', () => {
+    const fixture = loadFixture('task-intake.json') as Record<string, unknown>;
+    const request = taskIntakeRequestSchema.parse(fixture.request);
+    const start = taskIntakeStartSchema.parse(fixture.start);
+    const reply = taskIntakeReplySchema.parse(fixture.reply);
+
+    expect(request.messages[0]).toMatchObject({ role: 'user' });
+    expect(start.conversationId).toMatch(/^chat-/);
+    expect(start.agent).toBe('fluid');
+    expect(reply.draft?.subtasks).toEqual(['Add button', 'Test export']);
   });
 });
 
