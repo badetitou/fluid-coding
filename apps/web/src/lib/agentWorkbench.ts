@@ -9,6 +9,7 @@ import type {
   NarrativeResponse,
 } from '@fluid-coding/contracts';
 import type { ApplicablePatch } from './patches';
+import { DEFAULT_AGENT_TRUST } from './agentTrustPref';
 
 export interface AgentWorkbenchState {
   /** Stable virtual agent id; the provider behind it comes from General settings. */
@@ -40,7 +41,7 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   activeConversationId: null,
   turns: [],
   sessions: [],
-  trust: 'propose',
+  trust: DEFAULT_AGENT_TRUST,
   narrativeId: 'deterministic',
   response: null,
   checkpoints: [],
@@ -105,7 +106,7 @@ export function agentWorkbenchReducer(
         ...state,
         activeConversationId: action.value.id,
         taskKey: action.value.taskKey,
-        trust: action.value.trust,
+        // The mode is the viewer's choice, not the conversation's: reopening a chat keeps it.
         prompt: turn?.prompt ?? '',
         submittedPrompt: turn?.prompt ?? null,
         turns: action.value.turns,
@@ -149,6 +150,7 @@ export function agentWorkbenchReducer(
       return {
         ...initialAgentWorkbenchState,
         pluginId: state.pluginId,
+        trust: state.trust,
         settings: state.settings,
         checkpoints: state.checkpoints,
         sessions: state.sessions,

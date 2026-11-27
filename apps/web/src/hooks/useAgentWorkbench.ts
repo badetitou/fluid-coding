@@ -10,6 +10,7 @@ import {
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
 import { announceAgentTurnFinished } from '../lib/agentEvents';
+import { defaultTrustStorage, readAgentTrust, writeAgentTrust } from '../lib/agentTrustPref';
 import { announceExternalGeneralSettings } from '../settings/events';
 import { modelPatch } from '../settings/model';
 import {
@@ -59,7 +60,11 @@ function announceFinishedTurn(
 }
 
 export function useAgentWorkbench(): AgentWorkbenchController {
-  const [state, dispatch] = useReducer(agentWorkbenchReducer, initialAgentWorkbenchState);
+  // The chat opens in the mode the viewer last chose here (Auto on first visit).
+  const [state, dispatch] = useReducer(agentWorkbenchReducer, undefined, () => ({
+    ...initialAgentWorkbenchState,
+    trust: readAgentTrust(defaultTrustStorage()),
+  }));
   const workspace = useWorkspaceFiles();
 
   const { reloadSessions, openSession, renameSession, deleteSession } = useChatSessions(
@@ -200,7 +205,10 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     state,
     setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
-    setTrust: (value) => dispatch({ type: 'trust', value }),
+    setTrust: (value) => {
+      writeAgentTrust(defaultTrustStorage(), value);
+      dispatch({ type: 'trust', value });
+    },
     setProvider,
     setModel,
     setNarrativeId: (value) => dispatch({ type: 'narrativeId', value }),
