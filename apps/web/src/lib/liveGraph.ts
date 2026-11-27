@@ -4,8 +4,10 @@ import type { TraceFlowNode } from './flowTypes';
 /** Pure helpers for the live analysis view: diff, position-preserving merge, polling policy. */
 
 export const POLL_INTERVAL_MS = 1000;
-/** The graph carries no "running" signal, so polling stops after this many unchanged polls. */
+/** The graph carries no "running" signal, so polling slows down after this many unchanged polls. */
 export const MAX_IDLE_POLLS = 10;
+export const IDLE_POLL_INTERVAL_MS = 3000;
+export const ERROR_RETRY_MS = 3000;
 /** At most this many nodes carry a CSS animation at once. */
 export const MAX_ANIMATED = 30;
 export const FOLLOW_DURATION_MS = 400;
@@ -16,39 +18,63 @@ export interface GraphDiff {
   newest: string | null;
 }
 
-export function diffGraph(prevNodeIds: ReadonlySet<string>, next: SessionGraph): GraphDiff {
+/** `visible` limits `added` (and so `newest`) to nodes actually on screen. */
+export function diffGraph(
+  prevNodeIds: ReadonlySet<string>,
+  next: SessionGraph,
+  visible?: ReadonlySet<string>,
+): GraphDiff {
   const nextIds = new Set(next.nodes.map((node) => node.id));
-  const added = next.nodes.map((node) => node.id).filter((id) => !prevNodeIds.has(id));
+  const added = next.nodes
+    .map((node) => node.id)
+    .filter((id) => !prevNodeIds.has(id) && (!visible || visible.has(id)));
   const removed = [...prevNodeIds].filter((id) => !nextIds.has(id));
   return { added, removed, newest: added.length ? (added[added.length - 1] ?? null) : null };
 }
 
-/** Cheap change fingerprint: a growing run changes at least one of these. */
+/** Change fingerprint: stats plus every node's identity, label, error, placement and state. */
 export function graphSignature(graph: SessionGraph): string {
   const { nodeCount, edgeCount, toolCallCount, totalDurationMs } = graph.stats;
-  return `${nodeCount}:${edgeCount}:${toolCallCount}:${totalDurationMs}`;
+  const nodes = graph.nodes
+    .map((n) =>
+      [n.id, n.label, n.errorType ?? '', n.parentId ?? '', n.x, n.y, n.durationMs, n.expanded ? 1 : 0].join('~'),
+    )
+    .join('|');
+  return `${nodeCount}:${edgeCount}:${toolCallCount}:${totalDurationMs}:${nodes}`;
 }
 
 export function nextIdleCount(idle: number, prev: SessionGraph | null, next: SessionGraph): number {
   return prev && graphSignature(prev) === graphSignature(next) ? idle + 1 : 0;
 }
 
-export function shouldPoll(idle: number): boolean {
-  return idle < MAX_IDLE_POLLS;
+/** 1 s while the graph changes, 3 s once it has been unchanged for MAX_IDLE_POLLS polls. */
+export function pollDelay(idle: number): number {
+  return idle >= MAX_IDLE_POLLS ? IDLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
 }
 
 /**
- * Keeps the position (and measured size) of nodes already on screen, including user drags;
- * new nodes take their laid-out position. Removed nodes disappear.
+ * Keeps the measured size and selection of nodes already on screen. Their position and parent
+ * follow the new layout, except for nodes the user dragged, which keep their position.
+ * New nodes take their laid-out position. Removed nodes disappear.
  */
 export function mergeNodes(
   current: readonly TraceFlowNode[],
   incoming: readonly TraceFlowNode[],
+  dragged: ReadonlySet<string> = new Set(),
 ): TraceFlowNode[] {
   const byId = new Map(current.map((node) => [node.id, node]));
   return incoming.map((node) => {
     const old = byId.get(node.id);
-    return old ? { ...old, type: node.type, data: node.data, style: node.style } : node;
+    if (!old) return node;
+    const { parentId: _drop, ...rest } = old;
+    return {
+      ...rest,
+      type: node.type,
+      data: node.data,
+      style: node.style,
+      position: dragged.has(node.id) ? old.position : node.position,
+      ...(node.parentId ? { parentId: node.parentId } : {}),
+    };
   });
 }
 

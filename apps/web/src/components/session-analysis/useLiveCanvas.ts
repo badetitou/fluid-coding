@@ -15,7 +15,8 @@ const RING_MS = 700;
 const ANNOUNCE_MS = 2000;
 
 function reducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /** Merges graph updates into canvas state without refit, animates arrivals, follows the newest. */
@@ -28,11 +29,13 @@ export function useLiveCanvas(graph: SessionGraph, mapped: TraceFlowNode[], live
   const animating = useRef(new Set<string>());
   const pending = useRef(0);
   const announceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const dragged = useRef(new Set<string>());
   const followRef = useRef(follow);
   followRef.current = follow;
 
   useEffect(() => {
-    const diff = diffGraph(knownIds.current, graph);
+    const diff = diffGraph(knownIds.current, graph, new Set(mapped.map((node) => node.id)));
     knownIds.current = new Set(graph.nodes.map((node) => node.id));
     const reduce = reducedMotion();
     const plan =
@@ -40,7 +43,7 @@ export function useLiveCanvas(graph: SessionGraph, mapped: TraceFlowNode[], live
         ? animationPlan(diff.added, diff.newest, MAX_ANIMATED - animating.current.size)
         : new Map<string, 'pop' | 'ring'>();
     setNodes((current) =>
-      mergeNodes(current, mapped).map((node) => {
+      mergeNodes(current, mapped, dragged.current).map((node) => {
         const fresh = plan.get(node.id);
         return fresh ? { ...node, data: { ...node.data, fresh } } : node;
       }),
@@ -49,20 +52,25 @@ export function useLiveCanvas(graph: SessionGraph, mapped: TraceFlowNode[], live
     ids.forEach((id) => animating.current.add(id));
     if (ids.length) {
       setTimeout(() => {
-          ids.forEach((id) => animating.current.delete(id));
-          setNodes((current) =>
-            current.map((node) =>
-              node.data.fresh ? { ...node, data: { ...node.data, fresh: null } } : node,
-            ),
-          );
+        ids.forEach((id) => animating.current.delete(id));
+        const done = new Set(ids);
+        setNodes((current) =>
+          current.map((node) =>
+            done.has(node.id) && node.data.fresh ? { ...node, data: { ...node.data, fresh: null } } : node,
+          ),
+        );
       }, RING_MS);
     }
 
     if (live && diff.added.length) {
       pending.current += diff.added.length;
       announceTimer.current ??= setTimeout(() => {
-        setAnnouncement(summarizeAdded(pending.current));
+        const text = summarizeAdded(pending.current);
         pending.current = 0;
+        // Clear first so an identical message is announced again.
+        setAnnouncement('');
+        clearTimeout(resetTimer.current);
+        resetTimer.current = setTimeout(() => setAnnouncement(text), 50);
         announceTimer.current = undefined;
       }, ANNOUNCE_MS);
     }
@@ -75,10 +83,19 @@ export function useLiveCanvas(graph: SessionGraph, mapped: TraceFlowNode[], live
     }
   }, [graph, mapped, live, setCenter, getZoom]);
 
-  useEffect(() => () => clearTimeout(announceTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(announceTimer.current);
+      clearTimeout(resetTimer.current);
+    },
+    [],
+  );
 
   const onNodesChange = useCallback((changes: NodeChangeset<TraceFlowNode>) => {
     setNodes((current) => changes.applyTo(current));
+  }, []);
+  const onNodeDragStop = useCallback((_event: unknown, node: { id: string }) => {
+    dragged.current.add(node.id);
   }, []);
   const stopFollow = useCallback(() => setFollow(false), []);
   /** A user-initiated move carries a DOM event; programmatic setCenter passes null. */
@@ -86,5 +103,5 @@ export function useLiveCanvas(graph: SessionGraph, mapped: TraceFlowNode[], live
     if (event) setFollow(false);
   }, []);
 
-  return { nodes, onNodesChange, follow, setFollow, stopFollow, onMoveStart, announcement };
+  return { nodes, onNodesChange, onNodeDragStop, follow, setFollow, stopFollow, onMoveStart, announcement };
 }

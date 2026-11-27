@@ -33,7 +33,7 @@ export function TraceCanvas({ graph, selectedId, live }: TraceCanvasProps) {
   const { onSelect } = useAnalysisActions();
   const mapped = useMemo(() => toFlowGraph(graph), [graph]);
   const renderedCount = useNodesStore((state) => state.nodes.length);
-  const { nodes, onNodesChange, follow, setFollow, stopFollow, onMoveStart, announcement } =
+  const { nodes, onNodesChange, onNodeDragStop, follow, setFollow, stopFollow, onMoveStart, announcement } =
     useLiveCanvas(graph, mapped.nodes, live);
   const onNodeClick = useCallback(
     (_event: MouseEvent, node: TraceFlowNode) => onSelect(node.id),
@@ -63,6 +63,7 @@ export function TraceCanvas({ graph, selectedId, live }: TraceCanvasProps) {
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         onNodesChange={onNodesChange}
+        onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
         onMoveStart={onMoveStart}
