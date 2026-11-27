@@ -78,7 +78,7 @@ pub(crate) async fn restore(
 }
 
 /// `github:owner/repo#12` -> `owner/repo`.
-fn forge_slug(key: &str) -> Option<&str> {
+pub(super) fn forge_slug(key: &str) -> Option<&str> {
     let (_, rest) = key.split_once(':')?;
     rest.rsplit_once('#').map(|(slug, _)| slug)
 }

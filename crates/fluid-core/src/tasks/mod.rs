@@ -1,3 +1,4 @@
+pub mod board_drop;
 pub mod brief;
 pub mod delivery;
 pub mod draft;
@@ -8,6 +9,7 @@ pub mod providers;
 pub mod store;
 
 pub mod github_issues;
+pub use board_drop::*;
 pub use brief::*;
 pub use delivery::*;
 pub use draft::*;

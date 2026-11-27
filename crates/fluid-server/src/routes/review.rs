@@ -60,10 +60,17 @@ pub(crate) async fn select(
     State(state): State<AppState>,
     Json(request): Json<SelectRequest>,
 ) -> Result<Json<ReviewStateView>, ApiError> {
-    let project = configured_project(&state).await?;
-    let Some(branch) = request.branch else {
-        workspace::replace(&state, &project, false).await?;
-        return Ok(Json(current_state(&state).await?));
+    focus(&state, request.branch).await?;
+    Ok(Json(current_state(&state).await?))
+}
+
+/// Points the views at a branch's checkout (or the main checkout when `None`). Shared by the topbar
+/// selector and a task card dropped on the Review column (#98).
+pub(crate) async fn focus(state: &AppState, branch: Option<String>) -> Result<(), ApiError> {
+    let project = configured_project(state).await?;
+    let Some(branch) = branch else {
+        workspace::replace(state, &project, false).await?;
+        return Ok(());
     };
     let base = state.workspace().await.impact.base.clone();
     let blocking_project = project.clone();
@@ -73,17 +80,17 @@ pub(crate) async fn select(
         .await
         .map_err(|error| ApiError::internal(format!("review task stopped: {error}")))??;
     match resolved {
-        Resolved::Main => workspace::replace(&state, &project, false).await?,
+        Resolved::Main => workspace::replace(state, &project, false).await?,
         Resolved::Worktree(path) => {
             let target = ReviewTarget {
                 branch,
                 path,
                 base: install_base,
             };
-            review::install(&state, &project, target).await?;
+            review::install(state, &project, target).await?;
         }
     }
-    Ok(Json(current_state(&state).await?))
+    Ok(())
 }
 
 enum Resolved {

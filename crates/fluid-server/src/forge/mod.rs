@@ -14,6 +14,7 @@ pub(crate) mod gitlab_device;
 mod http;
 mod issues;
 mod oauth_account;
+mod reviews_write;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

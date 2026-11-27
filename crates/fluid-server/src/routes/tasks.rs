@@ -3,14 +3,13 @@ use axum::{
     extract::{Path, Query, State},
 };
 use fluid_core::{
-    AgentRequest, ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch,
-    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, TrustMode, make_brief,
-    provider_manifests, serialize_local_markdown,
+    ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch, TaskProviderManifest, TaskQuery,
+    TaskSource, TaskStatus, make_brief, provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{AppState, agents, error::ApiError};
+use crate::{AppState, error::ApiError};
 
 pub(crate) async fn list_tasks(
     State(state): State<AppState>,
@@ -81,103 +80,6 @@ pub(crate) async fn get_task(
         .cloned()
         .map(Json)
         .ok_or_else(|| ApiError::not_found("task not found"))
-}
-
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct StartTaskResponse {
-    pub(crate) branch: String,
-    pub(crate) created: bool,
-    pub(crate) reused: bool,
-    pub(crate) worktree: String,
-    pub(crate) conversation_id: String,
-    pub(crate) agent: String,
-}
-
-/// Starts the selected task in an isolated worktree and runs the Fluid Agent on its brief in the
-/// background. Returns once the worktree and the pending conversation exist; the run settles the
-/// conversation later. The main checkout and its uncommitted work are never touched.
-pub(crate) async fn start_task(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-    Query(query): Query<BriefQuery>,
-) -> Result<Json<StartTaskResponse>, ApiError> {
-    let workspace = state.workspace().await;
-    let task = workspace
-        .tasks
-        .read()
-        .await
-        .get(&key)
-        .cloned()
-        .ok_or_else(|| ApiError::not_found("task not found"))?;
-    let branch = task
-        .branch
-        .clone()
-        .unwrap_or_else(|| fluid_core::branch_name(&task));
-    let project = {
-        let registry = state.inner.projects.read().await;
-        if !registry.is_configured() {
-            return Err(ApiError::bad_request(
-                "no configured project to start work in",
-            ));
-        }
-        registry
-            .active()
-            .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
-    };
-    let task_key = task.key.clone();
-    let worktree_branch = branch.clone();
-    let worktree_project = project.clone();
-    let worktree = tokio::task::spawn_blocking(move || {
-        fluid_index::start_task_worktree(&worktree_project, &task_key, &worktree_branch)
-    })
-    .await
-    .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
-
-    // Persist before the agent runs, so a crash mid-run never loses the in-progress state.
-    super::task_local::mark_started(&state, &task, &branch).await?;
-    let context = brief_context(&query);
-    let brief = make_brief(&task, &context);
-    let conversation_id = agents::new_conversation_id();
-    let request = AgentRequest {
-        model: None,
-        conversation_id: Some(conversation_id.clone()),
-        task_key: task.key.clone(),
-        prompt: fluid_core::handoff_prompt_for(&brief, &task),
-        // The task worktree is the isolation: the agent edits, runs the checks and commits there.
-        trust: TrustMode::Auto,
-        files: context.files_to_read.clone(),
-        brief: serde_json::to_value(&brief).ok(),
-    };
-    let agent = agents::build(
-        agents::FLUID_ID,
-        &state.inner.settings_path,
-        Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
-    )
-    .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
-    // The conversation exists before the run, so the dock can open it while the agent works.
-    state.inner.chat_sessions.lock().await.start_run(
-        &conversation_id,
-        agents::FLUID_ID,
-        &request,
-        &crate::time::now_iso(),
-    )?;
-    let root = worktree.path.clone();
-    tokio::spawn(agents::settle_background_run(
-        state.clone(),
-        agent,
-        request,
-        Some(root),
-    ));
-
-    Ok(Json(StartTaskResponse {
-        branch: worktree.branch,
-        created: worktree.created,
-        reused: worktree.reused,
-        worktree: worktree.path.to_string_lossy().to_string(),
-        conversation_id,
-        agent: agents::FLUID_ID.to_string(),
-    }))
 }
 
 pub(crate) async fn create_task(
