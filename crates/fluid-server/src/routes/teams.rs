@@ -8,7 +8,7 @@ use fluid_core::{PluginKind, TeamsDocument};
 
 use crate::{AppState, agents, error::ApiError};
 
-async fn workspace_root(state: &AppState) -> Result<PathBuf, ApiError> {
+pub(super) async fn workspace_root(state: &AppState) -> Result<PathBuf, ApiError> {
     let registry = state.inner.projects.read().await;
     match registry.active() {
         Some(project) if registry.is_configured() => Ok(PathBuf::from(project.workspace_root)),
@@ -18,7 +18,7 @@ async fn workspace_root(state: &AppState) -> Result<PathBuf, ApiError> {
     }
 }
 
-fn provider_ids() -> Vec<String> {
+pub(super) fn provider_ids() -> Vec<String> {
     agents::registry()
         .into_iter()
         .filter(|manifest| manifest.kind == PluginKind::Agent)

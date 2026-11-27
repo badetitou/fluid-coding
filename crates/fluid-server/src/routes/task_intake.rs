@@ -112,7 +112,7 @@ pub(crate) fn validate_messages(messages: &[IntakeMessage]) -> Result<(), String
 
 /// Asks for one JSON object, so the reply can be parsed without trusting prose.
 pub(crate) fn build_prompt(messages: &[IntakeMessage]) -> String {
-    let mut prompt = String::from(
+    build_prompt_with(
         "You help the user turn an idea into an issue for this repository. \
          Ask at most two short questions per turn about the goal, scope and acceptance criteria. \
          Once the outcome is clear, propose a draft.\n\
@@ -121,7 +121,13 @@ pub(crate) fn build_prompt(messages: &[IntakeMessage]) -> String {
          \"body\": \"<markdown with Context, Acceptance criteria as - [ ] items, and Out of scope>\", \
          \"subtasks\": [\"<small step>\"]}}\n\
          Set \"draft\" to null while you still need answers.\n\nConversation so far:\n",
-    );
+        messages,
+    )
+}
+
+/// Appends the transcript to `intro`; shared by the intake and the Teams assistant.
+pub(crate) fn build_prompt_with(intro: &str, messages: &[IntakeMessage]) -> String {
+    let mut prompt = String::from(intro);
     for message in messages {
         let speaker = match message.role {
             IntakeRole::User => "User",

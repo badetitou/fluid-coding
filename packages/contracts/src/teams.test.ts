@@ -2,7 +2,44 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { teamsDocumentSchema } from './teams';
+import {
+  teamsAssistantReplySchema,
+  teamsAssistantRequestSchema,
+  teamsDocumentSchema,
+} from './teams';
+
+const read = (name: string): unknown =>
+  JSON.parse(
+    readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), `../../../fixtures/contracts/${name}`),
+      'utf8',
+    ),
+  );
+
+describe('teams assistant fixtures', () => {
+  it('parses the request and the reply with a proposal', () => {
+    const request = teamsAssistantRequestSchema.parse(read('teams-assistant-request.json'));
+    expect(request.messages[0]?.role).toBe('user');
+    const reply = teamsAssistantReplySchema.parse(read('teams-assistant-reply.json'));
+    expect(reply.proposal?.teams[0]?.members).toHaveLength(2);
+  });
+
+  it('accepts a plain reply and rejects a missing proposal field', () => {
+    expect(teamsAssistantReplySchema.parse({ reply: 'Which roles?', proposal: null }).proposal).toBe(
+      null,
+    );
+    expect(teamsAssistantReplySchema.safeParse({ reply: 'x' }).success).toBe(false);
+  });
+
+  it('rejects an unknown message role', () => {
+    expect(
+      teamsAssistantRequestSchema.safeParse({
+        messages: [{ role: 'system', content: 'x' }],
+        teams: { teams: [] },
+      }).success,
+    ).toBe(false);
+  });
+});
 
 const fixture = resolve(
   dirname(fileURLToPath(import.meta.url)),
