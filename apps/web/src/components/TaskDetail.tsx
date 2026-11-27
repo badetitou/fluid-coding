@@ -83,6 +83,14 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
         <button
           type="button"
           className="btn btn-small"
+          onClick={() => onMove(task.key, { autowork: !task.autowork })}
+          title="When enabled, the global autowork queue can start this task when no agent is running."
+        >
+          {task.autowork ? 'Autowork on' : 'Set autowork'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
           onClick={() => onStart(task.key)}
           title="Create an isolated worktree and run the Fluid Agent on this brief"
         >

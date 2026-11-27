@@ -16,6 +16,7 @@ use tracing::info;
 
 mod agents;
 mod app_state;
+mod autowork;
 mod chat_sessions;
 mod demo;
 mod error;
@@ -45,10 +46,9 @@ pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, R
 
 /// `port` is the loopback port the listener is bound to; it defines the allowed Host and Origin.
 pub fn demo_app(port: u16) -> Result<Router, serde_json::Error> {
-    Ok(secured_app(
-        AppState::try_new()?,
-        security::Policy::from_env(port),
-    ))
+    let state = AppState::try_new()?;
+    autowork::spawn(state.clone());
+    Ok(secured_app(state, security::Policy::from_env(port)))
 }
 
 fn secured_app(state: AppState, policy: security::Policy) -> Router {

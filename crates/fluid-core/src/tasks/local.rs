@@ -80,6 +80,10 @@ pub fn parse_local_issue(text: &str) -> Result<ParsedIssue, TaskError> {
         branch: optional(&meta, "branch"),
         remote_url,
         remote_key,
+        autowork: meta
+            .get("autowork")
+            .and_then(Option::as_deref)
+            .is_some_and(|value| matches!(value.trim(), "true" | "yes" | "1")),
         created_at,
         updated_at,
         links: super::model::TaskLinks {
@@ -115,6 +119,14 @@ pub fn serialize_local_markdown(task: &Task) -> String {
         ),
         kv("branch", task.branch.clone()),
         kv("remote", task.remote_url.clone()),
+        kv(
+            "autowork",
+            if task.autowork {
+                Some("true".to_string())
+            } else {
+                None
+            },
+        ),
         kv("created", Some(task.created_at.clone())),
         kv("updated", Some(task.updated_at.clone())),
         kv("labels", joined(&task.labels)),
@@ -263,6 +275,17 @@ mod tests {
             parse_local_markdown(&text).expect("reparse").title,
             task.title
         );
+    }
+
+    #[test]
+    fn autowork_round_trips_through_local_markdown() {
+        let mut task = parse_local_markdown(SAMPLE).expect("parse");
+        assert!(!task.autowork);
+        task.autowork = true;
+        let text = serialize_local_markdown(&task);
+        assert!(text.contains("autowork: true"));
+        let round = parse_local_markdown(&text).expect("reparse");
+        assert!(round.autowork);
     }
 
     #[test]

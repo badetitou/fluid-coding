@@ -126,6 +126,11 @@ pub(crate) fn stop_run(conversation_id: &str) -> bool {
     true
 }
 
+/// Whether any agent CLI run is currently in flight anywhere in this server process.
+pub(crate) fn has_active_runs() -> bool {
+    !registry().is_empty()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

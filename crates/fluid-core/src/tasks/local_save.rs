@@ -12,6 +12,7 @@ const KNOWN_KEYS: &[&str] = &[
     "parent",
     "branch",
     "remote",
+    "autowork",
     "created",
     "updated",
     "labels",

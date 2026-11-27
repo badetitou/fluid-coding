@@ -42,6 +42,7 @@ export const taskSchema = z.object({
   branch: z.string().optional(),
   remoteUrl: z.string().optional(),
   remoteKey: z.string().optional(),
+  autowork: z.boolean().default(false),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   links: taskLinksSchema.default({ symbols: [], cells: [], changes: [], pullRequests: [] }),
@@ -77,6 +78,7 @@ export const taskPatchSchema = z.object({
   labels: z.array(z.string()).optional(),
   milestone: z.string().optional(),
   branch: z.string().optional(),
+  autowork: z.boolean().optional(),
 });
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
 
