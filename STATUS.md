@@ -104,6 +104,11 @@ Updated: 2026-11-27
   then `GET /api/tasks/intake/{id}` returns the parsed draft issue with sub-tasks. The user reviews it
   before the normal `POST /api/tasks` creates it. Intake conversations appear in dock history but are
   still propose-only, with no shared active conversation.
+- **GitHub tasks show their linked pull requests and CI checks** (#95): the task panel lists the
+  requests from the task's branch or with a `Closes/Fixes/Resolves #N` body, each with its state and
+  aggregated checks (success, failure, pending, or an explicit "no checks"). `GET
+  /api/tasks/{key}/pull-requests` reads it on demand; a failed forge read is a visible error in the
+  panel. GitLab merge requests are not read yet.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.

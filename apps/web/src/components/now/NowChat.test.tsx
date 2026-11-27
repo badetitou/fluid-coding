@@ -45,4 +45,29 @@ describe('NowChat without matchMedia', () => {
     // The latest user turn belongs to the live run, so it appears once.
     expect(html.match(/Add CSV export/g)).toHaveLength(1);
   });
+
+  it('shows each message of a multi-message thread once while the agent thinks', () => {
+    const settled = {
+      prompt: 'Export CSV', agentSession: '', messages: ['Which format?'], patches: [], narrative: null,
+      createdAt: '2026-11-27T09:00:00Z', pending: false, tools: [],
+    } as unknown as ChatTurn;
+    const asking = {
+      ...controller,
+      messages: [
+        { role: 'user', content: 'Export CSV' },
+        { role: 'assistant', content: 'Which format?' },
+        { role: 'user', content: 'Add CSV export' },
+      ],
+      phase: 'asking',
+      sent: 'Add CSV export',
+      conversationId: 'chat-intake-1',
+      // The session holds the whole thread; the composer keeps only the live turn (see liveTurns).
+      progress: [runningTurn],
+    } as unknown as TaskComposerController;
+    const html = renderToStaticMarkup(<NowChat controller={asking} agentLabel="Fluid Agent" />);
+    expect(html.match(/Export CSV/g)).toHaveLength(1);
+    expect(html.match(/Which format\?/g)).toHaveLength(1);
+    expect(html.match(/Add CSV export/g)).toHaveLength(1);
+    expect(html.match(/Checking the Board/g)).toHaveLength(1);
+  });
 });

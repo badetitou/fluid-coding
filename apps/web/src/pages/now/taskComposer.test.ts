@@ -8,6 +8,7 @@ import {
   composerReducer,
   draftPreview,
   initialComposerState,
+  liveTurns,
   sendLabel,
   shortcutSends,
   visibleTurns,
@@ -81,6 +82,15 @@ describe('composerReducer', () => {
     expect(streamingState.progress).toEqual(streaming);
     expect(streamingState.draft).toBeNull();
     expect(streamingState.phase).toBe('asking');
+  });
+
+  it('keeps only the pending turn live when the session holds the whole thread', () => {
+    const settled = { prompt: 'Export', messages: ['Which format?'], tools: [], pending: false } as unknown as ChatTurn;
+    const thread = [settled, ...streaming] as ChatTurn[];
+    const asking = sending(initialComposerState, 'CSV please');
+    const live = composerReducer(asking, { type: 'intake-progress', request: asking.request, turns: thread });
+    expect(live.progress).toEqual(streaming);
+    expect(liveTurns(thread)).toEqual(streaming);
   });
 
   it('clears the live turn on settle, and ignores progress from an older request', () => {

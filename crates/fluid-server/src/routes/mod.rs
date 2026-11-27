@@ -28,6 +28,7 @@ mod task_intake_reply;
 mod task_local;
 mod task_merge;
 mod task_start;
+mod task_pull_requests;
 mod tasks;
 mod teams;
 mod teams_assistant;
@@ -105,6 +106,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/drop", post(task_drop::drop_on_column))
         .route("/tasks/{key}/start", post(task_start::start_task))
         .route("/tasks/{key}/comment", post(task_comment::comment_task))
+        .route(
+            "/tasks/{key}/pull-requests",
+            get(task_pull_requests::linked_pull_requests),
+        )
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
         .route("/edits", get(edit::list_patches))
