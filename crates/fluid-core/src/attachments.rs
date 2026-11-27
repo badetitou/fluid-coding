@@ -141,4 +141,21 @@ mod tests {
         attachment.status = Some(AttachmentStatus::Ready);
         assert!(prompt_line(&attachment).contains("use its content in your answer"));
     }
+
+    const FIXTURE: &str = include_str!("../../../fixtures/contracts/attachments.json");
+
+    #[test]
+    fn the_shared_fixture_round_trips_through_the_agent_request() {
+        let fixture: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        let request: crate::AgentRequest =
+            serde_json::from_value(fixture["request"].clone()).unwrap();
+        assert_eq!(request.attachments.len(), 3);
+        assert_eq!(
+            request.attachments[0].absolute_path,
+            "/Users/me/Documents/spec.pdf"
+        );
+        assert_eq!(request.attachments[0].status, None);
+        let back = serde_json::to_value(&request).unwrap();
+        assert_eq!(back, fixture["request"]);
+    }
 }

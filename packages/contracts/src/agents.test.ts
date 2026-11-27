@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agentCliOutputSchema,
+  attachmentRefSchema,
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
@@ -28,6 +29,26 @@ const patch = {
   ],
   summary: 'parser fix',
 };
+
+describe('attachments on agent requests', () => {
+  it('defaults to no attachments and rejects a blank path or an unknown status', () => {
+    const plain = agentRequestSchema.parse({ taskKey: 'chat', prompt: 'hi' });
+    expect(plain.attachments).toEqual([]);
+    const blank = agentRequestSchema.safeParse({
+      taskKey: 'chat',
+      prompt: 'hi',
+      attachments: [{ id: 'a', name: 'x.pdf', absolutePath: ' ', mediaType: 'application/pdf' }],
+    });
+    expect(blank.success).toBe(false);
+    expect(attachmentRefSchema.safeParse({ id: 'a', name: 'x.pdf', absolutePath: '/x.pdf', mediaType: 'application/pdf', status: 'lost' }).success).toBe(false);
+  });
+
+  it('refuses more attachments than one message may carry', () => {
+    const one = { id: 'a', name: 'x.pdf', absolutePath: '/x.pdf', mediaType: 'application/pdf' };
+    const tooMany = Array.from({ length: 11 }, (_, i) => ({ ...one, id: `a${i}` }));
+    expect(agentRequestSchema.safeParse({ taskKey: 'chat', prompt: 'hi', attachments: tooMany }).success).toBe(false);
+  });
+});
 
 describe('agentRequestSchema', () => {
   it('defaults to propose mode with no files or brief', () => {

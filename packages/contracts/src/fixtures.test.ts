@@ -3,6 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  agentRequestSchema,
+  attachmentRefSchema,
   changeBriefSchema,
   chatSessionSchema,
   codeMatrixSchema,
@@ -235,5 +237,25 @@ describe('now fixture', () => {
     expect(now.modelHealth?.impactedCells.items).toHaveLength(2);
     expect(now.modelHealth?.cycles.count).toBe(0);
     expect(now.errors).toEqual([]);
+  });
+});
+
+describe('attachments fixture', () => {
+  it('parses the chat request and each reference in the shared fixture', () => {
+    const fixture = loadFixture('attachments.json') as {
+      request: unknown;
+      statuses: { status: string }[];
+    };
+    const request = agentRequestSchema.parse(fixture.request);
+    expect(request.attachments).toHaveLength(3);
+    for (const attachment of request.attachments) {
+      expect(attachmentRefSchema.parse(attachment).absolutePath.startsWith('/')).toBe(true);
+    }
+    expect(fixture.statuses.map((entry) => entry.status)).toEqual([
+      'ready',
+      'unsupported',
+      'missing',
+      'unreadable',
+    ]);
   });
 });
