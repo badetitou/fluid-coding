@@ -47,6 +47,8 @@ export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 export const generalSettingsPatchSchema = z.object({
   selected: llmProviderIdSchema.nullable().optional(),
   commands: z.partialRecord(llmProviderIdSchema, z.string()).optional(),
+  // Drops these providers' command overrides, so their own proposal applies again.
+  clearCommands: z.array(llmProviderIdSchema).optional(),
   theme: themeIdSchema.optional(),
   railPosition: railPositionSchema.optional(),
   sessionTracing: z.boolean().optional(),
