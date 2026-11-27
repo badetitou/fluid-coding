@@ -31,6 +31,7 @@ struct Running {
     handle: Handle<SocketAddr>,
     address: SocketAddr,
     fingerprint: String,
+    task: tokio::task::JoinHandle<()>,
 }
 
 #[derive(Default)]
@@ -121,21 +122,27 @@ impl PairingService {
         Ok(self.status().await)
     }
 
-    /// Closes the listener and signs every device out.
+    /// Closes the listener and signs every device out. The listener guard is held throughout, so a
+    /// concurrent `start` cannot hand out an offer that this call then wipes.
     pub(crate) async fn stop(&self) -> Status {
-        if let Some(running) = self.running.lock().await.take() {
-            running
-                .handle
+        let mut running = self.running.lock().await;
+        if let Some(live) = running.take() {
+            live.handle
                 .graceful_shutdown(Some(std::time::Duration::from_secs(2)));
-            info!(address = %running.address, "pairing listener stopped");
+            info!(address = %live.address, "pairing listener stopped");
         }
         lock(&self.registry).clear();
+        drop(running);
         self.status().await
     }
 
     /// Starts the listener when needed and opens a fresh one-time offer.
     pub(crate) async fn start(&self, state: &AppState) -> Result<Offer, ApiError> {
         let mut running = self.running.lock().await;
+        // A serve task that died leaves a stale handle behind: start over rather than reuse it.
+        if running.as_ref().is_some_and(|live| live.task.is_finished()) {
+            running.take();
+        }
         if running.is_none() {
             *running = Some(self.listen(state).await?);
         }
@@ -182,7 +189,7 @@ impl PairingService {
         let server = axum_server::from_tcp_rustls(listener, config)
             .map_err(|error| ApiError::internal(error.to_string()))?
             .handle(handle.clone());
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
             if let Err(error) = server.serve(app.into_make_service()).await {
                 warn!(%error, "pairing listener ended with an error");
             }
@@ -192,6 +199,7 @@ impl PairingService {
             handle,
             address,
             fingerprint: identity.fingerprint,
+            task,
         })
     }
 }

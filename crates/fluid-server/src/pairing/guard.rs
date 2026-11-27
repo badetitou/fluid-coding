@@ -11,7 +11,8 @@ use axum::{
 
 use super::PairingService;
 
-pub(crate) const COOKIE: &str = "fluid_device";
+/// `__Host-` forces Secure, Path=/ and no Domain, so a sibling subdomain or insecure origin cannot set it.
+pub(crate) const COOKIE: &str = "__Host-fluid_device";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Access {
@@ -100,7 +101,7 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert(
             header::COOKIE,
-            "a=1; fluid_device=abc; b=2".parse().unwrap(),
+            "a=1; __Host-fluid_device=abc; b=2".parse().unwrap(),
         );
         assert_eq!(cookie_value(&headers, COOKIE), Some("abc"));
         assert_eq!(cookie_value(&headers, "missing"), None);

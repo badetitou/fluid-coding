@@ -3,7 +3,7 @@
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Path, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::post,
@@ -24,7 +24,11 @@ pub(crate) fn manage_routes(state: AppState) -> Router {
 
 pub(crate) fn lan_routes(state: AppState) -> Router {
     Router::new()
-        .route("/pair/redeem", post(redeem))
+        // Unauthenticated and reachable from the whole network: a token is a few dozen bytes.
+        .route(
+            "/pair/redeem",
+            post(redeem).layer(DefaultBodyLimit::max(512)),
+        )
         .with_state(state)
 }
 

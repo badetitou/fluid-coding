@@ -3,7 +3,7 @@
 use std::net::Ipv4Addr;
 
 use aws_lc_rs::digest;
-use rcgen::{CertificateParams, KeyPair, date_time_ymd};
+use rcgen::{CertificateParams, ExtendedKeyUsagePurpose, KeyPair, date_time_ymd};
 
 use super::registry::hex;
 use crate::time::{iso_at, now_unix};
@@ -21,6 +21,8 @@ pub(crate) fn self_signed(ip: Ipv4Addr) -> Result<Identity, rcgen::Error> {
     let (year, month) = year_month(&iso_at(now_unix()));
     params.not_before = date_time_ymd(year, month, 1);
     params.not_after = date_time_ymd(year + 1, month, 1);
+    // Some iOS versions reject a server certificate that does not declare serverAuth.
+    params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
     let key = KeyPair::generate()?;
     let cert = params.self_signed(&key)?;
     Ok(Identity {

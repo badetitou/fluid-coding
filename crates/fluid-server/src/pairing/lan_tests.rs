@@ -20,7 +20,7 @@ async fn call(app: &Router, request: Request<Body>) -> Response {
 fn get(path: &str, host: &str, cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::get(path).header(header::HOST, host);
     if let Some(cookie) = cookie {
-        builder = builder.header(header::COOKIE, format!("fluid_device={cookie}"));
+        builder = builder.header(header::COOKIE, format!("__Host-fluid_device={cookie}"));
     }
     builder.body(Body::empty()).expect("request")
 }
@@ -48,7 +48,7 @@ fn session_from(response: &Response) -> String {
     cookie
         .split(';')
         .next()
-        .and_then(|pair| pair.strip_prefix("fluid_device="))
+        .and_then(|pair| pair.strip_prefix("__Host-fluid_device="))
         .expect("value")
         .to_string()
 }
@@ -126,7 +126,7 @@ async fn a_paired_phone_cannot_manage_pairing_or_reach_telemetry() {
     }
     let ingest = Request::post("/_telemetry/v1/traces")
         .header(header::HOST, HOST)
-        .header(header::COOKIE, format!("fluid_device={secret}"))
+        .header(header::COOKIE, format!("__Host-fluid_device={secret}"))
         .body(Body::empty())
         .expect("request");
     assert_eq!(call(&app, ingest).await.status(), StatusCode::FORBIDDEN);
@@ -188,4 +188,40 @@ async fn http2_requests_carry_the_host_in_the_uri_authority() {
         .body(Body::empty())
         .expect("request");
     assert_eq!(call(&app, foreign).await.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn path_tricks_never_reach_the_api_without_a_device() {
+    let state = state();
+    let app = crate::lan_app(state, ORIGIN);
+    for path in [
+        "//api/health",
+        "/API/health",
+        "/api%2Fhealth",
+        "/api/../api/health",
+    ] {
+        let body = call(&app, get(path, HOST, None)).await;
+        // Either the guard refuses, or the static fallback answers: never the JSON API.
+        assert_ne!(
+            body.headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok()),
+            Some("application/json"),
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_redeem_body_is_capped() {
+    let state = state();
+    let app = crate::lan_app(state, ORIGIN);
+    let mut request = redeem(&"a".repeat(4096));
+    request
+        .headers_mut()
+        .insert(header::CONTENT_LENGTH, "4096".parse().expect("len"));
+    assert_eq!(
+        call(&app, request).await.status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
 }

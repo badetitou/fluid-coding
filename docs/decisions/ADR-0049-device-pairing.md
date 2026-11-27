@@ -16,7 +16,7 @@ Opening the existing listener to the network would hand the whole API to anyone 
 ## Decision
 
 1. **A second, opt-in listener.** Nothing listens on the network until the user clicks the button.
-   `POST /api/pair/start` (loopback listener only) binds `0.0.0.0` on a free port, serves the same
+   `POST /api/pair/start` (loopback listener only) binds the computer's private LAN address (never `0.0.0.0`) on a free port, serves the same
    web assets and API, and `POST /api/pair/stop` (or quitting the app) closes it and revokes every
    device. The loopback listener and ADR-0030 are unchanged.
 2. **HTTPS with an in-memory self-signed certificate** (rcgen, rustls), issued for the LAN IP at
@@ -26,7 +26,7 @@ Opening the existing listener to the network would hand the whole API to anyone 
    token is 256 bits from the OS RNG, valid 5 minutes, single use, kept in the URL *fragment* so it
    is never sent to a server, logged or put in a `Referer`. The pair page posts it to
    `POST /api/pair/redeem`, which answers with a random 256-bit session in an
-   `HttpOnly; Secure; SameSite=Strict` cookie. Comparisons are constant time.
+   `__Host-` prefixed `HttpOnly; Secure; SameSite=Strict` cookie. The unauthenticated redeem body is capped at 512 bytes. Comparisons are constant time.
 4. **Everything on the network listener except static assets and `redeem` requires that cookie.**
    The pairing management routes (`start`, `stop`, `status`, revoke) are mounted on the loopback
    router only, so a paired phone cannot pair further devices or stop the listener.
@@ -44,7 +44,8 @@ Opening the existing listener to the network would hand the whole API to anyone 
   token dies on first use.
 - The self-signed certificate changes on every start, so the phone warns again after a restart.
   Persisting a certificate is a follow-up.
-- Cookies are scoped per host and port, so a paired phone does not share state with other origins.
+- Browsers do not scope cookies by port: any other service on the computer's LAN address receives the
+  device cookie. The `__Host-` prefix and the 24-hour lifetime limit this; they do not remove it.
 
 ## Alternatives considered
 
