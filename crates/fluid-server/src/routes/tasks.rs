@@ -166,7 +166,7 @@ pub(crate) async fn start_task(
         state.clone(),
         agent,
         request,
-        root,
+        Some(root),
     ));
 
     Ok(Json(StartTaskResponse {

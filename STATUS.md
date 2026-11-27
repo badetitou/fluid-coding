@@ -59,6 +59,9 @@ Updated: 2026-11-26
   `fluid` reads the provider selected in Settings → General, spawns its configured CLI with the prompt
   as argv in the active project root, and maps JSON or plain text to a validated `AgentResponse`.
   CLI errors surface in the dock; with no selection the run is refused. `fake` is now demo-only.
+- **Agent runs stream** ([ADR-0041](./docs/decisions/ADR-0041-streamed-agent-runs.md)): the dock starts a run
+  in the background, shows each tool call in a collapsible list and the answer's text as it is written.
+  Claude (`stream-json`) and opencode (`--format json`) stream; other CLIs still answer at the end.
 - **Start Work is a real agent handoff** ([ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md)):
   the Tasks board creates or reuses a per-task git worktree under `.fluid-coding/worktrees/`, runs the
   Fluid Agent from Settings on the deterministic brief, opens the recorded conversation in the dock,

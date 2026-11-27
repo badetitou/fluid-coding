@@ -32,6 +32,8 @@ export interface AgentControlsActions {
   onToggleContext(): void;
   onToggleSettings(): void;
   onRun(): void;
+  /** Shown in place of Send while a run is busy; absent where a run cannot be stopped. */
+  onStop?(): void;
 }
 
 interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; }
@@ -108,11 +110,16 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
       <div className="composer-meta-actions">
         <button type="button" className="composer-icon" aria-label="Task and agent settings"
           aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}>⚙</button>
-        <button type="submit" className="send-button" disabled={busy || !canSend}
-          aria-label={sendAriaLabel ?? 'Send message'}
-          title={sendTitle ?? 'Send with Enter · Shift+Enter for a newline'}>
-          {busy ? '•••' : '↵'}
-        </button>
+        {busy && actions.onStop ? (
+          <button type="button" className="send-button stop-button" aria-label="Stop the running agent"
+            title="Stop the running agent" onClick={actions.onStop}>■</button>
+        ) : (
+          <button type="submit" className="send-button" disabled={busy || !canSend}
+            aria-label={sendAriaLabel ?? 'Send message'}
+            title={sendTitle ?? 'Send with Enter · Shift+Enter for a newline'}>
+            {busy ? '•••' : '↵'}
+          </button>
+        )}
       </div>
     </div>
   );

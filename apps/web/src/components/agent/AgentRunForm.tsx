@@ -25,6 +25,7 @@ export interface AgentRunFormActions {
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
   onRun(): void;
+  onStop(): void;
 }
 
 interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; }
@@ -43,7 +44,7 @@ export function AgentRunForm({ state, actions }: AgentRunFormProps) {
         placeholder: 'Ask about the codebase, fix an issue, or review your changes…', status: '',
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
-        onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel }}
+        onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}
       controls={{ trust: state.trust, settings: state.settings, files: state.files,
         command: state.identity.command }}
       details={<label>Issue<input value={state.taskKey} onChange={(event) => actions.onTaskKey(event.target.value)} /></label>}

@@ -80,6 +80,7 @@ fn plain_cli_output_becomes_a_message_from_the_selected_provider() {
     let response = execute(
         &request(TrustMode::Propose),
         &config("echo hello from the CLI"),
+        None,
     )
     .expect("echo succeeds");
     assert_eq!(response.agent, "claude");
@@ -98,6 +99,7 @@ fn a_missing_program_is_reported_as_a_plugin_error() {
     let error = execute(
         &request(TrustMode::Propose),
         &config("/definitely/not/a/fluid-agent-program --flag"),
+        None,
     )
     .expect_err("missing program");
     assert_eq!(error.plugin, "fluid");
@@ -184,7 +186,7 @@ fn echo_args(trust: TrustMode, cwd: Option<Workdir>) -> String {
         cwd,
         ..config("echo")
     };
-    let response = execute(&request(trust), &config).expect("echo succeeds");
+    let response = execute(&request(trust), &config, None).expect("echo succeeds");
     response.messages.join("\n")
 }
 
@@ -192,8 +194,11 @@ fn echo_args(trust: TrustMode, cwd: Option<Workdir>) -> String {
 fn a_task_worktree_in_auto_mode_gets_the_provider_flags_before_the_prompt() {
     let root = std::env::temp_dir();
     let output = echo_args(TrustMode::Auto, Some(Workdir::TaskWorktree(root)));
+    // Claude runs print the stream format (ADR-0040 flags follow it), then the prompt.
     assert!(
-        output.starts_with("--permission-mode acceptEdits --allowedTools=Bash You are an agent"),
+        output.starts_with(
+            "--output-format stream-json --verbose --include-partial-messages --permission-mode acceptEdits --allowedTools=Bash You are an agent"
+        ),
         "{output}"
     );
     assert!(output.contains("isolated git worktree"), "{output}");
@@ -203,7 +208,12 @@ fn a_task_worktree_in_auto_mode_gets_the_provider_flags_before_the_prompt() {
 fn the_main_checkout_never_gets_write_flags() {
     let root = std::env::temp_dir();
     let output = echo_args(TrustMode::Auto, Some(Workdir::Project(root)));
-    assert!(output.starts_with("You are an agent"), "{output}");
+    assert!(
+        output.starts_with(
+            "--output-format stream-json --verbose --include-partial-messages You are an agent"
+        ),
+        "{output}"
+    );
     assert!(!output.contains("--permission-mode"), "{output}");
     assert!(output.contains("Do not write files"), "{output}");
 }
@@ -224,4 +234,94 @@ fn an_unfenced_trailing_answer_parses_and_text_after_it_is_an_error() {
     );
     let trailing = "{\n  \"messages\": [\"ok\"]\n}\nThat is all.";
     assert!(parse_json(trailing, "fluid").is_err());
+}
+
+#[tokio::test]
+async fn a_stopped_run_settles_as_stopped_by_the_user() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("fluid-cli-stop-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    // A stand-in agent that never answers: it replaces itself with `sleep`, so the test waits for nothing else.
+    let script = dir.join("slow-agent");
+    std::fs::write(&script, "#!/bin/sh\nexec sleep 30\n").expect("script");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    let conversation = "chat-cli-stop-test";
+    let mut request = request(TrustMode::Propose);
+    request.conversation_id = Some(conversation.into());
+    let command = script.to_string_lossy().to_string();
+    let running = tokio::spawn(run(request, config(&command), None));
+    let mut stopped = false;
+    for _ in 0..250 {
+        if stop_run(conversation) {
+            stopped = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(stopped, "the run never registered");
+    let error = running
+        .await
+        .expect("join")
+        .expect_err("a stopped run fails");
+    assert_eq!(error.message, STOPPED_BY_USER);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Records every progress event a run reports, in order.
+#[derive(Default)]
+struct Recorder(std::sync::Mutex<Vec<fluid_core::AgentEvent>>);
+
+impl fluid_core::AgentProgress for Recorder {
+    fn emit(&self, event: fluid_core::AgentEvent) {
+        self.0.lock().expect("recorder").push(event);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_streaming_claude_run_reports_progress_and_settles_on_its_result() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // A stand-in for `claude` that prints the stream format: text, a tool call and its result, then
+    // the result event that carries the answer contract.
+    let script = std::env::temp_dir().join(format!("fluid-stream-{}.sh", std::process::id()));
+    std::fs::write(
+        &script,
+        r#"#!/bin/sh
+cat <<'EOF_STREAM'
+{"type":"system","subtype":"init"}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Reading the parser."}}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_9","name":"Read","input":{"file_path":"src/parser.ts"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_9","content":"export const x = 1;"}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"{\"messages\":[\"Parser read.\"],\"patches\":[]}"}
+EOF_STREAM
+"#,
+    )
+    .expect("write stand-in");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+        .expect("make it executable");
+
+    let recorder = Arc::new(Recorder::default());
+    let progress: Arc<dyn fluid_core::AgentProgress> = recorder.clone();
+    let response = execute(
+        &request(TrustMode::Propose),
+        &config(script.to_str().expect("utf-8 path")),
+        Some(progress.as_ref()),
+    );
+    std::fs::remove_file(&script).ok();
+    let response = response.expect("stand-in succeeds");
+
+    let events = recorder.0.lock().expect("recorder").clone();
+    assert!(events.contains(&fluid_core::AgentEvent::Text("Reading the parser.".into())));
+    assert!(events.iter().any(|event| matches!(
+        event,
+        fluid_core::AgentEvent::ToolStarted(tool) if tool.name == "Read" && tool.summary == "src/parser.ts"
+    )));
+    assert!(events.contains(&fluid_core::AgentEvent::ToolFinished {
+        id: "toolu_9".into(),
+        status: fluid_core::ToolStatus::Done,
+        output: Some("export const x = 1;".into()),
+    }));
+    // The settled answer is the contract's messages, not the raw result envelope.
+    assert_eq!(response.messages, ["Parser read."]);
 }

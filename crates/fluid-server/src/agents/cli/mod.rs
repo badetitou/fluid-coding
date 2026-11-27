@@ -1,9 +1,19 @@
 //! Command execution for configured agents. Prompts are argv, never a shell string; every value
-//! returned by a CLI is parsed into the core contract before it reaches a caller.
+//! returned by a CLI is parsed into the core contract before it reaches a caller. While the process
+//! runs, its output lines are read as they come and reported as progress (see `stream`).
 
-use std::{future::Future, pin::Pin, process::Command};
+use std::{
+    future::Future,
+    io::{BufRead, BufReader, Read},
+    pin::Pin,
+    process::{Command, Stdio},
+    sync::Arc,
+};
 
-use fluid_core::{AgentRequest, AgentResponse, PluginError};
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
+
+use fluid_core::{AgentProgress, AgentRequest, AgentResponse, PluginError};
 use tokio::task::spawn_blocking;
 
 use crate::process_path::{child_path, resolve_program};
@@ -12,13 +22,21 @@ use crate::telemetry::RunTelemetry;
 mod access;
 mod parse;
 mod prompt;
+mod runs;
+mod stream;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use access::Workdir;
+use runs::RunHandle;
+pub(crate) use runs::stop_run;
+
+/// The failure recorded when the user stops a run; the transcript shows it as the run's outcome.
+pub(crate) const STOPPED_BY_USER: &str = "Run stopped by the user.";
 use access::{Access, permission_args};
 use parse::{answer_response, event_stream_text, parse_json, text_response, to_agent_response};
 use prompt::{build_prompt, run_seed};
+use stream::{StreamState, final_answer, streamed_argv};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CliConfig {
@@ -46,27 +64,33 @@ impl CliConfig {
 }
 
 /// Spawns the configured CLI on a blocking thread. The request and config are owned, so callers
-/// may build them from settings without borrowing state across the future.
+/// may build them from settings without borrowing state across the future. Progress, when given,
+/// receives tool calls and text as the CLI prints them.
 pub(crate) fn run(
     request: AgentRequest,
     config: CliConfig,
+    progress: Option<Arc<dyn AgentProgress>>,
 ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send>> {
     let plugin = config.plugin_id.clone();
     Box::pin(async move {
-        spawn_blocking(move || execute(&request, &config))
+        spawn_blocking(move || execute(&request, &config, progress.as_deref()))
             .await
             .map_err(|error| PluginError::new(plugin, format!("agent task failed: {error}")))?
     })
 }
 
-fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, PluginError> {
+fn execute(
+    request: &AgentRequest,
+    config: &CliConfig,
+    progress: Option<&dyn AgentProgress>,
+) -> Result<AgentResponse, PluginError> {
     if request.task_key.trim().is_empty() {
         return Err(PluginError::new(
             config.plugin_id.clone(),
             "taskKey must not be empty",
         ));
     }
-    let argv = config.argv();
+    let argv = streamed_argv(&config.provider_id, &config.argv());
     let Some(program) = argv.first().cloned() else {
         return Err(PluginError::new(
             config.plugin_id.clone(),
@@ -78,10 +102,16 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
     command
         .args(argv.iter().skip(1))
         .args(permission_args(&config.provider_id, access, &argv))
-        .arg(build_prompt(request, access));
+        .arg(build_prompt(request, access))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if let Some(path) = child_path() {
         command.env("PATH", path);
     }
+    // A run leads its own process group, so stopping it can end the tools the CLI started as well.
+    #[cfg(unix)]
+    command.process_group(0);
     if let Some(workdir) = &config.cwd {
         command.current_dir(workdir.path());
     }
@@ -90,24 +120,46 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
         ..config.telemetry.clone()
     };
     telemetry.apply(&mut command, &config.provider_id);
-    let output = command.output().map_err(|error| {
+    let child = command.spawn().map_err(|error| {
         PluginError::new(
             config.plugin_id.clone(),
             format!("cannot start `{}`: {error}", config.command),
         )
     })?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+    let run = RunHandle::start(request.conversation_id.as_deref(), child);
+    // Stderr is drained on its own thread, so a chatty CLI can never block on a full pipe.
+    let stderr_reader = run.child().stderr.take().map(|mut stderr| {
+        std::thread::spawn(move || {
+            let mut buffer = Vec::new();
+            // A read error only loses diagnostics; the exit status still decides the outcome.
+            let _ = stderr.read_to_end(&mut buffer);
+            buffer
+        })
+    });
+    let stdout_text = read_stdout(&run, config, progress)?;
+    let status = run.wait().map_err(|error| {
+        PluginError::new(
+            config.plugin_id.clone(),
+            format!("cannot wait for `{}`: {error}", config.command),
+        )
+    })?;
+    let stderr = stderr_reader
+        .and_then(|reader| reader.join().ok())
+        .unwrap_or_default();
+    if run.was_stopped() {
+        return Err(PluginError::new(config.plugin_id.clone(), STOPPED_BY_USER));
+    }
+    if !status.success() {
+        let stderr = String::from_utf8_lossy(&stderr);
         let detail: String = stderr.trim().chars().take(400).collect();
         return Err(PluginError::new(
             config.plugin_id.clone(),
-            format!("`{}` exited {}: {detail}", config.command, output.status),
+            format!("`{}` exited {status}: {detail}", config.command),
         ));
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let text = stdout.trim();
+    let text = stdout_text.trim();
     if text.is_empty() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stderr = String::from_utf8_lossy(&stderr);
         let detail = stderr.trim();
         let message = if detail.is_empty() {
             "Agent CLI returned no output."
@@ -116,6 +168,9 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
         };
         return Ok(text_response(message, request, config));
     }
+    if let Some(answer) = final_answer(&config.provider_id, text) {
+        return Ok(answer_response(&answer, request, config));
+    }
     if let Some(answer) = event_stream_text(text) {
         return Ok(answer_response(&answer, request, config));
     }
@@ -123,4 +178,34 @@ fn execute(request: &AgentRequest, config: &CliConfig) -> Result<AgentResponse, 
         Ok(value) => to_agent_response(&value, request, &config.provider_id),
         Err(_) => Ok(text_response(text, request, config)),
     }
+}
+
+/// Reads the child's stdout line by line, reporting progress as each line arrives, and returns the
+/// whole output for the final parse.
+fn read_stdout(
+    run: &RunHandle,
+    config: &CliConfig,
+    progress: Option<&dyn AgentProgress>,
+) -> Result<String, PluginError> {
+    let Some(stdout) = run.child().stdout.take() else {
+        return Ok(String::new());
+    };
+    let mut state = StreamState::default();
+    let mut collected = String::new();
+    for line in BufReader::new(stdout).lines() {
+        let line = line.map_err(|error| {
+            PluginError::new(
+                config.plugin_id.clone(),
+                format!("cannot read `{}` output: {error}", config.command),
+            )
+        })?;
+        if let Some(progress) = progress {
+            for event in state.line(&config.provider_id, &line) {
+                progress.emit(event);
+            }
+        }
+        collected.push_str(&line);
+        collected.push('\n');
+    }
+    Ok(collected)
 }

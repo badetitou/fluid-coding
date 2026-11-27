@@ -28,6 +28,12 @@ export {
   type AgentResponse,
   chatTurnSchema,
   type ChatTurn,
+  toolStatusSchema,
+  type ToolStatus,
+  toolActivitySchema,
+  type ToolActivity,
+  agentStartResponseSchema,
+  type AgentStartResponse,
   chatSessionSchema,
   type ChatSession,
   chatSessionSummarySchema,
@@ -44,6 +50,8 @@ export {
   type NarrativeResponse,
   agentPluginsSchema,
   narrativePluginsSchema,
+  agentRunStopSchema,
+  type AgentRunStop,
 } from './agents';
 export {
   tokenUsageSchema,

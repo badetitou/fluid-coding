@@ -103,6 +103,24 @@ export const agentResponseSchema = z.object({
 });
 export type AgentResponse = z.infer<typeof agentResponseSchema>;
 
+/** Answer of `POST /agents/runs/{conversationId}/stop`: false when no run was in flight for it. */
+export const agentRunStopSchema = z.object({ stopped: z.boolean() });
+export type AgentRunStop = z.infer<typeof agentRunStopSchema>;
+
+/** Mirrors fluid_core::ToolStatus. */
+export const toolStatusSchema = z.enum(['running', 'done', 'failed']);
+export type ToolStatus = z.infer<typeof toolStatusSchema>;
+
+/** Mirrors fluid_core::ToolActivity: one tool call an agent made during a run. */
+export const toolActivitySchema = z.object({
+  id: nonBlank,
+  name: nonBlank,
+  summary: z.string().default(''),
+  status: toolStatusSchema,
+  output: z.string().nullable().optional(),
+});
+export type ToolActivity = z.infer<typeof toolActivitySchema>;
+
 export const chatTurnSchema = z.object({
   prompt: z.string(),
   // Blank only while `pending`: a background run has no agent session until it settles.
@@ -112,6 +130,7 @@ export const chatTurnSchema = z.object({
   narrative: z.string().nullable(),
   createdAt: nonBlank,
   pending: z.boolean().default(false),
+  tools: z.array(toolActivitySchema).default([]),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 
@@ -161,6 +180,13 @@ export const narrativeResponseSchema = z.object({
   deterministic: z.boolean().default(false),
 });
 export type NarrativeResponse = z.infer<typeof narrativeResponseSchema>;
+
+/** Answer of `POST /api/agents/{id}/start`: the conversation the run writes into, at once. */
+export const agentStartResponseSchema = z.object({
+  conversationId: nonBlank,
+  agent: nonBlank,
+});
+export type AgentStartResponse = z.infer<typeof agentStartResponseSchema>;
 
 export const agentPluginsSchema = z.array(pluginManifestSchema);
 export const narrativePluginsSchema = z.array(pluginManifestSchema);

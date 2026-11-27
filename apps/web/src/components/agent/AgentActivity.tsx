@@ -1,5 +1,7 @@
 import { Fragment } from 'react';
 import type { ChatTurn } from '@fluid-coding/contracts';
+import { ToolCalls } from './ToolCalls';
+import { visibleMessages } from './activityModel';
 
 interface AgentActivityProps {
   turns: ChatTurn[];
@@ -14,15 +16,17 @@ function UserTurn({ prompt }: { prompt: string }) {
 }
 
 function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
-  // A turn still running is stored as `pending` with no messages yet: show that it is working.
+  // A turn still running is stored as `pending`: its text and tool calls fill in as the run goes.
   const working = !turn || turn.pending;
+  const messages = turn ? visibleMessages(turn) : [];
   return <article className="chat-turn is-agent"><div className="chat-avatar" aria-hidden="true">✦</div>
     <div className="chat-content"><span className="chat-author">{agent}</span>
-      {turn ? turn.messages.map((message, index) =>
-        <p key={`${index}-${message.slice(0, 12)}`}>{message}</p>) : null}
+      {turn ? <ToolCalls tools={turn.tools} /> : null}
+      {messages.map((message, index) =>
+        <p key={`${index}-${message.slice(0, 12)}`} className={working && index === messages.length - 1 ? 'is-streaming' : undefined}>{message}</p>)}
       {working ? <div className="agent-working" role="status">
         <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>
-        <small>Working… the answer appears here when the run finishes.</small>
+        <small>Working…</small>
       </div> : null}
     </div></article>;
 }

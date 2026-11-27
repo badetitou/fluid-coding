@@ -69,4 +69,19 @@ describe('agent controls', () => {
     expect(markup).toContain('title="Intake always proposes a draft for your review"');
     expect(markup).toContain('title="Send · Creates in demo · ⌘ Enter"');
   });
+  it('replaces Send with a Stop button while a run is busy, and only where stopping is offered', () => {
+    const busy = (onStop?: () => void) => renderToStaticMarkup(
+      <AgentControls
+        state={{ trust: 'propose', settings: mockGeneralView(), files: 0, busy: true, canSend: true,
+          contextOpen: false, settingsOpen: false }}
+        actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+          onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined, onStop }} />,
+    );
+    const stopping = busy(() => undefined);
+    expect(stopping).toContain('aria-label="Stop the running agent"');
+    expect(stopping).not.toContain('aria-label="Send message"');
+    const withoutStop = busy();
+    expect(withoutStop).toContain('aria-label="Send message"');
+    expect(withoutStop).not.toContain('Stop the running agent');
+  });
 });

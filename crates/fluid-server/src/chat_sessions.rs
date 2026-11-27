@@ -94,10 +94,29 @@ impl ChatSessionStore {
                 narrative: None,
                 created_at: now.to_string(),
                 pending: true,
+                tools: Vec::new(),
             }],
         };
         self.write(&session)?;
         Ok(session)
+    }
+
+    /// Writes what a running turn has produced so far. Only a pending turn is changed: a settled turn
+    /// stays as it was recorded.
+    pub(crate) fn update_pending(
+        &self,
+        id: &str,
+        messages: Vec<String>,
+        tools: Vec<fluid_core::ToolActivity>,
+    ) -> Result<(), ChatSessionError> {
+        let path = self.path(id)?;
+        let mut session = self.read_path(&path)?;
+        if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
+            turn.messages = messages;
+            turn.tools = tools;
+            self.write(&session)?;
+        }
+        Ok(())
     }
 
     /// Settles the pending turn of a background run with its error, so the transcript never stays
@@ -121,6 +140,17 @@ impl ChatSessionStore {
         now: &str,
     ) -> Result<ChatSession, ChatSessionError> {
         let path = self.path(id)?;
+        // The tools a background run reported while it ran belong to the turn that settles now.
+        let tools = if path.exists() {
+            self.read_path(&path)?
+                .turns
+                .last()
+                .filter(|turn| turn.pending)
+                .map(|turn| turn.tools.clone())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let turn = ChatTurn {
             prompt: request.prompt.clone(),
             agent_session: response.session.clone(),
@@ -129,6 +159,7 @@ impl ChatSessionStore {
             narrative: response.narrative.clone(),
             created_at: now.to_string(),
             pending: false,
+            tools,
         };
         let mut session = if path.exists() {
             self.read_path(&path)?
