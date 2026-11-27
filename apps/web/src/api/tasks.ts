@@ -64,11 +64,11 @@ export const api = {
     );
   },
   /** Starts the intake run; its progress is read from the conversation until the turn settles. */
-  intakeTask(messages: TaskIntakeMessage[]): Promise<TaskIntakeStart> {
+  intakeTask(messages: TaskIntakeMessage[], conversationId?: string): Promise<TaskIntakeStart> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('The task intake needs the server: run with VITE_API_MODE=server.'));
     }
-    const valid = taskIntakeRequestSchema.parse({ messages });
+    const valid = taskIntakeRequestSchema.parse({ messages, conversationId });
     return sendJson<unknown>('/tasks/intake', 'POST', valid).then((value) =>
       taskIntakeStartSchema.parse(value),
     );

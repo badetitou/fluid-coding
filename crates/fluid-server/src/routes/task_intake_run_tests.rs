@@ -20,8 +20,8 @@ fn user(content: &str) -> IntakeMessage {
 }
 
 /// Emits text and a running tool before answering, so the test can observe the pending turn.
-struct StreamingIntake {
-    fail: bool,
+pub(super) struct StreamingIntake {
+    pub(super) fail: bool,
 }
 
 impl StreamingIntake {
@@ -103,7 +103,7 @@ async fn wait_for_settled(state: &crate::AppState, id: &str) -> fluid_core::Chat
     panic!("the intake run never settled");
 }
 
-fn intake_request(prompt: &str) -> AgentRequest {
+pub(super) fn intake_request(prompt: &str) -> AgentRequest {
     AgentRequest {
         conversation_id: None,
         task_key: "task-intake".into(),

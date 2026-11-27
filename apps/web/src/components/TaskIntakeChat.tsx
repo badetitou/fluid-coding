@@ -16,6 +16,8 @@ export function TaskIntakeChat({ onDraft }: TaskIntakeChatProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  // The conversation the first message started: every follow-up continues it, so its turns stay together.
+  const [threadId, setThreadId] = useState<string | null>(null);
   const draftHandler = useRef(onDraft);
   draftHandler.current = onDraft;
 
@@ -55,7 +57,8 @@ export function TaskIntakeChat({ onDraft }: TaskIntakeChatProps) {
     setPending(true);
     setError(null);
     try {
-      const started = await api.intakeTask(next);
+      const started = await api.intakeTask(next, threadId ?? undefined);
+      setThreadId(started.conversationId);
       setConversationId(started.conversationId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'the intake failed');

@@ -11,6 +11,8 @@ export interface ComposerState {
   messages: TaskIntakeMessage[];
   /** The durable conversation whose pending turn is being followed, if the run is in flight. */
   conversationId: string | null;
+  /** The conversation this issue's intake started; follow-ups continue it. Cleared once the issue is created. */
+  thread: string | null;
   /** The pending turn as the agent writes it: streamed text, tools and sub-agents included. */
   progress: ChatTurn[];
   draft: TaskIntakeDraft | null;
@@ -38,6 +40,7 @@ export const initialComposerState: ComposerState = {
   sent: null,
   messages: [],
   conversationId: null,
+  thread: null,
   progress: [],
   draft: null,
   phase: 'idle',
@@ -93,7 +96,7 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     }
     case 'intake-start': {
       if (event.request !== state.request) return state;
-      return { ...state, conversationId: event.conversationId };
+      return { ...state, conversationId: event.conversationId, thread: event.conversationId };
     }
     case 'intake-progress': {
       if (event.request !== state.request) return state;
@@ -132,11 +135,11 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
       if (!canCreate(state.phase, state.draft)) return state;
       return { ...state, phase: 'creating', error: null, notice: null };
     case 'create-ok':
-      return { ...state, messages: [], draft: null, phase: 'idle', notice: { text: event.text, key: event.key } };
+      return { ...state, messages: [], draft: null, thread: null, phase: 'idle', notice: { text: event.text, key: event.key } };
     case 'create-fail':
       if (event.parentCreated) {
         // The parent issue exists: keeping the draft would let a retry create it twice.
-        return { ...state, messages: [], draft: null, phase: 'idle', error: event.message };
+        return { ...state, messages: [], draft: null, thread: null, phase: 'idle', error: event.message };
       }
       return { ...state, phase: 'proposed', error: event.message };
     case 'discard':

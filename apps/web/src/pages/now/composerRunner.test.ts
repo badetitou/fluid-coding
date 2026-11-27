@@ -29,14 +29,16 @@ function taskFor(input: TaskDraft, key: string): Task {
 /** A fake API whose start, result and creation resolve when the test says so. */
 function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; resultFails?: boolean } = {}) {
   const intakeCalls: number[] = [];
+  const intakeThreads: Array<string | undefined> = [];
   const resultCalls: string[] = [];
   const creates: TaskDraft[] = [];
   const pendingStarts: Array<() => void> = [];
   const pendingResults: Array<() => void> = [];
   const client: TaskApi = {
     mode: options.mode ?? 'server',
-    intakeTask(messages) {
+    intakeTask(messages, conversationId) {
       intakeCalls.push(messages.length);
+      intakeThreads.push(conversationId);
       return new Promise<TaskIntakeStart>((resolve) => pendingStarts.push(() => resolve(start)));
     },
     intakeResult(id) {
@@ -53,6 +55,7 @@ function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; re
   return {
     client,
     intakeCalls,
+    intakeThreads,
     resultCalls,
     creates,
     resolveStart: () => pendingStarts.shift()?.(),
@@ -116,6 +119,35 @@ describe('createComposerRunner', () => {
     expect(runner.getState()).toMatchObject({ phase: 'idle', draft: null });
     expect(runner.getState().notice?.key).toBe('local:1');
     expect(created).toBe(1);
+  });
+
+  it('a follow-up continues the conversation the first message started', async () => {
+    const api = fakeApi();
+    const runner = createComposerRunner(api.client, () => undefined);
+    runner.setInput('Export CSV');
+    await completeIntake(api, runner);
+    expect(runner.getState().thread).toBe(start.conversationId);
+
+    runner.setInput('Only the board');
+    runner.send();
+    api.resolveStart();
+    await flush();
+    expect(api.intakeThreads).toEqual([undefined, start.conversationId]);
+    expect(api.intakeCalls).toEqual([1, 3]);
+  });
+
+  it('a new issue after Create starts a new conversation', async () => {
+    const api = fakeApi();
+    const runner = createComposerRunner(api.client, () => undefined);
+    runner.setInput('Export CSV');
+    await completeIntake(api, runner);
+    runner.create();
+    await flush();
+    expect(runner.getState().thread).toBeNull();
+
+    runner.setInput('Next issue');
+    runner.send();
+    expect(api.intakeThreads).toEqual([undefined, undefined]);
   });
 
   it('a reply that arrives after Discard does not bring the draft back', async () => {
