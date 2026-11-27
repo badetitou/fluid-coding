@@ -99,28 +99,39 @@ impl ChatSessionStore {
         now: &str,
         title: Option<&str>,
     ) -> Result<ChatSession, ChatSessionError> {
-        // Validates the id; the conversation is new, so nothing on disk is overwritten.
-        self.path(id)?;
-        let session = ChatSession {
-            id: id.to_string(),
-            title: title
-                .map(short_title)
-                .unwrap_or_else(|| title_from_prompt(&request.prompt)),
+        let path = self.path(id)?;
+        let turn = ChatTurn {
+            prompt: request.prompt.clone(),
+            agent_session: String::new(),
+            messages: Vec::new(),
+            patches: Vec::new(),
+            narrative: None,
             created_at: now.to_string(),
-            updated_at: now.to_string(),
-            task_key: request.task_key.clone(),
-            agent: provider.to_string(),
-            trust: request.trust,
-            turns: vec![ChatTurn {
-                prompt: request.prompt.clone(),
-                agent_session: String::new(),
-                messages: Vec::new(),
-                patches: Vec::new(),
-                narrative: None,
+            pending: true,
+            tools: Vec::new(),
+        };
+        // A follow-up message continues the stored conversation: its earlier turns stay on disk.
+        let session = if path.exists() {
+            let mut session = self.read_path(&path)?;
+            session.updated_at = now.to_string();
+            session.task_key = request.task_key.clone();
+            session.agent = provider.to_string();
+            session.trust = request.trust;
+            session.turns.push(turn);
+            session
+        } else {
+            ChatSession {
+                id: id.to_string(),
+                title: title
+                    .map(short_title)
+                    .unwrap_or_else(|| title_from_prompt(&request.prompt)),
                 created_at: now.to_string(),
-                pending: true,
-                tools: Vec::new(),
-            }],
+                updated_at: now.to_string(),
+                task_key: request.task_key.clone(),
+                agent: provider.to_string(),
+                trust: request.trust,
+                turns: vec![turn],
+            }
         };
         self.write(&session)?;
         Ok(session)
@@ -507,6 +518,48 @@ mod tests {
             store.latest().expect("latest").map(|s| s.id).as_deref(),
             Some("chat-a")
         );
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn a_follow_up_run_keeps_the_earlier_turns() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .record(
+                "chat-follow",
+                "fake",
+                &request("First prompt"),
+                &response(),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("record");
+        store
+            .start_run(
+                "chat-follow",
+                "fake",
+                &request("Follow up"),
+                "2026-01-01T00:01:00Z",
+            )
+            .expect("start follow-up");
+        let running = store.get("chat-follow").expect("get");
+        assert_eq!(running.turns.len(), 2);
+        assert_eq!(running.turns[0].prompt, "First prompt");
+        assert!(!running.turns[0].pending);
+        assert!(running.turns[1].pending);
+        store
+            .record(
+                "chat-follow",
+                "fake",
+                &request("Follow up"),
+                &response(),
+                "2026-01-01T00:02:00Z",
+            )
+            .expect("settle follow-up");
+        let settled = store.get("chat-follow").expect("get");
+        assert_eq!(settled.turns.len(), 2);
+        assert_eq!(settled.turns[0].prompt, "First prompt");
+        assert!(!settled.turns[1].pending);
         fs::remove_dir_all(root).expect("cleanup");
     }
 
