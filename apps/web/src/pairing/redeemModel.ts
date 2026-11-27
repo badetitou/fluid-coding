@@ -1,6 +1,11 @@
 /** The one-time token from `#<token>`; null when the fragment is empty. */
 export function tokenFromHash(hash: string): string | null {
-  const token = decodeURIComponent(hash.replace(/^#/, '')).trim();
+  let token: string;
+  try {
+    token = decodeURIComponent(hash.replace(/^#/, '')).trim();
+  } catch {
+    return null; // a malformed escape is "no code", not a crash
+  }
   return token === '' ? null : token;
 }
 
@@ -10,4 +15,9 @@ export function redeemFailure(status: number | null): string {
   if (status === 401) return 'This code was already used. Ask for a new one on the computer.';
   if (status === 410) return 'This code expired. Ask for a new one on the computer.';
   return `The computer refused the code (error ${status}).`;
+}
+
+/** The pairing button only works on the computer itself: management routes are loopback-only. */
+export function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ApiMode } from '../api/client';
 import { PairDialog } from '../pairing/PairDialog';
+import { isLoopbackHost } from '../pairing/redeemModel';
 import '../styles/pairing.css';
 
 interface PairButtonProps {
@@ -11,6 +12,8 @@ interface PairButtonProps {
 export function PairButton({ mode }: PairButtonProps) {
   const [open, setOpen] = useState(false);
   const demo = mode === 'mock';
+  // A paired phone reaches this same shell, but pairing is managed from the computer only.
+  if (!isLoopbackHost(window.location.hostname)) return null;
   return (
     <>
       <button

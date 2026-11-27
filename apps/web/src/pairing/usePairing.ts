@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PairingOffer, PairingStatus } from '@fluid-coding/contracts';
 import { pairingApi } from '../api/pairing';
 
@@ -23,21 +23,30 @@ export function usePairing(): PairingState {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
+  // Only the latest start/stop may write the offer: a slow earlier response must not resurrect a
+  // code the server has replaced or a listener the user has stopped.
+  const latest = useRef(0);
+
   const newCode = useCallback(() => {
+    const ticket = ++latest.current;
     setLoading(true);
     setError(null);
     pairingApi
       .start()
       .then((next) => {
+        if (ticket !== latest.current) return undefined;
         setOffer(next);
         setNow(Date.now());
         return pairingApi.status().then(setStatus);
       })
       .catch((e: unknown) => {
+        if (ticket !== latest.current) return;
         setOffer(null);
         setError(message(e));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (ticket === latest.current) setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -57,9 +66,11 @@ export function usePairing(): PairingState {
   }, [offer]);
 
   const stop = useCallback(async () => {
+    latest.current += 1;
     try {
       setStatus(await pairingApi.stop());
       setOffer(null);
+      setLoading(false);
       return true;
     } catch (e) {
       setError(message(e));

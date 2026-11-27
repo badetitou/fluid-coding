@@ -1,11 +1,15 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 const focusable = 'button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /** Traps Tab inside the dialog, closes on Escape, and returns focus to the opener on unmount. */
 export function useDialogFocus(root: RefObject<HTMLElement | null>, onClose: () => void) {
+  // Read during the first render: by the time effects run, autoFocus has already moved focus.
+  const opener = useRef<HTMLElement | null>(
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const returnTo = opener.current;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
@@ -28,7 +32,7 @@ export function useDialogFocus(root: RefObject<HTMLElement | null>, onClose: () 
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      opener?.focus();
+      returnTo?.focus();
     };
   }, [root, onClose]);
 }
