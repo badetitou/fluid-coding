@@ -25,6 +25,7 @@ mod task_drop;
 mod task_forge;
 mod task_intake;
 mod task_intake_reply;
+mod task_intake_set;
 mod task_local;
 mod task_merge;
 mod task_pull_requests;
@@ -43,6 +44,7 @@ use axum::{
 use crate::AppState;
 
 pub(crate) use task_local::mark_in_review;
+pub(crate) use task_start::start_task_by_key;
 
 #[cfg(test)]
 mod session_analysis_opencode_tests;

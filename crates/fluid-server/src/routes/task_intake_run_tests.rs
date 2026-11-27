@@ -119,7 +119,7 @@ pub(super) fn intake_request(prompt: &str) -> AgentRequest {
 async fn a_background_run_shows_progress_then_settles_with_a_draft() {
     let state = test_support::state();
     let before = state.inner.workspace.read().await.tasks.read().await.len();
-    let prompt = build_prompt(&[user("Add CSV export")]);
+    let prompt = build_prompt(&[user("Add CSV export")], &[]);
     let started = start_intake(
         &state,
         Box::new(StreamingIntake { fail: false }),

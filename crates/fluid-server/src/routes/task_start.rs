@@ -33,6 +33,14 @@ pub(crate) async fn start_task(
     Ok(Json(start_run(&state, &key, &context).await?))
 }
 
+/// Starts a task by key using default brief context. Used by the autowork queue.
+pub(crate) async fn start_task_by_key(
+    state: AppState,
+    key: &str,
+) -> Result<StartTaskResponse, ApiError> {
+    start_run(&state, key, &TaskContext::default()).await
+}
+
 /// The start flow itself, shared with a drop on the Doing column.
 pub(crate) async fn start_run(
     state: &AppState,

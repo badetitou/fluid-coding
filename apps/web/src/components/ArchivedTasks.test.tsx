@@ -12,7 +12,7 @@ describe('ArchivedTasks', () => {
         tasks={[
           {
             version: 1, key: 'local:3', source: 'local', number: 3, title: 'Old idea', body: '',
-            status: 'archived', children: [], labels: [], assignees: [],
+            status: 'archived', children: [], labels: [], assignees: [], autowork: false,
             createdAt: 'x', updatedAt: 'x', links: { symbols: [], cells: [], changes: [], pullRequests: [] },
           },
         ]}

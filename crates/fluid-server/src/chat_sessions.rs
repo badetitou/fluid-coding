@@ -56,6 +56,15 @@ impl ChatSessionStore {
         Ok(self.read_all()?.into_iter().next())
     }
 
+    /// True when any stored conversation has a turn still pending. Used by the autowork queue to
+    /// avoid starting a new task while a non-CLI/background run is in flight.
+    pub(crate) fn has_pending_turn(&self) -> Result<bool, ChatSessionError> {
+        Ok(self
+            .read_all()?
+            .into_iter()
+            .any(|session| session.turns.iter().any(|turn| turn.pending)))
+    }
+
     /// Every session, newest `updated_at` first; each file is read and parsed once.
     fn read_all(&self) -> Result<Vec<ChatSession>, ChatSessionError> {
         if !self.root.exists() {

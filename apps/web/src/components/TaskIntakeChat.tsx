@@ -29,6 +29,8 @@ export function TaskIntakeChat({ onDraft }: TaskIntakeChatProps) {
       const reply = await api.intakeResult(session.id);
       setMessages((current) => appendTurn(current, { role: 'assistant', content: reply.reply }));
       if (reply.draft) draftHandler.current(reply.draft);
+      // The Board form takes one issue; a proposed set is created from Home, so it is never dropped silently.
+      if (reply.set) setError('The agent proposed several linked issues: create them from Home.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'the intake failed');
     } finally {

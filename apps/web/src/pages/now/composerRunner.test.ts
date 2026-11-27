@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  ChatSession, ChatTurn, Task, TaskDraft, TaskIntakeDraft, TaskIntakeReply, TaskIntakeStart,
+  ChatSession, ChatTurn, Task, TaskDraft, TaskIntakeDraft, TaskIntakeReply, TaskIntakeSetItem, TaskIntakeStart,
 } from '@fluid-coding/contracts';
 import { taskSchema } from '@fluid-coding/contracts';
 import { createComposerRunner, type TaskApi } from './composerRunner';
 
 const draft: TaskIntakeDraft = { title: 'Export CSV', body: '## Context', subtasks: ['Parse'] };
-const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft };
+const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft, set: null };
 const start: TaskIntakeStart = { conversationId: 'chat-intake-1', agent: 'fluid' };
 const settled = (id = start.conversationId) =>
   ({ id, turns: [{ pending: false }] }) as unknown as ChatSession;
@@ -27,24 +27,26 @@ function taskFor(input: TaskDraft, key: string): Task {
 }
 
 /** A fake API whose start, result and creation resolve when the test says so. */
-function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; resultFails?: boolean } = {}) {
+function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; resultFails?: boolean; reply?: TaskIntakeReply } = {}) {
   const intakeCalls: number[] = [];
   const intakeThreads: Array<string | undefined> = [];
+  const intakeSets: Array<TaskIntakeSetItem[] | undefined> = [];
   const resultCalls: string[] = [];
   const creates: TaskDraft[] = [];
   const pendingStarts: Array<() => void> = [];
   const pendingResults: Array<() => void> = [];
   const client: TaskApi = {
     mode: options.mode ?? 'server',
-    intakeTask(messages, conversationId) {
+    intakeTask(messages, conversationId, currentSet) {
       intakeCalls.push(messages.length);
       intakeThreads.push(conversationId);
+      intakeSets.push(currentSet);
       return new Promise<TaskIntakeStart>((resolve) => pendingStarts.push(() => resolve(start)));
     },
     intakeResult(id) {
       resultCalls.push(id);
       if (options.resultFails) return Promise.reject(new Error('the intake agent failed: boom'));
-      return new Promise<TaskIntakeReply>((resolve) => pendingResults.push(() => resolve(proposal)));
+      return new Promise<TaskIntakeReply>((resolve) => pendingResults.push(() => resolve(options.reply ?? proposal)));
     },
     createTask(input) {
       creates.push(input);
@@ -56,6 +58,7 @@ function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; re
     client,
     intakeCalls,
     intakeThreads,
+    intakeSets,
     resultCalls,
     creates,
     resolveStart: () => pendingStarts.shift()?.(),
@@ -200,5 +203,83 @@ describe('createComposerRunner', () => {
     runner.send();
     expect(runner.offline).toBe(true);
     expect(intakeCalls).toHaveLength(0);
+  });
+});
+
+const setReply: TaskIntakeReply = {
+  reply: 'Two linked issues.',
+  draft: null,
+  set: [
+    { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
+    { ref: 'p', title: 'Export', body: 'Context', parent: null, related: [] },
+  ],
+};
+
+describe('createComposerRunner: a proposed set (#99)', () => {
+  it('shows the set as the proposal, with no single draft', async () => {
+    const api = fakeApi({ reply: setReply });
+    const runner = createComposerRunner(api.client, () => undefined);
+    runner.setInput('Export with a CSV button');
+    await completeIntake(api, runner);
+    expect(runner.getState()).toMatchObject({ phase: 'proposed', draft: null });
+    expect(runner.getState().set.map((item) => item.ref)).toEqual(['c', 'p']);
+  });
+
+  it('creates the set on confirm: parents first, children attached to the new parent key', async () => {
+    const api = fakeApi({ reply: setReply });
+    let created = 0;
+    const runner = createComposerRunner(api.client, () => (created += 1));
+    runner.setInput('Export with a CSV button');
+    await completeIntake(api, runner);
+
+    runner.create();
+    await flush();
+    expect(api.creates.map((input) => input.title)).toEqual(['Export', 'CSV button']);
+    expect(api.creates[1]).toMatchObject({ source: 'local', parent: 'local:1' });
+    expect(runner.getState()).toMatchObject({ phase: 'idle', set: [], draft: null });
+    expect(runner.getState().notice).toEqual({ text: 'Created 2 issues in the local board.', key: 'local:1' });
+    expect(created).toBe(1);
+  });
+
+  it('a set that failed before anything was created stays proposed, so the user can retry', async () => {
+    const api = fakeApi({ reply: setReply, createFailsOn: 1 });
+    let created = 0;
+    const runner = createComposerRunner(api.client, () => (created += 1));
+    runner.setInput('Export with a CSV button');
+    await completeIntake(api, runner);
+
+    runner.create();
+    await flush();
+    expect(runner.getState()).toMatchObject({ phase: 'proposed' });
+    expect(runner.getState().set).toHaveLength(2);
+    expect(created).toBe(0);
+  });
+
+  it('a partly created set is dropped, names the failure, and refreshes the Board', async () => {
+    const api = fakeApi({ reply: setReply, createFailsOn: 2 });
+    let created = 0;
+    const runner = createComposerRunner(api.client, () => (created += 1));
+    runner.setInput('Export with a CSV button');
+    await completeIntake(api, runner);
+
+    runner.create();
+    await flush();
+    expect(runner.getState()).toMatchObject({ phase: 'idle', set: [], draft: null });
+    expect(runner.getState().error).toContain('Created 1 of the set');
+    expect(runner.getState().error).toContain('CSV button');
+    expect(created).toBe(1);
+  });
+
+  it('sends the set the user is reviewing with the next message, so the agent can edit it', async () => {
+    const api = fakeApi({ reply: setReply });
+    const runner = createComposerRunner(api.client, () => undefined);
+    runner.setInput('Export with a CSV button');
+    await completeIntake(api, runner);
+
+    runner.setInput('Drop the CSV button');
+    runner.send();
+    api.resolveStart();
+    await flush();
+    expect(api.intakeSets[1]).toEqual(setReply.set);
   });
 });

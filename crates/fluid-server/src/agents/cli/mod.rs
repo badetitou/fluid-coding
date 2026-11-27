@@ -33,7 +33,7 @@ mod usage;
 pub(crate) use access::Workdir;
 pub(crate) use opencode_live::answer_question;
 use runs::RunHandle;
-pub(crate) use runs::stop_run;
+pub(crate) use runs::{has_active_runs, stop_run};
 
 /// The failure recorded when the user stops a run; the transcript shows it as the run's outcome.
 pub(crate) const STOPPED_BY_USER: &str = "Run stopped by the user.";

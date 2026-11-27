@@ -40,6 +40,7 @@ export function TaskCard({ task, selected, onSelect, actions }: TaskCardProps) {
           </span>
           #{task.number ?? '?'}
           {task.parent ? <span className="task-sub">sub</span> : null}
+          {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
         </span>
         {openUrl ? (
           <a

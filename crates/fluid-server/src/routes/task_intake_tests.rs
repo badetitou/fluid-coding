@@ -99,7 +99,10 @@ fn validates_the_transcript_shape() {
 
 #[test]
 fn prompt_keeps_the_transcript_in_order() {
-    let prompt = build_prompt(&[user("Add export"), assistant("Which format?"), user("CSV")]);
+    let prompt = build_prompt(
+        &[user("Add export"), assistant("Which format?"), user("CSV")],
+        &[],
+    );
     let first = prompt.find("User: Add export").expect("first");
     let second = prompt.find("Assistant: Which format?").expect("second");
     let third = prompt.find("User: CSV").expect("third");
