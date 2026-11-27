@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatTurn, ToolActivity } from '@fluid-coding/contracts';
-import { canOpenTool, isAnswerContract, resolveRunView, toolSummary, visibleMessages } from './activityModel';
+import { canOpenTool, isAnswerContract, resolveRunView, toolSummary, transcriptBlocks, visibleMessages } from './activityModel';
 
 const turn = (overrides: Partial<ChatTurn>): ChatTurn => ({
   prompt: 'Fix the parser', agentSession: '', messages: [], patches: [], narrative: null,
@@ -70,6 +70,33 @@ describe('resolveRunView', () => {
     const view = resolveRunView(turn({ tools: [subAgent] }), ['task-1', 'gone'], 'claude');
     expect(view.path).toEqual(['task-1']);
     expect(view.messages).toEqual(['Searching.']);
+  });
+});
+
+describe('transcriptBlocks', () => {
+  it('places each tool call after the text that came before it', () => {
+    const blocks = transcriptBlocks(['First.', 'Second.', 'Answer.'], [
+      tool({ id: 'a', position: 1 }),
+      tool({ id: 'b', position: 2 }),
+      tool({ id: 'c', position: 2 }),
+    ]);
+    expect(blocks).toEqual([
+      { kind: 'text', index: 0, text: 'First.' },
+      { kind: 'tools', tools: [tool({ id: 'a', position: 1 })] },
+      { kind: 'text', index: 1, text: 'Second.' },
+      { kind: 'tools', tools: [tool({ id: 'b', position: 2 }), tool({ id: 'c', position: 2 })] },
+      { kind: 'text', index: 2, text: 'Answer.' },
+    ]);
+  });
+
+  it('keeps calls with no position at the top, as older records do', () => {
+    const blocks = transcriptBlocks(['Reply.'], [tool({ id: 'old' })]);
+    expect(blocks[0]).toEqual({ kind: 'tools', tools: [tool({ id: 'old' })] });
+  });
+
+  it('puts a call past the last text segment after it', () => {
+    const blocks = transcriptBlocks(['Only.'], [tool({ id: 'late', position: 5 })]);
+    expect(blocks.map((block) => block.kind)).toEqual(['text', 'tools']);
   });
 });
 

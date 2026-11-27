@@ -14,6 +14,29 @@ export function visibleMessages(turn: ChatTurn): string[] {
   return turn.messages.filter((message) => message.trim() !== '' && !isAnswerContract(message));
 }
 
+/** One step of a transcript, in the order the agent produced it: a text segment, or the tool calls
+ *  made between two segments. `index` is the segment's place in the messages. */
+export type TranscriptBlock =
+  | { kind: 'text'; index: number; text: string }
+  | { kind: 'tools'; tools: ToolActivity[] };
+
+/** Places each tool call after the text segments that came before it (its `position`), so the
+ *  transcript reads in the order the agent worked. A position past the last segment goes last. */
+export function transcriptBlocks(messages: readonly string[], tools: readonly ToolActivity[]): TranscriptBlock[] {
+  const groups = new Map<number, ToolActivity[]>();
+  for (const tool of tools) {
+    const anchor = Math.min(Math.max(tool.position ?? 0, 0), messages.length);
+    groups.set(anchor, [...(groups.get(anchor) ?? []), tool]);
+  }
+  const blocks: TranscriptBlock[] = [];
+  for (let index = 0; index <= messages.length; index += 1) {
+    const group = groups.get(index);
+    if (group) blocks.push({ kind: 'tools', tools: group });
+    if (index < messages.length) blocks.push({ kind: 'text', index, text: messages[index] ?? '' });
+  }
+  return blocks;
+}
+
 /** One line for the collapsed tool list: the count, and what is still running or has failed. */
 export function toolSummary(tools: readonly ToolActivity[]): string {
   const count = `${tools.length} tool call${tools.length === 1 ? '' : 's'}`;

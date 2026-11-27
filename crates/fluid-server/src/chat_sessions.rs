@@ -4,7 +4,17 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use fluid_core::{AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn};
+use fluid_core::{
+    AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn, ToolActivity,
+};
+
+/// The text segments written before the last tool call of a run. They stay in the settled turn, so
+/// each tool call keeps its place among them; the text after that call is the answer, which the
+/// response replaces.
+fn narration_before_tools(messages: &[String], tools: &[ToolActivity]) -> Vec<String> {
+    let last = tools.iter().map(|tool| tool.position).max().unwrap_or(0);
+    messages.iter().take(last).cloned().collect()
+}
 
 #[derive(Debug)]
 pub(crate) enum ChatSessionError {
@@ -140,21 +150,26 @@ impl ChatSessionStore {
         now: &str,
     ) -> Result<ChatSession, ChatSessionError> {
         let path = self.path(id)?;
-        // The tools a background run reported while it ran belong to the turn that settles now.
-        let tools = if path.exists() {
+        // The text and tool calls a background run reported while it ran belong to the turn that settles
+        // now. The text written before the last tool call stays, so the calls keep their place in it.
+        let (narration, tools) = if path.exists() {
             self.read_path(&path)?
                 .turns
                 .last()
                 .filter(|turn| turn.pending)
-                .map(|turn| turn.tools.clone())
+                .map(|turn| (turn.messages.clone(), turn.tools.clone()))
                 .unwrap_or_default()
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
+        let messages = narration_before_tools(&narration, &tools)
+            .into_iter()
+            .chain(response.messages.iter().cloned())
+            .collect();
         let turn = ChatTurn {
             prompt: request.prompt.clone(),
             agent_session: response.session.clone(),
-            messages: response.messages.clone(),
+            messages,
             patches: response.patches.clone(),
             narrative: response.narrative.clone(),
             created_at: now.to_string(),
@@ -450,6 +465,64 @@ mod tests {
         assert_eq!(
             store.latest().expect("latest").map(|s| s.id).as_deref(),
             Some("chat-a")
+        );
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn a_settled_run_keeps_the_text_before_its_last_tool_call() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .start_run(
+                "chat-4",
+                "fluid",
+                &request("Implement"),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("start");
+        let tool = |id: &str, position: usize| ToolActivity {
+            id: id.into(),
+            name: "Read".into(),
+            summary: String::new(),
+            status: fluid_core::ToolStatus::Done,
+            output: None,
+            run: None,
+            position,
+        };
+        store
+            .update_pending(
+                "chat-4",
+                vec![
+                    "Reading the parser.".into(),
+                    "Now the tests.".into(),
+                    "Draft answer".into(),
+                ],
+                vec![tool("t1", 1), tool("t2", 2)],
+            )
+            .expect("progress");
+        store
+            .record(
+                "chat-4",
+                "fluid",
+                &request("Implement"),
+                &response(),
+                "2026-01-01T00:01:00Z",
+            )
+            .expect("settle");
+        let settled = &store.get("chat-4").expect("get").turns[0];
+        // The narration before the last call stays; the streamed answer is replaced by the response.
+        assert_eq!(
+            settled.messages,
+            ["Reading the parser.", "Now the tests.", "done"]
+        );
+        assert_eq!(
+            settled
+                .tools
+                .iter()
+                .map(|tool| tool.position)
+                .collect::<Vec<_>>(),
+            [1, 2]
         );
         fs::remove_dir_all(root).expect("cleanup");
     }
