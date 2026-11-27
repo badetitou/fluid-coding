@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/style.css';
@@ -36,9 +36,21 @@ export function SessionAnalysisPage() {
     [query, setParams],
   );
   const actions = useMemo(() => ({ onToggleExpand, onSelect }), [onToggleExpand, onSelect]);
+  const [maximized, setMaximized] = useState(false);
+  const toggleMaximized = useCallback(() => setMaximized((value) => !value), []);
+
+  // Escape leaves the maximized view, like a dialog would.
+  useEffect(() => {
+    if (!maximized) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMaximized(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [maximized]);
 
   return (
-    <div className="page analysis-page">
+    <div className={maximized ? 'page analysis-page analysis-page--maximized' : 'page analysis-page'}>
       <PageHeader
         title="Where the run went"
         actions={
@@ -53,6 +65,14 @@ export function SessionAnalysisPage() {
             <Pill tone={graph && graph.stats.droppedNodes > 0 ? 'warn' : 'muted'}>
               {graph?.stats.droppedNodes ?? 0} dropped
             </Pill>
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-pressed={maximized}
+              onClick={toggleMaximized}
+            >
+              {maximized ? 'Restore' : 'Maximize'}
+            </button>
           </div>
         }
       />
