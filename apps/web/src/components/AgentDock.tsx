@@ -108,7 +108,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
             prompt: state.prompt, trust: state.trust, busy: running, files: workspace.files.map((file) => file.path) }}
             actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
               onTrust: workbench.setTrust, onProvider: workbench.setProvider,
-              onModel: workbench.setModel, onRun: () => void workbench.run() }} />
+              onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }} />
         </>
       ) : null}
 

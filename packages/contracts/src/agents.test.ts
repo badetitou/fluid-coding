@@ -4,6 +4,7 @@ import {
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
+  agentRunStopSchema,
   chatSessionSchema,
   pluginManifestSchema,
   narrativePluginsSchema,
@@ -211,5 +212,13 @@ describe('narrative contracts', () => {
     });
     expect(response.deterministic).toBe(false);
     expect(narrativeResponseSchema.safeParse({ text: '', provider: 'cli', model: 'claude' }).success).toBe(false);
+  });
+});
+
+describe('agentRunStopSchema', () => {
+  it('reads whether a run was in flight for the conversation', () => {
+    expect(agentRunStopSchema.parse({ stopped: true })).toEqual({ stopped: true });
+    expect(agentRunStopSchema.parse({ stopped: false })).toEqual({ stopped: false });
+    expect(() => agentRunStopSchema.parse({ stopped: 'yes' })).toThrow();
   });
 });

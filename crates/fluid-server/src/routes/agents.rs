@@ -8,6 +8,7 @@ use axum::{
     routing::post,
 };
 use fluid_core::{AgentRequest, AgentResponse, PluginManifest};
+use serde::Serialize;
 use std::path::PathBuf;
 
 use crate::{AppState, agents, error::ApiError};
@@ -16,6 +17,31 @@ pub(crate) fn api() -> Router<AppState> {
     Router::new()
         .route("/plugins", get(plugins))
         .route("/{id}/run", post(run))
+        .route("/{id}/start", post(start))
+        .route("/runs/{conversation_id}/stop", post(stop))
+}
+
+/// `stopped` is false when no run is in flight for the conversation, for example one that already finished.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StopRunResponse {
+    pub(crate) stopped: bool,
+}
+
+/// Kills the process of the run in flight for a conversation. The run settles as failed: a streamed
+/// run writes that failure into its pending turn, so the transcript never stays pending.
+pub(crate) async fn stop(Path(conversation_id): Path<String>) -> Json<StopRunResponse> {
+    Json(StopRunResponse {
+        stopped: agents::stop_run(&conversation_id),
+    })
+}
+
+/// The conversation a streamed run writes into; the client reads it while the run goes on.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StartAgentResponse {
+    conversation_id: String,
+    agent: String,
 }
 
 pub(crate) async fn plugins() -> Json<Vec<PluginManifest>> {
@@ -42,6 +68,48 @@ pub(crate) async fn run(
     let provider = response.agent.clone();
     agents::record_run(&state, &provider, &request, &mut response, None).await?;
     Ok(Json(response))
+}
+
+/// Starts a run and returns at once: the pending turn is written first, then the agent reports
+/// progress into it (text and tool calls) until it settles with its answer or its failure.
+pub(crate) async fn start(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(mut request): Json<AgentRequest>,
+) -> Result<Json<StartAgentResponse>, ApiError> {
+    if request.task_key.trim().is_empty() {
+        return Err(ApiError::bad_request("taskKey must not be empty"));
+    }
+    let cwd = {
+        let projects = state.inner.projects.read().await;
+        projects
+            .active()
+            .map(|project| agents::Workdir::Project(PathBuf::from(project.workspace_root)))
+    };
+    let agent = agents::build(&id, &state.inner.settings_path, cwd)
+        .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
+    let conversation_id = request
+        .conversation_id
+        .clone()
+        .unwrap_or_else(agents::new_conversation_id);
+    request.conversation_id = Some(conversation_id.clone());
+    // The conversation exists before the run, so the client can open it and follow the progress.
+    state.inner.chat_sessions.lock().await.start_run(
+        &conversation_id,
+        &id,
+        &request,
+        &crate::time::now_iso(),
+    )?;
+    tokio::spawn(agents::settle_background_run(
+        state.clone(),
+        agent,
+        request,
+        None,
+    ));
+    Ok(Json(StartAgentResponse {
+        conversation_id,
+        agent: id,
+    }))
 }
 
 #[cfg(test)]
@@ -108,6 +176,67 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["agent"], "fake");
         assert_eq!(body["patches"].as_array().expect("patches").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn start_returns_a_conversation_that_settles_in_the_background() {
+        let state = crate::routes::test_support::state();
+        let app = Router::new()
+            .route("/{id}/start", post(start))
+            .with_state(state.clone());
+        let response = app
+            .oneshot(
+                Request::post("/fake/start")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({ "taskKey": "local:12", "prompt": "fix the parser" }).to_string(),
+                    ))
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 1_000_000)
+            .await
+            .expect("body");
+        let body: Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["agent"], "fake");
+        let conversation = body["conversationId"].as_str().expect("conversation id");
+        // The fake agent answers at once; the turn is either still pending or already settled.
+        for _ in 0..100 {
+            let session = state
+                .inner
+                .chat_sessions
+                .lock()
+                .await
+                .get(conversation)
+                .expect("session");
+            if !session.turns[0].pending {
+                assert_eq!(session.turns[0].patches.len(), 1);
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("the background run never settled");
+    }
+
+    #[tokio::test]
+    async fn stopping_a_conversation_without_a_run_reports_nothing_stopped() {
+        let app = Router::new().route("/runs/{conversation_id}/stop", post(stop));
+        let response = app
+            .oneshot(
+                Request::post("/runs/chat-not-running/stop")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 1_000_000)
+            .await
+            .expect("body");
+        let body: Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body, json!({ "stopped": false }));
     }
 
     #[tokio::test]

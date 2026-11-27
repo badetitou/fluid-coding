@@ -9,7 +9,7 @@ mod configured;
 pub(crate) mod fake;
 mod fluid;
 
-pub(crate) use cli::Workdir;
+pub(crate) use cli::{Workdir, stop_run};
 pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use fluid::FluidAgent;
@@ -17,9 +17,12 @@ pub(crate) use fluid::FluidAgent;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use fluid_core::{AgentPort, AgentResponse, PatchProposal, PluginManifest};
+use fluid_core::{
+    AgentEvent, AgentPort, AgentProgress, AgentResponse, PatchProposal, PluginManifest, RunProgress,
+};
 
 use crate::telemetry::{RunTelemetry, endpoint_port};
 
@@ -141,22 +144,50 @@ pub(crate) async fn record_run(
     Ok(conversation_id)
 }
 
-/// Runs an agent turn that no request awaits: Start work has already returned the conversation id
-/// and written its pending turn. The turn is settled with the response, or with the failure, so the
-/// transcript never stays pending.
+/// Forwards a run's progress from the thread that reads the CLI output to the consumer task.
+struct ChannelProgress(tokio::sync::mpsc::UnboundedSender<AgentEvent>);
+
+impl AgentProgress for ChannelProgress {
+    fn emit(&self, event: AgentEvent) {
+        // The consumer only stops when the run is over, so a closed channel means nobody is left to
+        // show the event; the run itself carries on and settles the turn.
+        let _ = self.0.send(event);
+    }
+}
+
+/// Runs an agent turn that no request awaits: the conversation id is returned before the run
+/// starts, and the pending turn fills in as the agent reports progress. The turn is settled with the
+/// response, or with the failure, so the transcript never stays pending. `root` makes apply and
+/// checkpoint restore target a task worktree; `None` is the active project.
 pub(crate) async fn settle_background_run(
     state: crate::AppState,
     agent: Box<dyn AgentPort>,
     request: fluid_core::AgentRequest,
-    root: PathBuf,
+    root: Option<PathBuf>,
 ) {
     let conversation_id = request.conversation_id.clone().unwrap_or_default();
-    let outcome = agent.run(&request).await.map_err(|error| error.to_string());
+    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+    let consumer = tokio::spawn(show_progress(
+        state.clone(),
+        conversation_id.clone(),
+        receiver,
+    ));
+    let progress = Arc::new(ChannelProgress(sender));
+    let outcome = agent
+        .run_with_progress(&request, progress.clone())
+        .await
+        .map_err(|error| error.to_string());
+    // Dropping the last sender ends the consumer, so every progress event is written before the
+    // turn settles and nothing can overwrite the settled turn afterwards.
+    drop(progress);
+    if let Err(error) = consumer.await {
+        tracing::error!(%conversation_id, %error, "progress writer stopped");
+    }
     let now = crate::time::now_iso();
     match outcome {
         Ok(mut response) => {
             let provider = response.agent.clone();
-            if record_run(&state, &provider, &request, &mut response, Some(root))
+            if record_run(&state, &provider, &request, &mut response, root)
                 .await
                 .is_err()
             {
@@ -165,6 +196,30 @@ pub(crate) async fn settle_background_run(
             }
         }
         Err(error) => settle_failure(&state, &conversation_id, &error, &now).await,
+    }
+}
+
+/// Applies progress to the pending turn in batches: whatever arrived while one batch was written
+/// goes into the next, so a fast CLI costs one file write per batch, not one per line.
+async fn show_progress(
+    state: crate::AppState,
+    conversation_id: String,
+    mut receiver: tokio::sync::mpsc::UnboundedReceiver<AgentEvent>,
+) {
+    let mut progress = RunProgress::default();
+    while let Some(event) = receiver.recv().await {
+        progress.apply(event);
+        while let Ok(event) = receiver.try_recv() {
+            progress.apply(event);
+        }
+        let written = state.inner.chat_sessions.lock().await.update_pending(
+            &conversation_id,
+            progress.messages(),
+            progress.tools().to_vec(),
+        );
+        if let Err(error) = written {
+            tracing::warn!(%conversation_id, %error, "could not show run progress");
+        }
     }
 }
 

@@ -1,14 +1,21 @@
 ---
 id: 1
 title: Record demo videos in demo/
-status: parked
-created: 2026-11-25
-updated: 2026-11-25
-labels: demo,docs
+status: in-progress
+parent: null
+branch: 1-record-demo-videos-in-demo
+remote: null
+created: 2026-11-25T00:00:00Z
+updated: 2026-11-27T09:48:58Z
+labels: demo, docs
 assignees: claude
 milestone: M0
+remote_key: null
+symbols: null
+cells: null
+changes: null
+pull_requests: null
 ---
-
 ## Context
 
 The first prerelease is a full editing loop, not a read-only viewer. Testers need short, concrete

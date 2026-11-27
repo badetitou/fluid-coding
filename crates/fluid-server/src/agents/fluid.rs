@@ -5,11 +5,12 @@ use std::{
     future::Future,
     path::{Path, PathBuf},
     pin::Pin,
+    sync::Arc,
 };
 
 use fluid_core::{
-    AgentPort, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError, PluginHost,
-    PluginKind, PluginManifest, PluginPermission, PluginRuntime,
+    AgentPort, AgentProgress, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
 };
 
 use crate::{
@@ -63,6 +64,25 @@ impl AgentPort for FluidAgent {
         &'a self,
         request: &'a AgentRequest,
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
+        self.start(request, None)
+    }
+
+    fn run_with_progress<'a>(
+        &'a self,
+        request: &'a AgentRequest,
+        progress: Arc<dyn AgentProgress>,
+    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
+        self.start(request, Some(progress))
+    }
+}
+
+impl FluidAgent {
+    /// Resolves the selected provider now, so a missing selection fails before anything spawns.
+    fn start<'a>(
+        &'a self,
+        request: &'a AgentRequest,
+        progress: Option<Arc<dyn AgentProgress>>,
+    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
         let settings_path = self.settings_path.clone();
         let cwd = self.cwd.clone();
         Box::pin(async move {
@@ -86,7 +106,7 @@ impl AgentPort for FluidAgent {
                         .unwrap_or(&request.task_key),
                 ),
             };
-            cli::run(request.clone(), config).await
+            cli::run(request.clone(), config, progress).await
         })
     }
 }

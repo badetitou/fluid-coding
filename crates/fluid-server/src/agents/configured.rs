@@ -1,11 +1,11 @@
 //! A direct `AgentPort` adapter for a command from General settings. The process boundary lives in
 //! `cli`; this module only supplies the plugin contract.
 
-use std::{future::Future, pin::Pin};
+use std::{future::Future, pin::Pin, sync::Arc};
 
 use fluid_core::{
-    AgentPort, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError, PluginHost,
-    PluginKind, PluginManifest, PluginPermission, PluginRuntime,
+    AgentPort, AgentProgress, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
 };
 
 use super::cli::{self, CliConfig};
@@ -44,7 +44,15 @@ impl AgentPort for ConfiguredAgent {
         &'a self,
         request: &'a AgentRequest,
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
-        Box::pin(cli::run(request.clone(), self.0.clone()))
+        Box::pin(cli::run(request.clone(), self.0.clone(), None))
+    }
+
+    fn run_with_progress<'a>(
+        &'a self,
+        request: &'a AgentRequest,
+        progress: Arc<dyn AgentProgress>,
+    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
+        Box::pin(cli::run(request.clone(), self.0.clone(), Some(progress)))
     }
 }
 

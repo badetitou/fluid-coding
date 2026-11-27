@@ -17,6 +17,46 @@ pub struct ChatTurn {
     /// True while the background run that fills this turn has not settled yet (Start work).
     #[serde(default)]
     pub pending: bool,
+    /// Tool calls the agent made during the run, in the order they started. Filled while the run is
+    /// still going, so the transcript can show what the agent did before the answer arrives.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<ToolActivity>,
+}
+
+/// Maximum characters kept from a tool's input or output: the transcript shows a preview, not a dump.
+pub const TOOL_PREVIEW_CHARS: usize = 2_000;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ToolStatus {
+    Running,
+    Done,
+    Failed,
+}
+
+/// One tool call reported by an agent CLI. `summary` is a short preview of its input (a command, a
+/// path); `output` is a preview of its result once it has one.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolActivity {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub summary: String,
+    pub status: ToolStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+}
+
+impl ToolActivity {
+    /// Clips a preview to `TOOL_PREVIEW_CHARS`, marking the cut so a reader knows output was dropped.
+    pub fn preview(text: &str) -> String {
+        if text.chars().count() <= TOOL_PREVIEW_CHARS {
+            return text.to_string();
+        }
+        let head: String = text.chars().take(TOOL_PREVIEW_CHARS).collect();
+        format!("{head}…")
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

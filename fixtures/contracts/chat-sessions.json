@@ -14,7 +14,16 @@
         "messages": ["One patch is ready for review."],
         "patches": [],
         "narrative": null,
-        "createdAt": "2026-11-25T10:05:00Z"
+        "createdAt": "2026-11-25T10:05:00Z",
+        "tools": [
+          {
+            "id": "toolu_1",
+            "name": "Bash",
+            "summary": "cargo test -p fluid-core",
+            "status": "done",
+            "output": "test result: ok"
+          }
+        ]
       }
     ]
   }

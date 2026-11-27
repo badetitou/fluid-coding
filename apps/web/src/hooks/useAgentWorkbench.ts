@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   agentRequestSchema,
   narrativeRequestSchema,
   type AgentTrustMode,
+  type ChatTurn,
   type CheckpointSummary,
   type GeneralSettingsPatch,
   type LlmProviderId,
@@ -13,6 +14,7 @@ import { announceExternalGeneralSettings } from '../settings/events';
 import { modelPatch } from '../settings/model';
 import {
   agentWorkbenchReducer,
+  type AgentWorkbenchAction,
   errorMessage,
   initialAgentWorkbenchState,
   patchesFromResponse,
@@ -25,7 +27,7 @@ import { useChatSessions } from './useChatSessions';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
 
 /** How often an open conversation is reloaded while its background run is still pending. */
-const pendingPollMs = 2000;
+const pendingPollMs = 600;
 
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
@@ -40,9 +42,20 @@ export interface AgentWorkbenchController {
   renameSession(id: string, title: string): Promise<void>;
   deleteSession(id: string): Promise<void>;
   run(): Promise<void>;
+  stop(): Promise<void>;
   apply(patch: ApplicablePatch): Promise<void>;
   restore(checkpoint: CheckpointSummary): Promise<void>;
   narrate(): Promise<void>;
+}
+
+/** Tells the user a run ended: the notice names the patch count, and the page's live region hears it. */
+function announceFinishedTurn(
+  dispatch: (action: AgentWorkbenchAction) => void,
+  turn: ChatTurn | undefined,
+): void {
+  if (!turn) return;
+  dispatch({ type: 'notice', value: `${turn.patches.length} patch(es) proposed.` });
+  announceAgentTurnFinished();
 }
 
 export function useAgentWorkbench(): AgentWorkbenchController {
@@ -56,13 +69,28 @@ export function useAgentWorkbench(): AgentWorkbenchController {
 
   const reloadCheckpoints = useAgentBootstrap(dispatch, reloadSessions);
 
-  // Start work hands over a conversation whose run is still going: reload it until the run settles.
+  // A background run (dock or Start work) fills its pending turn while it goes: reload the
+  // conversation until the run settles, so tools and text appear as they happen.
   const pendingConversation = state.turns.at(-1)?.pending ? state.activeConversationId : null;
   useEffect(() => {
     if (!pendingConversation) return undefined;
     const timer = window.setTimeout(() => { void openSession(pendingConversation); }, pendingPollMs);
     return () => window.clearTimeout(timer);
   }, [pendingConversation, state.turns, openSession]);
+
+  // When a conversation this hook watched stops being pending, the run is over: announce it once.
+  const watchedRun = useRef<string | null>(null);
+  useEffect(() => {
+    if (pendingConversation) {
+      watchedRun.current = pendingConversation;
+      return;
+    }
+    if (watchedRun.current) {
+      watchedRun.current = null;
+      announceFinishedTurn(dispatch, state.turns.at(-1));
+      void reloadSessions();
+    }
+  }, [pendingConversation, state.turns, reloadSessions]);
 
   // The dock edits the same machine-level settings as Settings → General, through the typed API.
   const changeSettings = useCallback(async (patch: GeneralSettingsPatch) => {
@@ -109,17 +137,35 @@ export function useAgentWorkbench(): AgentWorkbenchController {
         trust: state.trust,
         files: workspace.files.map((file) => file.path),
       });
-      const response = await codingApi.runAgent(state.pluginId, request);
-      dispatch({ type: 'loadSession', value: await codingApi.chatSession(conversationId) });
-      dispatch({ type: 'notice', value: `${response.agent} returned ${response.patches.length} patch(es).` });
-      await reloadSessions();
+      const started = await codingApi.startAgent(state.pluginId, request);
+      const session = await codingApi.chatSession(started.conversationId);
+      dispatch({ type: 'loadSession', value: session });
+      // A pending turn is finished by the poll above; a settled one (mock mode) is announced now.
+      if (session.turns.at(-1)?.pending) {
+        watchedRun.current = started.conversationId;
+      } else {
+        announceFinishedTurn(dispatch, session.turns.at(-1));
+        await reloadSessions();
+      }
     } catch (error) {
       dispatch({ type: 'error', value: errorMessage(error) });
     } finally {
       dispatch({ type: 'busy', value: false });
-      announceAgentTurnFinished();
     }
   }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions]);
+
+  // The run keeps going on the server until its process ends; the pending turn then settles as failed
+  // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.
+  const stop = useCallback(async () => {
+    const conversationId = state.activeConversationId;
+    if (!conversationId) return;
+    try {
+      const { stopped } = await codingApi.stopAgentRun(conversationId);
+      dispatch({ type: 'notice', value: stopped ? 'Stopping the run…' : 'No run is in progress.' });
+    } catch (error) {
+      dispatch({ type: 'error', value: errorMessage(error) });
+    }
+  }, [state.activeConversationId]);
 
   const { apply, restore } = useCheckpointActions(
     dispatch,
@@ -163,6 +209,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     renameSession,
     deleteSession,
     run,
+    stop,
     apply,
     restore,
     narrate,

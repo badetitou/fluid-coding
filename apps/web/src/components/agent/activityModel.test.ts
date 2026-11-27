@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import type { ChatTurn, ToolActivity } from '@fluid-coding/contracts';
+import { isAnswerContract, toolSummary, visibleMessages } from './activityModel';
+
+const turn = (overrides: Partial<ChatTurn>): ChatTurn => ({
+  prompt: 'Fix the parser', agentSession: '', messages: [], patches: [], narrative: null,
+  createdAt: '2026-11-27T09:02:40Z', pending: false, tools: [], ...overrides,
+});
+
+const tool = (overrides: Partial<ToolActivity>): ToolActivity => ({
+  id: 't1', name: 'Read', summary: 'src/lib.rs', status: 'done', ...overrides,
+});
+
+describe('visibleMessages', () => {
+  it('hides a streamed answer contract while the run is pending', () => {
+    const pending = turn({ pending: true, messages: ['Let me look.', '{"messages": ["Done"]}'] });
+    expect(visibleMessages(pending)).toEqual(['Let me look.']);
+  });
+
+  it('shows every message once the turn is settled', () => {
+    const settled = turn({ messages: ['{not shown while pending}'] });
+    expect(visibleMessages(settled)).toEqual(['{not shown while pending}']);
+  });
+
+  it('drops empty streamed fragments', () => {
+    expect(visibleMessages(turn({ pending: true, messages: ['  ', 'Reading'] }))).toEqual(['Reading']);
+  });
+});
+
+describe('isAnswerContract', () => {
+  it('recognises the JSON object and a fenced block', () => {
+    expect(isAnswerContract('  {"patches": []}')).toBe(true);
+    expect(isAnswerContract('```json\n{}')).toBe(true);
+    expect(isAnswerContract('The parser now handles ties.')).toBe(false);
+  });
+});
+
+describe('toolSummary', () => {
+  it('counts calls and names the one still running', () => {
+    expect(toolSummary([tool({})])).toBe('1 tool call');
+    expect(toolSummary([tool({}), tool({ id: 't2', name: 'Bash', status: 'running' })]))
+      .toBe('2 tool calls · running Bash');
+  });
+
+  it('reports failures once nothing is running', () => {
+    expect(toolSummary([tool({ status: 'failed' }), tool({ id: 't2' })])).toBe('2 tool calls · 1 failed');
+  });
+});

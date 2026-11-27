@@ -77,6 +77,7 @@ fn seed_chat(root: &Path) {
             narrative: None,
             created_at: "2026-01-01T00:00:00Z".into(),
             pending: false,
+            tools: Vec::new(),
         }],
     };
     fs::write(path, serde_json::to_string(&chat).expect("serialize chat")).expect("write chat");

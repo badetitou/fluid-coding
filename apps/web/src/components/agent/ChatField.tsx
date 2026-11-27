@@ -15,6 +15,7 @@ export interface ChatFieldActions extends ChatComposerActions {
   onTrust(value: AgentTrustMode): void;
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
+  onStop?(): void;
 }
 
 export interface ChatFieldControls {
@@ -70,7 +71,8 @@ export function ChatField({ view, actions, controls, details }: ChatFieldProps) 
             sendTitle: sendTitle ?? (view.status ? `Send · ${view.status}` : undefined), sendAriaLabel }}
           actions={{ onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel,
             onToggleContext: () => setShowContext((open) => !open),
-            onToggleSettings: () => setShowSettings((open) => !open), onRun: actions.onSubmit }}
+            onToggleSettings: () => setShowSettings((open) => !open), onRun: actions.onSubmit,
+            onStop: actions.onStop }}
         />
       </>}
     />

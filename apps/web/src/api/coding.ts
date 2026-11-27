@@ -2,6 +2,8 @@ import {
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
+  agentRunStopSchema,
+  type AgentRunStop,
   applyEditRequestSchema,
   applyEditResultSchema,
   checkpointListSchema,
@@ -22,6 +24,8 @@ import {
   sessionGraphSchema,
   type AgentRequest,
   type AgentResponse,
+  type AgentStartResponse,
+  agentStartResponseSchema,
   type AgentTrustMode,
   type ApplyEditResult,
   type CheckpointList,
@@ -102,6 +106,28 @@ export const codingApi = {
     }
     return sendJson<unknown>(`/agents/${segment(id)}/run`, 'POST', body).then((value) =>
       agentResponseSchema.parse(value),
+    );
+  },
+
+  /** Starts a run in the background: the conversation id comes back at once, and the progress is read
+   *  from the conversation as the agent works. */
+  startAgent(id: string, request: AgentRequest): Promise<AgentStartResponse> {
+    const body = agentRequestSchema.parse(request);
+    if (apiMode === 'mock') {
+      const response = mockAgentResponse(body);
+      mockRecordChatSession(id, body, response);
+      return Promise.resolve({ conversationId: body.conversationId ?? response.session, agent: id });
+    }
+    return sendJson<unknown>(`/agents/${segment(id)}/start`, 'POST', body).then((value) =>
+      agentStartResponseSchema.parse(value),
+    );
+  },
+
+  /** Stops the run in flight for a conversation; `stopped` is false when none was running. */
+  stopAgentRun(conversationId: string): Promise<AgentRunStop> {
+    if (apiMode === 'mock') return Promise.resolve({ stopped: false });
+    return sendJson<unknown>(`/agents/runs/${segment(conversationId)}/stop`, 'POST', {}).then((value) =>
+      agentRunStopSchema.parse(value),
     );
   },
 
