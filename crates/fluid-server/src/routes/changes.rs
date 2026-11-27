@@ -1,9 +1,20 @@
 //! Working-tree diffs and the server's own checks.
 
 use axum::{Json, extract::State};
-use fluid_core::{CheckFacts, CheckResult, FileDiff, TagStatus, derive_checks};
+use fluid_core::{
+    ChangeTreeNode, CheckFacts, CheckResult, FileDiff, TagStatus, derive_checks, shape_change_tree,
+};
+use serde::Serialize;
 
 use crate::{AppState, error::ApiError};
+
+/// One batched answer: the flat diffs and the same files shaped as a tree by `fluid-core`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangesResponse {
+    pub files: Vec<FileDiff>,
+    pub tree: Vec<ChangeTreeNode>,
+}
 
 /// Per-file diffs against HEAD for the active project. Without a configured project there is no
 /// repo to diff, so the list is empty.
@@ -11,9 +22,12 @@ use crate::{AppState, error::ApiError};
 /// While a branch is under review, the diff is that branch's checkout against its base instead.
 pub(crate) async fn changes(
     State(state): State<AppState>,
-) -> Result<Json<Vec<FileDiff>>, ApiError> {
+) -> Result<Json<ChangesResponse>, ApiError> {
     let Some(project) = state.inner.projects.read().await.active() else {
-        return Ok(Json(Vec::new()));
+        return Ok(Json(ChangesResponse {
+            files: Vec::new(),
+            tree: Vec::new(),
+        }));
     };
     let review = state.inner.review.read().await.clone();
     let (project, base) = match review {
@@ -28,7 +42,8 @@ pub(crate) async fn changes(
     for warning in warnings {
         tracing::warn!(%warning, "changes: diff unavailable");
     }
-    Ok(Json(files))
+    let tree = shape_change_tree(&files);
+    Ok(Json(ChangesResponse { files, tree }))
 }
 
 pub(crate) async fn checks(State(state): State<AppState>) -> Json<Vec<CheckResult>> {
@@ -65,9 +80,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn changes_answer_with_a_list_even_without_a_project() {
+    async fn changes_answer_with_empty_lists_even_without_a_project() {
         let (status, body) = get("/api/changes").await;
         assert_eq!(status, StatusCode::OK);
-        assert!(body.is_array());
+        assert_eq!(body, serde_json::json!({ "files": [], "tree": [] }));
     }
 }

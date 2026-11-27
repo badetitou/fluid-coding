@@ -13,14 +13,51 @@ export const changedLineSchema = z.object({
 });
 export type ChangedLine = z.infer<typeof changedLineSchema>;
 
+const changeStatusSchema = z.enum(['added', 'modified', 'deleted']);
+
 export const changedFileSchema = z.object({
   path: z.string().min(1),
-  status: z.enum(['added', 'modified', 'deleted']),
+  status: changeStatusSchema,
   additions: count,
   deletions: count,
   lines: z.array(changedLineSchema),
 });
 export type ChangedFile = z.infer<typeof changedFileSchema>;
+
+export const changeNodeKindSchema = z.enum(['folder', 'file']);
+export type ChangeNodeKind = z.infer<typeof changeNodeKindSchema>;
+
+/** One row of the Changes tree, shaped by `fluid-core`; `path` is always the full relative path. */
+export interface ChangeTreeNode {
+  path: string;
+  label: string;
+  kind: ChangeNodeKind;
+  status?: z.infer<typeof changeStatusSchema>;
+  additions: number;
+  deletions: number;
+  files: number;
+  children: ChangeTreeNode[];
+}
+
+export const changeTreeNodeSchema: z.ZodType<ChangeTreeNode> = z.lazy(() =>
+  z.object({
+    path: z.string().min(1),
+    label: z.string().min(1),
+    kind: changeNodeKindSchema,
+    status: changeStatusSchema.optional(),
+    additions: count,
+    deletions: count,
+    files: count,
+    children: z.array(changeTreeNodeSchema),
+  }),
+);
+
+/** `GET /api/changes` answers both modes in one batched request, never two git diffs. */
+export const changesResponseSchema = z.object({
+  files: z.array(changedFileSchema),
+  tree: z.array(changeTreeNodeSchema),
+});
+export type ChangesResponse = z.infer<typeof changesResponseSchema>;
 
 export const reviewCheckSchema = z.object({
   id: z.string().min(1),

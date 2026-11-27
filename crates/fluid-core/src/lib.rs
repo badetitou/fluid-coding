@@ -5,6 +5,7 @@
 
 pub mod branch_delete;
 pub mod change;
+pub mod change_tree;
 pub mod checks;
 pub mod diff;
 pub mod impact;
@@ -25,6 +26,7 @@ pub mod tools;
 
 pub use branch_delete::*;
 pub use change::*;
+pub use change_tree::*;
 pub use checks::*;
 pub use diff::*;
 pub use impact::*;

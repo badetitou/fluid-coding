@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   changeBriefSchema,
+  changeTreeNodeSchema,
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
@@ -116,6 +117,20 @@ describe('change brief fixture', () => {
     for (const id of [...brief.tags.touched, ...brief.tags.proposed, ...brief.tags.orphaned]) {
       expect(tagIds.has(id)).toBe(true);
     }
+  });
+});
+
+describe('change tree fixture', () => {
+  it('parses the tree shaped by the Rust core', () => {
+    const tree = changeTreeNodeSchema.array().parse(loadFixture('change-tree.json'));
+
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.label).toBe('repo/src/a/b/');
+    expect(tree[0]?.files).toBe(2);
+    expect(tree[0]?.children.map((child) => child.path)).toEqual([
+      'repo/src/a/b/one.ts',
+      'repo/src/a/b/two.ts',
+    ]);
   });
 });
 
