@@ -33,3 +33,24 @@ html, body { overflow-x: hidden; overscroll-behavior-y: none; }
 @media (prefers-reduced-motion: reduce) {
   .agent-dock { transition: none; }
 }
+
+/* Touch: 16 px inputs stop iOS from zooming on focus; 44 px targets for controls. */
+@media (max-width: 720px) {
+  input, select, textarea, .search-input, .task-body-input, .field-select, .question-custom,
+  .agent-composer textarea, .composer-chip select, .composer-agent input, .history-edit input { font-size: 16px; }
+  .btn, .icon-btn, .filter-btn, .project-menu-item, .composer-icon, .send-button, .question-option, .question-submit { min-height: 44px; }
+  .icon-btn, .composer-icon, .send-button { min-width: 44px; }
+  .composer-chip { min-height: 36px; }
+  .data-table th, .data-table td { padding: 12px; }
+}
+
+/* Dialogs fit the visual viewport; wide tables and boards scroll inside their own container. */
+@media (max-width: 720px) {
+  dialog { max-height: calc(100dvh - 24px); overflow: auto; }
+  .confirm-dialog, .branch-delete-dialog { width: calc(100vw - 24px); }
+  .panel-body:has(> .data-table) { overflow-x: auto; }
+  .task-board { scroll-snap-type: x proximity; }
+  .task-board > * { scroll-snap-align: start; }
+  .shell-content { overflow-x: hidden; overflow-wrap: anywhere; }
+  .trace-canvas { min-height: 320px; height: 60dvh; }
+}
