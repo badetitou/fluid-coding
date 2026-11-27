@@ -73,6 +73,14 @@ export function canDiscard(phase: ComposerPhase): boolean {
   return phase !== 'creating';
 }
 
+/**
+ * The live view shows only the turn still being written. The session also holds every earlier turn of
+ * the thread, which the log above already renders; keeping them here would show each message twice.
+ */
+export function liveTurns(turns: ChatTurn[]): ChatTurn[] {
+  return turns.filter((turn) => turn.pending);
+}
+
 /** The pure transition table. Effects (API calls) live in the hook and report back as events. */
 export function composerReducer(state: ComposerState, event: ComposerEvent): ComposerState {
   switch (event.type) {
@@ -100,7 +108,7 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     }
     case 'intake-progress': {
       if (event.request !== state.request) return state;
-      return { ...state, progress: event.turns };
+      return { ...state, progress: liveTurns(event.turns) };
     }
     case 'intake-ok': {
       if (event.request !== state.request) return state;
