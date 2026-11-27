@@ -54,6 +54,46 @@ pub struct ToolActivity {
     /// them, so the transcript keeps the order the agent worked in. 0 for records that predate it.
     #[serde(default)]
     pub position: usize,
+    /// The question this call asks the user, while the run waits for the answer (ADR-0044).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<AgentQuestion>,
+}
+
+/// A question an agent asks the user during a run (opencode's `question` tool). The dock shows it
+/// under its call; the answer goes back to the run through `QuestionAnswer` (ADR-0044).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentQuestion {
+    /// Identifies the question an answer belongs to.
+    pub id: String,
+    pub items: Vec<AgentQuestionItem>,
+}
+
+/// One question inside an `AgentQuestion`, answered under `key`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentQuestionItem {
+    pub key: String,
+    #[serde(default)]
+    pub header: String,
+    pub question: String,
+    #[serde(default)]
+    pub options: Vec<AgentQuestionOption>,
+    /// True when several options may be chosen; the answer is then a list.
+    #[serde(default)]
+    pub multiple: bool,
+    /// True when the user may type an answer that is not one of the options.
+    #[serde(default)]
+    pub custom: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentQuestionOption {
+    pub value: String,
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
 }
 
 /// The text and tool calls of one agent run: the conversation itself, or a sub-agent inside it.
@@ -229,5 +269,12 @@ mod tests {
         let sessions: Vec<ChatSession> = serde_json::from_str(fixture).expect("chat sessions");
         assert_eq!(sessions[0].turns[0].prompt, "Review the parser changes");
         assert_eq!(sessions[0].trust, TrustMode::Propose);
+        let question = sessions[0].turns[0]
+            .tools
+            .iter()
+            .find_map(|tool| tool.question.as_ref())
+            .expect("a question on a tool call");
+        assert_eq!(question.id, "frm_push");
+        assert_eq!(question.items[0].options[0].label, "Yes");
     }
 }

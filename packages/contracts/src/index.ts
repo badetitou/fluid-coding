@@ -54,6 +54,18 @@ export {
   narrativePluginsSchema,
   agentRunStopSchema,
   type AgentRunStop,
+  agentQuestionItemSchema,
+  agentQuestionOptionSchema,
+  agentQuestionSchema,
+  answerQuestionResponseSchema,
+  type AgentQuestion,
+  type AgentQuestionItem,
+  type AgentQuestionOption,
+  type AnswerQuestionResponse,
+  type AnswerValue,
+  answerValueSchema,
+  questionAnswerSchema,
+  type QuestionAnswer,
 } from './agents';
 export {
   tokenUsageSchema,

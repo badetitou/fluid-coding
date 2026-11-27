@@ -111,6 +111,47 @@ export type AgentRunStop = z.infer<typeof agentRunStopSchema>;
 export const toolStatusSchema = z.enum(['running', 'done', 'failed']);
 export type ToolStatus = z.infer<typeof toolStatusSchema>;
 
+/** Mirrors fluid_core::AgentQuestionOption. */
+export const agentQuestionOptionSchema = z.object({
+  value: nonBlank,
+  label: nonBlank,
+  description: z.string().default(''),
+});
+export type AgentQuestionOption = z.infer<typeof agentQuestionOptionSchema>;
+
+/** Mirrors fluid_core::AgentQuestionItem: one question, answered under `key`. */
+export const agentQuestionItemSchema = z.object({
+  key: nonBlank,
+  header: z.string().default(''),
+  question: z.string().default(''),
+  options: z.array(agentQuestionOptionSchema).default([]),
+  multiple: z.boolean().default(false),
+  custom: z.boolean().default(false),
+});
+export type AgentQuestionItem = z.infer<typeof agentQuestionItemSchema>;
+
+/** Mirrors fluid_core::AgentQuestion: a question an agent asks while its run waits (ADR-0044). */
+export const agentQuestionSchema = z.object({
+  id: nonBlank,
+  items: z.array(agentQuestionItemSchema),
+});
+export type AgentQuestion = z.infer<typeof agentQuestionSchema>;
+
+/** Mirrors fluid_core::AnswerValue: one value, or a list for a multiple choice. */
+export const answerValueSchema = z.union([z.string(), z.array(z.string())]);
+export type AnswerValue = z.infer<typeof answerValueSchema>;
+
+/** Mirrors fluid_core::QuestionAnswer: the dock's answer to the open question `questionId`. */
+export const questionAnswerSchema = z.object({
+  questionId: nonBlank,
+  answer: z.record(z.string(), answerValueSchema),
+});
+export type QuestionAnswer = z.infer<typeof questionAnswerSchema>;
+
+/** Answer of `POST /agents/runs/{conversationId}/answer`: false when the run no longer waits for it. */
+export const answerQuestionResponseSchema = z.object({ answered: z.boolean() });
+export type AnswerQuestionResponse = z.infer<typeof answerQuestionResponseSchema>;
+
 /** Mirrors fluid_core::ToolActivity: one tool call an agent made during a run. */
 export interface ToolActivity {
   id: string;
@@ -122,6 +163,8 @@ export interface ToolActivity {
   run?: AgentTranscript | null;
   /** Text segments that came before this call in its transcript; the call is shown after them. */
   position?: number;
+  /** The question this call asks the user, while the run waits for the answer. */
+  question?: AgentQuestion | null;
 }
 
 /** Mirrors fluid_core::AgentTranscript: the text and tool calls of one run, or of one sub-agent. */
@@ -138,6 +181,7 @@ export const toolActivitySchema: z.ZodType<ToolActivity> = z.object({
   output: z.string().nullable().optional(),
   run: z.lazy(() => agentTranscriptSchema).nullable().optional(),
   position: z.number().int().nonnegative().default(0),
+  question: agentQuestionSchema.nullable().optional(),
 });
 
 export const agentTranscriptSchema: z.ZodType<AgentTranscript> = z.lazy(() => z.object({

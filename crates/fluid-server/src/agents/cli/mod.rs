@@ -30,6 +30,7 @@ mod stream;
 mod tests;
 
 pub(crate) use access::Workdir;
+pub(crate) use opencode_live::answer_question;
 use runs::RunHandle;
 pub(crate) use runs::stop_run;
 

@@ -9,7 +9,7 @@ mod configured;
 pub(crate) mod fake;
 mod fluid;
 
-pub(crate) use cli::{Workdir, stop_run};
+pub(crate) use cli::{Workdir, answer_question, stop_run};
 pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use fluid::FluidAgent;

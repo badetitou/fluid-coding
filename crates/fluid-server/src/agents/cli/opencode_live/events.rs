@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use fluid_core::{AgentEvent, ToolActivity, ToolStatus};
 use serde_json::Value;
 
+use super::form;
 use crate::agents::cli::stream::input_summary;
 
 /// What one event changed for the caller.
@@ -17,6 +18,8 @@ pub(super) struct Update {
     pub(super) permission: Option<(String, String)>,
     /// The root session failed or was interrupted; the message says why.
     pub(super) failure: Option<String>,
+    /// A question the agent asks and waits on: `(session id, form id)` (ADR-0044).
+    pub(super) question: Option<(String, String)>,
 }
 
 /// The state of one run, keyed by session. Sub-agents run in their own sessions; their events are
@@ -127,6 +130,7 @@ impl LiveRun {
                     output: None,
                     run: None,
                     position: 0,
+                    question: None,
                 };
                 update.events = self.route(&session, AgentEvent::ToolStarted(tool));
             }
@@ -174,6 +178,20 @@ impl LiveRun {
                 // Deltas already carried this text; the final part is only shown when none came.
                 if !text.trim().is_empty() && !self.streamed.contains(&text_key(data)) {
                     update.events = self.route(&session, AgentEvent::Text(text));
+                }
+            }
+            "form.created" => {
+                let form = data.get("form").unwrap_or(&Value::Null);
+                if let Some((call, question)) = form::question_from_form(form) {
+                    let session = str_field(form, "sessionID").unwrap_or_default();
+                    update.question = Some((session.clone(), question.id.clone()));
+                    update.events = self.route(
+                        &session,
+                        AgentEvent::Question {
+                            tool: call,
+                            question,
+                        },
+                    );
                 }
             }
             "permission.asked" => {
@@ -228,7 +246,7 @@ fn text_key(data: &Value) -> String {
     )
 }
 
-fn str_field(value: &Value, name: &str) -> Option<String> {
+pub(super) fn str_field(value: &Value, name: &str) -> Option<String> {
     value.get(name).and_then(Value::as_str).map(str::to_string)
 }
 

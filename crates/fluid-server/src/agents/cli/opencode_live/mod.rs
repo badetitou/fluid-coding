@@ -7,15 +7,19 @@ mod client;
 #[cfg(test)]
 mod event_tests;
 mod events;
+mod form;
 #[cfg(test)]
 mod live_tests;
+mod questions;
 mod serve;
 #[cfg(test)]
 mod tests;
 
-use std::{sync::Arc, time::Duration};
+pub(crate) use questions::answer_question;
 
-use fluid_core::{AgentProgress, AgentRequest, AgentResponse, PluginError};
+use std::{collections::HashMap, sync::Arc, time::Duration};
+
+use fluid_core::{AgentProgress, AgentRequest, AgentResponse, PluginError, QuestionAnswer};
 use serde_json::{Value, json};
 
 use super::access::Access;
@@ -24,6 +28,7 @@ use super::prompt::build_prompt;
 use super::{CliConfig, STOPPED_BY_USER};
 use client::Client;
 use events::LiveRun;
+use questions::AnswerInbox;
 
 /// How long a finished-looking run waits for a sub-agent to wake its parent. The wake follows the
 /// sub-agent's end within milliseconds, so this only covers a slow scheduler.
@@ -103,14 +108,24 @@ async fn drive(
         .await
         .map_err(fail("opencode"))?;
     let mut run = LiveRun::new(&session);
+    let mut answers = AnswerInbox::open(request.conversation_id.as_deref());
+    // Questions still open, by form id, with the session each belongs to (ADR-0044).
+    let mut open_questions: HashMap<String, String> = HashMap::new();
     loop {
-        let next = if run.idle() {
-            match tokio::time::timeout(idle_grace, stream.next()).await {
-                Ok(next) => next,
+        let step = if run.idle() {
+            match tokio::time::timeout(idle_grace, next_step(&mut stream, &mut answers)).await {
+                Ok(step) => step,
                 Err(_) => break,
             }
         } else {
-            stream.next().await
+            next_step(&mut stream, &mut answers).await
+        };
+        let next = match step {
+            Step::Answer(answer) => {
+                reply_question(&client, &mut open_questions, answer, &plugin).await?;
+                continue;
+            }
+            Step::Event(next) => next,
         };
         let Some(next) = next else {
             if run.idle() {
@@ -127,6 +142,9 @@ async fn drive(
                 progress.emit(agent_event);
             }
         }
+        if let Some((session, form)) = update.question {
+            open_questions.insert(form, session);
+        }
         if let Some((session, permission)) = update.permission {
             let action = event
                 .pointer("/data/action")
@@ -142,6 +160,37 @@ async fn drive(
         }
     }
     Ok(run.answer().to_string())
+}
+
+/// What the run waits for next: an event of the server, or the user's answer to a question.
+enum Step {
+    Event(Option<Result<Value, String>>),
+    Answer(QuestionAnswer),
+}
+
+async fn next_step(stream: &mut client::EventStream, answers: &mut AnswerInbox) -> Step {
+    tokio::select! {
+        next = stream.next() => Step::Event(next),
+        Some(answer) = answers.next() => Step::Answer(answer),
+    }
+}
+
+/// Sends the user's answer to the open question it answers. An answer to a question that is no
+/// longer open (already answered, or from an earlier run) is ignored, so a stale click cannot end the run.
+async fn reply_question(
+    client: &Client,
+    open_questions: &mut HashMap<String, String>,
+    answer: QuestionAnswer,
+    plugin: &str,
+) -> Result<(), PluginError> {
+    let Some(session) = open_questions.remove(&answer.question_id) else {
+        tracing::warn!(question = %answer.question_id, "an answer for a question that is not open was ignored");
+        return Ok(());
+    };
+    client
+        .reply_question(&session, &answer.question_id, &answer.answer)
+        .await
+        .map_err(|error| PluginError::new(plugin.to_string(), format!("opencode: {error}")))
 }
 
 /// Whether a permission the agent asked for is granted. Only a task worktree may edit, and only

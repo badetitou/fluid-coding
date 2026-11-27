@@ -1,6 +1,9 @@
 //! The HTTP and server-sent-event calls of one opencode server (ADR-0042). Errors are plain text
 //! here; the run turns them into a `PluginError` with the step that failed.
 
+use std::collections::BTreeMap;
+
+use fluid_core::AnswerValue;
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 
@@ -90,6 +93,27 @@ impl Client {
             .await
             .map_err(|error| error.to_string())?;
         check(response.status(), "answer a permission request")
+    }
+}
+
+impl Client {
+    /// Answers a question the agent asked through its form (ADR-0044).
+    pub(super) async fn reply_question(
+        &self,
+        session: &str,
+        form: &str,
+        answer: &BTreeMap<String, AnswerValue>,
+    ) -> Result<(), String> {
+        let response = self
+            .request(
+                Method::POST,
+                &format!("/api/session/{session}/form/{form}/reply"),
+            )
+            .json(&json!({ "answer": answer }))
+            .send()
+            .await
+            .map_err(|error| error.to_string())?;
+        check(response.status(), "answer a question")
     }
 }
 

@@ -489,6 +489,7 @@ mod tests {
             output: None,
             run: None,
             position,
+            question: None,
         };
         store
             .update_pending(
