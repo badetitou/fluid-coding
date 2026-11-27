@@ -214,6 +214,7 @@ async fn show_progress(
     mut receiver: tokio::sync::mpsc::UnboundedReceiver<AgentEvent>,
 ) {
     let mut progress = RunProgress::default();
+    let mut recorded_session = String::new();
     while let Some(event) = receiver.recv().await {
         progress.apply(event);
         while let Ok(event) = receiver.try_recv() {
@@ -226,6 +227,20 @@ async fn show_progress(
         );
         if let Err(error) = written {
             tracing::warn!(%conversation_id, %error, "could not show run progress");
+        }
+        if let Some(session) = progress.session().filter(|id| *id != recorded_session) {
+            let saved = state
+                .inner
+                .chat_sessions
+                .lock()
+                .await
+                .set_pending_session(&conversation_id, session);
+            match saved {
+                Ok(()) => recorded_session = session.to_string(),
+                Err(error) => {
+                    tracing::warn!(%conversation_id, %error, "could not record the agent session");
+                }
+            }
         }
     }
 }

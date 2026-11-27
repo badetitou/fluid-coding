@@ -14,21 +14,21 @@ const TOOL_ROW: f64 = 56.0;
 const MAX_TOOL_NAMES: usize = 8;
 
 pub(super) struct BatchSummary {
-    total_duration_ms: u64,
-    error_count: u32,
-    tokens: Option<TokenUsage>,
-    tool_names: Vec<String>,
-    label: String,
-    content_ref: Option<String>,
-    error_type: Option<String>,
+    pub(super) total_duration_ms: u64,
+    pub(super) error_count: u32,
+    pub(super) tokens: Option<TokenUsage>,
+    pub(super) tool_names: Vec<String>,
+    pub(super) label: String,
+    pub(super) content_ref: Option<String>,
+    pub(super) error_type: Option<String>,
 }
 
 pub(super) struct BatchPlan {
-    id: String,
-    source: String,
-    target: String,
-    span_indices: Vec<usize>,
-    summary: BatchSummary,
+    pub(super) id: String,
+    pub(super) source: String,
+    pub(super) target: String,
+    pub(super) span_indices: Vec<usize>,
+    pub(super) summary: BatchSummary,
 }
 
 impl<'a> Builder<'a> {
@@ -38,7 +38,10 @@ impl<'a> Builder<'a> {
         source: Option<String>,
         target: Option<String>,
     ) {
-        let indices = std::mem::take(&mut self.pending);
+        let all = std::mem::take(&mut self.pending);
+        // Calls to an MCP server leave the batch: the server is a node of its own.
+        let (mcp, indices) = self.split_mcp(all);
+        self.flush_mcp(lane, source.as_deref(), mcp);
         if indices.is_empty() {
             return;
         }
@@ -220,7 +223,7 @@ fn tool_drop_count(expanded: bool, calls: usize) -> u32 {
     u32::try_from(tools).unwrap_or(u32::MAX)
 }
 
-fn summarize_batch(spans: &[TraceSpan], indices: &[usize]) -> BatchSummary {
+pub(super) fn summarize_batch(spans: &[TraceSpan], indices: &[usize]) -> BatchSummary {
     let mut total_duration_ms = 0u64;
     let mut error_count = 0u32;
     let mut tokens = None;

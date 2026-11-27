@@ -839,6 +839,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .trace-node { position: relative; display: flex; align-items: stretch; width: 100%; height: 100%; border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 22px color-mix(in srgb, var(--bg) 55%, transparent); }
 .trace-node[data-kind='turn'] { border-left-color: var(--violet); }
 .trace-node[data-kind='toolBatch'] { border-left-color: var(--amber); }
+.trace-node[data-kind='mcpServer'] { border-left-color: var(--green); border-style: dashed; border-left-style: solid; }
 .trace-node[data-kind='tool'] { border-left-color: var(--ink-3); }
 .trace-node[data-kind='message'] { border-left-color: var(--green); }
 .trace-node[data-kind='exception'], .trace-node[data-error='true'] { border-left-color: var(--red); }
@@ -868,6 +869,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .trace-minimap-session { fill: var(--teal); }
 .trace-minimap-turn { fill: var(--violet); }
 .trace-minimap-toolBatch { fill: var(--amber); }
+.trace-minimap-mcpServer { fill: var(--green); }
 .trace-minimap-subagent { fill: var(--violet); }
 .trace-minimap-exception { fill: var(--red); }
 .trace-minimap-message, .trace-minimap-tool { fill: var(--ink-3); }

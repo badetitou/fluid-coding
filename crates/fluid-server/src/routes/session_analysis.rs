@@ -56,7 +56,16 @@ pub(crate) async fn analyze(
         expanded: expand,
     };
 
-    let spans = state.inner.traces.lock().await.load_all()?;
+    // Older traces were stored before provider spans were adapted, so they are adapted on read too.
+    let spans: Vec<TraceSpan> = state
+        .inner
+        .traces
+        .lock()
+        .await
+        .load_all()?
+        .into_iter()
+        .filter_map(crate::telemetry::normalize)
+        .collect();
     let chat_store = state.inner.chat_sessions.lock().await;
     let agent_sessions = state.inner.sessions.read().await;
     // While a task worktree is under review, the canvas shows only the runs that produced it. Other
@@ -73,9 +82,17 @@ pub(crate) async fn analyze(
         if scope.as_ref().is_some_and(|scope| !scope.allows(&id)) {
             continue;
         }
+        let mut agent_ids = Vec::new();
         let (title, agent, provider, conversation_id) = match chat_store.get(&id) {
             Ok(chat) => {
                 let agent = chat.agent.clone();
+                // The agent's own ids are what its traces carry, not the conversation's.
+                agent_ids.extend(
+                    chat.turns
+                        .iter()
+                        .map(|turn| turn.agent_session.clone())
+                        .filter(|session| !session.is_empty()),
+                );
                 (chat.title, agent.clone(), agent, Some(chat.id))
             }
             Err(ChatSessionError::NotFound(_)) => agent_sessions
@@ -100,17 +117,29 @@ pub(crate) async fn analyze(
             Err(error) => return Err(error.into()),
         };
 
-        let keys = correlation_keys(&id, conversation_id.as_deref());
+        let keys = correlation_keys(&id, conversation_id.as_deref(), &agent_ids);
+        let matches = |span: &TraceSpan| {
+            span.conversation_id
+                .as_deref()
+                .is_some_and(|value| keys.iter().any(|key| value == key))
+                || span
+                    .session_id
+                    .as_deref()
+                    .is_some_and(|value| keys.iter().any(|key| value == key))
+        };
+        // An opencode sub-agent runs in its own session inside the same trace, so the whole trace
+        // belongs to the run as soon as one of its spans does.
+        let traces: BTreeSet<&str> = spans
+            .iter()
+            .filter(|span| matches(span))
+            .map(|span| span.trace_id.as_str())
+            .collect();
         let session_spans: Vec<TraceSpan> = spans
             .iter()
             .filter(|span| {
-                span.conversation_id
-                    .as_deref()
-                    .is_some_and(|value| keys.iter().any(|key| value == key))
-                    || span
-                        .session_id
-                        .as_deref()
-                        .is_some_and(|value| keys.iter().any(|key| value == key))
+                matches(span)
+                    || (crate::telemetry::is_opencode(span)
+                        && traces.contains(span.trace_id.as_str()))
             })
             .filter(|span| seen_spans.insert(span.span_id.clone()))
             .cloned()
@@ -166,10 +195,14 @@ fn review_scope(chat_store: &ChatSessionStore, task_key: &str) -> Result<ReviewS
     Ok(scope)
 }
 
-fn correlation_keys(id: &str, conversation_id: Option<&str>) -> Vec<String> {
+fn correlation_keys(id: &str, conversation_id: Option<&str>, agent_ids: &[String]) -> Vec<String> {
     let mut keys = BTreeSet::new();
     keys.insert(id.to_string());
     keys.insert(safe_id(id));
+    for agent in agent_ids {
+        keys.insert(agent.clone());
+        keys.insert(safe_id(agent));
+    }
     if let Some(conversation) = conversation_id {
         keys.insert(conversation.to_string());
         keys.insert(safe_id(conversation));

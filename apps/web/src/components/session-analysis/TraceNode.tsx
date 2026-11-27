@@ -20,7 +20,7 @@ function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
     >
       <Handle type="target" position={Position.Left} className="trace-handle" isConnectable={false} />
       <button type="button" className="trace-node-body" onClick={() => onSelect(id)}>
-        <span className="trace-node-kind">{data.kind}</span>
+        <span className="trace-node-kind">{data.kind === 'mcpServer' ? 'MCP server' : data.kind}</span>
         <strong className="trace-node-label">{data.label}</strong>
         <span className="trace-node-meta">
           <span>{formatDuration(data.durationMs)}</span>
