@@ -54,10 +54,12 @@ const CLAUDE_EDIT: Grant = Grant {
     args: &["--permission-mode", "acceptEdits"],
 };
 // `--allowedTools` is variadic: only the `=` form keeps the prompt that follows as the prompt.
+// A permission mode chosen by the user (for example `plan`) also suppresses shell access.
 const CLAUDE_RUN: Grant = Grant {
     names: &[
         "--allowedTools",
         "--allowed-tools",
+        "--permission-mode",
         "--dangerously-skip-permissions",
     ],
     args: &["--allowedTools=Bash"],
@@ -72,7 +74,8 @@ fn grants(provider_id: &str, access: Access) -> &'static [Grant] {
         (_, Access::ReadOnly) => &[],
         ("claude", Access::Edit) => &[CLAUDE_EDIT],
         ("claude", Access::EditAndRun) => &[CLAUDE_EDIT, CLAUDE_RUN],
-        ("opencode", _) => &[OPENCODE_AUTO],
+        // opencode edits without flags; `--auto` also approves shell, so only edit + run gets it.
+        ("opencode", Access::EditAndRun) => &[OPENCODE_AUTO],
         _ => &[],
     }
 }
@@ -143,11 +146,13 @@ mod tests {
     }
 
     #[test]
-    fn opencode_auto_approves_in_both_write_levels() {
+    fn opencode_auto_approves_only_edit_and_run() {
         let base = argv("opencode run --format json");
-        for access in [Access::Edit, Access::EditAndRun] {
-            assert_eq!(permission_args("opencode", access, &base), ["--auto"]);
-        }
+        assert!(permission_args("opencode", Access::Edit, &base).is_empty());
+        assert_eq!(
+            permission_args("opencode", Access::EditAndRun, &base),
+            ["--auto"]
+        );
     }
 
     #[test]
@@ -156,8 +161,10 @@ mod tests {
         assert!(permission_args("claude", Access::EditAndRun, &custom).is_empty());
         let skip = argv("claude -p --dangerously-skip-permissions");
         assert!(permission_args("claude", Access::EditAndRun, &skip).is_empty());
+        let plan = argv("claude -p --permission-mode plan");
+        assert!(permission_args("claude", Access::EditAndRun, &plan).is_empty());
         let auto = argv("opencode run --auto --format json");
-        assert!(permission_args("opencode", Access::Edit, &auto).is_empty());
+        assert!(permission_args("opencode", Access::EditAndRun, &auto).is_empty());
     }
 
     #[test]
