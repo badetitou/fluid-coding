@@ -107,6 +107,49 @@ fn caps_spans_per_conversation() {
 }
 
 #[test]
+fn reads_a_file_larger_than_the_old_8_mib_cap() {
+    let root = workspace();
+    let traces = root.join(".fluid-coding/traces");
+    fs::create_dir_all(&traces).expect("traces dir");
+    let line = serde_json::to_string(&span("big", "chat-big", 1)).expect("encode");
+    let target = 9 * 1024 * 1024;
+    let mut text = String::new();
+    while text.len() < target {
+        text.push_str(&line);
+        text.push('\n');
+    }
+    fs::write(traces.join("chat-big.jsonl"), &text).expect("write big file");
+
+    let store = SessionTraceStore::new(&root);
+    assert_eq!(
+        store.load_all().expect("load big file").len(),
+        text.lines().count()
+    );
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn append_keeps_the_newest_spans_that_fit_the_byte_budget() {
+    let spans: Vec<TraceSpan> = (0..5)
+        .map(|index| span(&format!("s{index}"), "chat-budget", index))
+        .collect();
+    let one_line = super::session_traces::encode_newest(&spans[..1], u64::MAX)
+        .expect("encode one")
+        .len() as u64;
+    let encoded =
+        super::session_traces::encode_newest(&spans, one_line * 2).expect("encode budget");
+    let ids: Vec<String> = encoded
+        .lines()
+        .map(|line| {
+            serde_json::from_str::<TraceSpan>(line)
+                .expect("line")
+                .span_id
+        })
+        .collect();
+    assert_eq!(ids, ["s3", "s4"]);
+}
+
+#[test]
 fn a_missing_store_reads_as_empty_without_creating_files() {
     let root: PathBuf = workspace();
     let store = SessionTraceStore::new(&root);
