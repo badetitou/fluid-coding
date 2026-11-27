@@ -25,7 +25,13 @@ You implement exactly one brief. Scope is the brief; anything else becomes a not
    Fix what you broke; report pre-existing failures as such, with the failing lines.
 5. Add the behaviour's test at the lowest layer that can hold it. Add a benchmark or budget check if the path is
    listed in `docs/quality/performance.md`.
-6. Commit only if the brief says so. No Claude attribution in commits or PRs.
+6. Finish with a PR, every time. When the change is done, commit it (no Claude attribution in commits or PRs),
+   push the branch to `origin`, and open a draft PR against `main` with `gh pr create --draft`. The body has
+   `Closes #<issue>` and the dogfood note. Do not mark it ready for review. Never end a run with uncommitted
+   work or an unpushed branch, and never report "done" without a PR URL. If the commit, push or PR creation
+   fails, retry once, then report the failure with git's or gh's message and stop; do not report success.
+   A failing gate does not block the PR: open it anyway and list the failing gate in the PR body and in the report.
 7. Stop every background process you started (dev server, watcher) before reporting.
-8. Report once, at the end, built from `git diff --stat <base>...HEAD` and `git log`. ≤ 15 lines: files changed,
-   gate output (pass or fail), the dogfood note the brief asks for, and anything left out or surprising.
+8. Report once, at the end, built from `git diff --stat <base>...HEAD` and `git log`. ≤ 15 lines: the PR URL
+   (first line), files changed, gate output (pass or fail), the dogfood note the brief asks for, and anything
+   left out or surprising.

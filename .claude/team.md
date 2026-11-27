@@ -17,6 +17,10 @@ Review team (`review-team` skill, before merge of parallel task branches): `revi
 
 Research team: not used (no literature work). Specialist `pharo-dev`: not used (no Pharo code in this repo).
 
+Rules for implementer runs:
+- Every finished implementer run ends with a pushed branch and a draft PR (implementer step 6). A run that
+  ends without a PR URL is not done; check `gh pr list --head <branch>` before accepting its report.
+
 Rules for spawning agents (from the 2026-11-26 retro):
 - Pass `model` on every `Agent` call: sonnet for code and UI, haiku for read-only or mechanical work, opus only
   for a one-off final review. Without it a `general-purpose` agent inherits the session model (Opus): 14 of 36
