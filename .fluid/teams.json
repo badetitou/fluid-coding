@@ -1,0 +1,22 @@
+{
+  "teams": [
+    {
+      "id": "ux-adversarial",
+      "name": "UX & Adversarial Review",
+      "members": [
+        {
+          "id": "designer",
+          "role": "ux-designer",
+          "providerId": "claude-code",
+          "instructions": "Design UI mockups for the requested change, then loop with the adversarial reviewer: revise until the mockup is validated as usable by a real user. Reuse existing components and the app's established style from the repository. Hand the validated mockup to the reviewer as the reference for the code-check case."
+        },
+        {
+          "id": "reviewer",
+          "role": "adversarial-reviewer",
+          "providerId": "opencode",
+          "instructions": "Loop with the UX designer across two cases. (1) Mockup: adversarially attack usability — can a user actually complete the task? Report confusing flows, dead ends, unclear labels and edge cases with concrete fixes until validated. (2) Code: verify the implementation matches the validated mockup and reuses existing components and the app's established style; flag any drift with file references."
+        }
+      ]
+    }
+  ]
+}
