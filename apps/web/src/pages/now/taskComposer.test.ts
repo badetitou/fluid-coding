@@ -20,8 +20,8 @@ const draft: TaskIntakeDraft = {
   subtasks: ['Parse', 'Write', 'Test', 'Docs', 'Review', 'Ship', 'Announce'],
 };
 
-const question: TaskIntakeReply = { reply: 'Which format?', draft: null };
-const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft };
+const question: TaskIntakeReply = { reply: 'Which format?', draft: null, set: null };
+const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft, set: null };
 const streaming = [{ prompt: 'Export', messages: ['Reading the brief'], tools: [], pending: true }] as unknown as ChatTurn[];
 
 /** Sends `text` and returns the state with the request in flight. */
@@ -107,7 +107,7 @@ describe('composerReducer', () => {
 
   it('shows a plain-text agent reply as the assistant turn', () => {
     const asking = sending(initialComposerState, 'Export');
-    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null };
+    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null, set: null };
     const next = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: plain });
     expect(next.error).toBeNull();
     expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: plain.reply });

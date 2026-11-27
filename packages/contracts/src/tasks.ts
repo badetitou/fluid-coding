@@ -192,12 +192,27 @@ export const taskIntakeDraftSchema = z.object({
 export type TaskIntakeDraft = z.infer<typeof taskIntakeDraftSchema>;
 
 /**
+ * One issue of a proposed set (#99). `ref` is a short id unique inside the set; `parent` names the
+ * parent issue in the same set, and `related` names issues linked to this one without a parent.
+ */
+export const taskIntakeSetItemSchema = z.object({
+  ref: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string().default(''),
+  parent: z.string().min(1).nullable().default(null),
+  related: z.array(z.string().min(1)).default([]),
+});
+export type TaskIntakeSetItem = z.infer<typeof taskIntakeSetItemSchema>;
+
+/**
  * `POST /api/tasks/intake`: the conversation so far, ending with the user's latest message. A
  * follow-up names the conversation its first message started, so the turns stay in one record.
+ * `currentSet` is the set the user is reviewing, so the agent can edit it on this round.
  */
 export const taskIntakeRequestSchema = z.object({
   messages: z.array(taskIntakeMessageSchema).min(1),
   conversationId: z.string().min(1).optional(),
+  currentSet: z.array(taskIntakeSetItemSchema).default([]),
 });
 export type TaskIntakeRequest = z.infer<typeof taskIntakeRequestSchema>;
 
@@ -208,9 +223,13 @@ export const taskIntakeStartSchema = z.object({
 });
 export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
 
-/** The agent's answer: a reply to show, and a draft once it has enough detail. */
+/**
+ * The agent's answer: a reply to show, and a draft once it has enough detail. `set` proposes several
+ * linked issues instead of one `draft`; each reply carries the complete proposal of the round.
+ */
 export const taskIntakeReplySchema = z.object({
   reply: z.string().min(1),
   draft: taskIntakeDraftSchema.nullable(),
+  set: z.array(taskIntakeSetItemSchema).nullable().default(null),
 });
 export type TaskIntakeReply = z.infer<typeof taskIntakeReplySchema>;
