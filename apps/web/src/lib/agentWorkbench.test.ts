@@ -57,6 +57,18 @@ describe('agentWorkbenchReducer', () => {
     expect(loaded.response?.session).toBe('agent-2');
   });
 
+  it('keeps the draft in the input when a conversation reloads while its run is pending', () => {
+    const drafting = { ...initialAgentWorkbenchState, prompt: 'next question' };
+    const reloaded = agentWorkbenchReducer(drafting, { type: 'loadSession', value: {
+      id: 'chat-3', title: 'Run', createdAt: '2026-01-01', updatedAt: '2026-01-02',
+      taskKey: 'local:12', agent: 'fluid', trust: 'auto', turns: [{ prompt: 'Start work: fix',
+        agentSession: 'agent-3', messages: [], patches: [], narrative: null,
+        createdAt: '2026-01-02', pending: true, tools: [] }],
+    } });
+    expect(reloaded.prompt).toBe('next question');
+    expect(reloaded.submittedPrompt).toBe('Start work: fix');
+  });
+
   it('keeps the viewer mode when reopening a conversation recorded in another mode', () => {
     const loaded = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'auto' }, { type: 'loadSession', value: {
       id: 'chat-2', title: 'Old', createdAt: '2026-01-01', updatedAt: '2026-01-02',

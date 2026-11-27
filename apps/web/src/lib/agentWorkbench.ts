@@ -106,8 +106,8 @@ export function agentWorkbenchReducer(
         ...state,
         activeConversationId: action.value.id,
         taskKey: action.value.taskKey,
-        // The mode is the viewer's choice, not the conversation's: reopening a chat keeps it.
-        prompt: turn?.prompt ?? '',
+        // The mode and the draft in the input are the viewer's: reloading a chat (including the
+        // poll while a background run is pending) must not overwrite what they are typing.
         submittedPrompt: turn?.prompt ?? null,
         turns: action.value.turns,
         response,
