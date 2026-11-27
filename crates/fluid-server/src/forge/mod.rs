@@ -13,6 +13,7 @@ mod gitlab;
 pub(crate) mod gitlab_device;
 mod http;
 mod issues;
+mod linked;
 mod oauth_account;
 
 #[cfg(test)]

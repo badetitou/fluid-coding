@@ -541,6 +541,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-warnings ul { margin: 6px 0 0; padding-left: 18px; }
 .task-warnings code { font-family: var(--mono, monospace); }
 .task-error { padding: 9px 12px; border: 1px solid #6d3037; border-radius: 7px; background: var(--red-dim); color: var(--red); font-size: 12px; }
+.task-loading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-3); font: 11px var(--mono); }
 .tasks-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; align-items: start; }
 .task-board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 10px; min-width: 0; overflow-x: auto; padding-bottom: 8px; }
 .task-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 220px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(16, 26, 39, 0.75); }
@@ -598,6 +599,22 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-criteria { display: grid; gap: 5px; }
 .task-criteria li { padding: 5px 8px; border-radius: 5px; background: var(--bg-2); color: var(--ink-2); font-size: 12px; }
 .task-criteria li[data-done='true'] { color: var(--green); text-decoration: line-through; }
+.task-prs-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.task-pr { display: grid; gap: 5px; padding: 7px 9px; border-radius: 6px; background: var(--bg-2); }
+.task-pr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.task-pr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-pr-checks { margin: 0; font-size: 12px; color: var(--ink-2); }
+.task-pr-checks[data-tone='good'], .task-check-list li[data-tone='good'] .task-check-status { color: var(--green); }
+.task-pr-checks[data-tone='bad'], .task-check-list li[data-tone='bad'] .task-check-status { color: var(--red); }
+.task-pr-checks[data-tone='pending'], .task-check-list li[data-tone='pending'] .task-check-status { color: var(--amber); }
+.task-pr-checks[data-tone='muted'], .task-check-list li[data-tone='muted'] .task-check-status { color: var(--ink-3); }
+.task-check-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
+.task-check-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.task-check-list li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-check-status { flex: none; }
+.task-prs-error { margin: 10px 0 0; padding: 6px 8px; border-radius: 5px; color: var(--red); font-size: 12px; }
+.task-pr-head .chip[data-tone='good'] { color: var(--green); }
+.task-pr-head .chip[data-tone='pending'] { color: var(--amber); }
 .task-detail .panel-actions { justify-content: flex-end; }
 
 /* Local editor and language providers */

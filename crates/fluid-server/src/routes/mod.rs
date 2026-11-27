@@ -26,6 +26,7 @@ mod task_intake;
 mod task_intake_reply;
 mod task_local;
 mod task_merge;
+mod task_pull_requests;
 mod tasks;
 mod teams;
 mod teams_assistant;
@@ -103,6 +104,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/merge", post(task_merge::merge_and_close))
         .route("/tasks/{key}/start", post(tasks::start_task))
         .route("/tasks/{key}/comment", post(task_comment::comment_task))
+        .route(
+            "/tasks/{key}/pull-requests",
+            get(task_pull_requests::linked_pull_requests),
+        )
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
         .route("/edits", get(edit::list_patches))

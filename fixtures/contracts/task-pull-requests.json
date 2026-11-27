@@ -1,0 +1,42 @@
+{
+  "pullRequests": [
+    {
+      "number": 96,
+      "title": "Show linked PRs in the task panel",
+      "state": "open",
+      "draft": false,
+      "url": "https://github.com/badetitou/fluid-coding/pull/96",
+      "checks": {
+        "state": "failure",
+        "items": [
+          { "name": "cargo test", "status": "passed", "url": "https://github.com/badetitou/fluid-coding/actions/runs/1" },
+          { "name": "pnpm test", "status": "failed", "url": "https://github.com/badetitou/fluid-coding/actions/runs/2" }
+        ]
+      }
+    },
+    {
+      "number": 101,
+      "title": "Follow-up: check status polling",
+      "state": "open",
+      "draft": true,
+      "url": "https://github.com/badetitou/fluid-coding/pull/101",
+      "checks": {
+        "state": "pending",
+        "items": [
+          { "name": "cargo test", "status": "pending" }
+        ]
+      }
+    },
+    {
+      "number": 102,
+      "title": "Docs only",
+      "state": "merged",
+      "draft": false,
+      "url": "https://github.com/badetitou/fluid-coding/pull/102",
+      "checks": {
+        "state": "none",
+        "items": []
+      }
+    }
+  ]
+}

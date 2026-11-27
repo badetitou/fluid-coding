@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
@@ -6,6 +6,7 @@ import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreatio
 import { creationNotice } from '../lib/tasks';
 import { useTaskArchive } from './useTaskArchive';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
+import { initialTaskRefreshState, reduceTaskRefresh } from '../pages/tasks/model';
 
 const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
 
@@ -21,14 +22,18 @@ export function useTasksBoard() {
   const [notice, setNotice] = useState<string | null>(null);
   const reloadWorkspace = useReloadWorkspace();
 
+  const [refreshState, dispatchRefresh] = useReducer(reduceTaskRefresh, initialTaskRefreshState);
+
+  // A failed reload keeps the last loaded tasks; only the refresh state records the error.
   const refresh = useCallback(async () => {
+    dispatchRefresh({ type: 'started' });
     try {
       const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings().catch((): TaskWarning[] => [])]);
       setTasks(loaded);
       setWarnings(found);
-      setError(null);
+      dispatchRefresh({ type: 'succeeded' });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'failed to load tasks');
+      dispatchRefresh({ type: 'failed', message: cause instanceof Error ? cause.message : 'failed to load tasks' });
     }
   }, []);
 
@@ -170,6 +175,7 @@ export function useTasksBoard() {
     error,
     notice,
     refresh,
+    refreshState,
     setSearch,
     setSource,
     setSelectedKey,
