@@ -1,0 +1,108 @@
+//! `POST /api/tasks/{key}/drop` (#98): a card dropped on a board column runs that column's action.
+//! The decision is `fluid_core::drop_action`; this route only performs it and reports what happened.
+
+use axum::{
+    Json,
+    extract::{Path, State},
+};
+use fluid_core::{DropAction, DropColumn, Task, TaskContext, drop_action};
+use serde::{Deserialize, Serialize};
+
+use super::{task_merge, task_start::StartTaskResponse};
+use crate::{AppState, error::ApiError};
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DropRequest {
+    column: String,
+    /// The handoff context of a start, as on `POST /api/tasks/{key}/start`.
+    #[serde(default)]
+    files: Vec<String>,
+    #[serde(default)]
+    commands: Vec<String>,
+    #[serde(default)]
+    rules: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DropResponse {
+    /// `none`, `start`, `review` or `merge`: the action that ran.
+    action: &'static str,
+    task: Task,
+    /// Set when the drop started work: the run's branch, worktree and conversation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    started: Option<StartTaskResponse>,
+    /// Set when the drop moved the user into a worktree: the branch that is now in view.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review_branch: Option<String>,
+}
+
+pub(crate) async fn drop_on_column(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    Json(request): Json<DropRequest>,
+) -> Result<Json<DropResponse>, ApiError> {
+    let column = DropColumn::parse(&request.column)
+        .ok_or_else(|| ApiError::bad_request("unknown column; expected doing, review or done"))?;
+    let task = current_task(&state, &key).await?;
+    let action = drop_action(&task, column).map_err(ApiError::conflict)?;
+    let response = match action {
+        DropAction::None => DropResponse {
+            action: "none",
+            task,
+            started: None,
+            review_branch: None,
+        },
+        DropAction::Start => {
+            let context = TaskContext {
+                files_to_read: request.files,
+                commands: request.commands,
+                rules: request.rules,
+            };
+            let started = super::task_start::start_run(&state, &key, &context).await?;
+            DropResponse {
+                action: "start",
+                task: current_task(&state, &key).await?,
+                started: Some(started),
+                review_branch: None,
+            }
+        }
+        DropAction::OpenWorktree { branch } => {
+            super::review::focus(&state, Some(branch.clone())).await?;
+            DropResponse {
+                action: "review",
+                task,
+                started: None,
+                review_branch: Some(branch),
+            }
+        }
+        DropAction::Merge => {
+            let merged = if task.source == fluid_core::TaskSource::Local {
+                task_merge::merge_local(&state, &key).await?
+            } else {
+                task_merge::merge_forge(&state, &key).await?
+            };
+            DropResponse {
+                action: "merge",
+                task: merged,
+                started: None,
+                review_branch: None,
+            }
+        }
+    };
+    Ok(Json(response))
+}
+
+async fn current_task(state: &AppState, key: &str) -> Result<Task, ApiError> {
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
+    tasks
+        .get(key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found"))
+}
+
+#[cfg(test)]
+#[path = "task_drop_tests.rs"]
+mod tests;

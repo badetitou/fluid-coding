@@ -174,6 +174,34 @@ export const startTaskResponseSchema = z.object({
 });
 export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;
 
+/** The board columns that run an action when a card is dropped on them (#98). `todo` is not one. */
+export const taskDropColumnSchema = z.enum(['doing', 'review', 'done']);
+export type TaskDropColumn = z.infer<typeof taskDropColumnSchema>;
+
+/**
+ * Body of `POST /api/tasks/{key}/drop`. The handoff context is sent only for a start, and matches the
+ * brief query of `POST /api/tasks/{key}/start`.
+ */
+export const taskDropRequestSchema = z.object({
+  column: taskDropColumnSchema,
+  files: z.array(z.string()).default([]),
+  commands: z.array(z.string()).default([]),
+  rules: z.array(z.string()).default([]),
+});
+export type TaskDropRequest = z.infer<typeof taskDropRequestSchema>;
+
+/**
+ * The action the drop ran and the task after it. `started` is set when work started, and
+ * `reviewBranch` when the user was moved into that branch's worktree.
+ */
+export const taskDropResponseSchema = z.object({
+  action: z.enum(['none', 'start', 'review', 'merge']),
+  task: taskSchema,
+  started: startTaskResponseSchema.optional(),
+  reviewBranch: z.string().min(1).optional(),
+});
+export type TaskDropResponse = z.infer<typeof taskDropResponseSchema>;
+
 /** Body of `POST /api/tasks/{key}/comment`: a reviewer's comment sent back to the agent (step 5.1). */
 export const taskCommentRequestSchema = z.object({ comment: z.string().trim().min(1) });
 export type TaskCommentRequest = z.infer<typeof taskCommentRequestSchema>;

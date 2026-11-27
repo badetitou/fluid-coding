@@ -15,6 +15,7 @@ mod http;
 mod issues;
 mod linked;
 mod oauth_account;
+mod reviews_write;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

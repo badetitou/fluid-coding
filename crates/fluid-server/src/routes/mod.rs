@@ -21,6 +21,7 @@ mod settings;
 mod setup;
 mod task_archive;
 mod task_comment;
+mod task_drop;
 mod task_forge;
 mod task_intake;
 mod task_intake_reply;
@@ -28,6 +29,7 @@ mod task_intake_set;
 mod task_local;
 mod task_merge;
 mod task_pull_requests;
+mod task_start;
 mod tasks;
 mod teams;
 mod teams_assistant;
@@ -42,7 +44,7 @@ use axum::{
 use crate::AppState;
 
 pub(crate) use task_local::mark_in_review;
-pub(crate) use tasks::start_task_by_key;
+pub(crate) use task_start::start_task_by_key;
 
 #[cfg(test)]
 mod session_analysis_opencode_tests;
@@ -103,7 +105,8 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/archive", post(task_archive::archive))
         .route("/tasks/{key}/restore", post(task_archive::restore))
         .route("/tasks/{key}/merge", post(task_merge::merge_and_close))
-        .route("/tasks/{key}/start", post(tasks::start_task))
+        .route("/tasks/{key}/drop", post(task_drop::drop_on_column))
+        .route("/tasks/{key}/start", post(task_start::start_task))
         .route("/tasks/{key}/comment", post(task_comment::comment_task))
         .route(
             "/tasks/{key}/pull-requests",
