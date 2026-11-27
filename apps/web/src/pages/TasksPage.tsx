@@ -7,6 +7,7 @@ import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { TaskWarnings } from '../components/TaskWarnings';
+import { useReviewTask } from '../hooks/useReviewTask';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
 import { openCount } from '../lib/tasks';
@@ -16,6 +17,7 @@ const sources: Array<TaskSource | 'all'> = ['all', 'local', 'github', 'gitlab'];
 export function TasksPage() {
   const board = useTasksBoard();
   const { archive } = board;
+  const review = useReviewTask();
   return (
     <div className="page page-tasks">
       <PageHeader
@@ -77,6 +79,7 @@ export function TasksPage() {
           onCancel={() => void archive.decide('cancel')}
         />
       ) : null}
+      {review.error ? <p className="project-menu-error" role="alert">{review.error}</p> : null}
       {archive.showArchived ? (
         <ArchivedTasks tasks={archive.archived} onRestore={(key) => void archive.restore(key)} />
       ) : (
@@ -94,6 +97,7 @@ export function TasksPage() {
             brief={board.brief}
             onMove={board.move}
             onStart={board.start}
+            onReview={(task) => void review.review(task)}
           />
         ) : (
           <aside className="task-detail panel">

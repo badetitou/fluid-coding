@@ -1,7 +1,7 @@
 //! Resolves, refreshes and creates issues through the forge of the active repository.
 
 use crate::{AppState, error::ApiError};
-use fluid_core::{ForgeKind, TaskSource};
+use fluid_core::{ForgeKind, ForgeReviewState, Task, TaskSource, forge_task_status};
 
 /// A provider configured for the active repo's `origin`, plus whether an account is connected.
 pub(super) struct ForgeTarget {
@@ -88,6 +88,7 @@ pub(super) async fn refresh(
             ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, issue),
         })
         .collect::<Vec<_>>();
+    let mapped = with_delivery(state, &target, mapped).await;
     state
         .workspace()
         .await
@@ -96,4 +97,38 @@ pub(super) async fn refresh(
         .await
         .replace_source(target.source, mapped);
     Ok(())
+}
+
+/// Sets each forge task's board status from its delivery: the open request for its branch (draft
+/// means in progress, ready means in review) and whether that branch already exists locally. A
+/// failed read keeps the issue's own status and is logged.
+async fn with_delivery(state: &AppState, target: &ForgeTarget, mut tasks: Vec<Task>) -> Vec<Task> {
+    let reviews = match state.forge().open_reviews(target.kind, &target.slug).await {
+        Ok(reviews) => reviews,
+        Err(error) => {
+            tracing::warn!(%error, "forge: cannot read open requests for the board");
+            Vec::new()
+        }
+    };
+    let project = state.inner.projects.read().await.active();
+    let branches = match project.map(|project| fluid_index::list_local_branches(&project)) {
+        Some(Ok(branches)) => branches,
+        Some(Err(error)) => {
+            tracing::warn!(%error, "forge: cannot list local branches for the board");
+            Vec::new()
+        }
+        None => Vec::new(),
+    };
+    for task in &mut tasks {
+        let branch = task
+            .branch
+            .clone()
+            .unwrap_or_else(|| fluid_core::branch_name(task));
+        let open_draft = reviews
+            .iter()
+            .find(|review| review.state == ForgeReviewState::Open && review.source_branch == branch)
+            .map(|review| review.draft);
+        task.status = forge_task_status(task.status, branches.contains(&branch), open_draft);
+    }
+    tasks
 }

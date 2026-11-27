@@ -1111,3 +1111,22 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
   .now-msg, .now-msg.agent { max-width: 92%; }
   .now-head .now-back { order: 3; }
 }
+
+/* Review target: the topbar switcher of the branch the views compare. */
+.review-trigger { cursor: pointer; list-style: none; }
+.review-trigger::-webkit-details-marker { display: none; }
+.review-trigger[data-reviewing='true'] { border-color: var(--violet); color: var(--violet); }
+.review-badge { padding: 0 6px; border-radius: 999px; background: var(--violet); color: var(--bg); font: 10px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
+.review-selector { min-width: 0; }
+.review-trigger { max-width: min(280px, 100%); min-width: 0; }
+.review-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-badge { flex: none; }
+.review-trigger:focus-visible { outline-offset: 1px; }
+.review-menu { width: min(420px, calc(100vw - 36px)); }
+.review-menu .project-menu-item:disabled[data-active='true'] { opacity: 1; cursor: default; }
+.review-menu .project-menu-item:disabled:not([data-active='true']) { cursor: progress; }
+@media (max-width: 720px) {
+  .topbar { position: relative; }
+  .review-selector { position: static; }
+  .review-menu { left: 14px; right: 14px; width: auto; }
+}

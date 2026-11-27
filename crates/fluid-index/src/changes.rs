@@ -7,7 +7,14 @@ use fluid_core::{CodeGraph, Project, validate_relative_path};
 
 use crate::Changed;
 
-pub(crate) fn collect(project: &Project, graph: &CodeGraph, warnings: &mut Vec<String>) -> Changed {
+/// Changed files and symbols. With `base`, committed work since that ref is included too, so a
+/// review of a task branch shows what the agent committed as well as what is still uncommitted.
+pub(crate) fn collect(
+    project: &Project,
+    graph: &CodeGraph,
+    base: Option<&str>,
+    warnings: &mut Vec<String>,
+) -> Changed {
     let root = Path::new(&project.workspace_root);
     let mut repos = project.repos.iter().collect::<Vec<_>>();
     repos.sort_by(|left, right| left.key.cmp(&right.key));
@@ -50,6 +57,11 @@ pub(crate) fn collect(project: &Project, graph: &CodeGraph, warnings: &mut Vec<S
             }
             files.insert(format!("{}/{}", repo.key, path));
         }
+        if let Some(base) = base {
+            for path in committed_paths(&repo_root, base, &repo.key, warnings) {
+                files.insert(format!("{}/{}", repo.key, path));
+            }
+        }
     }
 
     let mut symbols = BTreeSet::new();
@@ -65,6 +77,39 @@ pub(crate) fn collect(project: &Project, graph: &CodeGraph, warnings: &mut Vec<S
     Changed {
         files: files.into_iter().collect(),
         symbols: symbols.into_iter().collect(),
+    }
+}
+
+/// Paths that differ between `base` and the working tree. Problems become warnings, never files.
+fn committed_paths(
+    repo_root: &Path,
+    base: &str,
+    repo_key: &str,
+    warnings: &mut Vec<String>,
+) -> Vec<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repo_root)
+        .args(["diff", "--name-only", base])
+        .output();
+    match output {
+        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter(|path| !path.is_empty())
+            .filter(|path| validate_relative_path(path, false, "changed.path").is_ok())
+            .map(str::to_string)
+            .collect(),
+        Ok(output) => {
+            warnings.push(format!(
+                "git diff against `{base}` failed for repo `{repo_key}`: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ));
+            Vec::new()
+        }
+        Err(error) => {
+            warnings.push(format!("git unavailable for repo `{repo_key}`: {error}"));
+            Vec::new()
+        }
     }
 }
 
@@ -85,7 +130,12 @@ fn status_path(line: &str) -> Option<String> {
 
 /// Per-file diffs of the working tree against `HEAD`, one repo at a time. Failures are warnings:
 /// an unreadable repo contributes no files instead of invented ones.
-pub fn collect_diffs(project: &Project, warnings: &mut Vec<String>) -> Vec<fluid_core::FileDiff> {
+/// Per-file diffs of the working tree against `base`, or against HEAD when no base is given.
+pub fn collect_diffs(
+    project: &Project,
+    base: Option<&str>,
+    warnings: &mut Vec<String>,
+) -> Vec<fluid_core::FileDiff> {
     let root = Path::new(&project.workspace_root);
     let mut repos = project.repos.iter().collect::<Vec<_>>();
     repos.sort_by(|left, right| left.key.cmp(&right.key));
@@ -94,7 +144,13 @@ pub fn collect_diffs(project: &Project, warnings: &mut Vec<String>) -> Vec<fluid
         let output = Command::new("git")
             .arg("-C")
             .arg(root.join(&repo.path))
-            .args(["diff", "HEAD", "--no-color", "--no-ext-diff", "-U3"])
+            .args([
+                "diff",
+                base.unwrap_or("HEAD"),
+                "--no-color",
+                "--no-ext-diff",
+                "-U3",
+            ])
             .output();
         match output {
             Ok(output) if output.status.success() => {

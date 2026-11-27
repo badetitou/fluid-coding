@@ -23,6 +23,7 @@ mod forge;
 mod llm;
 mod process_path;
 mod projects;
+mod review;
 mod routes;
 mod security;
 mod session_traces;

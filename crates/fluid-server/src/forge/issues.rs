@@ -1,6 +1,6 @@
 //! Issue snapshots and creation for the active repository.
 
-use fluid_core::{ForgeAuthMethod, ForgeKind, PluginError};
+use fluid_core::{ForgeAuthMethod, ForgeKind, ForgeReviewSummary, PluginError};
 use serde_json::{Value, json};
 
 use super::{
@@ -36,6 +36,19 @@ impl ForgeService {
             &format!("/repos/{slug}/issues?state=open&per_page=100"),
         )
         .await
+    }
+
+    /// Open pull/merge requests of one repository, read with the connected account of that forge.
+    pub(crate) async fn open_reviews(
+        &self,
+        kind: ForgeKind,
+        slug: &str,
+    ) -> Result<Vec<ForgeReviewSummary>, PluginError> {
+        let account = self.issue_account(kind).await?;
+        match kind {
+            ForgeKind::GitHub => super::github::open_reviews(&self.client, &account, slug).await,
+            ForgeKind::GitLab => super::gitlab::open_reviews(&self.client, &account, slug).await,
+        }
     }
 
     pub(crate) async fn gitlab_issues(&self, slug: &str) -> Result<Vec<Value>, PluginError> {

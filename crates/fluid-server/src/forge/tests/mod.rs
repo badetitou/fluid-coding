@@ -226,6 +226,7 @@ fn picks_the_target_branch_of_the_open_review_for_the_current_branch() {
         state,
         source_branch: source.into(),
         target_branch: target.into(),
+        draft: false,
         url: "https://github.test/repo/pull/1".into(),
         updated_at: "t".into(),
     };

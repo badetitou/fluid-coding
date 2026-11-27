@@ -1,4 +1,5 @@
 pub mod brief;
+pub mod delivery;
 pub mod draft;
 pub mod local;
 pub mod local_save;
@@ -8,6 +9,7 @@ pub mod store;
 
 pub mod github_issues;
 pub use brief::*;
+pub use delivery::*;
 pub use draft::*;
 pub use github_issues::*;
 pub use local::*;

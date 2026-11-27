@@ -27,6 +27,8 @@ pub(crate) struct Inner {
     /// Worktree root for checkpoints created from a task run, so restore targets the same tree.
     pub(crate) checkpoint_roots: RwLock<BTreeMap<String, PathBuf>>,
     pub(crate) projects: RwLock<crate::ProjectRegistry>,
+    /// The branch whose checkout the views read instead of the main one; `None` means main.
+    pub(crate) review: RwLock<Option<crate::review::ReviewTarget>>,
     /// Additive seam for first-run setup; demo/workspace loading is unchanged.
     pub(crate) setup: crate::setup::SetupContext,
     /// Constructed once; owns forge accounts and their server-side tokens.
@@ -124,6 +126,7 @@ impl AppState {
                 checkpoints: RwLock::new(CheckpointStore::default()),
                 checkpoint_roots: RwLock::new(BTreeMap::new()),
                 projects: RwLock::new(registry),
+                review: RwLock::new(None),
                 setup,
                 forge,
                 settings_path,

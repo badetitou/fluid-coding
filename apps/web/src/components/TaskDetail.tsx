@@ -7,9 +7,10 @@ interface TaskDetailProps {
   brief: TaskBrief | null;
   onMove: (key: string, patch: TaskPatch) => void;
   onStart: (key: string) => void;
+  onReview: (task: Task) => void;
 }
 
-export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
+export function TaskDetail({ task, brief, onMove, onStart, onReview }: TaskDetailProps) {
   const [copied, setCopied] = useState(false);
   return (
     <aside className="task-detail panel">
@@ -82,6 +83,16 @@ export function TaskDetail({ task, brief, onMove, onStart }: TaskDetailProps) {
         >
           Start work
         </button>
+        {task.status === 'in_review' && task.branch ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => onReview(task)}
+            title="Compare this branch in the views and open the changes"
+          >
+            Review changes
+          </button>
+        ) : null}
         {task.source === 'local' ? (
           <button
             type="button"

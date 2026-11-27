@@ -202,6 +202,7 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
             .prompt
             .contains("Implement task local:1 — First task")
     );
+    // The run settled with an answer, so the task waits for review instead of staying in progress.
     let workspace = state.workspace().await;
     assert_eq!(
         workspace
@@ -211,10 +212,10 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
             .get("local:1")
             .expect("task")
             .status,
-        TaskStatus::InProgress
+        TaskStatus::InReview
     );
     let issue = fs::read_to_string(path.join(".claude/issues/1-first.md")).expect("issue file");
-    assert!(issue.contains("status: in-progress") && issue.contains("branch: 1-first-task"));
+    assert!(issue.contains("status: in-review") && issue.contains("branch: 1-first-task"));
     fs::remove_dir_all(path).expect("cleanup");
 }
 

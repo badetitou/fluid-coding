@@ -13,6 +13,7 @@ mod now_health;
 mod now_types;
 mod projects;
 mod repo;
+mod review;
 mod session_analysis;
 mod sessions;
 mod settings;
@@ -34,6 +35,8 @@ use axum::{
 
 use crate::AppState;
 
+pub(crate) use task_local::mark_in_review;
+
 #[cfg(test)]
 pub(crate) mod session_analysis_tests;
 #[cfg(test)]
@@ -53,6 +56,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/matrix", get(general::matrix))
         .route("/repo", get(repo::get))
         .route("/worktrees", get(worktrees::list))
+        .route("/review", get(review::get).post(review::select))
         .route("/changes", get(changes::changes))
         .route("/checks", get(changes::checks))
         .route("/sessions", get(sessions::list).delete(sessions::clear))

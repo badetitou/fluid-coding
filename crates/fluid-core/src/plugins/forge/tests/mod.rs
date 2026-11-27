@@ -38,6 +38,7 @@ pub(super) fn sample_detail() -> ForgeReviewDetail {
             state: ForgeReviewState::Open,
             source_branch: "forge-port".into(),
             target_branch: "main".into(),
+            draft: false,
             url: "https://github.com/badetitou/fluid/pull/8".into(),
             updated_at: "2026-11-25T10:00:00Z".into(),
         },

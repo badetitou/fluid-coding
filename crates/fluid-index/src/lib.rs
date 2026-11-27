@@ -25,12 +25,14 @@ mod changes;
 
 mod baseline;
 mod branch;
+mod review_targets;
 mod worktree;
 mod worktree_list;
 
 pub use baseline::{BaselineAnalysis, analyze_at as analyze_baseline};
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
+pub use review_targets::{list_local_branches, review_worktree};
 pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
 pub use worktree_list::{WorktreeEntry, WorktreeListError, linked_task_key, list_worktrees};
 mod error;
@@ -118,6 +120,16 @@ impl WorkspaceData {
 /// Recoverable problems (unreadable files, bad tags, missing git, skipped symlinks) are collected in
 /// [`WorkspaceData::warnings`]. Only an invalid project or an unusable workspace/repo root fails.
 pub fn load(project: &Project) -> Result<WorkspaceData, IndexError> {
+    load_with_base(project, None)
+}
+
+/// Like [`load`], but the changed files also include committed work since `base`. Used to review a
+/// task branch checked out in its own worktree.
+pub fn load_against(project: &Project, base: &str) -> Result<WorkspaceData, IndexError> {
+    load_with_base(project, Some(base))
+}
+
+fn load_with_base(project: &Project, base: Option<&str>) -> Result<WorkspaceData, IndexError> {
     project.validate()?;
     let mut warnings = Vec::new();
     let generation = format!("real:{}", project.id);
@@ -126,7 +138,7 @@ pub fn load(project: &Project) -> Result<WorkspaceData, IndexError> {
     let graph = graph::build(project, &files, &plugins, &mut warnings);
     let rules = matrix_file::load(project, &mut warnings);
     let spec = matrix_spec::build(&graph, &rules);
-    let changed = changes::collect(project, &graph, &mut warnings);
+    let changed = changes::collect(project, &graph, base, &mut warnings);
     let tags = tags::load(project, &mut warnings);
     let tasks = tasks::load(project, &mut warnings);
     warnings.sort();
