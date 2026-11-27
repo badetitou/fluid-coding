@@ -4,15 +4,16 @@ import { FirstRunGate } from './app/FirstRunGate';
 import { WorkspaceDataProvider } from './app/WorkspaceDataProvider';
 import { Shell } from './layout/Shell';
 import { NowPage } from './pages/NowPage';
-import { StructurePage } from './pages/StructurePage';
-import { CodePage } from './pages/CodePage';
-import { ChangesPage } from './pages/ChangesPage';
-import { TagsPage } from './pages/TagsPage';
-import { TasksPage } from './pages/TasksPage';
-import { SetupPage } from './pages/SetupPage';
-import { WelcomePage } from './pages/WelcomePage';
 
-// First lazy route: React Flow and its CSS stay out of the initial 150 KiB budget.
+// Every route except the home page loads on demand, keeping the initial JS within the 150 KiB budget
+// (docs/quality/performance.md). The home page stays eager because it is the first screen.
+const StructurePage = lazy(() => import('./pages/StructurePage').then((module) => ({ default: module.StructurePage })));
+const CodePage = lazy(() => import('./pages/CodePage').then((module) => ({ default: module.CodePage })));
+const ChangesPage = lazy(() => import('./pages/ChangesPage').then((module) => ({ default: module.ChangesPage })));
+const TagsPage = lazy(() => import('./pages/TagsPage').then((module) => ({ default: module.TagsPage })));
+const TasksPage = lazy(() => import('./pages/TasksPage').then((module) => ({ default: module.TasksPage })));
+const SetupPage = lazy(() => import('./pages/SetupPage').then((module) => ({ default: module.SetupPage })));
+const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })));
 const SessionAnalysisPage = lazy(() => import('./pages/SessionAnalysisPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
@@ -29,7 +30,7 @@ export function App() {
     <BrowserRouter>
       <FirstRunGate>
         <Routes>
-          <Route path="welcome" element={<WelcomePage />} />
+          <Route path="welcome" element={<Suspense fallback={null}><WelcomePage /></Suspense>} />
           <Route element={<WorkspaceDataLayout />}>
             <Route element={<Shell />}>
               <Route index element={<NowPage />} />
@@ -39,16 +40,9 @@ export function App() {
               <Route path="tags" element={<TagsPage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
-              <Route
-                path="analysis"
-                element={
-                  <Suspense fallback={null}>
-                    <SessionAnalysisPage />
-                  </Suspense>
-                }
-              />
-              <Route path="settings" element={<Suspense fallback={null}><SettingsPage /></Suspense>} />
-              <Route path="settings/agents" element={<Suspense fallback={null}><SettingsPage /></Suspense>} />
+              <Route path="analysis" element={<SessionAnalysisPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/agents" element={<SettingsPage />} />
               <Route path="setup" element={<SetupPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

@@ -4,6 +4,7 @@ import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
 import { creationNotice } from '../lib/tasks';
+import { useTaskArchive } from './useTaskArchive';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
 
 const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
@@ -116,7 +117,10 @@ export function useTasksBoard() {
     [reloadWorkspace],
   );
 
+  const archive = useTaskArchive({ tasks, refresh, onError: setError, onNotice: setNotice });
+
   return {
+    archive,
     tasks: visible,
     selected: tasks.find((task) => task.key === selectedKey) ?? null,
     brief,

@@ -6,9 +6,10 @@ interface TaskCardProps {
   selected: boolean;
   onSelect: (key: string) => void;
   onAdvance: (key: string) => void;
+  onDelete: (key: string) => void;
 }
 
-export function TaskCard({ task, selected, onSelect, onAdvance }: TaskCardProps) {
+export function TaskCard({ task, selected, onSelect, onAdvance, onDelete }: TaskCardProps) {
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
@@ -50,11 +51,16 @@ export function TaskCard({ task, selected, onSelect, onAdvance }: TaskCardProps)
           ))}
         </span>
       </button>
-      {task.source === 'local' ? (
-        <button type="button" className="task-advance" onClick={() => onAdvance(task.key)} title={`Move from ${statusLabel(task.status)}`}>
-          →
+      <div className="task-card-actions">
+        <button type="button" className="task-delete" onClick={() => onDelete(task.key)}>
+          Supprimer
         </button>
-      ) : null}
+        {task.source === 'local' ? (
+          <button type="button" className="task-advance" onClick={() => onAdvance(task.key)} title={`Move from ${statusLabel(task.status)}`}>
+            →
+          </button>
+        ) : null}
+      </div>
     </li>
   );
 }

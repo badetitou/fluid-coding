@@ -90,13 +90,13 @@ impl MockServer {
             .collect()
     }
 
-    /// JSON bodies of POST requests, paired with their path, in arrival order.
+    /// JSON bodies of write requests (POST, PATCH, PUT), paired with their path, in arrival order.
     pub(crate) fn writes(&self) -> Vec<(String, Value)> {
         self.seen
             .lock()
             .expect("request log")
             .iter()
-            .filter(|request| request.method == "POST")
+            .filter(|request| matches!(request.method.as_str(), "POST" | "PATCH" | "PUT"))
             .map(|request| (request.path.clone(), request.body.clone()))
             .collect()
     }
@@ -181,6 +181,12 @@ fn response(kind: ForgeKind, method: &str, path: &str) -> (u16, String) {
     let key = match (method, kind, route) {
         ("POST", ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/issues") => "createdIssue",
         ("POST", ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/issues") => "createdIssue",
+        (
+            "PATCH",
+            ForgeKind::GitHub,
+            "/api/v3/repos/badetitou/fluid/issues/12" | "/api/v3/repos/badetitou/fluid/issues/77",
+        ) => "createdIssue",
+        ("PUT", ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/issues/3") => "createdIssue",
         ("GET", ForgeKind::GitHub, "/api/v3/user/repos") => "repos",
         (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls") => "pulls",
         (_, ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/pulls/8") => "pull8",

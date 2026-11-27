@@ -1,17 +1,21 @@
 import type { TaskSource } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
+import { ArchivedTasks } from '../components/ArchivedTasks';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TaskBoard } from '../components/TaskBoard';
 import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { TaskWarnings } from '../components/TaskWarnings';
 import { useTasksBoard } from '../hooks/useTasksBoard';
+import { deleteConfirmation } from '../lib/taskDelete';
 import { openCount } from '../lib/tasks';
 
 const sources: Array<TaskSource | 'all'> = ['all', 'local', 'github', 'gitlab'];
 
 export function TasksPage() {
   const board = useTasksBoard();
+  const { archive } = board;
   return (
     <div className="page page-tasks">
       <PageHeader
@@ -19,6 +23,14 @@ export function TasksPage() {
         actions={
           <>
             <span className="pill">{openCount(board.tasks)} open</span>
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={archive.showArchived}
+              onClick={() => archive.setShowArchived(!archive.showArchived)}
+            >
+              {archive.showArchived ? 'Back to board' : 'Archivées'}
+            </button>
             <button type="button" className="btn btn-primary" onClick={() => board.setShowForm(true)}>
               New issue
             </button>
@@ -58,12 +70,23 @@ export function TasksPage() {
       {board.showForm ? (
         <TaskCreateForm onSubmit={board.create} onCancel={() => board.setShowForm(false)} />
       ) : null}
+      {archive.pending ? (
+        <ConfirmDialog
+          confirmation={deleteConfirmation(archive.pending)}
+          onConfirm={() => void archive.decide('confirm')}
+          onCancel={() => void archive.decide('cancel')}
+        />
+      ) : null}
+      {archive.showArchived ? (
+        <ArchivedTasks tasks={archive.archived} onRestore={(key) => void archive.restore(key)} />
+      ) : (
       <div className="tasks-layout">
         <TaskBoard
           tasks={board.tasks}
           selectedKey={board.selected?.key ?? null}
           onSelect={board.setSelectedKey}
           onMove={board.move}
+          onDelete={archive.request}
         />
         {board.selected ? (
           <TaskDetail
@@ -80,6 +103,7 @@ export function TasksPage() {
           </aside>
         )}
       </div>
+      )}
     </div>
   );
 }

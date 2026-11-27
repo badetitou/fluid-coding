@@ -1,5 +1,5 @@
-import type { Task, TaskPatch, TaskStatus } from '@fluid-coding/contracts';
-import { groupByStatus, nextStatus, statusLabel, taskStatuses } from '../lib/tasks';
+import type { Task, TaskPatch } from '@fluid-coding/contracts';
+import { groupByStatus, nextStatus, statusLabel, taskStatuses, type BoardStatus } from '../lib/tasks';
 import { TaskCard } from './TaskCard';
 
 interface TaskBoardProps {
@@ -7,13 +7,14 @@ interface TaskBoardProps {
   selectedKey: string | null;
   onSelect: (key: string) => void;
   onMove: (key: string, patch: TaskPatch) => void;
+  onDelete: (key: string) => void;
 }
 
-export function TaskBoard({ tasks, selectedKey, onSelect, onMove }: TaskBoardProps) {
+export function TaskBoard({ tasks, selectedKey, onSelect, onMove, onDelete }: TaskBoardProps) {
   const board = groupByStatus(tasks);
   return (
     <div className="task-board">
-      {taskStatuses.map((status: TaskStatus) => (
+      {taskStatuses.map((status: BoardStatus) => (
         <section key={status} className="task-column" data-status={status}>
           <header className="task-column-head">
             <h2>{statusLabel(status)}</h2>
@@ -26,6 +27,7 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onMove }: TaskBoardPro
                 task={task}
                 selected={task.key === selectedKey}
                 onSelect={onSelect}
+                onDelete={onDelete}
                 onAdvance={(key) => onMove(key, { status: nextStatus(task.status) })}
               />
             ))}
