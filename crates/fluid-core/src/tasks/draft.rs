@@ -59,6 +59,9 @@ pub struct TaskPatch {
     pub milestone: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// Set or clear the autowork queue flag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autowork: Option<bool>,
 }
 
 #[cfg(test)]

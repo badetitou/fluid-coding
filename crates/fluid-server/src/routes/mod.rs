@@ -42,6 +42,7 @@ use axum::{
 use crate::AppState;
 
 pub(crate) use task_local::mark_in_review;
+pub(crate) use tasks::start_task_by_key;
 
 #[cfg(test)]
 mod session_analysis_opencode_tests;

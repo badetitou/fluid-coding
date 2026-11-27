@@ -5,8 +5,8 @@ Updated: 2026-11-27
 ## Now
 
 - Target user workflow (chat → Todo → Start work / autowork → Review → main), with status per step:
-  [docs/workflow.md](./docs/workflow.md). Steps 1–5.1 exist; autowork queue and merge into `main` are
-  next.
+  [docs/workflow.md](./docs/workflow.md). Steps 1–5.1 and 4.2 (global autowork queue, v1) exist;
+  merge into `main` is next.
 - Design locked: Structure workbench, MCP + opencode + Claude Code through one `AgentPort`,
   `.fluid/` tags, extracted fluid platform.
 - **First POC scope is the full loop, not a read-only viewer** ([ADR-0012](./docs/decisions/ADR-0012-poc-scope.md)):

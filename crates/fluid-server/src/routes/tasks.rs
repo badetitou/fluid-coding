@@ -102,12 +102,30 @@ pub(crate) async fn start_task(
     Path(key): Path<String>,
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
+    Ok(Json(
+        start_task_by_key_with_context(state, &key, &brief_context(&query)).await?,
+    ))
+}
+
+/// Starts a task by key using default brief context. Used by the autowork queue.
+pub(crate) async fn start_task_by_key(
+    state: AppState,
+    key: &str,
+) -> Result<StartTaskResponse, ApiError> {
+    start_task_by_key_with_context(state, key, &TaskContext::default()).await
+}
+
+async fn start_task_by_key_with_context(
+    state: AppState,
+    key: &str,
+    context: &TaskContext,
+) -> Result<StartTaskResponse, ApiError> {
     let workspace = state.workspace().await;
     let task = workspace
         .tasks
         .read()
         .await
-        .get(&key)
+        .get(key)
         .cloned()
         .ok_or_else(|| ApiError::not_found("task not found"))?;
     let branch = task
@@ -136,8 +154,7 @@ pub(crate) async fn start_task(
 
     // Persist before the agent runs, so a crash mid-run never loses the in-progress state.
     super::task_local::mark_started(&state, &task, &branch).await?;
-    let context = brief_context(&query);
-    let brief = make_brief(&task, &context);
+    let brief = make_brief(&task, context);
     let conversation_id = agents::new_conversation_id();
     let request = AgentRequest {
         model: None,
@@ -170,14 +187,14 @@ pub(crate) async fn start_task(
         Some(root),
     ));
 
-    Ok(Json(StartTaskResponse {
+    Ok(StartTaskResponse {
         branch: worktree.branch,
         created: worktree.created,
         reused: worktree.reused,
         worktree: worktree.path.to_string_lossy().to_string(),
         conversation_id,
         agent: agents::FLUID_ID.to_string(),
-    }))
+    })
 }
 
 pub(crate) async fn create_task(
