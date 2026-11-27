@@ -4,6 +4,14 @@
       { "role": "user", "content": "Add CSV export to the Board" }
     ]
   },
+  "followUp": {
+    "messages": [
+      { "role": "user", "content": "Add CSV export to the Board" },
+      { "role": "assistant", "content": "Which screen is affected?" },
+      { "role": "user", "content": "The task board" }
+    ],
+    "conversationId": "chat-intake-export"
+  },
   "start": {
     "conversationId": "chat-intake-export",
     "agent": "fluid"

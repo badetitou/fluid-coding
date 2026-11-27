@@ -11,11 +11,12 @@ use axum::{
 };
 use fluid_core::{AgentPort, AgentRequest, TrustMode};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::{AppState, agents, error::ApiError};
 
 const MAX_MESSAGES: usize = 40;
+/// The task key every intake conversation carries; a follow-up is only accepted on one of these.
+pub(crate) const INTAKE_TASK_KEY: &str = "task-intake";
 const MAX_MESSAGE_BYTES: usize = 8_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,8 +33,12 @@ pub(crate) struct IntakeMessage {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct IntakeRequest {
     pub messages: Vec<IntakeMessage>,
+    /// The conversation a follow-up continues; absent on the first message.
+    #[serde(default)]
+    pub conversation_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,8 +82,8 @@ pub(crate) async fn intake(
         .map(|message| message.content.clone());
     let agent_request = AgentRequest {
         model: None,
-        conversation_id: None,
-        task_key: "task-intake".into(),
+        conversation_id: request.conversation_id,
+        task_key: INTAKE_TASK_KEY.into(),
         prompt,
         trust: TrustMode::Propose,
         files: Vec::new(),
@@ -97,7 +102,13 @@ pub(crate) async fn start_intake(
     mut request: AgentRequest,
     title: Option<String>,
 ) -> Result<IntakeStart, ApiError> {
-    let conversation_id = agents::new_conversation_id();
+    let conversation_id = match request.conversation_id.take() {
+        Some(id) => {
+            check_follow_up(state, &id).await?;
+            id
+        }
+        None => agents::new_conversation_id(),
+    };
     request.conversation_id = Some(conversation_id.clone());
     state
         .inner
@@ -124,6 +135,19 @@ pub(crate) async fn start_intake(
     Ok(started)
 }
 
+/// A follow-up may only extend an intake conversation whose previous run has settled: anything else
+/// would mix another conversation's turns into this one, or add a turn while one is still running.
+async fn check_follow_up(state: &AppState, id: &str) -> Result<(), ApiError> {
+    let session = state.inner.chat_sessions.lock().await.get(id)?;
+    if session.task_key != INTAKE_TASK_KEY {
+        return Err(ApiError::bad_request("not an intake conversation"));
+    }
+    if session.turns.last().is_some_and(|turn| turn.pending) {
+        return Err(ApiError::bad_request("the intake run is still in progress"));
+    }
+    Ok(())
+}
+
 /// Reads the final answer of a settled intake run. Parsing stays on the server, where the existing
 /// `parse_reply` owns the `{reply, draft}` contract; the web client only validates the result.
 pub(crate) async fn result(
@@ -136,7 +160,7 @@ pub(crate) async fn result(
         .lock()
         .await
         .get(&conversation_id)?;
-    if session.task_key != "task-intake" {
+    if session.task_key != INTAKE_TASK_KEY {
         return Err(ApiError::bad_request("not an intake conversation"));
     }
     let turn = session
@@ -195,99 +219,11 @@ pub(crate) fn validate_messages(messages: &[IntakeMessage]) -> Result<(), String
     Ok(())
 }
 
-/// Asks for one JSON object, so the reply can be parsed without trusting prose.
-pub(crate) fn build_prompt(messages: &[IntakeMessage]) -> String {
-    build_prompt_with(
-        "You help the user turn an idea into an issue for this repository. \
-         Ask at most two short questions per turn about the goal, scope and acceptance criteria. \
-         Once the outcome is clear, propose a draft.\n\
-         Reply with ONLY one JSON object, with no text around it, in this shape:\n\
-         {\"reply\": \"<what you say to the user>\", \"draft\": null | {\"title\": \"<one-line outcome>\", \
-         \"body\": \"<markdown with Context, Acceptance criteria as - [ ] items, and Out of scope>\", \
-         \"subtasks\": [\"<small step>\"]}}\n\
-         Set \"draft\" to null while you still need answers.\n\nConversation so far:\n",
-        messages,
-    )
-}
+pub(crate) use super::task_intake_reply::{build_prompt, build_prompt_with, parse_reply};
 
-/// Appends the transcript to `intro`; shared by the intake and the Teams assistant.
-pub(crate) fn build_prompt_with(intro: &str, messages: &[IntakeMessage]) -> String {
-    let mut prompt = String::from(intro);
-    for message in messages {
-        let speaker = match message.role {
-            IntakeRole::User => "User",
-            IntakeRole::Assistant => "Assistant",
-        };
-        prompt.push_str(speaker);
-        prompt.push_str(": ");
-        prompt.push_str(message.content.trim());
-        prompt.push('\n');
-    }
-    prompt.push_str("\nWrite your next reply now.");
-    prompt
-}
-
-/// Reads the first JSON object in the agent output and checks the fields the web client relies on.
-/// Output with no usable JSON object is shown as a plain reply with no draft.
-pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
-    let plain = text.trim();
-    if plain.is_empty() {
-        return Err("the agent reply is empty".into());
-    }
-    let parsed = read_object(text).and_then(|value| reply_from_value(&value));
-    let Some(mut reply) = parsed else {
-        return Ok(IntakeReply {
-            reply: plain.to_string(),
-            draft: None,
-        });
-    };
-    reply.reply = reply.reply.trim().to_string();
-    if reply.reply.is_empty() {
-        return Err("the agent reply has an empty reply".into());
-    }
-    if let Some(draft) = reply.draft.as_mut() {
-        draft.title = draft.title.trim().to_string();
-        if draft.title.is_empty() {
-            return Err("the agent draft has a blank title".into());
-        }
-        draft.subtasks = draft
-            .subtasks
-            .iter()
-            .map(|subtask| subtask.trim().to_string())
-            .collect();
-        if draft.subtasks.iter().any(String::is_empty) {
-            return Err("the agent draft has a blank sub-task".into());
-        }
-    }
-    Ok(reply)
-}
-
-/// The first JSON object in `text`, from its first `{` to its last `}`.
-fn read_object(text: &str) -> Option<Value> {
-    let start = text.find('{')?;
-    let end = text.rfind('}').filter(|end| *end >= start)?;
-    serde_json::from_str::<Value>(&text[start..=end]).ok()
-}
-
-/// Reads the intake reply from a JSON object. The model sometimes answers in the agent contract
-/// (`agent`, `session`, `patches`, `messages`) instead of the bare reply, so the reply is looked for
-/// inside `messages`, either as an object or as a JSON string. Each level is shorter than the one
-/// before, so the recursion ends.
-fn reply_from_value(value: &Value) -> Option<IntakeReply> {
-    if let Ok(reply) = serde_json::from_value::<IntakeReply>(value.clone()) {
-        return Some(reply);
-    }
-    value
-        .get("messages")?
-        .as_array()?
-        .iter()
-        .find_map(|message| match message {
-            Value::Object(_) => reply_from_value(message),
-            Value::String(inner) => read_object(inner).and_then(|object| reply_from_value(&object)),
-            _ => None,
-        })
-}
-
+#[cfg(test)]
+#[path = "task_intake_follow_up_tests.rs"]
+mod follow_up_tests;
 #[cfg(test)]
 #[path = "task_intake_run_tests.rs"]
 mod run_tests;

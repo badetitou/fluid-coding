@@ -151,6 +151,9 @@ describe('task intake fixture', () => {
     const reply = taskIntakeReplySchema.parse(fixture.reply);
 
     expect(request.messages[0]).toMatchObject({ role: 'user' });
+    const followUp = taskIntakeRequestSchema.parse(fixture.followUp);
+    expect(followUp.conversationId).toBe(start.conversationId);
+    expect(followUp.messages).toHaveLength(3);
     expect(start.conversationId).toMatch(/^chat-/);
     expect(start.agent).toBe('fluid');
     expect(reply.draft?.subtasks).toEqual(['Add button', 'Test export']);

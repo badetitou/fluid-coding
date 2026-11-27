@@ -54,7 +54,8 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
       dispatch({ type: 'send', offline });
       const request = state.request;
       const messages = state.messages;
-      client.intakeTask(messages).then(
+      const thread = state.thread;
+      client.intakeTask(messages, thread ?? undefined).then(
         (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
         (cause: unknown) =>
           dispatch({

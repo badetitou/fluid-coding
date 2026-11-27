@@ -191,9 +191,13 @@ export const taskIntakeDraftSchema = z.object({
 });
 export type TaskIntakeDraft = z.infer<typeof taskIntakeDraftSchema>;
 
-/** `POST /api/tasks/intake`: the conversation so far, ending with the user's latest message. */
+/**
+ * `POST /api/tasks/intake`: the conversation so far, ending with the user's latest message. A
+ * follow-up names the conversation its first message started, so the turns stay in one record.
+ */
 export const taskIntakeRequestSchema = z.object({
   messages: z.array(taskIntakeMessageSchema).min(1),
+  conversationId: z.string().min(1).optional(),
 });
 export type TaskIntakeRequest = z.infer<typeof taskIntakeRequestSchema>;
 
