@@ -11,7 +11,7 @@ the graph, the index, tags, changes, agent sessions and patch/checkpoint state.
 ```
 ┌───────────────────────────────────────────────────────────────┐
 │ Browser (React 19, TypeScript, Monaco loaded lazily)           │
-│ Now · Structure · Code · Changes · Tasks · Agents · Settings   │
+│ Now · Structure · Code · Changes · Tasks · Teams · Settings   │
 │ renders JSON, local filtering only, virtualized lists          │
 └───────────────┬───────────────────────────────┬───────────────┘
                 │ HTTP + SSE                    │ wasm-bindgen

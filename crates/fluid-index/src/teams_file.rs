@@ -6,6 +6,7 @@ use std::{
     fs::{self, File},
     io::Write,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use fluid_core::TeamsDocument;
@@ -69,7 +70,10 @@ pub fn save_teams(workspace_root: &Path, teams: &TeamsDocument) -> Result<(), Te
     let mut text = serde_json::to_string_pretty(teams)
         .map_err(|error| write_error(std::io::Error::other(error)))?;
     text.push('\n');
-    let temp = dir.join(format!(".teams.json.{}.tmp", std::process::id()));
+    // Each save gets its own temp file (process id + counter), so concurrent saves never share one.
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+    let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+    let temp = dir.join(format!(".teams.json.{}.{sequence}.tmp", std::process::id()));
     let written = (|| {
         let mut file = File::create(&temp)?;
         file.write_all(text.as_bytes())?;
@@ -77,6 +81,8 @@ pub fn save_teams(workspace_root: &Path, teams: &TeamsDocument) -> Result<(), Te
         fs::rename(&temp, &path)
     })();
     if let Err(source) = written {
+        // Best effort: the write error is the one to report. A leftover temp file is never read
+        // by a load, so a failed cleanup does not change the teams.
         let _ = fs::remove_file(&temp);
         return Err(write_error(source));
     }

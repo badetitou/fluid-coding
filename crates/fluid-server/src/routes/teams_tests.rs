@@ -55,6 +55,36 @@ async fn unknown_provider_is_422_with_the_known_list() {
 }
 
 #[tokio::test]
+async fn hand_edited_unknown_provider_is_a_server_error_naming_the_file() {
+    let root = project("edited");
+    fs::create_dir_all(root.join(".fluid")).expect("dir");
+    fs::write(
+        root.join(".fluid/teams.json"),
+        r#"{"teams":[{"id":"t","name":"T","members":[{"id":"a","role":"dev","providerId":"gpt-9"}]}]}"#,
+    )
+    .expect("file");
+    let app = crate::app(AppState::try_new_in(root).expect("state"));
+    let (status, error) = get_on(&app, "/api/teams").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let message = error["error"].as_str().expect("message");
+    assert!(
+        message.contains("teams.json") && message.contains("gpt-9"),
+        "{message}"
+    );
+}
+
+#[tokio::test]
+async fn blank_model_is_not_stored() {
+    let app = crate::app(AppState::try_new_in(project("blank")).expect("state"));
+    let mut blank = body("claude-code");
+    blank["teams"][0]["members"][0]["model"] = json!("  ");
+    let (status, _) = write_on(&app, Method::PUT, "/api/teams", blank).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, loaded) = get_on(&app, "/api/teams").await;
+    assert!(loaded["teams"][0]["members"][0].get("model").is_none());
+}
+
+#[tokio::test]
 async fn malformed_file_is_a_server_error_naming_the_path() {
     let root = project("bad");
     fs::create_dir_all(root.join(".fluid")).expect("dir");

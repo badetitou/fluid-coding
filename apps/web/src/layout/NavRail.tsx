@@ -33,7 +33,11 @@ export function navItemsFor({ changedFiles, proposedTags }: NavCounts): NavItem[
   ];
 }
 
-const settingsItem: NavItem = { to: '/settings', label: 'Settings', mark: 'settings' };
+/** Bottom group, in rail order: Teams sits directly above the Settings gear. */
+export const bottomNavItems: NavItem[] = [
+  { to: '/teams', label: 'Teams', mark: 'teams' },
+  { to: '/settings', label: 'Settings', mark: 'settings' },
+];
 
 /** Static nav for tests and docs; the rail itself uses counts from the loaded workspace. */
 export const navItems: NavItem[] = navItemsFor({ changedFiles: 0, proposedTags: 0 });
@@ -68,7 +72,7 @@ export function NavRail() {
         v0 · local
       </span>
       <ul className="nav-list nav-list-bottom">
-        <NavItemLink item={settingsItem} />
+        {bottomNavItems.map((item) => <NavItemLink key={item.to} item={item} />)}
       </ul>
     </nav>
   );

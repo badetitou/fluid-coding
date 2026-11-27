@@ -1,0 +1,42 @@
+.team-list, .team-members { list-style: none; margin: 0; padding: 0; }
+.team-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.settings-panel-stack > .panel { min-width: 0; }
+.team-card > * { min-width: 0; }
+.team-card {
+  display: grid; gap: 10px; min-width: 0; padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2);
+  animation: team-in 160ms ease-out;
+}
+.team-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.team-name { flex: 1 1 160px; min-width: 0; font-weight: 600; }
+.team-count { color: var(--ink-3); font: 11px var(--mono); white-space: nowrap; }
+.team-members { display: flex; flex-wrap: wrap; gap: 6px; }
+.team-member { display: inline-flex; flex: 0 1 auto; align-items: center; max-width: 100%; min-width: 0; animation: team-in 140ms ease-out; }
+.team-chip {
+  overflow: hidden; flex: 0 1 auto;
+  display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; min-width: 0;
+  border-radius: 6px 0 0 6px; cursor: pointer;
+}
+.team-chip > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-chip span { color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
+.team-chip-remove {
+  align-self: stretch; padding: 0 8px; border: 1px solid var(--line); border-left: 0;
+  border-radius: 0 6px 6px 0; background: var(--bg-2); color: var(--ink-3); cursor: pointer;
+}
+.team-chip-remove:hover { color: var(--red); background: var(--red-dim); }
+.team-chip:focus-visible, .team-chip-remove:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.team-editor { display: grid; gap: 10px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg-2); animation: team-in 140ms ease-out; }
+.team-editor-actions { display: flex; gap: 8px; }
+.team-create { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-create .search-input { flex: 1 1 200px; min-width: 0; }
+.team-add { justify-self: start; }
+.team-load-error { display: grid; gap: 8px; justify-items: start; }
+.team-empty { padding-top: 0; }
+
+@keyframes team-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .team-card, .team-member, .team-editor { animation: none; }
+}
+.team-editor-fields { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.team-save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.team-save-row .task-error { flex: 1 1 200px; margin: 0; }

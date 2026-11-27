@@ -29,7 +29,7 @@ async function readError(response: Response, path: string): Promise<Error> {
 
 export async function sendJson<T>(
   path: string,
-  method: 'POST' | 'PATCH',
+  method: 'POST' | 'PATCH' | 'PUT',
   body: unknown,
 ): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, {

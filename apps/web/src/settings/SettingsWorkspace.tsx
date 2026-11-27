@@ -84,7 +84,9 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         ) : tab === 'project' ? (
           <ProjectSettingsPanel controller={project} />
         ) : (
-          <AgentsPage embedded />
+          <div className="settings-panel-stack">
+            <AgentsPage embedded />
+          </div>
         )}
       </div>
     </div>

@@ -58,6 +58,22 @@ pub enum TeamError {
 }
 
 impl TeamsDocument {
+    /// Turns blank optional fields (`model`, `instructions`) into `None`, so they are omitted on write
+    /// and never reach a provider as an empty argument.
+    pub fn normalize(&mut self) {
+        for member in self
+            .teams
+            .iter_mut()
+            .flat_map(|team| team.members.iter_mut())
+        {
+            for field in [&mut member.model, &mut member.instructions] {
+                if field.as_ref().is_some_and(|value| value.trim().is_empty()) {
+                    *field = None;
+                }
+            }
+        }
+    }
+
     /// Checks every team against the known provider ids (from the agent plugin registry).
     pub fn validate(&self, known_providers: &[String]) -> Result<(), TeamError> {
         let mut team_ids = HashSet::new();
@@ -105,6 +121,30 @@ impl TeamsDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_optional_fields_are_normalised_to_none() {
+        let mut blank = TeamMember {
+            id: "a".into(),
+            role: "dev".into(),
+            provider_id: "claude-code".into(),
+            model: Some("  ".into()),
+            instructions: Some(String::new()),
+        };
+        let mut doc = TeamsDocument {
+            teams: vec![Team {
+                id: "core".into(),
+                name: "Core".into(),
+                members: vec![blank.clone()],
+            }],
+        };
+        doc.normalize();
+        blank = doc.teams[0].members[0].clone();
+        assert_eq!(blank.model, None);
+        assert_eq!(blank.instructions, None);
+        let json = serde_json::to_string(&doc).expect("serialize");
+        assert!(!json.contains("\"model\""));
+    }
 
     fn providers() -> Vec<String> {
         vec!["claude-code".into(), "opencode".into()]

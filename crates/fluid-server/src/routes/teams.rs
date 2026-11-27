@@ -28,17 +28,27 @@ fn provider_ids() -> Vec<String> {
 
 pub(super) async fn get(State(state): State<AppState>) -> Result<Json<TeamsDocument>, ApiError> {
     let root = workspace_root(&state).await?;
-    let teams = tokio::task::spawn_blocking(move || fluid_index::load_teams(&root))
+    let path = fluid_index::teams_path(&root).display().to_string();
+    let mut teams = tokio::task::spawn_blocking(move || fluid_index::load_teams(&root))
         .await
         .map_err(|error| ApiError::internal(format!("teams read stopped: {error}")))??;
+    teams.normalize();
+    let known = provider_ids();
+    teams.validate(&known).map_err(|error| {
+        ApiError::internal(format!(
+            "`{path}` is not a valid teams file: {error}; known providers: {}",
+            known.join(", ")
+        ))
+    })?;
     Ok(Json(teams))
 }
 
 pub(super) async fn put(
     State(state): State<AppState>,
-    Json(teams): Json<TeamsDocument>,
+    Json(mut teams): Json<TeamsDocument>,
 ) -> Result<Json<TeamsDocument>, ApiError> {
     let root = workspace_root(&state).await?;
+    teams.normalize();
     let known = provider_ids();
     teams.validate(&known).map_err(|error| {
         ApiError::unprocessable(format!("{error}; known providers: {}", known.join(", ")))
