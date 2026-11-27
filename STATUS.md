@@ -91,6 +91,9 @@ Updated: 2026-11-27
   and unmerged commits for the confirmation. The base branch and the main checkout's branch are refused
   (409) and the selector shows the reason. The remote is never touched. The General setting "Do you want
   to confirm each time" (on by default) gates a permanent-delete dialog that informs but never blocks.
+- **Now chat proposes a set of linked issues** (#99): the intake reply can carry several issues, linked
+  without a parent or attached to a parent in the set. The agent edits the set each round; the user sees
+  all of it and creates it on the local board only after confirming. Forge creation of a set is next.
 - **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md),
   [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md)): the Board's create form and Now have
   an "Explain with the agent" chat. `POST /api/tasks/intake` starts a durable background run and

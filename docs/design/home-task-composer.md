@@ -1,6 +1,6 @@
 # Home — task composer bar
 
-Status: revision 3, after the first adversarial review (REJECT, 15 findings — addressed below) and the
+Status: revision 3 (with the set extension, #99), after the first adversarial review (REJECT, 15 findings — addressed below) and the
 shared chat field change. Extends [`home-now.md`](./home-now.md). Decision records:
 [ADR-0035](../decisions/ADR-0035-task-intake-chat.md),
 [ADR-0038](../decisions/ADR-0038-shared-chat-field.md).
@@ -60,6 +60,26 @@ Partial creation: the Board's sub-task loop already leaves a parent behind when 
 design does **not** retry only the missing sub-tasks (more states for a rare failure); the composer
 reports the parent and drops the draft, so a retry cannot duplicate the parent. The user creates the
 missing sub-tasks on the Board. This is the trade-off to confirm.
+
+## Sets of linked issues (#99)
+
+One idea often needs several issues. The agent can propose a **set** instead of one draft:
+
+- Each item has a `ref` (short id unique in the set), a title, a body, an optional `parent` (the `ref` of
+  another item in the set) and `related` refs (issues linked without a parent). Children attach to a
+  parent that is also in the set; a set of linked issues has no parent.
+- Each reply carries the complete proposal of the round, for a draft or for a set. The request sends the
+  set the user is reviewing (`currentSet`), so the agent edits, adds or removes items and returns the
+  whole result. A reply without a set withdraws it, as it does for a draft. A reply never fills both.
+- The card lists every item of the set before anything is created. Children are indented under their
+  parent; the summary gives the counts.
+- **Create issues** creates the set on the local board only: parents first, each child attached to its
+  new parent key, related titles listed in the body. Forge creation of a set is a separate change.
+- A partly created set is dropped and the failing issue is named, as for a draft with a failed sub-task,
+  so a retry cannot duplicate issues. The Board takes one issue: it reports a set and asks for Home.
+
+Contract: `taskIntakeSetItemSchema`, `set` on the reply and `currentSet` on the request. Rust:
+`task_intake_set.rs` validates refs, links, parent cycles and the 20-item limit.
 
 ## Interaction
 
