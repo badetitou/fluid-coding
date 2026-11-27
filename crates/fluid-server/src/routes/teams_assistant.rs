@@ -37,8 +37,12 @@ pub(super) async fn assist(
     Json(request): Json<AssistRequest>,
 ) -> Result<Json<AssistReply>, ApiError> {
     let root = workspace_root(&state).await?;
-    let agent = agents::build(agents::FLUID_ID, &state.inner.settings_path, Some(root))
-        .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
+    let agent = agents::build(
+        agents::FLUID_ID,
+        &state.inner.settings_path,
+        Some(agents::Workdir::Project(root)),
+    )
+    .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
     run(agent.as_ref(), request).await.map(Json)
 }
 
