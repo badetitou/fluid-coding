@@ -60,29 +60,32 @@ export class SetCreationError extends Error {
 }
 
 /**
- * Creates a proposed set on the local board (#99): parents first, each child attached to its parent's
- * new key. Forge creation of a set is a separate change, so every issue here is local.
+ * Creates a proposed set, parents first. Each issue goes where a single issue would (`auto`: the
+ * connected forge, else the local board). Sub-tasks exist only locally, so a child is attached as a
+ * real child task only when its parent landed locally; otherwise the parent is listed in its body.
  */
 export async function createTaskSet(creator: TaskCreator, items: TaskIntakeSetItem[]): Promise<Task[]> {
   const titles = new Map(items.map((item) => [item.ref, item.title]));
-  const keys = new Map<string, string>();
-  const created: Task[] = [];
+  const created = new Map<string, Task>();
+  const tasks: Task[] = [];
   for (const item of setCreationOrder(items)) {
-    const parent = item.parent ? keys.get(item.parent) : undefined;
+    const parent = item.parent ? created.get(item.parent) : undefined;
     if (item.parent && !parent) throw new Error(`the parent of '${item.title}' was not created`);
+    const attach = parent?.source === 'local';
+    const linked = parent && !attach && item.parent ? { ...item, related: [...new Set([...item.related, item.parent])] } : item;
     try {
       const task = await creator.createTask({
         title: item.title,
-        body: setIssueBody(item, titles),
-        source: 'local',
+        body: setIssueBody(linked, titles),
+        source: attach ? 'local' : 'auto',
         labels: [],
-        ...(parent ? { parent } : {}),
+        ...(attach ? { parent: parent.key } : {}),
       });
-      keys.set(item.ref, task.key);
-      created.push(task);
+      created.set(item.ref, task);
+      tasks.push(task);
     } catch (cause) {
-      throw new SetCreationError(created, item.title, cause);
+      throw new SetCreationError(tasks, item.title, cause);
     }
   }
-  return created;
+  return tasks;
 }
