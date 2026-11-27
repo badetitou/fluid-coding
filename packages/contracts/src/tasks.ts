@@ -197,6 +197,13 @@ export const taskIntakeRequestSchema = z.object({
 });
 export type TaskIntakeRequest = z.infer<typeof taskIntakeRequestSchema>;
 
+/** `POST /api/tasks/intake` starts a durable run and returns its conversation at once. */
+export const taskIntakeStartSchema = z.object({
+  conversationId: z.string().min(1),
+  agent: z.string().min(1),
+});
+export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
+
 /** The agent's answer: a reply to show, and a draft once it has enough detail. */
 export const taskIntakeReplySchema = z.object({
   reply: z.string().min(1),

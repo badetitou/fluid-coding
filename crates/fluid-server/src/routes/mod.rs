@@ -84,6 +84,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
         .route("/tasks/intake", post(task_intake::intake))
+        .route("/tasks/intake/{conversation_id}", get(task_intake::result))
         .route("/tasks/warnings", get(task_local::warnings))
         .route(
             "/tasks/{key}",

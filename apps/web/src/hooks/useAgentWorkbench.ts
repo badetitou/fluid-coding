@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import {
   agentRequestSchema,
   narrativeRequestSchema,
   type AgentTrustMode,
+  type ChatSession,
   type ChatTurn,
   type CheckpointSummary,
   type GeneralSettingsPatch,
@@ -25,10 +26,8 @@ import { newConversationId, runPreflightError } from '../lib/agentRun';
 import { useAgentBootstrap } from './useAgentBootstrap';
 import { useCheckpointActions } from './useCheckpointActions';
 import { useChatSessions } from './useChatSessions';
+import { usePendingTurnPolling } from './usePendingTurnPolling';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
-
-/** How often an open conversation is reloaded while its background run is still pending. */
-const pendingPollMs = 600;
 
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
@@ -74,28 +73,27 @@ export function useAgentWorkbench(): AgentWorkbenchController {
 
   const reloadCheckpoints = useAgentBootstrap(dispatch, reloadSessions);
 
-  // A background run (dock or Start work) fills its pending turn while it goes: reload the
-  // conversation until the run settles, so tools and text appear as they happen.
+  // A background run (dock, Start work or task intake) fills its pending turn while it goes. The
+  // shared polling hook owns the timer; this hook only stores what it reads and announces the end.
   const pendingConversation = state.turns.at(-1)?.pending ? state.activeConversationId : null;
-  useEffect(() => {
-    if (!pendingConversation) return undefined;
-    const timer = window.setTimeout(() => { void openSession(pendingConversation); }, pendingPollMs);
-    return () => window.clearTimeout(timer);
-  }, [pendingConversation, state.turns, openSession]);
-
-  // When a conversation this hook watched stops being pending, the run is over: announce it once.
-  const watchedRun = useRef<string | null>(null);
-  useEffect(() => {
-    if (pendingConversation) {
-      watchedRun.current = pendingConversation;
-      return;
-    }
-    if (watchedRun.current) {
-      watchedRun.current = null;
-      announceFinishedTurn(dispatch, state.turns.at(-1));
-      void reloadSessions();
-    }
-  }, [pendingConversation, state.turns, reloadSessions]);
+  const showProgress = useCallback((session: ChatSession) => {
+    dispatch({ type: 'loadSession', value: session });
+  }, []);
+  const finishRun = useCallback((session: ChatSession) => {
+    dispatch({ type: 'loadSession', value: session });
+    announceFinishedTurn(dispatch, session.turns.at(-1));
+    void reloadSessions();
+  }, [reloadSessions]);
+  const reportPollError = useCallback((message: string) => {
+    dispatch({ type: 'error', value: message });
+  }, []);
+  usePendingTurnPolling({
+    conversationId: pendingConversation,
+    pending: !!pendingConversation,
+    onProgress: showProgress,
+    onSettled: finishRun,
+    onError: reportPollError,
+  });
 
   // The dock edits the same machine-level settings as Settings → General, through the typed API.
   const changeSettings = useCallback(async (patch: GeneralSettingsPatch) => {
@@ -145,10 +143,8 @@ export function useAgentWorkbench(): AgentWorkbenchController {
       const started = await codingApi.startAgent(state.pluginId, request);
       const session = await codingApi.chatSession(started.conversationId);
       dispatch({ type: 'loadSession', value: session });
-      // A pending turn is finished by the poll above; a settled one (mock mode) is announced now.
-      if (session.turns.at(-1)?.pending) {
-        watchedRun.current = started.conversationId;
-      } else {
+      // A pending turn is finished by the shared poll; a settled one (mock mode) is announced now.
+      if (!session.turns.at(-1)?.pending) {
         announceFinishedTurn(dispatch, session.turns.at(-1));
         await reloadSessions();
       }

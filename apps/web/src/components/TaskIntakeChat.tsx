@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import type { TaskIntakeDraft, TaskIntakeMessage } from '@fluid-coding/contracts';
+import { useCallback, useRef, useState } from 'react';
+import type { ChatSession, TaskIntakeDraft, TaskIntakeMessage } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
 import { appendTurn } from '../lib/taskIntake';
+import { usePendingTurnPolling } from '../hooks/usePendingTurnPolling';
 
 interface TaskIntakeChatProps {
   onDraft: (draft: TaskIntakeDraft) => void;
@@ -14,6 +15,36 @@ export function TaskIntakeChat({ onDraft }: TaskIntakeChatProps) {
   const [input, setInput] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const draftHandler = useRef(onDraft);
+  draftHandler.current = onDraft;
+
+  // The form only needs the final answer; the shared hook still follows the same durable run.
+  const showProgress = useCallback((_session: ChatSession) => undefined, []);
+  const settle = useCallback(async (session: ChatSession) => {
+    setConversationId(null);
+    try {
+      const reply = await api.intakeResult(session.id);
+      setMessages((current) => appendTurn(current, { role: 'assistant', content: reply.reply }));
+      if (reply.draft) draftHandler.current(reply.draft);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'the intake failed');
+    } finally {
+      setPending(false);
+    }
+  }, []);
+  const failed = useCallback((message: string) => {
+    setConversationId(null);
+    setError(message);
+    setPending(false);
+  }, []);
+  usePendingTurnPolling({
+    conversationId,
+    pending: pending && !!conversationId,
+    onProgress: showProgress,
+    onSettled: settle,
+    onError: failed,
+  });
 
   async function send() {
     const content = input.trim();
@@ -24,12 +55,10 @@ export function TaskIntakeChat({ onDraft }: TaskIntakeChatProps) {
     setPending(true);
     setError(null);
     try {
-      const reply = await api.intakeTask(next);
-      setMessages((current) => appendTurn(current, { role: 'assistant', content: reply.reply }));
-      if (reply.draft) onDraft(reply.draft);
+      const started = await api.intakeTask(next);
+      setConversationId(started.conversationId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'the intake failed');
-    } finally {
       setPending(false);
     }
   }
