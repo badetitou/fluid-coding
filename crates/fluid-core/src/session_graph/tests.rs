@@ -229,3 +229,144 @@ fn missing_span_ids_still_get_stable_identifiers() {
         serde_json::to_value(right).expect("right")
     );
 }
+
+fn rects_overlap(a: &GraphNode, b: &GraphNode) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+fn is_ancestor(graph: &SessionGraph, ancestor: &str, node: &GraphNode) -> bool {
+    let mut cursor = node.parent_id.as_deref();
+    for _ in 0..graph.nodes.len() {
+        let Some(id) = cursor else {
+            return false;
+        };
+        if id == ancestor {
+            return true;
+        }
+        cursor = graph
+            .nodes
+            .iter()
+            .find(|candidate| candidate.id == id)
+            .and_then(|candidate| candidate.parent_id.as_deref());
+    }
+    false
+}
+
+/// Every pair of nodes that are not in an ancestor relation must have disjoint rectangles.
+fn assert_no_overlap(graph: &SessionGraph) {
+    for (index, a) in graph.nodes.iter().enumerate() {
+        for b in &graph.nodes[index + 1..] {
+            if is_ancestor(graph, &a.id, b) || is_ancestor(graph, &b.id, a) {
+                continue;
+            }
+            assert!(
+                !rects_overlap(a, b),
+                "{} ({}, {}) overlaps {} ({}, {})",
+                a.id,
+                a.x,
+                a.y,
+                b.id,
+                b.x,
+                b.y
+            );
+        }
+    }
+}
+
+fn node_by_span<'a>(graph: &'a SessionGraph, span_id: &str) -> &'a GraphNode {
+    node_for_span(graph, span_id).expect("node for span")
+}
+
+#[test]
+fn sibling_turns_and_their_batches_do_not_overlap() {
+    let trace = SessionTrace {
+        sessions: vec![session("s")],
+        spans: vec![
+            span("root", None, "invoke_agent", 0),
+            span("turn-1", Some("root"), "chat", 10),
+            span("tool-1", Some("turn-1"), "execute_tool", 20),
+            span("turn-2", Some("root"), "chat", 30),
+            span("tool-2", Some("turn-2"), "execute_tool", 40),
+            span("turn-3", Some("root"), "chat", 50),
+            span("tool-3", Some("turn-3"), "execute_tool", 60),
+        ],
+    };
+    let graph = build_session_graph(&trace, &GraphOptions::default());
+
+    assert_no_overlap(&graph);
+    let turns: Vec<f64> = ["turn-1", "turn-2", "turn-3"]
+        .iter()
+        .map(|id| node_by_span(&graph, id).x)
+        .collect();
+    assert!(turns[0] < turns[1] && turns[1] < turns[2], "{turns:?}");
+}
+
+#[test]
+fn a_chained_shape_does_not_overlap_its_batches_or_the_root() {
+    let trace = SessionTrace {
+        sessions: vec![session("s")],
+        spans: vec![
+            span("root", None, "invoke_agent", 0),
+            span("turn-1", Some("root"), "chat", 10),
+            span("tool-1", Some("turn-1"), "execute_tool", 20),
+            span("turn-2", Some("turn-1"), "chat", 30),
+            span("tool-2", Some("turn-2"), "execute_tool", 40),
+            span("tool-3", Some("turn-2"), "execute_tool", 45),
+        ],
+    };
+    let options = GraphOptions {
+        expanded: vec!["tool-2".into()],
+        ..GraphOptions::default()
+    };
+    let graph = build_session_graph(&trace, &options);
+
+    assert_no_overlap(&graph);
+    let lane = graph
+        .nodes
+        .iter()
+        .find(|node| node.kind == "session")
+        .expect("session node");
+    let root = node_by_span(&graph, "root");
+    assert!(
+        root.y >= lane.y + lane.height,
+        "root overlaps the session node"
+    );
+}
+
+#[test]
+fn existing_nodes_keep_their_position_when_the_trace_grows() {
+    let spans = vec![
+        span("root", None, "invoke_agent", 0),
+        span("turn-1", Some("root"), "chat", 10),
+        span("tool-1", Some("turn-1"), "execute_tool", 20),
+        span("turn-2", Some("root"), "chat", 30),
+        span("tool-2", Some("turn-2"), "execute_tool", 40),
+    ];
+    let options = GraphOptions {
+        expanded: vec!["tool-1".into()],
+        ..GraphOptions::default()
+    };
+    let before = build_session_graph(
+        &SessionTrace {
+            sessions: vec![session("s")],
+            spans: spans[..3].to_vec(),
+        },
+        &options,
+    );
+    let after = build_session_graph(
+        &SessionTrace {
+            sessions: vec![session("s")],
+            spans,
+        },
+        &options,
+    );
+
+    for node in &before.nodes {
+        let grown = after
+            .nodes
+            .iter()
+            .find(|candidate| candidate.id == node.id)
+            .expect("node survives growth");
+        assert_eq!((grown.x, grown.y), (node.x, node.y), "{}", node.id);
+    }
+}
