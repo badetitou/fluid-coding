@@ -48,7 +48,7 @@ export function addTeam(teams: Team[], name: string): Team[] {
 }
 
 export function renameTeam(teams: Team[], id: string, name: string): Team[] {
-  return teams.map((team) => (team.id === id ? { ...team, name } : team));
+  return teams.map((team) => (team.id === id ? { ...team, name: name.trim() } : team));
 }
 
 export function removeTeam(teams: Team[], id: string): Team[] {
@@ -56,7 +56,11 @@ export function removeTeam(teams: Team[], id: string): Team[] {
 }
 
 export function memberFromDraft(draft: MemberDraft, id: string): TeamMember {
-  const member: TeamMember = { id, role: draft.role.trim(), providerId: draft.providerId };
+  const member: TeamMember = {
+    id,
+    role: draft.role.trim(),
+    providerId: draft.providerId,
+  };
   if (draft.model.trim()) member.model = draft.model.trim();
   if (draft.instructions.trim()) member.instructions = draft.instructions.trim();
   return member;
@@ -101,7 +105,10 @@ export function updateMember(
 export function removeMember(teams: Team[], teamId: string, memberId: string): Team[] {
   return teams.map((team) =>
     team.id === teamId
-      ? { ...team, members: team.members.filter((member) => member.id !== memberId) }
+      ? {
+          ...team,
+          members: team.members.filter((member) => member.id !== memberId),
+        }
       : team,
   );
 }
@@ -134,6 +141,25 @@ export function validateTeams(
     if (bad) problems[team.id] = `${bad.role} uses unknown provider "${bad.providerId}".`;
   }
   return problems;
+}
+
+/**
+ * Draft to show once a save resolves: the server's copy, unless the user edited the draft after
+ * the save started (`current` differs from `sent`), in which case the newer edits stay.
+ */
+export function settleDraft(
+  current: readonly Team[],
+  sent: readonly Team[],
+  returned: Team[],
+): Team[] {
+  return isDirty(sent, current) ? (current as Team[]) : returned;
+}
+
+/** Position-qualified team label ("2: Core") so two teams with one name stay distinguishable. */
+export function teamTag(teams: readonly Team[], id: string): string {
+  const index = teams.findIndex((team) => team.id === id);
+  const name = teams[index]?.name.trim() || 'unnamed team';
+  return `${index + 1}: ${name}`;
 }
 
 export function isDirty(saved: readonly Team[], draft: readonly Team[]): boolean {

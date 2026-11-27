@@ -9,6 +9,8 @@ import {
   removeMember,
   removeTeam,
   renameTeam,
+  settleDraft,
+  teamTag,
   uniqueId,
   updateMember,
   validateMember,
@@ -16,7 +18,12 @@ import {
 } from './model';
 
 const providers = [{ id: 'claude-code', label: 'Claude Code' }];
-const draft = { role: 'Reviewer', providerId: 'claude-code', model: ' opus ', instructions: '' };
+const draft = {
+  role: 'Reviewer',
+  providerId: 'claude-code',
+  model: ' opus ',
+  instructions: '',
+};
 
 describe('teams model', () => {
   it('makes ids unique', () => {
@@ -70,11 +77,36 @@ describe('teams model', () => {
   });
 
   it('reports team problems and dirtiness', () => {
-    const teams = addMember(addTeam([], 'Core'), 'core', { ...draft, providerId: 'gone' });
+    const teams = addMember(addTeam([], 'Core'), 'core', {
+      ...draft,
+      providerId: 'gone',
+    });
     expect(validateTeams(teams, providers)['core']).toMatch(/unknown provider/);
     expect(validateTeams(renameTeam(teams, 'core', ' '), providers)['core']).toMatch(/Name/);
     expect(isDirty(teams, teams)).toBe(false);
     expect(isDirty(teams, removeTeam(teams, 'core'))).toBe(true);
+  });
+
+  it('trims renamed teams and still rejects a blank name', () => {
+    const one = addTeam([], 'Core');
+    expect(renameTeam(one, 'core', '  Platform ')[0]?.name).toBe('Platform');
+    expect(validateTeams(renameTeam(one, 'core', '   '), providers)['core']).toMatch(/Name/);
+  });
+
+  it('keeps edits made during a save dirty', () => {
+    const sent = addTeam([], 'Core');
+    const returned = sent.map((team) => ({ ...team }));
+    const edited = renameTeam(sent, 'core', 'Platform');
+    expect(settleDraft(sent, sent, returned)).toBe(returned);
+    const next = settleDraft(edited, sent, returned);
+    expect(next).toBe(edited);
+    expect(isDirty(returned, next)).toBe(true);
+  });
+
+  it('qualifies team labels with their position', () => {
+    const teams = addTeam(addTeam([], 'Core'), 'Core');
+    expect(teamTag(teams, 'core-2')).toBe('2: Core');
+    expect(teamTag(renameTeam(teams, 'core', ' '), 'core')).toBe('1: unnamed team');
   });
 
   it('summarises a member', () => {

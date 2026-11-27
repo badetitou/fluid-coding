@@ -37,3 +37,6 @@
 @media (prefers-reduced-motion: reduce) {
   .team-card, .team-member, .team-editor { animation: none; }
 }
+.team-editor-fields { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.team-save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.team-save-row .task-error { flex: 1 1 200px; margin: 0; }

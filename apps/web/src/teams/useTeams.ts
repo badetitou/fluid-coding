@@ -3,7 +3,7 @@ import type { Team } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
 import { teamsApi } from '../api/teams';
 import { errorMessage } from '../lib/agentWorkbench';
-import { isDirty, validateTeams, type ProviderChoice } from './model';
+import { isDirty, settleDraft, validateTeams, type ProviderChoice } from './model';
 
 export interface TeamsController {
   loading: boolean;
@@ -62,17 +62,17 @@ export function useTeams(): TeamsController {
   const edit = useCallback((next: Team[]) => {
     setDraft(next);
     setJustSaved(false);
-    setSaveError(null);
   }, []);
 
   const save = useCallback(() => {
+    const sent = draft;
     setSaving(true);
     setSaveError(null);
     teamsApi
-      .save(draft)
+      .save(sent)
       .then((teams) => {
         setSaved(teams);
-        setDraft(teams);
+        setDraft((current) => settleDraft(current, sent, teams));
         setJustSaved(true);
       })
       .catch((cause: unknown) => setSaveError(errorMessage(cause)))
