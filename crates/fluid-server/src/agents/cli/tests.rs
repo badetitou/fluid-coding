@@ -145,3 +145,36 @@ fn saved_legacy_opencode_command_is_upgraded_to_the_current_flag() {
         "claude -p --output-format json"
     );
 }
+
+#[test]
+fn opencode_answer_in_the_contract_shape_unwraps_its_messages() {
+    // Shape seen in the task chat: the model answered with the one-object contract, and the
+    // intake reply is the JSON string inside `messages`.
+    let answer = r#"{"agent":"opencode","session":"ses_1","patches":[],"messages":["{\"reply\": \"Two questions?\", \"draft\": null}"],"narrative":null}"#;
+    let stdout = format!(
+        "{}\n",
+        serde_json::json!({ "type": "text", "part": { "type": "text", "text": answer } })
+    );
+    let text = event_stream_text(&stdout).expect("text event");
+    let response = answer_response(&text, &request(TrustMode::Propose), &config("unused"));
+    assert_eq!(response.agent, "opencode");
+    assert_eq!(response.session, "ses_1");
+    assert_eq!(
+        response.messages,
+        vec![r#"{"reply": "Two questions?", "draft": null}"#.to_string()]
+    );
+}
+
+#[test]
+fn opencode_plain_text_answer_stays_one_message() {
+    let response = answer_response(
+        "Which screen is affected?",
+        &request(TrustMode::Propose),
+        &config("unused"),
+    );
+    assert_eq!(
+        response.messages,
+        vec!["Which screen is affected?".to_string()]
+    );
+    assert!(response.patches.is_empty());
+}

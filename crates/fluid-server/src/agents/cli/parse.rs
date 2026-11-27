@@ -98,6 +98,23 @@ pub(super) fn text_response(
     }
 }
 
+/// The text of an event stream is the model's answer. When that answer is the one-object contract
+/// (`messages` or `patches`), it is read like a document, so its messages reach the caller instead
+/// of the whole JSON envelope. Any other text stays a plain message.
+pub(super) fn answer_response(
+    answer: &str,
+    request: &AgentRequest,
+    config: &CliConfig,
+) -> AgentResponse {
+    if let Ok(value) = parse_json(answer, &config.plugin_id)
+        && (value.get("messages").is_some() || value.get("patches").is_some())
+        && let Ok(response) = to_agent_response(&value, request, &config.provider_id)
+    {
+        return response;
+    }
+    text_response(answer, request, config)
+}
+
 pub(super) fn to_agent_response(
     value: &Value,
     request: &AgentRequest,

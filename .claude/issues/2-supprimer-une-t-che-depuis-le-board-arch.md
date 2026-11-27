@@ -1,12 +1,12 @@
 ---
 id: 2
 title: Supprimer une tâche depuis le board (archivage local, fermeture GitHub/GitLab)
-status: in-progress
+status: archived
 parent: null
 branch: 2-supprimer-une-t-che-depuis-le-board-arch
 remote: null
 created: 2026-11-26T18:44:18Z
-updated: 2026-11-26T18:48:11Z
+updated: 2026-11-26T19:56:01Z
 labels: null
 assignees: null
 milestone: null

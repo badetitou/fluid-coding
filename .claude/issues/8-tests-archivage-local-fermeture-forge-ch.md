@@ -1,12 +1,12 @@
 ---
 id: 8
 title: Tests : archivage local, fermeture forge, échec forge, annulation de la popup
-status: todo
+status: archived
 parent: 2
 branch: null
 remote: null
 created: 2026-11-26T18:44:19Z
-updated: 2026-11-26T18:44:19Z
+updated: 2026-11-26T19:58:36Z
 labels: null
 assignees: null
 milestone: null
