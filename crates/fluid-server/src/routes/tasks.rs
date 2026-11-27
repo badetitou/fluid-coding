@@ -102,7 +102,9 @@ pub(crate) async fn start_task(
     Path(key): Path<String>,
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
-    Ok(Json(start_task_by_key_with_context(state, &key, &brief_context(&query)).await?))
+    Ok(Json(
+        start_task_by_key_with_context(state, &key, &brief_context(&query)).await?,
+    ))
 }
 
 /// Starts a task by key using default brief context. Used by the autowork queue.
