@@ -1,6 +1,8 @@
 import {
   taskBriefSchema,
   taskDraftSchema,
+  taskDropRequestSchema,
+  taskDropResponseSchema,
   taskIntakeReplySchema,
   taskCommentRequestSchema,
   taskIntakeRequestSchema,
@@ -16,6 +18,8 @@ import {
   type TaskBrief,
   type TaskContext,
   type TaskDraft,
+  type TaskDropColumn,
+  type TaskDropResponse,
   type TaskIntakeMessage,
   type TaskIntakeReply,
   type TaskIntakeStart,
@@ -61,6 +65,24 @@ export const api = {
     const valid = taskCommentRequestSchema.parse({ comment });
     return sendJson<unknown>(`/tasks/${taskPath(key)}/comment`, 'POST', valid).then((value) =>
       startTaskResponseSchema.parse(value),
+    );
+  },
+  /**
+   * Runs the action of the column a card was dropped on (#98). The server decides the action and
+   * refuses with the reason; the handoff context is only used when the drop starts work.
+   */
+  dropTask(key: string, column: TaskDropColumn, context: TaskContext): Promise<TaskDropResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Board actions need the server: run with VITE_API_MODE=server.'));
+    }
+    const body = taskDropRequestSchema.parse({
+      column,
+      files: context.filesToRead,
+      commands: context.commands,
+      rules: context.rules,
+    });
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/drop`, 'POST', body).then((value) =>
+      taskDropResponseSchema.parse(value),
     );
   },
   /** Starts the intake run; its progress is read from the conversation until the turn settles. */

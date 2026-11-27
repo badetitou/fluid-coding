@@ -4,10 +4,9 @@ import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
 import { creationNotice } from '../lib/tasks';
+import { boardTaskContext } from '../lib/taskDrop';
 import { useTaskArchive } from './useTaskArchive';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
-
-const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
 
 export function useTasksBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -42,7 +41,7 @@ export function useTasksBoard() {
       return;
     }
     void api
-      .taskBrief(selectedKey, defaultContext)
+      .taskBrief(selectedKey, boardTaskContext)
       .then(setBrief)
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'failed to load brief'));
   }, [selectedKey, tasks]);
@@ -113,7 +112,7 @@ export function useTasksBoard() {
       setError(null);
       setNotice(null);
       try {
-        const started = await api.startTask(key, defaultContext);
+        const started = await api.startTask(key, boardTaskContext);
         setNotice(
           `Agent run started on ${started.branch} in an isolated worktree` +
             `${started.created ? ' (branch created)' : started.reused ? ' (worktree reused)' : ''}.`,
@@ -170,6 +169,8 @@ export function useTasksBoard() {
     error,
     notice,
     refresh,
+    setNotice,
+    dismissError: () => setError(null),
     setSearch,
     setSource,
     setSelectedKey,

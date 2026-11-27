@@ -53,6 +53,23 @@ export function useTaskArchive({ tasks, refresh, onError, onNotice }: ArchiveOpt
     [pending, refresh, onError, onNotice],
   );
 
+  /** Archives a local task (or closes a forge issue) straight from the done column, without asking. */
+  const archiveNow = useCallback(
+    async (key: string) => {
+      onError(null);
+      try {
+        const done = await api.archiveTask(key);
+        onNotice(
+          done.source === 'local' ? `Archived ${done.key}.` : `Closed ${done.key} on ${done.source}.`,
+        );
+      } catch (cause) {
+        onError(cause instanceof Error ? cause.message : 'failed to archive task');
+      }
+      await refresh();
+    },
+    [refresh, onError, onNotice],
+  );
+
   const restore = useCallback(
     async (key: string) => {
       onError(null);
@@ -67,5 +84,5 @@ export function useTaskArchive({ tasks, refresh, onError, onNotice }: ArchiveOpt
     [refresh, loadArchived, onError, onNotice],
   );
 
-  return { pending, showArchived, archived, setShowArchived, request, decide, restore };
+  return { pending, showArchived, archived, setShowArchived, request, decide, archiveNow, restore };
 }

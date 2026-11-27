@@ -1,0 +1,37 @@
+import type { Task, TaskDropResponse } from '@fluid-coding/contracts';
+import { describe, expect, it } from 'vitest';
+import { dropColumnFor, dropNotice } from './taskDrop';
+
+const task: Task = {
+  version: 1,
+  key: 'local:7',
+  source: 'local',
+  number: 7,
+  title: 'Drop me',
+  body: '',
+  status: 'in_progress',
+  children: [],
+  labels: [],
+  assignees: [],
+  createdAt: '2026-11-27T10:00:00Z',
+  updatedAt: '2026-11-27T10:00:00Z',
+  links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+};
+
+describe('board drop columns', () => {
+  it('maps doing, review and done to their actions and leaves todo without one', () => {
+    expect(dropColumnFor('in_progress')).toBe('doing');
+    expect(dropColumnFor('in_review')).toBe('review');
+    expect(dropColumnFor('done')).toBe('done');
+    expect(dropColumnFor('todo')).toBeNull();
+  });
+});
+
+describe('drop notice', () => {
+  it('names what a drop did and stays silent when nothing happened', () => {
+    const response = (value: Partial<TaskDropResponse>): TaskDropResponse => ({ action: 'none', task, ...value });
+    expect(dropNotice(response({ action: 'none' }))).toBeNull();
+    expect(dropNotice(response({ action: 'review', reviewBranch: '7-drop-me' }))).toBe('Opened 7-drop-me in Changes.');
+    expect(dropNotice(response({ action: 'merge' }))).toBe('Merged the work of local:7 and closed it.');
+  });
+});

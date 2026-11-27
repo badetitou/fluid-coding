@@ -12,6 +12,8 @@ import {
   nowSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
+  taskDropRequestSchema,
+  taskDropResponseSchema,
   taskIntakeReplySchema,
   taskIntakeRequestSchema,
   taskIntakeStartSchema,
@@ -140,6 +142,19 @@ describe('tasks fixture', () => {
       taskQuery({ statuses: ['todo', 'in_review'], source: 'github', labels: ['p0'] }),
     ).toBe('?statuses=todo%2Cin_review&source=github&labels=p0');
     expect(taskPath('github:badetitou/fluid#88')).toBe('github%3Abadetitou%2Ffluid%2388');
+  });
+});
+
+describe('task drop fixture', () => {
+  it('parses the drop request and the started response shared with Rust', () => {
+    const fixture = loadFixture('task-drop.json') as Record<string, unknown>;
+    const request = taskDropRequestSchema.parse(fixture.request);
+    const response = taskDropResponseSchema.parse(fixture.response);
+
+    expect(request.column).toBe('doing');
+    expect(response.action).toBe('start');
+    expect(response.started?.conversationId).toBe('chat-7');
+    expect(response.task.status).toBe('in_progress');
   });
 });
 

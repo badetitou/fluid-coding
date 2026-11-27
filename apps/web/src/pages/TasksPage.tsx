@@ -2,15 +2,18 @@ import type { TaskSource } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ArchivedTasks } from '../components/ArchivedTasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ActionNotice } from '../components/ActionNotice';
 import { TaskBoard } from '../components/TaskBoard';
+import type { TaskCardActions } from '../components/TaskCard';
 import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { TaskWarnings } from '../components/TaskWarnings';
 import { useReviewTask } from '../hooks/useReviewTask';
+import { useTaskDrop } from '../hooks/useTaskDrop';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
-import { openCount } from '../lib/tasks';
+import { nextStatus, openCount } from '../lib/tasks';
 
 const sources: Array<TaskSource | 'all'> = ['all', 'local', 'github', 'gitlab'];
 
@@ -18,6 +21,19 @@ export function TasksPage() {
   const board = useTasksBoard();
   const { archive } = board;
   const review = useReviewTask();
+  const drop = useTaskDrop({ refresh: board.refresh, onNotice: board.setNotice });
+  const failure = drop.error ?? board.error;
+  // Each card button runs the same action as dropping the card on that column (#98).
+  const actions: TaskCardActions = {
+    onAdvance: (task) => {
+      const next = nextStatus(task.status);
+      if (next !== 'archived') void drop.drop(task.key, next);
+    },
+    onDelete: archive.request,
+    onArchive: (key) => void archive.archiveNow(key),
+    onReview: (task) => void review.review(task),
+    onMerge: (key) => void board.merge(key),
+  };
   return (
     <div className="page page-tasks">
       <PageHeader
@@ -67,7 +83,13 @@ export function TasksPage() {
         <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
       <TaskWarnings warnings={board.warnings} />
-      {board.error ? <p className="task-error">{board.error}</p> : null}
+      <ActionNotice
+        message={failure}
+        onDismiss={() => {
+          drop.dismiss();
+          board.dismissError();
+        }}
+      />
       {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
       {board.showForm ? (
         <TaskCreateForm onSubmit={board.create} onCancel={() => board.setShowForm(false)} />
@@ -88,10 +110,8 @@ export function TasksPage() {
           tasks={board.tasks}
           selectedKey={board.selected?.key ?? null}
           onSelect={board.setSelectedKey}
-          onMove={board.move}
-          onDelete={archive.request}
-          onReview={(task) => void review.review(task)}
-          onMerge={(key) => void board.merge(key)}
+          onDrop={(key, status) => void drop.drop(key, status)}
+          actions={actions}
         />
         {board.selected ? (
           <TaskDetail

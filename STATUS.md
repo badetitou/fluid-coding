@@ -77,6 +77,12 @@ Updated: 2026-11-27
   --allowedTools=Bash` ([ADR-0040](./docs/decisions/ADR-0040-agents-edit-task-worktree.md)). The dock
   and intake stay read-only. Keeping the agent inside the worktree is prompt-only, not sandboxed.
   Codex/Copilot flags and a worktree diff in Review are follow-ups.
+- **Drag a card to a column to run its action** (#98): dropping a card on Doing starts work (same
+  start flow), on Review opens its worktree in Changes (nothing when the task has no worktree), on Done
+  merges its branch (local, in review) or its open PR/MR (GitHub/GitLab). Refusals and forge errors show
+  in a bottom-right notification, and the board refreshes after every action. Done cards offer Archive
+  and Trash; Trash confirms then archives, since there is no permanent delete yet. The → button runs the
+  same action. `POST /api/tasks/{key}/drop`, decided by `fluid_core::drop_action`.
 - **Review a branch from the topbar** ([ADR-0043](./docs/decisions/ADR-0043-review-target-branch.md)):
   the topbar selector picks the main checkout, a task worktree or a branch; the views then read that
   checkout and its committed changes against `main`. A local task whose agent run finished moves to
