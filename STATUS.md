@@ -76,8 +76,11 @@ Updated: 2026-11-26
 - **Review a branch from the topbar** ([ADR-0043](./docs/decisions/ADR-0043-review-target-branch.md)):
   the topbar selector picks the main checkout, a task worktree or a branch; the views then read that
   checkout and its committed changes against `main`. A local task whose agent run finished moves to
-  In Review, and its card offers "Review changes". GitHub/GitLab tasks get a draft PR/MR from the
-  agent; the board reads draft as In Progress and ready as In Review.
+  In Review, and its card offers "Review"; its detail panel adds "Review changes" and "Analyse run".
+  All three scope the views to the task worktree, and the analysis canvas shows only that task's
+  recorded conversations. Switching back to the main checkout restores the full session list.
+  GitHub/GitLab tasks get a draft PR/MR from the agent; the board reads draft as In Progress and
+  ready as In Review.
 - **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md)): the Board's create form
   has an "Explain with the agent" chat; `POST /api/tasks/intake` returns a draft issue with sub-tasks,
   which the user reviews before the normal `POST /api/tasks` creates it.

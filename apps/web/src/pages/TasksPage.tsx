@@ -90,6 +90,7 @@ export function TasksPage() {
           onSelect={board.setSelectedKey}
           onMove={board.move}
           onDelete={archive.request}
+          onReview={(task) => void review.review(task)}
         />
         {board.selected ? (
           <TaskDetail
@@ -98,6 +99,7 @@ export function TasksPage() {
             onMove={board.move}
             onStart={board.start}
             onReview={(task) => void review.review(task)}
+            onAnalyse={(task) => void review.analyse(task)}
           />
         ) : (
           <aside className="task-detail panel">

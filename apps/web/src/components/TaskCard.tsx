@@ -7,9 +7,10 @@ interface TaskCardProps {
   onSelect: (key: string) => void;
   onAdvance: (key: string) => void;
   onDelete: (key: string) => void;
+  onReview: (task: Task) => void;
 }
 
-export function TaskCard({ task, selected, onSelect, onAdvance, onDelete }: TaskCardProps) {
+export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onReview }: TaskCardProps) {
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
@@ -55,6 +56,16 @@ export function TaskCard({ task, selected, onSelect, onAdvance, onDelete }: Task
         <button type="button" className="task-delete" onClick={() => onDelete(task.key)}>
           Supprimer
         </button>
+        {task.status === 'in_review' && task.branch ? (
+          <button
+            type="button"
+            className="task-advance"
+            onClick={() => onReview(task)}
+            title="Inspect this task's worktree in Structure, Changes and session analysis"
+          >
+            Review
+          </button>
+        ) : null}
         {task.source === 'local' ? (
           <button type="button" className="task-advance" onClick={() => onAdvance(task.key)} title={`Move from ${statusLabel(task.status)}`}>
             →

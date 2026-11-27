@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use crate::{
     AppState,
-    chat_sessions::ChatSessionError,
+    chat_sessions::{ChatSessionError, ChatSessionStore},
     error::ApiError,
     session_traces::{is_valid_id, safe_id},
 };
@@ -59,11 +59,20 @@ pub(crate) async fn analyze(
     let spans = state.inner.traces.lock().await.load_all()?;
     let chat_store = state.inner.chat_sessions.lock().await;
     let agent_sessions = state.inner.sessions.read().await;
+    // While a task worktree is under review, the canvas shows only the runs that produced it. Other
+    // conversations stay available as soon as the user switches back to the main checkout.
+    let scope = match crate::review::reviewed_task_key(&state).await {
+        Some(task_key) => Some(review_scope(&chat_store, &task_key)?),
+        None => None,
+    };
     let mut sessions = Vec::with_capacity(ids.len());
     let mut selected = Vec::new();
     let mut seen_spans = BTreeSet::new();
 
     for id in ids {
+        if scope.as_ref().is_some_and(|scope| !scope.allows(&id)) {
+            continue;
+        }
         let (title, agent, provider, conversation_id) = match chat_store.get(&id) {
             Ok(chat) => {
                 let agent = chat.agent.clone();
@@ -126,6 +135,35 @@ pub(crate) async fn analyze(
         spans: selected,
     };
     Ok(Json(build_session_graph(&trace, &options)))
+}
+
+/// Conversation and agent ids recorded by the runs of one task, used as the review scope.
+#[derive(Default)]
+struct ReviewScope {
+    conversations: BTreeSet<String>,
+    agents: BTreeSet<String>,
+}
+
+impl ReviewScope {
+    fn allows(&self, id: &str) -> bool {
+        self.conversations.contains(id) || self.agents.contains(id)
+    }
+}
+
+fn review_scope(chat_store: &ChatSessionStore, task_key: &str) -> Result<ReviewScope, ApiError> {
+    let mut scope = ReviewScope::default();
+    for summary in chat_store.list()? {
+        if summary.task_key != task_key {
+            continue;
+        }
+        scope.conversations.insert(summary.id.clone());
+        for turn in chat_store.get(&summary.id)?.turns {
+            if !turn.agent_session.is_empty() {
+                scope.agents.insert(turn.agent_session);
+            }
+        }
+    }
+    Ok(scope)
 }
 
 fn correlation_keys(id: &str, conversation_id: Option<&str>) -> Vec<String> {

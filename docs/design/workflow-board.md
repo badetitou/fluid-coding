@@ -30,7 +30,7 @@ Columns stay Todo, In Progress, In Review, Done. Each card shows a state strip:
 | Intake | Draft card (dashed border) in the chat, not on the Board | Create / Discard; sub-tasks listed |
 | Todo | Plain card | Actions: Start work, Autowork toggle (#9) |
 | In Progress | Pulsing teal dot, "Agent running", elapsed time, worktree branch name | Action: Open in dock; cancel |
-| In Review | Amber badge "Review", changed-files count | Actions: Inspect worktree (#10), Comment (#11), Validate (#12) |
+| In Review | Amber badge "Review", changed-files count | Actions: Inspect worktree (#10, done), Comment (#11), Validate (#12) |
 | Done | Muted card, merge commit short hash or PR link | |
 
 All states: empty column ("Nothing here yet" with the next action), loading (3 skeleton cards per
@@ -53,6 +53,10 @@ Motion otherwise: a card moving column animates transform/opacity only (FLIP), 2
 - 375 px: shows only the glyph and a 12-character truncated name; the menu opens as a bottom sheet.
 - Keyboard: button is a menu button (Enter/Space/Arrow down opens, arrows move, Escape closes and
   returns focus). Reduced motion: no slide, fade only.
+- Implemented by ADR-0043 and issue #10: the menu groups main, task worktrees, other worktrees and
+  branches; the In Review card's "Review changes" and "Analyse run" actions pick the task worktree
+  and open Changes or the scoped session analysis. Status dots, the 375 px bottom sheet and full
+  arrow-key navigation remain refinements.
 
 ## Open points
 

@@ -47,6 +47,21 @@ pub(crate) async fn install(
     Ok(())
 }
 
+/// Task whose worktree is under review, when the target is a task worktree. Session analysis uses it
+/// to scope traces to the run that produced this branch.
+pub(crate) async fn reviewed_task_key(state: &AppState) -> Option<String> {
+    let target = state.inner.review.read().await.clone()?;
+    let workspace = state.workspace().await;
+    let keys: Vec<String> = workspace
+        .tasks
+        .read()
+        .await
+        .values()
+        .map(|task| task.key.clone())
+        .collect();
+    fluid_index::linked_task_key(&target.path, keys.iter().map(String::as_str)).map(str::to_string)
+}
+
 /// The active repo alone, rooted at its worktree. Other repos of a multi-repo project are not in the
 /// worktree, so they are left out of the reviewed view.
 pub(crate) fn reviewed_project(
