@@ -19,3 +19,17 @@ html, body { overflow-x: hidden; overscroll-behavior-y: none; }
   .nav-label { font-size: 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .nav-badge { top: 4px; right: 4px; }
 }
+
+/* Dock sheet: dvh follows the on-screen keyboard; the full state takes the whole content area. */
+@media (max-width: 900px) {
+  .agent-dock { height: 44dvh; padding-left: var(--safe-left); padding-right: var(--safe-right); }
+  .agent-dock[data-sheet='full'] { height: 100%; }
+  .shell-body[data-dock='open']:has(.agent-dock[data-sheet='full']) .shell-content { flex: 0 0 0; min-height: 0; padding: 0; overflow: hidden; }
+}
+@media (max-width: 720px) {
+  .dock-head { min-height: 52px; }
+  .dock-head-actions .icon-btn, .dock-sheet-toggle { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-dock { transition: none; }
+}
