@@ -1,0 +1,14 @@
+{
+  "preview": {
+    "branch": "7-work",
+    "worktreePath": "/repo/.fluid-coding/worktrees/local-7-3f2a",
+    "uncommitted": ["b.txt", "src/lib.rs"],
+    "uncommittedCount": 2,
+    "unmerged": ["0156a3b agent work", "fed9b26 tidy imports"],
+    "unmergedCount": 2
+  },
+  "deleted": {
+    "branch": "7-work",
+    "worktreeRemoved": true
+  }
+}

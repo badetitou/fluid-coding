@@ -133,6 +133,10 @@ export function useGeneralSettings(): GeneralSettingsController {
     (patch: Partial<TracingDraft>) => applyChange({ kind: 'tracing', patch }),
     [applyChange],
   );
+  const setConfirmBranchDelete = useCallback(
+    (enabled: boolean) => applyChange({ kind: 'confirmBranchDelete', enabled }),
+    [applyChange],
+  );
   const setCommand = useCallback(
     (id: LlmProviderId, command: string) => applyChange({ kind: 'command', id, command }),
     [applyChange],
@@ -147,6 +151,7 @@ export function useGeneralSettings(): GeneralSettingsController {
     setTheme,
     setRailPosition,
     setTracing,
+    setConfirmBranchDelete,
     setCommand,
   };
 }

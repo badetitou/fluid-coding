@@ -42,6 +42,9 @@ pub struct GeneralSettings {
     /// Opt in to prompt and tool content in captured spans. Off by default.
     #[serde(default)]
     pub capture_gen_ai_content: bool,
+    /// Ask before deleting a branch and its worktree from the branch selector. On by default.
+    #[serde(default = "default_true")]
+    pub confirm_branch_delete: bool,
 }
 
 fn default_theme() -> String {
@@ -62,6 +65,7 @@ impl Default for GeneralSettings {
             rail_position: RailPosition::default(),
             session_tracing: true,
             capture_gen_ai_content: false,
+            confirm_branch_delete: true,
         }
     }
 }
@@ -93,6 +97,7 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     settings.rail_position = value.rail_position;
     settings.session_tracing = value.session_tracing;
     settings.capture_gen_ai_content = value.capture_gen_ai_content;
+    settings.confirm_branch_delete = value.confirm_branch_delete;
     Some(settings)
 }
 
@@ -120,6 +125,9 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves content capture at its current value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capture_gen_ai_content: Option<bool>,
+    /// An absent field leaves the branch-delete confirmation at its current value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirm_branch_delete: Option<bool>,
 }
 
 fn deserialize_selected<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
@@ -204,6 +212,9 @@ pub fn apply_patch(
     }
     if let Some(enabled) = patch.capture_gen_ai_content {
         settings.capture_gen_ai_content = enabled;
+    }
+    if let Some(enabled) = patch.confirm_branch_delete {
+        settings.confirm_branch_delete = enabled;
     }
     for (id, command) in &patch.commands {
         settings

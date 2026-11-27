@@ -27,7 +27,7 @@ vi.mock('../app/WorkspaceDataProvider', () => ({
 import { ReviewSelector } from './ReviewSelector';
 
 const option = (branch: string, kind: ReviewOption['kind'], current = false): ReviewOption => ({
-  branch, kind, path: null, taskKey: null, ahead: null, current,
+  branch, kind, path: null, taskKey: null, ahead: null, current, deleteBlocker: null,
 });
 const feature = option('feat/x', 'branch');
 const main = option('main', 'main');

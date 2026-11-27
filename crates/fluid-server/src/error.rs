@@ -8,7 +8,7 @@ use fluid_core::{PluginError, SetupError, TagError};
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::{TaskWriteError, TeamsFileError, WorktreeStartError};
+use fluid_index::{BranchDeleteError, TaskWriteError, TeamsFileError, WorktreeStartError};
 use serde_json::json;
 
 #[derive(Debug)]
@@ -50,6 +50,14 @@ impl ApiError {
     pub(crate) fn not_found(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::NOT_FOUND,
+            message: message.into(),
+        }
+    }
+
+    /// The request is valid but the current state of the repo forbids it.
+    pub(crate) fn conflict(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
             message: message.into(),
         }
     }
@@ -102,6 +110,17 @@ impl From<ChatSessionError> for ApiError {
             ChatSessionError::InvalidId => Self::bad_request(message),
             ChatSessionError::NotFound(_) => Self::not_found(message),
             ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
+        }
+    }
+}
+
+impl From<BranchDeleteError> for ApiError {
+    fn from(error: BranchDeleteError) -> Self {
+        match error {
+            BranchDeleteError::NoActiveRepo => Self::bad_request(error),
+            BranchDeleteError::UnknownBranch(_) => Self::not_found(error.to_string()),
+            BranchDeleteError::Refused { .. } => Self::conflict(error.to_string()),
+            BranchDeleteError::Git(_) => Self::internal(error.to_string()),
         }
     }
 }

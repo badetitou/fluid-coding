@@ -20,6 +20,8 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setRailPosition = () => undefined,
     tracing = { sessionTracing: true, captureGenAiContent: false },
     setTracing = () => undefined,
+    confirmBranchDelete = true,
+    setConfirmBranchDelete = () => undefined,
     saving,
     saved,
     error,
@@ -75,6 +77,20 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
         <p className="settings-note">
           Traces are stored in <code>.fluid-coding/traces/</code> and never leave the machine. Prompt
           and tool payloads stay off unless you opt in.
+        </p>
+      </Panel>
+      <Panel title="Branches" subtitle="machine-level · applied as you change it">
+        <label className="tracing-setting">
+          <input
+            type="checkbox"
+            checked={confirmBranchDelete}
+            onChange={(event) => setConfirmBranchDelete(event.target.checked)}
+          />
+          <span>Do you want to confirm each time</span>
+        </label>
+        <p className="settings-note">
+          Deleting a branch from the branch selector removes its local branch and worktree
+          permanently. The remote branch is never touched.
         </p>
       </Panel>
       <Panel

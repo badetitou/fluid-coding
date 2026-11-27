@@ -1150,3 +1150,11 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .question-error { margin: 0; color: var(--danger, #c33); overflow-wrap: anywhere; }
 .question-submit { justify-self: start; padding: 4px 12px; border: 1px solid var(--violet); border-radius: 6px; background: var(--violet); color: #fff; cursor: pointer; }
 .question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.review-option { display: grid; gap: 2px; }
+.review-option-row { display: flex; align-items: center; gap: 6px; }
+.review-option-row .project-menu-item { flex: 1; min-width: 0; }
+.review-option-delete { flex: none; }
+.review-option-reason { padding: 0 10px 4px; color: var(--ink-3); font-size: 11px; }
+.branch-delete-dialog { width: min(460px, calc(100vw - 36px)); }
+.branch-delete-list { margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); font-size: 12px; max-height: 180px; overflow: auto; }
+.branch-delete-list code { overflow-wrap: anywhere; }

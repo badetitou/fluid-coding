@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReviewOption, ReviewState } from '@fluid-coding/contracts';
 import { reviewApi } from '../api/review';
 import { useReloadWorkspace, useWorkspace } from '../app/WorkspaceDataProvider';
+import { BranchDeleteDialog } from './branchDelete/BranchDeleteDialog';
+import { deleteDialogModel } from './branchDelete/model';
+import { useBranchDelete } from './branchDelete/useBranchDelete';
 import { ReviewOptions } from './ReviewOptions';
 import { reviewTrigger } from './reviewModel';
 
@@ -13,6 +16,14 @@ export function ReviewSelector() {
   const [state, setState] = useState<ReviewState | null>(null);
   const [busyBranch, setBusyBranch] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshAfterDelete = async () => {
+    setState(await reviewApi.get());
+    await reloadWorkspace();
+    // Close only once the list is current, so a failure stays visible in the open menu.
+    menuRef.current?.removeAttribute('open');
+  };
+  const deletion = useBranchDelete(refreshAfterDelete);
 
   useEffect(() => {
     let active = true;
@@ -39,6 +50,7 @@ export function ReviewSelector() {
   if (state === null || (state.options.length === 0 && state.active === null)) return null;
 
   const trigger = reviewTrigger(state, workspace.repo.branch);
+  const shownError = deletion.error ?? error;
 
   const choose = async (option: ReviewOption) => {
     setBusyBranch(option.branch);
@@ -57,22 +69,42 @@ export function ReviewSelector() {
   };
 
   return (
-    <details ref={menuRef} className="project-switcher review-selector">
-      <summary
-        className="branch-pill review-trigger"
-        data-reviewing={trigger.reviewing}
-        aria-label={`Review target, currently ${trigger.label ?? 'no branch'}`}
-      >
-        <span className="branch-glyph" aria-hidden="true" />
-        <span className="review-label">{trigger.label}</span>
-        {trigger.reviewing ? <span className="review-badge">review</span> : null}
-        <span className="project-chevron" aria-hidden="true" />
-      </summary>
-      <div className="project-menu review-menu">
-        <p className="project-menu-label">Compare a branch</p>
-        <ReviewOptions options={state.options} busyBranch={busyBranch} onChoose={(option) => void choose(option)} />
-        {error ? <p className="project-menu-error" role="alert">{error}</p> : null}
-      </div>
-    </details>
+    <>
+      <details ref={menuRef} className="project-switcher review-selector">
+        <summary
+          className="branch-pill review-trigger"
+          data-reviewing={trigger.reviewing}
+          aria-label={`Review target, currently ${trigger.label ?? 'no branch'}`}
+        >
+          <span className="branch-glyph" aria-hidden="true" />
+          <span className="review-label">{trigger.label}</span>
+          {trigger.reviewing ? <span className="review-badge">review</span> : null}
+          <span className="project-chevron" aria-hidden="true" />
+        </summary>
+        <div className="project-menu review-menu">
+          <p className="project-menu-label">Compare a branch</p>
+          <ReviewOptions
+            options={state.options}
+            busyBranch={busyBranch}
+            deleting={deletion.deleting}
+            onChoose={(option) => void choose(option)}
+            onDelete={(option) => deletion.request(option.branch)}
+          />
+          {shownError ? <p className="project-menu-error" role="alert">{shownError}</p> : null}
+        </div>
+      </details>
+      {deletion.pending ? (
+        <BranchDeleteDialog
+          model={deleteDialogModel(
+            deletion.pending.branch,
+            deletion.pending.preview,
+            deletion.pending.previewError,
+          )}
+          deleting={deletion.deleting !== null}
+          onConfirm={deletion.confirm}
+          onCancel={deletion.cancel}
+        />
+      ) : null}
+    </>
   );
 }

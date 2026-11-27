@@ -39,6 +39,8 @@ export const generalSettingsViewSchema = z.object({
   // Local session traces are on by default; capturing payloads stays opt-in.
   sessionTracing: z.boolean().default(true),
   captureGenAiContent: z.boolean().default(false),
+  // Asks before the branch selector deletes a branch and its worktree; on unless the user opts out.
+  confirmBranchDelete: z.boolean().default(true),
 });
 export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 
@@ -49,6 +51,7 @@ export const generalSettingsPatchSchema = z.object({
   railPosition: railPositionSchema.optional(),
   sessionTracing: z.boolean().optional(),
   captureGenAiContent: z.boolean().optional(),
+  confirmBranchDelete: z.boolean().optional(),
 });
 export type GeneralSettingsPatch = z.infer<typeof generalSettingsPatchSchema>;
 

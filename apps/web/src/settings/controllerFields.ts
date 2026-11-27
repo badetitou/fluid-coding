@@ -22,13 +22,16 @@ export interface GeneralSettingsController {
   /** Optional for embedders that do not surface trace settings. */
   tracing?: TracingDraft;
   setTracing?(patch: Partial<TracingDraft>): void;
+  /** Optional for embedders that do not surface the branch-delete confirmation. */
+  confirmBranchDelete?: boolean;
+  setConfirmBranchDelete?(enabled: boolean): void;
   select(id: LlmProviderId): void;
   setCommand(id: LlmProviderId, command: string): void;
 }
 
 type ReadFields = Pick<
   GeneralSettingsController,
-  'view' | 'drafts' | 'selected' | 'theme' | 'railPosition' | 'tracing'
+  'view' | 'drafts' | 'selected' | 'theme' | 'railPosition' | 'tracing' | 'confirmBranchDelete'
 >;
 
 /** The read-only part of the controller, derived purely from the autosave state. */
@@ -40,5 +43,6 @@ export function controllerFields(state: GeneralSettingsState | null): ReadFields
     theme: state?.theme,
     railPosition: state?.railPosition,
     tracing: state?.tracing,
+    confirmBranchDelete: state?.confirmBranchDelete,
   };
 }

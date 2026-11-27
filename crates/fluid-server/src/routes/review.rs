@@ -33,6 +33,8 @@ pub(crate) struct ReviewOptionView {
     task_key: Option<String>,
     ahead: Option<u32>,
     current: bool,
+    /// Why the branch cannot be deleted from the selector; `None` when it can.
+    delete_blocker: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -114,7 +116,7 @@ fn resolve(project: &fluid_core::Project, base: &str, branch: &str) -> Result<Re
         .map_err(ApiError::bad_request)
 }
 
-async fn configured_project(state: &AppState) -> Result<fluid_core::Project, ApiError> {
+pub(crate) async fn configured_project(state: &AppState) -> Result<fluid_core::Project, ApiError> {
     let registry = state.inner.projects.read().await;
     if !registry.is_configured() {
         return Err(ApiError::bad_request("no configured project to review"));
@@ -150,9 +152,10 @@ async fn current_state(state: &AppState) -> Result<ReviewStateView, ApiError> {
         .values()
         .map(|task| task.key.clone())
         .collect();
+    let listed_base = base.clone();
     let (worktrees, branches) = tokio::task::spawn_blocking(move || {
         (
-            fluid_index::list_worktrees(&project, &base),
+            fluid_index::list_worktrees(&project, &listed_base),
             fluid_index::list_local_branches(&project),
         )
     })
@@ -169,6 +172,7 @@ async fn current_state(state: &AppState) -> Result<ReviewStateView, ApiError> {
         &branches,
         &keys,
         active.as_ref().map(|t| t.branch.as_str()),
+        &base,
     );
     let active_view = active.map(|target| ReviewTargetView {
         task_key: options
@@ -191,6 +195,7 @@ fn build_options(
     branches: &[String],
     keys: &[String],
     active: Option<&str>,
+    base: &str,
 ) -> Vec<ReviewOptionView> {
     let mut options: Vec<ReviewOptionView> = Vec::new();
     for entry in worktrees {
@@ -209,6 +214,7 @@ fn build_options(
                 None => entry.is_main,
                 Some(name) => name == branch,
             },
+            delete_blocker: delete_blocker(&branch, base, entry.is_main),
             branch,
             kind,
             path: Some(entry.path.to_string_lossy().into_owned()),
@@ -227,10 +233,15 @@ fn build_options(
             task_key: None,
             ahead: None,
             current: active == Some(name.as_str()),
+            delete_blocker: delete_blocker(name, base, false),
         });
     }
     options.sort_by_key(|option| (rank(option.kind), option.branch.clone()));
     options
+}
+
+fn delete_blocker(branch: &str, base: &str, checked_out_in_main: bool) -> Option<String> {
+    fluid_core::delete_refusal(branch, base, checked_out_in_main).map(|reason| reason.to_string())
 }
 
 fn rank(kind: &str) -> u8 {
@@ -265,7 +276,7 @@ mod tests {
             is_main: true,
         }];
         let branches = vec!["main".to_string(), "spike".to_string()];
-        let options = build_options(&worktrees, &branches, &[], None);
+        let options = build_options(&worktrees, &branches, &[], None, "main");
         let kinds: Vec<(&str, &str)> = options
             .iter()
             .map(|option| (option.kind, option.branch.as_str()))
