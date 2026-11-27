@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { serverWorkspace } from './serverWorkspace';
 import type {
   AgentSession,
-  ChangedFile,
+  ChangesResponse,
   CodeGraph,
   CodeMatrix,
   Impact,
@@ -57,15 +57,39 @@ const graph: CodeGraph = {
   relations: [],
 };
 
-const changes: ChangedFile[] = [
-  {
-    path: 'model/src/a.rs',
-    status: 'modified',
-    additions: 1,
-    deletions: 1,
-    lines: [{ kind: 'del', old: 3, text: 'old' }],
-  },
-];
+const changes: ChangesResponse = {
+  files: [
+    {
+      path: 'model/src/a.rs',
+      status: 'modified',
+      additions: 1,
+      deletions: 1,
+      lines: [{ kind: 'del', old: 3, text: 'old' }],
+    },
+  ],
+  tree: [
+    {
+      path: 'model/src',
+      label: 'model/src/',
+      kind: 'folder',
+      additions: 1,
+      deletions: 1,
+      files: 1,
+      children: [
+        {
+          path: 'model/src/a.rs',
+          label: 'a.rs',
+          kind: 'file',
+          status: 'modified',
+          additions: 1,
+          deletions: 1,
+          files: 1,
+          children: [],
+        },
+      ],
+    },
+  ],
+};
 
 const checks: ReviewCheck[] = [{ id: 'index', label: 'index', status: 'warn', message: '1 indexer warnings', evidence: ['w'] }];
 
@@ -167,13 +191,16 @@ const ws = serverWorkspace({ health, matrix, impact, graph, tags, changes, check
     expect(ws.sessions[0]).toMatchObject({ model: null, additions: null });
     expect(ws.fileChanges[0]).toMatchObject({ path: 'model/src/a.rs', status: 'modified' });
     expect(ws.fileChanges[0]?.lines[0]).toEqual({ kind: 'del', old: 3, text: 'old' });
+    expect(ws.fileTree[0]).toMatchObject({ label: 'model/src/', files: 1 });
+    expect(ws.fileTree[0]?.children[0]?.status).toBe('modified');
   });
 
   it('returns empty lists when the server has nothing to report', () => {
-    const empty = serverWorkspace({ health, matrix, impact, graph, tags: [], changes: [], checks: [], sessions: [], repo: { name: null, root: null, remoteUrl: null, branch: null, ahead: null, base: 'main' } });
+    const empty = serverWorkspace({ health, matrix, impact, graph, tags: [], changes: { files: [], tree: [] }, checks: [], sessions: [], repo: { name: null, root: null, remoteUrl: null, branch: null, ahead: null, base: 'main' } });
     expect(empty.checks).toEqual([]);
     expect(empty.sessions).toEqual([]);
     expect(empty.fileChanges).toEqual([]);
+    expect(empty.fileTree).toEqual([]);
   });
 
   it('carries the source, generation and warnings from health', () => {

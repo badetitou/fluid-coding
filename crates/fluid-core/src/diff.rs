@@ -1,9 +1,9 @@
 //! Pure parser for `git diff` unified output. Git itself runs in `fluid-index`; this module only
 //! reads the text it produced, so it stays I/O-free and compiles to wasm.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DiffStatus {
     Added,
@@ -11,7 +11,7 @@ pub enum DiffStatus {
     Deleted,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DiffLineKind {
     Ctx,
@@ -20,7 +20,7 @@ pub enum DiffLineKind {
     Hunk,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DiffLine {
     pub kind: DiffLineKind,
@@ -31,7 +31,7 @@ pub struct DiffLine {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct FileDiff {
     pub path: String,

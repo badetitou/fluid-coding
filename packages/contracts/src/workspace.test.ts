@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agentSessionSchema,
   changedFileSchema,
+  changesResponseSchema,
   millerSchema,
   repoViewSchema,
   reviewCheckSchema,
@@ -18,6 +19,44 @@ describe('workspace wire contracts', () => {
     };
     expect(changedFileSchema.parse(diff).lines[0]?.old).toBe(3);
     expect(() => changedFileSchema.parse({ ...diff, status: 'renamed' })).toThrow();
+  });
+
+  it('parses a batched changes answer with a collapsed folder and its files', () => {
+    const answer = changesResponseSchema.parse({
+      files: [
+        { path: 'src/a/b/x.ts', status: 'modified', additions: 1, deletions: 0, lines: [] },
+      ],
+      tree: [
+        {
+          path: 'src/a/b',
+          label: 'src/a/b/',
+          kind: 'folder',
+          additions: 1,
+          deletions: 0,
+          files: 1,
+          children: [
+            {
+              path: 'src/a/b/x.ts',
+              label: 'x.ts',
+              kind: 'file',
+              status: 'modified',
+              additions: 1,
+              deletions: 0,
+              files: 1,
+              children: [],
+            },
+          ],
+        },
+      ],
+    });
+    expect(answer.tree[0]?.label).toBe('src/a/b/');
+    expect(answer.tree[0]?.children[0]?.status).toBe('modified');
+    expect(() =>
+      changesResponseSchema.parse({
+        files: [],
+        tree: [{ path: 'x', label: 'x/', kind: 'unknown', additions: 0, deletions: 0, files: 0, children: [] }],
+      }),
+    ).toThrow();
   });
 
   it('keeps unknown session numbers null instead of zero', () => {

@@ -82,6 +82,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: Some(false),
         capture_gen_ai_content: Some(true),
         confirm_branch_delete: None,
+        changes_view_mode: None,
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
     assert_eq!(settings.selected.as_deref(), Some("opencode"));
@@ -106,6 +107,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        changes_view_mode: None,
     };
     assert!(apply_patch(&mut settings, &unknown).is_err());
     assert_eq!(settings.selected.as_deref(), Some("opencode"));
@@ -119,6 +121,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        changes_view_mode: None,
     };
     assert!(apply_patch(&mut settings, &unknown_theme).is_err());
     assert_eq!(settings.theme, "badetitou-dark");
@@ -132,6 +135,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        changes_view_mode: None,
     };
     assert!(apply_patch(&mut settings, &unknown_command_id).is_err());
 
@@ -153,6 +157,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
             session_tracing: None,
             capture_gen_ai_content: None,
             confirm_branch_delete: None,
+            changes_view_mode: None,
         };
         assert!(apply_patch(&mut settings, &patch).is_err(), "{command}");
     }
@@ -167,6 +172,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        changes_view_mode: None,
     };
     apply_patch(&mut settings, &clear).expect("clear");
     assert_eq!(settings.selected, None);
@@ -209,6 +215,7 @@ fn session_tracing_defaults_on_but_content_capture_defaults_off() {
         session_tracing: Some(false),
         capture_gen_ai_content: Some(true),
         confirm_branch_delete: None,
+        changes_view_mode: None,
         ..Default::default()
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
@@ -249,6 +256,34 @@ fn branch_delete_confirmation_defaults_on_and_survives_a_round_trip() {
         serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
             .expect("deserialize");
     assert!(!round_trip.confirm_branch_delete);
+}
+
+#[test]
+fn changes_view_mode_defaults_to_list_and_survives_a_round_trip() {
+    let legacy: GeneralSettings =
+        serde_json::from_str(r#"{"version":1,"theme":"fluid-dark"}"#).expect("legacy settings");
+    assert_eq!(legacy.changes_view_mode, ChangesViewMode::List);
+    assert_eq!(sanitize(legacy.clone()), Some(legacy.clone()));
+
+    let mut settings = legacy;
+    apply_patch(
+        &mut settings,
+        &GeneralSettingsPatch {
+            changes_view_mode: Some(ChangesViewMode::Tree),
+            ..Default::default()
+        },
+    )
+    .expect("valid patch");
+    assert_eq!(settings.changes_view_mode, ChangesViewMode::Tree);
+    let round_trip: GeneralSettings =
+        serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
+            .expect("deserialize");
+    assert_eq!(round_trip.changes_view_mode, ChangesViewMode::Tree);
+    assert!(
+        serde_json::from_str::<GeneralSettings>(r#"{"version":1,"changesViewMode":"grid"}"#)
+            .is_err(),
+        "unknown modes are rejected"
+    );
 }
 
 #[test]

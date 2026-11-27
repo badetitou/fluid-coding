@@ -5,7 +5,7 @@ use std::{
 };
 
 use super::{
-    model::{GeneralSettings, RailPosition},
+    model::{ChangesViewMode, GeneralSettings, RailPosition},
     store::{read, write},
     view::settings_path_in,
 };
@@ -65,6 +65,7 @@ fn write_creates_the_home_and_round_trips() {
         session_tracing: true,
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
+        changes_view_mode: ChangesViewMode::Tree,
     };
     write(&path, &settings).expect("write");
     assert!(path.is_file());

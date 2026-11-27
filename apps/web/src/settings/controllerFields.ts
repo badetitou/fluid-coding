@@ -1,4 +1,5 @@
 import type {
+  ChangesViewMode,
   GeneralSettingsView,
   LlmProviderId,
   RailPosition,
@@ -25,13 +26,23 @@ export interface GeneralSettingsController {
   /** Optional for embedders that do not surface the branch-delete confirmation. */
   confirmBranchDelete?: boolean;
   setConfirmBranchDelete?(enabled: boolean): void;
+  /** Optional for embedders that do not surface the Changes view mode. */
+  changesViewMode?: ChangesViewMode;
+  setChangesViewMode?(mode: ChangesViewMode): void;
   select(id: LlmProviderId): void;
   setCommand(id: LlmProviderId, command: string): void;
 }
 
 type ReadFields = Pick<
   GeneralSettingsController,
-  'view' | 'drafts' | 'selected' | 'theme' | 'railPosition' | 'tracing' | 'confirmBranchDelete'
+  | 'view'
+  | 'drafts'
+  | 'selected'
+  | 'theme'
+  | 'railPosition'
+  | 'tracing'
+  | 'confirmBranchDelete'
+  | 'changesViewMode'
 >;
 
 /** The read-only part of the controller, derived purely from the autosave state. */
@@ -44,5 +55,6 @@ export function controllerFields(state: GeneralSettingsState | null): ReadFields
     railPosition: state?.railPosition,
     tracing: state?.tracing,
     confirmBranchDelete: state?.confirmBranchDelete,
+    changesViewMode: state?.changesViewMode,
   };
 }

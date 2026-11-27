@@ -35,6 +35,9 @@ pub(crate) struct Inner {
     pub(crate) forge: Arc<ForgeService>,
     /// Machine-level settings path, resolved once so requests never depend on the working directory.
     pub(crate) settings_path: PathBuf,
+    /// Serializes the read-modify-write of that file: concurrent patches from fields, dock or page
+    /// must not overwrite each other's changes.
+    pub(crate) settings_write: Mutex<()>,
     /// Ollama daemon address, resolved once; tests point at a port with no daemon.
     pub(crate) ollama_base_url: String,
     /// Agent sessions recorded from runs since the server started, oldest first.
@@ -136,6 +139,7 @@ impl AppState {
                 setup,
                 forge,
                 settings_path,
+                settings_write: Mutex::new(()),
                 ollama_base_url,
                 sessions: RwLock::new(Vec::new()),
                 chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(

@@ -40,6 +40,18 @@ export interface FileChange {
   lines: DiffLine[];
 }
 
+/** Pre-shaped by the Rust core in server mode; demo mode carries the same wire shape as a fixture. */
+export interface FileTreeNode {
+  path: string;
+  label: string;
+  kind: 'folder' | 'file';
+  status?: FileChange['status'];
+  additions: number;
+  deletions: number;
+  files: number;
+  children: FileTreeNode[];
+}
+
 export interface TagRow {
   id: string;
   target: string;
@@ -281,6 +293,69 @@ export const fileChanges: FileChange[] = [
       { kind: 'add', new: 12, text: '    return this.byFileAndName.get(structureKey) ?? null;' },
       { kind: 'ctx', old: 11, new: 13, text: '  }' },
       { kind: 'ctx', old: 12, new: 14, text: '}' },
+    ],
+  },
+];
+
+export const fileTree: FileTreeNode[] = [
+  {
+    path: 'src',
+    label: 'src/',
+    kind: 'folder',
+    additions: 42,
+    deletions: 17,
+    files: 3,
+    children: [
+      {
+        path: 'src/codegraph',
+        label: 'codegraph/',
+        kind: 'folder',
+        additions: 12,
+        deletions: 13,
+        files: 1,
+        children: [
+          {
+            path: 'src/codegraph/SymbolLinker.ts',
+            label: 'SymbolLinker.ts',
+            kind: 'file',
+            status: 'modified',
+            additions: 12,
+            deletions: 13,
+            files: 1,
+            children: [],
+          },
+        ],
+      },
+      {
+        path: 'src/tags',
+        label: 'tags/',
+        kind: 'folder',
+        additions: 30,
+        deletions: 4,
+        files: 2,
+        children: [
+          {
+            path: 'src/tags/applyTag.ts',
+            label: 'applyTag.ts',
+            kind: 'file',
+            status: 'modified',
+            additions: 12,
+            deletions: 4,
+            files: 1,
+            children: [],
+          },
+          {
+            path: 'src/tags/orphans.ts',
+            label: 'orphans.ts',
+            kind: 'file',
+            status: 'added',
+            additions: 18,
+            deletions: 0,
+            files: 1,
+            children: [],
+          },
+        ],
+      },
     ],
   },
 ];

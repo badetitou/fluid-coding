@@ -4,6 +4,7 @@ import {
   domains,
   edges,
   fileChanges,
+  fileTree,
   glyphs,
   layers,
   repo,
@@ -36,6 +37,7 @@ export const mockWorkspace: WorkspaceData = {
   glyphs,
   tags,
   fileChanges,
+  fileTree,
   checks,
   sessions,
 };
