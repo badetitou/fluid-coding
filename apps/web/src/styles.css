@@ -584,6 +584,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .archived-title { flex: 1; min-width: 0; color: var(--ink-2); }
 .task-create { max-width: 640px; }
 .task-create .task-body-input { min-height: 120px; }
+.task-comment { display: grid; gap: 8px; margin-top: 12px; }
+.task-comment .btn { justify-self: start; }
 .task-detail { position: sticky; top: 0; }
 .task-detail .panel-title { overflow-wrap: anywhere; }
 .task-detail-id { color: var(--teal); font: 16px var(--mono); }

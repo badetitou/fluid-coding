@@ -104,6 +104,17 @@ pub fn handoff_prompt_for(brief: &TaskBrief, task: &Task) -> String {
     prompt
 }
 
+/// The follow-up prompt when a reviewer comments on an in-review task: the handoff again, then the
+/// comment, so the agent continues in the same worktree with the brief's checks and commit footer.
+pub fn review_comment_prompt(brief: &TaskBrief, task: &Task, comment: &str) -> String {
+    let mut prompt = handoff_prompt_for(brief, task);
+    prompt.push_str(
+        "\n\nReview comment from the user. Address it in this worktree, run the checks above and commit on the task branch:\n",
+    );
+    prompt.push_str(comment.trim());
+    prompt
+}
+
 pub fn section(body: &str, name: &str) -> String {
     let lines = body.lines().map(str::trim_end).collect::<Vec<_>>();
     let heading = format!("## {}", name.to_ascii_lowercase());
@@ -205,6 +216,16 @@ mod tests {
         assert!(prompt.contains("Read first: crates/fluid-core/src/tasks"));
         assert!(prompt.contains("Check: cargo test --workspace"));
         assert!(prompt.contains("Rules: one issue, one branch"));
+    }
+
+    #[test]
+    fn a_review_comment_follows_the_handoff_in_the_same_worktree() {
+        let task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
+        let brief = make_brief(&task, &TaskContext::default());
+        let prompt = review_comment_prompt(&brief, &task, "  Rename the helper.  ");
+        assert!(prompt.starts_with(&handoff_prompt_for(&brief, &task)));
+        assert!(prompt.contains("Review comment from the user"));
+        assert!(prompt.ends_with("Rename the helper."));
     }
 
     #[test]

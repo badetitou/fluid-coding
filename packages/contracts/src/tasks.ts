@@ -172,6 +172,10 @@ export const startTaskResponseSchema = z.object({
 });
 export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;
 
+/** Body of `POST /api/tasks/{key}/comment`: a reviewer's comment sent back to the agent (step 5.1). */
+export const taskCommentRequestSchema = z.object({ comment: z.string().trim().min(1) });
+export type TaskCommentRequest = z.infer<typeof taskCommentRequestSchema>;
+
 /** One turn of the task intake chat. The assistant turns are the agent's replies. */
 export const taskIntakeMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
