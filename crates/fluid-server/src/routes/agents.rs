@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     routing::post,
 };
-use fluid_core::{AgentRequest, AgentResponse, PluginManifest};
+use fluid_core::{AgentRequest, AgentResponse, PluginManifest, QuestionAnswer};
 use serde::Serialize;
 use std::path::PathBuf;
 
@@ -19,6 +19,7 @@ pub(crate) fn api() -> Router<AppState> {
         .route("/{id}/run", post(run))
         .route("/{id}/start", post(start))
         .route("/runs/{conversation_id}/stop", post(stop))
+        .route("/runs/{conversation_id}/answer", post(answer))
 }
 
 /// `stopped` is false when no run is in flight for the conversation, for example one that already finished.
@@ -33,6 +34,23 @@ pub(crate) struct StopRunResponse {
 pub(crate) async fn stop(Path(conversation_id): Path<String>) -> Json<StopRunResponse> {
     Json(StopRunResponse {
         stopped: agents::stop_run(&conversation_id),
+    })
+}
+
+/// `answered` is false when the run is no longer waiting for answers, so the question is closed.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AnswerQuestionResponse {
+    pub(crate) answered: bool,
+}
+
+/// Hands the user's answer to the run waiting on it. The run sends it on to the agent (ADR-0044).
+pub(crate) async fn answer(
+    Path(conversation_id): Path<String>,
+    Json(answer): Json<QuestionAnswer>,
+) -> Json<AnswerQuestionResponse> {
+    Json(AnswerQuestionResponse {
+        answered: agents::answer_question(&conversation_id, answer),
     })
 }
 

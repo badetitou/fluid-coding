@@ -171,6 +171,7 @@ impl StreamState {
             output: None,
             run: None,
             position: 0,
+            question: None,
         }))
     }
 }
@@ -227,6 +228,7 @@ pub(super) fn transcript_events(export: &Value, parent: &str) -> Vec<AgentEvent>
                         output: None,
                         run: None,
                         position: 0,
+                        question: None,
                     })));
                     match state.get("status").and_then(Value::as_str) {
                         Some("completed") => events.push(nested(AgentEvent::ToolFinished {
@@ -403,6 +405,7 @@ mod tests {
                 output: None,
                 run: None,
                 position: 0,
+                question: None,
             })]
         );
         // The same block repeated in a later event is not a second call.
@@ -517,6 +520,7 @@ mod tests {
                     output: None,
                     run: None,
                     position: 0,
+                    question: None,
                 })),
                 nested(AgentEvent::ToolFinished {
                     id: "call_r".into(),

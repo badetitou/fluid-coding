@@ -9,6 +9,7 @@ interface AgentActivityProps {
   pendingPrompt: string | null;
   agent?: string;
   busy: boolean;
+  conversationId?: string | null;
 }
 
 function UserTurn({ prompt }: { prompt: string }) {
@@ -16,7 +17,7 @@ function UserTurn({ prompt }: { prompt: string }) {
     <div className="chat-content"><span className="chat-author">You</span><p>{prompt}</p></div></article>;
 }
 
-function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
+function AgentTurn({ turn, agent, conversationId }: { turn?: ChatTurn; agent: string; conversationId?: string | null }) {
   // A turn still running is stored as `pending`: its text and tool calls fill in as the run goes.
   const [path, setPath] = useState<string[]>([]);
   const working = !turn || turn.pending;
@@ -28,7 +29,7 @@ function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
     <div className="chat-content"><span className="chat-author">{agent}</span>
       {view && !atRoot ? <Breadcrumbs crumbs={view.crumbs} onNavigate={(depth) => setPath(view.path.slice(0, depth))} /> : null}
       {blocks.map((block) => block.kind === 'tools'
-        ? <ToolCalls key={`tools-${block.tools[0]?.id}`} tools={block.tools} onOpen={(id) => setPath([...(view?.path ?? []), id])} />
+        ? <ToolCalls key={`tools-${block.tools[0]?.id}`} tools={block.tools} conversationId={conversationId} onOpen={(id) => setPath([...(view?.path ?? []), id])} />
         : <p key={`text-${block.index}`} className={working && atRoot && block.index === messages.length - 1 ? 'is-streaming' : undefined}>{block.text}</p>)}
       {working && atRoot ? <div className="agent-working" role="status">
         <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>
@@ -37,13 +38,13 @@ function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
     </div></article>;
 }
 
-export function AgentActivity({ turns, pendingPrompt, agent = 'Agent', busy }: AgentActivityProps) {
+export function AgentActivity({ turns, pendingPrompt, agent = 'Agent', busy, conversationId }: AgentActivityProps) {
   if (turns.length === 0 && !pendingPrompt) return null;
   const pending = busy && pendingPrompt && turns.at(-1)?.prompt !== pendingPrompt;
   return (
     <section className="conversation" aria-label="Conversation">
       {turns.map((turn, index) => <Fragment key={`${turn.createdAt}-${index}`}>
-        <UserTurn prompt={turn.prompt} /><AgentTurn turn={turn} agent={agent} />
+        <UserTurn prompt={turn.prompt} /><AgentTurn turn={turn} agent={agent} conversationId={conversationId} />
       </Fragment>)}
       {pending ? <><UserTurn prompt={pendingPrompt} /><AgentTurn agent={agent} /></> : null}
     </section>

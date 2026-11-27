@@ -25,6 +25,29 @@
             "position": 1
           },
           {
+            "id": "toolu_q",
+            "name": "question",
+            "summary": "Push or not?",
+            "status": "running",
+            "position": 1,
+            "question": {
+              "id": "frm_push",
+              "items": [
+                {
+                  "key": "q0",
+                  "header": "Push",
+                  "question": "Push the branch now?",
+                  "options": [
+                    { "value": "yes", "label": "Yes", "description": "Push and open the PR" },
+                    { "value": "no", "label": "No", "description": "Keep it local" }
+                  ],
+                  "multiple": false,
+                  "custom": false
+                }
+              ]
+            }
+          },
+          {
             "id": "toolu_2",
             "name": "Task",
             "summary": "Find the parser entry point",

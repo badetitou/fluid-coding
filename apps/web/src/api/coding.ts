@@ -3,6 +3,7 @@ import {
   agentRequestSchema,
   agentResponseSchema,
   agentRunStopSchema,
+  answerQuestionResponseSchema,
   type AgentRunStop,
   applyEditRequestSchema,
   applyEditResultSchema,
@@ -24,6 +25,8 @@ import {
   sessionGraphSchema,
   type AgentRequest,
   type AgentResponse,
+  type AnswerQuestionResponse,
+  type QuestionAnswer,
   type AgentStartResponse,
   agentStartResponseSchema,
   type AgentTrustMode,
@@ -128,6 +131,14 @@ export const codingApi = {
     if (apiMode === 'mock') return Promise.resolve({ stopped: false });
     return sendJson<unknown>(`/agents/runs/${segment(conversationId)}/stop`, 'POST', {}).then((value) =>
       agentRunStopSchema.parse(value),
+    );
+  },
+
+  /** Sends the user's answer to a question the run asked; `answered` is false when it no longer waits. */
+  answerAgentQuestion(conversationId: string, answer: QuestionAnswer): Promise<AnswerQuestionResponse> {
+    if (apiMode === 'mock') return Promise.resolve({ answered: false });
+    return sendJson<unknown>(`/agents/runs/${segment(conversationId)}/answer`, 'POST', answer).then((value) =>
+      answerQuestionResponseSchema.parse(value),
     );
   },
 

@@ -95,7 +95,8 @@ export function AgentDock({ onClose }: AgentDockProps) {
           <div className="dock-scroll chat-scroll">
             {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome /> : null}
             <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
-              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running} />
+              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running}
+              conversationId={state.activeConversationId} />
             {patches.length > 0 ? (
               <button type="button" className="change-summary" onClick={() => setTab('changes')}>
                 <span className="change-summary-icon">⌁</span>

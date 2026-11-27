@@ -1,7 +1,7 @@
 use super::{PluginError, PluginManifest, edit::PatchProposal};
-use crate::sessions::{AgentTranscript, ToolActivity, ToolStatus};
+use crate::sessions::{AgentQuestion, AgentTranscript, ToolActivity, ToolStatus};
 use serde::{Deserialize, Serialize};
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{collections::BTreeMap, future::Future, pin::Pin, sync::Arc};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
@@ -58,6 +58,28 @@ pub enum AgentEvent {
         status: ToolStatus,
         output: Option<String>,
     },
+    /// The call `tool` asks the user a question and waits for the answer (ADR-0044).
+    Question {
+        tool: String,
+        question: AgentQuestion,
+    },
+}
+
+/// The user's answer to a question an agent asked. `answer` is keyed by the question item's `key`:
+/// one value for a single choice or typed answer, a list for a multiple choice.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct QuestionAnswer {
+    pub question_id: String,
+    pub answer: BTreeMap<String, AnswerValue>,
+}
+
+/// One answered item: a single value or several chosen values.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum AnswerValue {
+    One(String),
+    Many(Vec<String>),
 }
 
 /// Receives progress while a run is still going. Implementations must not block for long: they are
@@ -130,6 +152,12 @@ impl AgentTranscript {
                     tool.output = output;
                 }
             }
+            AgentEvent::Question { tool, question } => {
+                // A question for a call that is not shown cannot be answered in the dock, so it is dropped.
+                if let Some(call) = find_tool_mut(&mut self.tools, &tool) {
+                    call.question = Some(question);
+                }
+            }
             AgentEvent::Nested { parent, event } => {
                 match find_tool_mut(&mut self.tools, &parent) {
                     Some(tool) => tool
@@ -199,6 +227,7 @@ mod progress_tests {
             output: None,
             run: None,
             position: 0,
+            question: None,
         }
     }
 
@@ -232,6 +261,27 @@ mod progress_tests {
         let positions: Vec<usize> = progress.tools().iter().map(|tool| tool.position).collect();
         // Two tools share the position after the first text; the blank segment does not count.
         assert_eq!(positions, [1, 1, 2, 2]);
+    }
+
+    #[test]
+    fn a_question_is_attached_to_the_call_that_asked_it() {
+        let mut progress = RunProgress::default();
+        progress.apply(AgentEvent::ToolStarted(tool("q1")));
+        let question = AgentQuestion {
+            id: "frm_1".into(),
+            items: vec![],
+        };
+        progress.apply(AgentEvent::Question {
+            tool: "q1".into(),
+            question: question.clone(),
+        });
+        // A question for a call that is not shown is dropped rather than shown without its call.
+        progress.apply(AgentEvent::Question {
+            tool: "ghost".into(),
+            question: question.clone(),
+        });
+        assert_eq!(progress.tools()[0].question, Some(question));
+        assert_eq!(progress.tools().len(), 1);
     }
 
     #[test]

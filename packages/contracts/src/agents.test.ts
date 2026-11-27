@@ -5,6 +5,9 @@ import {
   agentRequestSchema,
   agentResponseSchema,
   agentRunStopSchema,
+  answerQuestionResponseSchema,
+  questionAnswerSchema,
+  toolActivitySchema,
   chatSessionSchema,
   pluginManifestSchema,
   narrativePluginsSchema,
@@ -220,5 +223,39 @@ describe('agentRunStopSchema', () => {
     expect(agentRunStopSchema.parse({ stopped: true })).toEqual({ stopped: true });
     expect(agentRunStopSchema.parse({ stopped: false })).toEqual({ stopped: false });
     expect(() => agentRunStopSchema.parse({ stopped: 'yes' })).toThrow();
+  });
+});
+
+describe('agent questions', () => {
+  const question = {
+    id: 'frm_1',
+    items: [
+      {
+        key: 'q0',
+        header: 'Color',
+        question: 'Which color?',
+        options: [{ value: 'red', label: 'red', description: 'You prefer red' }],
+        multiple: false,
+        custom: true,
+      },
+    ],
+  };
+
+  it('reads a question on the tool call that asked it', () => {
+    const tool = toolActivitySchema.parse({ id: 'call_q', name: 'question', status: 'running', question });
+    expect(tool.question?.items[0]?.options[0]?.label).toBe('red');
+    expect(toolActivitySchema.parse({ id: 'call_r', name: 'read', status: 'done' }).question).toBeUndefined();
+  });
+
+  it('accepts one value or a list for each answered item', () => {
+    const answer = { questionId: 'frm_1', answer: { q0: 'red', q1: ['a', 'b'] } };
+    expect(questionAnswerSchema.parse(answer)).toEqual(answer);
+    expect(() => questionAnswerSchema.parse({ questionId: '', answer: {} })).toThrow();
+    expect(() => questionAnswerSchema.parse({ questionId: 'frm_1', answer: { q0: 3 } })).toThrow();
+  });
+
+  it('reads whether the run took the answer', () => {
+    expect(answerQuestionResponseSchema.parse({ answered: true })).toEqual({ answered: true });
+    expect(() => answerQuestionResponseSchema.parse({ answered: 'yes' })).toThrow();
   });
 });

@@ -129,3 +129,51 @@ fn session_of(events: &[Value]) -> &str {
         .and_then(|event| event["data"]["sessionID"].as_str())
         .expect("fixture has a session")
 }
+
+fn question_form(kind: &str) -> Value {
+    serde_json::json!({
+        "type": "form.created",
+        "data": {"form": {
+            "id": "frm_1",
+            "sessionID": "ses_root",
+            "title": "Questions",
+            "metadata": {"kind": kind, "tool": {"messageID": "msg_1", "id": "call_q"}},
+            "fields": [
+                {"key": "q0", "title": "Color", "description": "Which color?", "type": "string",
+                 "options": [{"value": "red", "label": "red", "description": "You prefer red"}],
+                 "custom": true},
+                {"key": "q1", "title": "Tools", "description": "Which tools?", "type": "multiselect",
+                 "options": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]},
+                {"key": "q2", "title": "Flag", "type": "boolean"}
+            ]
+        }}
+    })
+}
+
+#[test]
+fn a_question_form_is_shown_under_the_call_that_asked_it() {
+    let mut run = LiveRun::new("ses_root");
+    let update = run.apply(&question_form("question"));
+    assert_eq!(update.question, Some(("ses_root".into(), "frm_1".into())));
+    let [AgentEvent::Question { tool, question }] = update.events.as_slice() else {
+        panic!("one question event, got {:?}", update.events);
+    };
+    assert_eq!(tool, "call_q");
+    assert_eq!(question.id, "frm_1");
+    // The boolean field is not a question the dock can show, so it is left out.
+    assert_eq!(question.items.len(), 2);
+    assert_eq!(question.items[0].key, "q0");
+    assert_eq!(question.items[0].header, "Color");
+    assert_eq!(question.items[0].question, "Which color?");
+    assert!(!question.items[0].multiple && question.items[0].custom);
+    assert_eq!(question.items[0].options[0].label, "red");
+    assert!(question.items[1].multiple);
+    assert_eq!(question.items[1].options[1].value, "b");
+}
+
+#[test]
+fn a_form_that_is_not_a_question_is_not_shown() {
+    let mut run = LiveRun::new("ses_root");
+    let update = run.apply(&question_form("setup"));
+    assert_eq!(update, Update::default());
+}
