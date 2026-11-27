@@ -178,3 +178,39 @@ fn opencode_plain_text_answer_stays_one_message() {
     );
     assert!(response.patches.is_empty());
 }
+
+fn echo_args(trust: TrustMode, cwd: Option<Workdir>) -> String {
+    let config = CliConfig {
+        cwd,
+        ..config("echo")
+    };
+    let response = execute(&request(trust), &config).expect("echo succeeds");
+    response.messages.join("\n")
+}
+
+#[test]
+fn a_task_worktree_in_auto_mode_gets_the_provider_flags_before_the_prompt() {
+    let root = std::env::temp_dir();
+    let output = echo_args(TrustMode::Auto, Some(Workdir::TaskWorktree(root)));
+    assert!(
+        output.starts_with("--permission-mode acceptEdits --allowedTools=Bash You are an agent"),
+        "{output}"
+    );
+    assert!(output.contains("isolated git worktree"), "{output}");
+}
+
+#[test]
+fn the_main_checkout_never_gets_write_flags() {
+    let root = std::env::temp_dir();
+    let output = echo_args(TrustMode::Auto, Some(Workdir::Project(root)));
+    assert!(output.starts_with("You are an agent"), "{output}");
+    assert!(!output.contains("--permission-mode"), "{output}");
+    assert!(output.contains("Do not write files"), "{output}");
+}
+
+#[test]
+fn narration_before_a_pretty_printed_answer_still_parses() {
+    let stdout = "I'll start by reading the file.\nDone, committing.\n```json\n{\n  \"agent\": \"opencode\",\n  \"messages\": [\"Added bye\"],\n  \"patches\": []\n}\n```";
+    let value = parse_json(stdout, "fluid").expect("trailing object");
+    assert_eq!(value["messages"][0], "Added bye");
+}

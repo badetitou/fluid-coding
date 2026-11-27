@@ -4,7 +4,7 @@ use axum::{
 };
 use fluid_core::{
     AgentRequest, ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch,
-    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, handoff_prompt, make_brief,
+    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, TrustMode, handoff_prompt, make_brief,
     provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
@@ -143,14 +143,15 @@ pub(crate) async fn start_task(
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: handoff_prompt(&brief),
-        trust: Default::default(),
+        // The task worktree is the isolation: the agent edits, runs the checks and commits there.
+        trust: TrustMode::Auto,
         files: context.files_to_read.clone(),
         brief: serde_json::to_value(&brief).ok(),
     };
     let agent = agents::build(
         agents::FLUID_ID,
         &state.inner.settings_path,
-        Some(worktree.path.clone()),
+        Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
     )
     .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
     // The conversation exists before the run, so the dock can open it while the agent works.

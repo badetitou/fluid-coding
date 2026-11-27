@@ -17,6 +17,13 @@ pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginErro
             return Ok(value);
         }
     }
+    // A model may narrate its work, then end with a pretty-printed object (optionally fenced).
+    if let Some(start) = trimmed.rfind("\n{") {
+        let tail = trimmed[start..].trim().trim_end_matches("```").trim_end();
+        if let Ok(value) = serde_json::from_str::<Value>(tail) {
+            return Ok(value);
+        }
+    }
     Err(PluginError::new(
         plugin,
         "agent CLI did not return valid JSON",

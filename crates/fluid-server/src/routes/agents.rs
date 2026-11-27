@@ -34,7 +34,7 @@ pub(crate) async fn run(
         let projects = state.inner.projects.read().await;
         projects
             .active()
-            .map(|project| PathBuf::from(project.workspace_root))
+            .map(|project| agents::Workdir::Project(PathBuf::from(project.workspace_root)))
     };
     let agent = agents::build(&id, &state.inner.settings_path, cwd)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;

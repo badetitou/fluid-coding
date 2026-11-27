@@ -34,5 +34,6 @@
 | [0035](./ADR-0035-task-intake-chat.md) | Task intake: explain an issue to the agent, then create it | accepted |
 | [0036](./ADR-0036-settings-scope-single-source.md) | One source of truth for project trust and settings | accepted |
 | [0037](./ADR-0037-tool-catalog-source-of-truth.md) | The tool catalogue comes from the running server | accepted |
+| [0040](./ADR-0040-agents-edit-task-worktree.md) | Agents edit and run checks inside the task worktree | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
