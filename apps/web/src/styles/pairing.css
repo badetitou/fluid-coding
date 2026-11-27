@@ -1,0 +1,4 @@
+.pair-button { margin-left: auto; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--ink-2); font: inherit; cursor: pointer; }
+.pair-button:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); }
+.pair-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pair-button:disabled { opacity: 0.5; cursor: not-allowed; }
