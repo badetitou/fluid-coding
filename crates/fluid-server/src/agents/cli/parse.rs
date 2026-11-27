@@ -24,6 +24,14 @@ pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginErro
             return Ok(value);
         }
     }
+    // Narration can also end on the same line as the object (`...delivery now.{"agent": ...}`).
+    // The first `{` whose remainder is exactly one object is the answer; text after it still fails.
+    for (start, _) in trimmed.match_indices('{') {
+        let tail = trimmed[start..].trim_end_matches("```").trim_end();
+        if let Ok(value @ Value::Object(_)) = serde_json::from_str::<Value>(tail) {
+            return Ok(value);
+        }
+    }
     Err(PluginError::new(
         plugin,
         "agent CLI did not return valid JSON",
@@ -75,9 +83,28 @@ fn string_field(value: &Value, names: &[&str]) -> Option<String> {
         .find_map(|name| value.get(*name).and_then(Value::as_str).map(str::to_string))
 }
 
+/// A message is a plain string, or an object carrying its text (`{"kind": "check", "text": ...}`).
+fn message_text(item: &Value) -> Option<String> {
+    match item {
+        Value::String(text) => Some(text.clone()),
+        Value::Object(_) => item.get("text").and_then(Value::as_str).map(str::to_string),
+        _ => None,
+    }
+}
+
 fn parse_messages(value: &Value, plugin: &str) -> Result<Vec<String>, PluginError> {
-    if let Some(messages) = parse_field::<Vec<String>>(value, "messages", plugin)? {
-        return Ok(messages);
+    if let Some(raw) = value.get("messages") {
+        let items = raw.as_array().ok_or_else(|| {
+            PluginError::new(plugin, "invalid `messages` in agent JSON: expected a list")
+        })?;
+        return items
+            .iter()
+            .map(|item| {
+                message_text(item).ok_or_else(|| {
+                    PluginError::new(plugin, "invalid `messages` item in agent JSON: no text")
+                })
+            })
+            .collect();
     }
     for key in ["text", "output", "result"] {
         if let Some(text) = value.get(key).and_then(Value::as_str) {

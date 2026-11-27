@@ -236,6 +236,30 @@ fn an_unfenced_trailing_answer_parses_and_text_after_it_is_an_error() {
     assert!(parse_json(trailing, "fluid").is_err());
 }
 
+#[test]
+fn messages_given_as_objects_with_text_are_unwrapped() {
+    // Seen in the agent chat: each message was `{"kind", "text"}`, so the raw JSON was shown.
+    let answer = r#"{"agent":"opencode","session":"ses_2","patches":[],"messages":[{"kind":"change","text":"Added bye"},{"kind":"check","text":"cargo test: PASS"}],"narrative":"Done."}"#;
+    let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
+    assert_eq!(response.messages, ["Added bye", "cargo test: PASS"]);
+    assert_eq!(response.narrative.as_deref(), Some("Done."));
+}
+
+#[test]
+fn an_answer_object_after_narration_on_the_same_line_parses() {
+    let answer = r#"I'll commit the change now.{"agent":"opencode","messages":[{"kind":"delivery","text":"Pushed"}],"patches":[]}"#;
+    let value = parse_json(answer, "fluid").expect("trailing object");
+    assert_eq!(value["messages"][0]["text"], "Pushed");
+    let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
+    assert_eq!(response.messages, ["Pushed"]);
+}
+
+#[test]
+fn a_message_without_text_is_an_error_not_a_raw_envelope() {
+    let value = serde_json::json!({ "messages": [{ "kind": "check" }] });
+    assert!(to_agent_response(&value, &request(TrustMode::Propose), "opencode").is_err());
+}
+
 #[tokio::test]
 async fn a_stopped_run_settles_as_stopped_by_the_user() {
     use std::os::unix::fs::PermissionsExt;
