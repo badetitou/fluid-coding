@@ -94,6 +94,10 @@ fn message_text(item: &Value) -> Option<String> {
 
 fn parse_messages(value: &Value, plugin: &str) -> Result<Vec<String>, PluginError> {
     if let Some(raw) = value.get("messages") {
+        // Small models often answer with one string instead of a list of them.
+        if let Some(text) = raw.as_str() {
+            return Ok(vec![text.to_string()]);
+        }
         let items = raw.as_array().ok_or_else(|| {
             PluginError::new(plugin, "invalid `messages` in agent JSON: expected a list")
         })?;
@@ -147,6 +151,47 @@ pub(super) fn answer_response(
         return response;
     }
     text_response(answer, request, config)
+}
+
+/// Drops a leading reasoning block: `ollama run` prints `Thinking...` / `...done thinking.` around
+/// it, other models wrap it in `<think>` tags. Text without such a block is returned unchanged.
+pub(super) fn strip_thinking(stdout: &str) -> &str {
+    let trimmed = stdout.trim_start();
+    for (open, close) in [
+        ("Thinking...", "...done thinking."),
+        ("<think>", "</think>"),
+    ] {
+        if trimmed.starts_with(open)
+            && let Some(end) = trimmed.find(close)
+        {
+            return trimmed[end + close.len()..].trim();
+        }
+    }
+    stdout.trim()
+}
+
+/// Stdout that is neither a final-answer stream nor an event stream: one agent JSON object, or the
+/// model's plain text. CLIs without an envelope (`ollama run`) print text, sometimes JSON-looking
+/// text that does not fit the contract; that text is the answer rather than a failed run.
+pub(super) fn document_response(
+    stdout: &str,
+    request: &AgentRequest,
+    config: &CliConfig,
+) -> AgentResponse {
+    let answer = match strip_thinking(stdout) {
+        "" => stdout.trim(),
+        answer => answer,
+    };
+    let Ok(value) = parse_json(answer, &config.plugin_id) else {
+        return text_response(answer, request, config);
+    };
+    match to_agent_response(&value, request, &config.provider_id) {
+        Ok(response) => response,
+        Err(error) => {
+            tracing::warn!(provider = %config.provider_id, %error, "agent JSON kept as text");
+            text_response(answer, request, config)
+        }
+    }
 }
 
 pub(super) fn to_agent_response(
