@@ -26,6 +26,22 @@ pub struct ProviderDefinition {
     /// Template for providers with a discoverable model list. `{model}` is replaced with a model
     /// installed on the user's machine; no model name is ever hard-coded for them.
     pub model_command: Option<&'static str>,
+    /// Whether the first model in the catalog becomes the proposed command. Installed-model
+    /// providers (opencode, Ollama) propose it; Claude keeps its own default and only offers the
+    /// known models as explicit choices.
+    pub proposes_model: bool,
+}
+
+/// Model aliases the Claude Code CLI accepts with `--model`. They are the models this backend
+/// knows about; the chat selector lists them next to "default" (which passes no `--model`).
+pub const CLAUDE_MODELS: [&str; 3] = ["opus", "sonnet", "haiku"];
+
+/// The catalog entry for Claude, shaped like the installed-model lists of the other providers.
+pub fn claude_models() -> Vec<String> {
+    CLAUDE_MODELS
+        .iter()
+        .map(|model| (*model).to_string())
+        .collect()
 }
 
 /// Stable ids and defaults. The order is the display order in the UI.
@@ -35,24 +51,28 @@ pub const PROVIDERS: [ProviderDefinition; 5] = [
         label: "opencode",
         default_command: "opencode run --format json",
         model_command: Some("opencode run -m {model} --format json"),
+        proposes_model: true,
     },
     ProviderDefinition {
         id: "codex",
         label: "Codex",
         default_command: "codex exec --json",
         model_command: None,
+        proposes_model: false,
     },
     ProviderDefinition {
         id: "claude",
         label: "Claude",
         default_command: "claude -p --output-format json",
-        model_command: None,
+        model_command: Some("claude -p --output-format json --model {model}"),
+        proposes_model: false,
     },
     ProviderDefinition {
         id: "copilot",
         label: "Copilot",
         default_command: "copilot -p",
         model_command: None,
+        proposes_model: false,
     },
     ProviderDefinition {
         id: "ollama",
@@ -60,6 +80,7 @@ pub const PROVIDERS: [ProviderDefinition; 5] = [
         // No guessed model: the command is built from the installed list once the user saves.
         default_command: "",
         model_command: Some("ollama run {model}"),
+        proposes_model: true,
     },
 ];
 
@@ -68,6 +89,21 @@ pub type ModelCatalog = BTreeMap<String, Vec<String>>;
 
 pub fn is_known_provider(id: &str) -> bool {
     PROVIDERS.iter().any(|provider| provider.id == id)
+}
+
+/// The model a provider proposes without an explicit choice: the first catalog entry, for the
+/// providers that propose one. `None` keeps the provider's own default command.
+pub fn proposed_model<'a>(
+    provider: &ProviderDefinition,
+    catalog: &'a ModelCatalog,
+) -> Option<&'a str> {
+    if !provider.proposes_model {
+        return None;
+    }
+    catalog
+        .get(provider.id)
+        .and_then(|models| models.first())
+        .map(String::as_str)
 }
 
 pub fn provider_label(id: &str) -> Option<&'static str> {
@@ -100,10 +136,9 @@ pub fn selected_command_with_models(
             .then(|| (id.to_string(), upgrade_saved_command(id, command)));
     }
     let provider = PROVIDERS.iter().find(|provider| provider.id == id)?;
-    if let (Some(model), Some(template)) = (
-        catalog.get(id).and_then(|models| models.first()),
-        provider.model_command,
-    ) {
+    if let (Some(model), Some(template)) =
+        (proposed_model(provider, catalog), provider.model_command)
+    {
         return Some((id.to_string(), template.replace("{model}", model)));
     }
     (!provider.default_command.is_empty())

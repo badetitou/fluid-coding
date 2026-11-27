@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::model::{
     DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings,
-    ModelCatalog, PROVIDERS, RailPosition, find_executable, provider_label,
+    ModelCatalog, PROVIDERS, RailPosition, find_executable, proposed_model, provider_label,
     selected_command_with_models, upgrade_saved_command,
 };
 
@@ -56,9 +56,7 @@ pub fn view(
                     DetectionSource::Override,
                 ),
                 None => {
-                    let proposed = catalog
-                        .get(definition.id)
-                        .and_then(|models| models.first())
+                    let proposed = proposed_model(definition, catalog)
                         .zip(definition.model_command)
                         .map(|(model, template)| template.replace("{model}", model))
                         .unwrap_or_else(|| definition.default_command.to_string());

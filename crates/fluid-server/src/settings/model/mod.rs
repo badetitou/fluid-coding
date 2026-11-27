@@ -15,8 +15,8 @@ pub use general::{
     apply_patch, sanitize,
 };
 pub use providers::{
-    DEFAULT_EFFECTIVE_COMMAND, ModelCatalog, PROVIDERS, provider_label, selected_command,
-    selected_command_with_models, upgrade_saved_command,
+    DEFAULT_EFFECTIVE_COMMAND, ModelCatalog, PROVIDERS, claude_models, proposed_model,
+    provider_label, selected_command, selected_command_with_models, upgrade_saved_command,
 };
 #[cfg(test)]
 pub use providers::{DEFAULT_THEME, THEMES, is_known_theme};

@@ -15,7 +15,8 @@ use crate::{
     AppState,
     error::ApiError,
     settings::{
-        self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, PROVIDERS, ollama, opencode,
+        self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, PROVIDERS, claude_models,
+        ollama, opencode, proposed_model,
     },
 };
 
@@ -67,6 +68,7 @@ async fn installed_catalog(state: &AppState) -> ModelCatalog {
         }
         Err(error) => tracing::warn!("{error}"),
     }
+    catalog.insert("claude".to_string(), claude_models());
     catalog
 }
 
@@ -79,10 +81,9 @@ fn remember_first_model(settings: &mut settings::GeneralSettings, catalog: &Mode
         {
             continue;
         }
-        if let (Some(model), Some(template)) = (
-            catalog.get(provider.id).and_then(|models| models.first()),
-            provider.model_command,
-        ) {
+        if let (Some(model), Some(template)) =
+            (proposed_model(&provider, catalog), provider.model_command)
+        {
             settings
                 .commands
                 .insert(provider.id.to_string(), template.replace("{model}", model));

@@ -175,6 +175,7 @@ mod tests {
             &GeneralSettingsPatch {
                 selected: Some(Some("claude".into())),
                 commands: BTreeMap::from([("claude".into(), "echo".into())]),
+                clear_commands: Vec::new(),
                 ..Default::default()
             },
         )
