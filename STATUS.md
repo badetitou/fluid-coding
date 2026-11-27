@@ -66,7 +66,8 @@ Updated: 2026-11-26
   The run uses `auto` trust: in that worktree only, the agent edits files, runs the brief's checks and
   commits on the task branch; opencode gets `--auto`, Claude `--permission-mode acceptEdits
   --allowedTools=Bash` ([ADR-0040](./docs/decisions/ADR-0040-agents-edit-task-worktree.md)). The dock
-  and intake stay read-only. Codex/Copilot flags and a worktree diff in Review are follow-ups.
+  and intake stay read-only. Keeping the agent inside the worktree is prompt-only, not sandboxed.
+  Codex/Copilot flags and a worktree diff in Review are follow-ups.
 - **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md)): the Board's create form
   has an "Explain with the agent" chat; `POST /api/tasks/intake` returns a draft issue with sub-tasks,
   which the user reviews before the normal `POST /api/tasks` creates it.

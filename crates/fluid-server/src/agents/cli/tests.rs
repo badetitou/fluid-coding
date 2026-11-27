@@ -214,3 +214,14 @@ fn narration_before_a_pretty_printed_answer_still_parses() {
     let value = parse_json(stdout, "fluid").expect("trailing object");
     assert_eq!(value["messages"][0], "Added bye");
 }
+
+#[test]
+fn an_unfenced_trailing_answer_parses_and_text_after_it_is_an_error() {
+    let unfenced = "Checks pass.\n{\n  \"messages\": [\"ok\"]\n}";
+    assert_eq!(
+        parse_json(unfenced, "fluid").expect("object")["messages"][0],
+        "ok"
+    );
+    let trailing = "{\n  \"messages\": [\"ok\"]\n}\nThat is all.";
+    assert!(parse_json(trailing, "fluid").is_err());
+}
