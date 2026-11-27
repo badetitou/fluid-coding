@@ -51,11 +51,26 @@ pub(crate) fn normalize(mut span: TraceSpan) -> Option<TraceSpan> {
             _ => return None,
         }
     }
+    // Stored steps were renamed to `chat` before they were labelled, so the name is checked alone.
+    if span.name == "SessionStep.attempt" {
+        span.name = step_label(&span);
+    }
     if span.operation == "execute_tool" {
         let opencode = is_opencode(&span);
         tag_mcp(&mut span, opencode);
     }
     Some(span)
+}
+
+/// A step is one model call: name it by its model, as Claude's are.
+fn step_label(span: &TraceSpan) -> String {
+    span.attributes
+        .iter()
+        .find(|attribute| attribute.key == "gen_ai.request.model")
+        .map_or_else(
+            || "LLM step".into(),
+            |model| format!("LLM · {}", model.value),
+        )
 }
 
 pub(crate) fn is_opencode(span: &TraceSpan) -> bool {
@@ -151,6 +166,14 @@ mod tests {
         assert_eq!(server(&tool), None);
         let step = normalize(span("SessionStep.attempt", None, Some("opencode"))).expect("step");
         assert_eq!(step.operation, "chat");
+        assert_eq!(step.name, "LLM step", "named by its model, when it has one");
+        let mut stored = span("chat", None, Some("opencode"));
+        stored.name = "SessionStep.attempt".into();
+        stored.attributes.push(SpanAttribute {
+            key: "gen_ai.request.model".into(),
+            value: "big-pickle".into(),
+        });
+        assert_eq!(normalize(stored).expect("stored").name, "LLM · big-pickle");
     }
 
     #[test]

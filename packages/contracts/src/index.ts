@@ -78,6 +78,8 @@ export {
   type TraceSession,
   sessionTraceSchema,
   type SessionTrace,
+  layoutDirectionSchema,
+  type LayoutDirection,
   graphOptionsSchema,
   type GraphOptions,
   graphNodeSchema,

@@ -5,7 +5,9 @@ import '@xyflow/react/style.css';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
+import type { LayoutDirection } from '@fluid-coding/contracts';
 import { AnalysisActionsProvider } from '../components/session-analysis/context';
+import { LayoutToggle } from '../components/session-analysis/LayoutToggle';
 import { TraceCanvas } from '../components/session-analysis/TraceCanvas';
 import { TraceInspector } from '../components/session-analysis/TraceInspector';
 import { useCaptureContent } from '../components/session-analysis/useCaptureContent';
@@ -15,6 +17,7 @@ import {
   focusNode,
   formatDuration,
   parseAnalysisQuery,
+  setDirection,
   toggleExpand,
 } from '../lib/sessionAnalysis';
 
@@ -24,7 +27,7 @@ export function SessionAnalysisPage() {
   const query = useMemo(() => parseAnalysisQuery(params), [params]);
   const idsKey = query.ids.join(',');
   const expandKey = query.expand.join(',');
-  const { graph, error, loading, live } = useLiveAnalysis(idsKey, expandKey);
+  const { graph, error, loading, live } = useLiveAnalysis(idsKey, expandKey, query.direction);
   const captureContent = useCaptureContent();
 
   const onToggleExpand = useCallback(
@@ -33,6 +36,10 @@ export function SessionAnalysisPage() {
   );
   const onSelect = useCallback(
     (nodeId: string) => setParams(analysisParams(focusNode(query, nodeId || null))),
+    [query, setParams],
+  );
+  const onDirection = useCallback(
+    (direction: LayoutDirection) => setParams(analysisParams(setDirection(query, direction))),
     [query, setParams],
   );
   const actions = useMemo(() => ({ onToggleExpand, onSelect }), [onToggleExpand, onSelect]);
@@ -55,6 +62,7 @@ export function SessionAnalysisPage() {
         title="Where the run went"
         actions={
           <div className="header-pills">
+            <LayoutToggle direction={query.direction} onChange={onDirection} />
             {live ? (
               <Pill tone="good" dot>
                 Live
@@ -102,7 +110,12 @@ export function SessionAnalysisPage() {
           <ReactFlowProvider>
             <AnalysisActionsProvider value={actions}>
               <div className="analysis-canvas-panel">
-                <TraceCanvas graph={graph} selectedId={query.selected} live={live} />
+                <TraceCanvas
+                  key={graph.direction}
+                  graph={graph}
+                  selectedId={query.selected}
+                  live={live}
+                />
               </div>
               <TraceInspector selectedId={query.selected} captureContent={captureContent} />
             </AnalysisActionsProvider>

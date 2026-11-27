@@ -30,6 +30,8 @@ pub(super) struct Builder<'a> {
     pub(super) pending: Vec<usize>,
     pub(super) batches: Vec<BatchPlan>,
     pub(super) dropped: u32,
+    /// Indices into `nodes` of the sub-agent groups whose content is still being placed.
+    pub(super) open_groups: Vec<usize>,
 }
 
 pub fn build_session_graph(trace: &SessionTrace, options: &GraphOptions) -> SessionGraph {
@@ -76,6 +78,7 @@ pub fn build_session_graph(trace: &SessionTrace, options: &GraphOptions) -> Sess
     );
     builder.add_span_nodes();
     builder.link_children();
+    builder.orient();
 
     let total_duration_ms = trace
         .spans
@@ -99,6 +102,7 @@ pub fn build_session_graph(trace: &SessionTrace, options: &GraphOptions) -> Sess
         nodes: builder.nodes,
         edges,
         stats,
+        direction: options.direction,
     }
 }
 
@@ -142,6 +146,7 @@ impl<'a> Builder<'a> {
             pending: Vec::new(),
             batches: Vec::new(),
             dropped: 0,
+            open_groups: Vec::new(),
         };
         builder.add_lane_nodes();
         builder
@@ -153,11 +158,8 @@ impl<'a> Builder<'a> {
             let id = self.lane_root_ids[lane].clone().unwrap_or_default();
             let session = &self.trace.sessions[lane];
             let (duration, tokens) = self.lane_totals.get(lane).cloned().unwrap_or_default();
-            let (x, y) = self.free_spot(
-                lane as f64 * LANE_WIDTH,
-                0.0,
-                (LANE_ROOT_WIDTH, LANE_ROOT_HEIGHT),
-            );
+            let size = self.oriented((LANE_ROOT_WIDTH, LANE_ROOT_HEIGHT));
+            let (x, y) = self.free_spot(lane as f64 * LANE_WIDTH, 0.0, size);
             let node = GraphNode {
                 id: id.clone(),
                 kind: "session".into(),
@@ -169,8 +171,8 @@ impl<'a> Builder<'a> {
                 lane: lane_u32(lane),
                 x,
                 y,
-                width: LANE_ROOT_WIDTH,
-                height: LANE_ROOT_HEIGHT,
+                width: size.0,
+                height: size.1,
                 duration_ms: duration,
                 tokens,
                 expandable: false,
@@ -205,15 +207,22 @@ impl<'a> Builder<'a> {
                     self.pending.push(index);
                     continue;
                 }
+                // The calls made since the last node belong to it; they are placed first, so a
+                // group they sit in is still open.
+                self.flush_batch(lane, anchor.clone(), None);
                 let parent_node = self
                     .parents
                     .get(index)
                     .copied()
                     .flatten()
                     .and_then(|parent| self.span_node_ids.get(parent).cloned().flatten());
+                let owner = parent_node
+                    .clone()
+                    .or_else(|| self.lane_root_ids.get(lane).cloned().flatten());
+                self.close_groups_outside(owner.as_deref());
                 let id = self.reserve(format!("span:{}", span_identity(span, index)));
                 let kind = span_kind(span, parent_node.is_some());
-                let (width, height) = dimensions(kind);
+                let (width, height) = self.oriented(dimensions(kind));
                 let anchor_id = parent_node
                     .clone()
                     .or_else(|| self.lane_root_ids.get(lane).cloned().flatten());
@@ -252,17 +261,14 @@ impl<'a> Builder<'a> {
                 let added = self.push_placed(node);
                 if added {
                     self.span_node_ids[index] = Some(id.clone());
-                }
-                self.flush_batch(
-                    lane,
-                    anchor.clone(),
-                    if added { Some(id.clone()) } else { None },
-                );
-                if added {
+                    if kind == "subagent" {
+                        self.open_group(&id);
+                    }
                     anchor = Some(id);
                 }
             }
             self.flush_batch(lane, anchor.clone(), anchor);
+            self.close_groups_outside(None);
         }
     }
 

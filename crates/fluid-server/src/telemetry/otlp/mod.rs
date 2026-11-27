@@ -55,13 +55,17 @@ fn map_span(
     .or_else(|| trimmed(&raw.name))
     .unwrap_or_else(|| "unknown".into());
     let name = trimmed(&raw.name).unwrap_or_else(|| operation.clone());
-    let conversation = lookup(
-        &raw.attributes,
-        &["conversation.id", "gen_ai.conversation.id"],
-    )
-    .map(|value| crate::session_traces::safe_id(&value))
-    .filter(|value| !value.is_empty())
-    .unwrap_or_else(|| crate::session_traces::safe_id(&trace_id));
+    // fluid tags each run with its chat; a provider's own conversation id is the fallback.
+    let conversation = lookup(resource, &[crate::telemetry::CONVERSATION_ATTRIBUTE])
+        .or_else(|| {
+            lookup(
+                &raw.attributes,
+                &["conversation.id", "gen_ai.conversation.id"],
+            )
+        })
+        .map(|value| crate::session_traces::safe_id(&value))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| crate::session_traces::safe_id(&trace_id));
     let session_id = lookup(&raw.attributes, &["session.id", "gen_ai.session.id"])
         .map(|value| crate::session_traces::safe_id(&value))
         .filter(|value| !value.is_empty());

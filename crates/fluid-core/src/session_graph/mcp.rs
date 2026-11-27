@@ -56,8 +56,8 @@ impl<'a> Builder<'a> {
                 None => {
                     let span = &self.trace.spans[first];
                     let depth = self.depths[first];
-                    let (x, y) =
-                        self.place_node(Some(source_id), lane, depth, (MCP_WIDTH, MCP_HEIGHT));
+                    let size = self.oriented((MCP_WIDTH, MCP_HEIGHT));
+                    let (x, y) = self.place_node(Some(source_id), lane, depth, size);
                     let node = GraphNode {
                         id: self.reserve(node_id.clone()),
                         kind: "mcpServer".into(),
@@ -69,8 +69,8 @@ impl<'a> Builder<'a> {
                         lane: lane_u32(lane),
                         x,
                         y,
-                        width: MCP_WIDTH,
-                        height: MCP_HEIGHT,
+                        width: size.0,
+                        height: size.1,
                         duration_ms: 0,
                         tokens: None,
                         expandable: false,

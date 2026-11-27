@@ -63,6 +63,10 @@ impl SpanBuilder<'_> {
                     format!("{} · {}", tool.name, clip(tool.summary.trim(), LABEL_CHARS))
                 };
                 let id = self.push(Some(parent), "invoke_agent", label, content);
+                if let Some(span) = self.spans.last_mut() {
+                    // Lets a provider's own span for this sub-agent borrow the transcript's label.
+                    span.tool_call_id = Some(call.clone());
+                }
                 self.mark_failed(tool);
                 if let Some(run) = &tool.run {
                     self.tools(&id, &run.tools);

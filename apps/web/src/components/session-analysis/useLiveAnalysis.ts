@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SessionGraph } from '@fluid-coding/contracts';
+import type { LayoutDirection, SessionGraph } from '@fluid-coding/contracts';
 import { fetchSessionAnalysis } from '../../api/coding';
 import { ERROR_RETRY_MS, nextIdleCount, pollDelay } from '../../lib/liveGraph';
 
@@ -23,7 +23,11 @@ interface Held {
  * Requests never overlap and a changed selection cancels the loop and drops the old graph.
  * Expanding or collapsing refetches without unloading the current graph.
  */
-export function useLiveAnalysis(idsKey: string, expandKey: string): LiveAnalysis {
+export function useLiveAnalysis(
+  idsKey: string,
+  expandKey: string,
+  direction: LayoutDirection = 'down',
+): LiveAnalysis {
   const [held, setHeld] = useState<Held | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef<SessionGraph | null>(null);
@@ -49,7 +53,7 @@ export function useLiveAnalysis(idsKey: string, expandKey: string): LiveAnalysis
     const expand = expandKey ? expandKey.split(',') : [];
 
     const poll = () => {
-      fetchSessionAnalysis(ids, expand).then(
+      fetchSessionAnalysis(ids, expand, direction).then(
         (value) => {
           if (!active) return;
           idle = nextIdleCount(idle, latest.current, value);
@@ -70,7 +74,7 @@ export function useLiveAnalysis(idsKey: string, expandKey: string): LiveAnalysis
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [idsKey, expandKey]);
+  }, [idsKey, expandKey, direction]);
 
   const graph = held && held.key === idsKey ? held.graph : null;
   return { graph, error, loading: !!idsKey && !graph && !error, live: !!idsKey };

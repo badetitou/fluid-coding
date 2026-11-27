@@ -5,6 +5,7 @@ import {
   edgePaint,
   focusNode,
   parseAnalysisQuery,
+  setDirection,
   TOOL_Z_INDEX,
   toFlowGraph,
   toggleExpand,
@@ -84,6 +85,7 @@ const graphWithChildren = (expanded: boolean): SessionGraph => ({
     },
   ],
   stats: { nodeCount: 4, edgeCount: 2, toolCallCount: 3, totalDurationMs: 400, droppedNodes: 0 },
+  direction: 'down',
 });
 
 describe('analysis URL state', () => {
@@ -95,7 +97,16 @@ describe('analysis URL state', () => {
       ids: ['s1', 's2', 's3'],
       expand: ['span-1'],
       selected: 'node-2',
+      direction: 'down',
     });
+  });
+
+  it('keeps the layout direction in the URL only when it is not the default', () => {
+    const right = parseAnalysisQuery(new URLSearchParams('ids=s1&layout=right'));
+    expect(right.direction).toBe('right');
+    expect(analysisParams(right).toString()).toBe('ids=s1&layout=right');
+    expect(parseAnalysisQuery(new URLSearchParams('ids=s1&layout=sideways')).direction).toBe('down');
+    expect(analysisParams(setDirection(right, 'down')).toString()).toBe('ids=s1');
   });
 
   it('caps ids at the frozen server limit', () => {
@@ -154,7 +165,85 @@ describe('graph to React Flow mapping', () => {
     expect(batch?.data.breadcrumb).toEqual([{ id: 'root', label: 'Root session' }]);
     expect(edges).toHaveLength(1);
     expect(edges[0]?.type).toBe('toolBatch');
-    expect(edges[0]?.data?.expandSpanId).toBe('span-root');
+    expect(edges[0]?.data?.expandSpanId).toBeNull();
+  });
+
+  it('holds a sub-agent turn and its batch in the sub-agent box', () => {
+    const graph: SessionGraph = {
+      ...graphWithChildren(true),
+      nodes: [
+        node('group', { kind: 'subagent', x: 100, y: 100, children: ['inner'] }),
+        node('inner', { parentId: 'group', x: 116, y: 196, children: ['batch'] }),
+        node('batch', { kind: 'toolBatch', parentId: 'inner', x: 116, y: 300, expandable: true }),
+      ],
+      edges: [],
+    };
+    const { nodes } = toFlowGraph(graph);
+    const batch = nodes.find((item) => item.id === 'batch');
+    expect(batch?.parentId).toBe('group');
+    expect(batch?.extent).toBe('parent');
+    expect(batch?.position).toEqual({ x: 16, y: 200 });
+    expect(nodes.map((item) => item.id)).toEqual(['group', 'inner', 'batch']);
+  });
+
+  it('keeps tool rows inside their open batch and links a node to its parent', () => {
+    const graph: SessionGraph = {
+      ...graphWithChildren(true),
+      nodes: [
+        node('turn', { x: 0, y: 0, children: ['batch'] }),
+        node('batch', {
+          kind: 'toolBatch',
+          parentId: 'turn',
+          children: ['row'],
+          expandable: true,
+          expanded: true,
+          x: 100,
+          y: 200,
+        }),
+        node('row', { kind: 'tool', parentId: 'batch', x: 124, y: 264 }),
+      ],
+      edges: [
+        {
+          id: 'calls',
+          source: 'turn',
+          target: 'batch',
+          callCount: 3,
+          totalDurationMs: 30,
+          avgDurationMs: 10,
+          errorCount: 0,
+          intensity: 0.4,
+          label: '3 tool calls',
+          toolNames: ['read'],
+        },
+        {
+          id: 'link',
+          source: 'root',
+          target: 'turn',
+          callCount: 0,
+          totalDurationMs: 0,
+          avgDurationMs: 0,
+          errorCount: 0,
+          intensity: 0,
+          label: '',
+          toolNames: [],
+        },
+      ],
+    };
+    const { nodes, edges } = toFlowGraph({
+      ...graph,
+      nodes: [node('root', { kind: 'session', children: ['turn'] }), ...graph.nodes],
+    });
+    const row = nodes.find((item) => item.id === 'row');
+    expect(row?.parentId).toBe('batch');
+    expect(row?.extent).toBe('parent');
+    expect(row?.position).toEqual({ x: 24, y: 64 });
+    expect(nodes.find((item) => item.id === 'batch')?.parentId).toBeUndefined();
+    const calls = edges.find((edge) => edge.id === 'calls');
+    expect(calls?.type).toBe('toolBatch');
+    expect(calls?.data?.expandSpanId).toBe('span-batch');
+    const link = edges.find((edge) => edge.id === 'link');
+    expect(link?.type).toBe('smoothstep');
+    expect(link?.label).toBeUndefined();
   });
 
   it('draws the tool rows of an expanded batch above the batch inside a subagent', () => {
@@ -177,5 +266,14 @@ describe('graph to React Flow mapping', () => {
     expect(nodes.find((item) => item.id === 'batch')?.parentId).toBe('group');
     expect(nodes.find((item) => item.id === 'row')?.zIndex).toBe(TOOL_Z_INDEX);
     expect(nodes.find((item) => item.id === 'batch')?.zIndex).toBeUndefined();
+  });
+});
+
+describe('edge handles follow the layout direction', () => {
+  it('leaves at the bottom going down and at the right going right', () => {
+    const down = toFlowGraph(graphWithChildren(true)).nodes[0];
+    expect([down?.sourcePosition, down?.targetPosition]).toEqual(['bottom', 'top']);
+    const right = toFlowGraph({ ...graphWithChildren(true), direction: 'right' }).nodes[0];
+    expect([right?.sourcePosition, right?.targetPosition]).toEqual(['right', 'left']);
   });
 });

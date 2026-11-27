@@ -60,12 +60,23 @@ pub struct SessionTrace {
     pub spans: Vec<TraceSpan>,
 }
 
+/// Which way the tree grows: children below their parent, or to its right.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LayoutDirection {
+    #[default]
+    Down,
+    Right,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphOptions {
     pub max_nodes: usize,
     pub max_calls_per_batch: usize,
     pub expanded: Vec<String>,
+    #[serde(default)]
+    pub direction: LayoutDirection,
 }
 
 impl Default for GraphOptions {
@@ -74,6 +85,7 @@ impl Default for GraphOptions {
             max_nodes: 300,
             max_calls_per_batch: 8,
             expanded: Vec::new(),
+            direction: LayoutDirection::Down,
         }
     }
 }
@@ -134,4 +146,7 @@ pub struct SessionGraph {
     pub nodes: Vec<GraphNode>,
     pub edges: Vec<GraphEdge>,
     pub stats: GraphStats,
+    /// The direction the positions were laid out in; the canvas places edge handles to match.
+    #[serde(default)]
+    pub direction: LayoutDirection,
 }

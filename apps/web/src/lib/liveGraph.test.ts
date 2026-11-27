@@ -23,6 +23,7 @@ const graph = (ids: string[], duration = 0): SessionGraph => ({
   nodes: ids.map(gnode),
   edges: [],
   stats: { nodeCount: ids.length, edgeCount: 0, toolCallCount: 0, totalDurationMs: duration, droppedNodes: 0 },
+  direction: 'down',
 });
 const fnode = (id: string, x: number, label = id, parentId?: string): TraceFlowNode =>
   ({ id, type: 'trace', position: { x, y: 0 }, ...(parentId ? { parentId } : {}), data: { label } }) as unknown as TraceFlowNode;

@@ -5,6 +5,7 @@ import {
   agentRunStopSchema,
   answerQuestionResponseSchema,
   type AgentRunStop,
+  type LayoutDirection,
   applyEditRequestSchema,
   applyEditResultSchema,
   checkpointListSchema,
@@ -66,10 +67,15 @@ import {
 const segment = (value: string): string => encodeURIComponent(value);
 
 /** One request for the whole selection; the server builds the graph and owns expansion. */
-export function fetchSessionAnalysis(ids: string[], expand: string[]): Promise<SessionGraph> {
+export function fetchSessionAnalysis(
+  ids: string[],
+  expand: string[],
+  direction: LayoutDirection = 'down',
+): Promise<SessionGraph> {
   const params = new URLSearchParams();
   if (ids.length) params.set('ids', ids.slice(0, 20).join(','));
   if (expand.length) params.set('expand', expand.slice(0, 20).join(','));
+  if (direction !== 'down') params.set('direction', direction);
   if (apiMode === 'mock') {
     return Promise.resolve(
       sessionGraphSchema.parse({
@@ -85,6 +91,7 @@ export function fetchSessionAnalysis(ids: string[], expand: string[]): Promise<S
         nodes: [],
         edges: [],
         stats: { nodeCount: 0, edgeCount: 0, toolCallCount: 0, totalDurationMs: 0, droppedNodes: 0 },
+        direction,
       }),
     );
   }

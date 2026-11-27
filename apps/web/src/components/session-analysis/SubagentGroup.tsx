@@ -3,7 +3,12 @@ import { Handle, Position, useNodeId, type NodeProps } from '@xyflow/react';
 import { formatDuration, type TraceFlowNode } from '../../lib/sessionAnalysis';
 import { useAnalysisActions } from './context';
 
-function SubagentGroupView({ data, selected }: NodeProps<TraceFlowNode>) {
+function SubagentGroupView({
+  data,
+  selected,
+  sourcePosition,
+  targetPosition,
+}: NodeProps<TraceFlowNode>) {
   const nodeId = useNodeId();
   const { onToggleExpand, onSelect } = useAnalysisActions();
   const spanId = data.spanId;
@@ -15,7 +20,7 @@ function SubagentGroupView({ data, selected }: NodeProps<TraceFlowNode>) {
       data-selected={selected ? 'true' : undefined}
       aria-label={`Subagent ${data.label} (${nodeId ?? 'unknown'})`}
     >
-      <Handle type="target" position={Position.Left} className="trace-handle" isConnectable={false} />
+      <Handle type="target" position={targetPosition ?? Position.Top} className="trace-handle" isConnectable={false} />
       {data.breadcrumb.length ? (
         <nav className="trace-breadcrumb" aria-label="Subagent path">
           {data.breadcrumb.map((crumb, index) => (
@@ -51,7 +56,7 @@ function SubagentGroupView({ data, selected }: NodeProps<TraceFlowNode>) {
           {data.expanded ? 'Collapse nested spans' : `Expand ${data.childCount} nested spans`}
         </button>
       ) : null}
-      <Handle type="source" position={Position.Right} className="trace-handle" isConnectable={false} />
+      <Handle type="source" position={sourcePosition ?? Position.Bottom} className="trace-handle" isConnectable={false} />
     </section>
   );
 }

@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::layout::Builder;
-use super::model::{GraphEdge, GraphNode, TokenUsage, TraceSpan};
+use super::model::{GraphNode, TokenUsage, TraceSpan};
 use super::resolve::{add_tokens, lane_u32, reserve, session_for_span, span_identity};
 
 const BATCH_WIDTH: f64 = 220.0;
@@ -38,6 +38,11 @@ impl<'a> Builder<'a> {
         source: Option<String>,
         target: Option<String>,
     ) {
+        if self.pending.is_empty() {
+            return;
+        }
+        // A batch of calls belongs to `source`: groups `source` is not in are finished.
+        self.close_groups_outside(source.as_deref().or(target.as_deref()));
         let all = std::mem::take(&mut self.pending);
         // Calls to an MCP server leave the batch: the server is a node of its own.
         let (mcp, indices) = self.split_mcp(all);
@@ -74,7 +79,8 @@ impl<'a> Builder<'a> {
         } else {
             COLLAPSED_HEIGHT
         };
-        let (x, y) = self.place_node(Some(&source_id), lane, depth, (BATCH_WIDTH, height));
+        let (box_width, box_height) = self.oriented((BATCH_WIDTH, height));
+        let (x, y) = self.place_node(Some(&source_id), lane, depth, (box_width, box_height));
         let node = GraphNode {
             id: batch_id.clone(),
             kind: "toolBatch".into(),
@@ -86,8 +92,8 @@ impl<'a> Builder<'a> {
             lane: lane_u32(lane),
             x,
             y,
-            width: BATCH_WIDTH,
-            height,
+            width: box_width,
+            height: box_height,
             duration_ms: summary.total_duration_ms,
             tokens: summary.tokens.clone(),
             expandable: true,
@@ -119,8 +125,9 @@ impl<'a> Builder<'a> {
                     lane: lane_u32(lane),
                     x: x + 24.0,
                     y: y + 64.0 + offset as f64 * TOOL_ROW,
-                    width: 180.0,
-                    height: 48.0,
+                    // Rows are set in place, inside their batch, once the layout is turned (`orient`).
+                    width: self.oriented((180.0, 48.0)).0,
+                    height: self.oriented((180.0, 48.0)).1,
                     duration_ms: tool.duration_ms,
                     tokens: tool.tokens.clone(),
                     expandable: false,
@@ -140,10 +147,12 @@ impl<'a> Builder<'a> {
         if let Some(&position) = self.node_index.get(&batch_id) {
             self.nodes[position].children = children;
         }
+        // The edge carries the calls from the node that made them into the batch node itself.
+        let _ = target_id;
         self.batches.push(BatchPlan {
-            id: batch_id,
+            id: batch_id.clone(),
             source: source_id,
-            target: target_id,
+            target: batch_id,
             span_indices: indices,
             summary,
         });
@@ -166,41 +175,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        // Subagent groups grow to hold their nested spans. Session headers keep their fixed size:
-        // their children sit in the row below, so growing them would overlap the first row.
-        for node in &mut self.nodes {
-            if node.kind == "subagent" && !node.children.is_empty() {
-                node.height = node
-                    .height
-                    .max(BATCH_HEADER + node.children.len() as f64 * TOOL_ROW);
-            }
-        }
-    }
-
-    pub(super) fn edges(&self) -> Vec<GraphEdge> {
-        self.batches
-            .iter()
-            .map(|batch| {
-                let call_count = u32::try_from(batch.span_indices.len()).unwrap_or(u32::MAX);
-                let divisor = self.options.max_calls_per_batch.max(1) as f64;
-                GraphEdge {
-                    id: format!("edge:{}", batch.id),
-                    source: batch.source.clone(),
-                    target: batch.target.clone(),
-                    call_count,
-                    total_duration_ms: batch.summary.total_duration_ms,
-                    avg_duration_ms: if call_count == 0 {
-                        0
-                    } else {
-                        batch.summary.total_duration_ms / u64::from(call_count)
-                    },
-                    error_count: batch.summary.error_count,
-                    intensity: (f64::from(call_count) / divisor).clamp(0.0, 1.0),
-                    label: batch.summary.label.clone(),
-                    tool_names: batch.summary.tool_names.clone(),
-                }
-            })
-            .collect()
+        // Sub-agent groups were sized to their content when they closed (`groups`).
     }
 
     pub(super) fn reserve(&mut self, base: String) -> String {

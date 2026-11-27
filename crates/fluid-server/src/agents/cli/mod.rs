@@ -28,6 +28,7 @@ mod runs;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 pub(crate) use access::Workdir;
 pub(crate) use opencode_live::answer_question;
@@ -40,6 +41,7 @@ use access::{Access, permission_args};
 use parse::{answer_response, document_response, event_stream_text, text_response};
 use prompt::{build_prompt, run_seed};
 use stream::{StreamState, final_answer, streamed_argv};
+use usage::ollama_usage;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CliConfig {
@@ -105,7 +107,10 @@ fn execute(
             "taskKey must not be empty",
         ));
     }
-    let argv = streamed_argv(&config.provider_id, &config.argv());
+    let argv = config.telemetry.args(
+        &config.provider_id,
+        &streamed_argv(&config.provider_id, &config.argv()),
+    );
     let Some(program) = argv.first().cloned() else {
         return Err(PluginError::new(
             config.plugin_id.clone(),
@@ -132,7 +137,9 @@ fn execute(
     }
     let telemetry = RunTelemetry {
         traceparent: crate::telemetry::traceparent(&run_seed(request)),
-        ..config.telemetry.clone()
+        ..config
+            .telemetry
+            .for_conversation(request.conversation_id.as_deref())
     };
     telemetry.apply(&mut command, &config.provider_id);
     let child = command.spawn().map_err(|error| {
@@ -174,6 +181,11 @@ fn execute(
     }
     if let Some(progress) = progress {
         report_subagents(&program, config, &subagents, progress);
+        if config.provider_id == "ollama" {
+            if let Some(usage) = ollama_usage(&String::from_utf8_lossy(&stderr)) {
+                progress.emit(fluid_core::AgentEvent::Usage(usage));
+            }
+        }
     }
     let text = stdout_text.trim();
     if text.is_empty() {

@@ -62,6 +62,14 @@ fn fixture() -> SessionTrace {
     serde_json::from_str(json).expect("session-graph fixture")
 }
 
+fn call_edges(graph: &SessionGraph) -> Vec<&GraphEdge> {
+    graph
+        .edges
+        .iter()
+        .filter(|edge| edge.call_count > 0)
+        .collect()
+}
+
 fn node_for_span<'a>(graph: &'a SessionGraph, span_id: &str) -> Option<&'a GraphNode> {
     graph
         .nodes
@@ -82,16 +90,19 @@ fn three_consecutive_tool_calls_collapse_into_one_edge() {
     let trace = tool_trace();
     let graph = build_session_graph(&trace, &GraphOptions::default());
 
-    assert_eq!(graph.edges.len(), 1);
-    let edge = &graph.edges[0];
+    let calls = call_edges(&graph);
+    assert_eq!(calls.len(), 1);
+    let edge = calls[0];
     assert_eq!(edge.call_count, 3);
+    let batch = node_for_span(&graph, "t1").expect("batch node");
+    assert_eq!(edge.target, batch.id, "the calls flow into the batch node");
     assert_eq!(edge.total_duration_ms, 30);
     assert_eq!(edge.avg_duration_ms, 10);
     assert_eq!(edge.error_count, 1);
     assert_eq!(edge.tool_names, vec!["t1", "t2", "t3"]);
     assert!((0.0..=1.0).contains(&edge.intensity));
     assert_eq!(graph.stats.tool_call_count, 3);
-    assert_eq!(graph.stats.edge_count, 1);
+    assert_eq!(graph.stats.edge_count, graph.edges.len());
     assert_eq!(graph.stats.dropped_nodes, 0);
 }
 
@@ -117,7 +128,14 @@ fn an_expanded_batch_emits_bounded_tool_nodes() {
     assert!(batch.expandable);
     assert_eq!(batch.children.len(), 2);
     assert_eq!(graph.stats.dropped_nodes, 1);
-    assert_eq!(graph.edges.len(), 1);
+    assert_eq!(call_edges(&graph).len(), 1);
+    assert!(
+        graph
+            .edges
+            .iter()
+            .all(|edge| !edge.target.starts_with("tool:")),
+        "tool rows sit inside their batch, with no line"
+    );
 }
 
 #[test]
@@ -202,8 +220,10 @@ fn fixture_round_trips_and_builds_a_graph() {
     assert_eq!(graph.sessions.len(), 2);
     assert_eq!(trace.spans.len(), 7);
     assert_eq!(graph.stats.tool_call_count, 3);
-    assert_eq!(graph.edges.len(), 1);
-    assert_eq!(graph.edges[0].call_count, 3);
+    // The three calls are the sub-agent's: their batch sits inside its box, with no edge.
+    assert!(call_edges(&graph).is_empty());
+    let batch = node_for_span(&graph, "span-tool-1").expect("batch");
+    assert_eq!(batch.label, "3 tool calls");
     assert!(
         graph.nodes.iter().any(
             |node| node.kind == "exception" && node.error_type.as_deref() == Some("tool_error")
@@ -368,5 +388,161 @@ fn existing_nodes_keep_their_position_when_the_trace_grows() {
             .find(|candidate| candidate.id == node.id)
             .expect("node survives growth");
         assert_eq!((grown.x, grown.y), (node.x, node.y), "{}", node.id);
+    }
+}
+
+#[test]
+fn every_node_outside_a_box_is_linked_to_where_it_came_from() {
+    let graph = build_session_graph(&fixture(), &GraphOptions::default());
+    let groups: Vec<&str> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == "subagent")
+        .map(|node| node.id.as_str())
+        .collect();
+    for node in &graph.nodes {
+        let Some(parent) = node.parent_id.as_deref() else {
+            continue;
+        };
+        if node.kind == "tool" || groups.contains(&parent) {
+            continue;
+        }
+        assert!(
+            graph
+                .edges
+                .iter()
+                .any(|edge| edge.source == parent && edge.target == node.id),
+            "{} has no edge from {parent}",
+            node.id
+        );
+    }
+    assert!(
+        graph.edges.iter().all(|edge| edge.source != edge.target),
+        "no self loops"
+    );
+    let links = graph
+        .edges
+        .iter()
+        .filter(|edge| edge.call_count == 0)
+        .count();
+    assert!(links > 0);
+}
+
+fn ancestors<'a>(graph: &'a SessionGraph, node: &'a GraphNode) -> Vec<&'a GraphNode> {
+    let mut out = Vec::new();
+    let mut current = node.parent_id.as_deref();
+    while let Some(id) = current {
+        let Some(parent) = graph.nodes.iter().find(|candidate| candidate.id == id) else {
+            break;
+        };
+        out.push(parent);
+        current = parent.parent_id.as_deref();
+    }
+    out
+}
+
+fn inside(inner: &GraphNode, outer: &GraphNode) -> bool {
+    inner.x >= outer.x
+        && inner.y >= outer.y
+        && inner.x + inner.width <= outer.x + outer.width
+        && inner.y + inner.height <= outer.y + outer.height
+}
+
+fn overlap(a: &GraphNode, b: &GraphNode) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+#[test]
+fn a_subagent_box_holds_everything_it_did_and_overlaps_nothing() {
+    let spans = vec![
+        span("root", None, "invoke_agent", 0),
+        span("turn-1", Some("root"), "chat", 10),
+        span("read", Some("turn-1"), "execute_tool", 11),
+        span("agent", Some("turn-1"), "invoke_agent", 20),
+        span("inner-1", Some("agent"), "chat", 21),
+        span("grep", Some("inner-1"), "execute_tool", 22),
+        span("glob", Some("inner-1"), "execute_tool", 23),
+        span("inner-2", Some("agent"), "chat", 30),
+        span("bash", Some("inner-2"), "execute_tool", 31),
+        span("turn-2", Some("root"), "chat", 40),
+        span("edit", Some("turn-2"), "execute_tool", 41),
+    ];
+    for direction in [LayoutDirection::Down, LayoutDirection::Right] {
+        let options = GraphOptions {
+            expanded: vec!["grep".into()],
+            direction,
+            ..GraphOptions::default()
+        };
+        let graph = build_session_graph(
+            &SessionTrace {
+                sessions: vec![session("s")],
+                spans: spans.clone(),
+            },
+            &options,
+        );
+        assert_eq!(graph.direction, direction);
+        assert_contained_and_apart(&graph);
+        assert_grows(&graph, direction);
+    }
+}
+
+/// Outside a box, a child sits past its parent along the direction the tree grows.
+fn assert_grows(graph: &SessionGraph, direction: LayoutDirection) {
+    for edge in graph.edges.iter() {
+        let source = graph
+            .nodes
+            .iter()
+            .find(|n| n.id == edge.source)
+            .expect("source");
+        let target = graph
+            .nodes
+            .iter()
+            .find(|n| n.id == edge.target)
+            .expect("target");
+        match direction {
+            LayoutDirection::Down => assert!(
+                target.y >= source.y + source.height,
+                "{:?}: {} is not below {}",
+                direction,
+                target.id,
+                source.id
+            ),
+            LayoutDirection::Right => assert!(
+                target.x >= source.x + source.width,
+                "{:?}: {} is not right of {}",
+                direction,
+                target.id,
+                source.id
+            ),
+        }
+    }
+    let rows: Vec<&GraphNode> = graph.nodes.iter().filter(|n| n.kind == "tool").collect();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        rows[0].x, rows[1].x,
+        "tool rows stay a list down their batch"
+    );
+    assert!(rows[1].y > rows[0].y);
+}
+
+fn assert_contained_and_apart(graph: &SessionGraph) {
+    let group = node_for_span(graph, "agent").expect("group");
+    assert_eq!(group.kind, "subagent");
+    for node in &graph.nodes {
+        if ancestors(graph, node).iter().any(|a| a.id == group.id) {
+            assert!(
+                inside(node, group),
+                "{} sits outside its sub-agent box",
+                node.id
+            );
+        }
+    }
+    // Boxes that are not nested in one another never overlap.
+    for (i, a) in graph.nodes.iter().enumerate() {
+        for b in graph.nodes.iter().skip(i + 1) {
+            let nested = ancestors(graph, a).iter().any(|n| n.id == b.id)
+                || ancestors(graph, b).iter().any(|n| n.id == a.id);
+            assert!(nested || !overlap(a, b), "{} overlaps {}", a.id, b.id);
+        }
     }
 }

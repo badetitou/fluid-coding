@@ -4,7 +4,10 @@
 //! returns a deterministic, size-bounded graph. All vectors and maps are ordered, so the same input
 //! always serializes to the same JSON.
 
+mod assemble;
 mod batch;
+mod edges;
+mod groups;
 mod layout;
 mod mcp;
 mod model;
@@ -13,12 +16,15 @@ mod resolve;
 mod transcript;
 
 #[cfg(test)]
+mod assemble_tests;
+#[cfg(test)]
 mod mcp_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod transcript_tests;
 
+pub use assemble::assemble_spans;
 pub use layout::build_session_graph;
 pub use model::*;
 pub use transcript::{TRANSCRIPT_SOURCE, transcript_spans};

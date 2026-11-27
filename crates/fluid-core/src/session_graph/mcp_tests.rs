@@ -103,5 +103,12 @@ fn builtin_and_mcp_calls_in_one_turn_are_split() {
         1,
         "the built-in call keeps its batch"
     );
-    assert_eq!(graph.edges.len(), 3);
+    assert_eq!(
+        graph
+            .edges
+            .iter()
+            .filter(|edge| edge.call_count > 0)
+            .count(),
+        3
+    );
 }

@@ -8,6 +8,7 @@ mod cli;
 mod configured;
 pub(crate) mod fake;
 mod fluid;
+pub(crate) mod run_span;
 
 pub(crate) use cli::{Workdir, answer_question, stop_run};
 pub(crate) use configured::ConfiguredAgent;
@@ -173,6 +174,7 @@ pub(crate) async fn settle_background_run(
         receiver,
     ));
     let progress = Arc::new(ChannelProgress(sender));
+    let started_ms = run_span::now_ms();
     let outcome = agent
         .run_with_progress(&request, progress.clone())
         .await
@@ -180,9 +182,32 @@ pub(crate) async fn settle_background_run(
     // Dropping the last sender ends the consumer, so every progress event is written before the
     // turn settles and nothing can overwrite the settled turn afterwards.
     drop(progress);
-    if let Err(error) = consumer.await {
-        tracing::error!(%conversation_id, %error, "progress writer stopped");
-    }
+    let usage = match consumer.await {
+        Ok(usage) => usage,
+        Err(error) => {
+            tracing::error!(%conversation_id, %error, "progress writer stopped");
+            None
+        }
+    };
+    let provider = run_span::provider_name(
+        &agent.manifest().id,
+        outcome
+            .as_ref()
+            .ok()
+            .map(|response| response.agent.as_str()),
+        crate::settings::read(&state.inner.settings_path)
+            .selected
+            .as_deref(),
+    );
+    let record = run_span::RunRecord {
+        conversation: &conversation_id,
+        provider: &provider,
+        start_ms: started_ms,
+        end_ms: run_span::now_ms(),
+        usage,
+        error: outcome.as_ref().err().map(String::as_str),
+    };
+    record_run_span(&state, &record).await;
     let now = crate::time::now_iso();
     // A run in a task's worktree is the task's work: once it is saved, the task waits for review.
     let task_run = root.is_some() && !request.task_key.is_empty();
@@ -206,13 +231,27 @@ pub(crate) async fn settle_background_run(
     }
 }
 
+/// Files the run's own span with the conversation's traces, when session tracing is on.
+async fn record_run_span(state: &crate::AppState, record: &run_span::RunRecord<'_>) {
+    if record.conversation.is_empty()
+        || !crate::settings::read(&state.inner.settings_path).session_tracing
+    {
+        return;
+    }
+    let span = run_span::run_span(record);
+    let id = crate::session_traces::safe_id(record.conversation);
+    if let Err(error) = state.inner.traces.lock().await.append(&id, &[span]) {
+        tracing::warn!(conversation_id = %record.conversation, %error, "could not record the run span");
+    }
+}
+
 /// Applies progress to the pending turn in batches: whatever arrived while one batch was written
 /// goes into the next, so a fast CLI costs one file write per batch, not one per line.
 async fn show_progress(
     state: crate::AppState,
     conversation_id: String,
     mut receiver: tokio::sync::mpsc::UnboundedReceiver<AgentEvent>,
-) {
+) -> Option<fluid_core::session_graph::TokenUsage> {
     let mut progress = RunProgress::default();
     let mut recorded_session = String::new();
     while let Some(event) = receiver.recv().await {
@@ -243,6 +282,7 @@ async fn show_progress(
             }
         }
     }
+    progress.usage().cloned()
 }
 
 async fn settle_failure(state: &crate::AppState, conversation_id: &str, error: &str, now: &str) {

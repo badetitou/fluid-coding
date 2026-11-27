@@ -8,8 +8,8 @@ use axum::{
     extract::{Query, State},
 };
 use fluid_core::session_graph::{
-    GraphOptions, SessionGraph, SessionTrace, TraceSession, TraceSpan, build_session_graph,
-    transcript_spans,
+    GraphOptions, LayoutDirection, SessionGraph, SessionTrace, TraceSession, TraceSpan,
+    assemble_spans, build_session_graph, transcript_spans,
 };
 use serde::Deserialize;
 
@@ -20,10 +20,12 @@ use crate::{
     session_traces::{is_valid_id, safe_id},
 };
 
-const DEFAULT_MAX_NODES: usize = 300;
-const DEFAULT_MAX_CALLS: usize = 8;
+// An open batch shows its calls: a run's batches routinely hold dozens, and every row it leaves
+// out is counted as dropped. The canvas only renders what is on screen.
+const DEFAULT_MAX_NODES: usize = 1_000;
+const DEFAULT_MAX_CALLS: usize = 200;
 const MAX_NODES: usize = 2_000;
-const MAX_CALLS: usize = 100;
+const MAX_CALLS: usize = 500;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,6 +37,8 @@ pub(crate) struct AnalysisQuery {
     max_nodes: usize,
     #[serde(default = "default_max_calls")]
     max_calls_per_batch: usize,
+    #[serde(default)]
+    direction: LayoutDirection,
 }
 
 fn default_max_nodes() -> usize {
@@ -55,6 +59,7 @@ pub(crate) async fn analyze(
         max_nodes: bounded(query.max_nodes, MAX_NODES, "maxNodes")?,
         max_calls_per_batch: bounded(query.max_calls_per_batch, MAX_CALLS, "maxCallsPerBatch")?,
         expanded: expand,
+        direction: query.direction,
     };
 
     // Older traces were stored before provider spans were adapted, so they are adapted on read too.
@@ -147,14 +152,17 @@ pub(crate) async fn analyze(
             })
             .cloned()
             .collect();
-        let session_spans: Vec<TraceSpan> = if recorded.is_empty() {
-            transcript
-        } else {
-            recorded
-        }
-        .into_iter()
-        .filter(|span| seen_spans.insert(span.span_id.clone()))
-        .collect();
+        // fluid's own run spans give timing to every run; the provider's spans, when it exported
+        // any, show its turns and calls; otherwise the stored transcript does.
+        let (runs, exported): (Vec<TraceSpan>, Vec<TraceSpan>) = recorded
+            .into_iter()
+            .partition(crate::agents::run_span::is_run_span);
+        let exported =
+            crate::telemetry::nest_opencode_subagents(crate::telemetry::adapt_claude(exported));
+        let session_spans: Vec<TraceSpan> = assemble_spans(runs, exported, transcript)
+            .into_iter()
+            .filter(|span| seen_spans.insert(span.span_id.clone()))
+            .collect();
         let start_ms = session_spans.first().map_or(0, |span| span.start_ms);
         let end_ms = session_spans.last().map_or(0, |span| span.end_ms);
         sessions.push(TraceSession {

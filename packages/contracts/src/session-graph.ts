@@ -55,10 +55,15 @@ export const sessionTraceSchema = z.object({
 });
 export type SessionTrace = z.infer<typeof sessionTraceSchema>;
 
+/** Which way the tree grows: children below their parent, or to its right. */
+export const layoutDirectionSchema = z.enum(['down', 'right']);
+export type LayoutDirection = z.infer<typeof layoutDirectionSchema>;
+
 export const graphOptionsSchema = z.object({
   maxNodes: z.number().int().nonnegative().default(300),
   maxCallsPerBatch: z.number().int().nonnegative().default(8),
   expanded: z.array(z.string()).default([]),
+  direction: layoutDirectionSchema.default('down'),
 });
 export type GraphOptions = z.infer<typeof graphOptionsSchema>;
 
@@ -113,5 +118,6 @@ export const sessionGraphSchema = z.object({
   nodes: z.array(graphNodeSchema),
   edges: z.array(graphEdgeSchema),
   stats: graphStatsSchema,
+  direction: layoutDirectionSchema.default('down'),
 });
 export type SessionGraph = z.infer<typeof sessionGraphSchema>;
