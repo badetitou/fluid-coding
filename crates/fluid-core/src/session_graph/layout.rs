@@ -201,6 +201,7 @@ impl<'a> Builder<'a> {
                     continue;
                 };
                 if span.operation == "execute_tool" {
+                    anchor = self.leave_subagent(lane, anchor, index);
                     self.pending.push(index);
                     continue;
                 }
@@ -263,5 +264,34 @@ impl<'a> Builder<'a> {
             }
             self.flush_batch(lane, anchor.clone(), anchor);
         }
+    }
+
+    /// A call made after a sub-agent returned belongs to the caller, not to the sub-agent: the
+    /// sub-agent's own calls are closed into its batch and the anchor moves back to the call's
+    /// parent. Without this every later call of the turn would be counted inside the sub-agent.
+    fn leave_subagent(
+        &mut self,
+        lane: usize,
+        anchor: Option<String>,
+        index: usize,
+    ) -> Option<String> {
+        let Some(current) = anchor.as_deref() else {
+            return anchor;
+        };
+        let in_subagent = self
+            .node_index
+            .get(current)
+            .is_some_and(|&position| self.nodes[position].kind == "subagent");
+        let parent_node = self
+            .parents
+            .get(index)
+            .copied()
+            .flatten()
+            .and_then(|parent| self.span_node_ids.get(parent).cloned().flatten());
+        if !in_subagent || parent_node.as_deref() == Some(current) {
+            return anchor;
+        }
+        self.flush_batch(lane, anchor.clone(), anchor.clone());
+        parent_node.or_else(|| self.lane_root_ids.get(lane).cloned().flatten())
     }
 }

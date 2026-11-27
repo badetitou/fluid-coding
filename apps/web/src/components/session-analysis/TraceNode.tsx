@@ -15,6 +15,7 @@ function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
       className="trace-node"
       data-fresh={data.fresh ?? undefined}
       data-kind={data.kind}
+      data-expanded={data.expanded ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
       data-error={data.errorType ? 'true' : undefined}
     >

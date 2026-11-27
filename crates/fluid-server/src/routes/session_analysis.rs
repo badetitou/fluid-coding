@@ -9,6 +9,7 @@ use axum::{
 };
 use fluid_core::session_graph::{
     GraphOptions, SessionGraph, SessionTrace, TraceSession, TraceSpan, build_session_graph,
+    transcript_spans,
 };
 use serde::Deserialize;
 
@@ -83,8 +84,11 @@ pub(crate) async fn analyze(
             continue;
         }
         let mut agent_ids = Vec::new();
+        // Most agents export no telemetry; their stored transcript still says what the run did.
+        let mut transcript = Vec::new();
         let (title, agent, provider, conversation_id) = match chat_store.get(&id) {
             Ok(chat) => {
+                transcript = transcript_spans(&chat);
                 let agent = chat.agent.clone();
                 // The agent's own ids are what its traces carry, not the conversation's.
                 agent_ids.extend(
@@ -134,16 +138,23 @@ pub(crate) async fn analyze(
             .filter(|span| matches(span))
             .map(|span| span.trace_id.as_str())
             .collect();
-        let session_spans: Vec<TraceSpan> = spans
+        let recorded: Vec<TraceSpan> = spans
             .iter()
             .filter(|span| {
                 matches(span)
                     || (crate::telemetry::is_opencode(span)
                         && traces.contains(span.trace_id.as_str()))
             })
-            .filter(|span| seen_spans.insert(span.span_id.clone()))
             .cloned()
             .collect();
+        let session_spans: Vec<TraceSpan> = if recorded.is_empty() {
+            transcript
+        } else {
+            recorded
+        }
+        .into_iter()
+        .filter(|span| seen_spans.insert(span.span_id.clone()))
+        .collect();
         let start_ms = session_spans.first().map_or(0, |span| span.start_ms);
         let end_ms = session_spans.last().map_or(0, |span| span.end_ms);
         sessions.push(TraceSession {

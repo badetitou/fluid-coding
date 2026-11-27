@@ -10,11 +10,15 @@ mod mcp;
 mod model;
 mod place;
 mod resolve;
+mod transcript;
 
 #[cfg(test)]
 mod mcp_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod transcript_tests;
 
 pub use layout::build_session_graph;
 pub use model::*;
+pub use transcript::{TRANSCRIPT_SOURCE, transcript_spans};

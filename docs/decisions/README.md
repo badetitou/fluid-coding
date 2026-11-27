@@ -38,5 +38,6 @@
 | [0041](./ADR-0041-streamed-agent-runs.md) | Agent runs stream their tool calls and text into the conversation | proposed |
 | [0043](./ADR-0043-review-target-branch.md) | Review a task branch from the topbar; finished tasks move to In Review | proposed |
 | [0044](./ADR-0044-agent-questions-in-dock.md) | Agent questions are answered in the dock | proposed |
+| [0046](./ADR-0046-analysis-from-transcript.md) | Session analysis falls back to the chat transcript | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
