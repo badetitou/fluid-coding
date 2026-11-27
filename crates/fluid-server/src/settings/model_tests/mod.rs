@@ -8,10 +8,10 @@ use std::{
 
 use crate::settings::{
     model::{
-        DEFAULT_EFFECTIVE_COMMAND, DEFAULT_THEME, DetectionSource, GENERAL_SETTINGS_FILE,
-        GeneralSettings, GeneralSettingsPatch, ModelCatalog, PROVIDERS, RailPosition, THEMES,
-        apply_patch, find_executable, is_known_theme, provider_label, sanitize, selected_command,
-        selected_command_with_models,
+        ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DEFAULT_THEME, DetectionSource,
+        GENERAL_SETTINGS_FILE, GeneralSettings, GeneralSettingsPatch, ModelCatalog, PROVIDERS,
+        RailPosition, THEMES, apply_patch, find_executable, is_known_theme, provider_label,
+        sanitize, selected_command, selected_command_with_models,
     },
     view::{resolve_home, settings_path_in, view},
 };

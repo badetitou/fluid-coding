@@ -1,4 +1,5 @@
 import type {
+  ChangesViewMode,
   GeneralSettingsPatch,
   GeneralSettingsView,
   LlmProviderId,
@@ -16,6 +17,7 @@ export interface GeneralSettingsState {
   railPosition: RailPosition;
   tracing: TracingDraft;
   confirmBranchDelete: boolean;
+  changesViewMode: ChangesViewMode;
 }
 
 export type GeneralSettingsChange =
@@ -24,6 +26,7 @@ export type GeneralSettingsChange =
   | { kind: 'rail'; position: RailPosition }
   | { kind: 'tracing'; patch: Partial<TracingDraft> }
   | { kind: 'confirmBranchDelete'; enabled: boolean }
+  | { kind: 'changesViewMode'; mode: ChangesViewMode }
   | { kind: 'command'; id: LlmProviderId; command: string };
 
 export interface GeneralSettingsTransition {
@@ -45,6 +48,7 @@ export function initialGeneralState(view: GeneralSettingsView): GeneralSettingsS
       captureGenAiContent: view.captureGenAiContent,
     },
     confirmBranchDelete: view.confirmBranchDelete,
+    changesViewMode: view.changesViewMode,
   };
 }
 
@@ -60,6 +64,8 @@ function reduce(state: GeneralSettingsState, change: GeneralSettingsChange): Gen
       return { ...state, tracing: { ...state.tracing, ...change.patch } };
     case 'confirmBranchDelete':
       return { ...state, confirmBranchDelete: change.enabled };
+    case 'changesViewMode':
+      return { ...state, changesViewMode: change.mode };
     case 'command':
       return { ...state, drafts: { ...state.drafts, [change.id]: change.command } };
   }
@@ -74,6 +80,7 @@ function patchFor(state: GeneralSettingsState): GeneralSettingsPatch {
     state.railPosition,
     state.tracing,
     state.confirmBranchDelete,
+    state.changesViewMode,
   );
 }
 

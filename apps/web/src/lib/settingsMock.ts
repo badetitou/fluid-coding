@@ -63,6 +63,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
   selected: 'claude',
   effectiveCommand: 'claude -p --output-format json',
   railPosition: 'left',
+  changesViewMode: 'list',
 });
 
 const initialProject = projectSettingsViewSchema.parse({

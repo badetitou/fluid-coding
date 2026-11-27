@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  ChangesViewMode,
   GeneralSettingsPatch,
   GeneralSettingsView,
   LlmProviderId,
@@ -137,6 +138,10 @@ export function useGeneralSettings(): GeneralSettingsController {
     (enabled: boolean) => applyChange({ kind: 'confirmBranchDelete', enabled }),
     [applyChange],
   );
+  const setChangesViewMode = useCallback(
+    (mode: ChangesViewMode) => applyChange({ kind: 'changesViewMode', mode }),
+    [applyChange],
+  );
   const setCommand = useCallback(
     (id: LlmProviderId, command: string) => applyChange({ kind: 'command', id, command }),
     [applyChange],
@@ -152,6 +157,7 @@ export function useGeneralSettings(): GeneralSettingsController {
     setRailPosition,
     setTracing,
     setConfirmBranchDelete,
+    setChangesViewMode,
     setCommand,
   };
 }

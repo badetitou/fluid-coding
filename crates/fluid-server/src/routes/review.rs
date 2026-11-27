@@ -348,7 +348,8 @@ mod tests {
 
         let (status, body) = get_on(&app, "/api/changes").await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, serde_json::json!([]), "main is clean");
+        assert_eq!(body["files"], serde_json::json!([]), "main is clean");
+        assert_eq!(body["tree"], serde_json::json!([]));
 
         let (status, body) = write_on(
             &app,
@@ -362,7 +363,7 @@ mod tests {
         assert_eq!(body["active"]["base"], "main");
 
         let (_, changes) = get_on(&app, "/api/changes").await;
-        assert!(changes.to_string().contains("a.txt"), "{changes}");
+        assert!(changes["files"].to_string().contains("a.txt"), "{changes}");
 
         let (status, body) = write_on(
             &app,
@@ -374,7 +375,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["active"], serde_json::Value::Null);
         let (_, changes) = get_on(&app, "/api/changes").await;
-        assert_eq!(changes, serde_json::json!([]));
+        assert_eq!(changes["files"], serde_json::json!([]));
         fs::remove_dir_all(path).expect("cleanup");
     }
 }

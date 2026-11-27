@@ -1,6 +1,8 @@
 import type {
   AgentSession,
   ChangedFile,
+  ChangesResponse,
+  ChangeTreeNode,
   RepoView,
   CodeGraph,
   CodeMatrix,
@@ -9,7 +11,16 @@ import type {
   TagAssignment,
 } from '@fluid-coding/contracts';
 import type { HealthSnapshot } from '../app/health';
-import type { Cell, CheckResult, Edge, FileChange, Glyph, Session, TagRow } from '../mock/data';
+import type {
+  Cell,
+  CheckResult,
+  Edge,
+  FileChange,
+  FileTreeNode,
+  Glyph,
+  Session,
+  TagRow,
+} from '../mock/data';
 import type { WorkspaceData } from './workspace';
 
 export interface ServerSnapshotInput {
@@ -18,7 +29,7 @@ export interface ServerSnapshotInput {
   impact: Impact;
   graph: CodeGraph;
   tags: TagAssignment[];
-  changes: ChangedFile[];
+  changes: ChangesResponse;
   checks: ReviewCheck[];
   sessions: AgentSession[];
   repo: RepoView;
@@ -41,6 +52,19 @@ function toFileChange(file: ChangedFile): FileChange {
       ...(line.new !== undefined ? { new: line.new } : {}),
       text: line.text,
     })),
+  };
+}
+
+function toFileTreeNode(node: ChangeTreeNode): FileTreeNode {
+  return {
+    path: node.path,
+    label: node.label,
+    kind: node.kind,
+    ...(node.status !== undefined ? { status: node.status } : {}),
+    additions: node.additions,
+    deletions: node.deletions,
+    files: node.files,
+    children: node.children.map(toFileTreeNode),
   };
 }
 
@@ -139,7 +163,8 @@ export function serverWorkspace(input: ServerSnapshotInput): WorkspaceData {
     edges,
     glyphs,
     tags,
-    fileChanges: changes.map(toFileChange),
+    fileChanges: changes.files.map(toFileChange),
+    fileTree: changes.tree.map(toFileTreeNode),
     checks: checks.map(toCheck),
     sessions: sessions.map((session): Session => session),
   };
