@@ -44,8 +44,11 @@ pub(crate) fn aggregate(
         .collect();
 
     let current_agent = inputs.latest.map(|session| {
+        let latest = session.turns.last();
+        // Running: the latest turn is still pending (a background run has not settled it yet).
+        let running = latest.is_some_and(|turn| turn.pending);
         // Waiting: the session's latest turn proposed a patch that is still pending.
-        let waiting = session.turns.last().is_some_and(|turn| {
+        let waiting = latest.is_some_and(|turn| {
             turn.patches
                 .iter()
                 .any(|proposed| pending.iter().any(|patch| patch.id == proposed.id))
@@ -55,7 +58,9 @@ pub(crate) fn aggregate(
             title: session.title.clone(),
             provider: session.agent.clone(),
             task_key: session.task_key.clone(),
-            status: if waiting {
+            status: if running {
+                AgentStatus::Running
+            } else if waiting {
                 AgentStatus::Waiting
             } else {
                 AgentStatus::Done
