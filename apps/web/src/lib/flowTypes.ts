@@ -31,6 +31,8 @@ export interface TraceNodeData extends Record<string, unknown> {
   errorType: string | null;
   excerpt: string;
   breadcrumb: TraceCrumb[];
+  /** Live view only: transient entrance animation. */
+  fresh?: 'pop' | 'ring' | null;
 }
 
 export interface TraceEdgeData extends Record<string, unknown> {
