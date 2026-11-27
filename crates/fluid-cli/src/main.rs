@@ -36,6 +36,8 @@ fn main() -> Result<(), AppError> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
+    // `demo_app` spawns background tasks (autowork queue), which needs a Tokio context on this thread.
+    let _runtime_context = runtime.enter();
     let bound = runtime.block_on(server::bind(options.port))?;
     // Built after the bind: the origin policy needs the port actually bound, not the requested one.
     let app = fluid_server::demo_app(bound.port)?;
