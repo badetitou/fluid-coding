@@ -14,7 +14,9 @@ use fluid_core::session_graph::TraceSpan;
 
 /// Hard cap per conversation file: an old trace can never make a read unbounded.
 pub(crate) const MAX_SPANS_PER_CONVERSATION: usize = 20_000;
-const MAX_READ_BYTES: u64 = 8 * 1024 * 1024;
+/// Byte cap per conversation file, enforced on read and on write: writes drop the oldest spans to
+/// stay under it, so a file the store wrote can always be read back.
+const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug)]
 pub(crate) enum SessionTraceError {
@@ -105,7 +107,7 @@ impl SessionTraceStore {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(io_error(error)),
         };
-        if metadata.len() > MAX_READ_BYTES {
+        if metadata.len() > MAX_FILE_BYTES {
             return Err(SessionTraceError::TooLarge(format!(
                 "{} is {} bytes",
                 path.file_name().unwrap_or_default().to_string_lossy(),
@@ -124,13 +126,7 @@ impl SessionTraceStore {
 
     fn write(&self, path: &Path, spans: &[TraceSpan]) -> Result<(), SessionTraceError> {
         fs::create_dir_all(&self.root).map_err(io_error)?;
-        let mut encoded = String::new();
-        for span in spans {
-            let line = serde_json::to_string(span)
-                .map_err(|error| SessionTraceError::Json(error.to_string()))?;
-            encoded.push_str(&line);
-            encoded.push('\n');
-        }
+        let encoded = encode_newest(spans, MAX_FILE_BYTES)?;
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -146,6 +142,25 @@ impl SessionTraceStore {
             io_error(error)
         })
     }
+}
+
+/// Encodes JSONL lines for the newest spans that fit in `budget` bytes, keeping file order.
+pub(crate) fn encode_newest(spans: &[TraceSpan], budget: u64) -> Result<String, SessionTraceError> {
+    let mut lines = Vec::new();
+    let mut used = 0u64;
+    for span in spans.iter().rev() {
+        let mut line = serde_json::to_string(span)
+            .map_err(|error| SessionTraceError::Json(error.to_string()))?;
+        line.push('\n');
+        let size = line.len() as u64;
+        if used + size > budget {
+            break;
+        }
+        used += size;
+        lines.push(line);
+    }
+    lines.reverse();
+    Ok(lines.concat())
 }
 
 /// Opaque ids match the chat-session rules: no separators, no traversal, bounded length.
