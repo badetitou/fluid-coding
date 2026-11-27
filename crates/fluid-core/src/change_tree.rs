@@ -30,12 +30,13 @@ pub struct ChangeTreeNode {
     pub children: Vec<ChangeTreeNode>,
 }
 
-/// Intermediate representation: one node per real path segment. It is never serialized.
+/// Intermediate representation: one node per real path segment. It is never serialized. A segment
+/// may be both a file and a directory (a file→directory transition), hence `files` is a list.
 #[derive(Default)]
 struct RawNode {
     path: String,
     children: BTreeMap<String, RawNode>,
-    file: Option<FileDiff>,
+    files: Vec<FileDiff>,
 }
 
 fn insert(root: &mut RawNode, file: &FileDiff) {
@@ -55,10 +56,10 @@ fn insert(root: &mut RawNode, file: &FileDiff) {
             .or_insert_with(|| RawNode {
                 path: segments[..=index].join("/"),
                 children: BTreeMap::new(),
-                file: None,
+                files: Vec::new(),
             });
         if index == segments.len() - 1 {
-            entry.file = Some(file.clone());
+            entry.files.push(file.clone());
         }
         node = entry;
     }
@@ -79,30 +80,41 @@ fn shaped(children: BTreeMap<String, RawNode>) -> Vec<ChangeTreeNode> {
     folders
 }
 
+/// Duplicate paths are possible in one diff (e.g. across repos): keep them as one row, with summed
+/// counts and the first status, so keys stay unique and no change is lost.
+fn file_node(name: String, path: String, files: &[FileDiff]) -> ChangeTreeNode {
+    let first = &files[0];
+    ChangeTreeNode {
+        path,
+        label: name,
+        kind: ChangeNodeKind::File,
+        status: Some(first.status),
+        additions: files.iter().map(|file| file.additions).sum(),
+        deletions: files.iter().map(|file| file.deletions).sum(),
+        files: files.len() as u32,
+        children: Vec::new(),
+    }
+}
+
 fn convert(name: String, raw: RawNode) -> ChangeTreeNode {
-    if let Some(file) = raw.file {
-        return ChangeTreeNode {
-            path: raw.path,
-            label: name,
-            kind: ChangeNodeKind::File,
-            status: Some(file.status),
-            additions: file.additions,
-            deletions: file.deletions,
-            files: 1,
-            children: Vec::new(),
-        };
+    let children = shaped(raw.children);
+    if children.is_empty() && !raw.files.is_empty() {
+        return file_node(name, raw.path, &raw.files);
     }
     let path = raw.path;
-    let children = shaped(raw.children);
+    let mut all = children;
+    if !raw.files.is_empty() {
+        all.push(file_node(name.clone(), path.clone(), &raw.files));
+    }
     let mut node = ChangeTreeNode {
         path,
         label: format!("{name}/"),
         kind: ChangeNodeKind::Folder,
         status: None,
-        additions: children.iter().map(|child| child.additions).sum(),
-        deletions: children.iter().map(|child| child.deletions).sum(),
-        files: children.iter().map(|child| child.files).sum(),
-        children,
+        additions: all.iter().map(|child| child.additions).sum(),
+        deletions: all.iter().map(|child| child.deletions).sum(),
+        files: all.iter().map(|child| child.files).sum(),
+        children: all,
     };
     collapse(&mut node);
     node
@@ -207,6 +219,44 @@ mod tests {
         assert_eq!(tree[0].kind, ChangeNodeKind::File);
         assert_eq!(tree[0].label, "README.md");
         assert_eq!(tree[0].status, Some(DiffStatus::Modified));
+    }
+
+    #[test]
+    fn a_path_that_is_both_file_and_folder_keeps_both_rows() {
+        let files = [
+            file("a/foo", DiffStatus::Modified, 2, 0),
+            file("a/foo/bar.ts", DiffStatus::Added, 5, 1),
+        ];
+        let tree = shape_change_tree(&files);
+        let folder = &tree[0];
+        assert_eq!(folder.label, "a/foo/");
+        assert_eq!(folder.files, 2);
+        assert_eq!(folder.children.len(), 2);
+        assert_eq!(folder.children[0].label, "bar.ts");
+        assert_eq!(folder.children[1].label, "foo");
+        assert_eq!(folder.children[1].kind, ChangeNodeKind::File);
+        assert_eq!(
+            (folder.children[1].additions, folder.children[1].deletions),
+            (2, 0)
+        );
+
+        let reversed = shape_change_tree(&files.into_iter().rev().collect::<Vec<_>>());
+        assert_eq!(reversed, tree, "order of diffs never changes the shape");
+    }
+
+    #[test]
+    fn duplicate_paths_are_counted_once_with_summed_counts() {
+        let files = [
+            file("src/a.rs", DiffStatus::Modified, 1, 1),
+            file("src/a.rs", DiffStatus::Added, 2, 0),
+        ];
+        let tree = shape_change_tree(&files);
+        assert_eq!(tree.len(), 1);
+        assert_eq!(tree[0].children.len(), 1);
+        let row = &tree[0].children[0];
+        assert_eq!(row.label, "a.rs");
+        assert_eq!(row.files, 2);
+        assert_eq!((row.additions, row.deletions), (3, 1));
     }
 
     #[test]

@@ -396,6 +396,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 /* Changes and change brief */
 .changes-layout { display: grid; grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.35fr) minmax(280px, 0.9fr); gap: 16px; align-items: start; }
 .files-panel { position: sticky; top: 0; }
+.files-panel .panel-head { flex-wrap: wrap; }
+.files-panel .panel-actions { margin-left: auto; }
 .file-list { max-height: 70vh; overflow: auto; }
 .file-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line-soft); background: transparent; text-align: left; }
 .file-item:hover, .file-item[aria-current='true'] { background: var(--panel-3); }

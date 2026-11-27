@@ -42,6 +42,7 @@ pub(crate) async fn general_patch(
 ) -> Result<Json<GeneralSettingsView>, ApiError> {
     let path = &state.inner.settings_path;
     let catalog = installed_catalog(&state).await;
+    let _guard = state.inner.settings_write.lock().await;
     let mut config = settings::read(path);
     settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
     remember_first_model(&mut config, &catalog);

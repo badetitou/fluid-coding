@@ -22,9 +22,11 @@ one checkout.
    wasm32. React never reshapes the tree; it only flattens the returned nodes into visible rows.
 2. **One batched answer.** `GET /api/changes` now returns `{ files, tree }` with the flat diffs and
    the same diffs shaped once in Rust. No second git diff and no extra request when switching mode.
-   `ChangeTreeNode`, `changesResponseSchema` and the shared fixture
-   `fixtures/contracts/change-tree.json` are validated on both sides; older clients must read
-   `files`.
+   `ChangeTreeNode`, `changesResponseSchema` and the shared fixtures
+   `fixtures/contracts/change-tree.json` and `fixtures/contracts/changes-response.json` are
+   validated on both sides. This is an intentional contract break: a stale client that still
+   expects an array fails validation rather than silently showing a partial tree. The macOS app
+   embeds matching web assets, so mixed versions are not a supported pairing.
 3. **The mode is machine-level General settings.** `changesViewMode: 'list' | 'tree'` defaults to
    `list`, lives in `~/.fluid-coding/general-settings.json` and is read/ patched through
    `/api/settings/general`; it is never stored in `.fluid/`, browser storage or the URL. The
@@ -37,10 +39,15 @@ one checkout.
 
 ## Consequences
 
-- Contract break is contained: one endpoint changes from an array to an object; the zod schema and
-  the web loader move together, and the server route test proves both lists start empty.
+- The contract break is deliberate and small: one endpoint changes from an array to an object; the
+  zod schema and the web loader move together, the server route test proves both lists start empty,
+  and a shared response fixture is parsed by Rust and zod.
 - Legacy settings files without `changesViewMode` parse to `list`; unknown values are rejected by
   both Rust and zod.
+- A path that is both a file and a directory (file→directory transition) keeps both rows, and
+  duplicate paths aggregate into one row: no changed file disappears from the tree.
+- General settings writes are serialized server-side (`settings_write` mutex), so a Changes toggle
+  cannot lose a concurrent provider/model patch from the dock or another field.
 - The tree is derived per changes response, not cached in the repository or in React state; a new
   review target naturally produces a new tree on the next load.
 - Bundle check stays under the 150 KiB gzip initial-JS budget (142.0 KiB measured on this branch).

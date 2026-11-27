@@ -1,5 +1,6 @@
+import type { KeyboardEvent } from 'react';
 import type { FileTreeNode } from '../../mock/data';
-import { statusLetter, visibleTreeRows } from './model';
+import { statusLetter, treeFocusAfterKey, visibleTreeRows } from './model';
 
 interface ChangesTreeProps {
   nodes: FileTreeNode[];
@@ -8,6 +9,8 @@ interface ChangesTreeProps {
   onToggle(path: string): void;
   onSelect(path: string): void;
 }
+
+const arrows = ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'] as const;
 
 /** Renders the rows already shaped by `fluid-core`; expand/collapse is the only local state. */
 export function ChangesTree({
@@ -18,18 +21,39 @@ export function ChangesTree({
   onSelect,
 }: ChangesTreeProps) {
   const rows = visibleTreeRows(nodes, collapsed);
+  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    const key = arrows.find((candidate) => candidate === event.key);
+    if (!key) return;
+    const source = (event.target as HTMLElement).closest<HTMLButtonElement>('.tree-row');
+    const path = source?.dataset.path;
+    if (!path) return;
+    event.preventDefault();
+    const move = treeFocusAfterKey(rows, path, key, collapsed);
+    if (!move) return;
+    if (move.toggle) onToggle(move.toggle);
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('.tree-row');
+    Array.from(buttons)
+      .find((button) => button.dataset.path === move.path)
+      ?.focus();
+  };
+
   return (
-    <ul className="file-list tree-list">
+    <ul className="file-list tree-list" role="tree" aria-label="Changed files" onKeyDown={onKeyDown}>
       {rows.map((row) => {
         const { node, depth, hasChildren, collapsed: isCollapsed } = row;
+        const label = hasChildren ? `${node.label} ${node.files} changed files` : node.label;
         return (
-          <li key={node.path}>
+          <li key={node.path} role="none">
             <button
               type="button"
+              role="treeitem"
+              data-path={node.path}
               className={`file-item tree-row${hasChildren ? ' is-folder' : ''}`}
               style={{ paddingLeft: 12 + depth * 14 }}
-              aria-current={node.kind === 'file' && node.path === selectedPath ? 'true' : undefined}
+              aria-level={depth + 1}
               aria-expanded={hasChildren ? !isCollapsed : undefined}
+              aria-selected={node.kind === 'file' && node.path === selectedPath ? true : undefined}
+              aria-label={hasChildren ? `${label}, ${isCollapsed ? 'collapsed' : 'expanded'}` : label}
               title={node.path}
               onClick={() => (hasChildren ? onToggle(node.path) : onSelect(node.path))}
             >

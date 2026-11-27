@@ -27,7 +27,7 @@ export function ChangesPage() {
     }),
     { additions: 0, deletions: 0 },
   );
-  const empty = fileChanges.length === 0 && fileTree.length === 0;
+  const empty = mode === 'tree' ? fileTree.length === 0 : fileChanges.length === 0;
 
   return (
     <div className="page">
@@ -50,7 +50,7 @@ export function ChangesPage() {
           title="Files"
           subtitle={`${fileChanges.length} changed · ${formatSigned(totals.additions - totals.deletions)} net`}
           actions={
-            <div className="segmented" aria-label="Changes view mode">
+            <div className="segmented" role="group" aria-label="Changes view mode">
               {modes.map((option) => (
                 <button
                   key={option}
@@ -58,6 +58,7 @@ export function ChangesPage() {
                   className="filter-btn"
                   data-active={mode === option}
                   aria-pressed={mode === option}
+                  title={option === 'list' ? 'One row per changed file' : 'Group files by folder'}
                   onClick={() => setMode(option)}
                 >
                   {option === 'list' ? 'List' : 'Tree'}

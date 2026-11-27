@@ -123,6 +123,40 @@ async fn general_patch_persists_to_the_resolved_settings_path() {
 }
 
 #[tokio::test]
+async fn concurrent_general_patches_do_not_lose_each_other() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let workspace = std::env::temp_dir().join(format!(
+        "fluid-settings-parallel-{nanos}-{}",
+        std::process::id()
+    ));
+    let state = crate::AppState::try_new_in(workspace.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    let (first, second) = tokio::join!(
+        write_on(
+            &router,
+            Method::PATCH,
+            "/api/settings/general",
+            json!({ "changesViewMode": "tree" }),
+        ),
+        write_on(
+            &router,
+            Method::PATCH,
+            "/api/settings/general",
+            json!({ "railPosition": "right" }),
+        ),
+    );
+    assert_eq!(first.0, StatusCode::OK);
+    assert_eq!(second.0, StatusCode::OK);
+    let reloaded = get_json(&router, "/api/settings/general").await;
+    assert_eq!(reloaded["changesViewMode"], "tree");
+    assert_eq!(reloaded["railPosition"], "right");
+    let _ = std::fs::remove_dir_all(workspace);
+}
+
+#[tokio::test]
 async fn project_view_parses_without_a_configured_project() {
     let value = get_json(&app(), "/api/settings/project").await;
     let view: super::project::ProjectSettingsView = serde_json::from_value(value).expect("view");

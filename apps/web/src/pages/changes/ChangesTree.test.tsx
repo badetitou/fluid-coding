@@ -45,6 +45,8 @@ describe('ChangesTree', () => {
     expect(html.match(/class="file-item/g)).toHaveLength(2);
     expect(html).toContain('title="repo/apps/web/src/features"');
     expect(html).toContain('title="');
+    expect(html).toContain('role="tree"');
+    expect(html).toContain('aria-level="2"');
     expect(html).toContain('one-file-that-needs-ellipsis.ts');
   });
 

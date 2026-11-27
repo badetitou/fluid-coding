@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangesViewMode, GeneralSettingsView } from '@fluid-coding/contracts';
 import { settingsApi } from '../../api/settings';
 import {
@@ -24,16 +24,23 @@ function errorMessage(error: unknown): string {
 export function useChangesViewMode(): ChangesViewModeController {
   const [mode, setModeState] = useState<ChangesViewMode>('list');
   const [error, setError] = useState<string | null>(null);
+  const confirmed = useRef<ChangesViewMode>('list');
+  const generation = useRef(0);
 
   useEffect(() => {
     let active = true;
     void settingsApi.general().then(
-      (view) => { if (active) setModeState(view.changesViewMode); },
+      (view) => {
+        confirmed.current = view.changesViewMode;
+        if (active && generation.current === 0) setModeState(view.changesViewMode);
+      },
       (cause: unknown) => { if (active) setError(errorMessage(cause)); },
     );
     const onSettings = (event: Event) => {
       const view = (event as CustomEvent<GeneralSettingsView>).detail;
-      if (view) setModeState(view.changesViewMode);
+      if (!view) return;
+      confirmed.current = view.changesViewMode;
+      if (generation.current === 0) setModeState(view.changesViewMode);
     };
     window.addEventListener(generalSettingsChangedEvent, onSettings);
     window.addEventListener(generalSettingsExternalEvent, onSettings);
@@ -45,20 +52,24 @@ export function useChangesViewMode(): ChangesViewModeController {
   }, []);
 
   const setMode = useCallback((next: ChangesViewMode) => {
-    const previous = mode;
+    generation.current += 1;
+    const request = generation.current;
     setModeState(next);
     void settingsApi.patchGeneral({ changesViewMode: next }).then(
       (view) => {
+        if (request !== generation.current) return;
+        confirmed.current = view.changesViewMode;
         setModeState(view.changesViewMode);
         setError(null);
         announceExternalGeneralSettings(view);
       },
       (cause: unknown) => {
-        setModeState(previous);
+        if (request !== generation.current) return;
+        setModeState(confirmed.current);
         setError(errorMessage(cause));
       },
     );
-  }, [mode]);
+  }, []);
 
   return { mode, error, setMode };
 }

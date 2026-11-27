@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FileTreeNode } from '../../mock/data';
-import { toggledFolder, visibleTreeRows } from './model';
+import { toggledFolder, treeFocusAfterKey, visibleTreeRows } from './model';
 
 const file = (path: string, label = path): FileTreeNode => ({
   path,
@@ -47,6 +47,25 @@ describe('changes view model', () => {
       'src/',
       'a.ts',
     ]);
+  });
+
+  it('navigates rows with arrows and expands or collapses a folder in place', () => {
+    const tree = [folder('src', 'src/', [file('src/a.ts', 'a.ts'), file('src/b.ts', 'b.ts')])];
+    const collapsed = new Set<string>();
+    const rows = visibleTreeRows(tree, collapsed);
+    expect(treeFocusAfterKey(rows, 'src', 'ArrowDown', collapsed)).toEqual({ path: 'src/a.ts' });
+    expect(treeFocusAfterKey(rows, 'src/a.ts', 'ArrowDown', collapsed)).toEqual({ path: 'src/b.ts' });
+    expect(treeFocusAfterKey(rows, 'src/a.ts', 'ArrowLeft', collapsed)).toEqual({ path: 'src' });
+    expect(treeFocusAfterKey(rows, 'src', 'ArrowRight', collapsed)).toEqual({ path: 'src/a.ts' });
+    expect(treeFocusAfterKey(rows, 'src', 'ArrowLeft', collapsed)).toEqual({
+      path: 'src',
+      toggle: 'src',
+    });
+    expect(treeFocusAfterKey(rows, 'src', 'ArrowRight', new Set(['src']))).toEqual({
+      path: 'src',
+      toggle: 'src',
+    });
+    expect(treeFocusAfterKey(rows, 'src', 'ArrowUp', collapsed)).toBeNull();
   });
 
   it('keeps an empty tree and a long path honest', () => {
