@@ -56,14 +56,43 @@ fn secured_app(state: AppState, policy: security::Policy) -> Router {
     security::secure(app(state), policy)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Surface {
+    Loopback,
+    Lan,
+}
+
 fn app(state: AppState) -> Router {
-    let api = routes::api(state.clone());
-    let telemetry = Router::new()
-        .route(
-            "/_telemetry/v1/traces",
-            post(telemetry::ingest).layer(DefaultBodyLimit::max(telemetry::MAX_OTLP_BYTES + 1)),
-        )
-        .with_state(state);
+    build(state, Surface::Loopback)
+}
+
+/// The router of the opt-in pairing listener (ADR-0049): same API and assets, but every API call
+/// needs a paired device, pairing management is absent and the Host must be the LAN address.
+pub(crate) fn lan_app(state: AppState, origin: &str) -> Router {
+    let service = state.inner.pairing.clone();
+    let guarded = build(state, Surface::Lan).layer(middleware::from_fn_with_state(
+        service,
+        pairing::require_device,
+    ));
+    security::secure(guarded, security::Policy::for_origin(origin))
+}
+
+fn build(state: AppState, surface: Surface) -> Router {
+    let pairing = match surface {
+        Surface::Loopback => pairing::manage_routes(state.clone()),
+        Surface::Lan => pairing::lan_routes(state.clone()),
+    };
+    let api = routes::api(state.clone()).merge(pairing);
+    let telemetry = if surface == Surface::Loopback {
+        Router::new()
+            .route(
+                "/_telemetry/v1/traces",
+                post(telemetry::ingest).layer(DefaultBodyLimit::max(telemetry::MAX_OTLP_BYTES + 1)),
+            )
+            .with_state(state)
+    } else {
+        Router::new()
+    };
 
     let dist = std::env::var("FLUID_WEB_DIST").unwrap_or_else(|_| "apps/web/dist".into());
     let index = PathBuf::from(&dist).join("index.html");
