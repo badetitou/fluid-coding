@@ -6,3 +6,16 @@ html, body { overflow-x: hidden; overscroll-behavior-y: none; }
   .topbar { padding-top: calc(8px + var(--safe-top)); padding-left: calc(14px + var(--safe-left)); padding-right: calc(14px + var(--safe-right)); }
   .status-bar { padding-left: calc(14px + var(--safe-left)); padding-right: calc(14px + var(--safe-right)); overflow-x: auto; }
 }
+
+/* Primary nav becomes a bottom tab bar that sits above the home indicator. */
+@media (max-width: 720px) {
+  .app-shell, .app-shell[data-rail-position], .app-shell[data-rail-position='right'] { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .app-shell[data-rail-position] .shell-main { grid-row: 2; }
+  .app-shell[data-rail-position] .nav-rail { grid-row: 3; position: relative; z-index: 4; gap: 0; padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); overflow: hidden; border-top: 1px solid var(--line); border-bottom: 0; background: var(--bg-2); }
+  .nav-rail .nav-list, .nav-rail .nav-list-bottom { display: contents; }
+  .nav-rail .rail-spacer { display: none; }
+  .nav-rail li { flex: 1 1 0; min-width: 0; }
+  .nav-item { min-width: 0; min-height: 52px; padding: 6px 0; }
+  .nav-label { font-size: 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .nav-badge { top: 4px; right: 4px; }
+}
