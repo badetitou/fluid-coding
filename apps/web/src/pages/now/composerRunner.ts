@@ -64,7 +64,8 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
     dispatch({ type: 'create' });
     createTaskSet(client, items)
       .then((tasks) => {
-        dispatch({ type: 'create-ok', text: `Created ${tasks.length} issues in the local board.`, key: tasks[0]?.key ?? '' });
+        const where = tasks.every((task) => task.source === 'local') ? ' in the local board' : '';
+        dispatch({ type: 'create-ok', text: `Created ${tasks.length} issues${where}.`, key: tasks[0]?.key ?? '' });
         runner.onCreated();
       })
       .catch((cause: unknown) => createFailed(cause, cause instanceof SetCreationError && cause.created.length > 0));
