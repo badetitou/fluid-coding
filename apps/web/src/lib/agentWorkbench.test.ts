@@ -57,6 +57,23 @@ describe('agentWorkbenchReducer', () => {
     expect(loaded.response?.session).toBe('agent-2');
   });
 
+  it('keeps the viewer mode when reopening a conversation recorded in another mode', () => {
+    const loaded = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'auto' }, { type: 'loadSession', value: {
+      id: 'chat-2', title: 'Old', createdAt: '2026-01-01', updatedAt: '2026-01-02',
+      taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [],
+    } });
+    expect(loaded.trust).toBe('auto');
+  });
+
+  it('keeps the chosen mode when a new conversation starts', () => {
+    const reset = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'edit' }, { type: 'reset' });
+    expect(reset.trust).toBe('edit');
+  });
+
+  it('starts in auto', () => {
+    expect(initialAgentWorkbenchState.trust).toBe('auto');
+  });
+
   it('starts a clean conversation without losing settings or checkpoints', () => {
     const settings = mockGeneralView();
     const configured = {

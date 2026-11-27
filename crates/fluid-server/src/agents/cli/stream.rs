@@ -11,6 +11,9 @@ use serde_json::Value;
 #[derive(Debug, Default)]
 pub(super) struct StreamState {
     announced: HashSet<String>,
+    /// Sub-agents opencode started: the call that started each, and the session it runs in. Its
+    /// events are not in this stream; they are read from the session once the run has ended.
+    subagents: Vec<(String, String)>,
 }
 
 impl StreamState {
@@ -20,7 +23,20 @@ impl StreamState {
             return Vec::new();
         };
         match provider_id {
-            "claude" => self.claude(&value),
+            "claude" => {
+                let events = self.claude(&value);
+                // Output of a sub-agent names the tool call that started it; the top level has none.
+                match str_field(&value, "parent_tool_use_id") {
+                    Some(parent) => events
+                        .into_iter()
+                        .map(|event| AgentEvent::Nested {
+                            parent: parent.clone(),
+                            event: Box::new(event),
+                        })
+                        .collect(),
+                    None => events,
+                }
+            }
             "opencode" => self.opencode(&value),
             _ => Vec::new(),
         }
@@ -104,7 +120,15 @@ impl StreamState {
                 let summary = state
                     .and_then(|state| state.get("input"))
                     .map(input_summary);
+                let is_subagent = SUBAGENT_TOOLS.contains(&name.as_str());
                 events.extend(self.start(id.clone(), name, summary.unwrap_or_default()));
+                if is_subagent {
+                    if let Some(session) = state.and_then(subagent_session) {
+                        if !self.subagents.iter().any(|(call, _)| *call == id) {
+                            self.subagents.push((id.clone(), session));
+                        }
+                    }
+                }
                 let status = state
                     .and_then(|state| state.get("status"))
                     .and_then(Value::as_str);
@@ -129,6 +153,11 @@ impl StreamState {
         }
     }
 
+    /// The sub-agents this stream started, as (call id, session id).
+    pub(super) fn subagents(&self) -> &[(String, String)] {
+        &self.subagents
+    }
+
     /// A tool start, once per id.
     fn start(&mut self, id: String, name: String, summary: String) -> Option<AgentEvent> {
         if !self.announced.insert(id.clone()) {
@@ -140,8 +169,88 @@ impl StreamState {
             summary: ToolActivity::preview(&summary),
             status: ToolStatus::Running,
             output: None,
+            run: None,
         }))
     }
+}
+
+/// Tool names opencode uses for a sub-agent.
+const SUBAGENT_TOOLS: [&str; 2] = ["subagent", "task"];
+
+/// The session a sub-agent runs in, from the metadata opencode attaches to its call. The id sits
+/// under `metadata.sessionID`, or one level deeper under `metadata.metadata`.
+fn subagent_session(state: &Value) -> Option<String> {
+    let metadata = state.get("metadata")?;
+    str_field(metadata, "sessionID").or_else(|| {
+        metadata
+            .get("metadata")
+            .and_then(|inner| str_field(inner, "sessionID"))
+    })
+}
+
+/// The events of a sub-agent, read from its exported session (`opencode session export`). Its
+/// text and tool calls are nested under the call that started it. Reasoning is not shown.
+pub(super) fn transcript_events(export: &Value, parent: &str) -> Vec<AgentEvent> {
+    let nested = |event: AgentEvent| AgentEvent::Nested {
+        parent: parent.to_string(),
+        event: Box::new(event),
+    };
+    let mut events = Vec::new();
+    let messages = export.get("messages").and_then(Value::as_array);
+    for message in messages.into_iter().flatten() {
+        if message.get("type").and_then(Value::as_str) != Some("assistant") {
+            continue;
+        }
+        let blocks = message.get("content").and_then(Value::as_array);
+        for block in blocks.into_iter().flatten() {
+            match block.get("type").and_then(Value::as_str) {
+                Some("text") => {
+                    if let Some(text) =
+                        str_field(block, "text").filter(|text| !text.trim().is_empty())
+                    {
+                        events.push(nested(AgentEvent::Text(text)));
+                    }
+                }
+                Some("tool") => {
+                    let (Some(id), Some(state)) = (str_field(block, "id"), block.get("state"))
+                    else {
+                        continue;
+                    };
+                    let name = str_field(block, "name").unwrap_or_else(|| "tool".into());
+                    let summary = state.get("input").map(input_summary).unwrap_or_default();
+                    events.push(nested(AgentEvent::ToolStarted(ToolActivity {
+                        id: id.clone(),
+                        name,
+                        summary: ToolActivity::preview(&summary),
+                        status: ToolStatus::Running,
+                        output: None,
+                        run: None,
+                    })));
+                    match state.get("status").and_then(Value::as_str) {
+                        Some("completed") => events.push(nested(AgentEvent::ToolFinished {
+                            id,
+                            status: ToolStatus::Done,
+                            output: state
+                                .get("content")
+                                .map(result_text)
+                                .filter(|text| !text.is_empty()),
+                        })),
+                        Some("error") => events.push(nested(AgentEvent::ToolFinished {
+                            id,
+                            status: ToolStatus::Failed,
+                            output: state
+                                .get("error")
+                                .map(result_text)
+                                .filter(|text| !text.is_empty()),
+                        })),
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    events
 }
 
 /// The final answer text of a finished run, when the provider reports one as a result event.
@@ -184,7 +293,15 @@ fn str_field(value: &Value, name: &str) -> Option<String> {
 /// The part of a tool's input a reader needs at a glance: a command, a path or a pattern. Other
 /// inputs fall back to their compact JSON.
 fn input_summary(input: &Value) -> String {
-    const KEYS: [&str; 6] = ["command", "file_path", "path", "pattern", "url", "query"];
+    const KEYS: [&str; 7] = [
+        "command",
+        "file_path",
+        "path",
+        "pattern",
+        "url",
+        "query",
+        "description",
+    ];
     if let Some(text) = KEYS
         .iter()
         .find_map(|key| input.get(*key).and_then(Value::as_str))
@@ -282,6 +399,7 @@ mod tests {
                 summary: "cargo test -p fluid-core".into(),
                 status: ToolStatus::Running,
                 output: None,
+                run: None,
             })]
         );
         // The same block repeated in a later event is not a second call.
@@ -330,6 +448,79 @@ mod tests {
                 status: ToolStatus::Done,
                 output: Some("fn main() {}".into()),
             }
+        );
+    }
+
+    #[test]
+    fn claude_sub_agent_output_is_nested_under_its_task_call() {
+        let mut state = StreamState::default();
+        let task = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"task_1","name":"Task","input":{"description":"Find the parser","prompt":"long prompt"}}]}}"#;
+        let started = state.line("claude", task);
+        assert!(matches!(
+            &started[0],
+            AgentEvent::ToolStarted(tool) if tool.name == "Task" && tool.summary == "Find the parser"
+        ));
+        let inner = r#"{"type":"stream_event","parent_tool_use_id":"task_1","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Looking."}}}"#;
+        assert_eq!(
+            state.line("claude", inner),
+            vec![AgentEvent::Nested {
+                parent: "task_1".into(),
+                event: Box::new(AgentEvent::Text("Looking.".into())),
+            }]
+        );
+    }
+
+    #[test]
+    fn opencode_subagent_call_records_its_session() {
+        let mut state = StreamState::default();
+        let call = r#"{"type":"tool_use","part":{"id":"call_sub","tool":"subagent","state":{"status":"completed","input":{"description":"Read note.txt","prompt":"long"},"output":"started","metadata":{"metadata":{"sessionID":"ses_child"}}}}}"#;
+        let events = state.line("opencode", call);
+        assert!(matches!(
+            &events[0],
+            AgentEvent::ToolStarted(tool) if tool.name == "subagent" && tool.summary == "Read note.txt"
+        ));
+        assert_eq!(
+            state.subagents(),
+            [("call_sub".to_string(), "ses_child".to_string())]
+        );
+    }
+
+    #[test]
+    fn an_exported_sub_agent_session_becomes_nested_events() {
+        let export: Value = serde_json::from_str(
+            r#"{"messages":[
+                {"type":"user","text":"Read note.txt"},
+                {"type":"assistant","content":[
+                    {"type":"reasoning","text":"thinking"},
+                    {"type":"tool","id":"call_r","name":"read","state":{"status":"completed","input":{"path":"note.txt"},"content":[{"type":"text","text":"1: hello"}]}}
+                ]},
+                {"type":"assistant","content":[{"type":"text","text":"hello"}]},
+                {"type":"idle","outcome":"succeeded"}
+            ]}"#,
+        )
+        .expect("export json");
+        let nested = |event| AgentEvent::Nested {
+            parent: "call_sub".into(),
+            event: Box::new(event),
+        };
+        assert_eq!(
+            transcript_events(&export, "call_sub"),
+            vec![
+                nested(AgentEvent::ToolStarted(ToolActivity {
+                    id: "call_r".into(),
+                    name: "read".into(),
+                    summary: "note.txt".into(),
+                    status: ToolStatus::Running,
+                    output: None,
+                    run: None,
+                })),
+                nested(AgentEvent::ToolFinished {
+                    id: "call_r".into(),
+                    status: ToolStatus::Done,
+                    output: Some("1: hello".into()),
+                }),
+                nested(AgentEvent::Text("hello".into())),
+            ]
         );
     }
 

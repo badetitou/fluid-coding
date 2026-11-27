@@ -1,5 +1,5 @@
 use super::{PluginError, PluginManifest, edit::PatchProposal};
-use crate::sessions::{ToolActivity, ToolStatus};
+use crate::sessions::{AgentTranscript, ToolActivity, ToolStatus};
 use serde::{Deserialize, Serialize};
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -47,6 +47,11 @@ pub enum AgentEvent {
     Text(String),
     /// A tool call started.
     ToolStarted(ToolActivity),
+    /// An event produced inside a sub-agent: `parent` is the id of the tool call that started it.
+    Nested {
+        parent: String,
+        event: Box<AgentEvent>,
+    },
     /// A tool call returned, or failed. Only `status`, `output` and the id are meaningful here.
     ToolFinished {
         id: String,
@@ -82,53 +87,97 @@ pub trait AgentPort: Send + Sync {
     }
 }
 
-/// What a running turn has shown so far, built from its progress events. Text between tool calls
-/// becomes separate segments; a tool's result is attached to the tool that started it.
+/// What a running turn has shown so far, built from its progress events.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunProgress {
-    segments: Vec<String>,
-    current: String,
-    tools: Vec<ToolActivity>,
+    root: AgentTranscript,
 }
 
 impl RunProgress {
     pub fn apply(&mut self, event: AgentEvent) {
-        match event {
-            AgentEvent::Text(fragment) => self.current.push_str(&fragment),
-            AgentEvent::ToolStarted(tool) => {
-                self.close_segment();
-                if !self.tools.iter().any(|known| known.id == tool.id) {
-                    self.tools.push(tool);
-                }
-            }
-            AgentEvent::ToolFinished { id, status, output } => {
-                if let Some(tool) = self.tools.iter_mut().find(|tool| tool.id == id) {
-                    tool.status = status;
-                    tool.output = output;
-                }
-            }
-        }
+        self.root.apply(event);
     }
 
     /// The text so far, one entry per segment, the open segment last.
     pub fn messages(&self) -> Vec<String> {
-        let mut messages = self.segments.clone();
-        if !self.current.trim().is_empty() {
-            messages.push(self.current.trim_end().to_string());
-        }
-        messages
+        self.root.visible_messages()
     }
 
     pub fn tools(&self) -> &[ToolActivity] {
-        &self.tools
+        &self.root.tools
+    }
+}
+
+impl AgentTranscript {
+    fn apply(&mut self, event: AgentEvent) {
+        match event {
+            AgentEvent::Text(fragment) => self.push_text(&fragment),
+            AgentEvent::ToolStarted(tool) => {
+                self.close_segment();
+                if find_tool_mut(&mut self.tools, &tool.id).is_none() {
+                    self.tools.push(tool);
+                }
+            }
+            AgentEvent::ToolFinished { id, status, output } => {
+                if let Some(tool) = find_tool_mut(&mut self.tools, &id) {
+                    tool.status = status;
+                    tool.output = output;
+                }
+            }
+            AgentEvent::Nested { parent, event } => {
+                match find_tool_mut(&mut self.tools, &parent) {
+                    Some(tool) => tool
+                        .run
+                        .get_or_insert_with(AgentTranscript::default)
+                        .apply(*event),
+                    // A sub-agent whose call was never announced is shown with the conversation
+                    // rather than dropped: its text is not lost, only its place is.
+                    None => self.apply(*event),
+                }
+            }
+        }
+    }
+
+    fn push_text(&mut self, fragment: &str) {
+        match self.messages.last_mut() {
+            Some(last) if self.open => last.push_str(fragment),
+            _ => self.messages.push(fragment.to_string()),
+        }
+        self.open = true;
     }
 
     fn close_segment(&mut self) {
-        let text = std::mem::take(&mut self.current);
-        if !text.trim().is_empty() {
-            self.segments.push(text.trim_end().to_string());
+        if self.open {
+            if let Some(last) = self.messages.last_mut() {
+                let trimmed = last.trim_end().to_string();
+                *last = trimmed;
+            }
+            self.open = false;
         }
     }
+
+    fn visible_messages(&self) -> Vec<String> {
+        self.messages
+            .iter()
+            .filter(|message| !message.trim().is_empty())
+            .map(|message| message.trim_end().to_string())
+            .collect()
+    }
+}
+
+/// A tool call anywhere in the tree: a sub-agent's own calls live inside its parent's `run`.
+fn find_tool_mut<'a>(tools: &'a mut [ToolActivity], id: &str) -> Option<&'a mut ToolActivity> {
+    if let Some(index) = tools.iter().position(|tool| tool.id == id) {
+        return Some(&mut tools[index]);
+    }
+    for tool in tools.iter_mut() {
+        if let Some(run) = tool.run.as_mut()
+            && let Some(found) = find_tool_mut(&mut run.tools, id)
+        {
+            return Some(found);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -142,6 +191,7 @@ mod progress_tests {
             summary: "src/lib.rs".into(),
             status: ToolStatus::Running,
             output: None,
+            run: None,
         }
     }
 
@@ -180,5 +230,42 @@ mod progress_tests {
         });
         assert!(progress.tools().is_empty());
         assert!(progress.messages().is_empty());
+    }
+
+    #[test]
+    fn a_sub_agent_keeps_its_own_text_and_tools_under_its_call() {
+        let mut progress = RunProgress::default();
+        progress.apply(AgentEvent::ToolStarted(tool("task")));
+        progress.apply(AgentEvent::Nested {
+            parent: "task".into(),
+            event: Box::new(AgentEvent::Text("Searching.".into())),
+        });
+        progress.apply(AgentEvent::Nested {
+            parent: "task".into(),
+            event: Box::new(AgentEvent::ToolStarted(tool("inner"))),
+        });
+        // A sub-sub-agent is found through its parent, wherever that parent sits in the tree.
+        progress.apply(AgentEvent::Nested {
+            parent: "inner".into(),
+            event: Box::new(AgentEvent::Text("Deeper.".into())),
+        });
+        let run = progress.tools()[0].run.clone().expect("sub-agent run");
+        assert_eq!(run.messages, ["Searching."]);
+        assert_eq!(
+            run.tools[0].run.as_ref().expect("deeper run").messages,
+            ["Deeper."]
+        );
+        // The conversation itself stays empty: the sub-agent's text is not shown twice.
+        assert!(progress.messages().is_empty());
+    }
+
+    #[test]
+    fn a_sub_agent_with_no_announced_call_is_shown_with_the_conversation() {
+        let mut progress = RunProgress::default();
+        progress.apply(AgentEvent::Nested {
+            parent: "ghost".into(),
+            event: Box::new(AgentEvent::Text("Lost place, kept text.".into())),
+        });
+        assert_eq!(progress.messages(), ["Lost place, kept text."]);
     }
 }

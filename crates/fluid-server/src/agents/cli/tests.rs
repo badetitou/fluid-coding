@@ -325,3 +325,46 @@ EOF_STREAM
     // The settled answer is the contract's messages, not the raw result envelope.
     assert_eq!(response.messages, ["Parser read."]);
 }
+
+#[cfg(unix)]
+#[test]
+fn an_opencode_run_reports_its_sub_agent_from_the_exported_session() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // A stand-in for `opencode`: `session export <id>` prints the child session, any other call
+    // prints the run's event stream, which starts a sub-agent in session `ses_child`.
+    let script = std::env::temp_dir().join(format!("fluid-opencode-{}.sh", std::process::id()));
+    std::fs::write(
+        &script,
+        r#"#!/bin/sh
+if [ "$1" = "session" ]; then
+cat <<'EOF_EXPORT'
+{"messages":[{"type":"assistant","content":[{"type":"text","text":"hello probe"}]}]}
+EOF_EXPORT
+exit 0
+fi
+cat <<'EOF_STREAM'
+{"type":"tool_use","part":{"id":"call_sub","tool":"subagent","state":{"status":"completed","input":{"description":"Read note.txt"},"output":"started","metadata":{"metadata":{"sessionID":"ses_child"}}}}}
+{"type":"text","part":{"text":"done"}}
+EOF_STREAM
+"#,
+    )
+    .expect("write stand-in");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+        .expect("make it executable");
+
+    let recorder = Arc::new(Recorder::default());
+    let progress: Arc<dyn fluid_core::AgentProgress> = recorder.clone();
+    let mut cfg = config(script.to_str().expect("utf-8 path"));
+    cfg.provider_id = "opencode".into();
+    let response = execute(&request(TrustMode::Propose), &cfg, Some(progress.as_ref()));
+    std::fs::remove_file(&script).ok();
+    let response = response.expect("stand-in succeeds");
+
+    let events = recorder.0.lock().expect("recorder").clone();
+    assert!(events.contains(&fluid_core::AgentEvent::Nested {
+        parent: "call_sub".into(),
+        event: Box::new(fluid_core::AgentEvent::Text("hello probe".into())),
+    }));
+    assert_eq!(response.messages, ["done"]);
+}

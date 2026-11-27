@@ -32,6 +32,8 @@ export {
   type ToolStatus,
   toolActivitySchema,
   type ToolActivity,
+  agentTranscriptSchema,
+  type AgentTranscript,
   agentStartResponseSchema,
   type AgentStartResponse,
   chatSessionSchema,
