@@ -1,7 +1,8 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { ChatTurn } from '@fluid-coding/contracts';
+import { Breadcrumbs } from './Breadcrumbs';
 import { ToolCalls } from './ToolCalls';
-import { visibleMessages } from './activityModel';
+import { resolveRunView } from './activityModel';
 
 interface AgentActivityProps {
   turns: ChatTurn[];
@@ -17,14 +18,18 @@ function UserTurn({ prompt }: { prompt: string }) {
 
 function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
   // A turn still running is stored as `pending`: its text and tool calls fill in as the run goes.
+  const [path, setPath] = useState<string[]>([]);
   const working = !turn || turn.pending;
-  const messages = turn ? visibleMessages(turn) : [];
+  const view = turn ? resolveRunView(turn, path, agent) : null;
+  const atRoot = !view || view.path.length === 0;
+  const messages = view?.messages ?? [];
   return <article className="chat-turn is-agent"><div className="chat-avatar" aria-hidden="true">✦</div>
     <div className="chat-content"><span className="chat-author">{agent}</span>
-      {turn ? <ToolCalls tools={turn.tools} /> : null}
+      {view && !atRoot ? <Breadcrumbs crumbs={view.crumbs} onNavigate={(depth) => setPath(view.path.slice(0, depth))} /> : null}
+      {view ? <ToolCalls tools={view.tools} onOpen={(id) => setPath([...view.path, id])} /> : null}
       {messages.map((message, index) =>
-        <p key={`${index}-${message.slice(0, 12)}`} className={working && index === messages.length - 1 ? 'is-streaming' : undefined}>{message}</p>)}
-      {working ? <div className="agent-working" role="status">
+        <p key={`${index}-${message.slice(0, 12)}`} className={working && atRoot && index === messages.length - 1 ? 'is-streaming' : undefined}>{message}</p>)}
+      {working && atRoot ? <div className="agent-working" role="status">
         <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>
         <small>Working…</small>
       </div> : null}

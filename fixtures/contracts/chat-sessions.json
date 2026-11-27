@@ -22,6 +22,25 @@
             "summary": "cargo test -p fluid-core",
             "status": "done",
             "output": "test result: ok"
+          },
+          {
+            "id": "toolu_2",
+            "name": "Task",
+            "summary": "Find the parser entry point",
+            "status": "done",
+            "output": "The entry point is parse_file in src/parser.ts.",
+            "run": {
+              "messages": ["Searching the parser module."],
+              "tools": [
+                {
+                  "id": "toolu_3",
+                  "name": "Grep",
+                  "summary": "parse_file",
+                  "status": "done",
+                  "output": "src/parser.ts:12"
+                }
+              ]
+            }
           }
         ]
       }

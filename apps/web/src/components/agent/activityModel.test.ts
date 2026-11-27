@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatTurn, ToolActivity } from '@fluid-coding/contracts';
-import { isAnswerContract, toolSummary, visibleMessages } from './activityModel';
+import { canOpenTool, isAnswerContract, resolveRunView, toolSummary, visibleMessages } from './activityModel';
 
 const turn = (overrides: Partial<ChatTurn>): ChatTurn => ({
   prompt: 'Fix the parser', agentSession: '', messages: [], patches: [], narrative: null,
@@ -44,5 +44,41 @@ describe('toolSummary', () => {
 
   it('reports failures once nothing is running', () => {
     expect(toolSummary([tool({ status: 'failed' }), tool({ id: 't2' })])).toBe('2 tool calls · 1 failed');
+  });
+});
+
+describe('resolveRunView', () => {
+  const subAgent = tool({
+    id: 'task-1', name: 'Task', summary: 'Find the parser',
+    run: { messages: ['Searching.', ''], tools: [tool({ id: 'grep-1', name: 'Grep', summary: 'parse_file', run: {
+      messages: ['Deeper.'], tools: [] } })] },
+  });
+
+  it('shows the conversation at the root', () => {
+    const view = resolveRunView(turn({ messages: ['Done.'], tools: [subAgent] }), [], 'claude');
+    expect(view).toEqual({ path: [], crumbs: ['claude'], messages: ['Done.'], tools: [subAgent] });
+  });
+
+  it('follows a breadcrumb path into nested sub-agents, labelled by their call', () => {
+    const view = resolveRunView(turn({ tools: [subAgent] }), ['task-1', 'grep-1'], 'claude');
+    expect(view.crumbs).toEqual(['claude', 'Find the parser', 'parse_file']);
+    expect(view.messages).toEqual(['Deeper.']);
+    expect(view.path).toEqual(['task-1', 'grep-1']);
+  });
+
+  it('ends the path where an id no longer exists', () => {
+    const view = resolveRunView(turn({ tools: [subAgent] }), ['task-1', 'gone'], 'claude');
+    expect(view.path).toEqual(['task-1']);
+    expect(view.messages).toEqual(['Searching.']);
+  });
+});
+
+describe('canOpenTool', () => {
+  it('opens sub-agent calls and any call that has a run', () => {
+    expect(canOpenTool(tool({ name: 'Task' }))).toBe(true);
+    expect(canOpenTool(tool({ name: 'Agent' }))).toBe(true);
+    expect(canOpenTool(tool({ name: 'subagent' }))).toBe(true);
+    expect(canOpenTool(tool({ name: 'Read' }))).toBe(false);
+    expect(canOpenTool(tool({ name: 'Read', run: { messages: [], tools: [] } }))).toBe(true);
   });
 });

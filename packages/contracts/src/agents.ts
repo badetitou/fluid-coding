@@ -112,14 +112,35 @@ export const toolStatusSchema = z.enum(['running', 'done', 'failed']);
 export type ToolStatus = z.infer<typeof toolStatusSchema>;
 
 /** Mirrors fluid_core::ToolActivity: one tool call an agent made during a run. */
-export const toolActivitySchema = z.object({
+export interface ToolActivity {
+  id: string;
+  name: string;
+  summary: string;
+  status: ToolStatus;
+  output?: string | null;
+  /** What a sub-agent did under this call; absent for an ordinary tool. */
+  run?: AgentTranscript | null;
+}
+
+/** Mirrors fluid_core::AgentTranscript: the text and tool calls of one run, or of one sub-agent. */
+export interface AgentTranscript {
+  messages: string[];
+  tools: ToolActivity[];
+}
+
+export const toolActivitySchema: z.ZodType<ToolActivity> = z.object({
   id: nonBlank,
   name: nonBlank,
   summary: z.string().default(''),
   status: toolStatusSchema,
   output: z.string().nullable().optional(),
+  run: z.lazy(() => agentTranscriptSchema).nullable().optional(),
 });
-export type ToolActivity = z.infer<typeof toolActivitySchema>;
+
+export const agentTranscriptSchema: z.ZodType<AgentTranscript> = z.lazy(() => z.object({
+  messages: z.array(z.string()).default([]),
+  tools: z.array(toolActivitySchema).default([]),
+}));
 
 export const chatTurnSchema = z.object({
   prompt: z.string(),

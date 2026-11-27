@@ -26,6 +26,14 @@ and polled its pending conversation (ADR-0029), so the transcript could hold a t
   with the parsed answer and keeps the tool calls.
 - Tool calls are stored on the turn (`ChatTurn.tools`) with a preview of their input and output,
   clipped to 2,000 characters.
+- Sub-agents: Claude marks the output of a sub-agent with `parent_tool_use_id`. That output becomes
+  `AgentEvent::Nested` and is stored under the call that started it (`ToolActivity.run`, an
+  `AgentTranscript`), recursively. The dock shows a breadcrumb path to reach it; the path is kept
+  as tool ids and ends where an id no longer exists. opencode runs a sub-agent in its own session, whose events are not in the run's stream. The
+  adapter records each sub-agent's session from the `subagent` call's metadata; once the run has
+  ended it reads that session back with `opencode session export <id>` and nests its text and tool
+  calls under the call. So opencode sub-agents appear when the run ends, not while they run. Reading
+  them live would mean polling the export during the run; not done.
 - The one-object answer contract is not shown while it streams: a segment that starts with `{` or a
   code fence is hidden until the run settles.
 

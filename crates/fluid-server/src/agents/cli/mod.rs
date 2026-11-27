@@ -13,7 +13,7 @@ use std::{
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 
-use fluid_core::{AgentProgress, AgentRequest, AgentResponse, PluginError};
+use fluid_core::{AgentEvent, AgentProgress, AgentRequest, AgentResponse, PluginError};
 use tokio::task::spawn_blocking;
 
 use crate::process_path::{child_path, resolve_program};
@@ -136,7 +136,7 @@ fn execute(
             buffer
         })
     });
-    let stdout_text = read_stdout(&run, config, progress)?;
+    let (stdout_text, subagents) = read_stdout(&run, config, progress)?;
     let status = run.wait().map_err(|error| {
         PluginError::new(
             config.plugin_id.clone(),
@@ -156,6 +156,9 @@ fn execute(
             config.plugin_id.clone(),
             format!("`{}` exited {status}: {detail}", config.command),
         ));
+    }
+    if let Some(progress) = progress {
+        report_subagents(&program, config, &subagents, progress);
     }
     let text = stdout_text.trim();
     if text.is_empty() {
@@ -180,15 +183,15 @@ fn execute(
     }
 }
 
-/// Reads the child's stdout line by line, reporting progress as each line arrives, and returns the
-/// whole output for the final parse.
+/// Reads the child's stdout line by line, reporting progress as each line arrives. Returns the whole
+/// output for the final parse, and the sub-agents the stream started.
 fn read_stdout(
     run: &RunHandle,
     config: &CliConfig,
     progress: Option<&dyn AgentProgress>,
-) -> Result<String, PluginError> {
+) -> Result<(String, Vec<(String, String)>), PluginError> {
     let Some(stdout) = run.child().stdout.take() else {
-        return Ok(String::new());
+        return Ok((String::new(), Vec::new()));
     };
     let mut state = StreamState::default();
     let mut collected = String::new();
@@ -207,5 +210,57 @@ fn read_stdout(
         collected.push_str(&line);
         collected.push('\n');
     }
-    Ok(collected)
+    Ok((collected, state.subagents().to_vec()))
+}
+
+/// opencode runs a sub-agent in its own session, and that session's events are not in the stream.
+/// Once the run has ended, each sub-agent is read back from its session and reported under its call.
+/// A session that cannot be read is reported as a note under its call, not dropped.
+fn report_subagents(
+    program: &str,
+    config: &CliConfig,
+    subagents: &[(String, String)],
+    progress: &dyn AgentProgress,
+) {
+    for (call, session) in subagents {
+        let events = match export_session(program, config, session) {
+            Ok(export) => stream::transcript_events(&export, call),
+            Err(error) => vec![AgentEvent::Nested {
+                parent: call.clone(),
+                event: Box::new(AgentEvent::Text(format!(
+                    "Could not read this sub-agent's activity: {error}"
+                ))),
+            }],
+        };
+        for event in events {
+            progress.emit(event);
+        }
+    }
+}
+
+/// `opencode session export <id>`: the session as JSON. It runs in the agent's directory, so the
+/// session resolves the same way the agent did.
+fn export_session(
+    program: &str,
+    config: &CliConfig,
+    session: &str,
+) -> Result<serde_json::Value, String> {
+    let mut command = Command::new(resolve_program(program));
+    command
+        .args(["session", "export", session])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(path) = child_path() {
+        command.env("PATH", path);
+    }
+    if let Some(workdir) = &config.cwd {
+        command.current_dir(workdir.path());
+    }
+    let output = command.output().map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("exit {}: {}", output.status, stderr.trim()));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())
 }

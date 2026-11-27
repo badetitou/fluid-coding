@@ -46,6 +46,24 @@ pub struct ToolActivity {
     pub status: ToolStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
+    /// What a sub-agent did, when this tool is one (Claude's Task tool). Its own text and tool
+    /// calls, in the order they happened, so the transcript can open the sub-agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<AgentTranscript>,
+}
+
+/// The text and tool calls of one agent run: the conversation itself, or a sub-agent inside it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentTranscript {
+    #[serde(default)]
+    pub messages: Vec<String>,
+    #[serde(default)]
+    pub tools: Vec<ToolActivity>,
+    /// True while the last message is still being written. It only exists while the run streams, so
+    /// it is not stored.
+    #[serde(skip)]
+    pub open: bool,
 }
 
 impl ToolActivity {

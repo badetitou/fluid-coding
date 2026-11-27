@@ -665,6 +665,15 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .tool-call[data-status="failed"] .tool-status { color: var(--danger, #c33); }
 .tool-call pre { max-height: 220px; overflow: auto; margin: 4px 0 4px 6px; padding: 8px; border-radius: 6px; background: var(--code-bg, var(--panel-2, transparent)); white-space: pre-wrap; overflow-wrap: anywhere; }
 .tool-empty { margin: 4px 0 4px 6px; color: var(--ink-3); }
+.tool-row { display: flex; align-items: flex-start; gap: 6px; }
+.tool-row > .tool-call { flex: 1; min-width: 0; }
+.tool-open { flex: none; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--violet); font-size: 11px; cursor: pointer; }
+.tool-open:hover { border-color: var(--violet); }
+.run-breadcrumbs ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-3); }
+.run-breadcrumbs li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.run-breadcrumbs li + li::before { content: "›"; color: var(--ink-3); }
+.run-breadcrumbs button { border: 0; background: none; padding: 0; color: var(--violet); font: inherit; cursor: pointer; text-decoration: underline; }
+.run-breadcrumbs [aria-current="step"] span { color: var(--ink); font-weight: 600; }
 .agent-working small { opacity: .75; }
 .typing-indicator i:nth-child(3) { animation-delay: .28s; }
 @keyframes typing { 50% { transform: translateY(-4px); opacity: .45; } }
