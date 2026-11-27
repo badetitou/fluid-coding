@@ -6,10 +6,13 @@
 
 mod batch;
 mod layout;
+mod mcp;
 mod model;
 mod place;
 mod resolve;
 
+#[cfg(test)]
+mod mcp_tests;
 #[cfg(test)]
 mod tests;
 

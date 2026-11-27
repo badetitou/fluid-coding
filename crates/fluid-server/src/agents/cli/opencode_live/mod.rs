@@ -103,6 +103,10 @@ async fn drive(
         .create_session(&session_body(request, config))
         .await
         .map_err(fail("opencode"))?;
+    if let Some(progress) = progress {
+        // Traces of the run carry this id; announcing it now lets analysis follow the run live.
+        progress.emit(fluid_core::AgentEvent::Session(session.clone()));
+    }
     client
         .send_prompt(&session, &build_prompt(request, access))
         .await

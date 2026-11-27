@@ -129,6 +129,24 @@ impl ChatSessionStore {
         Ok(())
     }
 
+    /// Records the agent's own session id on the pending turn as soon as the agent reports it, so
+    /// session analysis can match the run's traces while it is still going.
+    pub(crate) fn set_pending_session(
+        &self,
+        id: &str,
+        agent_session: &str,
+    ) -> Result<(), ChatSessionError> {
+        let path = self.path(id)?;
+        let mut session = self.read_path(&path)?;
+        if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
+            if turn.agent_session != agent_session {
+                turn.agent_session = agent_session.to_string();
+                self.write(&session)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Settles the pending turn of a background run with its error, so the transcript never stays
     /// pending after the run failed.
     pub(crate) fn fail(&self, id: &str, error: &str, now: &str) -> Result<(), ChatSessionError> {
@@ -152,15 +170,21 @@ impl ChatSessionStore {
         let path = self.path(id)?;
         // The text and tool calls a background run reported while it ran belong to the turn that settles
         // now. The text written before the last tool call stays, so the calls keep their place in it.
-        let (narration, tools) = if path.exists() {
+        let (narration, tools, reported_session) = if path.exists() {
             self.read_path(&path)?
                 .turns
                 .last()
                 .filter(|turn| turn.pending)
-                .map(|turn| (turn.messages.clone(), turn.tools.clone()))
+                .map(|turn| {
+                    (
+                        turn.messages.clone(),
+                        turn.tools.clone(),
+                        turn.agent_session.clone(),
+                    )
+                })
                 .unwrap_or_default()
         } else {
-            (Vec::new(), Vec::new())
+            (Vec::new(), Vec::new(), String::new())
         };
         let messages = narration_before_tools(&narration, &tools)
             .into_iter()
@@ -168,7 +192,12 @@ impl ChatSessionStore {
             .collect();
         let turn = ChatTurn {
             prompt: request.prompt.clone(),
-            agent_session: response.session.clone(),
+            // The id the agent reported while running is the one its traces carry; keep it.
+            agent_session: if reported_session.is_empty() {
+                response.session.clone()
+            } else {
+                reported_session
+            },
             messages,
             patches: response.patches.clone(),
             narrative: response.narrative.clone(),

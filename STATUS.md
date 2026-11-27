@@ -200,6 +200,13 @@ Updated: 2026-11-26
   `.fluid-coding/traces/*.jsonl`, injects the endpoint into spawned provider CLIs, and serves
   `GET /api/session-analysis` in one batched request. Prompts and tool payloads stay off unless
   `captureGenAiContent` is enabled in Settings → General.
+- **opencode runs show live in session analysis**: opencode ignores the injected trace parent and
+  exports its own Effect spans, so a run now announces its session id as soon as it exists
+  (`AgentEvent::Session`, stored on the pending turn) and analysis matches spans by it. The provider
+  adapter (`telemetry/normalize.rs`) keeps only `Tool.execute` (tool calls) and `SessionStep.attempt`
+  (turns), drops the internal spans, and tags MCP calls with their server; the graph draws one
+  `mcpServer` node per server with an aggregated edge from the turn. Runs started before this change
+  have no recorded session id and stay empty.
 - Rust modules split to ≤300 lines for `tasks/`, `server/` and `session_graph/`; full Rust gate passes.
 - Demo reels in `demo/` are built from real app screenshots by `scripts/make-demo-videos.sh`; task
   [local:1](./.claude/issues/1-demo-videos.md) is done.

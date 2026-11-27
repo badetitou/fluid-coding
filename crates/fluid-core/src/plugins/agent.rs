@@ -63,6 +63,9 @@ pub enum AgentEvent {
         tool: String,
         question: AgentQuestion,
     },
+    /// The agent's own id for this run, known as soon as it exists. It is what the agent's traces
+    /// carry, so session analysis can follow the run while it is still going.
+    Session(String),
 }
 
 /// The user's answer to a question an agent asked. `answer` is keyed by the question item's `key`:
@@ -113,11 +116,20 @@ pub trait AgentPort: Send + Sync {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunProgress {
     root: AgentTranscript,
+    session: Option<String>,
 }
 
 impl RunProgress {
     pub fn apply(&mut self, event: AgentEvent) {
-        self.root.apply(event);
+        match event {
+            AgentEvent::Session(id) => self.session = Some(id),
+            event => self.root.apply(event),
+        }
+    }
+
+    /// The agent's own session id, once it has reported one.
+    pub fn session(&self) -> Option<&str> {
+        self.session.as_deref()
     }
 
     /// The text so far, one entry per segment, the open segment last.
@@ -158,6 +170,8 @@ impl AgentTranscript {
                     call.question = Some(question);
                 }
             }
+            // A session id belongs to the run, not to a transcript: `RunProgress` keeps it.
+            AgentEvent::Session(_) => {}
             AgentEvent::Nested { parent, event } => {
                 match find_tool_mut(&mut self.tools, &parent) {
                     Some(tool) => tool

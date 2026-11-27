@@ -7,6 +7,7 @@ export type TraceKind =
   | 'toolBatch'
   | 'tool'
   | 'subagent'
+  | 'mcpServer'
   | 'exception'
   | 'message';
 

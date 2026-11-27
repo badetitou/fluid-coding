@@ -2,6 +2,7 @@
 //! appended to the active project's local trace store.
 
 mod env;
+mod normalize;
 mod otlp;
 
 #[cfg(test)]
@@ -14,6 +15,7 @@ use axum::{body::Bytes, extract::State, http::StatusCode};
 use crate::{AppState, error::ApiError, session_traces::safe_id, settings};
 
 pub(crate) use env::{RunTelemetry, endpoint_port, traceparent};
+pub(crate) use normalize::{is_opencode, normalize};
 pub(crate) use otlp::{parse, spans};
 
 pub(crate) const MAX_OTLP_BYTES: usize = 2 * 1024 * 1024;
@@ -31,7 +33,10 @@ pub(crate) async fn ingest(
     let request = parse(&body)
         .map_err(|error| ApiError::bad_request(format!("invalid OTLP JSON: {error}")))?;
     let config = settings::read(&state.inner.settings_path);
-    let spans = spans(&request, config.capture_gen_ai_content);
+    let spans: Vec<_> = spans(&request, config.capture_gen_ai_content)
+        .into_iter()
+        .filter_map(normalize)
+        .collect();
     let mut grouped: BTreeMap<String, Vec<fluid_core::session_graph::TraceSpan>> = BTreeMap::new();
     for span in spans {
         let conversation = span

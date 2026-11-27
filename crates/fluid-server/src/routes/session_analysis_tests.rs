@@ -18,7 +18,7 @@ use tower::ServiceExt;
 
 use crate::AppState;
 
-fn workspace(label: &str) -> PathBuf {
+pub(super) fn workspace(label: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -29,7 +29,7 @@ fn workspace(label: &str) -> PathBuf {
     ))
 }
 
-fn state(label: &str) -> (AppState, PathBuf) {
+pub(super) fn state(label: &str) -> (AppState, PathBuf) {
     let root = workspace(label);
     fs::create_dir_all(&root).expect("workspace");
     (AppState::try_new_in(root.clone()).expect("state"), root)
@@ -58,7 +58,7 @@ fn span(span_id: &str, conversation: &str, session: &str, start_ms: i64) -> Trac
     }
 }
 
-fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &str) {
+pub(super) fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &str) {
     let path = root.join(format!(".fluid-coding/sessions/{id}.json"));
     fs::create_dir_all(path.parent().expect("sessions dir")).expect("create sessions");
     let chat = ChatSession {
@@ -83,7 +83,7 @@ fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &str) {
     fs::write(path, serde_json::to_string(&chat).expect("serialize chat")).expect("write chat");
 }
 
-async fn get_json(app: &Router, uri: &str) -> (StatusCode, Value) {
+pub(super) async fn get_json(app: &Router, uri: &str) -> (StatusCode, Value) {
     let response = app
         .clone()
         .oneshot(Request::get(uri).body(Body::empty()).expect("request"))
