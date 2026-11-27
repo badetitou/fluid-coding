@@ -2,11 +2,21 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Current UTC time without pulling a date library into the binary.
 pub(crate) fn now_iso() -> String {
-    const SECONDS_PER_DAY: i64 = 86_400;
-    let seconds = SystemTime::now()
+    iso_at(now_unix())
+}
+
+/// Seconds since the Unix epoch.
+pub(crate) fn now_unix() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs() as i64;
+        .as_secs()
+}
+
+/// RFC 3339 UTC rendering of a Unix timestamp.
+pub(crate) fn iso_at(seconds: u64) -> String {
+    const SECONDS_PER_DAY: i64 = 86_400;
+    let seconds = seconds as i64;
     let days = seconds.div_euclid(SECONDS_PER_DAY);
     let within_day = seconds.rem_euclid(SECONDS_PER_DAY);
     let (year, month, day) = civil_from_days(days);
@@ -30,4 +40,15 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = mp + if mp < 10 { 3 } else { -9 };
     (year + i64::from(month <= 2), month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::iso_at;
+
+    #[test]
+    fn renders_known_timestamps() {
+        assert_eq!(iso_at(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso_at(1_795_771_500), "2026-11-27T09:25:00Z");
+    }
 }
