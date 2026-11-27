@@ -1,4 +1,5 @@
 use super::*;
+use crate::settings::model::{claude_models, command_for_model, is_valid_model_name};
 
 #[test]
 fn defaults_have_five_known_providers_and_no_selection() {
@@ -75,6 +76,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     let patch = GeneralSettingsPatch {
         selected: Some(Some("opencode".into())),
         commands: BTreeMap::from([("codex".into(), " codex --full-access ".into())]),
+        clear_commands: Vec::new(),
         theme: Some("badetitou-dark".into()),
         rail_position: Some(RailPosition::Right),
         session_tracing: Some(false),
@@ -98,6 +100,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     let unknown = GeneralSettingsPatch {
         selected: Some(Some("gemini".into())),
         commands: BTreeMap::new(),
+        clear_commands: Vec::new(),
         theme: None,
         rail_position: None,
         session_tracing: None,
@@ -110,6 +113,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     let unknown_theme = GeneralSettingsPatch {
         selected: None,
         commands: BTreeMap::new(),
+        clear_commands: Vec::new(),
         theme: Some("neon".into()),
         rail_position: None,
         session_tracing: None,
@@ -122,6 +126,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     let unknown_command_id = GeneralSettingsPatch {
         selected: None,
         commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
+        clear_commands: Vec::new(),
         theme: None,
         rail_position: None,
         session_tracing: None,
@@ -142,6 +147,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         let patch = GeneralSettingsPatch {
             selected: None,
             commands: BTreeMap::from([("claude".into(), command.into())]),
+            clear_commands: Vec::new(),
             theme: None,
             rail_position: None,
             session_tracing: None,
@@ -155,6 +161,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     let clear = GeneralSettingsPatch {
         selected: Some(None),
         commands: BTreeMap::new(),
+        clear_commands: Vec::new(),
         theme: None,
         rail_position: None,
         session_tracing: None,
@@ -242,4 +249,70 @@ fn branch_delete_confirmation_defaults_on_and_survives_a_round_trip() {
         serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
             .expect("deserialize");
     assert!(!round_trip.confirm_branch_delete);
+}
+
+#[test]
+fn claude_lists_known_models_but_keeps_its_default_until_one_is_chosen() {
+    let catalog = ModelCatalog::from([("claude".to_string(), claude_models())]);
+    assert_eq!(claude_models(), ["opus", "sonnet", "haiku"]);
+
+    let initial = GeneralSettings {
+        selected: Some("claude".into()),
+        ..GeneralSettings::default()
+    };
+    assert_eq!(
+        selected_command_with_models(&initial, &catalog),
+        Some(("claude".into(), "claude -p --output-format json".into())),
+        "default stays the initial choice: no model flag is proposed"
+    );
+
+    let chosen = GeneralSettings {
+        selected: Some("claude".into()),
+        commands: BTreeMap::from([(
+            "claude".into(),
+            "claude -p --output-format json --model sonnet".into(),
+        )]),
+        ..GeneralSettings::default()
+    };
+    assert_eq!(
+        selected_command_with_models(&chosen, &catalog),
+        Some((
+            "claude".into(),
+            "claude -p --output-format json --model sonnet".into()
+        ))
+    );
+}
+
+#[test]
+fn clearing_a_provider_drops_its_override_back_to_the_proposal() {
+    let mut settings: GeneralSettings = serde_json::from_str(
+        r#"{"version":1,"selected":"claude","commands":{"claude":"claude -p --output-format json --model opus"}}"#,
+    )
+    .expect("settings");
+    let reset: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"clearCommands":["claude"]}"#).expect("patch");
+    apply_patch(&mut settings, &reset).expect("blank clears");
+    assert!(!settings.commands.contains_key("claude"));
+    assert_eq!(
+        selected_command(&settings),
+        Some(("claude".into(), "claude -p --output-format json".into()))
+    );
+}
+
+#[test]
+fn a_run_model_is_validated_and_built_from_the_provider_template() {
+    assert_eq!(
+        command_for_model("claude", "opus"),
+        Ok("claude -p --output-format json --model opus".into())
+    );
+    assert_eq!(
+        command_for_model("ollama", "qwen2.5-coder:7b"),
+        Ok("ollama run qwen2.5-coder:7b".into())
+    );
+    assert!(command_for_model("claude", "opus; rm -rf /").is_err());
+    assert!(command_for_model("claude", "two words").is_err());
+    assert!(command_for_model("codex", "sonnet").is_err());
+    assert!(command_for_model("gemini", "sonnet").is_err());
+    assert!(is_valid_model_name("llama3:latest"));
+    assert!(!is_valid_model_name(""));
 }

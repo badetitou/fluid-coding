@@ -5,13 +5,14 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use super::model::is_valid_model_name;
+
 /// Local daemon default; `OLLAMA_HOST` can point at another host.
 pub(crate) const DEFAULT_BASE_URL: &str = "http://127.0.0.1:11434";
 /// Tests use a port that cannot have a daemon, so no request depends on the developer's machine.
 #[cfg(test)]
 pub(crate) const TEST_BASE_URL: &str = "http://127.0.0.1:1";
 const MAX_MODELS: usize = 100;
-const MAX_NAME_LEN: usize = 160;
 
 #[derive(Debug, Deserialize)]
 struct TagsResponse {
@@ -47,20 +48,12 @@ pub(crate) fn normalize_base_url(value: &str) -> String {
 pub(crate) fn normalize_models(names: Vec<String>) -> Vec<String> {
     let mut models: Vec<String> = names
         .into_iter()
-        .filter(|name| is_valid_name(name))
+        .filter(|name| is_valid_model_name(name))
         .collect();
     models.sort();
     models.dedup();
     models.truncate(MAX_MODELS);
     models
-}
-
-fn is_valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= MAX_NAME_LEN
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-'))
 }
 
 pub(crate) async fn installed_models(base_url: &str) -> Result<Vec<String>, String> {

@@ -36,6 +36,9 @@ const initialGeneral = generalSettingsViewSchema.parse({
       detected: true,
       path: '/usr/local/bin/claude',
       source: 'default',
+      models: ['opus', 'sonnet', 'haiku'],
+      modelsInstalled: false,
+      modelCommand: 'claude -p --output-format json --model {model}',
     },
     {
       id: 'copilot',
@@ -53,6 +56,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
       path: null,
       source: 'default',
       models: ['llama3:latest', 'qwen2.5-coder:7b'],
+      modelsInstalled: true,
       modelCommand: 'ollama run {model}',
     },
   ],
@@ -84,8 +88,15 @@ export function mockGeneralView(): GeneralSettingsView {
   return generalSettingsViewSchema.parse(currentGeneral);
 }
 
+/** The command each provider returns to when its override is cleared, as the server proposes it. */
+const defaultCommands = Object.fromEntries(
+  initialGeneral.providers.map((provider) => [provider.id, provider.command]),
+);
+
 export function mockPatchGeneral(patch: GeneralSettingsPatch): GeneralSettingsView {
-  currentGeneral = generalSettingsViewSchema.parse(applyPatchToView(currentGeneral, patch));
+  currentGeneral = generalSettingsViewSchema.parse(
+    applyPatchToView(currentGeneral, patch, defaultCommands),
+  );
   return mockGeneralView();
 }
 

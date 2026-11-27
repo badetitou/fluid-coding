@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::model::{
     DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings,
-    ModelCatalog, PROVIDERS, RailPosition, find_executable, provider_label,
+    ModelCatalog, PROVIDERS, RailPosition, find_executable, proposed_model, provider_label,
     selected_command_with_models, upgrade_saved_command,
 };
 
@@ -24,6 +24,8 @@ pub struct LlmProviderView {
     pub source: DetectionSource,
     /// Models discovered on the user's machine; empty when the runtime is unavailable.
     pub models: Vec<String>,
+    /// Whether `models` are installed on the machine, rather than the backend's known aliases.
+    pub models_installed: bool,
     /// Command template with a `{model}` placeholder, when the provider supports model selection.
     pub model_command: Option<String>,
 }
@@ -56,9 +58,7 @@ pub fn view(
                     DetectionSource::Override,
                 ),
                 None => {
-                    let proposed = catalog
-                        .get(definition.id)
-                        .and_then(|models| models.first())
+                    let proposed = proposed_model(definition, catalog)
                         .zip(definition.model_command)
                         .map(|(model, template)| template.replace("{model}", model))
                         .unwrap_or_else(|| definition.default_command.to_string());
@@ -75,6 +75,7 @@ pub fn view(
                 command,
                 source,
                 models: catalog.get(definition.id).cloned().unwrap_or_default(),
+                models_installed: definition.models_installed,
                 model_command: definition.model_command.map(str::to_string),
             }
         })

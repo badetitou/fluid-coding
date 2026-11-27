@@ -32,11 +32,21 @@ export interface TracingDraft {
   captureGenAiContent: boolean;
 }
 
-/** The model named in a command, or the first discovered one before a choice is saved. */
+/** The selector option that keeps the provider's own command: no model is named. */
+export const DEFAULT_MODEL = '';
+
+/** The model a command names, or null when it names none (the provider's default). */
 export function providerModel(provider: LlmProvider, command: string): string | null {
   if (provider.models.length === 0) return null;
   const tokens = command.trim().split(/\s+/);
-  return provider.models.find((model) => tokens.includes(model)) ?? provider.models[0] ?? null;
+  return provider.models.find((model) => tokens.includes(model)) ?? null;
+}
+
+/** The model the selected provider runs with, to send with a chat request; undefined for default. */
+export function selectedModel(settings: GeneralSettingsView | null): string | undefined {
+  const provider = settings?.providers.find((item) => item.id === settings.selected);
+  if (!provider) return undefined;
+  return providerModel(provider, provider.command) ?? undefined;
 }
 
 /** Rebuilds the command for a discovered model using the provider's own template. */
@@ -44,8 +54,14 @@ export function commandWithModel(provider: LlmProvider, model: string): string {
   return provider.modelCommand?.replace('{model}', model) ?? provider.command;
 }
 
-/** Patch for a model chosen in the dock; unknown models produce no write. */
+/**
+ * Patch for a model chosen in the chat selector. "default" clears the saved override so the
+ * provider's own command applies again; unknown models produce no write.
+ */
 export function modelPatch(provider: LlmProvider, model: string): GeneralSettingsPatch {
+  if (model === DEFAULT_MODEL) {
+    return provider.modelCommand ? { clearCommands: [provider.id] } : {};
+  }
   if (!provider.models.includes(model)) return {};
   return { commands: { [provider.id]: commandWithModel(provider, model) } };
 }
@@ -90,13 +106,21 @@ export function buildGeneralPatch(
   return patch;
 }
 
-/** Applies a patch to a view without touching I/O; used by the mock seam and after save. */
+/**
+ * Applies a patch to a view without touching I/O; used by the mock seam and after save.
+ * `defaults` gives the command a cleared provider returns to (the server proposes it).
+ */
 export function applyPatchToView(
   view: GeneralSettingsView,
   patch: GeneralSettingsPatch,
+  defaults: Partial<Record<LlmProviderId, string>> = {},
 ): GeneralSettingsView {
   const selected = patch.selected === undefined ? view.selected : patch.selected;
+  const cleared = new Set(patch.clearCommands ?? []);
   const providers = view.providers.map((provider) => {
+    if (cleared.has(provider.id)) {
+      return { ...provider, command: defaults[provider.id] ?? provider.command, source: 'default' as const };
+    }
     const command = patch.commands?.[provider.id] ?? provider.command;
     return {
       ...provider,

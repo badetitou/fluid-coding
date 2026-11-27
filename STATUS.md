@@ -51,6 +51,10 @@ Updated: 2026-11-27
   `/api/agents/*` and `/api/narrative/*`; zod contracts in `packages/contracts/src/agents.ts`.
 - Agent CLI resolution also searches `~/.local/bin` and `~/.opencode/bin`, so task intake and the
   dock find opencode even when the macOS app is launched from Finder without shell-profile `PATH`.
+- **The chat model selector lists the models of the selected provider** (#78): Claude offers opus,
+  sonnet and haiku next to "default", which stays the initial choice. The chosen model is sent with
+  the chat request and used for that run; "default" clears the saved override. The Claude list is the
+  backend's known aliases, not discovered from the CLI.
 - **Ollama is selectable in Settings → General** ([ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md)):
   the five-provider list now includes `ollama`. The server reads the user's installed models from
   Ollama's local `/api/tags`, proposes the first one and remembers the last saved choice as a command

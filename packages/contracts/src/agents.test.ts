@@ -37,6 +37,13 @@ describe('agentRequestSchema', () => {
     expect(request.brief).toBeUndefined();
   });
 
+  it('carries the model chosen for this run, and leaves it absent by default', () => {
+    const chosen = agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go', model: 'opus' });
+    expect(chosen.model).toBe('opus');
+    expect(agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go' }).model).toBeUndefined();
+    expect(agentRequestSchema.safeParse({ taskKey: 'local:12', prompt: 'go', model: '  ' }).success).toBe(false);
+  });
+
   it('rejects an empty or blank task key', () => {
     for (const taskKey of ['', '   ']) {
       const result = agentRequestSchema.safeParse({ taskKey, prompt: 'go' });

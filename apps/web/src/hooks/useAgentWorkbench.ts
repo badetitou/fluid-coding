@@ -14,7 +14,7 @@ import { settingsApi } from '../api/settings';
 import { announceAgentTurnFinished } from '../lib/agentEvents';
 import { defaultTrustStorage, readAgentTrust, writeAgentTrust } from '../lib/agentTrustPref';
 import { announceExternalGeneralSettings } from '../settings/events';
-import { modelPatch } from '../settings/model';
+import { modelPatch, selectedModel } from '../settings/model';
 import {
   agentWorkbenchReducer,
   type AgentWorkbenchAction,
@@ -138,6 +138,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
         prompt,
         trust: state.trust,
         files: workspace.files.map((file) => file.path),
+        model: selectedModel(state.settings),
       });
       const started = await codingApi.startAgent(state.pluginId, request);
       const session = await codingApi.chatSession(started.conversationId);

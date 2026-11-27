@@ -25,6 +25,9 @@ pub struct AgentRequest {
     pub files: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<serde_json::Value>,
+    /// Model chosen for this run in the chat selector. `None` keeps the provider's saved command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
