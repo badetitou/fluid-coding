@@ -64,7 +64,8 @@ fn mode_line(trust: TrustMode, access: Access) -> &'static str {
 fn answer_contract(access: Access) -> &'static str {
     match access {
         Access::ReadOnly => {
-            "Return one JSON object with `agent`, `session`, `patches`, `messages` and optional `narrative`.\n\
+            "Return one JSON object with `agent`, `session`, `patches`, `messages` (plain strings: your \
+             answer to the user) and optional `narrative`.\n\
              Each patch has `id`, `taskKey`, `files` (`path`, `hunks` with `oldStart`, `oldLines`, `newLines`), `summary`.\n\
              You may set `checkpoint: true`; the edit plugin enforces checkpoints. Never write files yourself."
         }

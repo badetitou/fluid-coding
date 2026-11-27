@@ -1,4 +1,6 @@
-use super::parse::{event_stream_text, parse_json, to_agent_response};
+use super::parse::{
+    document_response, event_stream_text, parse_json, strip_thinking, to_agent_response,
+};
 use super::*;
 use fluid_core::TrustMode;
 use serde_json::Value;
@@ -405,4 +407,53 @@ fn only_the_opencode_cli_streams_through_its_server() {
     assert!(!streams_through_server(&opencode));
     let claude = config("claude -p");
     assert!(!streams_through_server(&claude));
+}
+
+#[test]
+fn ollama_text_after_a_thinking_block_is_the_answer() {
+    let stdout =
+        "Thinking...\nThe user wants two fruits.\n...done thinking.\n\nApple and banana.\n";
+    assert_eq!(strip_thinking(stdout), "Apple and banana.");
+    assert_eq!(strip_thinking("<think>hm</think>\nPear."), "Pear.");
+    assert_eq!(strip_thinking("Plain answer."), "Plain answer.");
+    let response = document_response(stdout, &request(TrustMode::Propose), &config("unused"));
+    assert_eq!(response.messages, ["Apple and banana."]);
+    assert_eq!(response.agent, "claude");
+}
+
+#[test]
+fn ollama_stdout_that_does_not_fit_the_contract_becomes_a_text_answer() {
+    // Seen from `ollama run qwen3.5:9b-mlx`: messages as chat turns, so no `text` per item.
+    let chat_turns = "Thinking...\nno files\n...done thinking.\n\n```json\n{\n  \"agent\": \"fluid\",\n  \"patches\": [],\n  \"messages\": [{\"role\": \"user\", \"content\": \"Name two fruits.\"}]\n}\n```";
+    // A thinking block that quotes JSON-looking values, with no object in the answer.
+    let non_object = "Thinking...\n[]\n...done thinking.\n[\"apple\", \"banana\"]";
+    // Hallucinated patches that do not deserialize.
+    let bad_patches = r#"{"messages":["Apple, banana"],"patches":[{"files":"README.md"}]}"#;
+    for stdout in [chat_turns, non_object, bad_patches] {
+        let response = document_response(stdout, &request(TrustMode::Propose), &config("unused"));
+        assert_eq!(response.messages.len(), 1, "{stdout}");
+        assert!(!response.messages[0].starts_with("Thinking..."), "{stdout}");
+        assert!(response.patches.is_empty());
+    }
+    let valid = document_response(
+        &output().to_string(),
+        &request(TrustMode::Propose),
+        &config("unused"),
+    );
+    assert_eq!(valid.patches.len(), 1);
+}
+
+#[test]
+fn a_single_string_message_is_the_answer() {
+    // Seen from `ollama run qwen3.5:9b-mlx`: `messages` was one string, not a list.
+    let stdout = "{\"agent\": \"fluid\", \"patches\": [], \"messages\": \"Apple and Banana.\"}";
+    let response = document_response(stdout, &request(TrustMode::Propose), &config("unused"));
+    assert_eq!(response.messages, ["Apple and Banana."]);
+}
+
+#[test]
+fn a_thinking_only_stdout_is_kept_rather_than_emptied() {
+    let stdout = "Thinking...\nstill deciding\n...done thinking.";
+    let response = document_response(stdout, &request(TrustMode::Propose), &config("unused"));
+    assert_eq!(response.messages, [stdout]);
 }

@@ -37,7 +37,7 @@ pub(crate) use runs::stop_run;
 /// The failure recorded when the user stops a run; the transcript shows it as the run's outcome.
 pub(crate) const STOPPED_BY_USER: &str = "Run stopped by the user.";
 use access::{Access, permission_args};
-use parse::{answer_response, event_stream_text, parse_json, text_response, to_agent_response};
+use parse::{answer_response, document_response, event_stream_text, text_response};
 use prompt::{build_prompt, run_seed};
 use stream::{StreamState, final_answer, streamed_argv};
 
@@ -192,10 +192,7 @@ fn execute(
     if let Some(answer) = event_stream_text(text) {
         return Ok(answer_response(&answer, request, config));
     }
-    match parse_json(text, &config.plugin_id) {
-        Ok(value) => to_agent_response(&value, request, &config.provider_id),
-        Err(_) => Ok(text_response(text, request, config)),
-    }
+    Ok(document_response(text, request, config))
 }
 
 /// Reads the child's stdout line by line, reporting progress as each line arrives. Returns the whole
