@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/style.css';
-import type { SessionGraph } from '@fluid-coding/contracts';
-import { fetchSessionAnalysis } from '../api/coding';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
 import { AnalysisActionsProvider } from '../components/session-analysis/context';
 import { TraceCanvas } from '../components/session-analysis/TraceCanvas';
 import { TraceInspector } from '../components/session-analysis/TraceInspector';
+import { useLiveAnalysis } from '../components/session-analysis/useLiveAnalysis';
 import {
   analysisParams,
   focusNode,
@@ -24,36 +23,7 @@ export function SessionAnalysisPage() {
   const query = useMemo(() => parseAnalysisQuery(params), [params]);
   const idsKey = query.ids.join(',');
   const expandKey = query.expand.join(',');
-  const [graph, setGraph] = useState<SessionGraph | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    if (!idsKey) {
-      setGraph(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    fetchSessionAnalysis(idsKey.split(','), expandKey ? expandKey.split(',') : [])
-      .then(
-        (value) => {
-          if (active) setGraph(value);
-        },
-        (reason: unknown) => {
-          if (active) setError(reason instanceof Error ? reason.message : 'analysis request failed');
-        },
-      )
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [idsKey, expandKey]);
+  const { graph, error, loading, live } = useLiveAnalysis(idsKey, expandKey);
 
   const onToggleExpand = useCallback(
     (spanId: string) => setParams(analysisParams(toggleExpand(query, spanId))),
@@ -71,6 +41,11 @@ export function SessionAnalysisPage() {
         title="Where the run went"
         actions={
           <div className="header-pills">
+            {live ? (
+              <Pill tone="good" dot>
+                Live
+              </Pill>
+            ) : null}
             <Pill tone="accent">{graph?.stats.nodeCount ?? 0} nodes</Pill>
             <Pill tone="muted">{graph?.stats.toolCallCount ?? 0} calls</Pill>
             <Pill tone={graph && graph.stats.droppedNodes > 0 ? 'warn' : 'muted'}>
@@ -105,7 +80,7 @@ export function SessionAnalysisPage() {
           <ReactFlowProvider>
             <AnalysisActionsProvider value={actions}>
               <div className="analysis-canvas-panel">
-                <TraceCanvas graph={graph} selectedId={query.selected} />
+                <TraceCanvas graph={graph} selectedId={query.selected} live={live} />
               </div>
               <TraceInspector selectedId={query.selected} />
             </AnalysisActionsProvider>

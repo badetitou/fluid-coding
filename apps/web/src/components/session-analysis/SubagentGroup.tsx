@@ -11,6 +11,7 @@ function SubagentGroupView({ data, selected }: NodeProps<TraceFlowNode>) {
   return (
     <section
       className="trace-group"
+      data-fresh={data.fresh ?? undefined}
       data-selected={selected ? 'true' : undefined}
       aria-label={`Subagent ${data.label} (${nodeId ?? 'unknown'})`}
     >

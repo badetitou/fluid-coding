@@ -13,6 +13,7 @@ function TraceNodeView({ id, data, selected }: NodeProps<TraceFlowNode>) {
   return (
     <div
       className="trace-node"
+      data-fresh={data.fresh ?? undefined}
       data-kind={data.kind}
       data-selected={selected ? 'true' : undefined}
       data-error={data.errorType ? 'true' : undefined}
