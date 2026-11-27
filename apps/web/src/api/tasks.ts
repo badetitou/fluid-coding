@@ -63,7 +63,8 @@ export const api = {
       startTaskResponseSchema.parse(value),
     );
   },
-  intakeTask(messages: TaskIntakeMessage[]): Promise<TaskIntakeReply> {
+  /** Starts the intake run; its progress is read from the conversation until the turn settles. */
+  intakeTask(messages: TaskIntakeMessage[]): Promise<TaskIntakeStart> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('The task intake needs the server: run with VITE_API_MODE=server.'));
     }
