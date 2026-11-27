@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatTurn, TaskIntakeDraft, TaskIntakeReply } from '@fluid-coding/contracts';
+import type { ChatTurn, TaskIntakeDraft, TaskIntakeReply, TaskIntakeSetItem } from '@fluid-coding/contracts';
 import {
   canCreate,
   canDiscard,
+  hasProposal,
   canSend,
   composerHint,
   composerReducer,
@@ -173,7 +174,7 @@ describe('composerReducer', () => {
     const failed = composerReducer(composerReducer(proposed, { type: 'create' }), {
       type: 'create-fail',
       message: 'forge refused',
-      parentCreated: false,
+      created: false,
     });
     expect(failed).toMatchObject({ phase: 'proposed', error: 'forge refused' });
     expect(failed.draft).toEqual(draft);
@@ -187,7 +188,7 @@ describe('composerReducer', () => {
     const failed = composerReducer(composerReducer(proposed, { type: 'create' }), {
       type: 'create-fail',
       message: 'Created local:3, but a sub-task failed: disk full',
-      parentCreated: true,
+      created: true,
     });
     expect(failed).toMatchObject({ phase: 'idle', draft: null, messages: [] });
   });
@@ -287,5 +288,67 @@ describe('reducer edge cases from review', () => {
 
   it('ignores Enter during IME composition', () => {
     expect(shortcutSends({ key: 'Enter', metaKey: true, ctrlKey: false, isComposing: true })).toBe(false);
+  });
+});
+
+const setItems: TaskIntakeSetItem[] = [
+  { ref: 'p', title: 'Export', body: '', parent: null, related: [] },
+  { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
+];
+const setProposal: TaskIntakeReply = { reply: 'Two issues.', draft: null, set: setItems };
+
+describe('a proposed set (#99)', () => {
+  it('counts as a proposal, so it can be created only from proposed', () => {
+    expect(hasProposal(null, setItems)).toBe(true);
+    expect(hasProposal(null, [])).toBe(false);
+    expect(canCreate('proposed', null, setItems)).toBe(true);
+    expect(canCreate('asking', null, setItems)).toBe(false);
+  });
+
+  it('a set reply moves to proposed and carries the set', () => {
+    const next = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    expect(next).toMatchObject({ phase: 'proposed', draft: null, set: setItems });
+  });
+
+  it('a later reply without a set withdraws it, as it does for a draft', () => {
+    const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    const again = composerReducer(sending(proposed, 'Only the export'), {
+      type: 'intake-ok', request: 2, reply: { reply: 'Which format?', draft: null, set: null },
+    });
+    expect(again).toMatchObject({ phase: 'idle', set: [] });
+  });
+
+  it('a reply with a new set replaces the whole set', () => {
+    const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    const edited = composerReducer(sending(proposed, 'Add a docs issue'), {
+      type: 'intake-ok', request: 2, reply: { reply: 'Added.', draft: null, set: [...setItems, { ref: 'd', title: 'Docs', body: '', parent: null, related: [] }] },
+    });
+    expect(edited.set.map((item) => item.ref)).toEqual(['p', 'c', 'd']);
+  });
+
+  it('creating a set and discarding it both clear the set', () => {
+    const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    const created = composerReducer(composerReducer(proposed, { type: 'create' }), { type: 'create-ok', text: 'Created', key: 'local:1' });
+    expect(created).toMatchObject({ set: [], phase: 'idle' });
+    expect(composerReducer(proposed, { type: 'discard' })).toMatchObject({ set: [], phase: 'idle' });
+  });
+
+  it('a partly created set is dropped, so a retry cannot create its issues twice', () => {
+    const creating = composerReducer(
+      composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal }),
+      { type: 'create' },
+    );
+    const failed = composerReducer(creating, { type: 'create-fail', message: 'boom', created: true });
+    expect(failed).toMatchObject({ set: [], phase: 'idle', error: 'boom' });
+  });
+
+  it('a set that failed before anything was created stays proposed', () => {
+    const creating = composerReducer(
+      composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal }),
+      { type: 'create' },
+    );
+    expect(composerReducer(creating, { type: 'create-fail', message: 'disk full', created: false })).toMatchObject({
+      phase: 'proposed', set: setItems,
+    });
   });
 });

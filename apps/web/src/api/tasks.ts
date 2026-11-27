@@ -18,6 +18,7 @@ import {
   type TaskDraft,
   type TaskIntakeMessage,
   type TaskIntakeReply,
+  type TaskIntakeSetItem,
   type TaskIntakeStart,
   type TaskPatch,
   type TaskProviderManifest,
@@ -64,11 +65,15 @@ export const api = {
     );
   },
   /** Starts the intake run; its progress is read from the conversation until the turn settles. */
-  intakeTask(messages: TaskIntakeMessage[], conversationId?: string): Promise<TaskIntakeStart> {
+  intakeTask(
+    messages: TaskIntakeMessage[],
+    conversationId?: string,
+    currentSet: TaskIntakeSetItem[] = [],
+  ): Promise<TaskIntakeStart> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('The task intake needs the server: run with VITE_API_MODE=server.'));
     }
-    const valid = taskIntakeRequestSchema.parse({ messages, conversationId });
+    const valid = taskIntakeRequestSchema.parse({ messages, conversationId, currentSet });
     return sendJson<unknown>('/tasks/intake', 'POST', valid).then((value) =>
       taskIntakeStartSchema.parse(value),
     );

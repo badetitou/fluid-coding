@@ -5,7 +5,7 @@ import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { prefersReducedMotion } from '../../pages/now/chatMode';
 import { NowChat } from './NowChat';
 
-const controller = { messages: [{ role: 'user', content: 'hi' }], phase: 'idle', draft: null } as unknown as TaskComposerController;
+const controller = { messages: [{ role: 'user', content: 'hi' }], phase: 'idle', draft: null, set: [] } as unknown as TaskComposerController;
 
 const runningTurn = {
   prompt: 'Add CSV export',

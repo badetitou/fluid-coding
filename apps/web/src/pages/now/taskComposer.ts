@@ -1,4 +1,4 @@
-import type { ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeReply } from '@fluid-coding/contracts';
+import type { ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeReply, TaskIntakeSetItem } from '@fluid-coding/contracts';
 import { appendTurn } from '../../lib/taskIntake';
 
 /** `idle` → `asking` (intake running) → `proposed` (draft shown) → `creating` → `idle`. */
@@ -16,6 +16,8 @@ export interface ComposerState {
   /** The pending turn as the agent writes it: streamed text, tools and sub-agents included. */
   progress: ChatTurn[];
   draft: TaskIntakeDraft | null;
+  /** A proposed set of linked issues (#99); the agent replaces it whole on each round. Empty when none. */
+  set: TaskIntakeSetItem[];
   phase: ComposerPhase;
   error: string | null;
   notice: { text: string; key: string } | null;
@@ -32,7 +34,8 @@ export type ComposerEvent =
   | { type: 'intake-fail'; request: number; message: string }
   | { type: 'create' }
   | { type: 'create-ok'; text: string; key: string }
-  | { type: 'create-fail'; message: string; parentCreated: boolean }
+  /** `created`: some issues already exist, so the draft or set is dropped rather than retried. */
+  | { type: 'create-fail'; message: string; created: boolean }
   | { type: 'discard' };
 
 export const initialComposerState: ComposerState = {
@@ -43,6 +46,7 @@ export const initialComposerState: ComposerState = {
   thread: null,
   progress: [],
   draft: null,
+  set: [],
   phase: 'idle',
   error: null,
   notice: null,
@@ -64,8 +68,13 @@ export function canSend(input: string, phase: ComposerPhase, offline: boolean): 
   return !offline && input.trim().length > 0 && (phase === 'idle' || phase === 'proposed');
 }
 
-export function canCreate(phase: ComposerPhase, draft: TaskIntakeDraft | null): boolean {
-  return phase === 'proposed' && draft !== null;
+/** True when there is something to create: one draft, or a set with at least one issue. */
+export function hasProposal(draft: TaskIntakeDraft | null, set: TaskIntakeSetItem[]): boolean {
+  return draft !== null || set.length > 0;
+}
+
+export function canCreate(phase: ComposerPhase, draft: TaskIntakeDraft | null, set: TaskIntakeSetItem[] = []): boolean {
+  return phase === 'proposed' && hasProposal(draft, set);
 }
 
 /** Discard is refused while an issue is being created: its result must not be dropped silently. */
@@ -112,7 +121,8 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         conversationId: null,
         progress: [],
         draft: reply.draft,
-        phase: reply.draft ? 'proposed' : 'idle',
+        set: reply.set ?? [],
+        phase: hasProposal(reply.draft, reply.set ?? []) ? 'proposed' : 'idle',
       };
     }
     case 'intake-fail': {
@@ -128,18 +138,18 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         conversationId: null,
         progress: [],
         error: event.message,
-        phase: state.draft ? 'proposed' : 'idle',
+        phase: hasProposal(state.draft, state.set) ? 'proposed' : 'idle',
       };
     }
     case 'create':
-      if (!canCreate(state.phase, state.draft)) return state;
+      if (!canCreate(state.phase, state.draft, state.set)) return state;
       return { ...state, phase: 'creating', error: null, notice: null };
     case 'create-ok':
-      return { ...state, messages: [], draft: null, thread: null, phase: 'idle', notice: { text: event.text, key: event.key } };
+      return { ...state, messages: [], draft: null, set: [], thread: null, phase: 'idle', notice: { text: event.text, key: event.key } };
     case 'create-fail':
-      if (event.parentCreated) {
-        // The parent issue exists: keeping the draft would let a retry create it twice.
-        return { ...state, messages: [], draft: null, thread: null, phase: 'idle', error: event.message };
+      if (event.created) {
+        // Part of it exists: keeping the proposal would let a retry create those issues twice.
+        return { ...state, messages: [], draft: null, set: [], thread: null, phase: 'idle', error: event.message };
       }
       return { ...state, phase: 'proposed', error: event.message };
     case 'discard':
