@@ -2,7 +2,7 @@
 
 use fluid_core::{
     ForgeCheck, ForgeCheckStatus, ForgeCommit, ForgeFileChange, ForgeFileStatus, ForgeKind,
-    ForgeReviewDetail, ForgeReviewState, ForgeReviewSummary, PluginError, review_id,
+    ForgeReviewDetail, ForgeReviewState, ForgeReviewSummary, LinkCandidate, PluginError, review_id,
 };
 use reqwest::Client;
 use serde_json::Value;
@@ -41,6 +41,44 @@ pub(super) async fn list_reviews(
         }
     }
     Ok(reviews)
+}
+
+/// Requests of one repository (open and closed) with the body and head commit that linking needs.
+/// Only the most recent 100 are read: a task's request is opened near the time the task is worked.
+pub(super) async fn repo_candidates(
+    client: &Client,
+    account: &StoredAccount,
+    slug: &str,
+) -> Result<Vec<LinkCandidate>, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    let Some(pulls) = http
+        .get(&format!("/repos/{slug}/pulls?state=all&per_page=100"))
+        .await?
+    else {
+        return Ok(Vec::new());
+    };
+    Ok(array_field(&pulls, "")
+        .iter()
+        .filter_map(|pull| {
+            Some(LinkCandidate {
+                number: u64_field(pull, "number"),
+                review: summary(&account.public.id, slug, pull)?,
+                body: str_field(pull, "body"),
+                head_sha: str_field(pull, "head.sha"),
+            })
+        })
+        .collect())
+}
+
+/// The CI checks of one commit, or an empty list when the commit has none.
+pub(super) async fn commit_checks(
+    client: &Client,
+    account: &StoredAccount,
+    project: &str,
+    sha: &str,
+) -> Result<Vec<ForgeCheck>, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    load_check_items(&http, project, sha).await
 }
 
 /// Open pull requests of one repository, for the board's delivery status.
@@ -162,16 +200,33 @@ fn commit(entry: &Value) -> ForgeCommit {
     }
 }
 
+/// The checks of a review's head commit, with one placeholder when the forge reports none.
 async fn load_checks(
     http: &ForgeHttp<'_>,
     project: &str,
     sha: &str,
 ) -> Result<Vec<ForgeCheck>, PluginError> {
+    let checks = load_check_items(http, project, sha).await?;
+    Ok(if checks.is_empty() {
+        vec![unknown_check()]
+    } else {
+        checks
+    })
+}
+
+/// Check runs first, then commit statuses. An empty list means the commit has no checks.
+async fn load_check_items(
+    http: &ForgeHttp<'_>,
+    project: &str,
+    sha: &str,
+) -> Result<Vec<ForgeCheck>, PluginError> {
     if sha.is_empty() || !sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Ok(vec![unknown_check()]);
+        return Ok(Vec::new());
     }
     if let Some(runs) = http
-        .get(&format!("/repos/{project}/commits/{sha}/check-runs"))
+        .get(&format!(
+            "/repos/{project}/commits/{sha}/check-runs?per_page=100"
+        ))
         .await?
     {
         let checks: Vec<ForgeCheck> = array_field(&runs, "check_runs")
@@ -189,10 +244,12 @@ async fn load_checks(
         }
     }
     if let Some(statuses) = http
-        .get(&format!("/repos/{project}/commits/{sha}/statuses"))
+        .get(&format!(
+            "/repos/{project}/commits/{sha}/statuses?per_page=100"
+        ))
         .await?
     {
-        let checks: Vec<ForgeCheck> = array_field(&statuses, "")
+        return Ok(array_field(&statuses, "")
             .iter()
             .map(|status| {
                 check(
@@ -201,12 +258,9 @@ async fn load_checks(
                     str_field(status, "target_url"),
                 )
             })
-            .collect();
-        if !checks.is_empty() {
-            return Ok(checks);
-        }
+            .collect());
     }
-    Ok(vec![unknown_check()])
+    Ok(Vec::new())
 }
 
 fn check(name: String, status: ForgeCheckStatus, url: String) -> ForgeCheck {
@@ -219,7 +273,8 @@ fn check(name: String, status: ForgeCheckStatus, url: String) -> ForgeCheck {
 
 fn check_run_status(run: &Value) -> ForgeCheckStatus {
     match str_field(run, "conclusion").as_str() {
-        "success" => ForgeCheckStatus::Passed,
+        // A skipped or neutral run does not block the request: it counts as not failing.
+        "success" | "skipped" | "neutral" => ForgeCheckStatus::Passed,
         "failure" | "error" | "timed_out" | "action_required" | "cancelled" => {
             ForgeCheckStatus::Failed
         }
