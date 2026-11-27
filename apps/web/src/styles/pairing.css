@@ -1,4 +1,31 @@
 .pair-button { margin-left: auto; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--ink-2); font: inherit; cursor: pointer; }
 .pair-button:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); }
-.pair-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .pair-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.pair-button:focus-visible, .pair-link:focus-visible, .pair-dialog .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.pair-backdrop { padding: 16px; }
+.pair-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.pair-dialog h3 { margin: 14px 0 6px; font-size: 12px; color: var(--ink-2); }
+.pair-offer { display: grid; justify-items: center; gap: 8px; }
+.pair-qr { position: relative; width: 200px; height: 200px; border-radius: var(--r); background: #fff; padding: 6px; box-sizing: content-box; }
+.pair-qr img { display: block; width: 200px; height: 200px; }
+.pair-qr.is-expired img { opacity: 0.12; }
+.pair-qr-renew { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
+.pair-timer { margin: 0; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pair-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--teal); font: inherit; text-decoration: underline; cursor: pointer; }
+.pair-dialog .pair-note { margin: 0; color: var(--ink-3); font-size: 12px; justify-self: stretch; }
+.pair-url { justify-self: stretch; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 11px var(--mono); overflow-wrap: anywhere; user-select: all; }
+.pair-error { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--red); border-radius: var(--r); background: var(--red-dim); color: var(--red); font-size: 12px; overflow-wrap: anywhere; }
+.pair-devices ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pair-devices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pair-device-name { display: grid; min-width: 0; font-size: 12px; }
+.pair-device-name strong, .pair-device-name small { overflow-wrap: anywhere; }
+.pair-device-name small { color: var(--ink-3); }
+.pair-dialog .confirm-actions { margin-top: 16px; flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pair-backdrop { animation: pair-fade 160ms ease-out; }
+  .pair-dialog { animation: pair-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes pair-fade { from { opacity: 0; } }
+  @keyframes pair-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+}

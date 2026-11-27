@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { ApiMode } from '../api/client';
+import { PairDialog } from '../pairing/PairDialog';
 import '../styles/pairing.css';
 
 interface PairButtonProps {
@@ -7,15 +9,20 @@ interface PairButtonProps {
 
 /** Bottom-right status bar action; pairing needs fluid-server, so demo mode shows it disabled. */
 export function PairButton({ mode }: PairButtonProps) {
+  const [open, setOpen] = useState(false);
   const demo = mode === 'mock';
   return (
-    <button
-      type="button"
-      className="pair-button"
-      disabled={demo}
-      title={demo ? 'Pairing needs fluid-server (not available in demo mode)' : 'Show a QR code to open this app on your phone'}
-    >
-      Pair other device
-    </button>
+    <>
+      <button
+        type="button"
+        className="pair-button"
+        disabled={demo}
+        onClick={() => setOpen(true)}
+        title={demo ? 'Pairing needs fluid-server (not available in demo mode)' : 'Show a QR code to open this app on your phone'}
+      >
+        Pair other device
+      </button>
+      {open ? <PairDialog onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }
