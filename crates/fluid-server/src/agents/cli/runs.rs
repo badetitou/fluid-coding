@@ -79,6 +79,13 @@ impl RunHandle {
         self.run.stopped.load(Ordering::SeqCst)
     }
 
+    /// Ends the run's process group, as a stop does: used when the run is over and its tools must go too.
+    pub(super) fn terminate(&self) {
+        if !kill_group(self.run.pid) {
+            let _ = self.child().kill();
+        }
+    }
+
     /// Waits for the process to exit without holding the child lock, so a stop can still reach it.
     pub(super) fn wait(&self) -> io::Result<ExitStatus> {
         loop {

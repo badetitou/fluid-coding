@@ -5,6 +5,7 @@
 use std::{
     future::Future,
     io::{BufRead, BufReader, Read},
+    path::Path,
     pin::Pin,
     process::{Command, Stdio},
     sync::Arc,
@@ -20,6 +21,7 @@ use crate::process_path::{child_path, resolve_program};
 use crate::telemetry::RunTelemetry;
 
 mod access;
+mod opencode_live;
 mod parse;
 mod prompt;
 mod runs;
@@ -73,10 +75,22 @@ pub(crate) fn run(
 ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send>> {
     let plugin = config.plugin_id.clone();
     Box::pin(async move {
+        if streams_through_server(&config) {
+            return opencode_live::run(request, config, progress).await;
+        }
         spawn_blocking(move || execute(&request, &config, progress.as_deref()))
             .await
             .map_err(|error| PluginError::new(plugin, format!("agent task failed: {error}")))?
     })
+}
+
+/// opencode runs through its own server when the command starts the opencode CLI, so its tool calls
+/// show while they run (ADR-0042). Any other program keeps the plain command path.
+fn streams_through_server(config: &CliConfig) -> bool {
+    config.provider_id == "opencode"
+        && Path::new(config.program())
+            .file_name()
+            .is_some_and(|name| name == "opencode")
 }
 
 fn execute(

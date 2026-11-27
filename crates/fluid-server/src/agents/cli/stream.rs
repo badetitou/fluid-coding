@@ -294,7 +294,7 @@ fn str_field(value: &Value, name: &str) -> Option<String> {
 
 /// The part of a tool's input a reader needs at a glance: a command, a path or a pattern. Other
 /// inputs fall back to their compact JSON.
-fn input_summary(input: &Value) -> String {
+pub(super) fn input_summary(input: &Value) -> String {
     const KEYS: [&str; 7] = [
         "command",
         "file_path",

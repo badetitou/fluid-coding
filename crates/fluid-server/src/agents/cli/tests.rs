@@ -368,3 +368,17 @@ EOF_STREAM
     }));
     assert_eq!(response.messages, ["done"]);
 }
+
+#[test]
+fn only_the_opencode_cli_streams_through_its_server() {
+    let mut opencode = config("opencode run --format json");
+    opencode.provider_id = "opencode".into();
+    assert!(streams_through_server(&opencode));
+    opencode.command = "/usr/local/bin/opencode run --format json".into();
+    assert!(streams_through_server(&opencode));
+    // A command the user pointed at another program keeps the plain command path.
+    opencode.command = "/bin/echo run --format json".into();
+    assert!(!streams_through_server(&opencode));
+    let claude = config("claude -p");
+    assert!(!streams_through_server(&claude));
+}
