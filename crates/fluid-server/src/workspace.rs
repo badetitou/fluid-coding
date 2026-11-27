@@ -133,5 +133,7 @@ pub(crate) async fn replace(
     let _tags = previous.tags.write().await;
     let _tasks = previous.tasks.write().await;
     *current = next;
+    // Back to the project's own checkout: the review target belonged to the previous project.
+    *state.inner.review.write().await = None;
     Ok(())
 }

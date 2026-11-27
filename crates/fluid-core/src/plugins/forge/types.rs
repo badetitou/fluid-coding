@@ -119,6 +119,9 @@ pub struct ForgeReviewSummary {
     pub state: ForgeReviewState,
     pub source_branch: String,
     pub target_branch: String,
+    /// A draft PR/MR is work in progress; a ready one is waiting for review.
+    #[serde(default)]
+    pub draft: bool,
     pub url: String,
     pub updated_at: String,
 }

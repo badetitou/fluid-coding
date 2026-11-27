@@ -4,7 +4,7 @@ use axum::{
 };
 use fluid_core::{
     AgentRequest, ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch,
-    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, TrustMode, handoff_prompt, make_brief,
+    TaskProviderManifest, TaskQuery, TaskSource, TaskStatus, TrustMode, make_brief,
     provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
@@ -142,7 +142,7 @@ pub(crate) async fn start_task(
     let request = AgentRequest {
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
-        prompt: handoff_prompt(&brief),
+        prompt: fluid_core::handoff_prompt_for(&brief, &task),
         // The task worktree is the isolation: the agent edits, runs the checks and commits there.
         trust: TrustMode::Auto,
         files: context.files_to_read.clone(),

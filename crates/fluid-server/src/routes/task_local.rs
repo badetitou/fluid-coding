@@ -145,6 +145,25 @@ pub(super) async fn mark_started(
     Ok(())
 }
 
+/// Moves a local task to `In Review` once its agent run finished in the task's worktree. A task the
+/// user already moved elsewhere during the run keeps the status they chose.
+pub(crate) async fn mark_in_review(state: &AppState, key: &str) -> Result<(), ApiError> {
+    let workspace = state.workspace().await;
+    let mut tasks = workspace.tasks.write().await;
+    let Some(task) = tasks.get(key).cloned() else {
+        return Ok(());
+    };
+    if task.source != TaskSource::Local || task.status != TaskStatus::InProgress {
+        return Ok(());
+    }
+    let patch = TaskPatch {
+        status: Some(TaskStatus::InReview),
+        ..Default::default()
+    };
+    patch_local(state, &mut tasks, key, &patch).await?;
+    Ok(())
+}
+
 /// `GET /api/tasks/warnings`: problems found reading local issue files. Always empty in demo mode.
 pub(crate) async fn warnings(
     State(state): State<AppState>,

@@ -184,6 +184,8 @@ pub(crate) async fn settle_background_run(
         tracing::error!(%conversation_id, %error, "progress writer stopped");
     }
     let now = crate::time::now_iso();
+    // A run in a task's worktree is the task's work: once it is saved, the task waits for review.
+    let task_run = root.is_some() && !request.task_key.is_empty();
     match outcome {
         Ok(mut response) => {
             let provider = response.agent.clone();
@@ -193,6 +195,11 @@ pub(crate) async fn settle_background_run(
             {
                 let failure = "the run finished but could not be saved";
                 settle_failure(&state, &conversation_id, failure, &now).await;
+            } else if task_run {
+                let moved = crate::routes::mark_in_review(&state, &request.task_key).await;
+                if moved.is_err() {
+                    tracing::warn!(%conversation_id, "could not move the task to review");
+                }
             }
         }
         Err(error) => settle_failure(&state, &conversation_id, &error, &now).await,

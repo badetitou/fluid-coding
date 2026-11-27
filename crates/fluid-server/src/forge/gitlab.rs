@@ -44,6 +44,26 @@ pub(super) async fn list_reviews(
     Ok(reviews)
 }
 
+/// Open merge requests of one project, for the board's delivery status.
+pub(super) async fn open_reviews(
+    client: &Client,
+    account: &StoredAccount,
+    project: &str,
+) -> Result<Vec<ForgeReviewSummary>, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    let path = format!(
+        "/projects/{}/merge_requests?state=opened&per_page=100",
+        encode_path(project)
+    );
+    let Some(mrs) = http.get(&path).await? else {
+        return Ok(Vec::new());
+    };
+    Ok(array_field(&mrs, "")
+        .iter()
+        .filter_map(|mr| summary(&account.public.id, project, mr))
+        .collect())
+}
+
 pub(super) async fn get_review(
     client: &Client,
     account: &StoredAccount,
@@ -103,6 +123,14 @@ fn summary(account_id: &str, project: &str, mr: &Value) -> Option<ForgeReviewSum
         state,
         source_branch: str_field(mr, "source_branch"),
         target_branch: str_field(mr, "target_branch"),
+        draft: mr
+            .get("draft")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+            || mr
+                .get("work_in_progress")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
         url: str_field(mr, "web_url"),
         updated_at: str_field(mr, "updated_at"),
     })

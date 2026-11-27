@@ -42,6 +42,7 @@
       "state": "open",
       "sourceBranch": "forge-port",
       "targetBranch": "main",
+          "draft": false,
       "url": "https://github.com/badetitou/fluid/pull/8",
       "updatedAt": "2026-11-25T10:00:00Z"
     },
@@ -137,6 +138,7 @@
           "state": "open",
           "sourceBranch": "forge-port",
           "targetBranch": "main",
+          "draft": false,
           "url": "https://github.com/badetitou/fluid/pull/8",
           "updatedAt": "2026-11-25T10:00:00Z"
         }
@@ -154,6 +156,7 @@
           "state": "open",
           "sourceBranch": "forge-port",
           "targetBranch": "main",
+          "draft": false,
           "url": "https://github.com/badetitou/fluid/pull/8",
           "updatedAt": "2026-11-25T10:00:00Z"
         },

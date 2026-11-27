@@ -97,6 +97,7 @@ export const forgeReviewSummarySchema = z.object({
   state: forgeReviewStateSchema,
   sourceBranch: z.string(),
   targetBranch: z.string(),
+  draft: z.boolean().default(false),
   url: z.string(),
   updatedAt: z.string(),
 });

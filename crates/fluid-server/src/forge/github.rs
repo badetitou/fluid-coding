@@ -43,6 +43,25 @@ pub(super) async fn list_reviews(
     Ok(reviews)
 }
 
+/// Open pull requests of one repository, for the board's delivery status.
+pub(super) async fn open_reviews(
+    client: &Client,
+    account: &StoredAccount,
+    slug: &str,
+) -> Result<Vec<ForgeReviewSummary>, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    let Some(pulls) = http
+        .get(&format!("/repos/{slug}/pulls?state=open&per_page=100"))
+        .await?
+    else {
+        return Ok(Vec::new());
+    };
+    Ok(array_field(&pulls, "")
+        .iter()
+        .filter_map(|pull| summary(&account.public.id, slug, pull))
+        .collect())
+}
+
 pub(super) async fn get_review(
     client: &Client,
     account: &StoredAccount,
@@ -99,6 +118,7 @@ fn summary(account_id: &str, project: &str, pull: &Value) -> Option<ForgeReviewS
         state,
         source_branch: str_field(pull, "head.ref"),
         target_branch: str_field(pull, "base.ref"),
+        draft: pull.get("draft").and_then(Value::as_bool).unwrap_or(false),
         url: str_field(pull, "html_url"),
         updated_at: str_field(pull, "updated_at"),
     })

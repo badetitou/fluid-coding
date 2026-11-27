@@ -36,5 +36,6 @@
 | [0037](./ADR-0037-tool-catalog-source-of-truth.md) | The tool catalogue comes from the running server | accepted |
 | [0040](./ADR-0040-agents-edit-task-worktree.md) | Agents edit and run checks inside the task worktree | proposed |
 | [0041](./ADR-0041-streamed-agent-runs.md) | Agent runs stream their tool calls and text into the conversation | proposed |
+| [0043](./ADR-0043-review-target-branch.md) | Review a task branch from the topbar; finished tasks move to In Review | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

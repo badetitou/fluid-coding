@@ -94,6 +94,16 @@ pub fn handoff_prompt(brief: &TaskBrief) -> String {
     lines.join("\n")
 }
 
+/// The handoff for a task, plus the delivery rule a forge task needs (a draft request).
+pub fn handoff_prompt_for(brief: &TaskBrief, task: &Task) -> String {
+    let mut prompt = handoff_prompt(brief);
+    if let Some(delivery) = super::delivery::delivery_instructions(task) {
+        prompt.push('\n');
+        prompt.push_str(&delivery);
+    }
+    prompt
+}
+
 pub fn section(body: &str, name: &str) -> String {
     let lines = body.lines().map(str::trim_end).collect::<Vec<_>>();
     let heading = format!("## {}", name.to_ascii_lowercase());
@@ -195,5 +205,21 @@ mod tests {
         assert!(prompt.contains("Read first: crates/fluid-core/src/tasks"));
         assert!(prompt.contains("Check: cargo test --workspace"));
         assert!(prompt.contains("Rules: one issue, one branch"));
+    }
+
+    #[test]
+    fn a_forge_task_is_asked_for_a_draft_request_and_a_local_one_is_not() {
+        use super::super::model::TaskSource;
+        let task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
+        let brief = make_brief(&task, &TaskContext::default());
+        assert!(!handoff_prompt_for(&brief, &task).contains("draft"));
+
+        let mut remote = task.clone();
+        remote.source = TaskSource::Github;
+        remote.number = Some(31);
+        let prompt = handoff_prompt_for(&brief, &remote);
+        assert!(prompt.contains("open a draft pull request"));
+        assert!(prompt.contains("Closes #31"));
+        assert!(prompt.contains("Do not mark it ready for review"));
     }
 }

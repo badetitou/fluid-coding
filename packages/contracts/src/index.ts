@@ -78,3 +78,4 @@ export {
   type SessionGraph,
 } from './session-graph';
 export * from './worktrees';
+export * from './review';

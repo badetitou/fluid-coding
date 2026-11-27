@@ -3,20 +3,32 @@
 use axum::{Json, extract::State};
 use fluid_core::{CheckFacts, CheckResult, FileDiff, TagStatus, derive_checks};
 
-use crate::AppState;
+use crate::{AppState, error::ApiError};
 
 /// Per-file diffs against HEAD for the active project. Without a configured project there is no
 /// repo to diff, so the list is empty.
-pub(crate) async fn changes(State(state): State<AppState>) -> Json<Vec<FileDiff>> {
+///
+/// While a branch is under review, the diff is that branch's checkout against its base instead.
+pub(crate) async fn changes(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<FileDiff>>, ApiError> {
     let Some(project) = state.inner.projects.read().await.active() else {
-        return Json(Vec::new());
+        return Ok(Json(Vec::new()));
+    };
+    let review = state.inner.review.read().await.clone();
+    let (project, base) = match review {
+        Some(target) => (
+            crate::review::reviewed_project(&project, &target.path)?,
+            Some(target.base),
+        ),
+        None => (project, None),
     };
     let mut warnings = Vec::new();
-    let files = fluid_index::collect_diffs(&project, &mut warnings);
+    let files = fluid_index::collect_diffs(&project, base.as_deref(), &mut warnings);
     for warning in warnings {
         tracing::warn!(%warning, "changes: diff unavailable");
     }
-    Json(files)
+    Ok(Json(files))
 }
 
 pub(crate) async fn checks(State(state): State<AppState>) -> Json<Vec<CheckResult>> {
