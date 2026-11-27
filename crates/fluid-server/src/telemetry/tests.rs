@@ -120,8 +120,15 @@ fn spawn_env_defaults_to_metadata_only() {
     let mut env = telemetry.env("claude");
     assert_eq!(
         env.get("OTEL_EXPORTER_OTLP_ENDPOINT").map(String::as_str),
-        Some("http://127.0.0.1:4310")
+        Some("http://127.0.0.1:4310/_telemetry")
     );
+    // The exporter appends `/v1/traces`; the joined URL must be the route the server mounts.
+    let exported = format!(
+        "{}/v1/traces",
+        env.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+            .expect("endpoint is set")
+    );
+    assert_eq!(exported, "http://127.0.0.1:4310/_telemetry/v1/traces");
     assert_eq!(
         env.get("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")
             .map(String::as_str),
