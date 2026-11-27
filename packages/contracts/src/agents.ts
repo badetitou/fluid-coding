@@ -120,6 +120,8 @@ export interface ToolActivity {
   output?: string | null;
   /** What a sub-agent did under this call; absent for an ordinary tool. */
   run?: AgentTranscript | null;
+  /** Text segments that came before this call in its transcript; the call is shown after them. */
+  position?: number;
 }
 
 /** Mirrors fluid_core::AgentTranscript: the text and tool calls of one run, or of one sub-agent. */
@@ -135,6 +137,7 @@ export const toolActivitySchema: z.ZodType<ToolActivity> = z.object({
   status: toolStatusSchema,
   output: z.string().nullable().optional(),
   run: z.lazy(() => agentTranscriptSchema).nullable().optional(),
+  position: z.number().int().nonnegative().default(0),
 });
 
 export const agentTranscriptSchema: z.ZodType<AgentTranscript> = z.lazy(() => z.object({

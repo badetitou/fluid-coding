@@ -50,6 +50,10 @@ pub struct ToolActivity {
     /// calls, in the order they happened, so the transcript can open the sub-agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<AgentTranscript>,
+    /// How many text segments came before this call in its transcript. The call is shown right after
+    /// them, so the transcript keeps the order the agent worked in. 0 for records that predate it.
+    #[serde(default)]
+    pub position: usize,
 }
 
 /// The text and tool calls of one agent run: the conversation itself, or a sub-agent inside it.

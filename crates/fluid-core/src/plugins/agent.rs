@@ -112,9 +112,15 @@ impl AgentTranscript {
     fn apply(&mut self, event: AgentEvent) {
         match event {
             AgentEvent::Text(fragment) => self.push_text(&fragment),
-            AgentEvent::ToolStarted(tool) => {
+            AgentEvent::ToolStarted(mut tool) => {
                 self.close_segment();
                 if find_tool_mut(&mut self.tools, &tool.id).is_none() {
+                    // Blank segments are not shown, so they do not count toward the position.
+                    tool.position = self
+                        .messages
+                        .iter()
+                        .filter(|message| !message.trim().is_empty())
+                        .count();
                     self.tools.push(tool);
                 }
             }
@@ -192,6 +198,7 @@ mod progress_tests {
             status: ToolStatus::Running,
             output: None,
             run: None,
+            position: 0,
         }
     }
 
@@ -210,6 +217,21 @@ mod progress_tests {
         assert_eq!(progress.messages(), ["Let me look first.", "It works."]);
         assert_eq!(progress.tools()[0].status, ToolStatus::Done);
         assert_eq!(progress.tools()[0].output.as_deref(), Some("fn main"));
+    }
+
+    #[test]
+    fn a_tool_records_how_many_text_segments_came_before_it() {
+        let mut progress = RunProgress::default();
+        progress.apply(AgentEvent::Text("First.".into()));
+        progress.apply(AgentEvent::ToolStarted(tool("t1")));
+        progress.apply(AgentEvent::ToolStarted(tool("t2")));
+        progress.apply(AgentEvent::Text("Second.".into()));
+        progress.apply(AgentEvent::ToolStarted(tool("t3")));
+        progress.apply(AgentEvent::Text("   ".into()));
+        progress.apply(AgentEvent::ToolStarted(tool("t4")));
+        let positions: Vec<usize> = progress.tools().iter().map(|tool| tool.position).collect();
+        // Two tools share the position after the first text; the blank segment does not count.
+        assert_eq!(positions, [1, 1, 2, 2]);
     }
 
     #[test]

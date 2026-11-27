@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import type { ChatTurn } from '@fluid-coding/contracts';
 import { Breadcrumbs } from './Breadcrumbs';
 import { ToolCalls } from './ToolCalls';
-import { resolveRunView } from './activityModel';
+import { resolveRunView, transcriptBlocks } from './activityModel';
 
 interface AgentActivityProps {
   turns: ChatTurn[];
@@ -23,12 +23,13 @@ function AgentTurn({ turn, agent }: { turn?: ChatTurn; agent: string }) {
   const view = turn ? resolveRunView(turn, path, agent) : null;
   const atRoot = !view || view.path.length === 0;
   const messages = view?.messages ?? [];
+  const blocks = view ? transcriptBlocks(messages, view.tools) : [];
   return <article className="chat-turn is-agent"><div className="chat-avatar" aria-hidden="true">✦</div>
     <div className="chat-content"><span className="chat-author">{agent}</span>
       {view && !atRoot ? <Breadcrumbs crumbs={view.crumbs} onNavigate={(depth) => setPath(view.path.slice(0, depth))} /> : null}
-      {view ? <ToolCalls tools={view.tools} onOpen={(id) => setPath([...view.path, id])} /> : null}
-      {messages.map((message, index) =>
-        <p key={`${index}-${message.slice(0, 12)}`} className={working && atRoot && index === messages.length - 1 ? 'is-streaming' : undefined}>{message}</p>)}
+      {blocks.map((block) => block.kind === 'tools'
+        ? <ToolCalls key={`tools-${block.tools[0]?.id}`} tools={block.tools} onOpen={(id) => setPath([...(view?.path ?? []), id])} />
+        : <p key={`text-${block.index}`} className={working && atRoot && block.index === messages.length - 1 ? 'is-streaming' : undefined}>{block.text}</p>)}
       {working && atRoot ? <div className="agent-working" role="status">
         <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>
         <small>Working…</small>

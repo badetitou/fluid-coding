@@ -11,7 +11,7 @@
       {
         "prompt": "Review the parser changes",
         "agentSession": "fake-session-local:12",
-        "messages": ["One patch is ready for review."],
+        "messages": ["Running the checks first.", "One patch is ready for review."],
         "patches": [],
         "narrative": null,
         "createdAt": "2026-11-25T10:05:00Z",
@@ -21,7 +21,8 @@
             "name": "Bash",
             "summary": "cargo test -p fluid-core",
             "status": "done",
-            "output": "test result: ok"
+            "output": "test result: ok",
+            "position": 1
           },
           {
             "id": "toolu_2",
@@ -29,6 +30,7 @@
             "summary": "Find the parser entry point",
             "status": "done",
             "output": "The entry point is parse_file in src/parser.ts.",
+            "position": 1,
             "run": {
               "messages": ["Searching the parser module."],
               "tools": [
