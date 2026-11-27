@@ -125,6 +125,18 @@ export const api = {
       taskSchema.parse(value),
     );
   },
+  /** Merges an in-review local task's branch into the main checkout and marks it done; failures reject. */
+  mergeTask(key: string): Promise<Task> {
+    if (apiMode === 'mock') {
+      const task = mockTasks.find((item) => item.key === key);
+      if (!task) return Promise.reject(new Error(`unknown task ${key}`));
+      task.status = 'done';
+      return Promise.resolve(taskSchema.parse(task));
+    }
+    return sendJson<Task>(`/tasks/${taskPath(key)}/merge`, 'POST', {}).then((value) =>
+      taskSchema.parse(value),
+    );
+  },
   taskBrief(key: string, context: TaskContext): Promise<TaskBrief> {
     if (apiMode === 'mock') {
       const task = mockTasks.find((item) => item.key === key);

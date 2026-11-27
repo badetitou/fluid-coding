@@ -25,6 +25,7 @@ mod changes;
 
 mod baseline;
 mod branch;
+mod merge;
 mod review_targets;
 mod worktree;
 mod worktree_list;
@@ -32,6 +33,7 @@ mod worktree_list;
 pub use baseline::{BaselineAnalysis, analyze_at as analyze_baseline};
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
+pub use merge::{MergeError, merge_branch};
 pub use review_targets::{list_local_branches, review_worktree};
 pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
 pub use worktree_list::{WorktreeEntry, WorktreeListError, linked_task_key, list_worktrees};

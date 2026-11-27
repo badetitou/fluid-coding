@@ -9,9 +9,10 @@ interface TaskBoardProps {
   onMove: (key: string, patch: TaskPatch) => void;
   onDelete: (key: string) => void;
   onReview: (task: Task) => void;
+  onMerge: (key: string) => void;
 }
 
-export function TaskBoard({ tasks, selectedKey, onSelect, onMove, onDelete, onReview }: TaskBoardProps) {
+export function TaskBoard({ tasks, selectedKey, onSelect, onMove, onDelete, onReview, onMerge }: TaskBoardProps) {
   const board = groupByStatus(tasks);
   return (
     <div className="task-board">
@@ -30,6 +31,7 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onMove, onDelete, onRe
                 onSelect={onSelect}
                 onDelete={onDelete}
                 onReview={onReview}
+                onMerge={onMerge}
                 onAdvance={(key) => onMove(key, { status: nextStatus(task.status) })}
               />
             ))}

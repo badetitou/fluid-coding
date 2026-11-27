@@ -31,6 +31,7 @@ function render(card: Task): string {
       onAdvance={() => undefined}
       onDelete={() => undefined}
       onReview={() => undefined}
+      onMerge={() => undefined}
     />,
   );
 }
@@ -40,5 +41,15 @@ describe('TaskCard', () => {
     expect(render(task({ status: 'in_review', branch: '10-inspect' }))).toContain('>Review<');
     expect(render(task({ status: 'in_review' }))).not.toContain('>Review<');
     expect(render(task({ status: 'todo', branch: '10-inspect' }))).not.toContain('>Review<');
+  });
+
+  it('offers an icon-only merge-and-close action only for a local in-review task with a branch', () => {
+    const mergeLabel = 'aria-label="Merge and close"';
+    expect(render(task({ status: 'in_review', branch: '10-inspect' }))).toContain(mergeLabel);
+    expect(render(task({ status: 'in_review' }))).not.toContain(mergeLabel);
+    expect(render(task({ status: 'in_progress', branch: '10-inspect' }))).not.toContain(mergeLabel);
+    expect(
+      render(task({ source: 'github', key: 'github:o/r#10', status: 'in_review', branch: '10-inspect' })),
+    ).not.toContain(mergeLabel);
   });
 });

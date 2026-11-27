@@ -8,9 +8,11 @@ interface TaskCardProps {
   onAdvance: (key: string) => void;
   onDelete: (key: string) => void;
   onReview: (task: Task) => void;
+  onMerge: (key: string) => void;
 }
 
-export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onReview }: TaskCardProps) {
+export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onReview, onMerge }: TaskCardProps) {
+  const canMerge = task.source === 'local' && task.status === 'in_review' && Boolean(task.branch);
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
@@ -64,6 +66,24 @@ export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onRevi
             title="Inspect this task's worktree in Structure, Changes and session analysis"
           >
             Review
+          </button>
+        ) : null}
+        {canMerge ? (
+          <button
+            type="button"
+            className="task-merge"
+            onClick={() => onMerge(task.key)}
+            aria-label="Merge and close"
+            title={`Merge ${task.branch} into the main checkout and close ${task.key}`}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="6" cy="6" r="2.5" />
+              <circle cx="6" cy="18" r="2.5" />
+              <circle cx="18" cy="18" r="2.5" />
+              <path d="M6 8.5v7" />
+              <path d="M18 15.5V11a3 3 0 0 0-3-3H10" />
+              <path d="m16 4.5 2 2 3.5-3.5" />
+            </svg>
           </button>
         ) : null}
         {task.source === 'local' ? (

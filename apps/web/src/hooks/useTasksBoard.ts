@@ -72,6 +72,22 @@ export function useTasksBoard() {
     [],
   );
 
+  const merge = useCallback(
+    async (key: string) => {
+      setError(null);
+      setNotice(null);
+      try {
+        const merged = await api.mergeTask(key);
+        setTasks((current) => current.map((task) => (task.key === key ? merged : task)));
+        setNotice(`Merged ${merged.branch ?? key} into the main checkout and closed ${key}.`);
+        await reloadWorkspace();
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'failed to merge task');
+      }
+    },
+    [reloadWorkspace],
+  );
+
   const create = useCallback(
     async (draft: TaskDraft, subtasks: string[] = []) => {
       try {
@@ -136,6 +152,7 @@ export function useTasksBoard() {
     setSelectedKey,
     setShowForm,
     move,
+    merge,
     create,
     start,
   };
