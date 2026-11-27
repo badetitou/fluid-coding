@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import {
   clampDockWidth,
-  DOCK_WIDTH_MAX,
+  dockWidthLimit,
   DOCK_WIDTH_MIN,
   resizedDockWidth,
 } from './dockWidth';
@@ -73,7 +73,7 @@ export function DockResizer({
       aria-label="Resize the Fluid Agent panel"
       aria-orientation="vertical"
       aria-valuemin={DOCK_WIDTH_MIN}
-      aria-valuemax={DOCK_WIDTH_MAX}
+      aria-valuemax={dockWidthLimit(window.innerWidth)}
       aria-valuenow={width}
       tabIndex={0}
       title="Drag · arrows · double-click to reset"
