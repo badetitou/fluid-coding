@@ -227,6 +227,13 @@ Updated: 2026-11-27
   a conversation with no matching telemetry is drawn from its stored turns: one turn node, tool-call
   batches and a group per sub-agent with its own calls. Calls made after a sub-agent returns stay
   with the turn, expanded batches show their tool rows above the batch, and breadcrumbs stay on one line.
+- **Pair another device** ([ADR-0049](./docs/decisions/ADR-0049-device-pairing.md)): the status bar's
+  "Pair other device" opens a QR code for an opt-in HTTPS listener on the computer's private LAN
+  address (self-signed in-memory certificate, one-time 5-minute token in the URL fragment, then an
+  `HttpOnly` device cookie). The phone gets the same UI with a bottom tab bar and a full-height dock
+  sheet. Pairing management stays loopback-only; Stop pairing signs every device out. Sessions and the
+  certificate live in memory: a restart pairs again. Verified with curl over real TLS (HTTP/2) and in
+  the in-app browser; not yet tried on a physical phone.
 - **Analysis canvas is a linked tree** ([ADR-0048](./docs/decisions/ADR-0048-analysis-tree-layout.md)):
   every node has an edge from its parent (calls on aggregated edges into their batch), a sub-agent
   box holds its whole subtree and moves with it, open batches keep their rows and show up to 200
