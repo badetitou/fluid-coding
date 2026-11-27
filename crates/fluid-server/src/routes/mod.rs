@@ -19,6 +19,7 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_archive;
+mod task_comment;
 mod task_forge;
 mod task_intake;
 mod task_local;
@@ -94,6 +95,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/restore", post(task_archive::restore))
         .route("/tasks/{key}/merge", post(task_merge::merge_and_close))
         .route("/tasks/{key}/start", post(tasks::start_task))
+        .route("/tasks/{key}/comment", post(task_comment::comment_task))
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
         .route("/edits", get(edit::list_patches))

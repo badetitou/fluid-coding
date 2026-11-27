@@ -109,12 +109,18 @@ async fn explicit_forge_creation_reports_a_missing_connection() {
     );
 }
 
-fn start_work_workspace() -> PathBuf {
+pub(crate) fn start_work_workspace() -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("fluid-start-{nanos}-{}", std::process::id()));
+    // Tests run in parallel and the clock can tie, so a counter keeps each workspace unique.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "fluid-start-{nanos}-{}-{unique}",
+        std::process::id()
+    ));
     fs::create_dir_all(path.join(".fluid-coding")).expect("config dir");
     fs::create_dir_all(path.join(".claude/issues")).expect("issues");
     fs::write(
@@ -220,7 +226,10 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
 }
 
 /// The background run settles its pending turn; waits until no turn is pending any more.
-async fn settled_session(state: &AppState, conversation: &str) -> fluid_core::ChatSession {
+pub(crate) async fn settled_session(
+    state: &AppState,
+    conversation: &str,
+) -> fluid_core::ChatSession {
     for _ in 0..400 {
         let session = state
             .inner

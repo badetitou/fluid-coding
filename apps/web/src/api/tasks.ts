@@ -2,6 +2,7 @@ import {
   taskBriefSchema,
   taskDraftSchema,
   taskIntakeReplySchema,
+  taskCommentRequestSchema,
   taskIntakeRequestSchema,
   taskIntakeStartSchema,
   taskPath,
@@ -50,6 +51,16 @@ export const api = {
     }
     return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
       (value) => startTaskResponseSchema.parse(value),
+    );
+  },
+  /** Sends a reviewer's comment to the agent in the task worktree; the task returns to In Progress. */
+  commentTask(key: string, comment: string): Promise<StartTaskResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Review comments need the server: run with VITE_API_MODE=server.'));
+    }
+    const valid = taskCommentRequestSchema.parse({ comment });
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/comment`, 'POST', valid).then((value) =>
+      startTaskResponseSchema.parse(value),
     );
   },
   /** Starts the intake run; its progress is read from the conversation until the turn settles. */

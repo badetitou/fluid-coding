@@ -41,7 +41,7 @@ flowchart TD
 | 4.1 | Start work: agent proposes a solution | Worktree per task, agent run, patch proposed | Done | [ADR-0029](./decisions/ADR-0029-start-work-task-worktree.md) |
 | 4.2 | Set autowork; queue picks next issue when no agent runs | Autowork flag, polling loop, single-agent queue | Not started | — |
 | 5 | Done agent work goes to Review; inspect the worktree | `in-review` status; inspection with structure, model, diff, sessions | Done: the review card sets the worktree scope used by Structure, Changes and session analysis ([ADR-0043](./decisions/ADR-0043-review-target-branch.md)) | `TaskStatus::InReview`, [ADR-0028](./decisions/ADR-0028-session-analysis-rendering.md), `useReviewTask` |
-| 5.1 | Comment in chat, issue returns to In Progress | Comment on a review task re-runs the agent in the same worktree | Not started | — |
+| 5.1 | Comment in chat, issue returns to In Progress | Comment on a review task re-runs the agent in the same worktree | Done for local tasks: the comment box on an In Review task re-runs the Fluid Agent in the task worktree (`POST /api/tasks/{key}/comment`); inline diff comments are out of scope | `task_comment.rs`, `TaskReviewComment` |
 | 6 | Validate, integrate into `main` | Merge the task branch into `main`, clean the worktree | Not started (worktrees are never removed automatically, see ADR-0029) | — |
 
 ## Issues

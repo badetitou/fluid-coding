@@ -86,12 +86,12 @@ pub(crate) async fn get_task(
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StartTaskResponse {
-    branch: String,
-    created: bool,
-    reused: bool,
-    worktree: String,
-    conversation_id: String,
-    agent: String,
+    pub(crate) branch: String,
+    pub(crate) created: bool,
+    pub(crate) reused: bool,
+    pub(crate) worktree: String,
+    pub(crate) conversation_id: String,
+    pub(crate) agent: String,
 }
 
 /// Starts the selected task in an isolated worktree and runs the Fluid Agent on its brief in the
@@ -276,7 +276,7 @@ pub(crate) struct BriefQuery {
     rules: Option<String>,
 }
 
-fn brief_context(query: &BriefQuery) -> TaskContext {
+pub(super) fn brief_context(query: &BriefQuery) -> TaskContext {
     let split = |value: &Option<String>| {
         value
             .as_deref()
@@ -313,4 +313,4 @@ pub(crate) async fn task_local_markdown(
 
 #[cfg(test)]
 #[path = "tasks_tests.rs"]
-mod tests;
+pub(crate) mod tests;

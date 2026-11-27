@@ -101,6 +101,7 @@ export function TasksPage() {
             onStart={board.start}
             onReview={(task) => void review.review(task)}
             onAnalyse={(task) => void review.analyse(task)}
+            onComment={(key, text) => void board.comment(key, text)}
           />
         ) : (
           <aside className="task-detail panel">

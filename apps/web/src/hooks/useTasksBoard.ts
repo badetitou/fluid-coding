@@ -133,6 +133,29 @@ export function useTasksBoard() {
     [reloadWorkspace],
   );
 
+  const comment = useCallback(
+    async (key: string, text: string) => {
+      setError(null);
+      setNotice(null);
+      try {
+        const sent = await api.commentTask(key, text);
+        setNotice(`Comment sent to the agent on ${sent.branch}; the task is back in progress.`);
+        announceTaskWorkStarted({
+          taskKey: key,
+          conversationId: sent.conversationId,
+          branch: sent.branch,
+          worktree: sent.worktree,
+          agent: sent.agent,
+        });
+        await refresh();
+        await reloadWorkspace();
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'failed to send the comment');
+      }
+    },
+    [refresh, reloadWorkspace],
+  );
+
   const archive = useTaskArchive({ tasks, refresh, onError: setError, onNotice: setNotice });
 
   return {
@@ -155,5 +178,6 @@ export function useTasksBoard() {
     merge,
     create,
     start,
+    comment,
   };
 }
