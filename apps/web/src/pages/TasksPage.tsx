@@ -91,6 +91,7 @@ export function TasksPage() {
           onMove={board.move}
           onDelete={archive.request}
           onReview={(task) => void review.review(task)}
+          onMerge={(key) => void board.merge(key)}
         />
         {board.selected ? (
           <TaskDetail
