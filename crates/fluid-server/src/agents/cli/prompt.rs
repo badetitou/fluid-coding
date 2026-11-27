@@ -1,7 +1,7 @@
 //! Prompt text and run seed for a configured agent CLI. The instructions follow the resolved
 //! access level (ADR-0040): read-only runs propose patches, worktree runs edit in place.
 
-use fluid_core::{AgentRequest, TrustMode};
+use fluid_core::{AgentRequest, AttachmentRef, TrustMode, prompt_line};
 
 use super::access::Access;
 
@@ -25,13 +25,27 @@ pub(super) fn build_prompt(request: &AgentRequest, access: Access) -> String {
         .unwrap_or_else(|| "null".into());
     format!(
         "You are an agent behind fluid-coding's AgentPort.\n{}\n\
-         Task key: {}\nFiles: {}\nBrief facts: {}\nUser request: {}\n{}",
+         Task key: {}\nFiles: {}\n{}Brief facts: {}\nUser request: {}\n{}",
         mode_line(request.trust, access),
         request.task_key,
         files,
+        attachments_section(&request.attachments),
         brief,
         request.prompt,
         answer_contract(access),
+    )
+}
+
+/// Lists the external files the message refers to, each with the status the server decided, so the
+/// agent reads the ready ones and says in its reply which ones it could not use (ADR-0049).
+fn attachments_section(attachments: &[AttachmentRef]) -> String {
+    if attachments.is_empty() {
+        return String::new();
+    }
+    let lines: Vec<String> = attachments.iter().map(prompt_line).collect();
+    format!(
+        "Attached files (outside the project, referenced by path; not copied):\n{}\n",
+        lines.join("\n")
     )
 }
 
@@ -84,6 +98,7 @@ mod tests {
     fn request(trust: TrustMode) -> AgentRequest {
         AgentRequest {
             model: None,
+            attachments: Vec::new(),
             conversation_id: None,
             task_key: "local:1".into(),
             prompt: "Implement task local:1".into(),
@@ -120,6 +135,28 @@ mod tests {
         let edit = build_prompt(&request(TrustMode::Edit), Access::Edit);
         assert!(edit.contains("Edit files"));
         assert!(edit.contains("do not commit"));
+    }
+
+    #[test]
+    fn attached_files_are_listed_with_their_status() {
+        let mut request = request(TrustMode::Propose);
+        request.attachments = vec![AttachmentRef {
+            id: "a1".into(),
+            name: "clip.mp4".into(),
+            absolute_path: "/Users/me/clip.mp4".into(),
+            media_type: "video/mp4".into(),
+            size_bytes: None,
+            modified_at: None,
+            status: Some(fluid_core::AttachmentStatus::Unsupported),
+        }];
+        let prompt = build_prompt(&request, Access::ReadOnly);
+        assert!(prompt.contains("Attached files"), "{prompt}");
+        assert!(prompt.contains("/Users/me/clip.mp4"));
+        assert!(prompt.contains("not supported; say so in your reply"));
+        assert!(
+            !build_prompt(&self::request(TrustMode::Propose), Access::ReadOnly)
+                .contains("Attached files")
+        );
     }
 
     #[test]

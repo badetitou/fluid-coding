@@ -55,6 +55,7 @@ pub(super) async fn run(
     let known = provider_ids();
     let agent_request = AgentRequest {
         model: None,
+        attachments: Vec::new(),
         conversation_id: None,
         task_key: SCRIPTED_TASK.into(),
         prompt: prompt(&request, &known),

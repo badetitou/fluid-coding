@@ -7,7 +7,11 @@ use axum::{
     routing::get,
     routing::post,
 };
-use fluid_core::{AgentRequest, AgentResponse, PluginManifest, QuestionAnswer};
+use fluid_core::{
+    AgentRequest, AgentResponse, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
+    is_absolute_attachment_path,
+};
+use fluid_index::check_attachments;
 use serde::Serialize;
 use std::path::PathBuf;
 
@@ -66,14 +70,33 @@ pub(crate) async fn plugins() -> Json<Vec<PluginManifest>> {
     Json(agents::registry())
 }
 
+/// Checks the attachment references of a message and records each file's status (ADR-0049). A
+/// malformed reference is refused; a missing or unsupported file is not: its status goes to the agent
+/// so the reply can say so.
+fn prepare_attachments(request: &mut AgentRequest) -> Result<(), ApiError> {
+    if request.attachments.len() > MAX_ATTACHMENTS {
+        return Err(ApiError::bad_request("too many attachments in one message"));
+    }
+    if request
+        .attachments
+        .iter()
+        .any(|attachment| !is_absolute_attachment_path(&attachment.absolute_path))
+    {
+        return Err(ApiError::bad_request("attachment paths must be absolute"));
+    }
+    check_attachments(&mut request.attachments);
+    Ok(())
+}
+
 pub(crate) async fn run(
     State(state): State<AppState>,
     Path(id): Path<String>,
-    Json(request): Json<AgentRequest>,
+    Json(mut request): Json<AgentRequest>,
 ) -> Result<Json<AgentResponse>, ApiError> {
     if request.task_key.trim().is_empty() {
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
+    prepare_attachments(&mut request)?;
     let cwd = {
         let projects = state.inner.projects.read().await;
         projects
@@ -98,6 +121,7 @@ pub(crate) async fn start(
     if request.task_key.trim().is_empty() {
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
+    prepare_attachments(&mut request)?;
     let cwd = {
         let projects = state.inner.projects.read().await;
         projects
@@ -282,5 +306,60 @@ mod tests {
             post_json("/fake/run", json!({ "taskKey": " ", "prompt": "go" })).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(body["error"].as_str().is_some());
+    }
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::*;
+    use fluid_core::{AttachmentRef, AttachmentStatus, TrustMode};
+
+    fn request_with(attachments: Vec<AttachmentRef>) -> AgentRequest {
+        AgentRequest {
+            model: None,
+            attachments,
+            conversation_id: None,
+            task_key: "chat".into(),
+            prompt: "Summarise the spec".into(),
+            trust: TrustMode::Propose,
+            files: Vec::new(),
+            brief: None,
+        }
+    }
+
+    fn reference(path: &str) -> AttachmentRef {
+        AttachmentRef {
+            id: path.into(),
+            name: "spec.pdf".into(),
+            absolute_path: path.into(),
+            media_type: "application/pdf".into(),
+            size_bytes: None,
+            modified_at: None,
+            status: None,
+        }
+    }
+
+    #[test]
+    fn a_relative_attachment_path_is_refused() {
+        let mut request = request_with(vec![reference("docs/spec.pdf")]);
+        assert!(prepare_attachments(&mut request).is_err());
+    }
+
+    #[test]
+    fn too_many_attachments_are_refused() {
+        let refs = (0..=MAX_ATTACHMENTS)
+            .map(|i| reference(&format!("/tmp/fluid-missing-{i}.pdf")))
+            .collect();
+        assert!(prepare_attachments(&mut request_with(refs)).is_err());
+    }
+
+    #[test]
+    fn a_missing_file_is_accepted_and_marked_missing() {
+        let mut request = request_with(vec![reference("/tmp/fluid-missing-never-there.pdf")]);
+        prepare_attachments(&mut request).expect("missing files reach the agent");
+        assert_eq!(
+            request.attachments[0].status,
+            Some(AttachmentStatus::Missing)
+        );
     }
 }

@@ -21,6 +21,7 @@
 //! `demo.changed.files`/`demo.changed.symbols`, `TagIndex::from_tags(demo.tags)` and
 //! `TaskStore::from_tasks(demo.tasks)` then keep working unchanged.
 
+mod attachments;
 mod changes;
 
 mod baseline;
@@ -31,6 +32,7 @@ mod review_targets;
 mod worktree;
 mod worktree_list;
 
+pub use attachments::{check_all as check_attachments, inspect as inspect_attachment};
 pub use baseline::{BaselineAnalysis, analyze_at as analyze_baseline};
 pub use branch::{BranchStart, BranchStartError, start_branch};
 pub use branch_delete::{

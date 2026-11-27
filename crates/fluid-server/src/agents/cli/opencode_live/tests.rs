@@ -120,6 +120,7 @@ pub(super) fn config() -> CliConfig {
 pub(super) fn request(trust: TrustMode) -> AgentRequest {
     AgentRequest {
         model: None,
+        attachments: Vec::new(),
         conversation_id: None,
         task_key: "local:1".into(),
         prompt: "Count the files".into(),

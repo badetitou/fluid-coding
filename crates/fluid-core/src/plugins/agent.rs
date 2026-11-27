@@ -28,6 +28,9 @@ pub struct AgentRequest {
     /// Model chosen for this run in the chat selector. `None` keeps the provider's saved command.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// External files the message refers to by path (ADR-0049). Empty for a plain message.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<crate::AttachmentRef>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

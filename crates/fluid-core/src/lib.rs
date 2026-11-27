@@ -3,6 +3,7 @@
 //! This crate must stay free of I/O, async runtimes and environment access so the same code can be
 //! compiled for native use and for WebAssembly.
 
+pub mod attachments;
 pub mod branch_delete;
 pub mod change;
 pub mod checks;
@@ -23,6 +24,7 @@ pub mod tasks;
 pub mod teams;
 pub mod tools;
 
+pub use attachments::*;
 pub use branch_delete::*;
 pub use change::*;
 pub use checks::*;

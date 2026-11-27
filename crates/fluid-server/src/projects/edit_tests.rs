@@ -147,6 +147,7 @@ async fn task_patches_apply_and_restore_in_their_worktree() {
     let router = Router::new().nest("/api", crate::routes::api(state.clone()));
     let request = AgentRequest {
         model: None,
+        attachments: Vec::new(),
         conversation_id: None,
         task_key: "local:12".into(),
         prompt: "Work in the task worktree".into(),

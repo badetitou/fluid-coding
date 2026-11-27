@@ -82,6 +82,7 @@ pub(crate) async fn intake(
         .map(|message| message.content.clone());
     let agent_request = AgentRequest {
         model: None,
+        attachments: Vec::new(),
         conversation_id: request.conversation_id,
         task_key: INTAKE_TASK_KEY.into(),
         prompt,
