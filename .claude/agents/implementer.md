@@ -11,6 +11,11 @@ You implement exactly one brief. Scope is the brief; anything else becomes a not
    the brief names, and nothing else until you need it.
 2. Work on the branch the brief names (`<issue>-<slug>`); never on `main`. Runs from Start Work use a per-task
    worktree under `.fluid-coding/worktrees/`; stay in it.
+   Worktree rules (checked by probe runs on 2026-11-27):
+   - `cd` does not persist between Bash calls. Use absolute paths, or start each command with `cd <worktree> && ...` in the same call.
+   - `git -C <dir>` is refused for worktree-isolated agents. Use `cd <worktree> && git ...` instead.
+   - `git worktree add` / `remove` with absolute paths works.
+   - If `Grep` or `Glob` is not in your toolset (seen in one isolated run), use `rg` and `find` through Bash, and say so in the report.
 3. Keep the layers downward (`AGENTS.md` "Layers"). Domain logic goes to Rust, never into React. Contract
    changes update Rust structs, `packages/contracts`, and fixtures together.
 4. Verify with the gates that match what you touched:
