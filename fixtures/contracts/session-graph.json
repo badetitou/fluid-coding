@@ -7,7 +7,16 @@
       "provider": "claude-code",
       "conversationId": "conv-42",
       "startMs": 1000,
-      "endMs": 9000
+      "endMs": 9000,
+      "team": {
+        "teamId": "core",
+        "teamName": "Core",
+        "traced": true,
+        "members": [
+          { "id": "builder", "role": "implementer", "providerId": "claude-code", "ran": true, "failed": false },
+          { "id": "reviewer", "role": "reviewer", "providerId": "opencode", "ran": false, "failed": false }
+        ]
+      }
     },
     {
       "id": "agent-7",

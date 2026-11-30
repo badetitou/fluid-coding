@@ -7,6 +7,14 @@
     "taskKey": "local:12",
     "agent": "fake",
     "trust": "propose",
+    "team": {
+      "teamId": "core",
+      "teamName": "Core",
+      "members": [
+        { "id": "builder", "role": "implementer", "providerId": "claude-code", "model": "opus" },
+        { "id": "reviewer", "role": "reviewer", "providerId": "opencode" }
+      ]
+    },
     "turns": [
       {
         "prompt": "Review the parser changes",

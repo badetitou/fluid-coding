@@ -51,6 +51,7 @@ fn trace_with_spans(count: usize) -> SessionTrace {
         conversation_id: Some("bench-conv".into()),
         start_ms: 0,
         end_ms: count as i64,
+        team: None,
     };
     SessionTrace {
         sessions: vec![session],

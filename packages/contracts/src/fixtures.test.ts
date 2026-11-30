@@ -206,6 +206,7 @@ describe('chat sessions fixture', () => {
     const sessions = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
     expect(sessions[0]?.turns[0]?.prompt).toBe('Review the parser changes');
     expect(sessions[0]?.trust).toBe('propose');
+    expect(sessions[0]?.team?.members.map((member) => member.id)).toEqual(['builder', 'reviewer']);
   });
 });
 
@@ -215,6 +216,8 @@ describe('session graph fixture', () => {
     const tools = trace.spans.filter((span) => span.operation === 'execute_tool');
 
     expect(trace.sessions.map((session) => session.id)).toEqual(['chat-42', 'agent-7']);
+    expect(trace.sessions[0]?.team?.members.map((member) => member.ran)).toEqual([true, false]);
+    expect(trace.sessions[1]?.team).toBeUndefined();
     expect(tools.map((span) => span.toolName)).toEqual(['read_file', 'grep', 'read_file']);
     expect(trace.spans.find((span) => span.errorType === 'tool_error')?.operation).toBe(
       'exception',

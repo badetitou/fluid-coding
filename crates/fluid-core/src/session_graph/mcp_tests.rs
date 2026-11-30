@@ -43,6 +43,7 @@ fn trace(spans: Vec<TraceSpan>) -> SessionTrace {
             conversation_id: Some("conv-s".into()),
             start_ms: 0,
             end_ms: 100,
+            team: None,
         }],
         spans,
     }

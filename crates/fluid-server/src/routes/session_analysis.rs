@@ -91,9 +91,11 @@ pub(crate) async fn analyze(
         let mut agent_ids = Vec::new();
         // Most agents export no telemetry; their stored transcript still says what the run did.
         let mut transcript = Vec::new();
+        let mut team_run = None;
         let (title, agent, provider, conversation_id) = match chat_store.get(&id) {
             Ok(chat) => {
                 transcript = transcript_spans(&chat);
+                team_run = chat.team.clone();
                 let agent = chat.agent.clone();
                 // The agent's own ids are what its traces carry, not the conversation's.
                 agent_ids.extend(
@@ -157,6 +159,10 @@ pub(crate) async fn analyze(
         let (runs, exported): (Vec<TraceSpan>, Vec<TraceSpan>) = recorded
             .into_iter()
             .partition(crate::agents::run_span::is_run_span);
+        // Which members ran is read from their run spans, never from the team's configuration.
+        let team = team_run
+            .as_ref()
+            .map(|team| fluid_core::team_usage(team, &runs));
         let exported =
             crate::telemetry::nest_opencode_subagents(crate::telemetry::adapt_claude(exported));
         let session_spans: Vec<TraceSpan> = assemble_spans(runs, exported, transcript)
@@ -173,6 +179,7 @@ pub(crate) async fn analyze(
             conversation_id,
             start_ms,
             end_ms,
+            team,
         });
         selected.extend(session_spans);
     }

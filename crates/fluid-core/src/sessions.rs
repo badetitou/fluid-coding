@@ -132,6 +132,9 @@ pub struct ChatSession {
     pub agent: String,
     pub trust: TrustMode,
     pub turns: Vec<ChatTurn>,
+    /// The team chosen when Start work began (ADR-0050); absent for a single-agent run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<crate::team_run::TeamRun>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -143,6 +146,9 @@ pub struct ChatSessionSummary {
     pub task_key: String,
     pub agent: String,
     pub turn_count: usize,
+    /// Name of the team the run used, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
 }
 
 impl ChatSession {
@@ -154,6 +160,7 @@ impl ChatSession {
             task_key: self.task_key.clone(),
             agent: self.agent.clone(),
             turn_count: self.turns.len(),
+            team: self.team.as_ref().map(|team| team.team_name.clone()),
         }
     }
 }
@@ -276,5 +283,8 @@ mod tests {
             .expect("a question on a tool call");
         assert_eq!(question.id, "frm_push");
         assert_eq!(question.items[0].options[0].label, "Yes");
+        let team = sessions[0].team.as_ref().expect("the run's team");
+        assert_eq!(team.members[1].id, "reviewer");
+        assert_eq!(sessions[0].summary().team.as_deref(), Some("Core"));
     }
 }

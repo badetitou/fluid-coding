@@ -11,6 +11,7 @@ fn session(id: &str) -> TraceSession {
         conversation_id: Some(format!("conv-{id}")),
         start_ms: 0,
         end_ms: 100,
+        team: None,
     }
 }
 
@@ -60,6 +61,15 @@ fn tool_trace() -> SessionTrace {
 fn fixture() -> SessionTrace {
     let json = include_str!("../../../../fixtures/contracts/session-graph.json");
     serde_json::from_str(json).expect("session-graph fixture")
+}
+
+#[test]
+fn the_fixture_carries_the_team_usage_of_a_session() {
+    let trace = fixture();
+    let team = trace.sessions[0].team.as_ref().expect("team usage");
+    assert_eq!(team.team_name, "Core");
+    assert!(team.members[0].ran && !team.members[1].ran);
+    assert!(trace.sessions[1].team.is_none());
 }
 
 fn call_edges(graph: &SessionGraph) -> Vec<&GraphEdge> {

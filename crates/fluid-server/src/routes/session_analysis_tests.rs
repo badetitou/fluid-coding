@@ -79,6 +79,7 @@ pub(super) fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &s
             pending: false,
             tools: Vec::new(),
         }],
+        team: None,
     };
     fs::write(path, serde_json::to_string(&chat).expect("serialize chat")).expect("write chat");
 }

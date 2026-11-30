@@ -40,6 +40,7 @@ fn chat(turns: Vec<ChatTurn>) -> ChatSession {
         agent: "claude".into(),
         trust: TrustMode::Auto,
         turns,
+        team: None,
     }
 }
 
@@ -78,6 +79,7 @@ fn trace(chat: &ChatSession) -> SessionTrace {
             conversation_id: Some(chat.id.clone()),
             start_ms: 0,
             end_ms: 0,
+            team: None,
         }],
         spans: transcript_spans(chat),
     }

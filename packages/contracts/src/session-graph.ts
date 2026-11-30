@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { teamUsageSchema } from './teams';
 
 // Mirrors fluid_core::session_graph. Rust structs own the wire shape; zod validates the analysis
 // response and shared fixture. Fields are camelCase and Option<T> is always present as null.
@@ -46,6 +47,7 @@ export const traceSessionSchema = z.object({
   conversationId: z.string().nullable(),
   startMs: z.number().int(),
   endMs: z.number().int(),
+  team: teamUsageSchema.optional(),
 });
 export type TraceSession = z.infer<typeof traceSessionSchema>;
 

@@ -140,6 +140,7 @@ impl ChatSessionStore {
                 agent: provider.to_string(),
                 trust: request.trust,
                 turns: vec![turn],
+                team: None,
             }
         };
         self.write(&session)?;
@@ -180,6 +181,17 @@ impl ChatSessionStore {
             }
         }
         Ok(())
+    }
+
+    /// Records the team a Start work run uses (ADR-0050); later turns keep it.
+    pub(crate) fn set_team(
+        &self,
+        id: &str,
+        team: &fluid_core::TeamRun,
+    ) -> Result<(), ChatSessionError> {
+        let mut session = self.get(id)?;
+        session.team = Some(team.clone());
+        self.write(&session)
     }
 
     /// Settles the pending turn of a background run with its error, so the transcript never stays
@@ -252,6 +264,7 @@ impl ChatSessionStore {
                 agent: provider.to_string(),
                 trust: request.trust,
                 turns: Vec::new(),
+                team: None,
             }
         };
         session.updated_at = now.to_string();

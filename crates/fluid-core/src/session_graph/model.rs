@@ -51,6 +51,9 @@ pub struct TraceSession {
     pub conversation_id: Option<String>,
     pub start_ms: i64,
     pub end_ms: i64,
+    /// The team the run used and which of its members the run spans show ran (ADR-0050).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<crate::team_run::TeamUsage>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

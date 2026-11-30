@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { teamRunSchema } from './teams';
 
 // Mirrors fluid_core::plugins::{agent, narrative, edit, registry}. Rust structs own the wire
 // shape; zod validates untrusted input at the CLI / HTTP boundary only.
@@ -213,6 +214,7 @@ export const chatSessionSchema = z.object({
   agent: nonBlank,
   trust: agentTrustModeSchema,
   turns: z.array(chatTurnSchema),
+  team: teamRunSchema.optional(),
 });
 export type ChatSession = z.infer<typeof chatSessionSchema>;
 
@@ -222,7 +224,7 @@ export const chatSessionSummarySchema = chatSessionSchema.pick({
   updatedAt: true,
   taskKey: true,
   agent: true,
-}).extend({ turnCount: z.number().int().nonnegative() });
+}).extend({ turnCount: z.number().int().nonnegative(), team: z.string().optional() });
 export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
 
 export const chatSessionListSchema = z.array(chatSessionSummarySchema);
