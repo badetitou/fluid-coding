@@ -147,3 +147,27 @@ fn a_single_string_message_is_the_answer() {
     let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
     assert_eq!(response.messages, ["Apple and Banana."]);
 }
+
+/// Recorded from claude-agent-acp 0.113.0 (`fixtures/acp/claude-agent-acp-0.113.0-mcp-delegate.jsonl`):
+/// the contract object in a ```json fence, then a sentence after the closing fence.
+#[test]
+fn a_fenced_answer_followed_by_prose_unwraps_its_messages() {
+    let mut text = String::new();
+    for line in
+        include_str!("../../../fixtures/acp/claude-agent-acp-0.113.0-mcp-delegate.jsonl").lines()
+    {
+        let line: Value = serde_json::from_str(line).expect("recorded line");
+        let update = &line["msg"]["params"]["update"];
+        if update["sessionUpdate"] == "agent_message_chunk" {
+            text.push_str(update["content"]["text"].as_str().expect("text"));
+        }
+    }
+    assert!(text.starts_with("```json") && !text.trim_end().ends_with("```"));
+    let response = answer_response(&text, &request(TrustMode::Propose), &config("x"));
+    assert_eq!(response.messages.len(), 2, "{response:?}");
+    assert!(response.messages[0].starts_with("Changed nothing."));
+    assert!(response.narrative.is_some_and(|text| text.contains("is 3")));
+    // A fence that holds no JSON object is still plain text.
+    let plain = "```sh\nls\n```\nThen done.";
+    assert!(parse_json(plain, "x").is_err());
+}
