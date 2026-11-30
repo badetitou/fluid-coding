@@ -8,6 +8,7 @@ fn request(trust: TrustMode) -> AgentRequest {
     AgentRequest {
         model: None,
         attachments: Vec::new(),
+        team: None,
         conversation_id: None,
         task_key: "local:12".into(),
         prompt: "Fix the parser".into(),
@@ -26,6 +27,8 @@ fn config(command: &str) -> AcpConfig {
         model: None,
         cwd: None,
         telemetry: RunTelemetry::disabled(),
+        run_key: None,
+        team_lead: None,
     }
 }
 

@@ -12,7 +12,7 @@ use agent_client_protocol::v1::{
 };
 use fluid_core::AgentEvent;
 
-use super::{client::Shared, questions};
+use super::{questions, shared::Shared};
 
 /// A form fluid cannot show (URL mode, unknown modes) is declined, not left hanging.
 pub(super) async fn ask(

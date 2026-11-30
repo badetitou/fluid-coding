@@ -12,7 +12,8 @@
           "instructions": "Keep changes minimal."
         },
         { "id": "reviewer", "role": "reviewer", "providerId": "opencode" }
-      ]
+      ],
+      "lead": "reviewer"
     }
   ]
 }

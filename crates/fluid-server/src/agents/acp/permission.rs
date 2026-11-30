@@ -24,6 +24,20 @@ pub(super) fn allows(access: Access, kind: Option<ToolKind>) -> bool {
     }
 }
 
+/// Whether a call is the `delegate` tool of fluid's own MCP server (ADR-0054). ACP names no server in a
+/// permission request, so the call's name or title must carry both words (`fluid_delegate`,
+/// `mcp__fluid__delegate`, `fluid: delegate`). Only a team lead is ever offered this server.
+pub(super) fn is_delegate_call(name: Option<&str>, title: Option<&str>) -> bool {
+    [name, title].into_iter().flatten().any(|text| {
+        let lower = text.to_ascii_lowercase();
+        let words: Vec<&str> = lower
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .collect();
+        words.contains(&fluid_core::MCP_SERVER_NAME) && words.contains(&fluid_core::DELEGATE_TOOL)
+    })
+}
+
 /// The option to answer with, or `None` when the agent offered nothing that fits: the request is then
 /// answered as cancelled. Allowing only ever picks `allow_once`: the choice is never remembered.
 pub(super) fn choose(
@@ -31,7 +45,17 @@ pub(super) fn choose(
     kind: Option<ToolKind>,
     options: &[PermissionOption],
 ) -> Option<PermissionOptionId> {
-    let wanted: &[PermissionOptionKind] = if allows(access, kind) {
+    pick(allows(access, kind), options)
+}
+
+/// Allows the lead's `delegate` call whatever the access level: the tool writes nothing itself, and
+/// the member it starts runs under the same access table.
+pub(super) fn choose_delegate(options: &[PermissionOption]) -> Option<PermissionOptionId> {
+    pick(true, options)
+}
+
+fn pick(allow: bool, options: &[PermissionOption]) -> Option<PermissionOptionId> {
+    let wanted: &[PermissionOptionKind] = if allow {
         &[PermissionOptionKind::AllowOnce]
     } else {
         &[

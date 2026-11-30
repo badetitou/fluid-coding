@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use axum::{Json, extract::State};
-use fluid_core::{PluginKind, TeamsDocument};
+use fluid_core::{PluginKind, Team, TeamsDocument};
 
 use crate::{AppState, agents, error::ApiError};
 
@@ -58,4 +58,29 @@ pub(super) async fn put(
         .await
         .map_err(|error| ApiError::internal(format!("teams write stopped: {error}")))??;
     Ok(Json(teams))
+}
+
+/// The team a run asks for (ADR-0054), read from `.fluid/teams.json` and validated like `GET /api/teams`.
+/// An unknown id is a 404, an invalid file or a team with no member is a 422; nothing starts either way.
+pub(crate) async fn resolve_team(state: &AppState, id: &str) -> Result<Team, ApiError> {
+    let root = workspace_root(state).await?;
+    let mut teams = tokio::task::spawn_blocking(move || fluid_index::load_teams(&root))
+        .await
+        .map_err(|error| ApiError::internal(format!("teams read stopped: {error}")))??;
+    teams.normalize();
+    let known = provider_ids();
+    teams
+        .validate(&known)
+        .map_err(|error| ApiError::unprocessable(format!("teams file is invalid: {error}")))?;
+    let team = teams
+        .teams
+        .into_iter()
+        .find(|team| team.id == id)
+        .ok_or_else(|| ApiError::not_found(format!("unknown team `{id}`")))?;
+    if team.members.is_empty() {
+        return Err(ApiError::unprocessable(format!(
+            "team `{id}` has no member to lead it"
+        )));
+    }
+    Ok(team)
 }

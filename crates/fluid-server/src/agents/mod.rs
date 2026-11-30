@@ -12,6 +12,7 @@ pub(crate) mod fake;
 mod fluid;
 pub(crate) mod run_span;
 mod runs;
+pub(crate) mod team;
 
 pub(crate) use access::Workdir;
 pub(crate) use acp::answer_question;
@@ -64,8 +65,20 @@ pub(crate) fn build(
     settings_path: &Path,
     cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
+    build_with_team(id, settings_path, cwd, None)
+}
+
+/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0054).
+pub(crate) fn build_with_team(
+    id: &str,
+    settings_path: &Path,
+    cwd: Option<Workdir>,
+    team: Option<fluid_core::Team>,
+) -> Option<Box<dyn AgentPort>> {
     match id {
-        FLUID_ID => Some(Box::new(FluidAgent::new(settings_path, cwd))),
+        FLUID_ID => Some(Box::new(
+            FluidAgent::new(settings_path, cwd).with_team(team),
+        )),
         FAKE_ID => Some(Box::new(FakeAgent)),
         OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", settings_path, cwd),
         CLAUDE_CODE_ID => configured(
@@ -103,6 +116,8 @@ fn configured(
         model: settings.model_choices.get(provider_id).cloned(),
         cwd,
         telemetry: RunTelemetry::new(&settings, endpoint_port(), id),
+        run_key: None,
+        team_lead: None,
     })))
 }
 
@@ -119,6 +134,8 @@ fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManife
         model: None,
         cwd: None,
         telemetry: RunTelemetry::disabled(),
+        run_key: None,
+        team_lead: None,
     })
     .manifest()
 }
@@ -226,6 +243,7 @@ pub(crate) async fn settle_background_run(
         end_ms: run_span::now_ms(),
         usage,
         error: outcome.as_ref().err().map(String::as_str),
+        member: None,
     };
     record_run_span(&state, &record).await;
     let now = crate::time::now_iso();

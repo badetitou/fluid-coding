@@ -6,6 +6,7 @@
 //! |-----------------|-------------------------------------------------------------|
 //! | `process.rs`    | spawn, process group, stderr, exit                          |
 //! | `client.rs`     | what the client declares, the request handlers, the turn    |
+//! | `shared.rs`     | the state the handlers share (access, progress, text, inbox)|
 //! | `update.rs`     | `session/update` to `AgentEvent` (pure)                     |
 //! | `permission.rs` | `session/request_permission` from the ADR-0040 table (pure) |
 //! | `fs.rs`         | `fs/read_text_file`, `fs/write_text_file` inside the workdir |
@@ -23,6 +24,7 @@ use tokio::sync::watch;
 use crate::agents::{
     access::{Access, Workdir},
     runs::STOPPED_BY_USER,
+    team::LeadLink,
 };
 use crate::telemetry::RunTelemetry;
 use answer::{answer_response, text_response};
@@ -37,6 +39,7 @@ mod permission;
 mod process;
 mod prompt;
 mod questions;
+mod shared;
 mod update;
 
 #[cfg(test)]
@@ -62,6 +65,11 @@ pub(crate) struct AcpConfig {
     /// Where the agent runs; only a task worktree may receive write access (ADR-0040).
     pub(crate) cwd: Option<Workdir>,
     pub(crate) telemetry: RunTelemetry,
+    /// Registers the process for `stop_run` under this key instead of the conversation id: a team
+    /// member shares its lead's conversation but must not replace the lead's stop entry (ADR-0054).
+    pub(crate) run_key: Option<String>,
+    /// Set for the lead of a team run: the adapter declares fluid's MCP server and allows `delegate`.
+    pub(crate) team_lead: Option<LeadLink>,
 }
 
 impl AcpConfig {
@@ -98,14 +106,25 @@ async fn execute(
         let _ = cancel.send(true);
     });
     let inbox = questions::Inbox::open(request.conversation_id.as_deref());
-    let shared = client::Shared::new(access, root, progress, inbox, cancelled);
+    let shared = shared::Shared::new(access, root, progress, inbox, cancelled)
+        .with_lead(config.team_lead.clone());
+    let bridge = match &config.team_lead {
+        Some(lead) => Some(lead.0.bridge().map_err(&fail)?),
+        None => None,
+    };
     let model = config
         .model
         .clone()
         .or_else(|| request.model.clone())
         .filter(|model| !model.trim().is_empty());
-    let outcome =
-        client::converse(pipes, shared.clone(), build_prompt(&request, access), model).await;
+    let outcome = client::converse(
+        pipes,
+        shared.clone(),
+        build_prompt(&request, access),
+        model,
+        bridge,
+    )
+    .await;
     let stopped = spawned.handle.was_stopped();
     let (status, stderr) = spawned.finish().await;
     if stopped {

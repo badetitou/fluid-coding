@@ -123,6 +123,7 @@ mod tests {
                     model: Some("m".into()),
                     instructions: None,
                 }],
+                lead: Some("a".into()),
             }],
         };
         save_teams(&root, &doc).expect("save");

@@ -108,6 +108,7 @@ mod tests {
         AgentRequest {
             model: None,
             attachments: Vec::new(),
+            team: None,
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "make the demo hunk".into(),
