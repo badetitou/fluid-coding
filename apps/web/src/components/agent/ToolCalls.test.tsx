@@ -23,4 +23,13 @@ describe('ToolCalls', () => {
     expect(renderToStaticMarkup(<ToolCalls tools={tools} onOpen={() => undefined} />))
       .toContain('Open sub-agent');
   });
+
+  it('keeps tool output as plain text, with no Markdown interpretation (#143)', () => {
+    const html = renderToStaticMarkup(<ToolCalls tools={[{
+      id: 't1', name: 'Bash', summary: 'cat notes', status: 'done', output: '**not bold** [x](https://a.test)',
+    }]} />);
+    expect(html).toContain('<pre>**not bold** [x](https://a.test)</pre>');
+    expect(html).not.toContain('<strong>');
+    expect(html).not.toContain('<a ');
+  });
 });

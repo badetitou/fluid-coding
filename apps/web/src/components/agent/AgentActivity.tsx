@@ -3,6 +3,7 @@ import type { ChatTurn } from '@fluid-coding/contracts';
 import { Breadcrumbs } from './Breadcrumbs';
 import { AttachmentChips } from './AttachmentChips';
 import { ToolCalls } from './ToolCalls';
+import { Markdown } from './Markdown';
 import { resolveRunView, transcriptBlocks } from './activityModel';
 
 interface AgentActivityProps {
@@ -15,7 +16,7 @@ interface AgentActivityProps {
 
 function UserTurn({ prompt, attachments = [] }: { prompt: string; attachments?: ChatTurn['attachments'] }) {
   return <article className="chat-turn is-user"><div className="chat-avatar">Y</div>
-    <div className="chat-content"><span className="chat-author">You</span><p>{prompt}</p><AttachmentChips attachments={attachments} /></div></article>;
+    <div className="chat-content"><span className="chat-author">You</span><Markdown source={prompt} /><AttachmentChips attachments={attachments} /></div></article>;
 }
 
 function AgentTurn({ turn, agent, conversationId }: { turn?: ChatTurn; agent: string; conversationId?: string | null }) {
@@ -31,7 +32,7 @@ function AgentTurn({ turn, agent, conversationId }: { turn?: ChatTurn; agent: st
       {view && !atRoot ? <Breadcrumbs crumbs={view.crumbs} onNavigate={(depth) => setPath(view.path.slice(0, depth))} /> : null}
       {blocks.map((block) => block.kind === 'tools'
         ? <ToolCalls key={`tools-${block.tools[0]?.id}`} tools={block.tools} conversationId={conversationId} onOpen={(id) => setPath([...(view?.path ?? []), id])} />
-        : <p key={`text-${block.index}`} className={working && atRoot && block.index === messages.length - 1 ? 'is-streaming' : undefined}>{block.text}</p>)}
+        : <Markdown key={`text-${block.index}`} source={block.text} streaming={working && atRoot && block.index === messages.length - 1} />)}
       {working && atRoot ? <div className="agent-working" role="status">
         <div className="typing-indicator" aria-label="Agent is working"><i /><i /><i /></div>
         <small>Working…</small>
