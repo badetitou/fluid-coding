@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import { agentTrustModeSchema, pluginManifestSchema } from './agents';
+import {
+  projectKindSchema,
+  projectPharoConfigSchema,
+  repoPathSchema,
+  remoteRepoUrlSchema,
+  type ProjectKind,
+} from './project';
 
 // Mirrors fluid_core::setup and fluid_server::routes::setup (ADR-0015).
 // The LLM is enrichment only: every LLM-derived field is validated here.
@@ -14,13 +21,16 @@ export type SetupTaskProvider = z.infer<typeof setupTaskProviderSchema>;
 
 export const setupRepoInputSchema = z.object({
   repoKey: nonBlank,
-  path: nonBlank,
+  path: repoPathSchema.nullish(),
+  remoteUrl: remoteRepoUrlSchema.nullish(),
 });
 export type SetupRepoInput = z.infer<typeof setupRepoInputSchema>;
 
 export const setupGuidedInputSchema = z.object({
   name: z.string().default(''),
   root: z.string().default(''),
+  kind: projectKindSchema,
+  pharoConfig: projectPharoConfigSchema.nullish(),
   repos: z.array(setupRepoInputSchema).default([]),
   languages: z.array(z.string()).default([]),
   plugins: z.array(z.string()).default([]),
@@ -75,7 +85,8 @@ export type SetupStatus = z.infer<typeof setupStatusSchema>;
 
 export const setupRepoProposalSchema = z.object({
   repoKey: nonBlank,
-  path: nonBlank,
+  path: repoPathSchema.nullish(),
+  remoteUrl: remoteRepoUrlSchema.nullish(),
   languages: z.array(z.string()).default([]),
 });
 export type SetupRepoProposal = z.infer<typeof setupRepoProposalSchema>;
@@ -87,16 +98,35 @@ export const setupPluginChoiceSchema = z.object({
 });
 export type SetupPluginChoice = z.infer<typeof setupPluginChoiceSchema>;
 
-export const setupProposalSchema = z.object({
-  source: setupSourceSchema,
-  project: z.object({ name: nonBlank, root: nonBlank }),
-  repos: z.array(setupRepoProposalSchema).min(1),
-  plugins: z.array(setupPluginChoiceSchema).default([]),
-  trust: agentTrustModeSchema.default('propose'),
-  taskProvider: setupTaskProviderSchema.default('local'),
-  questions: z.array(z.string()).default([]),
-  warnings: z.array(z.string()).default([]),
-});
+const checkSetupRepos = (value: {
+  repos: Array<{ path?: string | null; remoteUrl?: string | null }>;
+  kind?: ProjectKind | null;
+}): boolean => {
+  const pharo = value.kind === 'pharo';
+  const paths = value.repos.flatMap((repo) => (repo.path == null ? [] : [repo.path]));
+  return (
+    new Set(paths).size === paths.length &&
+    value.repos.every((repo) => (pharo ? repo.remoteUrl != null : repo.path != null))
+  );
+};
+
+export const setupProposalSchema = z
+  .object({
+    source: setupSourceSchema,
+    project: z.object({ name: nonBlank, root: nonBlank }),
+    kind: projectKindSchema,
+    pharoConfig: projectPharoConfigSchema.nullish(),
+    repos: z.array(setupRepoProposalSchema).min(1),
+    plugins: z.array(setupPluginChoiceSchema).default([]),
+    trust: agentTrustModeSchema.default('propose'),
+    taskProvider: setupTaskProviderSchema.default('local'),
+    questions: z.array(z.string()).default([]),
+    warnings: z.array(z.string()).default([]),
+  })
+  .refine(
+    checkSetupRepos,
+    'local repos need a path and pharo repos need a remote URL; repo paths must be unique',
+  );
 export type SetupProposal = z.infer<typeof setupProposalSchema>;
 
 export const setupApplyRequestSchema = z.object({
