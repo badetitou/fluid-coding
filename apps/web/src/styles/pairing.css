@@ -7,7 +7,7 @@
 .pair-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .pair-dialog h3 { margin: 14px 0 6px; font-size: var(--fs-sm); color: var(--ink-2); }
 .pair-offer { display: grid; justify-items: center; gap: 8px; }
-.pair-qr { position: relative; width: 200px; height: 200px; border-radius: var(--r); background: #fff; padding: 6px; box-sizing: content-box; }
+.pair-qr { position: relative; width: 200px; height: 200px; border-radius: var(--r); background: var(--qr-bg); padding: 6px; box-sizing: content-box; }
 .pair-qr img { display: block; width: 200px; height: 200px; }
 .pair-qr.is-expired img { opacity: 0.12; }
 .pair-qr-renew { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); }

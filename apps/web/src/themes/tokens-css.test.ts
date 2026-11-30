@@ -103,6 +103,28 @@ const auditStylesheet = (css: string): StylesheetIssues => {
   return issues;
 };
 
+// Colour literals are allowed only in theme.css. The shorthands (background,
+// border, box-shadow) escape the stylelint colour rule, so this guard checks
+// them directly after stripping comments and the first `:root` block of styles.css.
+const withoutFirstRoot = (css: string): string => {
+  const stripped = stripBlockComments(css);
+  const start = stripped.indexOf(':root {');
+  if (start < 0) return stripped;
+  const close = stripped.indexOf('}', start);
+  return stripped.slice(0, start) + stripped.slice(close + 1);
+};
+
+const HEX_LITERAL = /#[0-9a-fA-F]{3,8}\b/;
+const RGB_LITERAL = /rgba?\(/;
+
+describe('shell stylesheets carry no colour literals', () => {
+  it.each(SHELL_STYLESHEETS)('%s uses theme tokens only', (_name, url) => {
+    const css = withoutFirstRoot(readCss(url));
+    expect(css.match(HEX_LITERAL), 'no hex colour outside theme.css').toBeNull();
+    expect(css.match(RGB_LITERAL), 'no rgb() colour outside theme.css').toBeNull();
+  });
+});
+
 describe('shared scales in theme.css', () => {
   it('defines every type, radius and spacing token with the agreed value', () => {
     const declared = parseDeclarations(firstRootBlock(themeCss));

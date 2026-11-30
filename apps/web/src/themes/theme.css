@@ -17,6 +17,14 @@
   --lh-tight: 1.25; --lh-body: 1.5; --lh-loose: 1.65;
   --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  /* Shared elevation and highlight. Same in every theme. */
+  --shadow-1: 0 18px 55px rgb(0 0 0 / 0.35);
+  --shadow-2: -18px 0 45px rgb(0 0 0 / 0.12);
+  --shadow-3: 0 12px 30px rgb(0 0 0 / 0.22);
+  --shadow-4: 0 8px 28px rgb(0 0 0 / 0.25);
+  --shadow-5: 0 12px 30px rgb(0 0 0 / 0.12);
+  --inset-hi: inset 0 1px rgb(255 255 255 / 0.08);
+  --qr-bg: #ffffff;  /* a QR code must stay white in every theme */
 }
 
 :root,
@@ -67,15 +75,15 @@
   --ink: #111827;
   --ink-2: #374151;
   --ink-3: #6b7280;
-  --teal: #3b82f6;
+  --teal: #326fd1;
   --teal-dim: #dbeafe;
   --violet: #9333ea;
   --violet-dim: #f3e8ff;
-  --amber: #f59e0b;
+  --amber: #9d6507;
   --amber-dim: #fef3c7;
-  --red: #ef4444;
+  --red: #ce3a3a;
   --red-dim: #fee2e2;
-  --green: #22c55e;
+  --green: #16823e;
   --on-accent: #ffffff;
   --gradient-start: #86efac;
   --gradient-mid: #3b82f6;
@@ -101,13 +109,13 @@
   --ink: #f3f4f6;
   --ink-2: #d1d5db;
   --ink-3: #9ca3af;
-  --teal: #3b82f6;
+  --teal: #4387f6;
   --teal-dim: #172554;
-  --violet: #9333ea;
+  --violet: #af68ef;
   --violet-dim: #2e1065;
   --amber: #f59e0b;
   --amber-dim: #451a03;
-  --red: #ef4444;
+  --red: #f05353;
   --red-dim: #450a0a;
   --green: #86efac;
   --on-accent: #0b1220;
@@ -133,17 +141,17 @@
   --line: #d3cbb7;
   --line-soft: #e4dcc8;
   --ink: #073642;
-  --ink-2: #586e75;
-  --ink-3: #839496;
-  --teal: #268bd2;
+  --ink-2: #546a70;
+  --ink-3: #5d696b;
+  --teal: #1d6ba2;
   --teal-dim: #e4dcc8;
-  --violet: #6c71c4;
+  --violet: #5c60a7;
   --violet-dim: #eee8d5;
-  --amber: #b58900;
+  --amber: #816100;
   --amber-dim: #eee8d5;
-  --red: #dc322f;
+  --red: #c22c29;
   --red-dim: #eee8d5;
-  --green: #859900;
+  --green: #5e6d00;
   --on-accent: #fdf6e3;
   --gradient-start: #b58900;
   --gradient-mid: #cb4b16;
@@ -168,16 +176,16 @@
   --line-soft: #0a404e;
   --ink: #eee8d5;
   --ink-2: #93a1a1;
-  --ink-3: #839496;
-  --teal: #2aa198;
+  --ink-3: #8d9d9e;
+  --teal: #3faaa2;
   --teal-dim: #0a404e;
-  --violet: #6c71c4;
+  --violet: #9195d3;
   --violet-dim: #073642;
-  --amber: #b58900;
+  --amber: #bc9519;
   --amber-dim: #073642;
-  --red: #dc322f;
+  --red: #e87a78;
   --red-dim: #073642;
-  --green: #859900;
+  --green: #91a319;
   --on-accent: #002b36;
   --gradient-start: #b58900;
   --gradient-mid: #cb4b16;
@@ -243,7 +251,7 @@
     --teal-dim: #ffffcc;
     --violet: #7a00cc;
     --violet-dim: #ffffcc;
-    --amber: #cc6600;
+    --amber: #b65b00;
     --amber-dim: #ffffcc;
     --red: #cc0000;
     --red-dim: #ffffcc;
