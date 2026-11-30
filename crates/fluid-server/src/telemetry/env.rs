@@ -108,31 +108,6 @@ impl RunTelemetry {
         }
     }
 
-    /// Flags a traced run needs. `opencode run` otherwise hands the prompt to the desktop app's
-    /// background service, which never saw this environment and exports nothing; `--standalone`
-    /// keeps the run in a private server that inherits it.
-    pub(crate) fn args(&self, provider_id: &str, argv: &[String]) -> Vec<String> {
-        let mut out = argv.to_vec();
-        if !self.enabled {
-            return out;
-        }
-        let flag = match provider_id {
-            "opencode" => "--standalone",
-            _ => return out,
-        };
-        let has = |name: &str| {
-            out.iter()
-                .any(|arg| arg == name || arg.starts_with(&format!("{name}=")))
-        };
-        if has(flag) || (flag == "--standalone" && has("--server")) {
-            return out;
-        }
-        if let Some(position) = out.iter().position(|arg| arg == "run") {
-            out.insert(position + 1, flag.to_string());
-        }
-        out
-    }
-
     pub(crate) fn apply(&self, command: &mut Command, provider_id: &str) {
         for (key, value) in self.env(provider_id) {
             command.env(key, value);

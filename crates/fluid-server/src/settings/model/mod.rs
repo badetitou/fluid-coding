@@ -15,8 +15,8 @@ pub use general::{
     SettingsError, apply_patch, sanitize,
 };
 pub use providers::{
-    DEFAULT_EFFECTIVE_COMMAND, ModelCatalog, PROVIDERS, claude_models, command_for_model,
-    is_valid_model_name, provider_label, selected_command, upgrade_saved_command,
+    DEFAULT_EFFECTIVE_COMMAND, ModelCatalog, PROVIDERS, claude_models, is_valid_model_name,
+    provider_label, provider_takes_model, selected_command, upgrade_saved_command,
 };
 #[cfg(test)]
 pub use providers::{DEFAULT_THEME, THEMES, is_known_theme, is_pre_acp_command};

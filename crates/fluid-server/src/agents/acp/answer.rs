@@ -1,10 +1,10 @@
-//! Parsing of CLI output into the core agent contract.
+//! Parsing of an agent's final message into the core agent contract.
 
 use fluid_core::{AgentRequest, AgentResponse, PatchProposal, PluginError, TrustMode};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::CliConfig;
+use super::AcpConfig;
 
 pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginError> {
     let trimmed = stdout.trim();
@@ -36,30 +36,6 @@ pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginErro
         plugin,
         "agent CLI did not return valid JSON",
     ))
-}
-
-/// Some CLIs (opencode `--format json`) print one event per line instead of one JSON document.
-/// Returns the concatenated text parts when at least one event carries text, otherwise `None` so
-/// the caller can fall back to the single-document contract.
-pub(super) fn event_stream_text(stdout: &str) -> Option<String> {
-    let mut text = String::new();
-    for line in stdout.lines() {
-        let Ok(event) = serde_json::from_str::<Value>(line.trim()) else {
-            continue;
-        };
-        let part = event.get("part");
-        if event.get("type").and_then(Value::as_str) != Some("text") {
-            continue;
-        }
-        if let Some(chunk) = part
-            .and_then(|part| part.get("text"))
-            .and_then(Value::as_str)
-        {
-            text.push_str(chunk);
-        }
-    }
-    let text = text.trim().to_string();
-    (!text.is_empty()).then_some(text)
 }
 
 fn parse_field<T: DeserializeOwned>(
@@ -121,7 +97,7 @@ fn parse_messages(value: &Value, plugin: &str) -> Result<Vec<String>, PluginErro
 pub(in crate::agents) fn text_response(
     text: &str,
     request: &AgentRequest,
-    config: &CliConfig,
+    config: &AcpConfig,
 ) -> AgentResponse {
     let conversation = request
         .conversation_id
@@ -142,7 +118,7 @@ pub(in crate::agents) fn text_response(
 pub(in crate::agents) fn answer_response(
     answer: &str,
     request: &AgentRequest,
-    config: &CliConfig,
+    config: &AcpConfig,
 ) -> AgentResponse {
     if let Ok(value) = parse_json(answer, &config.plugin_id)
         && (value.get("messages").is_some() || value.get("patches").is_some())
@@ -151,47 +127,6 @@ pub(in crate::agents) fn answer_response(
         return response;
     }
     text_response(answer, request, config)
-}
-
-/// Drops a leading reasoning block: `ollama run` prints `Thinking...` / `...done thinking.` around
-/// it, other models wrap it in `<think>` tags. Text without such a block is returned unchanged.
-pub(super) fn strip_thinking(stdout: &str) -> &str {
-    let trimmed = stdout.trim_start();
-    for (open, close) in [
-        ("Thinking...", "...done thinking."),
-        ("<think>", "</think>"),
-    ] {
-        if trimmed.starts_with(open)
-            && let Some(end) = trimmed.find(close)
-        {
-            return trimmed[end + close.len()..].trim();
-        }
-    }
-    stdout.trim()
-}
-
-/// Stdout that is neither a final-answer stream nor an event stream: one agent JSON object, or the
-/// model's plain text. CLIs without an envelope (`ollama run`) print text, sometimes JSON-looking
-/// text that does not fit the contract; that text is the answer rather than a failed run.
-pub(super) fn document_response(
-    stdout: &str,
-    request: &AgentRequest,
-    config: &CliConfig,
-) -> AgentResponse {
-    let answer = match strip_thinking(stdout) {
-        "" => stdout.trim(),
-        answer => answer,
-    };
-    let Ok(value) = parse_json(answer, &config.plugin_id) else {
-        return text_response(answer, request, config);
-    };
-    match to_agent_response(&value, request, &config.provider_id) {
-        Ok(response) => response,
-        Err(error) => {
-            tracing::warn!(provider = %config.provider_id, %error, "agent JSON kept as text");
-            text_response(answer, request, config)
-        }
-    }
 }
 
 pub(super) fn to_agent_response(

@@ -88,7 +88,7 @@ impl AgentPort for StreamingIntake {
 }
 
 /// A provider-agnostic script: ask a question, then propose a draft once the user's answer is in the
-/// prompt. It stands in for the same contract reply from fluid, Claude Code or Ollama.
+/// prompt. It stands in for the same contract reply from fluid, Claude Code or Codex.
 struct QuestionThenDraft;
 
 impl AgentPort for QuestionThenDraft {

@@ -27,7 +27,7 @@ use tokio::sync::{Mutex as AsyncMutex, watch};
 use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 
 use super::{elicit, fs, model, permission, process::Pipes, questions, update};
-use crate::agents::cli::access::Access;
+use crate::agents::access::Access;
 
 /// Everything the request handlers need, cloned into each of them.
 #[derive(Clone)]
@@ -89,7 +89,6 @@ impl Shared {
 
 /// What the turn produced besides its text.
 pub(super) struct Turn {
-    pub(super) session: String,
     pub(super) stop: StopReason,
 }
 
@@ -227,7 +226,6 @@ pub(super) async fn converse(
                 main.emit(update::usage_event(usage));
             }
             Ok(Turn {
-                session: id.to_string(),
                 stop: response.stop_reason,
             })
         })

@@ -10,7 +10,7 @@ use agent_client_protocol::v1::schema::{
     PermissionOption, PermissionOptionId, PermissionOptionKind, ToolKind,
 };
 
-use crate::agents::cli::access::Access;
+use crate::agents::access::Access;
 
 /// Whether `access` lets the agent perform a call of `kind`. A call with no kind is `Other`.
 pub(super) fn allows(access: Access, kind: Option<ToolKind>) -> bool {

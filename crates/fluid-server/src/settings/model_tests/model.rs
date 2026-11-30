@@ -1,5 +1,5 @@
 use super::*;
-use crate::settings::model::{claude_models, command_for_model, is_valid_model_name};
+use crate::settings::model::{claude_models, is_valid_model_name};
 
 #[test]
 fn defaults_have_five_known_providers_and_no_selection() {
@@ -324,21 +324,7 @@ fn clearing_a_provider_drops_its_override_back_to_the_default() {
 }
 
 #[test]
-fn a_run_model_is_validated_and_the_acp_command_is_unchanged() {
-    assert_eq!(
-        command_for_model("claude", "opus"),
-        Ok("claude-agent-acp".into())
-    );
-    assert_eq!(
-        command_for_model("opencode", "ollama/qwen2.5-coder:7b"),
-        Ok("opencode acp".into())
-    );
-    let invalid = command_for_model("claude", "opus; rm -rf /").expect_err("shell syntax");
-    assert!(invalid.contains("invalid model name"), "{invalid}");
-    assert!(command_for_model("claude", "two words").is_err());
-    let none = command_for_model("codex", "sonnet").expect_err("codex takes no model");
-    assert!(none.contains("does not take a model"), "{none}");
-    assert!(command_for_model("gemini", "sonnet").is_err());
+fn model_names_are_validated() {
     assert!(is_valid_model_name("llama3:latest"));
     assert!(!is_valid_model_name(""));
 }

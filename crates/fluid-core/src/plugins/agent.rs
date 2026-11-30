@@ -72,7 +72,7 @@ pub enum AgentEvent {
     /// The agent's own id for this run, known as soon as it exists. It is what the agent's traces
     /// carry, so session analysis can follow the run while it is still going.
     Session(String),
-    /// Token usage the provider reported for the run, for CLIs that export no telemetry (Ollama).
+    /// Token usage the provider reported for the run, for agents that export no telemetry (ACP `end_turn` usage).
     Usage(crate::session_graph::TokenUsage),
 }
 

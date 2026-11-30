@@ -1,7 +1,6 @@
 //! The generic ACP adapter (ADR-0053): runs any Agent Client Protocol agent command as one fluid
 //! agent run. `AgentPort` stays the boundary; no ACP type leaves this module. The agent's message
-//! text is parsed with the same final-answer parser as the CLI adapter, so the patch/messages
-//! contract does not change.
+//! text is read as the one-object final answer (`answer.rs`), so the patch/messages contract holds.
 //!
 //! | File            | Responsibility                                              |
 //! |-----------------|-------------------------------------------------------------|
@@ -12,6 +11,8 @@
 //! | `fs.rs`         | `fs/read_text_file`, `fs/write_text_file` inside the workdir |
 //! | `questions.rs`  | `elicitation/create` forms and the answer inbox (ADR-0044)  |
 //! | `model.rs`      | picks the model config option (pure)                        |
+//! | `prompt.rs`     | the run prompt and trace seed (pure)                        |
+//! | `answer.rs`     | the final answer text to `AgentResponse` (pure)             |
 
 use std::{future::Future, path::PathBuf, pin::Pin, sync::Arc};
 
@@ -19,23 +20,27 @@ use agent_client_protocol::v1::schema::StopReason;
 use fluid_core::{AgentProgress, AgentRequest, AgentResponse, PluginError};
 use tokio::sync::watch;
 
-use crate::agents::cli::{
-    CliConfig, STOPPED_BY_USER, Workdir,
-    access::Access,
-    parse::{answer_response, text_response},
-    prompt::{build_prompt, run_seed},
+use crate::agents::{
+    access::{Access, Workdir},
+    runs::STOPPED_BY_USER,
 };
 use crate::telemetry::RunTelemetry;
+use answer::{answer_response, text_response};
+use prompt::{build_prompt, run_seed};
 
+mod answer;
 mod client;
 mod elicit;
 mod fs;
 mod model;
 mod permission;
 mod process;
+mod prompt;
 mod questions;
 mod update;
 
+#[cfg(test)]
+mod answer_tests;
 #[cfg(test)]
 mod live_tests;
 #[cfg(test)]
@@ -43,7 +48,6 @@ mod run_stop_tests;
 #[cfg(test)]
 mod run_tests;
 
-#[allow(unused_imports)]
 pub(crate) use questions::answer_question;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,8 +64,14 @@ pub(crate) struct AcpConfig {
     pub(crate) telemetry: RunTelemetry,
 }
 
+impl AcpConfig {
+    pub(crate) fn program(&self) -> &str {
+        self.command.split_whitespace().next().unwrap_or_default()
+    }
+}
+
 /// Runs the agent command as one ACP session and returns its final answer. Progress, when given,
-/// receives text and tool calls as the agent streams them. Mirrors `agents::cli::run`.
+/// receives text and tool calls as the agent streams them.
 pub(crate) fn run(
     request: AgentRequest,
     config: AcpConfig,
@@ -149,17 +159,9 @@ fn stop_failure(stop: &StopReason) -> Option<String> {
 
 /// The streamed message text, read as the one-object answer contract when it is one.
 fn final_response(text: &str, request: &AgentRequest, config: &AcpConfig) -> AgentResponse {
-    let cli = CliConfig {
-        plugin_id: config.plugin_id.clone(),
-        provider_id: config.provider_id.clone(),
-        label: config.label.clone(),
-        command: config.command.clone(),
-        cwd: config.cwd.clone(),
-        telemetry: config.telemetry.clone(),
-    };
     match text.trim() {
-        "" => text_response("Agent returned no output.", request, &cli),
-        answer => answer_response(answer, request, &cli),
+        "" => text_response("Agent returned no output.", request, config),
+        answer => answer_response(answer, request, config),
     }
 }
 

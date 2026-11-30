@@ -7,7 +7,7 @@ use fluid_core::{AgentEvent, AnswerValue, QuestionAnswer, TrustMode};
 
 use super::run_tests::{Recorder, config, python_available, request, scratch, worktree};
 use super::*;
-use crate::agents::cli::stop_run;
+use crate::agents::runs::stop_run;
 
 #[tokio::test]
 async fn a_question_is_shown_and_its_answer_goes_back_to_the_agent() {

@@ -179,7 +179,10 @@ pub(crate) fn start_work_workspace() -> PathBuf {
     ]);
     fs::write(path.join("a.txt"), "dirty\n").expect("dirty source");
     let mut commands = std::collections::BTreeMap::new();
-    commands.insert("opencode".into(), "/bin/echo".into());
+    commands.insert(
+        "opencode".into(),
+        crate::agents::scripted_agent_command("full"),
+    );
     let settings = crate::settings::GeneralSettings {
         selected: Some("opencode".into()),
         commands,

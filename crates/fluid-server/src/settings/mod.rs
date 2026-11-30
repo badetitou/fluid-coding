@@ -15,7 +15,7 @@ mod store_tests;
 
 pub(crate) use model::{
     GeneralSettings, GeneralSettingsPatch, ModelCatalog, apply_patch, claude_models,
-    command_for_model, provider_label, selected_command,
+    provider_label, selected_command,
 };
 pub(crate) use store::{read, write};
 #[cfg(test)]

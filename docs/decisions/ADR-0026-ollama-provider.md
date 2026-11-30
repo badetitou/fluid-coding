@@ -1,6 +1,6 @@
 # ADR-0026 — Ollama is a selectable local LLM provider
 
-- Status: accepted
+- Status: superseded by [ADR-0053](./ADR-0053-agents-through-acp.md)
 - Date: 2026-11-26
 
 ## Context

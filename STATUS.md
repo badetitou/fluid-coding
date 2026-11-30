@@ -27,7 +27,7 @@ Updated: 2026-11-30
   native macOS window (WKWebView), no longer a browser, and loads a configured project from real
   files. On top of setup anchored on the current project, six themes (including fluid's `badetitou`),
   macOS Edit shortcuts, connected forge accounts/review and the `badetitou/model` bridge, it adds
-  session analysis from local OTLP traces, Ollama model discovery, a settings-driven Fluid Agent,
+  session analysis from local OTLP traces, a settings-driven Fluid Agent,
   forge issue creation from the Board, a resizable dock and a unified macOS title bar. There is no
   Apple Intel build.
 - Release bundles are re-signed after assembly and verified in CI. The first archive failed on macOS
@@ -60,34 +60,31 @@ Updated: 2026-11-30
 - Agent/narrative plugins wired into the server: `fluid`, `fake`, `opencode`, `claude-code` behind
   `AgentPort`, plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
   `/api/agents/*` and `/api/narrative/*`; zod contracts in `packages/contracts/src/agents.ts`.
-- Agent CLI resolution also searches `~/.local/bin` and `~/.opencode/bin`, so task intake and the
-  dock find opencode even when the macOS app is launched from Finder without shell-profile `PATH`.
+- Agent command resolution also searches `~/.local/bin`, `~/.opencode/bin`, npm's global bin, `~/.npm-global/bin`,
+  Volta and nvm, so the dock finds opencode, `claude-agent-acp` and `codex-acp` even when the macOS app is
+  launched from Finder without shell-profile `PATH`.
 - **The chat model selector lists the models of the selected provider** (#78): Claude offers opus,
   sonnet and haiku next to "default", which stays the initial choice. The chosen model is sent with
   the chat request and used for that run; "default" clears the saved override. The Claude list is the
   backend's known aliases, not discovered from the CLI.
-- **Ollama is selectable in Settings → General** ([ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md)):
-  the five-provider list now includes `ollama`. The server reads the user's installed models from
-  Ollama's local `/api/tags`, proposes the first one and remembers the last saved choice as a command
-  override; no model name is hard-coded and a stopped daemon yields an honest empty list.
-- **The dock's Fluid Agent is real** ([ADR-0024](./docs/decisions/ADR-0024-fluid-agent-selected-provider.md)):
-  `fluid` reads the provider selected in Settings → General, spawns its configured CLI with the prompt
-  as argv in the active project root, and maps JSON or plain text to a validated `AgentResponse`.
-  CLI errors surface in the dock; with no selection the run is refused. `fake` is now demo-only.
-- **Agent runs stream** ([ADR-0041](./docs/decisions/ADR-0041-streamed-agent-runs.md)): the dock starts a run
-  in the background, shows each tool call in a collapsible list and the answer's text as it is written.
-  Claude (`stream-json`) and opencode stream; other CLIs still answer at the end. opencode runs through
-  its own server (`opencode serve`, [ADR-0042](./docs/decisions/ADR-0042-opencode-live-events.md)), so a
-  running tool and a sub-agent's calls show while they run.
+- **The Ollama provider is gone** ([ADR-0053](./docs/decisions/ADR-0053-agents-through-acp.md)): Ollama is
+  reached through an ACP agent (for example opencode) configured with an Ollama model.
+- **All agents go through ACP** ([ADR-0053](./docs/decisions/ADR-0053-agents-through-acp.md), supersedes
+  ADR-0026 and ADR-0042): `fluid` reads the provider selected in Settings → General and runs its ACP agent
+  command (`opencode acp`, `claude-agent-acp`, `codex-acp`, `copilot --acp`, `dsh --profile acp`; a saved
+  override wins) as one session in the active project root or task worktree. The dock shows each tool call
+  and the answer's text as they stream, permissions are answered from the ADR-0040 table, and questions use
+  ACP elicitation. The chat model is applied over ACP, else the provider's saved `model_choices`. `fake` is
+  the test double. Known gaps: no sub-agent nesting over ACP; worktree confinement holds only for agents that
+  use the ACP file methods; `auth_required` is not handled; only opencode was exercised for real, while
+  Claude, Codex, Copilot and DSH are unverified and the DSH command is unconfirmed.
 - **Start Work is a real agent handoff** ([ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md)):
   the Tasks board creates or reuses a per-task git worktree under `.fluid-coding/worktrees/`, runs the
   Fluid Agent from Settings on the deterministic brief, opens the recorded conversation in the dock,
   and scopes patch apply/checkpoint restore to that worktree. The dirty main checkout is untouched.
   The run uses `auto` trust: in that worktree only, the agent edits files, runs the brief's checks and
-  commits on the task branch; opencode gets `--auto`, Claude `--permission-mode acceptEdits
-  --allowedTools=Bash` ([ADR-0040](./docs/decisions/ADR-0040-agents-edit-task-worktree.md)). The dock
-  and intake stay read-only. Keeping the agent inside the worktree is prompt-only, not sandboxed.
-  Codex/Copilot flags and a worktree diff in Review are follow-ups.
+  commits on the task branch ([ADR-0040](./docs/decisions/ADR-0040-agents-edit-task-worktree.md)). The dock
+  and intake stay read-only. A worktree diff in Review is a follow-up.
 - **Drag a card to a column to run its action** (#98): dropping a card on Doing starts work (same
   start flow), on Review opens its worktree in Changes (nothing when the task has no worktree), on Done
   merges its branch (local, in review) or its open PR/MR (GitHub/GitLab). Refusals and forge errors show

@@ -1,6 +1,6 @@
 # ADR-0053 — Agents connect through the Agent Client Protocol behind `AgentPort`
 
-- Status: proposed
+- Status: accepted, implemented on branch `acp-switch-over`
 - Date: 2026-11-30
 - Deciders: Benoit (to validate)
 - Amends: ADR-0024 (the Fluid Agent delegates to the ACP adapter), ADR-0040 (permissions are
@@ -164,3 +164,29 @@ the implementation notes of this ADR.
 - Should fluid answer the terminal methods (`terminal/*`) and run commands itself in the worktree?
   Or should it leave shell execution to the agent?
 - One ACP process per run, or one long-lived process with a session per run?
+
+## Implementation notes
+
+What the code does, where it differs from the plan above:
+
+- Every run goes through `agents/acp/`. `fluid` resolves the selected provider and its command (a saved
+  override wins), takes the model from the chat request or the provider's saved `model_choices`, and
+  calls `acp::run`. `opencode` and `claude-code` registry ids stay, now backed by ACP, so
+  `.fluid/teams.json` still validates. `fake` stays as the test double.
+- Deleted: `agents/cli/` (argv spawn, `stream-json` and plain-text parsing, Ollama usage, the
+  `opencode serve` client and its fixtures), the per-provider permission flags of ADR-0040 (permissions
+  are ACP answers), `RunTelemetry::args` (`--standalone`), and `settings::command_for_model`.
+- Moved: `runs.rs` and `access.rs` to `agents/`; the prompt builder and the final-answer parser to
+  `agents/acp/` (`prompt.rs`, `answer.rs`), with their tests.
+- Telemetry (ADR-0047): `OTEL_RESOURCE_ATTRIBUTES` injection and fluid's run span stay. `AgentEvent`,
+  `AgentPort` and `RunProgress` are unchanged.
+- `process_path` also searches `npm prefix -g`/bin (asked once, only if npm is found),
+  `~/.npm-global/bin`, `~/.volta/bin` and the newest Node under `~/.nvm`.
+- Crate pin: `agent-client-protocol =5.6.1` with feature `unstable_end_turn_token_usage`.
+- Gaps:
+  - no sub-agent nesting over ACP;
+  - worktree confinement is enforced only for agents that use the ACP file methods;
+  - `auth_required` is not handled;
+  - only opencode was exercised for real (`real_opencode_acp_run_answers`); Claude, Codex, Copilot and
+    DSH are unverified, and the DSH command is unconfirmed;
+  - Claude's `--add-dir` grant for attachments outside the worktree is gone.

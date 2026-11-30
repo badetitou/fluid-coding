@@ -6,7 +6,7 @@
 //!
 //! Provider spans win when there are any, and each of their roots is placed under the run that was
 //! going when it started. Without them the transcript is used, and each of its last turns takes the
-//! timing and usage of the matching run, so a CLI with no telemetry (Ollama) still shows how long
+//! timing and usage of the matching run, so an agent with no telemetry still shows how long
 //! each turn took and what it cost.
 
 use std::collections::{BTreeMap, BTreeSet};

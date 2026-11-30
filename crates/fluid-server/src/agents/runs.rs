@@ -4,8 +4,7 @@
 
 use std::{
     collections::HashMap,
-    io,
-    process::{Child, Command, ExitStatus},
+    process::{Child, Command},
     sync::{
         Arc, LazyLock, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -14,8 +13,8 @@ use std::{
     time::Duration,
 };
 
-/// How often a run checks whether its child has exited. Short enough that a stop settles at once.
-const WAIT_POLL: Duration = Duration::from_millis(50);
+/// The failure recorded when the user stops a run; the transcript shows it as the run's outcome.
+pub(crate) const STOPPED_BY_USER: &str = "Run stopped by the user.";
 
 /// A child process one run is waiting on, and whether the user stopped it.
 #[derive(Debug)]
@@ -110,16 +109,6 @@ impl RunHandle {
             let _ = self.child().kill();
         }
     }
-
-    /// Waits for the process to exit without holding the child lock, so a stop can still reach it.
-    pub(crate) fn wait(&self) -> io::Result<ExitStatus> {
-        loop {
-            if let Some(status) = self.child().try_wait()? {
-                return Ok(status);
-            }
-            thread::sleep(WAIT_POLL);
-        }
-    }
 }
 
 impl Drop for RunHandle {
@@ -190,6 +179,17 @@ pub(crate) fn has_active_runs() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl RunHandle {
+        fn wait(&self) -> std::io::Result<std::process::ExitStatus> {
+            loop {
+                if let Some(status) = self.child().try_wait()? {
+                    return Ok(status);
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
     use std::process::{Command, Stdio};
 
     fn sleeper() -> Child {

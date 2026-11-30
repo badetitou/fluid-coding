@@ -3,7 +3,7 @@
 
 use fluid_core::{AgentRequest, AttachmentRef, TrustMode, prompt_line};
 
-use super::access::Access;
+use crate::agents::access::Access;
 
 pub(in crate::agents) fn run_seed(request: &AgentRequest) -> String {
     request

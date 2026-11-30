@@ -110,23 +110,6 @@ pub fn is_valid_model_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-'))
 }
 
-/// The command for one run with a model chosen in the chat. Over ACP the model is not part of the
-/// command: the adapter applies it (ADR-0053), so this validates the name and returns the
-/// provider's ACP command unchanged. Branch 3 of ADR-0053 replaces the call in the Fluid Agent.
-pub fn command_for_model(provider_id: &str, model: &str) -> Result<String, String> {
-    if !is_valid_model_name(model) {
-        return Err(format!("invalid model name: {model}"));
-    }
-    let provider = PROVIDERS
-        .iter()
-        .find(|provider| provider.id == provider_id)
-        .ok_or_else(|| format!("unknown provider: {provider_id}"))?;
-    if !provider.takes_model {
-        return Err(format!("{} does not take a model", provider.label));
-    }
-    Ok(provider.default_command.to_string())
-}
-
 pub fn provider_label(id: &str) -> Option<&'static str> {
     PROVIDERS
         .iter()

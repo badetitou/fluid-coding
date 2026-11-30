@@ -16,7 +16,7 @@ use fluid_core::{AgentRequest, PluginError};
 use tokio::process::{ChildStdin, ChildStdout};
 
 use super::AcpConfig;
-use crate::agents::cli::RunHandle;
+use crate::agents::runs::RunHandle;
 use crate::process_path::{child_path, resolve_program};
 
 /// How long an agent that closed its pipes gets to exit before its status is read.

@@ -4,7 +4,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use crate::agents::cli::access::Access;
+use crate::agents::access::Access;
 
 /// Why a file request was refused. The text goes back to the agent as the JSON-RPC error message.
 #[derive(Debug, PartialEq, Eq)]

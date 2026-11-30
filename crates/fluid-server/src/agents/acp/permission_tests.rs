@@ -4,7 +4,7 @@ use agent_client_protocol::v1::schema::PermissionOptionKind;
 use fluid_core::TrustMode;
 
 use super::*;
-use crate::agents::cli::Workdir;
+use crate::agents::access::Workdir;
 
 fn options() -> Vec<PermissionOption> {
     vec![

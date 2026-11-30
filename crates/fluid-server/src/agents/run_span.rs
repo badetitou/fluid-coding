@@ -1,5 +1,5 @@
 //! The span fluid records for each background run. Providers export their own spans when they can
-//! (Claude, opencode); this one exists for every run, so even a CLI with no telemetry (`ollama run`)
+//! (Claude, opencode); this one exists for every run, so even an agent with no telemetry
 //! shows how long the turn took, which provider ran it, its token usage when known and its failure.
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -107,7 +107,7 @@ mod tests {
         };
         let span = run_span(&RunRecord {
             conversation: "chat-1",
-            provider: "ollama",
+            provider: "codex",
             start_ms: 1_000,
             end_ms: 15_000,
             usage: Some(usage.clone()),
@@ -118,7 +118,7 @@ mod tests {
         assert_eq!(span.duration_ms, 14_000);
         assert_eq!(span.tokens, Some(usage));
         assert_eq!(span.error_type.as_deref(), Some("run_failed"));
-        assert_eq!(span.name, "Run · ollama");
+        assert_eq!(span.name, "Run · codex");
         assert!(is_run_span(&span));
     }
 
@@ -132,7 +132,7 @@ mod tests {
             provider_name("fluid", Some("claude"), Some("opencode")),
             "claude"
         );
-        assert_eq!(provider_name("fluid", None, Some("ollama")), "ollama");
+        assert_eq!(provider_name("fluid", None, Some("codex")), "codex");
         assert_eq!(provider_name("fluid", None, None), "fluid");
         assert_eq!(provider_name("claude-code", None, None), "claude");
         assert_eq!(provider_name("opencode", Some("build"), None), "opencode");
