@@ -38,7 +38,7 @@ pub(crate) fn state() -> AppState {
 
 pub(crate) fn app() -> Router {
     let state = AppState::try_new_in(workspace()).expect("valid demo fixture");
-    crate::app(state)
+    crate::test_app(state)
 }
 
 pub(crate) async fn get(uri: &str) -> (StatusCode, Value) {

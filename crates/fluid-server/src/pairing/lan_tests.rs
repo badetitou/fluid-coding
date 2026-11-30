@@ -56,7 +56,7 @@ fn session_from(response: &Response) -> String {
 #[tokio::test]
 async fn the_api_needs_a_paired_device_and_the_right_host() {
     let state = state();
-    let app = crate::lan_app(state.clone(), ORIGIN);
+    let app = crate::test_lan_app(state.clone(), ORIGIN);
     assert_eq!(
         call(&app, get("/api/health", HOST, None)).await.status(),
         StatusCode::UNAUTHORIZED
@@ -110,7 +110,7 @@ async fn the_api_needs_a_paired_device_and_the_right_host() {
 #[tokio::test]
 async fn a_paired_phone_cannot_manage_pairing_or_reach_telemetry() {
     let state = state();
-    let app = crate::lan_app(state.clone(), ORIGIN);
+    let app = crate::test_lan_app(state.clone(), ORIGIN);
     let token = state.pairing().issue_for_test();
     let secret = session_from(&call(&app, redeem(&token)).await);
     for path in ["/api/pair/status", "/api/pair/start", "/api/pair/stop"] {
@@ -135,7 +135,7 @@ async fn a_paired_phone_cannot_manage_pairing_or_reach_telemetry() {
 #[tokio::test]
 async fn a_foreign_origin_cannot_redeem() {
     let state = state();
-    let app = crate::lan_app(state.clone(), ORIGIN);
+    let app = crate::test_lan_app(state.clone(), ORIGIN);
     let token = state.pairing().issue_for_test();
     let mut request = redeem(&token);
     request.headers_mut().insert(
@@ -149,7 +149,7 @@ async fn a_foreign_origin_cannot_redeem() {
 #[tokio::test]
 async fn stopping_signs_every_device_out() {
     let state = state();
-    let app = crate::lan_app(state.clone(), ORIGIN);
+    let app = crate::test_lan_app(state.clone(), ORIGIN);
     let token = state.pairing().issue_for_test();
     let secret = session_from(&call(&app, redeem(&token)).await);
     state.pairing().stop().await;
@@ -178,7 +178,7 @@ async fn loopback_serves_the_management_routes_without_redeem() {
 #[tokio::test]
 async fn http2_requests_carry_the_host_in_the_uri_authority() {
     let state = state();
-    let app = crate::lan_app(state.clone(), ORIGIN);
+    let app = crate::test_lan_app(state.clone(), ORIGIN);
     let h2 = Request::get(format!("https://{HOST}/pair"))
         .body(Body::empty())
         .expect("request");
@@ -193,7 +193,7 @@ async fn http2_requests_carry_the_host_in_the_uri_authority() {
 #[tokio::test]
 async fn path_tricks_never_reach_the_api_without_a_device() {
     let state = state();
-    let app = crate::lan_app(state, ORIGIN);
+    let app = crate::test_lan_app(state, ORIGIN);
     for path in [
         "//api/health",
         "/API/health",
@@ -215,7 +215,7 @@ async fn path_tricks_never_reach_the_api_without_a_device() {
 #[tokio::test]
 async fn the_redeem_body_is_capped() {
     let state = state();
-    let app = crate::lan_app(state, ORIGIN);
+    let app = crate::test_lan_app(state, ORIGIN);
     let mut request = redeem(&"a".repeat(4096));
     request
         .headers_mut()

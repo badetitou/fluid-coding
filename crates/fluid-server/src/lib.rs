@@ -63,21 +63,37 @@ enum Surface {
 }
 
 fn app(state: AppState) -> Router {
-    build(state, Surface::Loopback)
+    build(state, Surface::Loopback, true)
+}
+
+/// Route tests assert on unmatched paths (404 rather than the SPA shell), so they must not read
+/// `FLUID_WEB_DIST`: the installed CLI points it at embedded assets, which would serve index.html.
+#[cfg(test)]
+pub(crate) fn test_app(state: AppState) -> Router {
+    build(state, Surface::Loopback, false)
 }
 
 /// The router of the opt-in pairing listener (ADR-0049): same API and assets, but every API call
 /// needs a paired device, pairing management is absent and the Host must be the LAN address.
 pub(crate) fn lan_app(state: AppState, origin: &str) -> Router {
+    lan_router(state, origin, true)
+}
+
+#[cfg(test)]
+pub(crate) fn test_lan_app(state: AppState, origin: &str) -> Router {
+    lan_router(state, origin, false)
+}
+
+fn lan_router(state: AppState, origin: &str, assets: bool) -> Router {
     let service = state.inner.pairing.clone();
-    let guarded = build(state, Surface::Lan).layer(middleware::from_fn_with_state(
+    let guarded = build(state, Surface::Lan, assets).layer(middleware::from_fn_with_state(
         service,
         pairing::require_device,
     ));
     security::secure(guarded, security::Policy::for_origin(origin))
 }
 
-fn build(state: AppState, surface: Surface) -> Router {
+fn build(state: AppState, surface: Surface, assets: bool) -> Router {
     let pairing = match surface {
         Surface::Loopback => pairing::manage_routes(state.clone()),
         Surface::Lan => pairing::lan_routes(state.clone()),
@@ -94,15 +110,17 @@ fn build(state: AppState, surface: Surface) -> Router {
         Router::new()
     };
 
-    let dist = std::env::var("FLUID_WEB_DIST").unwrap_or_else(|_| "apps/web/dist".into());
-    let index = PathBuf::from(&dist).join("index.html");
     let mut app = Router::new()
         .nest("/api", api)
         .merge(telemetry)
         .layer(TraceLayer::new_for_http());
-    if index.exists() {
-        app = app.fallback_service(static_files(&dist, &index));
-        info!(dist, "serving web assets");
+    if assets {
+        let dist = std::env::var("FLUID_WEB_DIST").unwrap_or_else(|_| "apps/web/dist".into());
+        let index = PathBuf::from(&dist).join("index.html");
+        if index.exists() {
+            app = app.fallback_service(static_files(&dist, &index));
+            info!(dist, "serving web assets");
+        }
     }
     app
 }
