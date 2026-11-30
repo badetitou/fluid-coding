@@ -61,6 +61,7 @@ export {
   agentQuestionItemSchema,
   attachPathRequestSchema,
   attachmentRefSchema,
+  pickAttachmentResponseSchema,
   attachmentStatusSchema,
   type AttachmentRef,
   type AttachmentStatus,

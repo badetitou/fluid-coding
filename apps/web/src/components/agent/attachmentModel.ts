@@ -19,17 +19,6 @@ export function statusKind(status: AttachmentStatus | undefined): AttachmentStat
   return status ?? 'ready';
 }
 
-/** Pasted paths often carry whitespace or surrounding quotes (a drag from Finder, a shell copy). */
-export function cleanPath(raw: string): string {
-  const trimmed = raw.trim();
-  const quoted = /^(['"])(.*)\1$/.exec(trimmed);
-  return (quoted?.[2] ?? trimmed).trim();
-}
-
-export function canAttach(path: string, count: number, busy: boolean): boolean {
-  return cleanPath(path).length > 0 && count < MAX_ATTACHMENTS && !busy;
-}
-
 /** Adds a ref; the same file attached twice keeps its first chip, and the limit holds. */
 export function addAttachment(list: readonly AttachmentRef[], ref: AttachmentRef): AttachmentRef[] {
   if (list.length >= MAX_ATTACHMENTS) return [...list];

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   agentTrustModeSchema,
   llmProviderIdSchema,
@@ -36,7 +37,12 @@ export interface AgentControlsActions {
   onStop?(): void;
 }
 
-interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; }
+interface AgentControlsProps {
+  state: AgentControlsState;
+  actions: AgentControlsActions;
+  /** Sits beside Send, for the attach paperclip. */
+  attachButton?: ReactNode;
+}
 
 /** Same three values as `projectTrustSchema`, but this select changes only the current run. */
 const modes: { value: AgentTrustMode; label: string }[] = [
@@ -46,7 +52,7 @@ const modes: { value: AgentTrustMode; label: string }[] = [
 ];
 
 /** Compact terminal-style status row: mode, provider, model, context and send. */
-export function AgentControls({ state, actions }: AgentControlsProps) {
+export function AgentControls({ state, actions, attachButton }: AgentControlsProps) {
   const {
     trust, settings, files, busy, canSend, contextOpen, settingsOpen,
     status, trustDisabled, contextDisabled, sendTitle, sendAriaLabel,
@@ -105,6 +111,7 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
         {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
       </div>
       <div className="composer-meta-actions">
+        {attachButton}
         <button type="button" className="composer-icon" aria-label="Task and agent settings"
           aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}>⚙</button>
         {busy && actions.onStop ? (

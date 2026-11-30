@@ -103,6 +103,10 @@ export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 export const attachPathRequestSchema = z.object({ path: nonBlank });
 export type AttachPathRequest = z.infer<typeof attachPathRequestSchema>;
 
+/** Answer of `POST /agents/attachments/pick`: the path the user chose, or null when they cancelled (ADR-0052). */
+export const pickAttachmentResponseSchema = z.object({ path: nonBlank.nullable() });
+export type PickAttachmentResponse = z.infer<typeof pickAttachmentResponseSchema>;
+
 export const agentRequestSchema = z.object({
   conversationId: nonBlank.optional(),
   taskKey: nonBlank,

@@ -33,10 +33,12 @@ interface ChatFieldProps {
   details?: ReactNode;
   /** Attachment control shown under the prompt line (the dock passes it; Home intake does not). */
   attach?: ReactNode;
+  /** Paperclip-style control beside Send (the dock passes the attach button). */
+  attachButton?: ReactNode;
 }
 
 /** The full terminal-style chat field: prompt line, context/settings popovers and agent chips. */
-export function ChatField({ view, actions, controls, details, attach }: ChatFieldProps) {
+export function ChatField({ view, actions, controls, details, attach, attachButton }: ChatFieldProps) {
   const [showContext, setShowContext] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const { trustDisabled, contextDisabled, sendTitle, sendAriaLabel, ...composerView } = view;
@@ -67,6 +69,7 @@ export function ChatField({ view, actions, controls, details, attach }: ChatFiel
           </div>
         ) : null}
         <AgentControls
+          attachButton={attachButton}
           state={{ trust: controls.trust, settings: controls.settings, files: controls.files.length,
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext, settingsOpen: showSettings,

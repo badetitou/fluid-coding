@@ -34,7 +34,7 @@ import { useWorkspaceFiles } from './useWorkspaceFiles';
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
   attachments: Pick<AttachmentsController, 'attachments' | 'busy' | 'error'>;
-  attach(path: string): Promise<boolean>;
+  pickAttachment(): Promise<void>;
   removeAttachment(id: string): void;
   setTaskKey(value: string): void;
   setPrompt(value: string): void;
@@ -207,7 +207,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   return {
     state,
     attachments: { attachments: chips.attachments, busy: chips.busy, error: chips.error },
-    attach: chips.attach,
+    pickAttachment: chips.pick,
     removeAttachment: chips.remove,
     setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),

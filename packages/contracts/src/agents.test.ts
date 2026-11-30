@@ -3,6 +3,7 @@ import {
   agentCliOutputSchema,
   attachmentRefSchema,
   chatTurnSchema,
+  pickAttachmentResponseSchema,
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
@@ -42,6 +43,12 @@ describe('attachments on agent requests', () => {
     });
     expect(blank.success).toBe(false);
     expect(attachmentRefSchema.safeParse({ id: 'a', name: 'x.pdf', absolutePath: '/x.pdf', mediaType: 'application/pdf', status: 'lost' }).success).toBe(false);
+  });
+
+  it('answers a pick with a path or with null when the picker was cancelled', () => {
+    expect(pickAttachmentResponseSchema.parse({ path: '/a/b.pdf' })).toEqual({ path: '/a/b.pdf' });
+    expect(pickAttachmentResponseSchema.parse({ path: null })).toEqual({ path: null });
+    expect(pickAttachmentResponseSchema.safeParse({ path: ' ' }).success).toBe(false);
   });
 
   it('refuses more attachments than one message may carry', () => {

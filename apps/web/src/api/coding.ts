@@ -4,6 +4,7 @@ import {
   agentResponseSchema,
   agentRunStopSchema,
   attachmentRefSchema,
+  pickAttachmentResponseSchema,
   type AttachmentRef,
   answerQuestionResponseSchema,
   type AgentRunStop,
@@ -121,7 +122,15 @@ export const codingApi = {
     );
   },
 
-  /** Resolves a pasted absolute path to an attachment reference (ADR-0049); a relative path is a 400. */
+  /** Opens the system file chooser on the server; resolves the chosen absolute path, or null when cancelled (ADR-0052). */
+  pickAttachment(): Promise<string | null> {
+    if (apiMode === 'mock') return Promise.resolve('/Users/demo/Documents/spec.pdf');
+    return sendJson<unknown>('/agents/attachments/pick', 'POST', {}).then((value) =>
+      pickAttachmentResponseSchema.parse(value).path,
+    );
+  },
+
+  /** Resolves an absolute file path to an attachment reference (ADR-0049); a relative path is a 400. */
   attachPath(path: string): Promise<AttachmentRef> {
     if (apiMode === 'mock') {
       if (!path.startsWith('/')) return Promise.reject(new Error('Attachment path must be absolute.'));

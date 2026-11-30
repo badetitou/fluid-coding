@@ -15,7 +15,8 @@ import { agentIdentity, displayAgent } from '../lib/agentIdentity';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
-import { AttachControl } from './agent/AttachControl';
+import { AttachButton } from './agent/AttachButton';
+import { AttachmentTray } from './agent/AttachmentTray';
 import { ChatWelcome } from './agent/ChatWelcome';
 import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
@@ -127,8 +128,10 @@ export function AgentDock({ onClose }: AgentDockProps) {
             actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
               onTrust: workbench.setTrust, onProvider: workbench.setProvider,
               onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
-            attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}
-              onRemove={workbench.removeAttachment} />} />
+            attach={<AttachmentTray attachments={workbench.attachments.attachments} error={workbench.attachments.error}
+              onRemove={workbench.removeAttachment} />}
+            attachButton={<AttachButton count={workbench.attachments.attachments.length} busy={workbench.attachments.busy}
+              onPick={() => void workbench.pickAttachment()} />} />
         </>
       ) : null}
 
