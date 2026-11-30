@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting';
 import { sourceMark, taskDescription, taskOpenUrl } from '../lib/tasks';
@@ -27,6 +27,13 @@ export function TaskCard({ task, selected, onSelect, actions, checkState, expand
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
   const chevron = useRef<HTMLButtonElement>(null);
+  // A press on a child row must not start a drag of the parent card: the card is not draggable until release.
+  const [childPress, setChildPress] = useState(false);
+  const onPressChild = (event: MouseEvent<HTMLLIElement>) => {
+    if (!(event.target instanceof Element) || !event.target.closest('.task-children')) return;
+    setChildPress(true);
+    window.addEventListener('mouseup', () => setChildPress(false), { once: true });
+  };
   const total = task.childCounts?.total ?? 0;
   const toggle = onToggleExpand && total > 0 ? () => onToggleExpand(task.key) : null;
 
@@ -44,7 +51,8 @@ export function TaskCard({ task, selected, onSelect, actions, checkState, expand
       className={`task-card${selected ? ' is-selected' : ''}`}
       data-source={task.source}
       data-parent={total > 0}
-      draggable
+      draggable={!childPress}
+      onMouseDown={onPressChild}
       onKeyDown={onKeyDown}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';

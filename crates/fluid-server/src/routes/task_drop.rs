@@ -89,7 +89,10 @@ pub(crate) async fn drop_on_column(
             } else {
                 task_merge::merge_forge(&state, &key).await?
             };
-            let nested = current_task(&state, &key).await.unwrap_or(merged);
+            let nested = current_task(&state, &key).await.unwrap_or_else(|err| {
+                tracing::warn!(?err, %key, "nesting refresh after merge failed");
+                merged
+            });
             DropResponse {
                 action: "merge",
                 open_children: open_children(&nested),
