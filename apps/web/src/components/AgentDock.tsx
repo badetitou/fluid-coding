@@ -10,6 +10,7 @@ import {
 } from '../lib/agentEvents';
 import { agentIdentity, displayAgent } from '../lib/agentIdentity';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
+import { BrowserPanel } from './browser/BrowserPanel';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
 import { ChatWelcome } from './agent/ChatWelcome';
@@ -21,7 +22,8 @@ import { NarrativePanel } from './agent/NarrativePanel';
 import { PatchList } from './agent/PatchList';
 
 interface AgentDockProps { onClose(): void; }
-type DockTab = 'chat' | 'changes' | 'history';
+type DockTab = 'chat' | 'browser' | 'changes' | 'history';
+const tabLabels: Record<DockTab, string> = { chat: 'Chat', browser: 'Browser', changes: 'Changes', history: 'History' };
 
 export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
@@ -78,9 +80,9 @@ export function AgentDock({ onClose }: AgentDockProps) {
       </header>
 
       <nav className="dock-tabs" aria-label="Agent views">
-        {(['chat', 'changes', 'history'] as DockTab[]).map((item) => (
+        {(['chat', 'browser', 'changes', 'history'] as DockTab[]).map((item) => (
           <button key={item} type="button" data-active={tab === item} onClick={() => setTab(item)}>
-            {item === 'chat' ? 'Chat' : item === 'changes' ? 'Changes' : 'History'}
+            {tabLabels[item]}
             {item === 'changes' && patches.length > 0 ? <b>{patches.length}</b> : null}
             {item === 'history' && state.sessions.length > 0 ? <b>{state.sessions.length}</b> : null}
           </button>
@@ -123,6 +125,11 @@ export function AgentDock({ onClose }: AgentDockProps) {
             onPlugin={workbench.setNarrativeId} onNarrate={() => void workbench.narrate()} />
         </div>
       ) : null}
+
+      {/* Kept mounted while hidden so an address typed in the field survives a tab switch. */}
+      <div className="browser-tab" hidden={tab !== 'browser'}>
+        <BrowserPanel running={running} />
+      </div>
 
       {tab === 'history' ? (
         <ChatHistory sessions={state.sessions} activeId={state.activeConversationId}

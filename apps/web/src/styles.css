@@ -1226,3 +1226,18 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .branch-delete-dialog { width: min(460px, calc(100vw - 36px)); }
 .branch-delete-list { margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); font-size: 12px; max-height: 180px; overflow: auto; }
 .branch-delete-list code { overflow-wrap: anywhere; }
+
+/* Agent browser tab (ADR-0051): the server's current page, read-only text. */
+.browser-tab { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.browser-tab[hidden] { display: none; }
+.browser-panel { display: grid; align-content: start; gap: 12px; flex: 1; min-height: 0; padding: 16px; overflow: auto; }
+.browser-address { display: flex; gap: 8px; }
+.browser-address input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--ink); font: 12px var(--mono); }
+.browser-address button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--teal-dim); color: var(--teal); font: 12px var(--mono); cursor: pointer; }
+.browser-address button:disabled { opacity: 0.6; cursor: progress; }
+.browser-status { margin: 0; color: var(--ink-3); font-size: 11px; }
+.browser-status[data-error="true"] { color: var(--red); }
+.browser-page { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line-soft); border-radius: 8px; }
+.browser-page header { display: grid; gap: 2px; }
+.browser-page header span { color: var(--ink-3); font: 10px var(--mono); overflow-wrap: anywhere; }
+.browser-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; font-size: 12px; }
