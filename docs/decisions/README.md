@@ -23,7 +23,7 @@
 | [0019](./ADR-0019-bundled-forge-client-ids.md) | Bundled forge OAuth client ids | accepted |
 | [0020](./ADR-0020-native-shell-external-links.md) | Native shell hands external links to the OS | accepted |
 | [0021](./ADR-0021-forge-home-outside-workspace.md) | Forge secrets live in the user's fluid home | accepted |
-| [0026](./ADR-0026-ollama-provider.md) | Ollama is a selectable local LLM provider | accepted |
+| [0026](./ADR-0026-ollama-provider.md) | Ollama is a selectable local LLM provider | superseded by 0054 |
 | [0027](./ADR-0027-genai-trace-model.md) | Local GenAI trace model from loopback OTLP spans | accepted |
 | [0028](./ADR-0028-session-analysis-rendering.md) | Session analysis uses a lazy React Flow canvas | accepted |
 | [0030](./ADR-0030-local-api-origin-policy.md) | Local API origin allow-list and Host validation | accepted |
@@ -36,6 +36,7 @@
 | [0037](./ADR-0037-tool-catalog-source-of-truth.md) | The tool catalogue comes from the running server | accepted |
 | [0040](./ADR-0040-agents-edit-task-worktree.md) | Agents edit and run checks inside the task worktree | proposed |
 | [0041](./ADR-0041-streamed-agent-runs.md) | Agent runs stream their tool calls and text into the conversation | proposed |
+| [0042](./ADR-0042-opencode-live-events.md) | opencode runs report live tool calls through `opencode serve` | superseded by 0054 |
 | [0043](./ADR-0043-review-target-branch.md) | Review a task branch from the topbar; finished tasks move to In Review | proposed |
 | [0044](./ADR-0044-agent-questions-in-dock.md) | Agent questions are answered in the dock | proposed |
 | [0046](./ADR-0046-analysis-from-transcript.md) | Session analysis falls back to the chat transcript | proposed |
@@ -45,5 +46,7 @@
 | [0049](./ADR-0049-device-pairing.md) | Pair a phone on the local network with a QR code and a device session | accepted |
 | [0051](./ADR-0051-intake-questions-in-contract.md) | Task intake asks questions in the reply contract | proposed |
 | [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget raised to 160 KB gzip for UI standardisation | accepted |
+| [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol behind `AgentPort` | accepted |
+| [0055](./ADR-0055-team-runs-orchestrated-by-fluid.md) | Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

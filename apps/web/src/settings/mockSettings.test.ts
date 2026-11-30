@@ -11,7 +11,7 @@ describe('settings mock seam', () => {
       commands: { opencode: 'opencode --print' },
     });
     expect(saved.selected).toBe('codex');
-    expect(saved.effectiveCommand).toBe('codex exec --json');
+    expect(saved.effectiveCommand).toBe('codex-acp');
     expect(saved.providers.find((provider) => provider.id === 'opencode')?.command).toBe(
       'opencode --print',
     );

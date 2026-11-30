@@ -181,6 +181,23 @@ fn patch_root(workdir: Option<&agents::Workdir>) -> Option<PathBuf> {
     }
 }
 
+/// The team a request names (ADR-0055). Only the Fluid Agent runs a team; any other agent refuses it.
+async fn requested_team(
+    state: &AppState,
+    id: &str,
+    request: &AgentRequest,
+) -> Result<Option<fluid_core::Team>, ApiError> {
+    let Some(team) = request.team.as_deref() else {
+        return Ok(None);
+    };
+    if id != agents::FLUID_ID {
+        return Err(ApiError::bad_request(
+            "a team run uses the Fluid Agent: post to /agents/fluid",
+        ));
+    }
+    super::teams::resolve_team(state, team).await.map(Some)
+}
+
 pub(crate) async fn run(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -192,7 +209,8 @@ pub(crate) async fn run(
     prepare_attachments(&mut request)?;
     let workdir = chat_workdir(&state, &request).await?;
     let root = patch_root(workdir.as_ref());
-    let agent = agents::build(&id, &state.inner.settings_path, workdir)
+    let team = requested_team(&state, &id, &request).await?;
+    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
     let provider = response.agent.clone();
@@ -213,7 +231,8 @@ pub(crate) async fn start(
     prepare_attachments(&mut request)?;
     let workdir = chat_workdir(&state, &request).await?;
     let root = patch_root(workdir.as_ref());
-    let agent = agents::build(&id, &state.inner.settings_path, workdir)
+    let team = requested_team(&state, &id, &request).await?;
+    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let conversation_id = request
         .conversation_id
@@ -403,6 +422,7 @@ mod attachment_tests {
         AgentRequest {
             model: None,
             attachments,
+            team: None,
             conversation_id: None,
             task_key: "chat".into(),
             prompt: "Summarise the spec".into(),

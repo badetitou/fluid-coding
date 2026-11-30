@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::model::{
     ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE,
-    GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable, proposed_model,
-    provider_label, selected_command_with_models, upgrade_saved_command,
+    GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable, selected_command,
+    upgrade_saved_command,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,8 +26,12 @@ pub struct LlmProviderView {
     pub models: Vec<String>,
     /// Whether `models` are installed on the machine, rather than the backend's known aliases.
     pub models_installed: bool,
-    /// Command template with a `{model}` placeholder, when the provider supports model selection.
-    pub model_command: Option<String>,
+    /// Whether the chat can pick a model for this provider; the adapter applies it over ACP.
+    pub takes_model: bool,
+    /// How to install the ACP adapter, when the provider needs one.
+    pub install_hint: Option<String>,
+    /// The model chosen in the chat for this provider; `None` means the provider's default.
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,13 +62,10 @@ pub fn view(
                     upgrade_saved_command(definition.id, command),
                     DetectionSource::Override,
                 ),
-                None => {
-                    let proposed = proposed_model(definition, catalog)
-                        .zip(definition.model_command)
-                        .map(|(model, template)| template.replace("{model}", model))
-                        .unwrap_or_else(|| definition.default_command.to_string());
-                    (proposed, DetectionSource::Default)
-                }
+                None => (
+                    definition.default_command.to_string(),
+                    DetectionSource::Default,
+                ),
             };
             let program = command.split_whitespace().next().unwrap_or_default();
             let path = find_executable(path_env, program);
@@ -77,16 +78,14 @@ pub fn view(
                 source,
                 models: catalog.get(definition.id).cloned().unwrap_or_default(),
                 models_installed: definition.models_installed,
-                model_command: definition.model_command.map(str::to_string),
+                takes_model: definition.takes_model,
+                install_hint: definition.install_hint.map(str::to_string),
+                model: settings.model_choices.get(definition.id).cloned(),
             }
         })
         .collect();
-    let effective_command = selected_command_with_models(settings, catalog)
+    let effective_command = selected_command(settings)
         .map(|(_, command)| command)
-        .or_else(|| {
-            let label = provider_label(settings.selected.as_deref()?)?;
-            Some(format!("{label}: no installed model"))
-        })
         .unwrap_or_else(|| DEFAULT_EFFECTIVE_COMMAND.to_string());
     GeneralSettingsView {
         version: 1,

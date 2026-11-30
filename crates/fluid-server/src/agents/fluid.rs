@@ -1,5 +1,5 @@
 //! The in-app Fluid Agent: an `AgentPort` that follows the provider selected in General settings.
-//! It owns no private tool loop and writes no files; it delegates to the configured CLI adapter.
+//! It owns no private tool loop and writes no files; it delegates to the ACP adapter.
 
 use std::{
     future::Future,
@@ -10,7 +10,7 @@ use std::{
 
 use fluid_core::{
     AgentPort, AgentProgress, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError,
-    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime, Team,
 };
 
 use crate::{
@@ -19,7 +19,9 @@ use crate::{
 };
 
 use super::FLUID_ID;
-use super::cli::{self, CliConfig, Workdir};
+use super::access::Workdir;
+use super::acp::{self, AcpConfig};
+use super::team;
 
 const NO_PROVIDER: &str = "No LLM provider selected. Choose one in Settings → General, then save.";
 
@@ -44,6 +46,8 @@ pub(crate) fn manifest() -> PluginManifest {
 pub(crate) struct FluidAgent {
     settings_path: PathBuf,
     cwd: Option<Workdir>,
+    /// The team to run when the request names one (ADR-0055); resolved by the route.
+    team: Option<Team>,
 }
 
 impl FluidAgent {
@@ -51,7 +55,14 @@ impl FluidAgent {
         Self {
             settings_path: settings_path.to_path_buf(),
             cwd,
+            team: None,
         }
+    }
+
+    /// Runs this team's lead instead of the selected provider.
+    pub(crate) fn with_team(mut self, team: Option<Team>) -> Self {
+        self.team = team;
+        self
     }
 }
 
@@ -85,23 +96,33 @@ impl FluidAgent {
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
         let settings_path = self.settings_path.clone();
         let cwd = self.cwd.clone();
+        let team = self.team.clone();
         Box::pin(async move {
+            if let Some(wanted) = &request.team {
+                return match team {
+                    Some(team) if team.id == *wanted => {
+                        team::run_lead(&settings_path, cwd, team, request, progress).await
+                    }
+                    _ => Err(PluginError::new(
+                        FLUID_ID,
+                        format!("team `{wanted}` was not resolved for this run"),
+                    )),
+                };
+            }
             let settings = settings::read(&settings_path);
             let (provider_id, command) = selected_command(&settings)
                 .ok_or_else(|| PluginError::new(FLUID_ID, NO_PROVIDER))?;
-            // A model chosen in the chat applies to this run only; the saved command is unchanged.
-            let command = match request.model.as_deref() {
-                Some(model) => settings::command_for_model(&provider_id, model)
-                    .map_err(|error| PluginError::new(FLUID_ID, error))?,
-                None => command,
-            };
-            let config = CliConfig {
+            // A model chosen in the chat applies to this run only; the saved choice is the fallback.
+            let model = run_model(&settings, &provider_id, request.model.as_deref())
+                .map_err(|error| PluginError::new(FLUID_ID, error))?;
+            let config = AcpConfig {
                 plugin_id: FLUID_ID.into(),
                 label: provider_label(&provider_id)
                     .unwrap_or(&provider_id)
                     .to_string(),
                 provider_id,
                 command,
+                model,
                 cwd,
                 telemetry: RunTelemetry::new(
                     &settings,
@@ -111,10 +132,34 @@ impl FluidAgent {
                         .as_deref()
                         .unwrap_or(&request.task_key),
                 ),
+                run_key: None,
+                team_lead: None,
             };
-            cli::run(request.clone(), config, progress).await
+            acp::run(request.clone(), config, progress).await
         })
     }
+}
+
+/// The model for one run: the chat's choice, else the provider's saved one. A name that could not
+/// be a model id, or a provider that takes no model, refuses the run before anything spawns.
+pub(super) fn run_model(
+    settings: &settings::model::GeneralSettings,
+    provider_id: &str,
+    requested: Option<&str>,
+) -> Result<Option<String>, String> {
+    let Some(model) =
+        requested.or_else(|| settings.model_choices.get(provider_id).map(String::as_str))
+    else {
+        return Ok(None);
+    };
+    if !settings::model::is_valid_model_name(model) {
+        return Err(format!("invalid model name: {model}"));
+    }
+    if !settings::model::provider_takes_model(provider_id) {
+        let label = provider_label(provider_id).unwrap_or(provider_id);
+        return Err(format!("{label} does not take a model"));
+    }
+    Ok(Some(model.to_string()))
 }
 
 #[cfg(test)]
@@ -138,6 +183,7 @@ mod tests {
         AgentRequest {
             model: None,
             attachments: Vec::new(),
+            team: None,
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),
@@ -172,41 +218,25 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    #[tokio::test]
-    async fn refuses_a_run_model_that_the_provider_cannot_take() {
-        let root = path("model");
-        std::fs::create_dir_all(&root).expect("dir");
-        let file = root.join("general-settings.json");
-        let mut settings = settings::read(&file);
-        apply_patch(
-            &mut settings,
-            &GeneralSettingsPatch {
-                selected: Some(Some("claude".into())),
-                ..Default::default()
-            },
-        )
-        .expect("patch");
-        write(&file, &settings).expect("write");
-        let agent = FluidAgent::new(&file, Some(Workdir::Project(root.clone())));
-
-        let mut shell = request();
-        shell.model = Some("opus; rm -rf /".into());
-        let error = agent
-            .run(&shell)
-            .await
-            .expect_err("unsafe model is refused");
-        assert!(error.to_string().contains("invalid model name"), "{error}");
-
-        let mut codex = request();
-        codex.model = Some("sonnet".into());
-        settings.selected = Some("codex".into());
-        write(&file, &settings).expect("write");
-        let error = agent.run(&codex).await.expect_err("codex takes no model");
-        assert!(
-            error.to_string().contains("does not take a model"),
-            "{error}"
+    #[test]
+    fn the_run_model_is_the_chat_choice_else_the_saved_one_and_is_validated() {
+        let mut settings = settings::model::GeneralSettings::default();
+        assert_eq!(run_model(&settings, "claude", None), Ok(None));
+        settings
+            .model_choices
+            .insert("claude".into(), "opus".into());
+        assert_eq!(
+            run_model(&settings, "claude", None),
+            Ok(Some("opus".into()))
         );
-        let _ = std::fs::remove_dir_all(root);
+        assert_eq!(
+            run_model(&settings, "claude", Some("sonnet")),
+            Ok(Some("sonnet".into()))
+        );
+        let shell = run_model(&settings, "claude", Some("opus; rm -rf /")).expect_err("shell");
+        assert!(shell.contains("invalid model name"), "{shell}");
+        let none = run_model(&settings, "codex", Some("sonnet")).expect_err("codex takes none");
+        assert!(none.contains("does not take a model"), "{none}");
     }
 
     #[tokio::test]
@@ -219,7 +249,10 @@ mod tests {
             &mut settings,
             &GeneralSettingsPatch {
                 selected: Some(Some("claude".into())),
-                commands: BTreeMap::from([("claude".into(), "echo".into())]),
+                commands: BTreeMap::from([(
+                    "claude".into(),
+                    crate::agents::scripted_agent_command("full"),
+                )]),
                 clear_commands: Vec::new(),
                 ..Default::default()
             },
@@ -227,9 +260,11 @@ mod tests {
         .expect("patch");
         write(&file, &settings).expect("write");
         let agent = FluidAgent::new(&file, Some(Workdir::Project(root.clone())));
-        let response = agent.run(&request()).await.expect("echo runs");
+        let response = agent
+            .run(&request())
+            .await
+            .expect("the scripted agent runs");
         assert_eq!(response.agent, "claude");
-        assert_eq!(response.patches.len(), 0);
         let _ = std::fs::remove_dir_all(root);
     }
 }

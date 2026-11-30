@@ -5,7 +5,6 @@ import {
   DEFAULT_MODEL,
   applyPatchToView,
   buildGeneralPatch,
-  commandWithModel,
   modelPatch,
   nextSettingsTab,
   providerModel,
@@ -25,7 +24,7 @@ describe('settings workspace model', () => {
   it('builds a minimal patch with only explicit changes', () => {
     const view = mockGeneralView();
     expect(buildGeneralPatch(view, view.selected, {})).toEqual({});
-    expect(buildGeneralPatch(view, 'codex', { claude: 'claude -p --output-format json' })).toEqual({
+    expect(buildGeneralPatch(view, 'codex', { claude: 'claude-agent-acp' })).toEqual({
       selected: 'codex',
     });
     expect(buildGeneralPatch(view, view.selected, { codex: 'codex --full-access' })).toEqual({
@@ -75,23 +74,18 @@ describe('settings workspace model', () => {
     expect(view.captureGenAiContent).toBe(false);
   });
 
-  it('proposes the first installed model and rebuilds the command from the provider template', () => {
+  it('lists each provider with its ACP command and no Ollama', () => {
     const view = mockGeneralView();
-    const ollama = view.providers.find((provider) => provider.id === 'ollama');
-    expect(ollama).toBeDefined();
-    if (!ollama) return;
-    expect(providerModel(ollama, ollama.command)).toBe('llama3:latest');
-    expect(commandWithModel(ollama, 'qwen2.5-coder:7b')).toBe('ollama run qwen2.5-coder:7b');
-
-    const saved = applyPatchToView(view, {
-      commands: { ollama: 'ollama run qwen2.5-coder:7b' },
-    });
-    const chosen = saved.providers.find((provider) => provider.id === 'ollama');
-    expect(chosen && providerModel(chosen, chosen.command)).toBe('qwen2.5-coder:7b');
-    expect(modelPatch(ollama, 'qwen2.5-coder:7b')).toEqual({
-      commands: { ollama: 'ollama run qwen2.5-coder:7b' },
-    });
-    expect(modelPatch(ollama, 'not-installed')).toEqual({});
+    expect(view.providers.map((provider) => [provider.id, provider.command])).toEqual([
+      ['opencode', 'opencode acp'],
+      ['codex', 'codex-acp'],
+      ['claude', 'claude-agent-acp'],
+      ['copilot', 'copilot --acp'],
+      ['dsh', 'dsh --profile acp'],
+    ]);
+    expect(view.providers.find((provider) => provider.id === 'codex')?.installHint).toContain(
+      '@agentclientprotocol/codex-acp',
+    );
   });
 
   it('applies a saved patch to a view without touching state or storage', () => {
@@ -110,23 +104,21 @@ describe('chat model selection', () => {
   const claudeOf = (view: ReturnType<typeof mockGeneralView>) =>
     view.providers.find((provider) => provider.id === 'claude');
 
-  it('keeps default when the saved command names no model', () => {
+  it('keeps default when no model was chosen', () => {
     const view = mockGeneralView();
     const claude = claudeOf(view);
     expect(claude).toBeDefined();
     if (!claude) return;
     expect(claude.models).toEqual(['opus', 'sonnet', 'haiku']);
-    expect(providerModel(claude, claude.command)).toBeNull();
+    expect(providerModel(claude)).toBeNull();
     expect(selectedModel(view)).toBeUndefined();
   });
 
-  it('writes the chosen model as the command and sends it with the chat request', () => {
+  it('stores the chosen model beside the command and sends it with the chat request', () => {
     const view = mockGeneralView();
     const claude = claudeOf(view);
     if (!claude) throw new Error('claude provider missing');
-    expect(modelPatch(claude, 'sonnet')).toEqual({
-      commands: { claude: 'claude -p --output-format json --model sonnet' },
-    });
+    expect(modelPatch(claude, 'sonnet')).toEqual({ modelChoices: { claude: 'sonnet' } });
     const chosen = generalSettingsViewSchema.parse(
       applyPatchToView(view, modelPatch(claude, 'sonnet')),
     );
@@ -134,26 +126,25 @@ describe('chat model selection', () => {
     expect(modelPatch(claude, 'not-a-model')).toEqual({});
   });
 
-  it('clears the override when default is chosen, back to the provider default', () => {
+  it('clears the choice when default is chosen', () => {
     const view = mockGeneralView();
     const claude = claudeOf(view);
     if (!claude) throw new Error('claude provider missing');
     expect(DEFAULT_MODEL).toBe('');
-    expect(modelPatch(claude, DEFAULT_MODEL)).toEqual({ clearCommands: ['claude'] });
+    expect(modelPatch(claude, DEFAULT_MODEL)).toEqual({ modelChoices: { claude: null } });
 
     const chosen = applyPatchToView(view, modelPatch(claude, 'opus'));
+    expect(selectedModel(chosen)).toBe('opus');
     const reset = generalSettingsViewSchema.parse(
-      applyPatchToView(chosen, modelPatch(claude, DEFAULT_MODEL), {
-        claude: 'claude -p --output-format json',
-      }),
+      applyPatchToView(chosen, modelPatch(claude, DEFAULT_MODEL)),
     );
     const after = claudeOf(reset);
-    expect(after?.command).toBe('claude -p --output-format json');
+    expect(after?.command).toBe('claude-agent-acp');
     expect(after?.source).toBe('default');
     expect(selectedModel(reset)).toBeUndefined();
   });
 
-  it('writes no clear for a provider without a model template', () => {
+  it('writes no clear for a provider that takes no model', () => {
     const view = mockGeneralView();
     const codex = view.providers.find((provider) => provider.id === 'codex');
     if (!codex) throw new Error('codex provider missing');

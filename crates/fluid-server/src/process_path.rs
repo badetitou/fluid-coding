@@ -1,30 +1,77 @@
 //! Finds the executables that local agents and narrative adapters spawn. A server started from the
-//! macOS app or a Finder launch inherits a minimal PATH, so Homebrew, the official Ollama installer
+//! macOS app or a Finder launch inherits a minimal PATH, so Homebrew, the official installers
 //! (`/usr/local/bin`) and the per-user install locations (`~/.local/bin`, `~/.opencode/bin`) are
-//! searched after the inherited entries. A stat only: no shell is evaluated and nothing is spawned
-//! here.
+//! searched after the inherited entries. npm's global bin (where `claude-agent-acp` and `codex-acp`
+//! land) is asked of `npm prefix -g` once, and only when npm itself is found. No shell is evaluated.
 
 use std::{
     ffi::{OsStr, OsString},
     fs,
     path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::OnceLock,
 };
 
 /// Install locations a GUI-launched process often lacks on PATH.
 const EXTRA_DIRS: &[&str] = &["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"];
 
 /// Per-user install locations appended to the inherited PATH, relative to `HOME`.
-const HOME_BIN_DIRS: &[&str] = &[".local/bin", ".opencode/bin"];
+const HOME_BIN_DIRS: &[&str] = &[
+    ".local/bin",
+    ".opencode/bin",
+    ".npm-global/bin",
+    ".volta/bin",
+];
+
+/// `npm prefix -g`, asked once per process. Only runs when npm is on a search location, so a machine
+/// without npm pays nothing.
+fn npm_global_bin() -> Option<PathBuf> {
+    static PREFIX: OnceLock<Option<PathBuf>> = OnceLock::new();
+    PREFIX
+        .get_or_init(|| {
+            let npm = find_in(&base_dirs(), "npm")?;
+            let output = Command::new(npm)
+                .args(["prefix", "-g"])
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .ok()?;
+            let prefix = String::from_utf8(output.stdout).ok()?;
+            let prefix = prefix.trim();
+            (output.status.success() && !prefix.is_empty())
+                .then(|| PathBuf::from(prefix).join("bin"))
+        })
+        .clone()
+}
+
+/// The newest Node installed under nvm: a directory listing, no shell. Version names sort as text,
+/// which is good enough to prefer a later install.
+fn nvm_bin(home: &OsStr) -> Option<PathBuf> {
+    let versions = PathBuf::from(home).join(".nvm/versions/node");
+    let mut names: Vec<_> = fs::read_dir(versions)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .collect();
+    names.sort();
+    names.pop().map(|dir| dir.join("bin"))
+}
 
 /// The inherited PATH entries followed by the install locations above, in search order.
 fn search_dirs() -> Vec<PathBuf> {
-    search_dirs_from(
-        std::env::var_os("PATH").as_deref(),
-        std::env::var_os("HOME").as_deref(),
-    )
+    let mut dirs = base_dirs();
+    dirs.extend(npm_global_bin());
+    dirs
 }
 
-/// Pure version of [`search_dirs`], so the search order can be tested without touching the process
+fn base_dirs() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME");
+    let mut dirs = search_dirs_from(std::env::var_os("PATH").as_deref(), home.as_deref());
+    dirs.extend(home.as_deref().and_then(nvm_bin));
+    dirs
+}
+
+/// Pure version of [`base_dirs`] without the nvm lookup, so the search order can be tested without touching the process
 /// environment.
 fn search_dirs_from(path: Option<&OsStr>, home: Option<&OsStr>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = path
@@ -112,9 +159,9 @@ mod tests {
     fn finds_an_executable_in_a_later_search_directory() {
         let empty = scratch_dir("empty");
         let tools = scratch_dir("tools");
-        write_program(&tools, "fluid-test-ollama", 0o755);
-        let found = find_in(&[empty, tools.clone()], "fluid-test-ollama");
-        assert_eq!(found, Some(tools.join("fluid-test-ollama")));
+        write_program(&tools, "fluid-test-tool", 0o755);
+        let found = find_in(&[empty, tools.clone()], "fluid-test-tool");
+        assert_eq!(found, Some(tools.join("fluid-test-tool")));
     }
 
     #[cfg(unix)]
@@ -151,6 +198,8 @@ mod tests {
                 PathBuf::from("/usr/local/bin"),
                 PathBuf::from("/Users/fluid/.local/bin"),
                 PathBuf::from("/Users/fluid/.opencode/bin"),
+                PathBuf::from("/Users/fluid/.npm-global/bin"),
+                PathBuf::from("/Users/fluid/.volta/bin"),
             ]
         );
     }
@@ -167,5 +216,33 @@ mod tests {
             "fluid-test-opencode",
         );
         assert_eq!(found, Some(bin.join("fluid-test-opencode")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_an_acp_agent_installed_under_nvm_or_the_npm_global_dir() {
+        let home = scratch_dir("nvm-home");
+        let older = home.join(".nvm/versions/node/v18.0.0/bin");
+        let newer = home.join(".nvm/versions/node/v20.1.0/bin");
+        fs::create_dir_all(&older).expect("older");
+        fs::create_dir_all(&newer).expect("newer");
+        assert_eq!(nvm_bin(home.as_os_str()), Some(newer.clone()));
+        write_program(&newer, "fluid-test-codex-acp", 0o755);
+        let mut dirs = search_dirs_from(None, Some(home.as_os_str()));
+        dirs.extend(nvm_bin(home.as_os_str()));
+        assert_eq!(
+            find_in(&dirs, "fluid-test-codex-acp"),
+            Some(newer.join("fluid-test-codex-acp"))
+        );
+        let global = home.join(".npm-global/bin");
+        fs::create_dir_all(&global).expect("global");
+        write_program(&global, "fluid-test-claude-agent-acp", 0o755);
+        assert_eq!(
+            find_in(
+                &search_dirs_from(None, Some(home.as_os_str())),
+                "fluid-test-claude-agent-acp"
+            ),
+            Some(global.join("fluid-test-claude-agent-acp"))
+        );
     }
 }

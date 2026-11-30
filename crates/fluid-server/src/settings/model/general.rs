@@ -4,7 +4,10 @@ use std::{collections::BTreeMap, fmt};
 
 use serde::{Deserialize, Serialize};
 
-use super::providers::{DEFAULT_THEME, is_known_provider, is_known_theme};
+use super::providers::{
+    DEFAULT_THEME, is_known_provider, is_known_theme, is_pre_acp_command, is_removed_provider,
+    is_valid_model_name, pre_acp_model, provider_takes_model,
+};
 
 /// Shell control characters that must never reach a command string.
 const FORBIDDEN_COMMAND_CHARS: &[char] = &[';', '&', '|', '$', '`', '\n', '\'', '"', '<', '>'];
@@ -41,6 +44,10 @@ pub struct GeneralSettings {
     pub selected: Option<String>,
     #[serde(default)]
     pub commands: BTreeMap<String, String>,
+    /// The model chosen in the chat for each provider that takes one. Over ACP the adapter applies
+    /// it; it is never part of the command. An absent entry means the provider's own default.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub model_choices: BTreeMap<String, String>,
     #[serde(default = "default_theme")]
     pub theme: String,
     #[serde(default)]
@@ -73,6 +80,7 @@ impl Default for GeneralSettings {
             version: 1,
             selected: None,
             commands: BTreeMap::new(),
+            model_choices: BTreeMap::new(),
             theme: default_theme(),
             rail_position: RailPosition::default(),
             session_tracing: true,
@@ -90,14 +98,30 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     }
     let mut settings = GeneralSettings::default();
     for (id, command) in value.commands {
+        // ADR-0054 migration: Ollama is gone, and an old one-shot command falls back to the
+        // provider's ACP default.
+        if is_removed_provider(&id) {
+            continue;
+        }
         if !is_known_provider(&id) {
             return None;
         }
-        settings
-            .commands
-            .insert(id, validate_command(&command).ok()?);
+        let command = validate_command(&command).ok()?;
+        if is_pre_acp_command(&id, &command) {
+            if let Some(model) = pre_acp_model(&id, &command) {
+                settings.model_choices.insert(id, model);
+            }
+        } else {
+            settings.commands.insert(id, command);
+        }
     }
-    if let Some(id) = value.selected {
+    for (id, model) in value.model_choices {
+        if provider_takes_model(&id) && is_valid_model_name(&model) {
+            settings.model_choices.insert(id, model);
+        }
+    }
+    // A saved Ollama selection reads as no selection; the UI asks the user to choose.
+    if let Some(id) = value.selected.filter(|id| !is_removed_provider(id)) {
         if !is_known_provider(&id) {
             return None;
         }
@@ -130,6 +154,9 @@ pub struct GeneralSettingsPatch {
     /// Providers whose command override is dropped, so their own proposal applies again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clear_commands: Vec<String>,
+    /// Chosen model per provider; `null` clears the choice back to the provider's default.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub model_choices: BTreeMap<String, Option<String>>,
     /// An absent field leaves the stored theme untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
@@ -168,6 +195,7 @@ pub enum SettingsError {
     UnknownProvider(String),
     UnknownTheme(String),
     InvalidCommand(String),
+    InvalidModel(String),
     Io(String),
 }
 
@@ -179,6 +207,7 @@ impl fmt::Display for SettingsError {
             Self::InvalidCommand(command) => {
                 write!(formatter, "invalid LLM command `{command}`")
             }
+            Self::InvalidModel(model) => write!(formatter, "invalid model `{model}`"),
             Self::Io(message) => write!(formatter, "general settings I/O error: {message}"),
         }
     }
@@ -211,6 +240,16 @@ pub fn apply_patch(
     for id in &patch.clear_commands {
         if !is_known_provider(id) {
             return Err(SettingsError::UnknownProvider(id.clone()));
+        }
+    }
+    for (id, model) in &patch.model_choices {
+        if !is_known_provider(id) {
+            return Err(SettingsError::UnknownProvider(id.clone()));
+        }
+        if let Some(model) = model {
+            if !provider_takes_model(id) || !is_valid_model_name(model) {
+                return Err(SettingsError::InvalidModel(model.clone()));
+            }
         }
     }
     if let Some(Some(id)) = &patch.selected {
@@ -248,6 +287,12 @@ pub fn apply_patch(
         settings
             .commands
             .insert(id.clone(), validate_command(command)?);
+    }
+    for (id, model) in &patch.model_choices {
+        match model {
+            Some(model) => settings.model_choices.insert(id.clone(), model.clone()),
+            None => settings.model_choices.remove(id),
+        };
     }
     // Clearing drops the override, so the provider's own proposal applies again.
     for id in &patch.clear_commands {

@@ -17,6 +17,14 @@ use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 fn main() -> Result<(), AppError> {
+    // `mcp` runs the stdio bridge and exits: no window, asset extraction or server bind.
+    if let Some(rest) = args::mcp_args(std::env::args()) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        std::process::exit(runtime.block_on(fluid_mcp::run_cli(rest)));
+    }
+
     let Some(options) = args::parse(std::env::args())? else {
         println!("{}", args::HELP);
         return Ok(());

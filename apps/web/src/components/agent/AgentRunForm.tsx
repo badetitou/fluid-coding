@@ -5,7 +5,9 @@ import type {
   LlmProviderId,
 } from '@fluid-coding/contracts';
 import type { AgentIdentity } from '../../lib/agentIdentity';
+import { useTeamPicker } from '../../hooks/useTeamPicker';
 import { ChatField } from './ChatField';
+import { TeamPicker } from './TeamPicker';
 import { shouldSendOnEnter } from './composerModel';
 
 export interface AgentRunFormState {
@@ -31,6 +33,7 @@ export interface AgentRunFormActions {
 interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attach?: ReactNode; }
 
 export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
+  const team = useTeamPicker();
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (shouldSendOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
@@ -47,7 +50,8 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
         onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}
       controls={{ trust: state.trust, settings: state.settings, files: state.files,
-        command: state.identity.command }}
+        command: state.identity.command,
+        teamChips: <TeamPicker picker={team} />, teamActive: team.team !== null }}
       details={<label>Issue<input value={state.taskKey} onChange={(event) => actions.onTaskKey(event.target.value)} /></label>}
     />
   );

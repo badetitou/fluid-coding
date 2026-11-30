@@ -1,5 +1,7 @@
 import type { Team, TeamMember } from '@fluid-coding/contracts';
 
+export { leadOf } from './lead';
+
 /** Pure helpers for the teams panel: id generation, edits and validation. React only renders. */
 
 export interface ProviderChoice {
@@ -103,14 +105,22 @@ export function updateMember(
 }
 
 export function removeMember(teams: Team[], teamId: string, memberId: string): Team[] {
-  return teams.map((team) =>
-    team.id === teamId
-      ? {
-          ...team,
-          members: team.members.filter((member) => member.id !== memberId),
-        }
-      : team,
-  );
+  return teams.map((team) => {
+    if (team.id !== teamId) return team;
+    const { lead, ...rest } = team;
+    const members = team.members.filter((member) => member.id !== memberId);
+    // A lead naming no member is rejected on save: removing the lead hands the role to the first member.
+    return lead === memberId ? { ...rest, members } : { ...team, members };
+  });
+}
+
+/** Names `memberId` as lead. The first member is the default, so choosing it stores no `lead`. */
+export function setLead(teams: Team[], teamId: string, memberId: string): Team[] {
+  return teams.map((team) => {
+    if (team.id !== teamId || !team.members.some((member) => member.id === memberId)) return team;
+    const { lead: _previous, ...rest } = team;
+    return team.members[0]?.id === memberId ? rest : { ...rest, lead: memberId };
+  });
 }
 
 /** First problem with a member draft, or null when it can be saved. */

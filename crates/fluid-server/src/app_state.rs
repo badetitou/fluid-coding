@@ -38,8 +38,6 @@ pub(crate) struct Inner {
     /// Serializes the read-modify-write of that file: concurrent patches from fields, dock or page
     /// must not overwrite each other's changes.
     pub(crate) settings_write: Mutex<()>,
-    /// Ollama daemon address, resolved once; tests point at a port with no daemon.
-    pub(crate) ollama_base_url: String,
     /// Agent sessions recorded from runs since the server started, oldest first.
     pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
     /// Durable chat transcripts stored under the active project's `.fluid-coding/sessions/`.
@@ -59,8 +57,7 @@ impl AppState {
         let setup = crate::setup::SetupContext::from_env(&workspace);
         let forge = Arc::new(ForgeService::new(crate::forge::forge_home(&workspace)));
         let settings_path = crate::settings::general_settings_path();
-        let ollama_base_url = crate::settings::ollama::base_url_from_env();
-        Self::try_new_with_registry(registry, setup, forge, settings_path, ollama_base_url)
+        Self::try_new_with_registry(registry, setup, forge, settings_path)
     }
 
     pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
@@ -89,13 +86,7 @@ impl AppState {
         let setup = crate::setup::SetupContext::in_home(home.clone());
         let forge = Arc::new(ForgeService::new(home.join("forge")));
         let settings_path = crate::settings::settings_path_in(&home);
-        Self::try_new_with_registry(
-            registry,
-            setup,
-            forge,
-            settings_path,
-            crate::settings::ollama::TEST_BASE_URL.to_string(),
-        )
+        Self::try_new_with_registry(registry, setup, forge, settings_path)
     }
 
     fn try_new_with_registry(
@@ -103,7 +94,6 @@ impl AppState {
         setup: crate::setup::SetupContext,
         forge: Arc<ForgeService>,
         settings_path: PathBuf,
-        ollama_base_url: String,
     ) -> Result<Self, serde_json::Error> {
         // The configured project is the source of truth. Without one, keep the POC demo so first
         // run, tests and smoke checks still have a workspace to render.
@@ -140,7 +130,6 @@ impl AppState {
                 forge,
                 settings_path,
                 settings_write: Mutex::new(()),
-                ollama_base_url,
                 sessions: RwLock::new(Vec::new()),
                 chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
                     &session_root,

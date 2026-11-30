@@ -29,6 +29,8 @@ import { useAttachments, type AttachmentsController } from './useAttachments';
 import { useCheckpointActions } from './useCheckpointActions';
 import { useChatSessions } from './useChatSessions';
 import { usePendingTurnPolling } from './usePendingTurnPolling';
+import { useTeamChoice } from './useTeamChoice';
+import { teamQuery } from '../lib/teamChoiceStore';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
 
 export interface AgentWorkbenchController {
@@ -71,6 +73,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   }));
   const workspace = useWorkspaceFiles();
   const chips = useAttachments();
+  const { choice: team } = useTeamChoice();
 
   const { reloadSessions, openSession, renameSession, deleteSession } = useChatSessions(
     dispatch,
@@ -145,6 +148,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
         files: workspace.files.map((file) => file.path),
         model: selectedModel(state.settings),
         attachments: chips.attachments,
+        team: teamQuery(team),
       });
       const started = await codingApi.startAgent(state.pluginId, request);
       chips.clear();
@@ -160,7 +164,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips]);
+  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips, team]);
 
   // The run keeps going on the server until its process ends; the pending turn then settles as failed
   // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.

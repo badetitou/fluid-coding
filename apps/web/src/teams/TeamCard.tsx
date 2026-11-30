@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import type { Team } from '@fluid-coding/contracts';
+import { LeadSelect } from './LeadSelect';
+import { MemberChips } from './MemberChips';
 import { MemberEditor } from './MemberEditor';
 import { useCardFocus } from './useCardFocus';
-import { Icon } from '../components/Icon';
 import {
   addMember,
   draftFromMember,
   emptyMemberDraft,
+  leadOf,
   memberCountLabel,
-  memberSummary,
   removeMember,
   renameTeam,
   teamTag,
@@ -84,33 +85,15 @@ export function TeamCard({
           {problem}
         </p>
       ) : null}
-      <ul className="team-members" aria-label={`Members of team ${tag}`}>
-        {team.members.map((item) => (
-          <li key={item.id} className="team-member" data-member={item.id}>
-            <button
-              type="button"
-              className="chip team-chip"
-              title={item.instructions ?? memberSummary(item)}
-              aria-label={`Edit ${memberSummary(item)}`}
-              disabled={locked}
-              onClick={() => setEditing({ kind: 'member', id: item.id })}
-            >
-              <strong>{item.role}</strong>
-              <span>{item.providerId}</span>
-              {item.model ? <span>{item.model}</span> : null}
-            </button>
-            <button
-              type="button"
-              className="team-chip-remove"
-              aria-label={`Remove ${item.role} from team ${tag}`}
-              disabled={locked}
-              onClick={() => removeChip(item.id)}
-            >
-              <Icon name="close" size={12} />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <LeadSelect team={team} teams={teams} tag={tag} locked={locked} onChange={onChange} />
+      <MemberChips
+        team={team}
+        tag={tag}
+        locked={locked}
+        leadId={team.members.length > 1 ? leadOf(team)?.id : undefined}
+        onEdit={(id) => setEditing({ kind: 'member', id })}
+        onRemove={removeChip}
+      />
       {member ? (
         <MemberEditor
           initial={draftFromMember(member)}

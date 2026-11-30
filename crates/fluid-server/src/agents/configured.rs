@@ -1,5 +1,5 @@
 //! A direct `AgentPort` adapter for a command from General settings. The process boundary lives in
-//! `cli`; this module only supplies the plugin contract.
+//! `acp`; this module only supplies the plugin contract.
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -8,13 +8,13 @@ use fluid_core::{
     PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
 };
 
-use super::cli::{self, CliConfig};
+use super::acp::{self, AcpConfig};
 
 #[derive(Debug, Clone)]
-pub(crate) struct ConfiguredAgent(CliConfig);
+pub(crate) struct ConfiguredAgent(AcpConfig);
 
 impl ConfiguredAgent {
-    pub(crate) fn new(config: CliConfig) -> Self {
+    pub(crate) fn new(config: AcpConfig) -> Self {
         Self(config)
     }
 }
@@ -44,7 +44,7 @@ impl AgentPort for ConfiguredAgent {
         &'a self,
         request: &'a AgentRequest,
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
-        Box::pin(cli::run(request.clone(), self.0.clone(), None))
+        Box::pin(acp::run(request.clone(), self.0.clone(), None))
     }
 
     fn run_with_progress<'a>(
@@ -52,7 +52,7 @@ impl AgentPort for ConfiguredAgent {
         request: &'a AgentRequest,
         progress: Arc<dyn AgentProgress>,
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
-        Box::pin(cli::run(request.clone(), self.0.clone(), Some(progress)))
+        Box::pin(acp::run(request.clone(), self.0.clone(), Some(progress)))
     }
 }
 
@@ -62,22 +62,22 @@ mod tests {
 
     #[test]
     fn manifest_advertises_the_configured_command() {
-        let agent = ConfiguredAgent::new(CliConfig {
+        let agent = ConfiguredAgent::new(AcpConfig {
             plugin_id: "opencode".into(),
             provider_id: "opencode".into(),
-            label: "opencode CLI".into(),
-            command: "opencode run --format json".into(),
+            label: "opencode".into(),
+            command: "opencode acp".into(),
+            model: None,
             cwd: None,
             telemetry: crate::telemetry::RunTelemetry::disabled(),
+            run_key: None,
+            team_lead: None,
         });
         let manifest = agent.manifest();
         manifest.validate().expect("valid manifest");
         assert_eq!(manifest.id, "opencode");
         assert_eq!(manifest.entry, "opencode");
         assert_eq!(manifest.runtime, PluginRuntime::Process);
-        assert_eq!(
-            manifest.config.expect("config")["command"],
-            "opencode run --format json"
-        );
+        assert_eq!(manifest.config.expect("config")["command"], "opencode acp");
     }
 }

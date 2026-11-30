@@ -66,6 +66,13 @@ describe('agentRequestSchema', () => {
     expect(agentRequestSchema.safeParse({ taskKey: 'local:12', prompt: 'go', model: '  ' }).success).toBe(false);
   });
 
+  it('carries an optional team id', () => {
+    const team = agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go', team: 'core' });
+    expect(team.team).toBe('core');
+    expect(agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go' }).team).toBeUndefined();
+    expect(agentRequestSchema.safeParse({ taskKey: 'local:12', prompt: 'go', team: ' ' }).success).toBe(false);
+  });
+
   it('rejects an empty or blank task key', () => {
     for (const taskKey of ['', '   ']) {
       const result = agentRequestSchema.safeParse({ taskKey, prompt: 'go' });

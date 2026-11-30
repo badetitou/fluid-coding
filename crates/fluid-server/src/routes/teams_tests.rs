@@ -99,3 +99,48 @@ async fn malformed_file_is_a_server_error_naming_the_path() {
             .contains("teams.json")
     );
 }
+
+#[tokio::test]
+async fn a_run_names_a_saved_team_and_an_unknown_one_is_a_typed_error() {
+    let root = project("resolve");
+    let app = crate::app(AppState::try_new_in(root.clone()).expect("state"));
+    let mut saved = body("claude-code");
+    saved["teams"][0]["lead"] = json!("b");
+    let (status, _) = write_on(&app, Method::PUT, "/api/teams", saved).await;
+    assert_eq!(status, StatusCode::OK);
+    let state = AppState::try_new_in(root).expect("state");
+    let team = crate::routes::teams::resolve_team(&state, "core")
+        .await
+        .expect("saved team");
+    assert_eq!(team.lead.as_deref(), Some("b"));
+    let missing = crate::routes::teams::resolve_team(&state, "ghost")
+        .await
+        .expect_err("unknown team");
+    let (status, message) = crate::routes::test_support::error_parts(missing).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(message.contains("unknown team `ghost`"), "{message}");
+    let request = json!({ "taskKey": "chat", "prompt": "go", "team": "ghost" });
+    let (status, _) = write_on(&app, Method::POST, "/api/agents/fluid/run", request.clone()).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = write_on(&app, Method::POST, "/api/agents/fake/run", request).await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "only the Fluid Agent runs a team"
+    );
+}
+
+#[tokio::test]
+async fn a_lead_that_is_not_a_member_is_refused_when_saving() {
+    let app = crate::app(AppState::try_new_in(project("lead-422")).expect("state"));
+    let mut saved = body("claude-code");
+    saved["teams"][0]["lead"] = json!("ghost");
+    let (status, error) = write_on(&app, Method::PUT, "/api/teams", saved).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        error["error"]
+            .as_str()
+            .expect("message")
+            .contains("lead `ghost`")
+    );
+}

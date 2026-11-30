@@ -1,0 +1,19 @@
+{
+  "_note": "Hand-written from the ACP v1 schema (agent-client-protocol 5.6.1), not recorded from a live agent. Each entry is the params of one session/update notification.",
+  "updates": {
+    "message": { "sessionId": "s1", "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "Looking at " } } },
+    "message_image": { "sessionId": "s1", "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "image", "data": "AAAA", "mimeType": "image/png" } } },
+    "thought": { "sessionId": "s1", "update": { "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "hmm" } } },
+    "shell_started": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call", "toolCallId": "call-1", "title": "Run ls", "kind": "execute", "status": "in_progress", "rawInput": { "command": "ls -la" } } },
+    "shell_progress": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "in_progress" } },
+    "shell_done": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "completed", "content": [ { "type": "content", "content": { "type": "text", "text": "Cargo.toml" } } ] } },
+    "shell_failed": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "failed", "rawOutput": { "output": "exit 2" } } },
+    "read_done_at_once": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call", "toolCallId": "call-2", "title": "Read src/lib.rs", "kind": "read", "status": "completed", "rawInput": { "filePath": "src/lib.rs" }, "rawOutput": "pub mod a;" } },
+    "edit_done": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "call-3", "status": "completed", "content": [ { "type": "diff", "path": "/w/src/lib.rs", "oldText": "a", "newText": "b" } ] } },
+    "other_tool": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call", "toolCallId": "call-4", "title": "Ask a teammate", "kind": "other", "name": "task", "status": "pending" } },
+    "plan": { "sessionId": "s1", "update": { "sessionUpdate": "plan", "entries": [ { "content": "step", "priority": "high", "status": "pending" } ] } },
+    "usage": { "sessionId": "s1", "update": { "sessionUpdate": "usage_update", "used": 10, "size": 100 } },
+    "unknown": { "sessionId": "s1", "update": { "sessionUpdate": "hologram", "x": 1 } },
+    "malformed": { "sessionId": "s1", "update": { "sessionUpdate": "tool_call" } }
+  }
+}

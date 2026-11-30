@@ -4,7 +4,6 @@
 //! to a repo. The process boundary stays in the agent adapter.
 
 pub(crate) mod model;
-pub(crate) mod ollama;
 pub(crate) mod opencode;
 mod store;
 mod view;
@@ -15,8 +14,8 @@ mod model_tests;
 mod store_tests;
 
 pub(crate) use model::{
-    GeneralSettings, GeneralSettingsPatch, ModelCatalog, PROVIDERS, apply_patch, claude_models,
-    command_for_model, proposed_model, provider_label, selected_command,
+    GeneralSettings, GeneralSettingsPatch, ModelCatalog, apply_patch, claude_models,
+    provider_label, selected_command,
 };
 pub(crate) use store::{read, write};
 #[cfg(test)]

@@ -31,6 +31,9 @@ pub struct AgentRequest {
     /// External files the message refers to by path (ADR-0049). Empty for a plain message.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<crate::AttachmentRef>,
+    /// Id of a team (`.fluid/teams.json`): the Fluid Agent then runs the team's lead with the roster (ADR-0055).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -72,7 +75,7 @@ pub enum AgentEvent {
     /// The agent's own id for this run, known as soon as it exists. It is what the agent's traces
     /// carry, so session analysis can follow the run while it is still going.
     Session(String),
-    /// Token usage the provider reported for the run, for CLIs that export no telemetry (Ollama).
+    /// Token usage the provider reported for the run, for agents that export no telemetry (ACP `end_turn` usage).
     Usage(crate::session_graph::TokenUsage),
 }
 

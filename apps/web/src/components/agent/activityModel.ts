@@ -55,7 +55,35 @@ export function toolStatusLabel(status: ToolActivity['status']): string {
 const SUBAGENT_TOOLS = new Set(['Task', 'Agent', 'subagent', 'task']);
 
 export function canOpenTool(tool: ToolActivity): boolean {
-  return Boolean(tool.run) || SUBAGENT_TOOLS.has(tool.name);
+  return Boolean(tool.run) || SUBAGENT_TOOLS.has(tool.name) || isDelegateTool(tool);
+}
+
+/** The team lead's `delegate` call (ADR-0055). A provider may prefix the MCP server name
+ *  (`mcp__fluid__delegate`, `fluid_delegate`), so any name ending in `delegate` counts. */
+export function isDelegateTool(tool: Pick<ToolActivity, 'name'>): boolean {
+  return /(^|\W)delegate$/i.test(tool.name);
+}
+
+/** Splits a delegate call's summary into the member id and the task. The lead's own call carries
+ *  the JSON input (possibly cut mid-value, so it is matched as text); fluid's synthetic
+ *  `delegate:<n>` parent carries "<member>: <task>". */
+export function delegateParts(tool: ToolActivity): { member: string | null; task: string } {
+  const text = tool.summary.trim();
+  const json = /"member"\s*:\s*"([^"]+)/.exec(text);
+  if (json) {
+    const task = /"task"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(text)?.[1] ?? '';
+    return { member: json[1] ?? null, task: task.replaceAll('\\"', '"') };
+  }
+  const plain = /^([\w.-]+):\s+([\s\S]*)$/.exec(text);
+  return { member: plain?.[1] ?? null, task: plain?.[2] ?? '' };
+}
+
+/** What a tool row shows as name and input. A delegate call reads "Delegated to reviewer" followed
+ *  by the task; every other call keeps its own name and summary. */
+export function toolRowText(tool: ToolActivity): { name: string; summary: string } {
+  if (!isDelegateTool(tool)) return { name: tool.name, summary: tool.summary };
+  const { member, task } = delegateParts(tool);
+  return { name: `${tool.status === 'running' ? 'Delegating' : 'Delegated'} to ${member ?? 'a member'}`, summary: task };
 }
 
 /** What the transcript shows at a breadcrumb path: the conversation at the root, or a sub-agent run

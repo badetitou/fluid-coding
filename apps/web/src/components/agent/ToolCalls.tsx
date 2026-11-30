@@ -1,6 +1,6 @@
 import type { ToolActivity } from '@fluid-coding/contracts';
 import { QuestionCard } from './QuestionCard';
-import { canOpenTool, toolStatusLabel, toolSummary } from './activityModel';
+import { canOpenTool, toolRowText, toolStatusLabel, toolSummary } from './activityModel';
 
 interface ToolCallsProps {
   tools: ToolActivity[];
@@ -22,12 +22,14 @@ export function ToolCalls({ tools, onOpen, conversationId }: ToolCallsProps) {
     <details className="tool-calls">
       <summary>{toolSummary(tools)}</summary>
       <ul>
-        {tools.map((tool) => (
+        {tools.map((tool) => {
+          const row = toolRowText(tool);
+          return (
           <li key={tool.id} className="tool-row">
             <details className="tool-call" data-status={tool.status}>
               <summary>
-                <span className="tool-name">{tool.name}</span>
-                <code className="tool-input">{tool.summary}</code>
+                <span className="tool-name">{row.name}</span>
+                <code className="tool-input">{row.summary}</code>
                 <span className="tool-status">{toolStatusLabel(tool.status)}</span>
               </summary>
               {tool.output ? <pre>{tool.output}</pre> : <p className="tool-empty">No output yet.</p>}
@@ -38,7 +40,8 @@ export function ToolCalls({ tools, onOpen, conversationId }: ToolCallsProps) {
               </button>
             ) : null}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </details>
     {conversationId ? waiting.map((tool) => tool.question

@@ -1,5 +1,5 @@
 //! The span fluid records for each background run. Providers export their own spans when they can
-//! (Claude, opencode); this one exists for every run, so even a CLI with no telemetry (`ollama run`)
+//! (Claude, opencode); this one exists for every run, so even an agent with no telemetry
 //! shows how long the turn took, which provider ran it, its token usage when known and its failure.
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -10,6 +10,9 @@ use crate::session_traces::safe_id;
 
 /// `fluid.source` value of a run span; transcript spans use `transcript`.
 pub(crate) const RUN_SOURCE: &str = "run";
+
+/// Attribute of a team member's run span (ADR-0055).
+pub(crate) const TEAM_MEMBER_ATTRIBUTE: &str = "fluid.team.member";
 
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
@@ -49,6 +52,8 @@ pub(crate) struct RunRecord<'a> {
     pub(crate) end_ms: i64,
     pub(crate) usage: Option<TokenUsage>,
     pub(crate) error: Option<&'a str>,
+    /// The team member this run was (ADR-0055): a child of a team run, filed under the lead's conversation.
+    pub(crate) member: Option<&'a str>,
 }
 
 pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
@@ -58,6 +63,12 @@ pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
         key: fluid_core::session_graph::TRANSCRIPT_SOURCE.into(),
         value: RUN_SOURCE.into(),
     }];
+    if let Some(member) = record.member {
+        attributes.push(SpanAttribute {
+            key: TEAM_MEMBER_ATTRIBUTE.into(),
+            value: member.into(),
+        });
+    }
     if let Some(error) = record.error {
         attributes.push(SpanAttribute {
             key: "error.message".into(),
@@ -65,13 +76,19 @@ pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
         });
     }
     TraceSpan {
-        span_id: format!("{conversation}-run-{}", record.start_ms),
+        span_id: match record.member {
+            Some(member) => format!("{conversation}-run-{}-{}", record.start_ms, safe_id(member)),
+            None => format!("{conversation}-run-{}", record.start_ms),
+        },
         parent_span_id: None,
         trace_id: conversation.clone(),
         conversation_id: Some(conversation.clone()),
         session_id: Some(conversation),
         operation: "invoke_agent".into(),
-        name: format!("Run · {}", record.provider),
+        name: match record.member {
+            Some(member) => format!("Run · {} · {member}", record.provider),
+            None => format!("Run · {}", record.provider),
+        },
         agent_name: Some(record.provider.to_string()),
         provider_name: Some(record.provider.to_string()),
         start_ms: record.start_ms,
@@ -107,18 +124,41 @@ mod tests {
         };
         let span = run_span(&RunRecord {
             conversation: "chat-1",
-            provider: "ollama",
+            provider: "codex",
             start_ms: 1_000,
             end_ms: 15_000,
             usage: Some(usage.clone()),
             error: Some("exited 1"),
+            member: None,
         });
         assert_eq!(span.span_id, "chat-1-run-1000");
         assert_eq!(span.conversation_id.as_deref(), Some("chat-1"));
         assert_eq!(span.duration_ms, 14_000);
         assert_eq!(span.tokens, Some(usage));
         assert_eq!(span.error_type.as_deref(), Some("run_failed"));
-        assert_eq!(span.name, "Run · ollama");
+        assert_eq!(span.name, "Run · codex");
+        assert!(is_run_span(&span));
+    }
+
+    #[test]
+    fn a_member_span_shares_the_conversation_and_names_the_member() {
+        let span = run_span(&RunRecord {
+            conversation: "chat-1",
+            provider: "claude",
+            start_ms: 2_000,
+            end_ms: 3_000,
+            usage: None,
+            error: None,
+            member: Some("reviewer"),
+        });
+        assert_eq!(span.conversation_id.as_deref(), Some("chat-1"));
+        assert_eq!(span.span_id, "chat-1-run-2000-reviewer");
+        assert_eq!(span.name, "Run · claude · reviewer");
+        assert!(
+            span.attributes
+                .iter()
+                .any(|a| a.key == TEAM_MEMBER_ATTRIBUTE && a.value == "reviewer")
+        );
         assert!(is_run_span(&span));
     }
 
@@ -132,7 +172,7 @@ mod tests {
             provider_name("fluid", Some("claude"), Some("opencode")),
             "claude"
         );
-        assert_eq!(provider_name("fluid", None, Some("ollama")), "ollama");
+        assert_eq!(provider_name("fluid", None, Some("codex")), "codex");
         assert_eq!(provider_name("fluid", None, None), "fluid");
         assert_eq!(provider_name("claude-code", None, None), "claude");
         assert_eq!(provider_name("opencode", Some("build"), None), "opencode");
@@ -147,6 +187,7 @@ mod tests {
             end_ms: 4_000,
             usage: None,
             error: None,
+            member: None,
         });
         assert_eq!(span.duration_ms, 0);
         assert_eq!(span.error_type, None);

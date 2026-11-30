@@ -1,19 +1,25 @@
 //! Agent adapters behind the pure `fluid_core::AgentPort` seam.
 //!
-//! Adapters start a local CLI. In the main checkout they never write repository files: they return
-//! patch proposals, and the edit plugin applies patches and creates checkpoints. Only in a task
-//! worktree, in `edit` or `auto` trust, may the CLI edit files and run checks there (ADR-0040).
+//! Every agent run is one Agent Client Protocol session over a local agent command (ADR-0054).
+//! In the main checkout an agent never writes repository files: it returns patch proposals, and the
+//! edit plugin applies patches and creates checkpoints. Only in a task worktree, in `edit` or
+//! `auto` trust, may the agent edit files and run checks there (ADR-0040).
 
-mod cli;
+mod access;
+mod acp;
 mod configured;
 pub(crate) mod fake;
 mod fluid;
 pub(crate) mod run_span;
+mod runs;
+pub(crate) mod team;
 
-pub(crate) use cli::{Workdir, answer_question, has_active_runs, stop_run};
+pub(crate) use access::Workdir;
+pub(crate) use acp::answer_question;
 pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use fluid::FluidAgent;
+pub(crate) use runs::{has_active_runs, stop_run};
 
 use std::{
     collections::BTreeMap,
@@ -32,6 +38,16 @@ pub(crate) const FAKE_ID: &str = "fake";
 pub(crate) const OPENCODE_ID: &str = "opencode";
 pub(crate) const CLAUDE_CODE_ID: &str = "claude-code";
 
+/// A command that runs the scripted ACP test agent (`fixtures/acp/fake_agent.py`) in `mode`, for
+/// tests that need a real run through the adapter. Needs `python3`.
+#[cfg(test)]
+pub(crate) fn scripted_agent_command(mode: &str) -> String {
+    format!(
+        "python3 {}/fixtures/acp/fake_agent.py {mode}",
+        env!("CARGO_MANIFEST_DIR")
+    )
+}
+
 /// Serializable manifests advertised by `GET /api/agents/plugins`.
 pub(crate) fn registry() -> Vec<PluginManifest> {
     vec![
@@ -49,8 +65,20 @@ pub(crate) fn build(
     settings_path: &Path,
     cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
+    build_with_team(id, settings_path, cwd, None)
+}
+
+/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0055).
+pub(crate) fn build_with_team(
+    id: &str,
+    settings_path: &Path,
+    cwd: Option<Workdir>,
+    team: Option<fluid_core::Team>,
+) -> Option<Box<dyn AgentPort>> {
     match id {
-        FLUID_ID => Some(Box::new(FluidAgent::new(settings_path, cwd))),
+        FLUID_ID => Some(Box::new(
+            FluidAgent::new(settings_path, cwd).with_team(team),
+        )),
         FAKE_ID => Some(Box::new(FakeAgent)),
         OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", settings_path, cwd),
         CLAUDE_CODE_ID => configured(
@@ -71,24 +99,30 @@ fn configured(
     settings_path: &Path,
     cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
-    let command = crate::settings::model::PROVIDERS
+    let settings = crate::settings::read(settings_path);
+    let default = crate::settings::model::PROVIDERS
         .iter()
         .find(|provider| provider.id == provider_id)?
-        .default_command
-        .to_string();
-    let settings = crate::settings::read(settings_path);
-    Some(Box::new(ConfiguredAgent::new(cli::CliConfig {
+        .default_command;
+    let command = match settings.commands.get(provider_id) {
+        Some(saved) if !saved.trim().is_empty() => saved.clone(),
+        _ => default.to_string(),
+    };
+    Some(Box::new(ConfiguredAgent::new(acp::AcpConfig {
         plugin_id: id.to_string(),
         provider_id: provider_id.to_string(),
         label: label.to_string(),
         command,
+        model: settings.model_choices.get(provider_id).cloned(),
         cwd,
         telemetry: RunTelemetry::new(&settings, endpoint_port(), id),
+        run_key: None,
+        team_lead: None,
     })))
 }
 
 fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManifest {
-    ConfiguredAgent::new(cli::CliConfig {
+    ConfiguredAgent::new(acp::AcpConfig {
         plugin_id: id.to_string(),
         provider_id: provider_id.to_string(),
         label: label.to_string(),
@@ -97,8 +131,11 @@ fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManife
             .find(|provider| provider.id == provider_id)
             .map(|provider| provider.default_command.to_string())
             .unwrap_or_default(),
+        model: None,
         cwd: None,
         telemetry: RunTelemetry::disabled(),
+        run_key: None,
+        team_lead: None,
     })
     .manifest()
 }
@@ -206,6 +243,7 @@ pub(crate) async fn settle_background_run(
         end_ms: run_span::now_ms(),
         usage,
         error: outcome.as_ref().err().map(String::as_str),
+        member: None,
     };
     record_run_span(&state, &record).await;
     let now = crate::time::now_iso();

@@ -15,8 +15,7 @@ use crate::{
     AppState,
     error::ApiError,
     settings::{
-        self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, PROVIDERS, claude_models,
-        ollama, opencode, proposed_model,
+        self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, claude_models, opencode,
     },
 };
 
@@ -28,7 +27,7 @@ pub(crate) fn api() -> Router<AppState> {
 
 pub(crate) async fn general_get(State(state): State<AppState>) -> Json<GeneralSettingsView> {
     let settings = settings::read(&state.inner.settings_path);
-    let catalog = installed_catalog(&state).await;
+    let catalog = installed_catalog().await;
     Json(settings::view(
         &settings,
         std::env::var_os("PATH").as_deref(),
@@ -41,11 +40,10 @@ pub(crate) async fn general_patch(
     Json(patch): Json<GeneralSettingsPatch>,
 ) -> Result<Json<GeneralSettingsView>, ApiError> {
     let path = &state.inner.settings_path;
-    let catalog = installed_catalog(&state).await;
+    let catalog = installed_catalog().await;
     let _guard = state.inner.settings_write.lock().await;
     let mut config = settings::read(path);
     settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
-    remember_first_model(&mut config, &catalog);
     settings::write(path, &config).map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(Json(settings::view(
         &config,
@@ -55,14 +53,8 @@ pub(crate) async fn general_patch(
 }
 
 /// A runtime that is stopped or unreachable simply reports no models; settings still load.
-async fn installed_catalog(state: &AppState) -> ModelCatalog {
+async fn installed_catalog() -> ModelCatalog {
     let mut catalog = ModelCatalog::new();
-    match ollama::installed_models(&state.inner.ollama_base_url).await {
-        Ok(models) => {
-            catalog.insert("ollama".to_string(), models);
-        }
-        Err(error) => tracing::warn!("{error}"),
-    }
     match opencode::installed_models().await {
         Ok(models) => {
             catalog.insert("opencode".to_string(), models);
@@ -71,23 +63,4 @@ async fn installed_catalog(state: &AppState) -> ModelCatalog {
     }
     catalog.insert("claude".to_string(), claude_models());
     catalog
-}
-
-/// Saving a selection with no explicit command remembers the first installed model, so the agent
-/// never falls back to a guessed model name. An existing override wins.
-fn remember_first_model(settings: &mut settings::GeneralSettings, catalog: &ModelCatalog) {
-    for provider in PROVIDERS {
-        if settings.selected.as_deref() != Some(provider.id)
-            || settings.commands.contains_key(provider.id)
-        {
-            continue;
-        }
-        if let (Some(model), Some(template)) =
-            (proposed_model(&provider, catalog), provider.model_command)
-        {
-            settings
-                .commands
-                .insert(provider.id.to_string(), template.replace("{model}", model));
-        }
-    }
 }

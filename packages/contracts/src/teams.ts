@@ -14,6 +14,8 @@ export const teamSchema = z.object({
   id: z.string(),
   name: z.string(),
   members: z.array(teamMemberSchema),
+  // Member id of the lead; absent means the first member leads.
+  lead: z.string().optional(),
 });
 export type Team = z.infer<typeof teamSchema>;
 

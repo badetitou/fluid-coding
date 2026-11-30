@@ -12,23 +12,21 @@ shown as an alert in the Project tab rather than being hidden behind a loading n
 
 The **General** tab manages the LLM providers available on this machine:
 
-| id | label | default command |
+| id | label | default command (ACP agent) |
 | --- | --- | --- |
-| `opencode` | opencode | `opencode run --format json` |
-| `codex` | Codex | `codex exec --json` |
-| `claude` | Claude | `claude -p --output-format json` |
-| `copilot` | Copilot | `copilot -p` |
-| `ollama` | Ollama | from the first installed model |
+| `opencode` | opencode | `opencode acp` |
+| `codex` | Codex | `codex-acp` (`npm i -g @agentclientprotocol/codex-acp`) |
+| `claude` | Claude | `claude-agent-acp` (`npm i -g @agentclientprotocol/claude-agent-acp`) |
+| `copilot` | Copilot | `copilot --acp` |
+| `dsh` | DeepSeek Harness | `dsh --profile acp` |
 
-Defaults are one-shot and, where supported, ask for JSON so the dock can show a real answer or a
-real error. They can be overridden per provider. Ollama has no hard-coded model: the server reads
-the names from the local daemon (`GET /api/tags`, `OLLAMA_HOST` or `http://127.0.0.1:11434`), the UI
-offers those names, and saving remembers `ollama run <model>`. The first installed model is the
-proposed default; the last saved choice wins on later runs
-([ADR-0026](./decisions/ADR-0026-ollama-provider.md)). With no installed model the dock reports the
-missing model instead of guessing. Ollama's CLI returns plain text rather than the agent JSON
-object, so the dock shows the answer as a message; patches still require a model that follows the
-requested JSON contract.
+Every provider is an Agent Client Protocol agent ([ADR-0054](./decisions/ADR-0054-agents-through-acp.md)).
+The command can be overridden per provider. The model is not part of the command: the adapter applies
+the model chosen in the chat (opencode's installed models, Claude's `opus`, `sonnet` and `haiku`).
+Ollama is no longer a provider; reach it through an ACP agent configured with an Ollama model. A saved
+Ollama selection reads as no selection, and a saved pre-ACP override (`opencode run ...`,
+`claude -p ...`, `codex exec ...`, `copilot -p ...`) reads as the provider's ACP default; the model it
+named, if any, becomes the chat's model choice for that provider.
 
 - **Autodetection** is a deterministic executable lookup of the first token of the effective
   command: the inherited `PATH`, then Homebrew (`/opt/homebrew/bin`, `/opt/homebrew/sbin`),
