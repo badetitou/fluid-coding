@@ -81,6 +81,23 @@ pub(super) async fn commit_checks(
     load_check_items(&http, project, sha).await
 }
 
+/// Whether the forge reports a merge conflict on one request. The list endpoint omits `mergeable`,
+/// so this reads the request itself. `null` (GitHub still computing it) is not a conflict.
+pub(super) async fn is_conflicting(
+    client: &Client,
+    account: &StoredAccount,
+    project: &str,
+    number: u64,
+) -> Result<bool, PluginError> {
+    let http = ForgeHttp::new(client, account);
+    let pull = http
+        .get(&format!("/repos/{project}/pulls/{number}"))
+        .await?;
+    Ok(pull
+        .and_then(|pull| pull.get("mergeable").and_then(Value::as_bool))
+        .is_some_and(|mergeable| !mergeable))
+}
+
 /// Open pull requests of one repository, for the board's delivery status.
 pub(super) async fn open_reviews(
     client: &Client,

@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIX_CONFLICT_REQUEST, requestMergeConflictFix, takesMergeConflictFix } from './mergeConflict';
-
-describe('merge conflict fix button visibility', () => {
-  it('is offered only for a task whose status is merge conflict', () => {
-    expect(takesMergeConflictFix({ status: 'merge_conflict' })).toBe(true);
-    for (const status of ['todo', 'in_progress', 'in_review', 'done', 'archived']) {
-      expect(takesMergeConflictFix({ status })).toBe(false);
-    }
-  });
-});
+import { FIX_CONFLICT_REQUEST, requestMergeConflictFix } from './mergeConflict';
 
 describe('merge conflict fix request', () => {
   it('posts the fix request to the task chat for that task', async () => {

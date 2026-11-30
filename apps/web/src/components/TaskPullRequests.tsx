@@ -7,15 +7,16 @@ interface TaskPullRequestsProps {
 
 /** The task panel's linked-request section: reads the forge through the server, renders its answer. */
 export function TaskPullRequests({ taskKey }: TaskPullRequestsProps) {
-  return <PullRequestsSection state={useTaskPullRequests(taskKey)} />;
+  return <PullRequestsSection taskKey={taskKey} state={useTaskPullRequests(taskKey)} />;
 }
 
 interface PullRequestsSectionProps {
+  taskKey: string;
   state: PullRequestsState;
 }
 
 /** Pure rendering of the three states. No linked request renders nothing: it is not an error. */
-export function PullRequestsSection({ state }: PullRequestsSectionProps) {
+export function PullRequestsSection({ taskKey, state }: PullRequestsSectionProps) {
   if (state.status === 'loading') {
     return <p className="muted task-prs-status">Reading linked pull requests…</p>;
   }
@@ -32,7 +33,7 @@ export function PullRequestsSection({ state }: PullRequestsSectionProps) {
       <h3 className="task-detail-subtitle">Pull requests</h3>
       <ul className="task-prs-list">
         {state.pullRequests.map((pr) => (
-          <PullRequestRow key={pr.number} pr={pr} />
+          <PullRequestRow key={pr.number} taskKey={taskKey} pr={pr} />
         ))}
       </ul>
     </section>

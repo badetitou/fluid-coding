@@ -1,4 +1,5 @@
 import type { LinkedPullRequest } from '@fluid-coding/contracts';
+import { MergeConflictFixButton } from './MergeConflictFixButton';
 import {
   checkStatusLabel,
   checkStatusTone,
@@ -9,11 +10,12 @@ import {
 } from '../lib/taskPullRequests';
 
 interface PullRequestRowProps {
+  taskKey: string;
   pr: LinkedPullRequest;
 }
 
 /** One linked request: its number, title and state, the aggregated checks, then each check. */
-export function PullRequestRow({ pr }: PullRequestRowProps) {
+export function PullRequestRow({ taskKey, pr }: PullRequestRowProps) {
   const { checks } = pr;
   return (
     <li className="task-pr">
@@ -44,6 +46,7 @@ export function PullRequestRow({ pr }: PullRequestRowProps) {
           ))}
         </ul>
       ) : null}
+      {pr.conflicting ? <MergeConflictFixButton taskKey={taskKey} /> : null}
     </li>
   );
 }

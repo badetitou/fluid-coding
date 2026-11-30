@@ -31,6 +31,7 @@
     "title": "Add forge port",
     "state": "open",
     "merged_at": null,
+    "mergeable": false,
     "user": { "login": "octocat" },
     "head": { "ref": "forge-port", "sha": "abc123def" },
     "base": { "ref": "main" },

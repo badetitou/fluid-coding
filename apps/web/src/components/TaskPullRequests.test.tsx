@@ -8,6 +8,7 @@ const open: LinkedPullRequest = {
   title: 'Show linked PRs in the task panel',
   state: 'open',
   draft: false,
+  conflicting: false,
   url: 'https://github.com/badetitou/fluid-coding/pull/96',
   checks: {
     state: 'failure',
@@ -29,7 +30,7 @@ const noChecks: LinkedPullRequest = {
 describe('PullRequestsSection', () => {
   it('shows each linked request with its number, title, state and aggregated checks', () => {
     const html = renderToStaticMarkup(
-      <PullRequestsSection state={{ status: 'ready', pullRequests: [open] }} />,
+      <PullRequestsSection taskKey="github:badetitou/fluid-coding#96" state={{ status: 'ready', pullRequests: [open] }} />,
     );
     expect(html).toContain('aria-label="Linked pull requests"');
     expect(html).toContain('#96 Show linked PRs in the task panel');
@@ -42,19 +43,30 @@ describe('PullRequestsSection', () => {
 
   it('shows an explicit no-checks state for a request without checks', () => {
     const html = renderToStaticMarkup(
-      <PullRequestsSection state={{ status: 'ready', pullRequests: [noChecks] }} />,
+      <PullRequestsSection taskKey="github:badetitou/fluid-coding#96" state={{ status: 'ready', pullRequests: [noChecks] }} />,
     );
     expect(html).toContain('No checks');
     expect(html).toContain('Merged');
   });
 
+  it('offers the merge conflict fix on a request that conflicts, and only then', () => {
+    const conflicting = renderToStaticMarkup(
+      <PullRequestsSection taskKey="github:x#96" state={{ status: 'ready', pullRequests: [{ ...open, conflicting: true }] }} />,
+    );
+    expect(conflicting).toContain('aria-label="Fix merge conflict"');
+    const clean = renderToStaticMarkup(
+      <PullRequestsSection taskKey="github:x#96" state={{ status: 'ready', pullRequests: [open] }} />,
+    );
+    expect(clean).not.toContain('Fix merge conflict');
+  });
+
   it('renders no section at all when nothing is linked', () => {
-    expect(renderToStaticMarkup(<PullRequestsSection state={{ status: 'ready', pullRequests: [] }} />)).toBe('');
+    expect(renderToStaticMarkup(<PullRequestsSection taskKey="github:badetitou/fluid-coding#96" state={{ status: 'ready', pullRequests: [] }} />)).toBe('');
   });
 
   it('shows a visible error without hiding the rest of the panel', () => {
     const html = renderToStaticMarkup(
-      <PullRequestsSection state={{ status: 'error', message: 'forge request failed' }} />,
+      <PullRequestsSection taskKey="github:badetitou/fluid-coding#96" state={{ status: 'error', message: 'forge request failed' }} />,
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain('Linked pull requests unavailable: forge request failed');

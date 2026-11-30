@@ -18,6 +18,7 @@ export const linkedPullRequestSchema = z.object({
   title: z.string(),
   state: forgeReviewStateSchema,
   draft: z.boolean().default(false),
+  conflicting: z.boolean().default(false),
   url: z.string(),
   checks: pullRequestChecksSchema,
 });

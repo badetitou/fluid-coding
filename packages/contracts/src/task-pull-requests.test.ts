@@ -16,6 +16,7 @@ describe('task pull requests contract', () => {
     const parsed = taskPullRequestsSchema.parse(loadFixture());
     expect(parsed.pullRequests.map((pr) => pr.checks.state)).toEqual(['failure', 'pending', 'none']);
     expect(parsed.pullRequests[1]?.draft).toBe(true);
+    expect(parsed.pullRequests.map((pr) => pr.conflicting)).toEqual([true, false, false]);
     expect(parsed.pullRequests[0]?.checks.items.map((item) => item.status)).toEqual(['passed', 'failed']);
   });
 

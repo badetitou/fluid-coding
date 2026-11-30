@@ -51,6 +51,9 @@ pub struct LinkedPullRequest {
     pub state: ForgeReviewState,
     #[serde(default)]
     pub draft: bool,
+    /// The request cannot merge into its base as it is: the forge reports a merge conflict.
+    #[serde(default)]
+    pub conflicting: bool,
     pub url: String,
     pub checks: PullRequestChecks,
 }
@@ -139,6 +142,7 @@ impl LinkedPullRequest {
             title: candidate.review.title.clone(),
             state: candidate.review.state,
             draft: candidate.review.draft,
+            conflicting: false,
             url: candidate.review.url.clone(),
             checks: PullRequestChecks {
                 state: aggregate_checks(&checks),

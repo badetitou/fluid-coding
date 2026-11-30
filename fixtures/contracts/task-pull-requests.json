@@ -5,6 +5,7 @@
       "title": "Show linked PRs in the task panel",
       "state": "open",
       "draft": false,
+      "conflicting": true,
       "url": "https://github.com/badetitou/fluid-coding/pull/96",
       "checks": {
         "state": "failure",
