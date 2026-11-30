@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Team } from '@fluid-coding/contracts';
+import type { Team, TeamMember } from '@fluid-coding/contracts';
 import {
   addMember,
   addTeam,
   emptyMemberDraft,
   isDirty,
+  leadOf,
+  setLead,
   memberSummary,
   removeMember,
   removeTeam,
@@ -114,5 +116,35 @@ describe('teams model', () => {
     expect(memberSummary({ id: 'a', role: 'Dev', providerId: 'x', model: 'm' })).toBe(
       'Dev · x · m',
     );
+  });
+});
+
+describe('team lead', () => {
+  const member = (id: string): TeamMember => ({ id, role: id, providerId: 'claude' });
+  const team = (lead?: string): Team => ({
+    id: 'core',
+    name: 'Core',
+    members: [member('a'), member('b'), member('c')],
+    ...(lead ? { lead } : {}),
+  });
+
+  it('defaults to the first member and honours a named lead', () => {
+    expect(leadOf(team())?.id).toBe('a');
+    expect(leadOf(team('c'))?.id).toBe('c');
+    expect(leadOf({ id: 'x', name: 'X', members: [] })).toBeUndefined();
+  });
+
+  it('stores no lead when the first member is chosen', () => {
+    expect(setLead([team('c')], 'core', 'a')[0]).not.toHaveProperty('lead');
+    expect(setLead([team()], 'core', 'b')[0]?.lead).toBe('b');
+  });
+
+  it('ignores a member who is not on the team', () => {
+    expect(setLead([team()], 'core', 'zzz')[0]).toEqual(team());
+  });
+
+  it('drops the lead when the lead is removed, and keeps it otherwise', () => {
+    expect(removeMember([team('b')], 'core', 'b')[0]).not.toHaveProperty('lead');
+    expect(removeMember([team('b')], 'core', 'c')[0]?.lead).toBe('b');
   });
 });

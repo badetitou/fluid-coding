@@ -23,6 +23,9 @@ export interface ChatFieldControls {
   settings: GeneralSettingsView | null;
   files: string[];
   command: string;
+  /** Team picker chips and whether a team is chosen (dock only). */
+  teamChips?: ReactNode;
+  teamActive?: boolean;
 }
 
 interface ChatFieldProps {
@@ -71,6 +74,7 @@ export function ChatField({ view, actions, controls, details, attach }: ChatFiel
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext, settingsOpen: showSettings,
             status: view.status, trustDisabled, contextDisabled,
+            teamChips: controls.teamChips, teamActive: controls.teamActive,
             sendTitle: sendTitle ?? (view.status ? `Send · ${view.status}` : undefined), sendAriaLabel }}
           actions={{ onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel,
             onToggleContext: () => setShowContext((open) => !open),

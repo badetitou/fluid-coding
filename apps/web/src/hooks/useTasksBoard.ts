@@ -5,6 +5,7 @@ import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
 import { creationNotice } from '../lib/tasks';
 import { boardTaskContext } from '../lib/taskDrop';
+import { useTeamChoice } from './useTeamChoice';
 import { useTaskArchive } from './useTaskArchive';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
 import { initialTaskRefreshState, reduceTaskRefresh } from '../pages/tasks/model';
@@ -21,6 +22,7 @@ export function useTasksBoard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [checksRevision, setChecksRevision] = useState(0);
   const reloadWorkspace = useReloadWorkspace();
+  const { choice: team } = useTeamChoice();
 
   const [refreshState, dispatchRefresh] = useReducer(reduceTaskRefresh, initialTaskRefreshState);
 
@@ -123,7 +125,7 @@ export function useTasksBoard() {
       setError(null);
       setNotice(null);
       try {
-        const started = await api.startTask(key, boardTaskContext);
+        const started = await api.startTask(key, boardTaskContext, team);
         setNotice(
           `Agent run started on ${started.branch} in an isolated worktree` +
             `${started.created ? ' (branch created)' : started.reused ? ' (worktree reused)' : ''}.`,
@@ -141,7 +143,7 @@ export function useTasksBoard() {
         setError(cause instanceof Error ? cause.message : 'failed to start work');
       }
     },
-    [bumpChecks, reloadWorkspace],
+    [bumpChecks, reloadWorkspace, team],
   );
 
   const comment = useCallback(

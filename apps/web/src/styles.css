@@ -738,6 +738,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .tool-call > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 4px; cursor: pointer; }
 .tool-name { font-weight: 600; color: var(--ink); }
 .tool-input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.tool-call > summary .tool-name { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-status { color: var(--ink-3); font-size: 11px; }
 .tool-call[data-status="failed"] .tool-status { color: var(--danger, #c33); }
 .tool-call pre { max-height: 220px; overflow: auto; margin: 4px 0 4px 6px; padding: 8px; border-radius: 6px; background: var(--code-bg, var(--panel-2, transparent)); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -784,12 +785,12 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-agent input { min-width: 0; padding: 6px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink-2); font-size: 10px; }
 .composer-agent a { color: var(--violet); }
 /* Dock composer: terminal-like prompt line with a compact status row beneath it. */
-.agent-dock-composer { gap: 6px; padding: 9px 10px; border-radius: 10px; }
+.agent-dock-composer { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 9px 10px; border-radius: 10px; }
 .composer-input { display: grid; grid-template-columns: 13px minmax(0, 1fr); align-items: start; gap: 5px; }
 .composer-prompt-mark { padding-top: 1px; color: var(--teal); font: 15px/1.5 var(--mono); }
 .agent-dock-composer textarea { min-height: 48px; max-height: 160px; padding: 1px 0; }
 .composer-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
-.composer-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.composer-chips { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .composer-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); color: var(--ink-3); font: 10px var(--mono); }
 .composer-chip-select::after { content: '▾'; margin-left: 3px; font-size: 8px; }
 .composer-chip select { max-width: 120px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink-2); font: 10px var(--mono); appearance: none; cursor: pointer; }
@@ -801,7 +802,24 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-chip-context[data-active='true'] { border-color: var(--teal); color: var(--teal); }
 .composer-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 .composer-chip-status { color: var(--ink-3); }
-.composer-meta-actions { display: flex; align-items: center; gap: 4px; }
+/* Team picker (ADR-0054): a chosen team runs its lead, so provider and model are shown as not applying. */
+.composer-chip[data-kind='team'] select { max-width: 110px; overflow: hidden; text-overflow: ellipsis; color: var(--amber, var(--teal)); }
+.composer-chip[data-kind='team'][data-active='true'] { border-color: var(--teal); }
+.composer-chip[data-overridden] { border-style: dashed; background: transparent; transition: opacity 160ms ease; }
+.composer-chip[data-overridden] select { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+.composer-chip-lead, .composer-chip-warn { overflow: hidden; }
+.composer-chip-lead, .composer-chip-warn, .composer-chip-team-retry, .composer-chip-team-empty { max-width: 100%; min-width: 0; gap: 4px; }
+.composer-chip-lead { color: var(--teal); animation: chip-in 160ms ease-out; }
+.composer-chip-warn { color: var(--amber, var(--ink-2)); border-color: var(--amber, var(--line)); animation: chip-in 160ms ease-out; }
+.composer-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-chip-warn button { padding: 0 2px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.composer-chip-team-retry, .composer-chip-team-empty { color: var(--ink-2); cursor: pointer; text-decoration: none; }
+.composer-chip-team-retry:hover, .composer-chip-team-empty:hover { border-color: var(--teal); color: var(--teal); }
+.composer-chip:focus-within, .composer-chip-team-retry:focus-visible, .composer-chip-team-empty:focus-visible,
+.composer-chip-warn button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+@keyframes chip-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .composer-chip-lead, .composer-chip-warn { animation: none; } .composer-chip[data-overridden] { transition: none; } }
+.composer-meta-actions { display: flex; flex: none; align-items: center; gap: 4px; }
 .agent-dock-composer .composer-icon { width: 24px; height: 24px; border-radius: 5px; }
 .agent-dock-composer .send-button { width: 26px; height: 24px; border-radius: 6px; font: 12px/1 var(--mono); }
 .send-button.stop-button { background: var(--red-dim); color: var(--red); }
