@@ -22,7 +22,9 @@ pub(crate) fn build_prompt(messages: &[IntakeMessage], current: &[IntakeSetItem]
          Use \"draft\" for one issue. Use \"set\" when the idea needs several issues: either linked issues \
          without a parent (\"related\"), or child issues whose \"parent\" is another issue you propose. \
          Never fill both. Each reply carries the complete proposal for this round: set \"draft\" and \"set\" \
-         to null while you still need answers, and return the whole set again when you change it.\n",
+         to null while you still need answers, and return the whole set again when you change it.\n\
+         Put your whole answer in \"reply\". Never answer with agent, session, patches, messages or \
+         narrative fields.\n",
     );
     if !current.is_empty() {
         let json = serde_json::to_string(current).unwrap_or_else(|_| "[]".into());
@@ -115,19 +117,39 @@ fn read_reply(text: &str) -> Option<IntakeReply> {
 
 /// Reads the intake reply from a JSON object. The model sometimes answers in the agent contract
 /// (`agent`, `session`, `patches`, `messages`) instead of the bare reply, so the reply is looked for
-/// inside `messages`, either as an object or as a JSON string. Each level is shorter than the one
+/// inside `messages`, either as an object or as a JSON string. When `messages` holds only plain
+/// sentences, they are the reply and the draft and set are dropped: the user sees the questions and
+/// the next turn carries the proposal. `narrative` is never shown. Each level is shorter than the one
 /// before, so the recursion ends.
 fn reply_from_value(value: &Value) -> Option<IntakeReply> {
     if let Ok(reply) = serde_json::from_value::<IntakeReply>(value.clone()) {
         return Some(reply);
     }
-    value
-        .get("messages")?
-        .as_array()?
+    let messages = value.get("messages")?.as_array()?;
+    messages
         .iter()
         .find_map(|message| match message {
             Value::Object(_) => reply_from_value(message),
             Value::String(inner) => read_reply(inner),
             _ => None,
         })
+        .or_else(|| plain_messages(messages))
+}
+
+/// The plain-sentence messages of an agent envelope, joined as one reply with no draft or set.
+fn plain_messages(messages: &[Value]) -> Option<IntakeReply> {
+    let texts: Vec<&str> = messages
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .collect();
+    if texts.is_empty() {
+        return None;
+    }
+    Some(IntakeReply {
+        reply: texts.join("\n\n"),
+        draft: None,
+        set: None,
+    })
 }
