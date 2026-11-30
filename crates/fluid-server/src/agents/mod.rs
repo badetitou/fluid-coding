@@ -1,6 +1,6 @@
 //! Agent adapters behind the pure `fluid_core::AgentPort` seam.
 //!
-//! Every agent run is one Agent Client Protocol session over a local agent command (ADR-0053).
+//! Every agent run is one Agent Client Protocol session over a local agent command (ADR-0054).
 //! In the main checkout an agent never writes repository files: it returns patch proposals, and the
 //! edit plugin applies patches and creates checkpoints. Only in a task worktree, in `edit` or
 //! `auto` trust, may the agent edit files and run checks there (ADR-0040).
@@ -68,7 +68,7 @@ pub(crate) fn build(
     build_with_team(id, settings_path, cwd, None)
 }
 
-/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0054).
+/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0055).
 pub(crate) fn build_with_team(
     id: &str,
     settings_path: &Path,

@@ -23,7 +23,7 @@ export const llmProviderSchema = z.object({
   modelsInstalled: z.boolean().default(true),
   // The chat can pick a model; the ACP adapter applies it, so it is never part of `command`.
   takesModel: z.boolean().default(false),
-  // How to install the ACP adapter when the provider needs one (ADR-0053).
+  // How to install the ACP adapter when the provider needs one (ADR-0054).
   installHint: z.string().nullable().default(null),
   // The model chosen in the chat for this provider; null keeps the provider's own default.
   model: z.string().nullable().default(null),

@@ -58,7 +58,7 @@ export function canOpenTool(tool: ToolActivity): boolean {
   return Boolean(tool.run) || SUBAGENT_TOOLS.has(tool.name) || isDelegateTool(tool);
 }
 
-/** The team lead's `delegate` call (ADR-0054). A provider may prefix the MCP server name
+/** The team lead's `delegate` call (ADR-0055). A provider may prefix the MCP server name
  *  (`mcp__fluid__delegate`, `fluid_delegate`), so any name ending in `delegate` counts. */
 export function isDelegateTool(tool: Pick<ToolActivity, 'name'>): boolean {
   return /(^|\W)delegate$/i.test(tool.name);

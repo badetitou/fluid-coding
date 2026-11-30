@@ -1,4 +1,4 @@
-//! Runs one delegated member as a child ACP session of the lead's team run (ADR-0054).
+//! Runs one delegated member as a child ACP session of the lead's team run (ADR-0055).
 
 use std::sync::Arc;
 

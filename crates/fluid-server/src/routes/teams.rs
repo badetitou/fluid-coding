@@ -60,7 +60,7 @@ pub(super) async fn put(
     Ok(Json(teams))
 }
 
-/// The team a run asks for (ADR-0054), read from `.fluid/teams.json` and validated like `GET /api/teams`.
+/// The team a run asks for (ADR-0055), read from `.fluid/teams.json` and validated like `GET /api/teams`.
 /// An unknown id is a 404, an invalid file or a team with no member is a 422; nothing starts either way.
 pub(crate) async fn resolve_team(state: &AppState, id: &str) -> Result<Team, ApiError> {
     let root = workspace_root(state).await?;

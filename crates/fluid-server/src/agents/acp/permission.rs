@@ -24,7 +24,7 @@ pub(super) fn allows(access: Access, kind: Option<ToolKind>) -> bool {
     }
 }
 
-/// Whether a call is the `delegate` tool of fluid's own MCP server (ADR-0054). ACP names no server in a
+/// Whether a call is the `delegate` tool of fluid's own MCP server (ADR-0055). ACP names no server in a
 /// permission request, so the call's name or title must carry both words (`fluid_delegate`,
 /// `mcp__fluid__delegate`, `fluid: delegate`). Only a team lead is ever offered this server.
 ///

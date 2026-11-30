@@ -1,4 +1,4 @@
-//! Team runs (ADR-0054): the Fluid Agent runs a team's lead as an ACP session and gives it one MCP
+//! Team runs (ADR-0055): the Fluid Agent runs a team's lead as an ACP session and gives it one MCP
 //! tool, `delegate`. Each call runs a member as a child ACP session of the same run.
 //!
 //! | File           | Responsibility                                                         |

@@ -1,4 +1,4 @@
-//! Pure rules of a team run (ADR-0054): who leads, what the lead and a member are told, and which
+//! Pure rules of a team run (ADR-0055): who leads, what the lead and a member are told, and which
 //! delegations are allowed. Starting sessions and moving bytes live in `fluid-server`.
 
 use crate::teams::{Team, TeamMember};

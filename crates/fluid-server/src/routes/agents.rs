@@ -181,7 +181,7 @@ fn patch_root(workdir: Option<&agents::Workdir>) -> Option<PathBuf> {
     }
 }
 
-/// The team a request names (ADR-0054). Only the Fluid Agent runs a team; any other agent refuses it.
+/// The team a request names (ADR-0055). Only the Fluid Agent runs a team; any other agent refuses it.
 async fn requested_team(
     state: &AppState,
     id: &str,

@@ -1,4 +1,4 @@
-//! The generic ACP adapter (ADR-0053): runs any Agent Client Protocol agent command as one fluid
+//! The generic ACP adapter (ADR-0054): runs any Agent Client Protocol agent command as one fluid
 //! agent run. `AgentPort` stays the boundary; no ACP type leaves this module. The agent's message
 //! text is read as the one-object final answer (`answer.rs`), so the patch/messages contract holds.
 //!
@@ -68,7 +68,7 @@ pub(crate) struct AcpConfig {
     pub(crate) cwd: Option<Workdir>,
     pub(crate) telemetry: RunTelemetry,
     /// Registers the process for `stop_run` under this key instead of the conversation id: a team
-    /// member shares its lead's conversation but must not replace the lead's stop entry (ADR-0054).
+    /// member shares its lead's conversation but must not replace the lead's stop entry (ADR-0055).
     pub(crate) run_key: Option<String>,
     /// Set for the lead of a team run: the adapter declares fluid's MCP server and allows `delegate`.
     pub(crate) team_lead: Option<LeadLink>,

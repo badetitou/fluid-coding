@@ -1,9 +1,9 @@
-# ADR-0054 — Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool
+# ADR-0055 — Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool
 
 - Status: proposed
 - Date: 2026-11-30
 - Deciders: Benoit (to validate)
-- Depends on: ADR-0053 (agents through ACP), ADR-0031 (MCP tool server), ADR-0030 (local API policy)
+- Depends on: ADR-0054 (agents through ACP), ADR-0031 (MCP tool server), ADR-0030 (local API policy)
 - Amends: ADR-0031:
   - decision 5 is replaced: MCP servers are declared in ACP `session/new`, with no per-provider
     injector;
@@ -15,7 +15,7 @@ A team is a list of members in `.fluid/teams.json` (`fluid_core::teams`). Each m
 role, a `provider_id`, and an optional model and instructions. The Teams page edits the file and
 the teams assistant proposes changes to it, but no run ever uses a team.
 
-ADR-0053 makes every agent an ACP session behind `AgentPort`. ACP has no way to carry sub-agent
+ADR-0054 makes every agent an ACP session behind `AgentPort`. ACP has no way to carry sub-agent
 definitions: `session/new` takes only a working directory and MCP servers. Each agent's native
 sub-agents (`.claude/agents/`, opencode agents) use one provider and one format per agent.
 
@@ -107,7 +107,7 @@ The ADR-0031 MCP server does not exist yet. There is no `fluid-mcp` crate and no
   - `tools/list` returns exactly `delegate`;
   - a call maps to the route (mock HTTP);
   - a missing token or a stopped server gives a typed MCP error.
-- Server tests with the fake ACP agent from ADR-0053:
+- Server tests with the fake ACP agent from ADR-0054:
   - a lead that calls `delegate` gets the child's answer;
   - child events arrive as `Nested` under the lead's call;
   - a second call waits for the first;

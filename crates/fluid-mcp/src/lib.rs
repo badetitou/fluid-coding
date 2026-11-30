@@ -1,4 +1,4 @@
-//! MCP stdio bridge for fluid-coding (ADR-0031, ADR-0054 decision 5).
+//! MCP stdio bridge for fluid-coding (ADR-0031, ADR-0055 decision 5).
 //!
 //! `fluid-coding mcp --server <url> --run <run-id>` serves one tool, `delegate`, over stdio and
 //! forwards each call to the running fluid-server. Stdout is the MCP channel: log to stderr only.

@@ -1,6 +1,6 @@
-# ADR-0053 — Agents connect through the Agent Client Protocol behind `AgentPort`
+# ADR-0054 — Agents connect through the Agent Client Protocol behind `AgentPort`
 
-- Status: accepted, implemented on branch `acp-switch-over`
+- Status: accepted
 - Date: 2026-11-30
 - Deciders: Benoit (to validate)
 - Amends: ADR-0024 (the Fluid Agent delegates to the ACP adapter), ADR-0040 (permissions are

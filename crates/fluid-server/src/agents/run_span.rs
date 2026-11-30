@@ -11,7 +11,7 @@ use crate::session_traces::safe_id;
 /// `fluid.source` value of a run span; transcript spans use `transcript`.
 pub(crate) const RUN_SOURCE: &str = "run";
 
-/// Attribute of a team member's run span (ADR-0054).
+/// Attribute of a team member's run span (ADR-0055).
 pub(crate) const TEAM_MEMBER_ATTRIBUTE: &str = "fluid.team.member";
 
 pub(crate) fn now_ms() -> i64 {
@@ -52,7 +52,7 @@ pub(crate) struct RunRecord<'a> {
     pub(crate) end_ms: i64,
     pub(crate) usage: Option<TokenUsage>,
     pub(crate) error: Option<&'a str>,
-    /// The team member this run was (ADR-0054): a child of a team run, filed under the lead's conversation.
+    /// The team member this run was (ADR-0055): a child of a team run, filed under the lead's conversation.
     pub(crate) member: Option<&'a str>,
 }
 

@@ -212,7 +212,7 @@ export const taskDropRequestSchema = z.object({
   files: z.array(z.string()).default([]),
   commands: z.array(z.string()).default([]),
   rules: z.array(z.string()).default([]),
-  // Team id for a start, as the `team` query of `POST /api/tasks/{key}/start` (ADR-0054).
+  // Team id for a start, as the `team` query of `POST /api/tasks/{key}/start` (ADR-0055).
   team: z.string().optional(),
 });
 export type TaskDropRequest = z.infer<typeof taskDropRequestSchema>;

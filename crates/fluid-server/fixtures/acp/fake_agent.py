@@ -10,7 +10,7 @@ Modes:
   cancel    starts a tool call, then waits for session/cancel; ARG1 is a marker file it writes on cancel
   early     exits with status 3 and a message on stderr right after initialize
   silent    initializes, then closes its pipes without answering session/new
-  lead      a team lead (ADR-0054): ARG1 is a release file, ARG2 a cancel marker file, ARG3 a member
+  lead      a team lead (ADR-0055): ARG1 is a release file, ARG2 a cancel marker file, ARG3 a member
             id, ARG4... tasks. It announces one `delegate` tool call per task (as an agent does just
             before it calls the MCP tool), asks permission for each, then waits until the release
             file exists (answers) or session/cancel arrives (writes the marker, cancels). The test

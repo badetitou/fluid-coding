@@ -1,4 +1,4 @@
-//! Links a delegation to the lead's own `delegate` tool call (ADR-0054 decision 4).
+//! Links a delegation to the lead's own `delegate` tool call (ADR-0055 decision 4).
 //!
 //! The ACP adapter reports every call the lead starts, with its raw input. A call whose input is
 //! `{ member, task }` is kept here. When the bridge forwards the same `{ member, task }`, the

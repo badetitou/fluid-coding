@@ -144,7 +144,7 @@ pub(crate) struct BriefQuery {
     files: Option<String>,
     commands: Option<String>,
     rules: Option<String>,
-    /// Team id to run instead of one agent (ADR-0054); only `POST /api/tasks/{key}/start` reads it.
+    /// Team id to run instead of one agent (ADR-0055); only `POST /api/tasks/{key}/start` reads it.
     team: Option<String>,
 }
 

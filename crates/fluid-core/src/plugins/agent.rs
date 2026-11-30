@@ -31,7 +31,7 @@ pub struct AgentRequest {
     /// External files the message refers to by path (ADR-0049). Empty for a plain message.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<crate::AttachmentRef>,
-    /// Id of a team (`.fluid/teams.json`): the Fluid Agent then runs the team's lead with the roster (ADR-0054).
+    /// Id of a team (`.fluid/teams.json`): the Fluid Agent then runs the team's lead with the roster (ADR-0055).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team: Option<String>,
 }

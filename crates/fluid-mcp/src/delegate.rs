@@ -1,6 +1,6 @@
 //! HTTP side of the `delegate` tool.
 //!
-//! Contract with fluid-server (ADR-0054 decision 5):
+//! Contract with fluid-server (ADR-0055 decision 5):
 //!
 //! ```text
 //! POST <server>/api/runs/<run>/delegate

@@ -67,9 +67,9 @@ Updated: 2026-11-30
   sonnet and haiku next to "default", which stays the initial choice. The chosen model is sent with
   the chat request and used for that run; "default" clears the saved override. The Claude list is the
   backend's known aliases, not discovered from the CLI.
-- **The Ollama provider is gone** ([ADR-0053](./docs/decisions/ADR-0053-agents-through-acp.md)): Ollama is
+- **The Ollama provider is gone** ([ADR-0054](./docs/decisions/ADR-0054-agents-through-acp.md)): Ollama is
   reached through an ACP agent (for example opencode) configured with an Ollama model.
-- **All agents go through ACP** ([ADR-0053](./docs/decisions/ADR-0053-agents-through-acp.md), supersedes
+- **All agents go through ACP** ([ADR-0054](./docs/decisions/ADR-0054-agents-through-acp.md), supersedes
   ADR-0026 and ADR-0042): `fluid` reads the provider selected in Settings → General and runs its ACP agent
   command (`opencode acp`, `claude-agent-acp`, `codex-acp`, `copilot --acp`, `dsh --profile acp`; a saved
   override wins) as one session in the active project root or task worktree. The dock shows each tool call

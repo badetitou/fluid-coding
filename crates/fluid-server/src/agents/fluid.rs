@@ -46,7 +46,7 @@ pub(crate) fn manifest() -> PluginManifest {
 pub(crate) struct FluidAgent {
     settings_path: PathBuf,
     cwd: Option<Workdir>,
-    /// The team to run when the request names one (ADR-0054); resolved by the route.
+    /// The team to run when the request names one (ADR-0055); resolved by the route.
     team: Option<Team>,
 }
 

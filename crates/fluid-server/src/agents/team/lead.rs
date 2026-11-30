@@ -1,5 +1,5 @@
 //! The lead of a team run: the Fluid Agent starts the team's lead instead of the selected provider,
-//! with the roster in its prompt and fluid's MCP server declared in `session/new` (ADR-0054).
+//! with the roster in its prompt and fluid's MCP server declared in `session/new` (ADR-0055).
 
 use std::{path::Path, sync::Arc};
 

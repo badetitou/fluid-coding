@@ -1,5 +1,5 @@
 //! `POST /api/runs/{run}/delegate`: the route the MCP bridge calls for each `delegate` tool call of a
-//! team lead (ADR-0054). It stays open until the member finishes, which can take many minutes.
+//! team lead (ADR-0055). It stays open until the member finishes, which can take many minutes.
 //!
 //! Auth is the run's bearer token, compared in constant time. The bridge sends no `Origin`, so the
 //! ADR-0030 policy lets it through. Errors use `{ "error": { "code", "message" } }`, which the bridge

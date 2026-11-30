@@ -1,6 +1,6 @@
 //! Maps ACP `session/update` notifications to `AgentEvent`s. No I/O: the wire format is external, so
 //! this module is pinned by the fixtures in `fixtures/acp/` (one of them recorded from a real
-//! `opencode acp`). An update it does not know is logged and skipped, never an error (ADR-0053).
+//! `opencode acp`). An update it does not know is logged and skipped, never an error (ADR-0054).
 //!
 //! The mapper keeps one thing between updates: a call that arrives as `pending` is held until it
 //! moves. opencode announces a shell call as `pending` with the title `shell` and no command, and
@@ -23,7 +23,7 @@ pub(super) struct Mapper {
     held: Vec<ToolCall>,
     shown: HashSet<String>,
     /// Raw inputs of calls shown since the last `drain_started`, as `(call id, input)`. The team run
-    /// reads the lead's `delegate` inputs here to link a delegation to its call (ADR-0054).
+    /// reads the lead's `delegate` inputs here to link a delegation to its call (ADR-0055).
     started: Vec<(String, Value)>,
 }
 

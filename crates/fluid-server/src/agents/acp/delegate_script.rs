@@ -1,7 +1,7 @@
 //! Recognises an opencode `execute` script that does nothing but call `tools.fluid.delegate`.
 //!
 //! opencode 2.4.2 wraps every MCP tool in an `execute` call whose input is a JavaScript snippet. The
-//! lead's `delegate` permission is allowed at every access level (ADR-0054), so the snippet must not
+//! lead's `delegate` permission is allowed at every access level (ADR-0055), so the snippet must not
 //! be able to do anything else. Rather than count `tools.` occurrences, the whole script is matched
 //! against the shapes opencode writes, and the call's argument must be an object of plain string
 //! literals: no template interpolation, no expression, no other statement.

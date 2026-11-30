@@ -22,7 +22,7 @@ pub(crate) struct DropRequest {
     commands: Vec<String>,
     #[serde(default)]
     rules: Vec<String>,
-    /// Team id for a start (ADR-0054), as the `team` query of `POST /api/tasks/{key}/start`.
+    /// Team id for a start (ADR-0055), as the `team` query of `POST /api/tasks/{key}/start`.
     #[serde(default)]
     team: Option<String>,
 }

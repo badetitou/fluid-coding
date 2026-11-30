@@ -137,7 +137,7 @@ pub(super) async fn converse(
                 .client_capabilities(capabilities())
                 .client_info(Implementation::new("fluid-coding", env!("CARGO_PKG_VERSION")));
             cx.send_request(init).block_task().await?;
-            // Only the lead of a team run declares an MCP server: fluid's own bridge (ADR-0054).
+            // Only the lead of a team run declares an MCP server: fluid's own bridge (ADR-0055).
             let servers = bridge.iter().map(mcp_server).collect();
             let session = cx
                 .send_request(NewSessionRequest::new(main.root.clone()).mcp_servers(servers))

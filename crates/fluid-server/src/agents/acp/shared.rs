@@ -25,7 +25,7 @@ pub(super) struct Shared {
     pub(super) inbox: Arc<AsyncMutex<questions::Inbox>>,
     pub(super) cancelled: watch::Receiver<bool>,
     pub(super) next_question: Arc<AtomicU64>,
-    /// The team run this session leads, when it does (ADR-0054).
+    /// The team run this session leads, when it does (ADR-0055).
     pub(super) lead: Option<LeadLink>,
 }
 

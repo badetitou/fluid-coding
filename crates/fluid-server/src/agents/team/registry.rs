@@ -21,7 +21,7 @@ use super::correlate::Observed;
 /// How long a delegation waits for the lead's matching tool call before it nests under a synthetic one.
 pub(crate) const CLAIM_WAIT: Duration = Duration::from_millis(1500);
 
-/// What the lead's run needs to register (ADR-0054).
+/// What the lead's run needs to register (ADR-0055).
 pub(crate) struct NewTeamRun {
     pub(crate) team: Team,
     pub(crate) workdir: Option<Workdir>,
@@ -204,7 +204,7 @@ impl TeamRun {
 }
 
 /// Stops the member running for the lead of `conversation_id`, if any. `runs::stop_run` calls this
-/// before it stops the lead itself (ADR-0054: the child first, then the lead).
+/// before it stops the lead itself (ADR-0055: the child first, then the lead).
 pub(crate) fn stop_children(conversation_id: &str) {
     let found: Vec<Arc<TeamRun>> = runs_map()
         .values()

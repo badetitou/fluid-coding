@@ -1,7 +1,7 @@
 import type { Team, TeamMember } from '@fluid-coding/contracts';
 import { leadOf } from '../teams/lead';
 
-/** Pure helpers for the dock's team picker (ADR-0054). The stored choice lives in `teamChoiceStore.ts`. */
+/** Pure helpers for the dock's team picker (ADR-0055). The stored choice lives in `teamChoiceStore.ts`. */
 
 export type TeamResolution =
   | { kind: 'none' }
