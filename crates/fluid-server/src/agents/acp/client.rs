@@ -15,7 +15,7 @@ use agent_client_protocol::{
             NewSessionRequest, PromptRequest, ReadTextFileRequest, ReadTextFileResponse,
             RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
             SelectedPermissionOutcome, SessionConfigOption, SetSessionConfigOptionRequest,
-            TextContent, WriteTextFileRequest, WriteTextFileResponse,
+            SetSessionModeRequest, TextContent, WriteTextFileRequest, WriteTextFileResponse,
         },
     },
 };
@@ -23,7 +23,7 @@ use fluid_core::AgentEvent;
 use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 
 use super::{
-    elicit, fs, model, permission,
+    elicit, fs, mode, model, permission,
     process::Pipes,
     shared::{Shared, Turn},
 };
@@ -145,6 +145,12 @@ pub(super) async fn converse(
                 .await?;
             let id = session.session_id.clone();
             main.emit(AgentEvent::Session(id.to_string()));
+            // Before any prompt: an agent in a self-deciding mode must ask fluid first (ADR-0040).
+            if let Some(mode) = mode::select(session.modes.as_ref(), main.access) {
+                cx.send_request(SetSessionModeRequest::new(id.clone(), mode))
+                    .block_task()
+                    .await?;
+            }
             if let Some(wanted) = &model_wanted {
                 let advertised = session.config_options.as_deref().unwrap_or_default();
                 apply_model(&cx, &id, advertised, wanted).await;

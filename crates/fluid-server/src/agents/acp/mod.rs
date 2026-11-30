@@ -35,6 +35,7 @@ mod client;
 mod delegate_script;
 mod elicit;
 mod fs;
+mod mode;
 mod model;
 mod permission;
 mod process;
