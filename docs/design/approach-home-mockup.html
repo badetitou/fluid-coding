@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fluid - approach mockup: Home, ask a question, first run (issue #172)</title>
+<style>
+/* Tokens copied from apps/web/src/themes/theme.css (fluid-dark and badetitou-light). No new colour. */
+:root{--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:18px;--r-sm:6px;--r-md:10px;--r-lg:14px;--r-pill:999px;
+--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
+--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
+--mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--shadow-3:0 12px 30px rgb(0 0 0/.22);--on-accent:#fff;}
+[data-theme=light]{color-scheme:light;--bg:#f9fafb;--bg-2:#fff;--panel:#f9fafb;--panel-2:#fff;--panel-3:#f3f4f6;--line:#d1d5db;--line-soft:#e5e7eb;
+--ink:#111827;--ink-2:#374151;--ink-3:#6b7280;--teal:#326fd1;--teal-dim:#dbeafe;--violet:#9333ea;--violet-dim:#f3e8ff;--amber:#9d6507;--amber-dim:#fef3c7;
+--red:#ce3a3a;--red-dim:#fee2e2;--green:#16823e;--on-accent:#fff;--glow:#e0e7ff;--rail-bg:rgba(255,255,255,.92);--topbar-bg:rgba(249,250,251,.92);
+--shadow-3:0 12px 30px rgb(0 0 0/.12)}
+[data-theme=dark]{color-scheme:dark;--bg:#0a1018;--bg-2:#0e1723;--panel:#121d2b;--panel-2:#172436;--panel-3:#1c2b3f;--line:#26374d;--line-soft:#1d2b3d;
+--ink:#e7eef8;--ink-2:#adbdcf;--ink-3:#7d90a8;--teal:#2dd4bf;--teal-dim:#123a3a;--violet:#a78bfa;--violet-dim:#2a2246;--amber:#fbbf24;--amber-dim:#3a2c12;
+--red:#f87171;--red-dim:#3a1f26;--green:#34d399;--on-accent:#041c1b;--glow:#14263a;--rail-bg:rgba(12,20,31,.92);--topbar-bg:rgba(14,23,35,.9);}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 65% -10%,var(--glow),var(--bg) 65%);color:var(--ink);font:var(--fs-md)/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+code,.mono{font-family:var(--mono);font-size:.92em}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Page chrome (the review page, not the product) */
+.page-head{position:sticky;top:0;z-index:20;background:var(--topbar-bg);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.page-head .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-4);padding:var(--sp-2) var(--sp-4)}
+.page-head .brand{font-weight:700;font-size:var(--fs-lg)}.page-head .brand small{font-weight:400;color:var(--ink-3);margin-left:6px}
+.tabs{display:flex;gap:var(--sp-1)}
+.tab{border:1px solid transparent;background:none;padding:6px 12px;border-radius:var(--r-sm);color:var(--ink-2);font-weight:600}
+.tab[aria-selected=true]{background:var(--teal-dim);color:var(--ink);border-color:var(--teal)}
+.ctrls{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);align-items:center}
+.ctrl{display:flex;align-items:center;gap:var(--sp-2);color:var(--ink-3);font-size:var(--fs-sm)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--panel-2)}
+.seg button{border:0;background:none;padding:5px 11px;color:var(--ink-2);font-size:var(--fs-sm);font-weight:600;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--teal);color:var(--on-accent)}
+.seg button:focus-visible{outline-offset:-2px}
+main.doc{max-width:1360px;margin:0 auto;padding:var(--sp-5) var(--sp-4) 64px}
+.doc h2{font-size:var(--fs-xl);margin-bottom:var(--sp-2)}
+.problem{color:var(--ink-2);max-width:92ch;margin-bottom:var(--sp-3)}.problem b{color:var(--ink)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--sp-3);margin-bottom:var(--sp-4)}
+.opt{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-3);background:var(--panel-2);color:var(--ink-2)}
+.opt[data-on=true]{border-color:var(--teal)}.opt b{color:var(--ink)}
+.stage{overflow:auto;border:1px dashed var(--line);border-radius:var(--r-md);padding:var(--sp-3);background:var(--bg-2)}
+.cap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--sp-4);margin-top:var(--sp-3);color:var(--ink-2)}
+.cap h3{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin-bottom:2px}
+
+/* Product mock: fluid shell */
+.screen{display:flex;flex-direction:column;margin:0 auto;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--bg);color:var(--ink);min-height:620px}
+.screen.desktop{width:1280px}.screen.phone{width:375px;height:760px}
+.topbar{display:flex;align-items:center;gap:var(--sp-3);height:44px;padding:0 var(--sp-3);background:var(--topbar-bg);border-bottom:1px solid var(--line);flex:none}
+.logo{font-weight:800;color:var(--teal)}
+.switcher,.btn,.iconbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel-2);border-radius:var(--r-sm);padding:5px 10px;font-weight:600;color:var(--ink)}
+.switcher .mono{color:var(--ink-3);font-weight:400}.sp{flex:1}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:var(--on-accent)}
+.btn.ghost{background:none;color:var(--ink-2)}
+.btn.sm{padding:3px 9px;font-size:var(--fs-sm)}
+.body{display:flex;flex:1;min-height:0}
+.rail{display:flex;flex-direction:column;gap:2px;width:56px;padding:var(--sp-2) 4px;background:var(--rail-bg);border-right:1px solid var(--line);flex:none}
+.rail a{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;border-radius:var(--r-sm);color:var(--ink-2);font-size:var(--fs-xs);text-decoration:none}
+.rail a[aria-current=page]{background:var(--teal-dim);color:var(--ink)}
+.rail .badge{position:absolute;top:1px;right:6px;min-width:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--red);color:var(--on-accent);font-size:var(--fs-xs);text-align:center;font-weight:700}
+.phone .body{flex-direction:column}.phone .rail{order:3;flex-direction:row;width:auto;border-right:0;border-top:1px solid var(--line);justify-content:space-around}
+.phone .rail a{flex:1}.phone .topbar .hide-phone{display:none}
+.main,.dock,.mini{overflow-wrap:anywhere}
+.main h1,.main h2,.meta,.dock .msg,.draft h3{overflow-wrap:anywhere;min-width:0}
+.main{flex:1;min-width:0;padding:var(--sp-5);overflow:auto;display:flex;flex-direction:column;gap:var(--sp-4)}
+.phone .main{padding:var(--sp-3)}
+.main h1{font-size:clamp(22px,2.2vw,28px);line-height:1.25;margin:0}
+.eyebrow{color:var(--ink-3);font-size:var(--fs-sm)}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:var(--r-md);padding:var(--sp-4)}
+.card h2{font-size:var(--fs-lg);margin:0 0 var(--sp-1)}
+.card .actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel-2);color:var(--ink-2);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+.pill.run{color:var(--teal);border-color:var(--teal)}.pill.wait{color:var(--ink);border-color:var(--amber);background:var(--amber-dim)}
+.pill.run::before,.pill.wait::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.hero{border-width:2px;padding:var(--sp-5)}.hero.run{border-color:var(--teal)}.hero.wait{border-color:var(--amber)}
+.hero h2{font-size:var(--fs-xl)}.hero .big{font-size:var(--fs-h1,24px)}
+.last{margin:var(--sp-3) 0 0;color:var(--ink-2)}
+.diffstat .add{color:var(--green)}.diffstat .del{color:var(--red)}
+.meta{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);color:var(--ink-3);font-size:var(--fs-sm);margin-top:var(--sp-1)}
+.clamp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.also{color:var(--ink-3);font-size:var(--fs-sm)}.also a{color:var(--teal);font-weight:600;text-decoration:none}
+a.lnk{color:var(--teal);font-weight:600}
+/* Task bar */
+.bar{display:flex;align-items:flex-end;gap:var(--sp-2);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel-2);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3)}
+.bar:focus-within{border-color:var(--teal)}
+.bar textarea{flex:1;min-width:0;border:0;background:none;resize:none;outline:0;min-height:40px;padding:6px 0}
+.bar textarea::placeholder{color:var(--ink-3);opacity:1}
+.bar.big{border-width:2px;border-color:var(--teal);padding:var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4)}
+.bar.big textarea{min-height:56px;font-size:var(--fs-lg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipbtn{border:1px solid var(--line);background:var(--panel-2);border-radius:var(--r-pill);padding:3px 10px;color:var(--ink-2);font-size:var(--fs-sm)}
+/* Option B Home tiers */
+.tier{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--sp-3)}
+.sec{border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);overflow:hidden}
+.sec>header{display:flex;align-items:center;justify-content:space-between;padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line-soft);font-weight:700}
+.sec.empty>header{border-bottom:0;color:var(--ink-3);font-weight:600}
+.row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line-soft)}
+.row:last-child{border-bottom:0}.row .t{flex:1;min-width:0}
+.key{font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.empty-note{padding:0 var(--sp-3) var(--sp-2);color:var(--ink-3);font-size:var(--fs-sm)}
+/* Dock */
+.dock{width:340px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.phone .dock{width:auto;border-left:0;border-top:1px solid var(--line);order:2;max-height:58%}
+.dock>header{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line-soft)}
+.dock>header b{font-size:var(--fs-md)}.dock .scroll{flex:1;overflow:auto;padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-3)}
+.dock .foot{padding:var(--sp-3);border-top:1px solid var(--line-soft);display:grid;gap:var(--sp-2)}
+.dock .bar{border-radius:var(--r-md)}
+.dock.alt{background:var(--bg-2)}.dock.alt>header{background:var(--panel-3)}.dock.alt>header .hint{color:var(--ink-2)}
+.msg{border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);max-width:94%;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--teal-dim);color:var(--ink)}
+.msg.ai{background:var(--panel-2);border:1px solid var(--line-soft);color:var(--ink-2)}
+.msg .who{display:block;color:var(--ink-2);font-size:var(--fs-sm)}
+.draft{border:1px solid var(--violet);border-radius:var(--r-md);background:var(--violet-dim);padding:var(--sp-3)}
+.draft h3{font-size:var(--fs-md);margin:2px 0 var(--sp-1)}.draft ul{display:grid;gap:2px;margin:var(--sp-2) 0;color:var(--ink-2)}
+.draft li::before{content:'- ';color:var(--ink-2)}
+.draft .eyebrow,.draft .hint{color:var(--ink-2)}
+.drawer{border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel)}
+.drawer h2{padding:var(--sp-2) var(--sp-3)}.field{padding:0 var(--sp-3) var(--sp-3)}
+/* Frames for problem 5 */
+.seq{display:flex;gap:var(--sp-3);align-items:stretch;margin:0 auto}
+.seq.desktop{width:1280px}.seq.phone{flex-direction:column;width:375px}
+.seq figure{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.seq figcaption{font-size:var(--fs-sm);color:var(--ink-2)}.seq figcaption b{color:var(--ink)}
+.mini{flex:1;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--bg);display:flex;flex-direction:column;min-height:440px}
+.mini .body{flex:1}.mini .rail{width:44px}.mini .main{padding:var(--sp-3);gap:var(--sp-3)}
+.mini.center{align-items:center;justify-content:center;padding:var(--sp-4);text-align:left}
+.mini.center .card{width:100%;display:grid;gap:var(--sp-3)}
+.input{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+label.l{display:block;font-weight:600;margin-bottom:4px}
+.found{display:flex;gap:var(--sp-2);align-items:center;border:1px solid var(--green);border-radius:var(--r-sm);padding:6px 10px;color:var(--ink)}
+.found .ic{color:var(--green)}
+details.dt{color:var(--ink-2)}details.dt summary{cursor:pointer;color:var(--ink)}
+.spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--teal);border-radius:50%}
+.banner a.lnk{color:var(--ink);text-decoration:underline}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);border:1px solid var(--teal);background:var(--teal-dim);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3)}
+.check li{display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-2) 0;border-bottom:1px solid var(--line-soft)}
+.check li:last-child{border-bottom:0}
+.check .n{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:var(--fs-sm);font-weight:700;flex:none}
+.check .done .n{background:var(--green);border-color:var(--green);color:var(--on-accent)}
+.check li[aria-current=step] .n{border-color:var(--teal);color:var(--teal)}
+.check li[aria-current=step]{background:var(--panel-2);margin:0 calc(var(--sp-2)*-1);padding-left:var(--sp-2);padding-right:var(--sp-2);border-radius:var(--r-sm)}
+.progress{height:6px;border-radius:var(--r-pill);background:var(--line-soft);overflow:hidden}.progress i{display:block;height:100%;width:70%;background:var(--teal)}
+.hint{color:var(--ink-3);font-size:var(--fs-sm)}
+.mocktag{display:inline-block;margin-left:6px;padding:0 6px;border:1px dashed var(--ink-3);border-radius:var(--r-pill);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;vertical-align:middle}
+.mk{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}.mk .mocktag{margin-left:0}
+.status{display:flex;align-items:center;gap:var(--sp-3);height:28px;padding:0 var(--sp-3);border-top:1px solid var(--line);background:var(--topbar-bg);color:var(--ink-2);font-size:var(--fs-sm);flex:none}
+.status .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}.phone .status{display:none}
+@media (prefers-reduced-motion:no-preference){
+ .enter{animation:in .22s ease-out}
+ @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+ .spin{animation:rot .9s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+ .pill.run::before{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
+ .btn,.seg button,.tab{transition:background-color .15s,color .15s,border-color .15s}
+}
+</style>
+</head>
+<body>
+<header class="page-head">
+ <div class="row">
+  <span class="brand">fluid approach mockups<small>issue #172 - static, token values from themes/theme.css</small></span>
+  <div class="tabs" role="tablist" aria-label="Problem" id="tabs"></div>
+ </div>
+ <div class="row ctrls" id="ctrls"></div>
+</header>
+<main class="doc" id="doc" tabindex="-1"></main>
+
+<script>
+/* ---------- state ---------- */
+const S={tab:1,opt:{1:'A',2:'A',5:'A'},st:{1:'running',2:'compose'},w:'desktop',theme:'dark',focus:null,intent:'Ask'};
+const $=s=>document.querySelector(s);
+const P={
+ home:'<path d="M2 7.5 8 2.5l6 5M3.5 6.5V13h9V6.5"/>',board:'<rect x="2" y="2.5" width="3.5" height="11"/><rect x="6.5" y="2.5" width="3.5" height="7"/><rect x="11" y="2.5" width="3" height="9"/>',
+ changes:'<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M5.5 3.5h3a3 3 0 0 1 3 3"/>',
+ structure:'<rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/>',
+ settings:'<circle cx="8" cy="8" r="2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
+ send:'<path d="M2 8 14 2l-3.5 12L8 9z"/>',gear:'<circle cx="8" cy="8" r="2"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/>',
+ panel:'<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M10 3v10"/>',check:'<path d="m3 8.5 3.2 3L13 4.5"/>',plus:'<path d="M8 3v10M3 8h10"/>'};
+const I=n=>`<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${P[n]}</svg>`;
+const seg=(key,label,items,cur)=>`<div class="ctrl"><span id="l-${key}">${label}</span><div class="seg" role="group" aria-labelledby="l-${key}">${items.map(([v,t])=>`<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div></div>`;
+
+/* ---------- shared product pieces ---------- */
+function topbar({project=true,dock=true}={}){return `<div class="topbar"><span class="logo">fluid</span>${project?`<button class="switcher" type="button" aria-label="Project: badetitou / fluid-coding. Switch project">badetitou / <b>fluid-coding</b> </button>`:''}<span class="sp"></span>${dock?`<button class="iconbtn" type="button" aria-label="Show agent panel">${I('panel')}<span class="hide-phone">Agent</span></button>`:''}</div>`}
+function rail(active,badge){const it=[['home','Home'],['board','Board'],['changes','Changes'],['structure','Structure'],['settings','Settings']];
+ return `<nav class="rail" aria-label="Main">${it.map(([k,t])=>`<a href="#" aria-label="${t}"${k===active?' aria-current="page"':''}>${I(k)}<span>${t}</span>${k==='changes'&&badge?`<span class="badge" aria-label="${badge} to review">${badge}</span>`:''}</a>`).join('')}</nav>`}
+function shell(active,main,{dock='',badge=0,proj=true}={}){return `<div class="screen ${S.w} enter">${topbar({project:proj,dock:!!dock})}<div class="body">${rail(active,badge)}<div class="main">${main}</div>${dock}</div>${status()}</div>`}
+let UID=0;
+const mk=b=>`<span class="mk">${b}<span class="mocktag">added by the mock</span></span>`;
+const status=()=>`<footer class="status"><span class="dot" aria-hidden="true"></span><span>Ready</span><span class="sp"></span><span class="mono">main - 3 repositories</span></footer>`;
+const taskbar=(big,ph='Describe a task for this project...',send='Propose task')=>{const id='tb'+(UID++);return `<div class="bar${big?' big':''}"><label class="sr-only" for="${id}">${ph}</label><textarea id="${id}" rows="${big?2:1}" placeholder="${ph}"></textarea><button class="iconbtn" type="button" aria-label="Input settings">${I('gear')}</button><button class="btn primary" type="button">${I('send')}${send}</button></div>`};
+
+/* ---------- Problem 1 ---------- */
+const T={run:'#14 Fix login redirect',next:'#15 Session cookie flags'};
+function home1A(st){
+ let hero,bar=taskbar(false);
+ if(st==='running')hero=`<section class="card hero run" aria-labelledby="h"><span class="pill run">Agent running - 3 min</span><h2 id="h" class="big clamp" style="margin-top:8px;white-space:normal">${T.run}</h2><div class="meta"><span class="mono">14-fix-login-redirect</span><span>Claude Code</span></div><p class="last">Last activity: editing <code>src/auth/redirect.ts</code>, 1 min ago</p><div class="actions"><button class="btn primary" type="button">Open conversation</button><button class="btn" type="button">Stop</button></div></section>`;
+ else if(st==='review')hero=`<section class="card hero wait" aria-labelledby="h"><span class="pill wait">Needs your review</span><h2 id="h" class="big" style="margin-top:8px">${T.run}</h2><div class="meta diffstat"><span>3 files</span><span><span class="add">+42</span> <span class="del">&minus;118</span></span></div><p style="margin-top:8px;color:var(--ink-2)">The agent finished 6 min ago. Review the change, then merge or send a comment.</p><div class="actions"><button class="btn primary" type="button">Review</button>${mk('<button class="btn ghost" type="button">Not now</button>')}</div></section>`;
+ else if(st==='idle')hero=`<section class="card hero" aria-labelledby="h"><span class="eyebrow">Next up - nothing is running</span><h2 id="h" class="big" style="margin-top:6px">${T.next}</h2><p style="margin-top:6px;color:var(--ink-2)">Set Secure, HttpOnly and SameSite on the session cookie.</p><div class="meta"><span class="pill">security</span><span>2 more in Todo</span></div><div class="actions"><button class="btn primary" type="button">Start work</button>${mk('<button class="btn ghost" type="button">Choose another</button>')}</div></section>`;
+ else hero=`<section class="card hero" aria-labelledby="h"><span class="eyebrow">fluid-coding is connected - no tasks yet</span><h2 id="h" class="big" style="margin-top:6px">What should the agent do first?</h2><p style="margin-top:6px;color:var(--ink-2)">Describe it below. The agent proposes a task and you decide whether to create it.</p><p class="hint" style="margin-top:12px">Example prompts<span class="mocktag">added by the mock</span></p><div class="chips" style="margin-top:6px"><button class="chipbtn" type="button">Fix a bug</button><button class="chipbtn" type="button">Add a small feature</button><button class="chipbtn" type="button">Explain how login works</button></div></section>`;
+ const also={running:'1 needs review - 3 in Todo',review:'Nothing is running - 3 in Todo',idle:'1 needs review',empty:''}[st];
+ return shell('home',`<div><h1>Home</h1></div>${hero}${bar}${also?`<p class="also">Also: <a href="#">${also.split(' - ').join('</a> - <a href="#">')}</a></p>`:''}`,{badge:st==='empty'?0:1,dock:S.w==='desktop'?agentDock(false):''});
+}
+function sec(title,count,rows,empty,tone){const e=!rows;return `<section class="sec${e?' empty':''}" aria-label="${title}"><header><span>${title}</span><span class="pill${tone?' '+tone:''}">${count}</span></header>${e?`<p class="empty-note">${empty}</p>`:rows}</section>`}
+const row=(k,t,m,b)=>`<div class="row"><span class="key">${k}</span><div class="t"><div class="clamp">${t}</div><div class="hint clamp">${m}</div></div>${b}</div>`;
+function home1B(st){
+ const working=st==='running'?row('#14','Fix login redirect','Claude Code - editing src/auth/redirect.ts - 3 min','<span class="pill run">running</span>'):null;
+ const needs=st!=='empty'?(st==='running'?row('#12','Remove unused i18n keys','Agent finished 1 h ago','<button class="btn sm primary" type="button">Review</button>'):row('#14','Fix login redirect','3 files +42 &minus;118','<button class="btn sm primary" type="button">Review</button>'))+(st==='review'?row('2 tags','Proposed tags from the last run','Accept or dismiss','<button class="btn sm" type="button">Open</button>'):''):null;
+ const next=st!=='empty'?row('#15','Session cookie flags','security - 2 more in Todo','<button class="btn sm '+(st==='idle'?'primary':'')+'" type="button">Start work</button>'):null;
+ const nNeeds=st==='review'?2:st==='empty'?0:1;
+ return shell('home',`<div><h1>Home</h1></div>${taskbar(false)}<div class="tier">${sec('Working',working?1:0,working,'Nothing is running.','run')}${sec('Needs you',nNeeds,needs,'Nothing waits for you.',nNeeds?'wait':'')}</div>${sec('Next',next?'1 of 3':0,next,st==='empty'?'No tasks yet. Describe one above.':'')}`,{badge:st==='empty'?0:1,dock:S.w==='desktop'?agentDock(false):''});
+}
+function agentDock(alt,body,foot){return `<aside class="dock${alt?' alt':''}" aria-label="Agent panel"><header><b>Fluid Agent</b><span class="pill">Ready</span><span class="sp"></span><button class="iconbtn" type="button" aria-label="New conversation">${I('plus')}</button></header><div class="scroll">${body||`<p style="color:var(--ink-2)"><b style="color:var(--ink)">What are we building?</b><br>Ask about the code, or ask for a change.</p>`}</div><div class="foot">${foot||taskbar(false,'Ask about the codebase...','Ask')}</div></aside>`}
+
+/* ---------- Problem 2 ---------- */
+const draft=`<div class="draft enter"><span class="eyebrow">Proposed task</span><h3>Fix login redirect loop after session expiry</h3><p style="color:var(--ink-2)">Users with an expired session loop between /login and /app.</p><ul><li>Redirect to /login once, keep the return path</li><li>Add a regression test for expired sessions</li></ul><p class="hint">Goes to the local board.</p><div class="actions" style="display:flex;gap:8px;margin-top:8px"><button class="btn primary sm" type="button">Create task</button><button class="btn sm ghost" type="button">Discard</button></div></div>`;
+const userMsg=`<div class="msg me"><span class="who">You</span>Users get stuck in a redirect loop when the session expires. Fix it.</div>`;
+function intentSeg(cur){return `<div class="seg" role="group" aria-label="What do you want">${['Ask','Create a task'].map(t=>`<button type="button" data-intent="${t}" aria-pressed="${t===cur}">${t}</button>`).join('')}</div>`}
+function home2A(st){
+ const sent=st==='sent',intent=sent?'Create a task':S.intent;
+ const body=sent?`<div class="msg me"><span class="who">You - Create a task</span>Users get stuck in a redirect loop when the session expires. Fix it.</div><div class="msg ai"><span class="who">Agent</span>Here is a task for that. Check it, then create it.</div>${draft}`:undefined;
+ const foot=`${intentSeg(intent)}<div class="bar"><label class="sr-only" for="dk">Message</label><textarea id="dk" rows="2" placeholder="${sent?'Reply or refine the task...':intent==='Ask'?'Ask about the codebase...':'Describe the task to create...'}"></textarea><button class="btn primary" type="button" aria-label="Send">${I('send')}</button></div>`;
+ const dock=agentDock(false,body,foot);
+ const main=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="flex:1">Home</h1><button class="btn primary" type="button" data-newtask="1">${I('plus')}New task</button></div><section class="card"><span class="pill run">Agent running</span><h2 style="margin-top:8px">${T.run}</h2><div class="meta"><span>Editing <code>src/auth/redirect.ts</code></span></div></section><p class="also">The agent panel is the only input. "New task" jumps there with <b>Create a task</b> selected.</p>`;
+ return S.w==='phone'?`<div class="screen phone enter">${topbar({dock:true})}<div class="body"><div class="main">${main}</div>${dock}${rail('home',0)}</div></div>`:shell('home',main,{dock});
+}
+function home2B(st){
+ const sent=st==='sent';
+ const main=`<div><h1>Home</h1></div><section aria-labelledby="hb"><h2 id="hb" style="font-size:var(--fs-lg);margin-bottom:8px">Describe a task</h2>${taskbar(true,'What should change in fluid-coding?','Propose task')}<p class="hint" style="margin-top:6px">Creates a task on your board. Have a question about the code? <a class="lnk" href="#">Ask the agent</a></p></section>${sent?`<div>${draft}</div>`:`<section class="card"><span class="pill run">Agent running</span><h2 style="margin-top:8px">${T.run}</h2><div class="meta"><span>Editing <code>src/auth/redirect.ts</code></span></div></section>`}`;
+ const body=`<div class="msg me"><span class="who">You</span>Where is the session cookie set?</div><div class="msg ai"><span class="who">Agent</span>In <code>src/auth/session.ts:41</code>, <code>setSessionCookie</code> writes it with a 30 day max age.</div>`;
+ const dock=`<aside class="dock alt" aria-label="Ask the agent"><header><b>Ask the agent</b><span class="sp"></span><span class="hint">Questions and code changes</span></header><div class="scroll">${body}</div><div class="foot">${taskbar(false,'Ask about the code or request an edit...','Ask')}<p class="hint">Does not create tasks. Use Describe a task on Home.</p></div></aside>`;
+ return S.w==='phone'?`<div class="screen phone enter">${topbar({dock:true})}<div class="body"><div class="main">${main}</div>${rail('home',0)}</div></div>`:shell('home',main,{dock});
+}
+
+/* ---------- Problem 5 ---------- */
+const fig=(n,t,d,inner)=>`<figure><figcaption><b>${n}. ${t}</b> ${d}</figcaption>${inner}</figure>`;
+const seq=h=>`<div class="seq ${S.w}">${h}</div>`;
+const checklist=`<section class="card" aria-labelledby="cl"><h2 id="cl">Get started</h2><ul class="check"><li class="done"><span class="n">${I('check')}</span><div><b>Project connected</b><div class="hint">3 repositories found</div></div></li><li aria-current="step"><span class="n">1</span><div><b>Connect an agent</b><div class="hint">Claude Code is installed. Allow it to edit this project.</div><button class="btn sm primary" type="button" style="margin-top:6px">Allow Claude Code</button></div></li><li><span class="n">2</span><div><b>Describe your first task</b><div class="hint">Use the box below.</div></div></li><li><span class="n">3</span><div><b>Start work</b><div class="hint">The agent works in its own copy of the code.</div></div></li></ul></section>`;
+function setup5A(){return seq(
+ fig(1,'First launch','Nothing is shown except what is happening.',`<div class="mini center enter"><div class="card" role="status"><span class="logo" style="font-size:var(--fs-xl)">fluid</span><div style="display:flex;gap:10px;align-items:center"><span class="spin"></span><span>Looking for your project...</span></div><p class="hint">Launched from <code>~/code/fluid-coding</code>. No rail, no agent panel, no status bar yet.</p></div></div>`)+
+ fig(2,'Setup, standalone','One card. Nothing is written until you press the button.',`<div class="mini center enter"><div class="card"><h2 style="margin:0">Open your project</h2><div><label class="l" for="f1">Project folder or GitHub URL</label><div class="input" id="f1">~/code/fluid-coding</div></div><div class="found">${I('check')}<span><b>Found</b> - 3 repositories - TypeScript, Rust</span></div><details class="dt"><summary>Details (name, plugins, permissions)</summary></details><button class="btn primary" type="button">Open project</button><p class="hint">Creates <b>fluid-coding</b> and opens Home.</p></div></div>`)+
+ fig(3,'First Home','The empty project shows one checklist, not six empty cards.',`<div class="mini enter">${topbar({dock:false})}<div class="body">${rail('home',0)}<div class="main"><h1>Home</h1>${checklist}${taskbar(false)}</div></div>${status()}</div>`));}
+function setup5B(){return seq(
+ fig(1,'First launch','The launch folder is trusted by the user having started fluid there.',`<div class="mini center enter"><div class="card" role="status"><span class="logo" style="font-size:var(--fs-xl)">fluid</span><div>Opening <b>fluid-coding</b>...</div><div class="progress" aria-hidden="true"><i></i></div><p class="hint">Found 3 repositories. Creating the project with defaults.</p></div></div>`)+
+ fig(2,'Straight into Home','A banner says what was done and offers the way back.',`<div class="mini enter">${topbar({dock:false})}<div class="body">${rail('home',0)}<div class="main"><div class="banner" role="status"><span><b>Project fluid-coding created.</b> 3 repositories.</span><a class="lnk" href="#">Change</a></div><h1>Home</h1>${taskbar(false)}<section class="card"><span class="eyebrow">No tasks yet</span><p style="color:var(--ink-2);margin-top:4px">Describe a task above to start. To connect an agent, open Settings.</p></section></div></div>${status()}</div>`)+
+ fig(3,'Change, in place','"Change" opens the details as a drawer over Home.',`<div class="mini enter">${topbar({dock:false})}<div class="body">${rail('home',0)}<div class="main"><section class="drawer" aria-label="Project details"><h2 style="font-size:var(--fs-lg)">Project details</h2><div class="field"><label class="l" for="nm">Name</label><div class="input" id="nm">fluid-coding</div></div><div class="field"><label class="l">Repositories</label><div class="hint">api (Rust) - web (TypeScript) - docs</div></div><div class="field" style="display:flex;gap:8px"><button class="btn primary sm" type="button">Save</button>${mk('<button class="btn sm ghost" type="button">Undo creation</button>')}</div></section></div></div>${status()}</div>`));}
+
+/* ---------- Page definitions ---------- */
+const PROB={
+1:{title:'Problem 1 - Home does too many jobs',
+ text:'<b>Evidence.</b> Home shows 8 blocks and about 21 controls at first view, three "not available yet" lines, and six cards numbered 1 to 6 that a two column layout hides (audit 2.1). It is a status page, a chat entry, a review inbox and a health report at once, and its header links repeat the rail.',
+ A:['One-question Home','Show one block chosen by state: running, waiting for you, next task, or empty. The task bar sits under it.'],
+ B:['Two tiers, three blocks','Keep the overview: Working, Needs you (patches, tasks in review, tags merged) and Next. Empty blocks fold to one line.'],
+ states:[['empty','Empty project'],['idle','Idle'],['running','Agent running'],['review','Needs review']],
+ render:()=>S.opt[1]==='A'?home1A(S.st[1]):home1B(S.st[1]),
+ capA:['Home answers "what now?" with a single block and a single button. The queue and model health leave Home; the rail leads to them, and one "Also" line keeps counts visible.','Very approachable, but power users lose the overview and the server must pick the one thing reliably (running beats review beats next). Two things needing attention at once are shown as a count only.'],
+ capB:['Three blocks replace six cards. Agent and task merge into Working; patches, tasks in review and proposed tags merge into Needs you. Model health and stub lines are gone, and the header links are removed.','Keeps the overview and the card data, but still shows up to three blocks and needs a merged card contract. On narrow widths the tiers stack and cost more scrolling.']},
+2:{title:'Problem 2 - Where "ask a question" lives',
+ text:'<b>Evidence.</b> There are three inputs (Home bar, dock composer, Board form). Home and the dock use the same field for different jobs, and both are visible at once because the dock opens by default. A question typed on Home becomes an issue proposal (W2.1, W2.8).',
+ A:['One input, two intents','The agent panel is the only field. A segmented control chooses Ask or Create a task. Home has a New task button and no bar.'],
+ B:['Two surfaces, two looks','Home keeps a large accent "Describe a task" bar that only creates tasks. The panel is renamed "Ask the agent" with a neutral look and never creates tasks.'],
+ states:[['compose','Before send'],['sent','After send: proposed task']],
+ render:()=>S.opt[2]==='A'?home2A(S.st[2]):home2B(S.st[2]),
+ capA:['One mental model and one field. The intent control is visible and keyboard operable; the proposed task card appears in the panel, narrow but readable. On phone the panel is a bottom sheet over Home.','The panel must stay open (it already does by default), and the streamed task card moves into a 340 px column. A user who forgets to pick Create a task asks a question instead.'],
+ capB:['The primary action stays on the landing page, big and accent coloured. The proposed task appears right under the bar. The panel is visibly a different tool: neutral, titled "Ask the agent", and says what it does not do.','Two fields remain. The distinction rests on look and wording, so it needs user testing. On phone the panel is behind the Agent button.']},
+5:{title:'Problem 5 - First-run setup versus an empty project',
+ text:'<b>Evidence.</b> /setup renders inside the full shell: rail of 8, open agent panel with a second chat, status bar, all useless before a project exists. The button note says "opens the map", a page that no longer exists. After Create the user lands on Home with empty cards ("No agent run yet.", "Nothing in todo.").',
+ A:['Standalone setup, guided Home','/setup has no shell. The new project opens a Home with one checklist: connect an agent, describe a task, start work.'],
+ B:['Open straight in, setup inline','If the launch folder is detected, create the project with defaults and open Home with a banner and a Change link.'],
+ states:null,
+ render:()=>S.opt[5]==='A'?setup5A():setup5B(),
+ capA:['The first screen is one centred card with one field and one button; the shell appears only once a project exists. A new project shows a three step checklist instead of empty cards. "Map" copy is gone.','Strongest first impression and fewer wrong clicks. Adds an empty state to Home and a stored "first task done" flag. Shown only on a new project.'],
+ capB:['Zero decisions: launching in a folder opens the project. The banner states what happened and "Change" opens the details in place, with an undo.','It writes .fluid-coding/project.json before the user presses Apply, which conflicts with ADR-0015 and docs/setup.md ("nothing is written before Apply"). Needs an ADR change or a one-time consent, and agent connection is left to Settings.']}
+};
+
+/* ---------- render ---------- */
+function render(){
+ UID=0;document.documentElement.dataset.theme=S.theme;
+ $('#tabs').innerHTML=Object.keys(PROB).map(k=>`<button class="tab" role="tab" type="button" data-tab="${k}" id="tab${k}" aria-selected="${+k===S.tab}" aria-controls="doc" tabindex="${+k===S.tab?0:-1}">Problem ${k}</button>`).join('');
+ const p=PROB[S.tab],o=S.opt[S.tab];
+ $('#ctrls').innerHTML=seg('opt','Option',[['A','A'],['B','B']],o)+(p.states?seg('st','State',p.states,S.st[S.tab]):'')+seg('w','Width',[['desktop','Desktop 1280'],['phone','Phone 375']],S.w)+seg('theme','Theme',[['dark','Dark'],['light','Light']],S.theme);
+ const od=o==='A'?p.A:p.B,cap=o==='A'?p.capA:p.capB;
+ $('#doc').setAttribute('aria-labelledby','tab'+S.tab);$('#doc').setAttribute('role','tabpanel');
+ $('#doc').innerHTML=`<h2>${p.title}</h2><p class="problem">${p.text}</p>
+ <div class="opts">${['A','B'].map(x=>{const d=x==='A'?p.A:p.B;return `<div class="opt" data-on="${x===o}"><b>${x}. ${d[0]}.</b> ${d[1]}</div>`}).join('')}</div>
+ <div class="stage" role="region" aria-label="Option ${o} preview, ${S.w}" tabindex="0">${p.render()}</div>
+ <div class="cap"><div><h3>What changes</h3><p>${cap[0]}</p></div><div><h3>Trade-off</h3><p>${cap[1]}</p></div></div>`;
+ if(S.focus){const e=document.querySelector(S.focus);if(e)e.focus();}
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('a[href="#"]')){e.preventDefault();return}
+ const b=e.target.closest('button[data-k],button[data-tab],button[data-intent],button[data-newtask]');if(!b)return;
+ if(b.dataset.tab){S.tab=+b.dataset.tab;S.focus='#tab'+S.tab;}
+ else if(b.dataset.newtask){S.intent='Create a task';S.st[2]='compose';S.focus='#dk';}
+ else if(b.dataset.intent){S.intent=b.dataset.intent;S.focus=`button[data-intent="${b.dataset.intent}"]`;}
+ else{const k=b.dataset.k,v=b.dataset.v;if(k==='opt')S.opt[S.tab]=v;else if(k==='st')S.st[S.tab]=v;else S[k]=v;S.focus=`button[data-k="${k}"][data-v="${v}"]`;}
+ render();
+});
+$('#tabs').addEventListener('keydown',e=>{
+ const ks=Object.keys(PROB).map(Number),i=ks.indexOf(S.tab);
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){S.tab=ks[(i+(e.key==='ArrowRight'?1:ks.length-1))%ks.length];S.focus='#tab'+S.tab;render();e.preventDefault();}
+});
+render();
+</script>
+</body>
+</html>
