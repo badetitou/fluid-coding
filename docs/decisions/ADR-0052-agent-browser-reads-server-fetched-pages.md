@@ -35,11 +35,13 @@ network, so the fetch boundary needs explicit rules.
 2. **Pure rules in `fluid-core` (`browser.rs`).** URL validation, host blocking and visible-text
    extraction from HTML are pure functions with no I/O, so they compile to `wasm32` and are unit-tested.
    Accepted URLs use only `http` or `https`, have a host, and carry no user information. Blocked hosts
-   are `localhost`, `*.localhost`, and IP literals that are loopback, private, link-local, unspecified
-   or multicast. Text extraction drops `script`, `style`, `noscript`, `template` and comments, and joins
-   the remaining text with single spaces, capped at 200 000 characters.
+   are `localhost`, `*.localhost`, single-label names (no dot, which search domains can resolve to the
+   local network), and IP literals that are loopback, private, link-local, unspecified or multicast.
+   HTML text extraction (`html_text.rs`) drops `script`, `style`, `noscript`, `template`, `title` and
+   comments, turns block tags into spaces and decodes common entities. `text/plain` bodies are kept as
+   words, without markup parsing. Text is capped at 200 000 characters and flagged when cut.
 
-3. **Fetch limits in `fluid-server` (`browser/`).** 15 s total timeout, at most 5 redirects (each target
+3. **Fetch limits in `fluid-server` (`browser.rs`).** 15 s total timeout, at most 5 redirects (each target
    re-checked against the host rules), at most 2 MiB of body, and only `text/html` or `text/plain`
    responses. Any other content type is a typed error, not an empty page.
 

@@ -34,6 +34,13 @@ Updated: 2026-11-27
 
 ## Works
 
+- **Agent browser, read slice** ([ADR-0052](./docs/decisions/ADR-0052-agent-browser-reads-server-fetched-pages.md),
+  #129): the Fluid Agent dock has a Browser tab beside Chat. It shows the page the server holds (title,
+  URL, visible text) and an address field to open another. The server fetches http(s) pages with a
+  15 s timeout, checked redirects, a 2 MiB limit and text/html or text/plain only; localhost, private and
+  single-label hosts are refused. `GET /api/browser/page`, `POST /api/browser/open` and
+  `GET /api/browser/text` back the catalogue tools `open_url` and `read_page_text`. Typed error codes
+  reach the panel. Clicks, forms, screenshots and tabs are out of scope.
 - `packages/contracts`: zod contracts for graph, tags, change briefs, language providers, MCP tools,
   tasks, edits, agents/narrative and session traces/graphs; 87 tests pass. Three task read tools share
   the task schemas.
@@ -282,6 +289,11 @@ Updated: 2026-11-27
 
 ## Blockers
 
+- Agents cannot call `open_url` or `read_page_text` yet: the tools are served over HTTP and catalogued,
+  but no agent CLI reaches them until the MCP bridge of ADR-0031 exists. Chat tool-call rows show them
+  once an agent runs them.
+- The browser reads server-fetched HTML only: pages that need JavaScript look empty. A DNS name that
+  resolves to a private address is not refused yet (ADR-0052 consequences).
 - Session analysis only sees runs emitted after tracing was enabled; older sessions show an explicit
   "trace non disponible" state until retroactive import lands.
 - GenAI semantic conventions are still Development status; provider span variants are normalized by
