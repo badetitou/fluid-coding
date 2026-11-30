@@ -250,12 +250,14 @@ fn the_recorded_opencode_call_is_matched_by_the_bridge_arguments() {
         mapper.params(&serde_json::from_str(line).expect("recorded line"));
         observed.extend(mapper.drain_started());
     }
-    let calls: Vec<_> = observed
+    let mut calls: Vec<_> = observed
         .iter()
         .filter_map(|(id, input)| {
             crate::agents::team::delegate_args(input).map(|args| (id.as_str(), args))
         })
         .collect();
+    // The team run keeps the first complete input of each call; later repeats are ignored.
+    calls.dedup();
     assert_eq!(
         calls,
         [(
@@ -266,4 +268,49 @@ fn the_recorded_opencode_call_is_matched_by_the_bridge_arguments() {
             )
         )]
     );
+}
+
+/// The real recording (claude-agent-acp 0.113.0, `fixtures/acp/claude-agent-acp-0.113.0-mcp-delegate.jsonl`):
+/// the `delegate` call stays `pending` until it completes, and its arguments stream in as raw input
+/// updates. The call must show as running (and be matched) before the delegation finishes.
+#[test]
+fn the_recorded_claude_call_starts_and_is_matched_while_it_is_still_pending() {
+    let mut mapper = Mapper::default();
+    let mut observed = Vec::new();
+    let mut events = Vec::new();
+    for line in
+        include_str!("../../../fixtures/acp/claude-agent-acp-0.113.0-mcp-delegate.jsonl").lines()
+    {
+        let line: Value = serde_json::from_str(line).expect("recorded line");
+        if line["dir"] != "agent->client" || line["msg"]["method"] != "session/update" {
+            continue;
+        }
+        events.extend(mapper.params(&line["msg"]["params"]));
+        observed.extend(mapper.drain_started());
+    }
+    let id = "toolu_01WFxvDew9Tu4pL8Lm2jsCPD";
+    let mut calls: Vec<_> = observed
+        .iter()
+        .filter_map(|(id, input)| {
+            crate::agents::team::delegate_args(input).map(|args| (id.as_str(), args))
+        })
+        .collect();
+    calls.dedup();
+    assert_eq!(
+        calls,
+        [(
+            id,
+            (
+                "reviewer".to_string(),
+                "Count the files in the repo root (not .git) and report the number".to_string()
+            )
+        )]
+    );
+    let started = events.iter().position(
+        |event| matches!(event, AgentEvent::ToolStarted(tool) if tool.id == id && tool.name == "mcp__fluid__delegate"),
+    );
+    let finished = events
+        .iter()
+        .position(|event| matches!(event, AgentEvent::ToolFinished { id: done, .. } if done == id));
+    assert!(started < finished && started.is_some(), "{events:?}");
 }

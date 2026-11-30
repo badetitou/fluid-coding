@@ -92,15 +92,17 @@ impl TeamRun {
         let Some((member, task)) = delegate_args(input) else {
             return;
         };
-        self.calls
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(Observed {
-                id: id.to_string(),
-                member,
-                task,
-                claimed: false,
-            });
+        let mut calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
+        // The adapter may repeat a call's input in later updates: one call is observed once.
+        if calls.iter().any(|call| call.id == id) {
+            return;
+        }
+        calls.push(Observed {
+            id: id.to_string(),
+            member,
+            task,
+            claimed: false,
+        });
     }
 
     fn try_claim(&self, member: &str, task: &str) -> Option<String> {

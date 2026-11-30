@@ -5,6 +5,8 @@
 //! The mapper keeps one thing between updates: a call that arrives as `pending` is held until it
 //! moves. opencode announces a shell call as `pending` with the title `shell` and no command, and
 //! sends the command only with the update that starts it, so the dock would show a nameless call.
+//! claude-agent-acp 0.113.0 keeps a call `pending` until it completes and streams the arguments in
+//! `tool_call_update`s, so a held call also starts once its raw input is no longer empty.
 
 use std::collections::HashSet;
 
@@ -101,12 +103,17 @@ impl Mapper {
         {
             let mut call = self.held[position].clone();
             merge(&mut call, fields);
-            if call.status == ToolCallStatus::Pending {
+            if call.status == ToolCallStatus::Pending && !has_input(&call) {
                 self.held[position] = call;
                 return Vec::new();
             }
             self.held.remove(position);
             return self.start(call);
+        }
+        // A call already shown can still get its arguments later (Claude streams them): the team run
+        // needs the complete input to match a `delegate` call.
+        if let Some(input) = &fields.raw_input {
+            self.started.push((id.clone(), input.clone()));
         }
         let Some(status) = fields.status.and_then(settled) else {
             return Vec::new();
@@ -144,6 +151,15 @@ impl Mapper {
             events.push(AgentEvent::ToolFinished { id, status, output });
         }
         events
+    }
+}
+
+/// Whether the call carries arguments yet: a non-empty object, or any other non-null value.
+fn has_input(call: &ToolCall) -> bool {
+    match &call.raw_input {
+        None | Some(Value::Null) => false,
+        Some(Value::Object(map)) => !map.is_empty(),
+        Some(_) => true,
     }
 }
 
