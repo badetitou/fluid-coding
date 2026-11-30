@@ -8,6 +8,13 @@ import {
 } from '@fluid-coding/contracts';
 import { apiMode, getJson, sendJson } from './client';
 
+/** Fired after a save so other views (the dock's team picker) refetch the list. */
+export const teamsChangedEvent = 'fluid:teams-changed';
+
+function announceTeamsChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(teamsChangedEvent));
+}
+
 // Mock mode keeps the document in memory so `pnpm dev` without the server still works.
 let mockTeams: Team[] = [];
 
@@ -23,10 +30,13 @@ export const teamsApi = {
     const body = teamsDocumentSchema.parse({ teams });
     if (apiMode === 'mock') {
       mockTeams = structuredClone(body.teams);
+      announceTeamsChanged();
       return structuredClone(mockTeams);
     }
     const value = await sendJson<unknown>('/teams', 'PUT', body);
-    return teamsDocumentSchema.parse(value).teams;
+    const saved = teamsDocumentSchema.parse(value).teams;
+    announceTeamsChanged();
+    return saved;
   },
 };
 

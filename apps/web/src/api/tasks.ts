@@ -39,8 +39,9 @@ export type { TaskQueryParams };
 
 const mockTasks: Task[] = [...seedTasks];
 
-function briefQuery(context: TaskContext): string {
+function briefQuery(context: TaskContext, team?: string): string {
   const params = new URLSearchParams();
+  if (team) params.set('team', team);
   if (context.filesToRead.length) params.set('files', context.filesToRead.join(','));
   if (context.commands.length) params.set('commands', context.commands.join(','));
   if (context.rules.length) params.set('rules', context.rules.join(','));
@@ -50,11 +51,15 @@ function briefQuery(context: TaskContext): string {
 
 export const api = {
   mode: apiMode,
-  startTask(key: string, context: TaskContext = { filesToRead: [], commands: [], rules: [] }): Promise<StartTaskResponse> {
+  startTask(
+    key: string,
+    context: TaskContext = { filesToRead: [], commands: [], rules: [] },
+    team?: string | null,
+  ): Promise<StartTaskResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
     }
-    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context, team ?? undefined)}`, 'POST', {}).then(
       (value) => startTaskResponseSchema.parse(value),
     );
   },
@@ -80,7 +85,12 @@ export const api = {
    * Runs the action of the column a card was dropped on (#98). The server decides the action and
    * refuses with the reason; the handoff context is only used when the drop starts work.
    */
-  dropTask(key: string, column: TaskDropColumn, context: TaskContext): Promise<TaskDropResponse> {
+  dropTask(
+    key: string,
+    column: TaskDropColumn,
+    context: TaskContext,
+    team?: string | null,
+  ): Promise<TaskDropResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Board actions need the server: run with VITE_API_MODE=server.'));
     }
@@ -89,6 +99,7 @@ export const api = {
       files: context.filesToRead,
       commands: context.commands,
       rules: context.rules,
+      team: team ?? undefined,
     });
     return sendJson<unknown>(`/tasks/${taskPath(key)}/drop`, 'POST', body).then((value) =>
       taskDropResponseSchema.parse(value),

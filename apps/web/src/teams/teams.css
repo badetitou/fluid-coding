@@ -19,6 +19,10 @@
 }
 .team-chip > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-chip span { color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
+.team-lead { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink-3); font: 11px var(--mono); }
+.team-lead select { flex: 0 1 320px; min-width: 0; max-width: 100%; }
+.team-lead select:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.team-lead-badge { flex: none; padding: 0 5px; border-radius: 4px; background: var(--teal-dim, var(--bg-2)); color: var(--teal); font: normal 10px var(--mono); }
 .team-chip-remove {
   align-self: stretch; padding: 0 8px; border: 1px solid var(--line); border-left: 0;
   border-radius: 0 6px 6px 0; background: var(--bg-2); color: var(--ink-3); cursor: pointer;

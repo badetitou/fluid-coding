@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   agentTrustModeSchema,
   llmProviderIdSchema,
@@ -23,6 +24,10 @@ export interface AgentControlsState {
   contextDisabled?: boolean;
   sendTitle?: string;
   sendAriaLabel?: string;
+  /** The dock's team picker chips; Home intake has none. */
+  teamChips?: ReactNode;
+  /** A team is chosen: the lead's own provider and model run, so those two selects do not apply. */
+  teamActive?: boolean;
 }
 
 export interface AgentControlsActions {
@@ -49,8 +54,9 @@ const modes: { value: AgentTrustMode; label: string }[] = [
 export function AgentControls({ state, actions }: AgentControlsProps) {
   const {
     trust, settings, files, busy, canSend, contextOpen, settingsOpen,
-    status, trustDisabled, contextDisabled, sendTitle, sendAriaLabel,
+    status, trustDisabled, contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
   } = state;
+  const overridden = teamActive ? 'The chosen team runs its lead with the lead\'s own provider and model' : undefined;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
   const models = provider?.models ?? [];
   const model = provider ? providerModel(provider) : null;
@@ -71,11 +77,12 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
             ))}
           </select>
         </label>
-        <label className="composer-chip composer-chip-select" data-kind="provider">
+        <label className="composer-chip composer-chip-select" data-kind="provider" data-overridden={teamActive || undefined}
+          title={overridden}>
           <select
             aria-label="LLM provider"
             value={settings?.selected ?? ''}
-            disabled={!settings}
+            disabled={!settings || teamActive}
             onChange={(event) => actions.onProvider(llmProviderIdSchema.parse(event.target.value))}
           >
             {!settings ? <option value="">loading…</option> : null}
@@ -85,17 +92,19 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
             ))}
           </select>
         </label>
-        <label className="composer-chip composer-chip-select" data-kind="model">
+        <label className="composer-chip composer-chip-select" data-kind="model" data-overridden={teamActive || undefined}
+          title={overridden}>
           <select
             aria-label="Model"
             value={model ?? DEFAULT_MODEL}
-            disabled={models.length === 0}
+            disabled={models.length === 0 || teamActive}
             onChange={(event) => actions.onModel(event.target.value)}
           >
             <option value={DEFAULT_MODEL}>default</option>
             {models.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
+        {teamChips}
         <button type="button" className="composer-chip composer-chip-context" data-active={contextOpen}
           aria-label="Workspace context" aria-pressed={contextOpen} disabled={contextDisabled}
           title={contextDisabled ? 'Intake sends no files; context applies to coding runs' : undefined}
