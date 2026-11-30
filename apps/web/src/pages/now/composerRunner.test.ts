@@ -6,7 +6,7 @@ import { taskSchema } from '@fluid-coding/contracts';
 import { createComposerRunner, type TaskApi } from './composerRunner';
 
 const draft: TaskIntakeDraft = { title: 'Export CSV', body: '## Context', subtasks: ['Parse'] };
-const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft, set: null };
+const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft, set: null, questions: null };
 const start: TaskIntakeStart = { conversationId: 'chat-intake-1', agent: 'fluid' };
 const settled = (id = start.conversationId) =>
   ({ id, turns: [{ pending: false }] }) as unknown as ChatSession;
@@ -213,6 +213,7 @@ const setReply: TaskIntakeReply = {
     { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
     { ref: 'p', title: 'Export', body: 'Context', parent: null, related: [] },
   ],
+  questions: null,
 };
 
 describe('createComposerRunner: a proposed set (#99)', () => {

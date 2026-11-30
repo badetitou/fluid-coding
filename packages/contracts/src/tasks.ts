@@ -255,28 +255,29 @@ export const taskIntakeStartSchema = z.object({
 });
 export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
 
-/**
- * The agent's answer: a reply to show, and a draft once it has enough detail. `set` proposes several
- * linked issues instead of one `draft`; each reply carries the complete proposal of the round.
- */
 /** The zod mirror of the Rust question bounds: at most four items, 2–5 options, unique keys. */
 export const taskIntakeQuestionSchema = agentQuestionSchema.superRefine((question, ctx) => {
   if (question.items.length > 4) {
-    ctx.addIssue({ code: 'custom',message: 'a question has at most four items' });
+    ctx.addIssue({ code: 'custom', message: 'a question has at most four items' });
   }
   const keys = new Set<string>();
   for (const item of question.items) {
     if (keys.has(item.key)) {
-      ctx.addIssue({ code: 'custom',message: 'question item keys must be unique' });
+      ctx.addIssue({ code: 'custom', message: 'question item keys must be unique' });
     }
     keys.add(item.key);
     if (item.options.length < 2 || item.options.length > 5) {
-      ctx.addIssue({ code: 'custom',message: 'an item needs 2 to 5 options' });
+      ctx.addIssue({ code: 'custom', message: 'an item needs 2 to 5 options' });
     }
   }
 });
 export type TaskIntakeQuestion = z.infer<typeof taskIntakeQuestionSchema>;
 
+/**
+ * The agent's answer: a reply to show, and a draft once it has enough detail. `set` proposes several
+ * linked issues instead of one `draft`; `questions` asks a choice before either is proposed. Each
+ * reply carries the complete proposal of the round.
+ */
 export const taskIntakeReplySchema = z.object({
   reply: z.string().min(1),
   draft: taskIntakeDraftSchema.nullable(),
