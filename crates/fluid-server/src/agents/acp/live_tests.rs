@@ -33,3 +33,36 @@ async fn real_opencode_acp_run_answers() {
     );
     assert!(!response.messages.is_empty(), "{response:?}");
 }
+
+/// Claude through `claude-agent-acp`, read-only: it reads a file in the worktree, which must not be
+/// rejected, and still answers with the patch/messages JSON contract. By hand:
+/// `cargo test -p fluid-server real_claude_acp -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "needs claude-agent-acp and a Claude login"]
+async fn real_claude_acp_read_only_run_answers_with_the_contract() {
+    let dir = scratch("claude-read-only");
+    std::fs::write(dir.join("a.txt"), "hello").expect("file");
+    let mut config = config("full", &[], worktree(&dir));
+    config.provider_id = "claude".into();
+    config.command = "claude-agent-acp".into();
+    config.model = Some("haiku".into());
+    let mut ask = request(TrustMode::Propose, None);
+    ask.prompt = "Read a.txt with your read tool and tell me what it says. Change nothing.".into();
+    let progress = Arc::new(Recorder::default());
+    let response = run(ask, config, Some(progress.clone()))
+        .await
+        .expect("the run finishes");
+    for event in progress.events() {
+        eprintln!("{event:?}");
+    }
+    eprintln!("{response:?}");
+    assert!(response.patches.is_empty(), "{response:?}");
+    assert!(
+        response
+            .messages
+            .iter()
+            .chain(response.narrative.iter())
+            .any(|text| text.contains("hello")),
+        "{response:?}"
+    );
+}

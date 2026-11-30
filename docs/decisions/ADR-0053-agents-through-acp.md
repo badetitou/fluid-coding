@@ -187,6 +187,8 @@ What the code does, where it differs from the plan above:
   - no sub-agent nesting over ACP;
   - worktree confinement is enforced only for agents that use the ACP file methods;
   - `auth_required` is not handled;
-  - only opencode was exercised for real (`real_opencode_acp_run_answers`); Claude, Codex, Copilot and
-    DSH are unverified, and the DSH command is unconfirmed;
+  - opencode (`real_opencode_acp_run_answers`) and Claude through `claude-agent-acp` 0.113.0
+    (`real_claude_team_run`, `real_claude_acp_read_only_run_answers_with_the_contract`) were exercised for
+    real; Codex, Copilot and DSH are unverified, and the DSH command is unconfirmed;
+  - Claude's `Agent`/`Task` sub-calls carry `_meta.claudeCode.parentToolUseId`, which is not used yet;
   - Claude's `--add-dir` grant for attachments outside the worktree is gone.

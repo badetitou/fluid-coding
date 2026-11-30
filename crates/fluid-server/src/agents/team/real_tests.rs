@@ -1,6 +1,7 @@
-//! A real team run, by hand: an opencode lead and an opencode member, the real `fluid-server mcp`
+//! A real team run, by hand: an opencode or Claude lead and a member, the real `fluid-server mcp`
 //! bridge, a temp git repo. It needs the opencode CLI, a configured model and `python3`:
-//! `cargo test -p fluid-server real_opencode_team_run -- --ignored --nocapture`.
+//! `cargo test -p fluid-server real_opencode_team_run -- --ignored --nocapture`
+//! (or `real_claude_team_run`).
 //! The lead's ACP traffic is teed to `$FLUID_RECORD_ACP` (default: the temp dir) with `tee_proxy.py`.
 
 use std::{path::PathBuf, process::Command, sync::Arc, time::Instant};
@@ -55,9 +56,56 @@ fn member(id: &str, role: &str, provider: &str) -> TeamMember {
     }
 }
 
+/// Which agents play the lead and the member `reviewer`, and which model the lead uses.
+struct Case {
+    /// Registry id of the lead (`opencode`, `claude-code`).
+    lead: &'static str,
+    lead_model: Option<&'static str>,
+    /// Registry id of the member `reviewer`.
+    member: &'static str,
+    /// Tee the lead's ACP traffic. Off when the lead and the member share a command.
+    tee: bool,
+}
+
 #[tokio::test]
 #[ignore = "needs the opencode CLI and a configured model"]
 async fn real_opencode_team_run() {
+    run_case(Case {
+        lead: "opencode",
+        lead_model: None,
+        member: "opencode",
+        tee: true,
+    })
+    .await;
+}
+
+/// Needs `claude-agent-acp` and a local Claude Code login; the lead runs haiku to limit cost.
+#[tokio::test]
+#[ignore = "needs claude-agent-acp, a Claude login and opencode"]
+async fn real_claude_team_run() {
+    run_case(Case {
+        lead: "claude-code",
+        lead_model: Some("haiku"),
+        member: "opencode",
+        tee: true,
+    })
+    .await;
+}
+
+/// A Claude lead and a Claude member: both run the same command, so the traffic is not teed.
+#[tokio::test]
+#[ignore = "needs claude-agent-acp and a Claude login"]
+async fn real_claude_team_run_with_claude_member() {
+    run_case(Case {
+        lead: "claude-code",
+        lead_model: Some("haiku"),
+        member: "claude-code",
+        tee: false,
+    })
+    .await;
+}
+
+async fn run_case(case: Case) {
     let started = Instant::now();
     let dir = std::env::temp_dir().join(format!("fluid-real-team-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -88,15 +136,25 @@ async fn real_opencode_team_run() {
     let record = std::env::var("FLUID_RECORD_ACP")
         .map(PathBuf::from)
         .unwrap_or_else(|_| dir.join("lead-acp.jsonl"));
+    let lead_provider = if case.lead == "claude-code" {
+        "claude"
+    } else {
+        "opencode"
+    };
+    let native = |provider: &str| match provider {
+        "claude" => "claude-agent-acp",
+        _ => "opencode acp",
+    };
     let mut saved = settings::read(&state.inner.settings_path);
-    saved.commands.insert(
-        "opencode".into(),
-        format!("python3 {TEE} {} opencode acp", record.display()),
-    );
-    saved
-        .commands
-        .insert("claude".into(), "opencode acp".into());
-    saved.selected = Some("opencode".into());
+    for provider in ["claude", "opencode"] {
+        let command = if provider == lead_provider && case.tee {
+            format!("python3 {TEE} {} {}", record.display(), native(provider))
+        } else {
+            native(provider).to_string()
+        };
+        saved.commands.insert(provider.into(), command);
+    }
+    saved.selected = Some(lead_provider.into());
     std::fs::create_dir_all(state.inner.settings_path.parent().expect("dir")).expect("dir");
     settings::write(&state.inner.settings_path, &saved).expect("settings");
 
@@ -104,8 +162,11 @@ async fn real_opencode_team_run() {
         id: "real".into(),
         name: "Real".into(),
         members: vec![
-            member("lead", "Coordinates and delegates", "opencode"),
-            member("reviewer", "Counts and inspects files", "claude-code"),
+            TeamMember {
+                model: case.lead_model.map(Into::into),
+                ..member("lead", "Coordinates and delegates", case.lead)
+            },
+            member("reviewer", "Counts and inspects files", case.member),
         ],
         lead: Some("lead".into()),
     };

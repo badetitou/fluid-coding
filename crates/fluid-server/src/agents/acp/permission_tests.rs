@@ -172,3 +172,39 @@ fn opencodes_execute_wrapper_is_a_delegate_call_only_when_it_does_nothing_else()
     let shell = serde_json::json!({ "command": "ls" });
     assert!(!is_delegate_call(Some("shell"), Some("ls"), Some(&shell)));
 }
+
+/// The real request (claude-agent-acp 0.113.0, `fixtures/acp/claude-agent-acp-0.113.0-mcp-permission.json`,
+/// asked in the `default` mode; the adapter's `auto` mode never asks): the name is
+/// `mcp__fluid__delegate`, the title `fluid: delegate`, and the offered options include an
+/// `allow_always` that must never be chosen.
+#[test]
+fn claudes_delegate_request_is_allowed_once_and_other_mcp_tools_are_not() {
+    let request: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/acp/claude-agent-acp-0.113.0-mcp-permission.json"
+    ))
+    .expect("recorded request");
+    let call = &request["params"]["toolCall"];
+    let (name, title) = (call["name"].as_str(), call["title"].as_str());
+    assert_eq!(
+        (name, title),
+        (Some("mcp__fluid__delegate"), Some("fluid: delegate"))
+    );
+    assert!(is_delegate_call(name, title, Some(&call["rawInput"])));
+    let options: Vec<PermissionOption> =
+        serde_json::from_value(request["params"]["options"].clone()).expect("options");
+    assert_eq!(
+        choose_delegate(&options).map(|id| id.to_string()),
+        Some("allow-once".to_string())
+    );
+    // Another server's delegate, and another tool of ours, stay out.
+    assert!(!is_delegate_call(
+        Some("mcp__other__delegate"),
+        Some("other: delegate"),
+        None
+    ));
+    assert!(!is_delegate_call(
+        Some("mcp__fluid__other"),
+        Some("fluid: other"),
+        None
+    ));
+}
