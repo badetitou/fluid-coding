@@ -1,5 +1,6 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { sourceMark, statusLabel, taskDescription, taskOpenUrl } from '../lib/tasks';
+import { TaskChecksIcon } from './TaskChecksIcon';
 
 /** What a card's buttons do. Each one runs the same action as dropping the card on that column. */
 export interface TaskCardActions {
@@ -15,9 +16,11 @@ interface TaskCardProps {
   selected: boolean;
   onSelect: (key: string) => void;
   actions: TaskCardActions;
+  /** Aggregated CI state read once for the whole board; undefined means no linked request. */
+  checkState?: ChecksState;
 }
 
-export function TaskCard({ task, selected, onSelect, actions }: TaskCardProps) {
+export function TaskCard({ task, selected, onSelect, actions, checkState }: TaskCardProps) {
   const canMerge = task.source === 'local' && task.status === 'in_review' && Boolean(task.branch);
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
@@ -42,6 +45,7 @@ export function TaskCard({ task, selected, onSelect, actions }: TaskCardProps) {
           {task.parent ? <span className="task-sub">sub</span> : null}
           {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
         </span>
+        {task.source === 'github' ? <TaskChecksIcon state={checkState} /> : null}
         {openUrl ? (
           <a
             className="task-card-open"

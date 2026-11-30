@@ -19,13 +19,18 @@ export function useTasksBoard() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [checksRevision, setChecksRevision] = useState(0);
   const reloadWorkspace = useReloadWorkspace();
 
   const [refreshState, dispatchRefresh] = useReducer(reduceTaskRefresh, initialTaskRefreshState);
 
+  /** The grouped CI read follows a board refresh or a card action, never a card render. */
+  const bumpChecks = useCallback(() => setChecksRevision((revision) => revision + 1), []);
+
   // A failed reload keeps the last loaded tasks; only the refresh state records the error.
   const refresh = useCallback(async () => {
     dispatchRefresh({ type: 'started' });
+    bumpChecks();
     try {
       const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings().catch((): TaskWarning[] => [])]);
       setTasks(loaded);
@@ -34,7 +39,7 @@ export function useTasksBoard() {
     } catch (cause) {
       dispatchRefresh({ type: 'failed', message: cause instanceof Error ? cause.message : 'failed to load tasks' });
     }
-  }, []);
+  }, [bumpChecks]);
 
   useEffect(() => {
     void refresh();
@@ -84,12 +89,13 @@ export function useTasksBoard() {
         const merged = await api.mergeTask(key);
         setTasks((current) => current.map((task) => (task.key === key ? merged : task)));
         setNotice(`Merged ${merged.branch ?? key} into the main checkout and closed ${key}.`);
+        bumpChecks();
         await reloadWorkspace();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'failed to merge task');
       }
     },
-    [reloadWorkspace],
+    [bumpChecks, reloadWorkspace],
   );
 
   const create = useCallback(
@@ -129,12 +135,13 @@ export function useTasksBoard() {
           worktree: started.worktree,
           agent: started.agent,
         });
+        bumpChecks();
         await reloadWorkspace();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'failed to start work');
       }
     },
-    [reloadWorkspace],
+    [bumpChecks, reloadWorkspace],
   );
 
   const comment = useCallback(
@@ -177,6 +184,7 @@ export function useTasksBoard() {
     setNotice,
     dismissError: () => setError(null),
     refreshState,
+    checksRevision,
     setSearch,
     setSource,
     setSelectedKey,

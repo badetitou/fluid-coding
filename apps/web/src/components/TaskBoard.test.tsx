@@ -40,4 +40,19 @@ describe('TaskBoard', () => {
     expect(markup).toContain('data-status="in_review" data-droppable="true"');
     expect(markup).toContain('data-status="done" data-droppable="true"');
   });
+
+  it('passes one grouped check state down to the matching GitHub card', () => {
+    const github = { ...task('github:o/r#1', 'in_progress'), source: 'github' as const };
+    const markup = renderToStaticMarkup(
+      <TaskBoard
+        tasks={[github]}
+        selectedKey={null}
+        onSelect={noop}
+        onDrop={noop}
+        actions={{ onAdvance: noop, onDelete: noop, onArchive: noop, onReview: noop, onMerge: noop }}
+        checks={{ 'github:o/r#1': 'success' }}
+      />,
+    );
+    expect(markup).toContain('aria-label="CI checks passed"');
+  });
 });

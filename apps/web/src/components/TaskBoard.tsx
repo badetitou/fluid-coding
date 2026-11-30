@@ -1,4 +1,4 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { Task, TaskChecksByKey } from '@fluid-coding/contracts';
 import { groupByStatus, statusLabel, taskStatuses, type BoardStatus } from '../lib/tasks';
 import { dropColumnFor } from '../lib/taskDrop';
 import { TaskCard, type TaskCardActions } from './TaskCard';
@@ -10,9 +10,11 @@ interface TaskBoardProps {
   /** A card dropped on a column: the server runs that column's action (#98). */
   onDrop: (key: string, status: BoardStatus) => void;
   actions: TaskCardActions;
+  /** One grouped CI read for the whole board (#122); no card fetches its own state. */
+  checks?: TaskChecksByKey;
 }
 
-export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions }: TaskBoardProps) {
+export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, checks = {} }: TaskBoardProps) {
   const board = groupByStatus(tasks);
   return (
     <div className="task-board">
@@ -54,6 +56,7 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions }: Tas
                   selected={task.key === selectedKey}
                   onSelect={onSelect}
                   actions={actions}
+                  checkState={checks[task.key]}
                 />
               ))}
             </ul>

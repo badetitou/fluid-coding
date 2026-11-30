@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { TaskSource } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ArchivedTasks } from '../components/ArchivedTasks';
@@ -11,6 +12,7 @@ import { TaskDetail } from '../components/TaskDetail';
 import { TaskRefreshButton, TaskRefreshStatus } from '../components/TaskRefresh';
 import { TaskWarnings } from '../components/TaskWarnings';
 import { useReviewTask } from '../hooks/useReviewTask';
+import { useTaskChecks } from '../hooks/useTaskChecks';
 import { useTaskDrop } from '../hooks/useTaskDrop';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
@@ -23,6 +25,11 @@ export function TasksPage() {
   const { archive } = board;
   const review = useReviewTask();
   const drop = useTaskDrop({ refresh: board.refresh, onNotice: board.setNotice });
+  const githubKeys = useMemo(
+    () => board.tasks.filter((task) => task.source === 'github').map((task) => task.key),
+    [board.tasks],
+  );
+  const checks = useTaskChecks(githubKeys, board.checksRevision);
   const failure = drop.error ?? board.error;
   // Each card button runs the same action as dropping the card on that column (#98).
   const actions: TaskCardActions = {
@@ -85,6 +92,11 @@ export function TasksPage() {
         <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
       <TaskRefreshStatus state={board.refreshState} />
+      {checks.status === 'error' ? (
+        <p className="task-ci-error" role="alert">
+          CI status unavailable: {checks.message}
+        </p>
+      ) : null}
       <TaskWarnings warnings={board.warnings} />
       <ActionNotice
         message={failure}
@@ -115,6 +127,7 @@ export function TasksPage() {
           onSelect={board.setSelectedKey}
           onDrop={(key, status) => void drop.drop(key, status)}
           actions={actions}
+          checks={checks.status === 'ready' ? checks.checks : {}}
         />
         {board.selected ? (
           <TaskDetail
