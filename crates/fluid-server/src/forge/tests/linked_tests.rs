@@ -96,6 +96,36 @@ async fn a_task_without_a_matching_request_gets_an_empty_list() {
 }
 
 #[tokio::test]
+async fn a_batch_lists_the_repository_once_and_omits_tasks_without_a_request() {
+    let mut mock = MockServer::start(ForgeKind::GitHub);
+    let (service, _) = github_service(&mock).await;
+
+    let states = service
+        .linked_check_states(
+            "badetitou/fluid",
+            &[
+                task(3, "forge-port"),
+                task(4, "parser-fix"),
+                task(5, "unrelated"),
+            ],
+        )
+        .await
+        .expect("batch of CI states");
+
+    assert_eq!(states.len(), 2);
+    assert_eq!(states["github:badetitou/fluid#3"], ChecksState::Pending);
+    assert_eq!(states["github:badetitou/fluid#4"], ChecksState::None);
+    assert!(!states.contains_key("github:badetitou/fluid#5"));
+    let pulls = mock
+        .paths()
+        .iter()
+        .filter(|path| path.contains("/pulls?state=all"))
+        .count();
+    assert_eq!(pulls, 1, "one repository listing for the whole batch");
+    mock.stop();
+}
+
+#[tokio::test]
 async fn an_unreachable_forge_is_an_error_not_an_empty_panel() {
     // Port 1 refuses connections: the read must fail visibly instead of looking like "no PRs".
     let service = ForgeService::new(temp_home());

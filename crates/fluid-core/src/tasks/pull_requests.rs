@@ -1,6 +1,8 @@
 //! Pull requests linked to a forge task, and what their CI checks add up to. Pure: the server reads
 //! the forge; this module decides which requests belong to a task and aggregates their checks.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::model::Task;
@@ -59,6 +61,29 @@ pub struct LinkedPullRequest {
 pub struct TaskPullRequests {
     #[serde(default)]
     pub pull_requests: Vec<LinkedPullRequest>,
+}
+
+/// Wire shape of `GET /api/tasks/checks`. One aggregated state per requested task key, so the
+/// board reads every visible card in one request. A key is absent when no request is linked.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskChecks {
+    #[serde(default)]
+    pub checks: BTreeMap<String, ChecksState>,
+}
+
+/// Folds the states of every request linked to one task. A failure wins, then a pending request;
+/// a request without checks does not hide a state carried by another request.
+pub fn merge_check_states(states: impl IntoIterator<Item = ChecksState>) -> ChecksState {
+    use ChecksState::{Failure, None, Pending, Success};
+    states
+        .into_iter()
+        .fold(None, |left, right| match (left, right) {
+            (Failure, _) | (_, Failure) => Failure,
+            (Pending, _) | (_, Pending) => Pending,
+            (Success, _) | (_, Success) => Success,
+            (None, None) => None,
+        })
 }
 
 /// A request belongs to a task when it comes from the task's branch, or its body closes the task's
@@ -129,6 +154,7 @@ mod tests {
     use crate::{ForgeKind, TaskSource, TaskStatus};
 
     const FIXTURE: &str = include_str!("../../../../fixtures/contracts/task-pull-requests.json");
+    const CHECKS_FIXTURE: &str = include_str!("../../../../fixtures/contracts/task-checks.json");
 
     fn check(status: ForgeCheckStatus) -> ForgeCheck {
         ForgeCheck {
@@ -255,6 +281,38 @@ mod tests {
         let back = serde_json::to_string(&parsed).expect("serialize");
         let again: TaskPullRequests = serde_json::from_str(&back).expect("round trip");
         assert_eq!(again, parsed);
+    }
+
+    #[test]
+    fn the_shared_checks_fixture_round_trips_and_leaves_no_pr_absent() {
+        let parsed: TaskChecks = serde_json::from_str(CHECKS_FIXTURE).expect("checks fixture");
+        assert_eq!(
+            parsed.checks.get("github:o/r#1"),
+            Some(&ChecksState::Success)
+        );
+        assert_eq!(
+            parsed.checks.get("github:o/r#2"),
+            Some(&ChecksState::Failure)
+        );
+        assert_eq!(
+            parsed.checks.get("github:o/r#3"),
+            Some(&ChecksState::Pending)
+        );
+        assert_eq!(parsed.checks.get("github:o/r#4"), Some(&ChecksState::None));
+        assert!(!parsed.checks.contains_key("github:o/r#5"));
+        let back = serde_json::to_string(&parsed).expect("serialize");
+        let again: TaskChecks = serde_json::from_str(&back).expect("round trip");
+        assert_eq!(again, parsed);
+    }
+
+    #[test]
+    fn merges_the_states_of_several_linked_requests() {
+        use ChecksState::{Failure, None, Pending, Success};
+        assert_eq!(merge_check_states([]), None);
+        assert_eq!(merge_check_states([None]), None);
+        assert_eq!(merge_check_states([None, Success]), Success);
+        assert_eq!(merge_check_states([Success, Pending]), Pending);
+        assert_eq!(merge_check_states([Pending, Failure, Success]), Failure);
     }
 
     #[test]

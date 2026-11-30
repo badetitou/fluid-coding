@@ -1,0 +1,8 @@
+{
+  "checks": {
+    "github:o/r#1": "success",
+    "github:o/r#2": "failure",
+    "github:o/r#3": "pending",
+    "github:o/r#4": "none"
+  }
+}
