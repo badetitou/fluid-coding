@@ -59,6 +59,14 @@ export const api = {
     );
   },
   /** Sends a reviewer's comment to the agent in the task worktree; the task returns to In Progress. */
+  fixMergeConflict(key: string): Promise<StartTaskResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Merge conflict fixes need the server: run with VITE_API_MODE=server.'));
+    }
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/fix-conflict`, 'POST', {}).then((value) =>
+      startTaskResponseSchema.parse(value),
+    );
+  },
   commentTask(key: string, comment: string): Promise<StartTaskResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Review comments need the server: run with VITE_API_MODE=server.'));

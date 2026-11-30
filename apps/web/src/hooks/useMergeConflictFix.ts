@@ -11,14 +11,14 @@ export interface MergeConflictFixState {
   request: () => Promise<void>;
 }
 
-/** Posts the fix request for one task to its chat and reports whether it is pending or failed. */
+/** Starts the agent on the merge conflict of one task and reports whether it is pending or failed. */
 export function useMergeConflictFix(taskKey: string): MergeConflictFixState {
   const [pending, setPending] = useState(() => pendingKeys.has(taskKey));
   const [error, setError] = useState<string | null>(null);
   const request = async (): Promise<void> => {
     setError(null);
     setPending(true);
-    const result = await requestMergeConflictFix(taskKey, (key, text) => api.commentTask(key, text), pendingKeys);
+    const result = await requestMergeConflictFix(taskKey, (key) => api.fixMergeConflict(key), pendingKeys);
     setPending(false);
     if (!result.ok) setError(result.message);
   };

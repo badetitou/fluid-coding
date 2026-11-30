@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { FIX_CONFLICT_REQUEST, requestMergeConflictFix } from './mergeConflict';
+import { requestMergeConflictFix } from './mergeConflict';
 
 describe('merge conflict fix request', () => {
-  it('posts the fix request to the task chat for that task', async () => {
-    const sent: Array<[string, string]> = [];
+  it('asks the server to fix the conflict of that task', async () => {
+    const sent: string[] = [];
     const result = await requestMergeConflictFix(
       'local:7',
-      async (key, text) => {
-        sent.push([key, text]);
+      async (key) => {
+        sent.push(key);
       },
       new Set(),
     );
     expect(result).toEqual({ ok: true });
-    expect(sent).toEqual([['local:7', FIX_CONFLICT_REQUEST]]);
-    expect(FIX_CONFLICT_REQUEST).toContain('merge conflict');
+    expect(sent).toEqual(['local:7']);
   });
 
   it('refuses a second request for a task that already has one pending', async () => {
