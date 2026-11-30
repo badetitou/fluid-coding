@@ -5,7 +5,8 @@ use std::{
 };
 
 use fluid_core::{
-    AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn, ToolActivity,
+    AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn, RUN_FAILED_PREFIX,
+    ToolActivity,
 };
 
 /// The text segments written before the last tool call of a run. They stay in the settled turn, so
@@ -49,6 +50,11 @@ impl ChatSessionStore {
 
     pub(crate) fn list(&self) -> Result<Vec<ChatSessionSummary>, ChatSessionError> {
         Ok(self.read_all()?.iter().map(ChatSession::summary).collect())
+    }
+
+    /// Every session, newest first, for callers that derive their own view of them.
+    pub(crate) fn sessions(&self) -> Result<Vec<ChatSession>, ChatSessionError> {
+        self.read_all()
     }
 
     /// The most recently updated session, parsed in the same single pass over the files as `list`.
@@ -188,7 +194,7 @@ impl ChatSessionStore {
         let mut session = self.get(id)?;
         if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
             turn.pending = false;
-            turn.messages = vec![format!("The run failed: {error}")];
+            turn.messages = vec![format!("{RUN_FAILED_PREFIX}{error}")];
         }
         session.updated_at = now.to_string();
         self.write(&session)

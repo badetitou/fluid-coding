@@ -21,6 +21,7 @@ mod settings;
 mod setup;
 mod task_archive;
 mod task_checks;
+mod task_chats;
 mod task_comment;
 mod task_drop;
 mod task_forge;
@@ -114,6 +115,7 @@ pub(crate) fn api(state: AppState) -> Router {
             "/tasks/{key}/pull-requests",
             get(task_pull_requests::linked_pull_requests),
         )
+        .route("/tasks/{key}/chats", get(task_chats::task_chats))
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
         .route("/edits", get(edit::list_patches))

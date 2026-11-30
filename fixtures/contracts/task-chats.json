@@ -1,0 +1,28 @@
+{
+  "chats": [
+    {
+      "id": "chat-running",
+      "title": "Show the chats linked to an issue",
+      "status": "running",
+      "updatedAt": "2026-11-30T10:05:00Z",
+      "agent": "claude",
+      "turnCount": 2
+    },
+    {
+      "id": "chat-failed",
+      "title": "First attempt",
+      "status": "failed",
+      "updatedAt": "2026-11-30T09:40:00Z",
+      "agent": "opencode",
+      "turnCount": 1
+    },
+    {
+      "id": "chat-finished",
+      "title": "Intake: what the user asked for, in a very long title that must be clipped by the list instead of widening the panel",
+      "status": "finished",
+      "updatedAt": "2026-11-29T16:00:00Z",
+      "agent": "claude",
+      "turnCount": 3
+    }
+  ]
+}

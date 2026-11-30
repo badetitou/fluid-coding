@@ -56,6 +56,64 @@ fn reads_a_fenced_json_reply() {
 }
 
 #[test]
+fn reads_a_draft_after_braces_in_the_prose() {
+    let text = "I kept {title} and {body} short, then wrote:\n\
+                {\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export CSV\", \
+                \"body\": \"## Context\", \"subtasks\": [\"Add button\"]}}";
+    let reply = parse_reply(text).expect("braced prose");
+    assert_eq!(reply.reply, "Draft ready.");
+    let draft = reply.draft.expect("draft");
+    assert_eq!(draft.title, "Export CSV");
+    assert_eq!(draft.subtasks, vec!["Add button"]);
+}
+
+#[test]
+fn reads_a_draft_after_an_unbalanced_brace_in_the_prose() {
+    let text = "The shape is { roughly -\n\
+                {\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export\"}}\nThanks";
+    let reply = parse_reply(text).expect("unbalanced prose");
+    assert_eq!(reply.draft.expect("draft").title, "Export");
+}
+
+#[test]
+fn reads_a_fenced_json_reply_after_braced_prose() {
+    let text = "I used {markdown} for the body:\n\
+                ```json\n{\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export\"}}\n```\n\
+                Tell me if you want changes.";
+    let reply = parse_reply(text).expect("braced fenced reply");
+    assert_eq!(reply.reply, "Draft ready.");
+    assert_eq!(reply.draft.expect("draft").title, "Export");
+}
+
+#[test]
+fn prefers_the_last_json_object_when_an_example_comes_first() {
+    let text = "Example: {\"reply\": \"Like this.\", \"draft\": {\"title\": \"Example\"}}\n\
+                Final answer:\n\
+                {\"reply\": \"Draft ready.\", \"draft\": {\"title\": \"Export CSV\"}}";
+    let reply = parse_reply(text).expect("example then final");
+    assert_eq!(reply.reply, "Draft ready.");
+    assert_eq!(reply.draft.expect("draft").title, "Export CSV");
+}
+
+#[test]
+fn reads_an_envelope_after_braces_in_the_prose() {
+    let text = "Here it is {as JSON}:\n\
+                {\"agent\":\"task-intake\",\"session\":null,\"patches\":[],\
+                \"messages\":[\"{\\\"reply\\\": \\\"Which scope?\\\", \\\"draft\\\": null}\"]}";
+    let reply = parse_reply(text).expect("envelope in prose");
+    assert_eq!(reply.reply, "Which scope?");
+    assert!(reply.draft.is_none());
+}
+
+#[test]
+fn keeps_a_braced_non_reply_as_a_plain_reply() {
+    let text = "Use {\"title\": \"Example\"} as the shape; I need one more detail.";
+    let reply = parse_reply(text).expect("plain");
+    assert_eq!(reply.reply, text);
+    assert!(reply.draft.is_none());
+}
+
+#[test]
 fn reads_the_reply_inside_an_agent_contract_envelope() {
     let text = r#"{"agent":"task-intake","session":null,"patches":[],"messages":[{"reply":"Which scope?","draft":null}],"narrative":"Read STATUS.md"}"#;
     let reply = parse_reply(text).expect("envelope");
@@ -77,6 +135,21 @@ fn envelope_without_a_reply_stays_a_plain_reply() {
     let reply = parse_reply(text).expect("plain");
     assert_eq!(reply.reply, text);
     assert!(reply.draft.is_none());
+}
+
+#[test]
+fn envelope_with_plain_sentences_becomes_the_reply() {
+    let text = r#"{"agent":"claude-opus-5-5","session":"task-intake","patches":[],"messages":["First point.","Which scope?"],"narrative":"internal note"}"#;
+    let reply = parse_reply(text).expect("plain messages");
+    assert_eq!(reply.reply, "First point.\n\nWhich scope?");
+    assert!(reply.draft.is_none() && reply.set.is_none());
+    assert!(!reply.reply.contains("internal note"));
+}
+
+#[test]
+fn envelope_with_blank_messages_stays_a_plain_reply() {
+    let text = r#"{"agent":"x","session":"s","patches":[],"messages":["  "]}"#;
+    assert_eq!(parse_reply(text).expect("plain").reply, text);
 }
 
 #[test]

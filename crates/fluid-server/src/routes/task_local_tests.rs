@@ -275,3 +275,36 @@ async fn startup_and_reload_both_link_children() {
     assert_eq!(parent["children"], json!(["local:2", "local:3"]));
     fs::remove_dir_all(root).ok();
 }
+
+#[tokio::test]
+async fn patching_autowork_on_a_forge_task_is_refused_and_changes_nothing() {
+    let root = project_copy();
+    let state = AppState::try_new_in(root.clone()).expect("state");
+    let mut task = fluid_core::Task::local(113, "Remote", "2026-11-26T10:00:00Z");
+    task.key = "github:badetitou/fluid#113".into();
+    task.source = fluid_core::TaskSource::Github;
+    state.workspace().await.tasks.write().await.upsert(task);
+    let app = crate::app(state.clone());
+    let (status, error) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/github%3Abadetitou%2Ffluid%23113",
+        json!({ "autowork": true }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(
+        error["error"]
+            .as_str()
+            .is_some_and(|m| m.contains("read-only"))
+    );
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
+    assert!(
+        !tasks
+            .get("github:badetitou/fluid#113")
+            .expect("task")
+            .autowork
+    );
+    fs::remove_dir_all(root).ok();
+}
