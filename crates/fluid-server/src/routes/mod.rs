@@ -21,6 +21,7 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_archive;
+mod task_autowork;
 mod task_chats;
 mod task_checks;
 mod task_comment;
@@ -46,6 +47,7 @@ use axum::{
 
 use crate::AppState;
 
+pub(crate) use task_forge::refresh_for_queue;
 pub(crate) use task_local::mark_in_review;
 pub(crate) use task_start::start_task_by_key;
 

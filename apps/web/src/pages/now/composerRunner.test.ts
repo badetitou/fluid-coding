@@ -6,7 +6,23 @@ import { taskSchema } from '@fluid-coding/contracts';
 import { createComposerRunner, type TaskApi } from './composerRunner';
 
 const draft: TaskIntakeDraft = { title: 'Export CSV', body: '## Context', subtasks: ['Parse'] };
-const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft, set: null };
+const proposal: TaskIntakeReply = { reply: 'Draft ready.', draft, set: null, questions: null };
+const questionReply: TaskIntakeReply = {
+  reply: 'Which screen?',
+  draft: null,
+  set: null,
+  questions: [{
+    id: 'q1',
+    items: [{
+      key: 'screen', header: 'Screen', question: 'Where should it live?',
+      multiple: false, custom: false,
+      options: [
+        { value: 'board', label: 'Task board', description: '' },
+        { value: 'home', label: 'Now', description: '' },
+      ],
+    }],
+  }],
+};
 const start: TaskIntakeStart = { conversationId: 'chat-intake-1', agent: 'fluid' };
 const settled = (id = start.conversationId) =>
   ({ id, turns: [{ pending: false }] }) as unknown as ChatSession;
@@ -27,7 +43,13 @@ function taskFor(input: TaskDraft, key: string): Task {
 }
 
 /** A fake API whose start, result and creation resolve when the test says so. */
-function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; resultFails?: boolean; reply?: TaskIntakeReply } = {}) {
+function fakeApi(options: {
+  mode?: 'server' | 'mock';
+  createFailsOn?: number;
+  resultFails?: boolean;
+  reply?: TaskIntakeReply;
+  replies?: TaskIntakeReply[];
+} = {}) {
   const intakeCalls: number[] = [];
   const intakeThreads: Array<string | undefined> = [];
   const intakeSets: Array<TaskIntakeSetItem[] | undefined> = [];
@@ -35,6 +57,7 @@ function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; re
   const creates: TaskDraft[] = [];
   const pendingStarts: Array<() => void> = [];
   const pendingResults: Array<() => void> = [];
+  const replies = options.replies ?? [options.reply ?? proposal];
   const client: TaskApi = {
     mode: options.mode ?? 'server',
     intakeTask(messages, conversationId, currentSet) {
@@ -46,7 +69,8 @@ function fakeApi(options: { mode?: 'server' | 'mock'; createFailsOn?: number; re
     intakeResult(id) {
       resultCalls.push(id);
       if (options.resultFails) return Promise.reject(new Error('the intake agent failed: boom'));
-      return new Promise<TaskIntakeReply>((resolve) => pendingResults.push(() => resolve(options.reply ?? proposal)));
+      const reply = replies.shift() ?? proposal;
+      return new Promise<TaskIntakeReply>((resolve) => pendingResults.push(() => resolve(reply)));
     },
     createTask(input) {
       creates.push(input);
@@ -139,6 +163,26 @@ describe('createComposerRunner', () => {
     expect(api.intakeCalls).toEqual([1, 3]);
   });
 
+  it('answers contract questions in the same conversation and settles the follow-up', async () => {
+    const api = fakeApi({ replies: [questionReply, proposal] });
+    const runner = createComposerRunner(api.client, () => undefined);
+    runner.setInput('Export CSV');
+    await completeIntake(api, runner);
+    expect(runner.getState().questions).toEqual(questionReply.questions);
+
+    runner.answerQuestions('Answers:\nScreen: Task board');
+    api.resolveStart();
+    await flush();
+    expect(api.intakeThreads).toEqual([undefined, start.conversationId]);
+    expect(api.intakeCalls).toEqual([1, 3]);
+    expect(runner.getState().messages.at(-1)).toEqual({ role: 'user', content: 'Answers:\nScreen: Task board' });
+
+    runner.intakeSettled(settled());
+    api.resolveResult();
+    await flush();
+    expect(runner.getState()).toMatchObject({ phase: 'proposed', questions: [], draft });
+  });
+
   it('a new issue after Create starts a new conversation', async () => {
     const api = fakeApi();
     const runner = createComposerRunner(api.client, () => undefined);
@@ -213,6 +257,7 @@ const setReply: TaskIntakeReply = {
     { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
     { ref: 'p', title: 'Export', body: 'Context', parent: null, related: [] },
   ],
+  questions: null,
 };
 
 describe('createComposerRunner: a proposed set (#99)', () => {
