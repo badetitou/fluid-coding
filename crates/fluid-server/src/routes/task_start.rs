@@ -85,6 +85,7 @@ pub(crate) async fn start_run(
     let conversation_id = agents::new_conversation_id();
     let request = AgentRequest {
         model: None,
+        attachments: Vec::new(),
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: fluid_core::handoff_prompt_for(&brief, &task),

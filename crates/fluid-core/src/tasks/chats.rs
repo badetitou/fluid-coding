@@ -92,6 +92,7 @@ mod tests {
                 created_at: "2026-11-30T10:00:00Z".into(),
                 pending,
                 tools: Vec::new(),
+                attachments: Vec::new(),
             }],
         }
     }
