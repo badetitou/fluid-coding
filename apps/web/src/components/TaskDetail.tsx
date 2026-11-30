@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import type { Task, TaskBrief, TaskPatch } from '@fluid-coding/contracts';
-import { acceptanceProgress, autoworkDisabledReason } from '../lib/tasks';
+import type { Task, TaskBrief } from '@fluid-coding/contracts';
+import { acceptanceProgress } from '../lib/tasks';
 import { takesReviewComment } from '../lib/taskComment';
+import { TaskBreadcrumb } from './TaskBreadcrumb';
+import { TaskDetailActions, type TaskDetailHandlers } from './TaskDetailActions';
+import { TaskNestingPanel, type TaskNesting } from './TaskNestingPanel';
 import { TaskChats } from './TaskChats';
 import { TaskPullRequests } from './TaskPullRequests';
 import { TaskReviewComment } from './TaskReviewComment';
@@ -9,22 +11,18 @@ import { TaskReviewComment } from './TaskReviewComment';
 interface TaskDetailProps {
   task: Task;
   brief: TaskBrief | null;
-  onMove: (key: string, patch: TaskPatch) => void;
-  onStart: (key: string) => void;
-  onReview: (task: Task) => void;
-  onAnalyse: (task: Task) => void;
-  onComment: (key: string, comment: string) => void;
+  handlers: TaskDetailHandlers;
+  nesting: TaskNesting;
 }
 
-export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, onComment }: TaskDetailProps) {
-  const [copied, setCopied] = useState(false);
-  const autoworkReason = autoworkDisabledReason(task);
+export function TaskDetail({ task, brief, handlers, nesting }: TaskDetailProps) {
   return (
     <aside className="task-detail panel">
+      <TaskBreadcrumb task={task} canBack={nesting.canBack} onOpen={nesting.onOpen} onBack={nesting.onBack} />
       <div className="panel-head">
         <div className="panel-heading">
           <p className="eyebrow">Task brief · {task.source}</p>
-          <h2 className="panel-title">{task.title}</h2>
+          <h2 className="panel-title" title={task.title}>{task.title}</h2>
         </div>
         <span className="task-detail-id">#{task.number ?? '?'}</span>
       </div>
@@ -64,74 +62,17 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
         ) : (
           <p className="muted">Building the brief…</p>
         )}
+        <TaskNestingPanel task={task} nesting={nesting} />
         <TaskChats taskKey={task.key} />
         {task.source === 'github' ? <TaskPullRequests taskKey={task.key} /> : null}
-        {takesReviewComment(task) ? <TaskReviewComment onSend={(text) => onComment(task.key, text)} /> : null}
+        {takesReviewComment(task) ? <TaskReviewComment onSend={(text) => handlers.onComment(task.key, text)} /> : null}
         {task.links.pullRequests.map((url) => (
           <a key={url} className="brief-link" href={url} target="_blank" rel="noreferrer">
             Open pull request ↗
           </a>
         ))}
       </div>
-      <div className="panel-actions">
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => {
-            if (!brief) return;
-            void navigator.clipboard?.writeText(brief.branch).then(() => setCopied(true));
-          }}
-          disabled={!brief}
-        >
-          {copied ? 'Copied' : 'Copy branch'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => onMove(task.key, { autowork: !task.autowork })}
-          disabled={autoworkReason !== null}
-          title={autoworkReason ?? 'When enabled, the global autowork queue can start this task when no agent is running.'}
-        >
-          {task.autowork ? 'Autowork on' : 'Set autowork'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => onStart(task.key)}
-          title="Create an isolated worktree and run the Fluid Agent on this brief"
-        >
-          Start work
-        </button>
-        {task.status === 'in_review' && task.branch ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary btn-small"
-              onClick={() => onReview(task)}
-              title="Scope the views to this worktree and open the changes"
-            >
-              Review changes
-            </button>
-            <button
-              type="button"
-              className="btn btn-small"
-              onClick={() => onAnalyse(task)}
-              title="Scope the views to this worktree and inspect the agent run"
-            >
-              Analyse run
-            </button>
-          </>
-        ) : null}
-        {task.source === 'local' ? (
-          <button
-            type="button"
-            className="btn btn-primary btn-small"
-            onClick={() => onMove(task.key, { status: 'in_review' })}
-          >
-            Send to review
-          </button>
-        ) : null}
-      </div>
+      <TaskDetailActions task={task} brief={brief} handlers={handlers} />
     </aside>
   );
 }

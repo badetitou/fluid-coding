@@ -29,6 +29,22 @@ async fn tasks_are_listed_filtered_and_fetched() {
 }
 
 #[tokio::test]
+async fn the_task_responses_carry_the_derived_nesting() {
+    let (_, parent) = get("/api/tasks/local%3A12").await;
+    assert_eq!(parent["childCounts"]["total"], 1);
+    assert_eq!(parent["childCounts"]["done"], 0);
+    assert_eq!(parent["childItems"][0]["key"], "local:13");
+    let (_, list) = get("/api/tasks").await;
+    let child = list
+        .as_array()
+        .and_then(|tasks| tasks.iter().find(|task| task["key"] == "local:13"))
+        .expect("child");
+    assert_eq!(child["parentTitle"], "Add task tracking to fluid-coding");
+    assert_eq!(child["parentStatus"], "in_progress");
+    assert!(child.get("childCounts").is_none());
+}
+
+#[tokio::test]
 async fn task_brief_and_markdown_are_generated() {
     let (status, brief) =
         get("/api/tasks/local%3A12/brief?files=AGENTS.md&commands=cargo%20test").await;

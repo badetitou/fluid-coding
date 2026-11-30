@@ -172,6 +172,7 @@ export function useTasksBoard() {
   return {
     archive,
     tasks: visible,
+    allTasks: tasks,
     selected: tasks.find((task) => task.key === selectedKey) ?? null,
     brief,
     warnings,

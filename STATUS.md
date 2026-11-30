@@ -16,6 +16,11 @@ Updated: 2026-11-30
   agent, language, narrative and editor ports defined in `fluid-core`.
 - **Task tracking decision adopted ([ADR-0011](./docs/decisions/ADR-0011-task-tracking.md)): one
   normalized Task domain for local, GitHub and GitLab workflows; local writes only.**
+- **Sub-tasks nest on the Board and in the task panel (#150, `docs/design/sub-task-nesting.md`).**
+  `fluid-core` `tasks/nesting.rs` derives `childItems`, `childCounts` and `parentTitle`/`parentStatus` from
+  `parent` links (local and forge alike); a parent card shows progress and an expandable child list, a
+  sub-task shows a parent chip, and the panel lists sub-tasks with a breadcrumb and Back (Alt+Left).
+  Moving a parent to Done with open children returns `openChildren`; nothing cascades.
 - Local installable app delivered: embedded web in a Rust binary, macOS `.app`, local install script
   and a fluid-derived logo. Dogfood target is the installed app, not only `pnpm dev`.
 - **Private prerelease**: `v0.1.0-alpha.5`, arm64 `.app` archive plus `SHA256SUMS.txt`. It opens a

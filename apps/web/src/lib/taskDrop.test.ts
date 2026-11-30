@@ -34,5 +34,9 @@ describe('drop notice', () => {
     expect(dropNotice(response({ action: 'none' }))).toBeNull();
     expect(dropNotice(response({ action: 'review', reviewBranch: '7-drop-me' }))).toBe('Opened 7-drop-me in Changes.');
     expect(dropNotice(response({ action: 'merge' }))).toBe('Merged the work of local:7 and closed it.');
+    expect(dropNotice(response({ action: 'merge', openChildren: 3 }))).toBe(
+      'Merged the work of local:7 and closed it. 3 sub-tasks still open.',
+    );
+    expect(dropNotice(response({ action: 'none', openChildren: 1 }))).toBe('1 sub-task still open.');
   });
 });

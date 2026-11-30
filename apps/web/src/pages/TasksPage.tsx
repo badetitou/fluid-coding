@@ -14,6 +14,7 @@ import { TaskWarnings } from '../components/TaskWarnings';
 import { useReviewTask } from '../hooks/useReviewTask';
 import { useTaskChecks } from '../hooks/useTaskChecks';
 import { useTaskDrop } from '../hooks/useTaskDrop';
+import { useTaskNesting } from '../hooks/useTaskNesting';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
 import { nextStatus, openCount } from '../lib/tasks';
@@ -30,6 +31,13 @@ export function TasksPage() {
     [board.tasks],
   );
   const checks = useTaskChecks(githubKeys, board.checksRevision);
+  const { nesting, select } = useTaskNesting({
+    tasks: board.allTasks,
+    selected: board.selected,
+    setSelectedKey: board.setSelectedKey,
+    refreshState: board.refreshState,
+    refresh: board.refresh,
+  });
   const failure = drop.error ?? board.error;
   // Each card button runs the same action as dropping the card on that column (#98).
   const actions: TaskCardActions = {
@@ -124,20 +132,23 @@ export function TasksPage() {
         <TaskBoard
           tasks={board.tasks}
           selectedKey={board.selected?.key ?? null}
-          onSelect={board.setSelectedKey}
+          onSelect={select}
           onDrop={(key, status) => void drop.drop(key, status)}
           actions={actions}
           checks={checks.status === 'ready' ? checks.checks : {}}
         />
-        {board.selected ? (
+        {board.selected && nesting ? (
           <TaskDetail
             task={board.selected}
             brief={board.brief}
-            onMove={board.move}
-            onStart={board.start}
-            onReview={(task) => void review.review(task)}
-            onAnalyse={(task) => void review.analyse(task)}
-            onComment={(key, text) => void board.comment(key, text)}
+            nesting={nesting}
+            handlers={{
+              onMove: board.move,
+              onStart: board.start,
+              onReview: (task) => void review.review(task),
+              onAnalyse: (task) => void review.analyse(task),
+              onComment: (key, text) => void board.comment(key, text),
+            }}
           />
         ) : (
           <aside className="task-detail panel">

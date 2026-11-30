@@ -36,6 +36,9 @@ pub(crate) struct DropResponse {
     /// Set when the drop moved the user into a worktree: the branch that is now in view.
     #[serde(skip_serializing_if = "Option::is_none")]
     review_branch: Option<String>,
+    /// Set when the task moved to Done while sub-tasks are still open. Nothing cascades (#150).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    open_children: Option<usize>,
 }
 
 pub(crate) async fn drop_on_column(
@@ -53,6 +56,7 @@ pub(crate) async fn drop_on_column(
             task,
             started: None,
             review_branch: None,
+            open_children: None,
         },
         DropAction::Start => {
             let context = TaskContext {
@@ -66,6 +70,7 @@ pub(crate) async fn drop_on_column(
                 task: current_task(&state, &key).await?,
                 started: Some(started),
                 review_branch: None,
+                open_children: None,
             }
         }
         DropAction::OpenWorktree { branch } => {
@@ -75,6 +80,7 @@ pub(crate) async fn drop_on_column(
                 task,
                 started: None,
                 review_branch: Some(branch),
+                open_children: None,
             }
         }
         DropAction::Merge => {
@@ -83,9 +89,11 @@ pub(crate) async fn drop_on_column(
             } else {
                 task_merge::merge_forge(&state, &key).await?
             };
+            let nested = current_task(&state, &key).await.unwrap_or(merged);
             DropResponse {
                 action: "merge",
-                task: merged,
+                open_children: open_children(&nested),
+                task: nested,
                 started: None,
                 review_branch: None,
             }
@@ -98,9 +106,14 @@ async fn current_task(state: &AppState, key: &str) -> Result<Task, ApiError> {
     let workspace = state.workspace().await;
     let tasks = workspace.tasks.read().await;
     tasks
-        .get(key)
-        .cloned()
+        .get_nested(key)
         .ok_or_else(|| ApiError::not_found("task not found"))
+}
+
+/// Sub-tasks not yet done, or `None` when there are none to warn about.
+fn open_children(task: &Task) -> Option<usize> {
+    let counts = task.nesting.child_counts?;
+    Some(counts.total - counts.done).filter(|open| *open > 0)
 }
 
 #[cfg(test)]

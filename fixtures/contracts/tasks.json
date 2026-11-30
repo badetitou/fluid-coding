@@ -25,7 +25,20 @@
       "changes": [],
       "pullRequests": []
     },
-    "autowork": false
+    "autowork": false,
+    "childItems": [
+      {
+        "key": "local:13",
+        "number": 13,
+        "title": "Wire task briefs to agent dock",
+        "status": "todo"
+      }
+    ],
+    "childCounts": {
+      "total": 1,
+      "done": 0,
+      "inProgress": 0
+    }
   },
   {
     "version": 1,
@@ -50,7 +63,9 @@
       "changes": [],
       "pullRequests": []
     },
-    "autowork": false
+    "autowork": false,
+    "parentTitle": "Add task tracking to fluid-coding",
+    "parentStatus": "in_progress"
   },
   {
     "version": 1,

@@ -92,6 +92,7 @@ pub fn parse_local_issue(text: &str) -> Result<ParsedIssue, TaskError> {
             changes: list(&meta, "changes"),
             pull_requests: list(&meta, "pull_requests"),
         },
+        nesting: Default::default(),
     };
     Ok(ParsedIssue {
         task,

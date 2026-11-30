@@ -27,6 +27,23 @@ export const taskLinksSchema = z.object({
 });
 export type TaskLinks = z.infer<typeof taskLinksSchema>;
 
+/** One sub-task as its parent lists it (derived by Rust from the `parent` links). */
+export const taskChildSchema = z.object({
+  key: z.string().min(1),
+  number: z.number().int().positive().optional(),
+  title: z.string().min(1),
+  status: taskStatusSchema,
+});
+export type TaskChild = z.infer<typeof taskChildSchema>;
+
+/** Progress of a parent: `total` is the real count even when `childItems` is capped. */
+export const childCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  done: z.number().int().nonnegative(),
+  inProgress: z.number().int().nonnegative(),
+});
+export type ChildCounts = z.infer<typeof childCountsSchema>;
+
 export const taskSchema = z.object({
   version: z.literal(1),
   /** `local:12`, `github:owner/repo#12` or `gitlab:host/group/project#3`. */
@@ -48,6 +65,12 @@ export const taskSchema = z.object({
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   links: taskLinksSchema.default({ symbols: [], cells: [], changes: [], pullRequests: [] }),
+  /** Derived by Rust in API responses (#150): sub-tasks by number, capped; see `childCounts.total`. */
+  childItems: z.array(taskChildSchema).optional(),
+  childCounts: childCountsSchema.optional(),
+  /** On a sub-task: its parent's title and status, so the chip needs no lookup. */
+  parentTitle: z.string().optional(),
+  parentStatus: taskStatusSchema.optional(),
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -201,6 +224,8 @@ export const taskDropResponseSchema = z.object({
   task: taskSchema,
   started: startTaskResponseSchema.optional(),
   reviewBranch: z.string().min(1).optional(),
+  /** Sub-tasks still open when the task moved to Done. The server does not cascade (#150). */
+  openChildren: z.number().int().positive().optional(),
 });
 export type TaskDropResponse = z.infer<typeof taskDropResponseSchema>;
 

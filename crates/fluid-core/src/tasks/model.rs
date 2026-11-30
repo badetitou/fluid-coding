@@ -150,6 +150,9 @@ pub struct Task {
     pub updated_at: String,
     #[serde(default)]
     pub links: TaskLinks,
+    /// Derived sub-task fields of an API response (#150); never stored.
+    #[serde(flatten)]
+    pub nesting: super::nesting::TaskNesting,
 }
 
 fn default_version() -> u32 {
@@ -178,6 +181,7 @@ impl Task {
             created_at: now.to_string(),
             updated_at: now.to_string(),
             links: TaskLinks::default(),
+            nesting: Default::default(),
         }
     }
 

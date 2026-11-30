@@ -137,6 +137,7 @@ pub fn github_issue_task(slug: &str, issue: &Value) -> Option<Task> {
         created_at: issue.get("created_at")?.as_str()?.to_string(),
         updated_at: issue.get("updated_at")?.as_str()?.to_string(),
         links: TaskLinks::default(),
+        nesting: Default::default(),
     })
 }
 
@@ -188,6 +189,7 @@ pub fn gitlab_issue_task(slug: &str, issue: &Value) -> Option<Task> {
         created_at: issue.get("created_at")?.as_str()?.to_string(),
         updated_at: issue.get("updated_at")?.as_str()?.to_string(),
         links: TaskLinks::default(),
+        nesting: Default::default(),
     })
 }
 
