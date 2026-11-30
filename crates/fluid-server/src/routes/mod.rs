@@ -20,6 +20,7 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_archive;
+mod task_checks;
 mod task_comment;
 mod task_drop;
 mod task_forge;
@@ -95,6 +96,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
+        .route("/tasks/checks", get(task_checks::task_checks))
         .route("/tasks/intake", post(task_intake::intake))
         .route("/tasks/intake/{conversation_id}", get(task_intake::result))
         .route("/tasks/warnings", get(task_local::warnings))

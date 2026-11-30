@@ -8,6 +8,7 @@ export * from './language-provider';
 export * from './mcp-tools';
 export * from './tasks';
 export * from './task-pull-requests';
+export * from './task-checks';
 export * from './teams';
 export * from './tools';
 export * from './edit';
