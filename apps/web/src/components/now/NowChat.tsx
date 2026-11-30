@@ -14,7 +14,7 @@ interface NowChatProps {
 
 /** The Home conversation: my messages as right-aligned bubbles, the agent's replies as a live run. */
 export function NowChat({ controller, agentLabel }: NowChatProps) {
-  const { messages, phase, draft, set, progress, sent, conversationId } = controller;
+  const { messages, phase, draft, set, progress, sent, conversationId, offline } = controller;
   const questions = controller.questions ?? [];
   const proposed = hasProposal(draft, set);
   const asking = phase === 'asking';
@@ -48,7 +48,7 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
         ) : null}
         {questions.length > 0 && !asking ? (
           <li className="now-chat-questions">
-            <IntakeQuestionCard questions={questions}
+            <IntakeQuestionCard questions={questions} disabled={offline}
               onSubmit={(answer) => controller.answerQuestions(answer)} />
           </li>
         ) : null}

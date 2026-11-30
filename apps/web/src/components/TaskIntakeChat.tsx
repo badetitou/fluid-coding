@@ -69,6 +69,9 @@ export function TaskIntakeChat({ onDraft }: TaskIntakeChatProps) {
       setThreadId(started.conversationId);
       setConversationId(started.conversationId);
     } catch (cause) {
+      // The run never started: drop the turn we just appended so a retry cannot duplicate it.
+      setMessages(messages);
+      if (answer === undefined) setInput(content);
       setError(cause instanceof Error ? cause.message : 'the intake failed');
       setPending(false);
     }

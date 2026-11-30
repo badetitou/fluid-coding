@@ -75,7 +75,8 @@ export function TaskComposer({ controller, projectName, chat, inChat = false }: 
           onDiscard={controller.discard} />
       ) : null}
       {questions.length > 0 && phase !== 'asking' && !inChat ? (
-        <IntakeQuestionCard questions={questions} onSubmit={controller.answerQuestions} />
+        <IntakeQuestionCard questions={questions} disabled={offline}
+          onSubmit={controller.answerQuestions} />
       ) : null}
       {error ? <p className="dock-notice" role="alert">{error}</p> : null}
       {activeChat.error ? <p className="dock-notice" role="alert">{activeChat.error}</p> : null}
