@@ -4,6 +4,7 @@ members = [
   "crates/fluid-cli",
   "crates/fluid-core",
   "crates/fluid-index",
+  "crates/fluid-mcp",
   "crates/fluid-server",
   "crates/fluid-wasm",
 ]

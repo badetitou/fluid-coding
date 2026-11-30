@@ -13,6 +13,9 @@ usage: fluid-coding [PROJECT_PATH] [--workspace <path>] [--port <n>] [--no-open]
   --no-open     do not open the app (native window on macOS, browser elsewhere)
   --print-url   print only the URL on stdout (still serves until Ctrl-C)
   --help        show this help
+
+subcommand: fluid-coding mcp --server <url> --run <run-id>   (token in FLUID_MCP_TOKEN)
+  serves the MCP `delegate` tool over stdio for team runs
 ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +25,21 @@ pub(crate) struct Options {
     pub print_url: bool,
     /// Canonical project directory; `None` keeps the inherited `FLUID_WORKSPACE`/current directory.
     pub workspace: Option<PathBuf>,
+}
+
+/// Arguments after `mcp` when the first argument selects the MCP bridge subcommand.
+pub(crate) fn mcp_args<I, S>(args: I) -> Option<Vec<String>>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut args = args.into_iter().skip(1);
+    match args.next() {
+        Some(first) if first.as_ref() == "mcp" => {
+            Some(args.map(|a| a.as_ref().to_owned()).collect())
+        }
+        _ => None,
+    }
 }
 
 /// `None` means `--help` was requested.
@@ -246,6 +264,14 @@ mod tests {
             parse(["fluid-coding", "--port"]),
             Err(AppError::Usage(_))
         ));
+    }
+
+    #[test]
+    fn mcp_subcommand_is_only_the_first_argument() {
+        let rest = mcp_args(["fluid-coding", "mcp", "--run", "r1"]).unwrap();
+        assert_eq!(rest, ["--run", "r1"]);
+        assert!(mcp_args(["fluid-coding"]).is_none());
+        assert!(mcp_args(["fluid-coding", "--no-open", "mcp"]).is_none());
     }
 
     #[test]

@@ -1,0 +1,21 @@
+[package]
+name = "fluid-mcp"
+description = "MCP stdio bridge exposing the fluid-coding `delegate` tool."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+rmcp = { version = "3.12", features = ["server", "transport-io"] }
+tokio = { workspace = true, features = ["time", "io-std"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+# Rustls only: never pull OpenSSL.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+
+[dev-dependencies]
+rmcp = { version = "3.12", features = ["client", "server", "transport-io", "transport-child-process"] }
