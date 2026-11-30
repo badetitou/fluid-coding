@@ -26,6 +26,7 @@ mod task_chats;
 mod task_checks;
 mod task_comment;
 mod task_drop;
+mod task_fix_conflict;
 mod task_forge;
 mod task_intake;
 mod task_intake_reply;
@@ -123,6 +124,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/drop", post(task_drop::drop_on_column))
         .route("/tasks/{key}/start", post(task_start::start_task))
         .route("/tasks/{key}/comment", post(task_comment::comment_task))
+        .route(
+            "/tasks/{key}/fix-conflict",
+            post(task_fix_conflict::fix_conflict),
+        )
         .route(
             "/tasks/{key}/pull-requests",
             get(task_pull_requests::linked_pull_requests),

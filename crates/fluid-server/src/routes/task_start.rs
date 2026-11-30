@@ -5,7 +5,9 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use fluid_core::{AgentRequest, TaskContext, TrustMode, make_brief};
+use fluid_core::{
+    AgentRequest, Task, TaskBrief, TaskContext, TrustMode, handoff_prompt_for, make_brief,
+};
 
 use super::tasks::{BriefQuery, brief_context};
 use crate::{AppState, agents, error::ApiError};
@@ -46,6 +48,17 @@ pub(crate) async fn start_run(
     state: &AppState,
     key: &str,
     context: &TaskContext,
+) -> Result<StartTaskResponse, ApiError> {
+    start_run_with(state, key, context, handoff_prompt_for).await
+}
+
+/// The start flow with the run's prompt chosen by the caller: the handoff for a start, or a fix
+/// instruction for a merge conflict. The worktree, the conversation and the background run are the same.
+pub(crate) async fn start_run_with(
+    state: &AppState,
+    key: &str,
+    context: &TaskContext,
+    build_prompt: fn(&TaskBrief, &Task) -> String,
 ) -> Result<StartTaskResponse, ApiError> {
     let workspace = state.workspace().await;
     let task = workspace
@@ -88,7 +101,7 @@ pub(crate) async fn start_run(
         attachments: Vec::new(),
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
-        prompt: fluid_core::handoff_prompt_for(&brief, &task),
+        prompt: build_prompt(&brief, &task),
         // The task worktree is the isolation: the agent edits, runs the checks and commits there.
         trust: TrustMode::Auto,
         files: context.files_to_read.clone(),
