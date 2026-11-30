@@ -101,22 +101,24 @@ impl ChatSessionStore {
         request: &AgentRequest,
         now: &str,
     ) -> Result<ChatSession, ChatSessionError> {
-        self.start_run_with_title(id, provider, request, now, None)
+        self.start_run_with_title(id, provider, request, &request.prompt, now, None)
     }
 
     /// A caller that already knows the user's words (task intake) can name the conversation after
-    /// them, instead of after the agent's prompt instructions.
+    /// them, and store them as the turn's prompt. `request.prompt` may carry instructions and the
+    /// transcript for the agent; those must not be shown back to the user as their own message.
     pub(crate) fn start_run_with_title(
         &self,
         id: &str,
         provider: &str,
         request: &AgentRequest,
+        shown_prompt: &str,
         now: &str,
         title: Option<&str>,
     ) -> Result<ChatSession, ChatSessionError> {
         let path = self.path(id)?;
         let turn = ChatTurn {
-            prompt: request.prompt.clone(),
+            prompt: shown_prompt.to_string(),
             agent_session: String::new(),
             messages: Vec::new(),
             patches: Vec::new(),
@@ -140,7 +142,7 @@ impl ChatSessionStore {
                 id: id.to_string(),
                 title: title
                     .map(short_title)
-                    .unwrap_or_else(|| title_from_prompt(&request.prompt)),
+                    .unwrap_or_else(|| title_from_prompt(shown_prompt)),
                 created_at: now.to_string(),
                 updated_at: now.to_string(),
                 task_key: request.task_key.clone(),
@@ -212,7 +214,8 @@ impl ChatSessionStore {
         let path = self.path(id)?;
         // The text and tool calls a background run reported while it ran belong to the turn that settles
         // now. The text written before the last tool call stays, so the calls keep their place in it.
-        let (narration, tools, reported_session) = if path.exists() {
+        // The turn keeps the prompt it was started with, so the user's words stay the shown prompt.
+        let (narration, tools, reported_session, shown_prompt) = if path.exists() {
             self.read_path(&path)?
                 .turns
                 .last()
@@ -222,18 +225,19 @@ impl ChatSessionStore {
                         turn.messages.clone(),
                         turn.tools.clone(),
                         turn.agent_session.clone(),
+                        Some(turn.prompt.clone()),
                     )
                 })
                 .unwrap_or_default()
         } else {
-            (Vec::new(), Vec::new(), String::new())
+            (Vec::new(), Vec::new(), String::new(), None)
         };
         let messages = narration_before_tools(&narration, &tools)
             .into_iter()
             .chain(response.messages.iter().cloned())
             .collect();
         let turn = ChatTurn {
-            prompt: request.prompt.clone(),
+            prompt: shown_prompt.unwrap_or_else(|| request.prompt.clone()),
             // The id the agent reported while running is the one its traces carry; keep it.
             agent_session: if reported_session.is_empty() {
                 response.session.clone()
@@ -445,6 +449,40 @@ mod tests {
             store.get("chat-1"),
             Err(ChatSessionError::NotFound(_))
         ));
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn a_shown_prompt_survives_the_run_and_its_settlement() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .start_run_with_title(
+                "chat-3",
+                "fluid",
+                &request("Full prompt with the transcript"),
+                "Add CSV export",
+                "2026-01-01T00:00:00Z",
+                Some("Add CSV export"),
+            )
+            .expect("start");
+        assert_eq!(
+            store.get("chat-3").expect("get").turns[0].prompt,
+            "Add CSV export"
+        );
+        store
+            .record(
+                "chat-3",
+                "fluid",
+                &request("Full prompt with the transcript"),
+                &response(),
+                "2026-01-01T00:00:01Z",
+            )
+            .expect("record");
+        let settled = store.get("chat-3").expect("get");
+        assert_eq!(settled.turns.len(), 1);
+        assert_eq!(settled.turns[0].prompt, "Add CSV export");
+        assert_eq!(settled.title, "Add CSV export");
         fs::remove_dir_all(root).expect("cleanup");
     }
 

@@ -36,7 +36,7 @@ async fn a_follow_up_continues_the_same_conversation() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         intake_request("Add export"),
-        Some("Add export".into()),
+        "Add export",
     )
     .await
     .expect("first");
@@ -48,7 +48,7 @@ async fn a_follow_up_continues_the_same_conversation() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         follow_up,
-        Some("Add export, board only".into()),
+        "Add export, board only",
     )
     .await
     .expect("follow-up");
@@ -71,7 +71,7 @@ async fn a_follow_up_to_an_unknown_conversation_is_not_found() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         request,
-        None,
+        "Add export",
     )
     .await
     .expect_err("unknown conversation");
@@ -100,7 +100,7 @@ async fn a_follow_up_is_refused_while_the_previous_run_is_pending() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         follow_up,
-        None,
+        "And the board?",
     )
     .await
     .expect_err("pending run");
@@ -130,7 +130,7 @@ async fn a_follow_up_cannot_extend_another_conversation() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         follow_up,
-        None,
+        "And the board?",
     )
     .await
     .expect_err("not an intake");

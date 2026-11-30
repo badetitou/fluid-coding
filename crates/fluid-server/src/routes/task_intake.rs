@@ -87,10 +87,12 @@ pub(crate) async fn intake(
     )
     .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
     let prompt = build_prompt(&request.messages, &request.current_set);
-    let title = request
+    // validate_messages guarantees the last message is the user's, so its words are what the user typed.
+    let words = request
         .messages
         .last()
-        .map(|message| message.content.clone());
+        .map(|message| message.content.clone())
+        .unwrap_or_default();
     let agent_request = AgentRequest {
         model: None,
         attachments: Vec::new(),
@@ -101,18 +103,20 @@ pub(crate) async fn intake(
         files: Vec::new(),
         brief: None,
     };
-    start_intake(&state, agent, agent_request, title)
+    start_intake(&state, agent, agent_request, &words)
         .await
         .map(Json)
 }
 
 /// Registers the durable conversation before spawning the run, so a client can poll it immediately.
+/// `words` is the user's last message: it names a new conversation and is the turn's shown prompt.
+/// The request's prompt carries the transcript and instructions for the agent, never shown as a message.
 /// `root` stays `None`: an intake run never moves a task to review.
 pub(crate) async fn start_intake(
     state: &AppState,
     agent: Box<dyn AgentPort>,
     mut request: AgentRequest,
-    title: Option<String>,
+    words: &str,
 ) -> Result<IntakeStart, ApiError> {
     let conversation_id = match request.conversation_id.take() {
         Some(id) => {
@@ -131,8 +135,9 @@ pub(crate) async fn start_intake(
             &conversation_id,
             agents::FLUID_ID,
             &request,
+            words,
             &crate::time::now_iso(),
-            title.as_deref(),
+            Some(words),
         )?;
     let started = IntakeStart {
         conversation_id: conversation_id.clone(),

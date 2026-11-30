@@ -154,7 +154,7 @@ async fn a_background_run_shows_progress_then_settles_with_a_draft() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         intake_request(&prompt),
-        Some("Add CSV export".into()),
+        "Add CSV export",
     )
     .await
     .expect("start");
@@ -218,7 +218,7 @@ async fn a_failed_run_settles_as_an_error_and_has_no_draft() {
         &state,
         Box::new(StreamingIntake { fail: true }),
         intake_request("Add export"),
-        None,
+        "Add export",
     )
     .await
     .expect("start");
@@ -242,7 +242,7 @@ async fn an_unfinished_run_has_no_result_yet() {
         &state,
         Box::new(StreamingIntake { fail: false }),
         intake_request("Add export"),
-        None,
+        "Add export",
     )
     .await
     .expect("start");
@@ -259,7 +259,7 @@ async fn a_question_answer_reaches_the_follow_up_in_the_same_conversation() {
         &state,
         Box::new(QuestionThenDraft),
         intake_request("Add export"),
-        Some("Add export".into()),
+        "Add export",
     )
     .await
     .expect("first run");
@@ -288,7 +288,7 @@ async fn a_question_answer_reaches_the_follow_up_in_the_same_conversation() {
     );
     let mut follow_up = intake_request(&follow_prompt);
     follow_up.conversation_id = Some(started.conversation_id.clone());
-    let next = start_intake(&state, Box::new(QuestionThenDraft), follow_up, None)
+    let next = start_intake(&state, Box::new(QuestionThenDraft), follow_up, answer)
         .await
         .expect("follow-up run");
     assert_eq!(next.conversation_id, started.conversation_id);
@@ -322,4 +322,31 @@ fn the_start_wire_shape_stays_camel_case() {
         serde_json::to_value(start).expect("json"),
         json!({ "conversationId": "chat-1", "agent": "fluid" })
     );
+}
+
+#[tokio::test]
+async fn the_turn_shows_the_users_words_not_the_transcript_prompt() {
+    let state = test_support::state();
+    let prompt = build_prompt(&[user("Add CSV export")], &[]);
+    let started = start_intake(
+        &state,
+        Box::new(StreamingIntake { fail: false }),
+        intake_request(&prompt),
+        "Add CSV export",
+    )
+    .await
+    .expect("start");
+
+    let running = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .get(&started.conversation_id)
+        .expect("session");
+    assert_eq!(running.turns[0].prompt, "Add CSV export");
+
+    let settled = wait_for_settled(&state, &started.conversation_id).await;
+    assert_eq!(settled.turns[0].prompt, "Add CSV export");
+    assert!(!settled.turns[0].prompt.contains("Conversation so far"));
 }
