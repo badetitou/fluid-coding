@@ -89,7 +89,9 @@ pub fn validate_declared_permissions(
         .iter()
         .find(|permission| !declared.contains(permission))
     {
-        Some(permission) => Err(SetupError::UnknownPermission(permission.as_str().to_string())),
+        Some(permission) => Err(SetupError::UnknownPermission(
+            permission.as_str().to_string(),
+        )),
         None => Ok(()),
     }
 }
@@ -126,7 +128,10 @@ mod tests {
             SetupPermission::from_plugin(PluginPermission::WorkspaceWrite),
             Some(SetupPermission::WorkspaceWrite)
         );
-        assert_eq!(SetupPermission::from_plugin(PluginPermission::TasksRead), None);
+        assert_eq!(
+            SetupPermission::from_plugin(PluginPermission::TasksRead),
+            None
+        );
     }
 
     #[test]

@@ -33,7 +33,10 @@ impl fmt::Display for SetupError {
             Self::Project(error) => write!(formatter, "{error}"),
             Self::UnknownPlugin(id) => write!(formatter, "unknown plugin `{id}`"),
             Self::UnknownPermission(permission) => {
-                write!(formatter, "permission `{permission}` is not declared by an enabled plugin")
+                write!(
+                    formatter,
+                    "permission `{permission}` is not declared by an enabled plugin"
+                )
             }
             Self::PermissionDenied(permissions) => write!(
                 formatter,

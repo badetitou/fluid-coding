@@ -255,6 +255,8 @@ pub struct ChatHints {
     pub root: String,
     pub remote_url: String,
     pub kind: ProjectKind,
+    /// A URL-looking token that failed lexical validation. Never becomes a path.
+    pub invalid_remote_url: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -275,5 +277,3 @@ pub struct SetupFacts {
     pub known_plugins: Vec<PluginManifest>,
     pub enrichment: Option<SetupEnrichment>,
 }
-
-

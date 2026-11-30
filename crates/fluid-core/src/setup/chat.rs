@@ -19,9 +19,21 @@ pub fn parse_chat(text: &str) -> ChatHints {
         .iter()
         .find_map(|token| {
             let trimmed = trim_token(token);
-            validate_remote_repo_url(trimmed).ok().map(|()| trimmed.to_string())
+            validate_remote_repo_url(trimmed)
+                .ok()
+                .map(|()| trimmed.to_string())
         })
         .unwrap_or_default();
+    let invalid_remote_url = if remote_url.is_empty() {
+        tokens
+            .iter()
+            .map(|token| trim_token(token))
+            .find(|token| looks_like_remote_url(token) && validate_remote_repo_url(token).is_err())
+            .unwrap_or_default()
+            .to_string()
+    } else {
+        String::new()
+    };
     let explicit_name = tokens
         .iter()
         .position(|token| {
@@ -54,6 +66,7 @@ pub fn parse_chat(text: &str) -> ChatHints {
         root,
         remote_url,
         kind,
+        invalid_remote_url,
     }
 }
 
@@ -64,7 +77,11 @@ pub fn remote_repo_name(url: &str) -> Option<String> {
     let path = if let Some(rest) = remote.strip_prefix("git@") {
         rest.split_once(':').map(|(_, path)| path)?
     } else {
-        remote.split_once("://")?.1.split_once('/').map(|(_, path)| path)?
+        remote
+            .split_once("://")?
+            .1
+            .split_once('/')
+            .map(|(_, path)| path)?
     };
     let name = path
         .trim_end_matches('/')
@@ -80,6 +97,13 @@ pub fn remote_repo_name(url: &str) -> Option<String> {
 /// Metadata-only root data for a remote project. Upper layers expand and create it at Apply.
 pub fn pharo_metadata_root(repo_key: &str) -> String {
     format!("~/.fluid-coding/projects/{repo_key}")
+}
+
+fn looks_like_remote_url(token: &str) -> bool {
+    token.starts_with("git@")
+        || ["http://", "https://", "ssh://", "git://"]
+            .iter()
+            .any(|scheme| token.to_ascii_lowercase().starts_with(scheme))
 }
 
 fn trim_token(token: &str) -> &str {
@@ -115,6 +139,9 @@ mod tests {
             Some("Model".to_string())
         );
         assert_eq!(remote_repo_name("http://127.0.0.1:4000"), None);
+        let invalid = parse_chat("use https://github.com/only-owner");
+        assert_eq!(invalid.invalid_remote_url, "https://github.com/only-owner");
+        assert_eq!(invalid.kind, ProjectKind::Local);
         assert_eq!(parse_chat("try /not/a/repo.git").kind, ProjectKind::Local);
     }
 
