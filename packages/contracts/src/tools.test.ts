@@ -14,7 +14,7 @@ describe('tool catalogue fixture', () => {
   it('parses every descriptor served by the Rust route', () => {
     const tools = toolCatalogSchema.parse(loadTools());
 
-    expect(tools).toHaveLength(13);
+    expect(tools).toHaveLength(15);
     expect(new Set(tools.map((tool) => tool.name)).size).toBe(tools.length);
     expect(tools.every((tool) => tool.summary.length > 0)).toBe(true);
   });
@@ -26,6 +26,17 @@ describe('tool catalogue fixture', () => {
     expect(writes).toEqual(['upsert_tag', 'propose_patch']);
     expect(tools.map((tool) => tool.name)).not.toContain('cell_symbols');
     expect(tools.map((tool) => tool.name)).not.toContain('get_diff');
+  });
+
+  it('marks open_url as browse: it changes the panel, never files', () => {
+    const tools = toolCatalogSchema.parse(loadTools());
+    const open = tools.find((tool) => tool.name === 'open_url');
+
+    expect(open?.access).toBe('browse');
+    expect(open?.params).toBe('url');
+    expect(tools.filter((tool) => tool.access === 'browse').map((tool) => tool.name)).toEqual([
+      'open_url',
+    ]);
   });
 
   it('rejects an unknown access level', () => {

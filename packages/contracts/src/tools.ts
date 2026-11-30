@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Mirror of `fluid_core::ToolDescriptor`: the server owns the catalogue, this only validates the
 // untrusted HTTP response. No aspirational MCP names are declared here.
 
-export type ToolAccess = 'read' | 'write';
+export type ToolAccess = 'read' | 'browse' | 'write';
 
 export interface ToolDescriptor {
   name: string;
@@ -13,7 +13,7 @@ export interface ToolDescriptor {
   params: string;
 }
 
-export const toolAccessSchema = z.enum(['read', 'write']) satisfies z.ZodType<ToolAccess>;
+export const toolAccessSchema = z.enum(['read', 'browse', 'write']) satisfies z.ZodType<ToolAccess>;
 
 export const toolDescriptorSchema = z.object({
   name: z.string().min(1),

@@ -48,6 +48,8 @@ pub(crate) struct Inner {
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
     /// Opt-in network listener and paired devices (ADR-0049).
     pub(crate) pairing: Arc<crate::pairing::PairingService>,
+    /// The page the agent browser has open (ADR-0051); a failed load never replaces it.
+    pub(crate) browser: RwLock<Option<fluid_core::BrowserPage>>,
 }
 
 impl AppState {
@@ -147,6 +149,7 @@ impl AppState {
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
+                browser: RwLock::new(None),
             }),
         })
     }

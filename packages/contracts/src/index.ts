@@ -12,6 +12,7 @@ export * from './task-pull-requests';
 export * from './task-checks';
 export * from './teams';
 export * from './tools';
+export * from './browser';
 export * from './edit';
 export * from './forge';
 export * from './project';

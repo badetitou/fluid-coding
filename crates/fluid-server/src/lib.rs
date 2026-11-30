@@ -17,6 +17,7 @@ use tracing::info;
 mod agents;
 mod app_state;
 mod autowork;
+mod browser;
 mod chat_sessions;
 mod demo;
 mod error;

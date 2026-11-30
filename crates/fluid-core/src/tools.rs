@@ -12,6 +12,8 @@ use serde::Serialize;
 #[serde(rename_all = "lowercase")]
 pub enum ToolAccess {
     Read,
+    /// Changes only the agent browser's current page (ADR-0051); never files or stored state.
+    Browse,
     Write,
 }
 
@@ -92,6 +94,18 @@ pub const TOOL_CATALOG: &[ToolDescriptor] = &[
     ToolDescriptor {
         name: "list_patches",
         summary: "Stored patch proposals awaiting review.",
+        access: ToolAccess::Read,
+        params: "",
+    },
+    ToolDescriptor {
+        name: "open_url",
+        summary: "Open an http(s) URL in the agent browser panel and load its page.",
+        access: ToolAccess::Browse,
+        params: "url",
+    },
+    ToolDescriptor {
+        name: "read_page_text",
+        summary: "Visible text and title of the page the agent browser has open.",
         access: ToolAccess::Read,
         params: "",
     },

@@ -1,5 +1,6 @@
 mod agents;
 mod branches;
+mod browser;
 mod changes;
 mod chat;
 mod edit;
@@ -95,6 +96,9 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/teams", get(teams::get).put(teams::put))
         .route("/teams/assistant", post(teams_assistant::assist))
         .route("/tools", get(tools::catalog))
+        .route("/browser/page", get(browser::page))
+        .route("/browser/open", post(browser::open))
+        .route("/browser/text", get(browser::text))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
         .route("/tasks/checks", get(task_checks::task_checks))

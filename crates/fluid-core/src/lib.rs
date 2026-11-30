@@ -4,6 +4,7 @@
 //! compiled for native use and for WebAssembly.
 
 pub mod branch_delete;
+pub mod browser;
 pub mod change;
 pub mod change_tree;
 pub mod checks;
@@ -25,6 +26,7 @@ pub mod teams;
 pub mod tools;
 
 pub use branch_delete::*;
+pub use browser::*;
 pub use change::*;
 pub use change_tree::*;
 pub use checks::*;

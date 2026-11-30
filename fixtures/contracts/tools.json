@@ -66,6 +66,18 @@
     "params": ""
   },
   {
+    "name": "open_url",
+    "summary": "Open an http(s) URL in the agent browser panel and load its page.",
+    "access": "browse",
+    "params": "url"
+  },
+  {
+    "name": "read_page_text",
+    "summary": "Visible text and title of the page the agent browser has open.",
+    "access": "read",
+    "params": ""
+  },
+  {
     "name": "upsert_tag",
     "summary": "Upsert a durable tag; the server accepts any status except rejected.",
     "access": "write",
