@@ -46,5 +46,6 @@
 | [0049](./ADR-0049-device-pairing.md) | Pair a phone on the local network with a QR code and a device session | accepted |
 | [0051](./ADR-0051-intake-questions-in-contract.md) | Task intake asks questions in the reply contract | proposed |
 | [0053](./ADR-0053-agents-through-acp.md) | Agents connect through the Agent Client Protocol behind `AgentPort` | accepted |
+| [0054](./ADR-0054-team-runs-orchestrated-by-fluid.md) | Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
