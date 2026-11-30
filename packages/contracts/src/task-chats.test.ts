@@ -12,6 +12,14 @@ describe('task chats contract', () => {
     const raw = JSON.parse(readFileSync(resolve(fixtureDir, 'task-chats.json'), 'utf8')) as unknown;
     const parsed = taskChatsSchema.parse(raw);
     expect(parsed.chats.map((chat) => chat.status)).toEqual(['running', 'failed', 'finished']);
+    expect(parsed.chats.map((chat) => chat.onNow)).toEqual([true, false, false]);
+  });
+
+  it('reads a chat from before Back to now as not on Now', () => {
+    const parsed = taskChatsSchema.parse({
+      chats: [{ id: 'a', title: 'A', status: 'finished', updatedAt: '2026-11-30T10:00:00Z', agent: 'claude', turnCount: 1 }],
+    });
+    expect(parsed.chats[0]?.onNow).toBe(false);
   });
 
   it('defaults to no chat and refuses an unknown status', () => {

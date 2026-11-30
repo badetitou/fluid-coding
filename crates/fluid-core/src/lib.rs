@@ -4,6 +4,7 @@
 //! compiled for native use and for WebAssembly.
 
 pub mod attachments;
+pub mod back_to_now;
 pub mod branch_delete;
 pub mod change;
 pub mod change_tree;
@@ -26,6 +27,7 @@ pub mod teams;
 pub mod tools;
 
 pub use attachments::*;
+pub use back_to_now::*;
 pub use branch_delete::*;
 pub use change::*;
 pub use change_tree::*;

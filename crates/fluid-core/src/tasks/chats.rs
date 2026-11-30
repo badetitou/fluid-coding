@@ -24,6 +24,9 @@ pub struct TaskChat {
     pub updated_at: String,
     pub agent: String,
     pub turn_count: usize,
+    /// True while the chat sits on Now as a card that is not archived (Back to now).
+    #[serde(default)]
+    pub on_now: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -62,6 +65,10 @@ pub fn chats_for_task(sessions: &[ChatSession], task_key: &str) -> TaskChats {
             updated_at: session.updated_at.clone(),
             agent: session.agent.clone(),
             turn_count: session.turns.len(),
+            on_now: session
+                .back_to_now
+                .as_ref()
+                .is_some_and(|flag| !flag.archived),
         })
         .collect();
     TaskChats { chats }
@@ -83,6 +90,7 @@ mod tests {
             task_key: task.into(),
             agent: "claude".into(),
             trust: TrustMode::default(),
+            back_to_now: None,
             turns: vec![ChatTurn {
                 prompt: "p".into(),
                 agent_session: String::new(),

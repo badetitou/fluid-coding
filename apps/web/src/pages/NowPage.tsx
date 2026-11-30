@@ -6,6 +6,7 @@ import { CurrentTaskCard } from '../components/now/CurrentTaskCard';
 import { ModelHealthCard } from '../components/now/ModelHealthCard';
 import { NextTaskCard } from '../components/now/NextTaskCard';
 import { NowChat } from '../components/now/NowChat';
+import { NowChatCardsPanel } from '../components/now/NowChatCardsPanel';
 import { NowErrorBanner } from '../components/now/NowErrorBanner';
 import { NowGrid } from '../components/now/NowGrid';
 import { NowHeader } from '../components/now/NowHeader';
@@ -68,6 +69,7 @@ export function NowPage() {
         <TaskComposer controller={composer} projectName={repo.name} chat={chatSettings}
           inChat={chatMode.mode !== 'now'} />
       </Suspense>
+      {chatMode.mode === 'now' ? <NowChatCardsPanel onOpen={actions.openConversation} /> : null}
     </div>
   );
   const chatView = layout.showChat

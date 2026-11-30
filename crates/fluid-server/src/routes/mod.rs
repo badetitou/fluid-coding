@@ -10,6 +10,7 @@ mod miller;
 mod model;
 mod narrative;
 mod now;
+mod now_chat_cards;
 mod now_health;
 mod now_types;
 mod projects;
@@ -85,6 +86,15 @@ pub(crate) fn api(state: AppState) -> Router {
         .route(
             "/chat/sessions/{id}",
             get(chat::get).patch(chat::rename).delete(chat::delete),
+        )
+        .route("/chat/back-to-now", get(now_chat_cards::list))
+        .route(
+            "/chat/sessions/{id}/back-to-now",
+            post(now_chat_cards::park),
+        )
+        .route(
+            "/chat/sessions/{id}/back-to-now/archive",
+            post(now_chat_cards::archive),
         )
         .route("/miller", get(miller::get))
         .route("/now", get(now::get))
