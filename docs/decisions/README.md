@@ -45,6 +45,7 @@
 | [0049](./ADR-0049-attachments-by-reference.md) | Chat attachments are read by reference from outside the project | proposed |
 | [0049](./ADR-0049-device-pairing.md) | Pair a phone on the local network with a QR code and a device session | accepted |
 | [0051](./ADR-0051-intake-questions-in-contract.md) | Task intake asks questions in the reply contract | proposed |
+| [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget raised to 160 KB gzip for UI standardisation | accepted |
 | [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol behind `AgentPort` | accepted |
 | [0055](./ADR-0055-team-runs-orchestrated-by-fluid.md) | Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool | proposed |
 

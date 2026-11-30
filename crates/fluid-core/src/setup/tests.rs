@@ -44,11 +44,17 @@ fn shared_pharo_setup_fixture_matches_the_rust_wire_types() {
     let proposal: SetupProposal =
         serde_json::from_value(value["proposal"].clone()).expect("proposal");
     assert_eq!(proposal.kind, ProjectKind::Pharo);
+    assert_eq!(proposal.task_provider, SetupTaskProvider::Github);
+    assert_eq!(proposal.plugins[0].id, "pharo-live");
+    assert_eq!(
+        proposal.permissions,
+        vec![SetupPermission::NetworkOut, SetupPermission::ProcessSpawn]
+    );
     assert_eq!(
         proposal.repos[0].remote_url.as_deref(),
         Some("https://github.com/badetitou/Model.git")
     );
-    validate_proposal(&proposal, &[]).expect("valid pharo proposal");
+    validate_proposal(&proposal, &["pharo-live".to_string()]).expect("valid pharo proposal");
     assert_eq!(
         serde_json::to_value(&proposal).expect("serialize"),
         value["proposal"]
@@ -128,6 +134,7 @@ fn enrichment_changes_only_wording() {
             enabled: true,
             reason: "scan".into(),
         }],
+        permissions: Vec::new(),
         trust: TrustMode::Propose,
         task_provider: SetupTaskProvider::Local,
         questions: vec![],
@@ -168,6 +175,7 @@ fn validation_rejects_unknown_plugin_on_apply() {
             enabled: true,
             reason: String::new(),
         }],
+        permissions: Vec::new(),
         trust: TrustMode::Propose,
         task_provider: SetupTaskProvider::Local,
         questions: vec![],

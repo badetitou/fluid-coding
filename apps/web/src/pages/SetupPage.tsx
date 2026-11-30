@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PluginManifest } from '@fluid-coding/contracts';
+import type { PluginManifest, SetupProposal } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ApplyBar } from '../components/setup/ApplyBar';
 import { ChatForm } from '../components/setup/ChatForm';
@@ -11,6 +11,7 @@ import { SetupDetails } from '../components/setup/SetupDetails';
 import { useSetup } from '../hooks/useSetup';
 import { missingPermissions, requiredPermissions } from '../lib/setupCore';
 import { canCreate, deriveFolderPhase, normalizeFolder } from '../lib/setupFolder';
+import { looksLikeRemoteUrl } from '../lib/setupRemote';
 
 export function SetupPage() {
   const setup = useSetup();
@@ -35,12 +36,35 @@ export function SetupPage() {
   const applied = state.applied;
   const launchRoot = state.status?.detectedWorkspace?.root ?? null;
 
+  // A proposal becomes the visible card: Create applies it, not the field the user typed into.
+  const followProposal = (proposed: SetupProposal | null) => {
+    if (!proposed) return;
+    const root = normalizeFolder(proposed.project.root);
+    setFolder(root);
+    setChecked(root);
+    setDetectError(null);
+  };
+
+  const proposeFromUrl = async (url: string) => {
+    followProposal(await setup.proposeRemote(url));
+  };
+
+  // Chat may describe another project: Create and the card then follow that proposal's folder.
+  const describe = async () => {
+    followProposal(await setup.describe());
+  };
+
   // Detection is serialised: input changed meanwhile is queued and the latest value runs next.
   const running = useRef(false);
   const pending = useRef<string | null>(null);
   const detect = async (value?: string) => {
     const target = normalizeFolder(value ?? folder);
     if (!target) return;
+    // A URL is a remote repository request; it must never be scanned as a local folder.
+    if (looksLikeRemoteUrl(target)) {
+      await proposeFromUrl(target);
+      return;
+    }
     if (running.current) {
       pending.current = target;
       return;
@@ -56,16 +80,6 @@ export function SetupPage() {
       pending.current = null;
     }
     running.current = false;
-  };
-
-  // Chat may describe another project: Create and the card then follow that proposal's folder.
-  const describe = async () => {
-    const described = await setup.describe();
-    if (!described) return;
-    const root = normalizeFolder(described.project.root);
-    setFolder(root);
-    setChecked(root);
-    setDetectError(null);
   };
 
   // Common case: the launch directory is already a project, so one click is enough.
@@ -99,6 +113,7 @@ export function SetupPage() {
           phase={phase}
           onChange={setFolder}
           onDetect={(value) => void detect(value)}
+          onRemoteUrl={(url) => void proposeFromUrl(url)}
         />
         {detected ? (
           <FoundCard name={phase.name} repoCount={phase.repoCount} languages={phase.languages} />

@@ -47,7 +47,7 @@ describe('ReviewQueueCard', () => {
     expect(html).toContain('area:home');
     expect(html).toContain('local:3');
     expect(html).toContain('Accept parked status');
-    expect(html.match(/Review →/g)).toHaveLength(2);
+    expect(html.match(/Review <svg/g)).toHaveLength(2);
     expect(html).toContain('href="/tags"');
     expect(html).toContain('href="/tasks"');
     expect(html).toContain('class="text-link"');

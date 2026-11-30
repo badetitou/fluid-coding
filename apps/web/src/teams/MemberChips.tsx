@@ -1,4 +1,5 @@
 import type { Team } from '@fluid-coding/contracts';
+import { Icon } from '../components/Icon';
 import { memberSummary } from './model';
 
 interface MemberChipsProps {
@@ -11,7 +12,7 @@ interface MemberChipsProps {
   onRemove: (id: string) => void;
 }
 
-/** One chip per member: click to edit, × to remove. The lead carries a badge. */
+/** One chip per member: click to edit, the close icon to remove. The lead carries a badge. */
 export function MemberChips({ team, tag, locked, leadId, onEdit, onRemove }: MemberChipsProps) {
   return (
     <ul className="team-members" aria-label={`Members of team ${tag}`}>
@@ -37,7 +38,7 @@ export function MemberChips({ team, tag, locked, leadId, onEdit, onRemove }: Mem
             disabled={locked}
             onClick={() => onRemove(item.id)}
           >
-            ×
+            <Icon name="close" size={12} />
           </button>
         </li>
       ))}

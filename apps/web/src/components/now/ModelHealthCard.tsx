@@ -10,6 +10,7 @@ import {
 } from '../../pages/now/model';
 import { defaultStorage, readOpen, writeOpen, type HealthStorage } from '../../pages/now/healthPref';
 import { Pill } from '../Pill';
+import { Icon } from '../Icon';
 
 interface ModelHealthCardProps {
   warnings: Now['warnings'];
@@ -112,7 +113,7 @@ export function ModelHealthCard({ warnings, health, error, storage }: ModelHealt
         <p className="now-health-group">indexing &amp; task warnings ({warnings.count})</p>
         <WarningList items={warnings.items} count={warnings.count} />
         <Link className="text-link" to="/structure">
-          Full analysis →
+          Full analysis <Icon name="arrow-right" size={12} />
         </Link>
       </div>
     </details>

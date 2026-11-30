@@ -3,6 +3,7 @@ import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting';
 import { sourceMark, taskDescription, taskOpenUrl } from '../lib/tasks';
 import { TaskCardButtons, type TaskCardActions } from './TaskCardButtons';
+import { Icon } from './Icon';
 import { TaskChecksIcon } from './TaskChecksIcon';
 import { TaskChildList } from './TaskChildList';
 import { TaskParentChip } from './TaskParentChip';
@@ -101,7 +102,7 @@ export function TaskCard({ task, selected, onSelect, actions, checkState, expand
             aria-label={toggleLabel(total, expanded)}
             onClick={toggle ?? undefined}
           >
-            <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+            <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />
           </button>
           {expanded ? (
             <TaskChildList

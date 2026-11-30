@@ -166,7 +166,10 @@ Updated: 2026-11-30
   the cached Model analysis (cycles, impacted cells, engine warnings) next to the index/task-parse
   warnings, with one shared zod/Rust contract and fixture. The card no longer says "cycle analysis
   not available yet"; the full analysis stays on Structure.
-- **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts.
+- **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts. A
+  GitHub URL with `kind: pharo` proposes a remote-only project: metadata root only, no clone/Tonel
+  scan, `pharo-live` with explicit `network:out`/`process:spawn`, and typed errors for invalid URL,
+  missing Node/PLexus or refused permission.
   Apply writes `.fluid-coding/project.json` and activates it; nothing is written before explicit
   Apply, and hallucinated plugin ids are dropped.
 - `assets/logo.svg`, `assets/fluid-coding.icns` and the web favicon: fluid geometry with teal/violet

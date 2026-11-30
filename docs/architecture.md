@@ -143,7 +143,7 @@ main thread on graph work.
 
 - React 19 + Vite, no antd, no component framework in the coding shell.
 - CSS modules or a single tokenized stylesheet; no hardcoded colors in components.
-- Route-level code splitting; initial bundle budget 150 KB gzip.
+- Route-level code splitting; initial bundle budget 160 KB gzip (ADR-0053).
 - Graph rendering: custom canvas for the map, SVG for small diagrams; only visible cells draw.
 - Tables are virtualized above 100 rows.
 - State: URL for selection, a small store for server cache; no graph semantics in the client.

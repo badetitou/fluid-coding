@@ -11,6 +11,7 @@ import {
 } from '../lib/setupEdit';
 import { initialState, setupReducer, type SetupState } from '../lib/setupReducer';
 import { buildSetupRequest } from '../lib/setupRequest';
+import { remoteGuidedInput } from '../lib/setupRemote';
 
 interface RunResult {
   error: string | null;
@@ -29,6 +30,8 @@ export interface SetupController {
   detect(folder: string): Promise<string | null>;
   /** Resolves to the new proposal, or null on error, so the page can follow its folder. */
   describe(): Promise<SetupProposal | null>;
+  /** Guided Pharo front door: a URL becomes metadata and permissions, never a local path. */
+  proposeRemote(url: string): Promise<SetupProposal | null>;
   editProposal(patch: ProposalPatch): void;
   togglePlugin(pluginId: string): void;
   setPermission(permission: string, allowed: boolean): void;
@@ -117,6 +120,21 @@ export function useSetup(): SetupController {
     [run, state.guided, state.chatText],
   );
 
+  const proposeRemote = useCallback(
+    async (url: string) => {
+      let guided: SetupGuidedInput;
+      try {
+        guided = remoteGuidedInput(url);
+      } catch (error) {
+        dispatch({ type: 'error', value: errorMessage(error) });
+        return null;
+      }
+      dispatch({ type: 'guided', value: guided });
+      return (await run('guided', guided, state.chatText)).proposal;
+    },
+    [run, state.chatText],
+  );
+
   const editProposal = useCallback(
     (patch: ProposalPatch) => {
       if (!state.proposal) return;
@@ -133,10 +151,11 @@ export function useSetup(): SetupController {
     (pluginId: string) => {
       if (!state.proposal) return;
       try {
-        const knownIds = state.status?.availablePlugins.map((plugin) => plugin.id);
+        const manifests = state.status?.availablePlugins;
+        const knownIds = manifests?.map((plugin) => plugin.id);
         dispatch({
           type: 'proposal',
-          value: togglePluginInProposal(state.proposal, pluginId, knownIds),
+          value: togglePluginInProposal(state.proposal, pluginId, knownIds, manifests),
         });
       } catch (error) {
         dispatch({ type: 'error', value: errorMessage(error) });
@@ -178,6 +197,7 @@ export function useSetup(): SetupController {
     propose,
     detect,
     describe,
+    proposeRemote,
     editProposal,
     togglePlugin,
     setPermission: (permission, allowed) => dispatch({ type: 'permission', permission, allowed }),

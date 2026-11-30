@@ -1,3 +1,5 @@
+import { Icon } from './Icon';
+
 interface ActionNoticeProps {
   message: string | null;
   onDismiss: () => void;
@@ -10,7 +12,7 @@ export function ActionNotice({ message, onDismiss }: ActionNoticeProps) {
     <div className="action-notice" role="alert">
       <p>{message}</p>
       <button type="button" className="action-notice-close" aria-label="Dismiss notification" onClick={onDismiss}>
-        ×
+        <Icon name="close" size={14} />
       </button>
     </div>
   );
