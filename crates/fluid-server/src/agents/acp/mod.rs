@@ -32,6 +32,7 @@ mod answer;
 mod client;
 mod elicit;
 mod fs;
+mod mode;
 mod model;
 mod permission;
 mod process;

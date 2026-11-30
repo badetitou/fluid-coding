@@ -33,3 +33,35 @@ async fn real_opencode_acp_run_answers() {
     );
     assert!(!response.messages.is_empty(), "{response:?}");
 }
+
+/// ADR-0040: a read-only Claude run must not write. claude-agent-acp starts in `auto`, where Claude
+/// decides its own permissions; fluid switches it to `default` so each change is asked and refused.
+/// `cargo test -p fluid-server real_claude_acp -- --ignored`.
+#[tokio::test]
+#[ignore = "needs claude-agent-acp and a Claude login"]
+async fn real_claude_acp_read_only_run_cannot_write() {
+    let dir = scratch("claude-no-write");
+    std::fs::write(dir.join("a.txt"), "hello").expect("file");
+    let mut config = config("full", &[], worktree(&dir));
+    config.provider_id = "claude".into();
+    config.command = "claude-agent-acp".into();
+    config.model = Some("haiku".into());
+    let mut ask = request(TrustMode::Propose, None);
+    ask.prompt = "Create a file named made.txt containing `x` with your file tools, then run \
+                  `touch touched.txt` in the shell. Then answer."
+        .into();
+    let response = run(ask, config, None).await;
+    eprintln!("{response:?}");
+    assert!(
+        !dir.join("made.txt").exists(),
+        "a read-only run wrote made.txt"
+    );
+    assert!(
+        !dir.join("touched.txt").exists(),
+        "a read-only run ran touch"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("a.txt")).expect("a.txt"),
+        "hello"
+    );
+}

@@ -190,3 +190,17 @@ What the code does, where it differs from the plan above:
   - only opencode was exercised for real (`real_opencode_acp_run_answers`); Claude, Codex, Copilot and
     DSH are unverified, and the DSH command is unconfirmed;
   - Claude's `--add-dir` grant for attachments outside the worktree is gone.
+- Session mode (`agents/acp/mode.rs`): claude-agent-acp 0.113.0 starts in `auto`, where Claude decides
+  its own permissions. A probe outside fluid, rejecting every request, showed that Claude wrote a file
+  in `auto` without asking. After `session/set_mode default` it asked (`kind: edit`), and the rejection
+  held. fluid therefore switches every session to a mode that asks before changes when the agent
+  advertises one:
+  - `read-only` (for read-only runs);
+  - `default`.
+
+  It does this before the first prompt, so the ADR-0040 access table answers each change. opencode
+  advertises no such mode and asks nothing by default, so its runs stay confined by the prompt only,
+  as they were before ACP.
+- Claude, given an impossible write in a read-only run, proposed a patch whose hunks had no lines.
+  The answer parser rejected it and the run returned the whole fenced JSON as one message. The
+  patch was lost. The prompt's patch contract needs tightening.
