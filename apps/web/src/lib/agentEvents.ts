@@ -24,6 +24,28 @@ export function takePendingTaskWork(): TaskWorkStarted | null {
   return handoff;
 }
 
+/** Handoff from a task chat list (or Home) to the dock: open an existing conversation, no work started. */
+export const conversationHandoffEvent = 'fluid:conversation-handoff';
+
+export interface ConversationHandoff {
+  conversationId: string;
+}
+
+let pendingConversation: ConversationHandoff | null = null;
+
+export function announceConversationHandoff(detail: ConversationHandoff): void {
+  // The dock may be closed when the user opens a chat; keep the handoff until it mounts.
+  pendingConversation = detail;
+  window.dispatchEvent(new CustomEvent<ConversationHandoff>(conversationHandoffEvent, { detail }));
+}
+
+/** Read and clear the conversation opening waiting for a dock that was not mounted yet. */
+export function takePendingConversationHandoff(): ConversationHandoff | null {
+  const handoff = pendingConversation;
+  pendingConversation = null;
+  return handoff;
+}
+
 /** Fired when an agent turn ends, so the Home page refetches its aggregate. */
 export const agentTurnFinishedEvent = 'fluid:agent-turn-finished';
 

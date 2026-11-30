@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
-import { openDockEvent, taskWorkStartedEvent } from '../lib/agentEvents';
+import { conversationHandoffEvent, openDockEvent, taskWorkStartedEvent } from '../lib/agentEvents';
 import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
@@ -16,12 +16,14 @@ export function Shell() {
   const railPosition = useRailPosition();
 
   useEffect(() => {
-    const openForTask = () => setDockOpen(true);
-    window.addEventListener(taskWorkStartedEvent, openForTask);
-    window.addEventListener(openDockEvent, openForTask);
+    const openForHandoff = () => setDockOpen(true);
+    window.addEventListener(taskWorkStartedEvent, openForHandoff);
+    window.addEventListener(conversationHandoffEvent, openForHandoff);
+    window.addEventListener(openDockEvent, openForHandoff);
     return () => {
-      window.removeEventListener(taskWorkStartedEvent, openForTask);
-      window.removeEventListener(openDockEvent, openForTask);
+      window.removeEventListener(taskWorkStartedEvent, openForHandoff);
+      window.removeEventListener(conversationHandoffEvent, openForHandoff);
+      window.removeEventListener(openDockEvent, openForHandoff);
     };
   }, []);
 

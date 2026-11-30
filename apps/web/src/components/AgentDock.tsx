@@ -4,8 +4,11 @@ import { Link } from 'react-router-dom';
 import { useAgentWorkbench } from '../hooks/useAgentWorkbench';
 import { useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
 import {
+  conversationHandoffEvent,
+  takePendingConversationHandoff,
   taskWorkStartedEvent,
   takePendingTaskWork,
+  type ConversationHandoff,
   type TaskWorkStarted,
 } from '../lib/agentEvents';
 import { agentIdentity, displayAgent } from '../lib/agentIdentity';
@@ -38,21 +41,34 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const dockStyle = { '--dock-width': `${dockWidth.width}px` } as CSSProperties;
 
   useEffect(() => {
-    const showRun = (detail: TaskWorkStarted) => {
+    const showRun = (conversationId: string) => {
       setTab('chat');
-      void workbench.openSession(detail.conversationId);
+      void workbench.openSession(conversationId);
     };
     const onTaskWorkStarted = (event: Event) => {
       const detail = (event as CustomEvent<TaskWorkStarted>).detail;
       if (detail) {
         takePendingTaskWork();
-        showRun(detail);
+        showRun(detail.conversationId);
       }
     };
-    const waiting = takePendingTaskWork();
-    if (waiting) showRun(waiting);
+    const onConversationHandoff = (event: Event) => {
+      const detail = (event as CustomEvent<ConversationHandoff>).detail;
+      if (detail) {
+        takePendingConversationHandoff();
+        showRun(detail.conversationId);
+      }
+    };
+    const waitingWork = takePendingTaskWork();
+    const waitingConversation = takePendingConversationHandoff();
+    if (waitingWork) showRun(waitingWork.conversationId);
+    if (waitingConversation) showRun(waitingConversation.conversationId);
     window.addEventListener(taskWorkStartedEvent, onTaskWorkStarted);
-    return () => window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
+    window.addEventListener(conversationHandoffEvent, onConversationHandoff);
+    return () => {
+      window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
+      window.removeEventListener(conversationHandoffEvent, onConversationHandoff);
+    };
   }, [workbench.openSession]);
 
   return (
