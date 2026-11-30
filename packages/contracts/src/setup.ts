@@ -19,6 +19,14 @@ export type SetupSource = z.infer<typeof setupSourceSchema>;
 export const setupTaskProviderSchema = z.enum(['local', 'github', 'gitlab']);
 export type SetupTaskProvider = z.infer<typeof setupTaskProviderSchema>;
 
+/** Sensitive capabilities a proposal surfaces for explicit consent (ADR-0015). */
+export const setupPermissionSchema = z.enum([
+  'workspace:write',
+  'network:out',
+  'process:spawn',
+]);
+export type SetupPermission = z.infer<typeof setupPermissionSchema>;
+
 export const setupRepoInputSchema = z.object({
   repoKey: nonBlank,
   path: repoPathSchema.nullish(),
@@ -118,6 +126,7 @@ export const setupProposalSchema = z
     pharoConfig: projectPharoConfigSchema.nullish(),
     repos: z.array(setupRepoProposalSchema).min(1),
     plugins: z.array(setupPluginChoiceSchema).default([]),
+    permissions: z.array(setupPermissionSchema).default([]),
     trust: agentTrustModeSchema.default('propose'),
     taskProvider: setupTaskProviderSchema.default('local'),
     questions: z.array(z.string()).default([]),

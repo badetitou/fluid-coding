@@ -3,8 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    PluginManifest, ProjectError, validate_id, validate_relative_path, validate_remote_repo_url,
-    validate_repo_key,
+    ProjectError, validate_id, validate_relative_path, validate_remote_repo_url, validate_repo_key,
 };
 use model_detect::LANGUAGES;
 
@@ -17,37 +16,6 @@ pub trait SetupPort {
         request: &SetupRequest,
         facts: &SetupFacts,
     ) -> Result<SetupProposal, SetupError>;
-}
-
-/// Extract only a path-looking token and an explicit project name from untrusted chat text.
-pub fn parse_chat(text: &str) -> ChatHints {
-    let tokens = text.split_whitespace().collect::<Vec<_>>();
-    let root = tokens
-        .iter()
-        .find_map(|token| {
-            let trimmed = token.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ':' | ')'));
-            (trimmed.starts_with("~/") || trimmed.starts_with('/')).then(|| trimmed.to_string())
-        })
-        .unwrap_or_default();
-    let name = tokens
-        .iter()
-        .position(|token| {
-            matches!(
-                token.to_ascii_lowercase().as_str(),
-                "project" | "called" | "named"
-            )
-        })
-        .and_then(|index| tokens.get(index + 1))
-        .filter(|token| !token.starts_with('~') && !token.starts_with('/'))
-        .map(|token| {
-            token.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
-        })
-        .filter(|token| !token.is_empty())
-        .unwrap_or_default();
-    ChatHints {
-        name: name.to_string(),
-        root,
-    }
 }
 
 /// Language ids, extensions and markers come from `badetitou/model`'s `model-detect` catalogue.
@@ -178,35 +146,6 @@ pub fn filter_plugins(
         }
     }
     (kept, warnings)
-}
-
-/// Sensitive permissions must be explicitly allowed before any write.
-pub fn missing_permissions(proposal: &SetupProposal, manifests: &[PluginManifest]) -> Vec<String> {
-    let enabled = proposal
-        .plugins
-        .iter()
-        .filter(|choice| choice.enabled)
-        .map(|choice| choice.id.as_str())
-        .collect::<BTreeSet<_>>();
-    let sensitive = ["workspace:write", "network:out", "process:spawn"];
-    let mut missing = BTreeSet::new();
-    for manifest in manifests {
-        if !enabled.contains(manifest.id.as_str()) {
-            continue;
-        }
-        for permission in &manifest.permissions {
-            let value = match permission {
-                crate::PluginPermission::WorkspaceWrite => "workspace:write",
-                crate::PluginPermission::NetworkOut => "network:out",
-                crate::PluginPermission::ProcessSpawn => "process:spawn",
-                _ => continue,
-            };
-            if sensitive.contains(&value) {
-                missing.insert(value.to_string());
-            }
-        }
-    }
-    missing.into_iter().collect()
 }
 
 /// Validate every field of an untrusted (possibly edited) proposal before apply.
