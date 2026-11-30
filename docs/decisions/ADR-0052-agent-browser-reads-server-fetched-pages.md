@@ -1,4 +1,4 @@
-# ADR-0051 — Agent browser: the server fetches pages, the panel shows what the agent reads
+# ADR-0052 — Agent browser: the server fetches pages, the panel shows what the agent reads
 
 - Status: proposed
 - Date: 2026-11-30

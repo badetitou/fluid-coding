@@ -1,4 +1,4 @@
-//! Pure rules for the agent browser (ADR-0051): which URLs may be opened, and how a fetched HTML
+//! Pure rules for the agent browser (ADR-0052): which URLs may be opened, and how a fetched HTML
 //! document becomes the visible text an agent reads. No I/O, no runtime, wasm-safe.
 
 use std::net::{Ipv4Addr, Ipv6Addr};

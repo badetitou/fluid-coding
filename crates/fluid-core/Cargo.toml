@@ -12,7 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 model-detect.workspace = true
-# Parses agent-browser URLs (ADR-0051); already in the lock file through reqwest. Pure, wasm-safe.
+# Parses agent-browser URLs (ADR-0052); already in the lock file through reqwest. Pure, wasm-safe.
 url = "2"
 
 [dev-dependencies]

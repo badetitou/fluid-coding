@@ -1,4 +1,4 @@
-//! Agent browser routes (ADR-0051). `open_url` is `POST /api/browser/open`, `read_page_text` is
+//! Agent browser routes (ADR-0052). `open_url` is `POST /api/browser/open`, `read_page_text` is
 //! `GET /api/browser/text`; the panel reads `GET /api/browser/page`. Errors keep their typed code.
 
 use axum::{

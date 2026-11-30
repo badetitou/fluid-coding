@@ -12,7 +12,7 @@ use serde::Serialize;
 #[serde(rename_all = "lowercase")]
 pub enum ToolAccess {
     Read,
-    /// Changes only the agent browser's current page (ADR-0051); never files or stored state.
+    /// Changes only the agent browser's current page (ADR-0052); never files or stored state.
     Browse,
     Write,
 }

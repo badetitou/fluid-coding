@@ -1,4 +1,4 @@
-//! Agent browser state and page loading (ADR-0051). The URL and content rules are pure in
+//! Agent browser state and page loading (ADR-0052). The URL and content rules are pure in
 //! `fluid-core`; this module performs the one HTTP fetch and keeps the current page in memory.
 
 use std::time::Duration;

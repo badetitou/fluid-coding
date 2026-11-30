@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Mirror of `fluid_core::BrowserPage` and `BrowserError::code()` (ADR-0051). The server owns the
+// Mirror of `fluid_core::BrowserPage` and `BrowserError::code()` (ADR-0052). The server owns the
 // rules; this only validates responses from `/api/browser/*`.
 
 export const browserPageSchema = z.object({
