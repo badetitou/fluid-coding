@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatTurn, TaskIntakeDraft, TaskIntakeReply, TaskIntakeSetItem } from '@fluid-coding/contracts';
+import type {
+  ChatTurn, TaskIntakeDraft, TaskIntakeQuestion, TaskIntakeReply, TaskIntakeSetItem,
+} from '@fluid-coding/contracts';
 import {
+  canAnswer,
   canCreate,
   canDiscard,
   hasProposal,
@@ -23,6 +26,18 @@ const draft: TaskIntakeDraft = {
 };
 
 const question: TaskIntakeReply = { reply: 'Which format?', draft: null, set: null, questions: null };
+const card: TaskIntakeQuestion[] = [{
+  id: 'q1',
+  items: [{
+    key: 'screen', header: 'Screen', question: 'Where should it live?',
+    multiple: false, custom: false,
+    options: [
+      { value: 'board', label: 'Task board', description: '' },
+      { value: 'home', label: 'Now', description: '' },
+    ],
+  }],
+}];
+const questionCard: TaskIntakeReply = { reply: 'Which screen?', draft: null, set: null, questions: card };
 const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft, set: null, questions: null };
 const streaming = [{ prompt: 'Export', messages: ['Reading the brief'], tools: [], pending: true }] as unknown as ChatTurn[];
 
@@ -40,6 +55,11 @@ describe('canSend / canCreate / canDiscard', () => {
     expect(canSend('x', 'asking', false)).toBe(false);
     expect(canSend('x', 'creating', false)).toBe(false);
     expect(canSend('x', 'idle', true)).toBe(false);
+    expect(canSend('x', 'idle', false, card.length)).toBe(false);
+    expect(canAnswer(card, 'idle', false)).toBe(true);
+    expect(canAnswer(card, 'asking', false)).toBe(false);
+    expect(canAnswer([], 'idle', false)).toBe(false);
+    expect(canAnswer(card, 'idle', true)).toBe(false);
   });
 
   it('creates only a proposed draft, and never discards while creating', () => {
@@ -114,6 +134,38 @@ describe('composerReducer', () => {
     expect(next.phase).toBe('idle');
     expect(next.draft).toBeNull();
     expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: 'Which format?' });
+  });
+
+  it('carries contract questions from the reply and refuses typed sends until they are answered', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    expect(asked.questions).toEqual(card);
+    expect(asked.phase).toBe('idle');
+    expect(canSend('more detail', asked.phase, false, asked.questions.length)).toBe(false);
+    const typed = composerReducer(asked, { type: 'input', value: 'more detail' });
+    expect(composerReducer(typed, { type: 'send', offline: false })).toBe(typed);
+  });
+
+  it('appends a formatted answer as the next user turn in the same request', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    const answered = composerReducer(asked, { type: 'answer', content: 'Answers:\nScreen: Task board', offline: false });
+    expect(answered.messages.at(-1)).toEqual({ role: 'user', content: 'Answers:\nScreen: Task board' });
+    expect(answered).toMatchObject({ phase: 'asking', sent: 'Answers:\nScreen: Task board', answering: true });
+    expect(answered.request).toBe(asked.request + 1);
+    expect(composerReducer(answered, { type: 'answer', content: 'again', offline: false })).toBe(answered);
+  });
+
+  it('keeps the cards when an answer fails, without typing the formatted answer back', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    const answered = composerReducer(asked, { type: 'answer', content: 'Answers:\nScreen: Task board', offline: false });
+    const failed = composerReducer(answered, {
+      type: 'intake-fail', request: answered.request, message: 'boom',
+    });
+    expect(failed).toMatchObject({ input: '', questions: card, phase: 'idle', answering: false });
+    expect(failed.messages).toHaveLength(2);
+    expect(canAnswer(failed.questions, failed.phase, false)).toBe(true);
   });
 
   it('shows a plain-text agent reply as the assistant turn', () => {

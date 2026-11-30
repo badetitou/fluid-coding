@@ -7,7 +7,10 @@ import { api } from '../../api/tasks';
 /** The part of the task API the composer uses; tests pass a fake. */
 export type TaskApi = Pick<typeof api, 'mode' | 'intakeTask' | 'intakeResult' | 'createTask'>;
 
-import { canCreate, canSend, composerReducer, initialComposerState, type ComposerEvent, type ComposerState } from './taskComposer';
+import {
+  canAnswer, canCreate, canSend, composerReducer, initialComposerState,
+  type ComposerEvent, type ComposerState,
+} from './taskComposer';
 
 export interface ComposerRunner {
   getState(): ComposerState;
@@ -17,6 +20,8 @@ export interface ComposerRunner {
   onCreated: () => void;
   setInput(value: string): void;
   send(): void;
+  /** Sends a formatted question answer in the same durable conversation (#111). */
+  answerQuestions(answer: string): void;
   /** The pending turn's live text and tools, stored for `NowChat` by the shared polling hook. */
   intakeProgress(turns: ChatTurn[]): void;
   /** The run settled: ask the server for the parsed reply, never read a draft from partial text. */
@@ -71,6 +76,17 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
       .catch((cause: unknown) => createFailed(cause, cause instanceof SetCreationError && cause.created.length > 0));
   };
 
+  /** Called after the reducer accepted a message or an answer: one durable run, one request id. */
+  const startRun = (): void => {
+    const request = state.request;
+    const messages = state.messages;
+    const thread = state.thread;
+    client.intakeTask(messages, thread ?? undefined, state.set).then(
+      (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
+      (cause: unknown) => dispatch({ type: 'intake-fail', request, message: errorMessage(cause) }),
+    );
+  };
+
   const runner: ComposerRunner = {
     getState: () => state,
     subscribe(listener) {
@@ -81,20 +97,14 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
     onCreated: initialOnCreated,
     setInput: (value) => dispatch({ type: 'input', value }),
     send() {
-      if (!canSend(state.input, state.phase, offline)) return;
+      if (!canSend(state.input, state.phase, offline, state.questions.length)) return;
       dispatch({ type: 'send', offline });
-      const request = state.request;
-      const messages = state.messages;
-      const thread = state.thread;
-      client.intakeTask(messages, thread ?? undefined, state.set).then(
-        (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
-        (cause: unknown) =>
-          dispatch({
-            type: 'intake-fail',
-            request,
-            message: errorMessage(cause),
-          }),
-      );
+      startRun();
+    },
+    answerQuestions(answer) {
+      if (!canAnswer(state.questions, state.phase, offline) || !answer.trim()) return;
+      dispatch({ type: 'answer', content: answer, offline });
+      startRun();
     },
     intakeProgress(turns) {
       if (state.phase !== 'asking') return;
