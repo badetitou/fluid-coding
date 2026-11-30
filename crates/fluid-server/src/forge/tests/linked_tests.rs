@@ -51,6 +51,8 @@ async fn a_task_shows_its_pull_request_with_aggregated_checks() {
     assert_eq!(pr.url, "https://github.com/badetitou/fluid/pull/8");
     // One check passed and one is still running: the request is pending, not green.
     assert_eq!(pr.checks.state, ChecksState::Pending);
+    // The forge reports the request as not mergeable: a merge conflict.
+    assert!(pr.conflicting);
     let names: Vec<&str> = pr
         .checks
         .items
@@ -73,6 +75,7 @@ async fn a_request_without_checks_reports_no_checks_not_a_pass() {
     assert_eq!(linked.len(), 1);
     assert_eq!(linked[0].number, 9);
     assert_eq!(linked[0].state, ForgeReviewState::Merged);
+    assert!(!linked[0].conflicting);
     assert_eq!(
         linked[0].checks,
         fluid_core::PullRequestChecks {

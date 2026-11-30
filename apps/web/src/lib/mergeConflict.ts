@@ -1,14 +1,6 @@
-/** The task status a merge conflict puts a task in. The status is set elsewhere; the web only reads it. */
-export const MERGE_CONFLICT_STATUS = 'merge_conflict';
-
 /** The request the fix button posts to the task's chat. The chat acts on it at once, with no plan step. */
 export const FIX_CONFLICT_REQUEST =
   'Fix the merge conflict on this task branch: merge the base branch in, resolve every conflicting file, run the brief checks, and commit the resolution on this branch.';
-
-/** The fix button is offered only on a task whose status is a merge conflict. */
-export function takesMergeConflictFix(task: { status: string }): boolean {
-  return task.status === MERGE_CONFLICT_STATUS;
-}
 
 export type FixRequestResult = { ok: true } | { ok: false; message: string };
 

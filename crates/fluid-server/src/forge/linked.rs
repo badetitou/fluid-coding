@@ -24,7 +24,11 @@ impl ForgeService {
         for candidate in linked_candidates(task, &candidates) {
             let checks =
                 github::commit_checks(&self.client, &account, slug, &candidate.head_sha).await?;
-            linked.push(LinkedPullRequest::from_candidate(candidate, checks));
+            let conflicting =
+                github::is_conflicting(&self.client, &account, slug, candidate.number).await?;
+            let mut pr = LinkedPullRequest::from_candidate(candidate, checks);
+            pr.conflicting = conflicting;
+            linked.push(pr);
         }
         Ok(linked)
     }

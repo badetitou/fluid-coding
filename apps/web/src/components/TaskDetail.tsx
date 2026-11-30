@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import type { Task, TaskBrief, TaskPatch } from '@fluid-coding/contracts';
 import { acceptanceProgress, autoworkDisabledReason } from '../lib/tasks';
-import { takesMergeConflictFix } from '../lib/mergeConflict';
 import { takesReviewComment } from '../lib/taskComment';
-import { MergeConflictFixButton } from './MergeConflictFixButton';
 import { TaskChats } from './TaskChats';
 import { TaskPullRequests } from './TaskPullRequests';
 import { TaskReviewComment } from './TaskReviewComment';
@@ -104,7 +102,6 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
         >
           Start work
         </button>
-        {takesMergeConflictFix(task) ? <MergeConflictFixButton taskKey={task.key} /> : null}
         {task.status === 'in_review' && task.branch ? (
           <>
             <button
