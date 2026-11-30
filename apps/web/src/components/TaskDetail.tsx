@@ -18,7 +18,7 @@ interface TaskDetailProps {
 
 export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, onComment }: TaskDetailProps) {
   const [copied, setCopied] = useState(false);
-  const autoworkReason = autoworkDisabledReason(task.source);
+  const autoworkReason = autoworkDisabledReason(task);
   return (
     <aside className="task-detail panel">
       <div className="panel-head">

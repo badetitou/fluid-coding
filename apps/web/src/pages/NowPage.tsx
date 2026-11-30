@@ -14,7 +14,7 @@ import { ReviewCard } from '../components/now/ReviewCard';
 import { ReviewQueueCard } from '../components/now/ReviewQueueCard';
 import { fieldError, headerTitle, startDisabledReason } from './now/model';
 import { agentLabel, chatLayout, chatTitle, showBack } from './now/chatMode';
-import { canSend } from './now/taskComposer';
+import { canAnswer, canSend } from './now/taskComposer';
 import { useChatMode } from './now/useChatMode';
 import { useNow } from './now/useNow';
 import { useNowActions } from './now/useNowActions';
@@ -38,8 +38,14 @@ export function NowPage() {
   const composer = {
     ...composerState,
     send: () => {
-      if (canSend(composerState.input, composerState.phase, composerState.offline)) chatMode.enter();
+      if (canSend(composerState.input, composerState.phase, composerState.offline, composerState.questions.length)) {
+        chatMode.enter();
+      }
       composerState.send();
+    },
+    answerQuestions: (answer: string) => {
+      if (canAnswer(composerState.questions, composerState.phase, composerState.offline)) chatMode.enter();
+      composerState.answerQuestions(answer);
     },
   };
   // Captured once per successful load, so elapsed labels never re-render on a timer.

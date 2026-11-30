@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ChatTurn } from '@fluid-coding/contracts';
+import type { ChatTurn, TaskIntakeQuestion } from '@fluid-coding/contracts';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { prefersReducedMotion } from '../../pages/now/chatMode';
 import { NowChat } from './NowChat';
@@ -69,5 +69,31 @@ describe('NowChat without matchMedia', () => {
     expect(html.match(/Which format\?/g)).toHaveLength(1);
     expect(html.match(/Add CSV export/g)).toHaveLength(1);
     expect(html.match(/Checking the Board/g)).toHaveLength(1);
+  });
+
+  it('renders contract questions in the conversation with one disabled answer submit', () => {
+    const questions: TaskIntakeQuestion[] = [{
+      id: 'q1',
+      items: [{
+        key: 'screen', header: 'Screen', question: 'Where should it live?',
+        multiple: false, custom: false,
+        options: [
+          { value: 'board', label: 'Task board', description: '' },
+          { value: 'home', label: 'Now', description: '' },
+        ],
+      }],
+    }];
+    const asking = {
+      ...controller,
+      messages: [{ role: 'assistant', content: 'Which screen?' }],
+      questions,
+      phase: 'idle',
+      answerQuestions: () => undefined,
+    } as unknown as TaskComposerController;
+    const html = renderToStaticMarkup(<NowChat controller={asking} agentLabel="Fluid Agent" />);
+    expect(html).toContain('Which screen?');
+    expect(html).toContain('aria-label="Answer the agent');
+    expect(html).toContain('type="radio"');
+    expect(html).toMatch(/<button type="submit" class="question-submit" disabled/);
   });
 });

@@ -186,9 +186,17 @@ describe('archived tasks', () => {
 });
 
 describe('autoworkDisabledReason', () => {
-  it('allows autowork on local tasks only', () => {
-    expect(autoworkDisabledReason('local')).toBeNull();
-    expect(autoworkDisabledReason('github')).toMatch(/local tasks/);
-    expect(autoworkDisabledReason('gitlab')).toMatch(/local tasks/);
+  it('allows autowork on local tasks in any status', () => {
+    expect(autoworkDisabledReason({ source: 'local', status: 'in_progress' })).toBeNull();
+  });
+
+  it('allows autowork on an open Todo forge issue, whatever its labels or brief', () => {
+    expect(autoworkDisabledReason({ source: 'github', status: 'todo' })).toBeNull();
+    expect(autoworkDisabledReason({ source: 'gitlab', status: 'todo' })).toBeNull();
+  });
+
+  it('refuses closed or in-flight forge issues', () => {
+    expect(autoworkDisabledReason({ source: 'github', status: 'done' })).toMatch(/open Todo/);
+    expect(autoworkDisabledReason({ source: 'github', status: 'in_progress' })).toMatch(/open Todo/);
   });
 });

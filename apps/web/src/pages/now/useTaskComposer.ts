@@ -9,6 +9,7 @@ export interface TaskComposerController extends ComposerState {
   offline: boolean;
   setInput(value: string): void;
   send(): void;
+  answerQuestions(answer: string): void;
   create(): void;
   discard(): void;
 }
@@ -37,6 +38,7 @@ export function useTaskComposer(onCreated: () => void, client: TaskApi = api): T
     offline: runner.offline,
     setInput: runner.setInput,
     send: runner.send,
+    answerQuestions: runner.answerQuestions,
     create: runner.create,
     discard: runner.discard,
   };
