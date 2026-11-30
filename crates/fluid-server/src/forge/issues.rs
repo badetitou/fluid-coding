@@ -94,6 +94,28 @@ impl ForgeService {
             .await
     }
 
+    /// Attaches an existing issue to a parent as a native GitHub sub-issue. `child_id` is the issue's
+    /// database id (`id` in the REST issue), not its number. GitLab has no such call here yet.
+    pub(crate) async fn link_sub_issue(
+        &self,
+        kind: ForgeKind,
+        slug: &str,
+        parent_number: u64,
+        child_id: u64,
+    ) -> Result<(), PluginError> {
+        if !valid_project(slug) || parent_number == 0 || child_id == 0 {
+            return Err(forge_error("invalid sub-issue reference"));
+        }
+        let Some((path, payload)) = sub_issue_request(kind, slug, parent_number, child_id) else {
+            return Err(forge_error("this forge cannot link sub-issues yet"));
+        };
+        let account = self.issue_account(kind).await?;
+        ForgeHttp::new(&self.client, &account)
+            .post(&path, &payload)
+            .await
+            .map(|_| ())
+    }
+
     /// Closes one issue on the forge. A missing account, an invalid project path or a refused write
     /// is an error, so callers never treat a failed close as done.
     pub(crate) async fn close_issue(
@@ -111,6 +133,23 @@ impl ForgeService {
             .update(method, &path, &payload)
             .await
             .map(|_| ())
+    }
+}
+
+/// GitHub's sub-issue endpoint takes the child's database id. GitLab returns `None`: its parent
+/// link is a GraphQL work-item mutation that this client does not send yet.
+fn sub_issue_request(
+    kind: ForgeKind,
+    slug: &str,
+    parent_number: u64,
+    child_id: u64,
+) -> Option<(String, Value)> {
+    match kind {
+        ForgeKind::GitHub => Some((
+            format!("/repos/{slug}/issues/{parent_number}/sub_issues"),
+            json!({ "sub_issue_id": child_id }),
+        )),
+        ForgeKind::GitLab => None,
     }
 }
 
@@ -164,6 +203,15 @@ mod tests {
         assert_eq!(method, Method::PUT);
         assert_eq!(path, "/projects/group%2Frepo/issues/3");
         assert_eq!(payload, json!({ "state_event": "close" }));
+    }
+
+    #[test]
+    fn sub_issue_requests_post_the_child_database_id_to_github_only() {
+        let (path, payload) =
+            sub_issue_request(ForgeKind::GitHub, "owner/repo", 135, 6694694221).expect("github");
+        assert_eq!(path, "/repos/owner/repo/issues/135/sub_issues");
+        assert_eq!(payload, json!({ "sub_issue_id": 6694694221u64 }));
+        assert!(sub_issue_request(ForgeKind::GitLab, "group/repo", 3, 9).is_none());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import type { ChecksState, Task } from '@fluid-coding/contracts';
-import { sourceMark, statusLabel, taskDescription, taskOpenUrl } from '../lib/tasks';
+import { parentLabel, sourceMark, statusLabel, taskDescription, taskOpenUrl } from '../lib/tasks';
 import { TaskChecksIcon } from './TaskChecksIcon';
 
 /** What a card's buttons do. Each one runs the same action as dropping the card on that column. */
@@ -42,7 +42,7 @@ export function TaskCard({ task, selected, onSelect, actions, checkState }: Task
             {sourceMark(task.source)}
           </span>
           #{task.number ?? '?'}
-          {task.parent ? <span className="task-sub">sub</span> : null}
+          {task.parent ? <span className="task-sub" title={`Sub-issue of ${task.parent}`}>sub of {parentLabel(task.parent)}</span> : null}
           {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
         </span>
         {task.source === 'github' ? <TaskChecksIcon state={checkState} /> : null}

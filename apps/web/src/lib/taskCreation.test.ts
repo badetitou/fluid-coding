@@ -5,7 +5,7 @@ import { SetCreationError, SubtaskCreationError, createTaskSet, createTaskWithSu
 const draft: TaskDraft = { title: 'Export CSV', body: '## Context', source: 'auto', labels: [] };
 
 function taskFor(input: TaskDraft, key: string): Task {
-  const source = key.startsWith('local') ? 'local' : 'github';
+  const source = key.startsWith('local') ? 'local' : key.startsWith('gitlab') ? 'gitlab' : 'github';
   return taskSchema.parse({
     version: 1,
     key,
@@ -100,7 +100,7 @@ describe('createTaskSet (#99)', () => {
     expect(calls).toEqual([{ title: 'Solo', body: '', source: 'auto', labels: [] }]);
   });
 
-  it('keeps a child of a forge parent out of the sub-task link, and names the parent in its body', async () => {
+  it('links a child of a GitHub parent as a sub-issue of the same forge', async () => {
     const { creator, calls } = fakeCreator({ source: 'github' });
     const created = await createTaskSet(creator, [
       { ref: 'p', title: 'Export', body: '', parent: null, related: [] },
@@ -109,11 +109,37 @@ describe('createTaskSet (#99)', () => {
     expect(created.map((task) => task.source)).toEqual(['github', 'github']);
     expect(calls[1]).toEqual({
       title: 'CSV button',
+      body: 'Do it',
+      source: 'github',
+      labels: [],
+      parent: 'github:o/r#1',
+    });
+  });
+
+  it('keeps naming a GitLab parent in the body, since GitLab has no sub-issue link yet', async () => {
+    const creator: TaskCreator = {
+      async createTask(input) {
+        const key = input.title === 'Export' ? 'gitlab:g/p#1' : 'gitlab:g/p#2';
+        return taskFor(input, key);
+      },
+    };
+    const calls: TaskDraft[] = [];
+    const recording: TaskCreator = {
+      async createTask(input) {
+        calls.push(input);
+        return creator.createTask(input);
+      },
+    };
+    await createTaskSet(recording, [
+      { ref: 'p', title: 'Export', body: '', parent: null, related: [] },
+      { ref: 'c', title: 'CSV button', body: 'Do it', parent: 'p', related: [] },
+    ]);
+    expect(calls[1]).toEqual({
+      title: 'CSV button',
       body: 'Do it\n\n## Related issues\n- Export\n',
       source: 'auto',
       labels: [],
     });
-    expect(calls[1]?.parent).toBeUndefined();
   });
 
   it('reports the issues that exist when a later one fails, so the caller does not retry them', async () => {

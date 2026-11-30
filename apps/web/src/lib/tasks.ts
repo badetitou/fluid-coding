@@ -104,3 +104,9 @@ export function autoworkDisabledReason(task: Pick<Task, 'source' | 'status'>): s
   if (task.source === 'local') return null;
   return task.status === 'todo' ? null : 'Autowork queues open Todo issues only';
 }
+
+/** The short name of a parent task on a card: `#135` for a forge issue, the key for a local one. */
+export function parentLabel(parentKey: string): string {
+  const hash = parentKey.lastIndexOf('#');
+  return hash >= 0 ? parentKey.slice(hash) : parentKey;
+}
