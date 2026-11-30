@@ -16,6 +16,7 @@ fn config_round_trips_and_rejects_invalid_files() {
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
         changes_view_mode: ChangesViewMode::Tree,
+        model_choices: BTreeMap::new(),
     };
     let text = serde_json::to_string(&settings).expect("serialize");
     let parsed: GeneralSettings = serde_json::from_str(&text).expect("parse");
@@ -154,6 +155,7 @@ fn view_reports_detection_overrides_and_effective_command() {
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
         changes_view_mode: ChangesViewMode::Tree,
+        model_choices: BTreeMap::new(),
     };
     let unchanged = view(&GeneralSettings::default(), None, &ModelCatalog::new());
     assert_eq!(unchanged.providers.len(), PROVIDERS.len());
@@ -215,66 +217,40 @@ fn view_reports_detection_overrides_and_effective_command() {
         None,
         &ModelCatalog::new(),
     );
-    assert_eq!(
-        selected_default.effective_command,
-        "claude -p --output-format json"
-    );
+    assert_eq!(selected_default.effective_command, "claude-agent-acp");
     fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]
-fn ollama_proposes_installed_models_and_never_guesses_one() {
-    assert_eq!(provider_label("ollama"), Some("Ollama"));
-    let settings = GeneralSettings {
-        selected: Some("ollama".into()),
-        ..GeneralSettings::default()
-    };
-    // No saved command and no installed models: the agent must refuse, not guess a model name.
-    assert_eq!(selected_command(&settings), None);
-    let empty_catalog = ModelCatalog::new();
-    assert_eq!(
-        selected_command_with_models(&settings, &empty_catalog),
-        None
-    );
-    let honest_view = view(&settings, None, &empty_catalog);
-    assert_eq!(honest_view.effective_command, "Ollama: no installed model");
-
+fn providers_show_their_acp_command_models_and_install_hint() {
     let catalog = ModelCatalog::from([(
-        "ollama".to_string(),
-        vec!["llama3:latest".into(), "qwen2.5-coder:7b".into()],
+        "opencode".to_string(),
+        vec!["ollama/qwen3.6".into(), "opencode/big-pickle".into()],
     )]);
-    // The first installed model is the proposed default until a choice is saved.
-    assert_eq!(
-        selected_command_with_models(&settings, &catalog),
-        Some(("ollama".into(), "ollama run llama3:latest".into()))
-    );
-    let rendered = view(&settings, None, &catalog);
-    let ollama = rendered
-        .providers
-        .iter()
-        .find(|provider| provider.id == "ollama")
-        .expect("ollama provider");
-    assert_eq!(ollama.models, ["llama3:latest", "qwen2.5-coder:7b"]);
-    assert_eq!(ollama.model_command.as_deref(), Some("ollama run {model}"));
-    assert_eq!(ollama.command, "ollama run llama3:latest");
-    assert_eq!(ollama.source, DetectionSource::Default);
-    assert_eq!(rendered.effective_command, "ollama run llama3:latest");
-
-    // Saving a choice persists it as a command override, which wins over the catalog.
-    let with_model = GeneralSettings {
-        commands: BTreeMap::from([("ollama".into(), "ollama run qwen2.5-coder:7b".into())]),
-        ..settings
+    let rendered = view(&GeneralSettings::default(), None, &catalog);
+    let find = |id: &str| {
+        rendered
+            .providers
+            .iter()
+            .find(|provider| provider.id == id)
+            .expect("provider")
     };
+    assert!(rendered.providers.iter().all(|p| p.id != "ollama"));
+    let opencode = find("opencode");
+    assert_eq!(opencode.command, "opencode acp");
+    assert_eq!(opencode.models, ["ollama/qwen3.6", "opencode/big-pickle"]);
+    assert!(opencode.takes_model && opencode.models_installed);
+    assert_eq!(opencode.install_hint, None);
+    let claude = find("claude");
+    assert_eq!(claude.command, "claude-agent-acp");
     assert_eq!(
-        selected_command(&with_model),
-        Some(("ollama".into(), "ollama run qwen2.5-coder:7b".into()))
+        claude.install_hint.as_deref(),
+        Some("npm i -g @agentclientprotocol/claude-agent-acp")
     );
-    let saved = view(&with_model, None, &catalog);
-    let ollama = saved
-        .providers
-        .iter()
-        .find(|provider| provider.id == "ollama")
-        .expect("ollama provider");
-    assert_eq!(ollama.source, DetectionSource::Override);
-    assert_eq!(saved.effective_command, "ollama run qwen2.5-coder:7b");
+    assert_eq!(
+        find("codex").install_hint.as_deref(),
+        Some("npm i -g @agentclientprotocol/codex-acp")
+    );
+    assert_eq!(find("dsh").command, "dsh --profile acp");
+    assert!(!find("codex").takes_model);
 }

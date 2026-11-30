@@ -46,10 +46,6 @@ fn traced_runs_get_the_flags_that_make_their_cli_export() {
         on.args("opencode", &argv("opencode run --server http://h")),
         argv("opencode run --server http://h")
     );
-    assert_eq!(
-        on.args("ollama", &argv("ollama run qwen")),
-        argv("ollama run --verbose qwen")
-    );
     assert_eq!(on.args("claude", &argv("claude -p")), argv("claude -p"));
     let off = RunTelemetry::disabled();
     assert_eq!(

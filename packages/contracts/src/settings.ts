@@ -4,7 +4,7 @@ import { themeIdSchema } from './theme';
 
 // General settings are machine-level LLM configuration; project settings describe the local repo.
 
-export const llmProviderIdSchema = z.enum(['opencode', 'codex', 'claude', 'copilot', 'ollama']);
+export const llmProviderIdSchema = z.enum(['opencode', 'codex', 'claude', 'copilot', 'dsh']);
 export type LlmProviderId = z.infer<typeof llmProviderIdSchema>;
 
 export const llmDetectionSourceSchema = z.enum(['override', 'default']);
@@ -21,8 +21,12 @@ export const llmProviderSchema = z.object({
   models: z.array(z.string()).default([]),
   // True when `models` are installed on this machine; false for the backend's known aliases.
   modelsInstalled: z.boolean().default(true),
-  // Command template with a `{model}` placeholder when model selection is supported.
-  modelCommand: z.string().nullable().default(null),
+  // The chat can pick a model; the ACP adapter applies it, so it is never part of `command`.
+  takesModel: z.boolean().default(false),
+  // How to install the ACP adapter when the provider needs one (ADR-0053).
+  installHint: z.string().nullable().default(null),
+  // The model chosen in the chat for this provider; null keeps the provider's own default.
+  model: z.string().nullable().default(null),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
@@ -55,8 +59,10 @@ export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 export const generalSettingsPatchSchema = z.object({
   selected: llmProviderIdSchema.nullable().optional(),
   commands: z.partialRecord(llmProviderIdSchema, z.string()).optional(),
-  // Drops these providers' command overrides, so their own proposal applies again.
+  // Drops these providers' command overrides, so their ACP default applies again.
   clearCommands: z.array(llmProviderIdSchema).optional(),
+  // Chosen model per provider; null clears the choice back to the provider's default.
+  modelChoices: z.partialRecord(llmProviderIdSchema, z.string().nullable()).optional(),
   theme: themeIdSchema.optional(),
   railPosition: railPositionSchema.optional(),
   sessionTracing: z.boolean().optional(),

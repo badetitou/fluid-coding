@@ -46,7 +46,7 @@ describe('agent controls', () => {
       expect(markup).toContain(`value="${mode}"`);
     }
     expect(markup).toContain('aria-label="LLM provider"');
-    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'ollama']) {
+    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'dsh']) {
       expect(markup).toContain(`value="${id}"`);
     }
     expect(markup).not.toContain('role="tablist"');
@@ -64,32 +64,31 @@ describe('agent controls', () => {
 
   it('shows the discovered models only for the selected provider', () => {
     const view = mockGeneralView();
-    const codex = generalSettingsViewSchema.parse({ ...view, selected: 'codex', effectiveCommand: 'codex exec --json' });
+    const codex = generalSettingsViewSchema.parse({ ...view, selected: 'codex', effectiveCommand: 'codex-acp' });
     expect(render(codex)).toMatch(/aria-label="Model"[^>]*disabled/);
     expect(render(codex)).toContain('>default</option>');
 
-    const ollama = generalSettingsViewSchema.parse({
+    const opencode = generalSettingsViewSchema.parse({
       ...view,
-      selected: 'ollama',
-      effectiveCommand: 'ollama run qwen2.5-coder:7b',
+      selected: 'opencode',
+      effectiveCommand: 'opencode acp',
     });
-    const markup = render(ollama);
+    const markup = render(opencode);
     expect(markup).not.toMatch(/aria-label="Model"[^>]*disabled/);
-    expect(markup).toContain('value="llama3:latest"');
-    expect(markup).toContain('value="qwen2.5-coder:7b"');
+    expect(markup).toContain('value="ollama/qwen3.6"');
+    expect(markup).toContain('value="opencode/big-pickle"');
     expect(markup).not.toContain('value="opus"');
   });
 
-  it('selects the model named by the saved command, and default when none is named', () => {
+  it('selects the model chosen for the provider, and default when none is chosen', () => {
     const view = mockGeneralView();
     const sonnet = generalSettingsViewSchema.parse({
       ...view,
       providers: view.providers.map((provider) =>
         provider.id === 'claude'
-          ? { ...provider, command: 'claude -p --output-format json --model sonnet', source: 'override' }
+          ? { ...provider, model: 'sonnet' }
           : provider,
       ),
-      effectiveCommand: 'claude -p --output-format json --model sonnet',
     });
     expect(render(sonnet)).toMatch(/<option value="sonnet" selected="">sonnet<\/option>/);
     expect(render(sonnet)).not.toMatch(/<option value="" selected="">/);

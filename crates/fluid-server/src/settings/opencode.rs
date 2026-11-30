@@ -5,9 +5,10 @@ use std::{process::Stdio, time::Duration};
 
 use tokio::{process::Command, time::timeout};
 
-use super::ollama::normalize_models;
+use super::model::is_valid_model_name;
 use crate::process_path::{child_path, resolve_program};
 
+const MAX_MODELS: usize = 100;
 const PROGRAM: &str = "opencode";
 /// Local listing takes well under a second; a hung CLI must not stall the settings view.
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -36,7 +37,16 @@ pub(crate) async fn installed_models() -> Result<Vec<String>, String> {
 
 /// Keeps only lines that are valid model ids, so no stray CLI output reaches a command template.
 pub(crate) fn parse_models(stdout: &str) -> Vec<String> {
-    normalize_models(stdout.lines().map(|line| line.trim().to_string()).collect())
+    let mut models: Vec<String> = stdout
+        .lines()
+        .map(str::trim)
+        .filter(|name| is_valid_model_name(name))
+        .map(str::to_string)
+        .collect();
+    models.sort();
+    models.dedup();
+    models.truncate(MAX_MODELS);
+    models
 }
 
 #[cfg(test)]

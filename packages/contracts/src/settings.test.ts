@@ -86,30 +86,33 @@ describe('settings wire contract', () => {
     expect(view.taskProviders).toEqual(['local', 'github']);
   });
 
-  it('accepts Ollama as a selectable local provider', () => {
-    expect(llmProviderIdSchema.parse('ollama')).toBe('ollama');
-    const ollama = llmProviderSchema.parse({
+  it('lists the ACP providers and no longer accepts Ollama', () => {
+    expect(llmProviderIdSchema.options).toEqual(['opencode', 'codex', 'claude', 'copilot', 'dsh']);
+    expect(llmProviderIdSchema.safeParse('ollama').success).toBe(false);
+    const dsh = llmProviderSchema.parse({
       ...provider,
-      id: 'ollama',
-      label: 'Ollama',
-      command: 'ollama run llama3',
+      id: 'dsh',
+      label: 'DeepSeek Harness',
+      command: 'dsh --profile acp',
     });
-    expect(ollama.id).toBe('ollama');
-    expect(ollama.models).toEqual([]);
-    expect(ollama.modelCommand).toBeNull();
-    expect(llmProviderSchema.parse({ ...ollama, models: ['llama3:latest'], modelCommand: 'ollama run {model}' })).toMatchObject({
-      models: ['llama3:latest'],
-      modelCommand: 'ollama run {model}',
-    });
-    expect(generalSettingsPatchSchema.parse({ selected: 'ollama' }).selected).toBe('ollama');
+    expect(dsh.models).toEqual([]);
+    expect(dsh.takesModel).toBe(false);
+    expect(dsh.installHint).toBeNull();
+    expect(dsh.model).toBeNull();
+    expect(
+      llmProviderSchema.parse({ ...dsh, takesModel: true, model: 'opus', installHint: 'npm i -g x' }),
+    ).toMatchObject({ takesModel: true, model: 'opus', installHint: 'npm i -g x' });
+    expect(generalSettingsPatchSchema.safeParse({ selected: 'ollama' }).success).toBe(false);
+    expect(
+      generalSettingsPatchSchema.parse({ modelChoices: { claude: 'opus', opencode: null } })
+        .modelChoices,
+    ).toEqual({ claude: 'opus', opencode: null });
     expect(
       generalSettingsPatchSchema.parse({ clearCommands: ['claude'] }).clearCommands,
     ).toEqual(['claude']);
     expect(generalSettingsPatchSchema.safeParse({ clearCommands: ['gemini'] }).success).toBe(false);
-    const patch = generalSettingsPatchSchema.parse({
-      commands: { ollama: 'ollama run qwen2.5-coder:7b' },
-    });
-    expect(patch.commands).toEqual({ ollama: 'ollama run qwen2.5-coder:7b' });
+    const patch = generalSettingsPatchSchema.parse({ commands: { dsh: 'dsh --profile acp' } });
+    expect(patch.commands).toEqual({ dsh: 'dsh --profile acp' });
   });
 
   it('rejects unknown providers, bad versions and out-of-range enums', () => {

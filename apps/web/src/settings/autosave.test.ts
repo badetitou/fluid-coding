@@ -7,7 +7,7 @@ describe('general settings autosave', () => {
     const state = initialGeneralState(mockGeneralView());
     const provider = changeGeneralSettings(state, { kind: 'select', id: 'codex' });
     expect(provider.view.selected).toBe('codex');
-    expect(provider.view.effectiveCommand).toBe('codex exec --json');
+    expect(provider.view.effectiveCommand).toBe('codex-acp');
     expect(provider.patch).toEqual({ selected: 'codex' });
     expect(state.view.selected).toBe('claude');
 
@@ -25,13 +25,13 @@ describe('general settings autosave', () => {
     const state = initialGeneralState(mockGeneralView());
     const command = changeGeneralSettings(state, {
       kind: 'command',
-      id: 'ollama',
-      command: 'ollama run qwen2.5-coder:7b',
+      id: 'dsh',
+      command: 'dsh --profile acp --verbose',
     });
-    expect(command.view.providers.find((provider) => provider.id === 'ollama')?.command).toBe(
-      'ollama run qwen2.5-coder:7b',
+    expect(command.view.providers.find((provider) => provider.id === 'dsh')?.command).toBe(
+      'dsh --profile acp --verbose',
     );
-    expect(command.state.drafts.ollama).toBe('ollama run qwen2.5-coder:7b');
+    expect(command.state.drafts.dsh).toBe('dsh --profile acp --verbose');
 
     const traced = changeGeneralSettings(command.state, {
       kind: 'tracing',
@@ -47,6 +47,6 @@ describe('general settings autosave', () => {
     const empty = changeGeneralSettings(state, { kind: 'command', id: 'claude', command: '' });
     expect(empty.state.drafts.claude).toBe('');
     expect(empty.patch).toEqual({});
-    expect(empty.view.effectiveCommand).toBe('claude -p --output-format json');
+    expect(empty.view.effectiveCommand).toBe('claude-agent-acp');
   });
 });
