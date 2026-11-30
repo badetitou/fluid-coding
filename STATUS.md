@@ -77,6 +77,12 @@ Updated: 2026-11-27
   --allowedTools=Bash` ([ADR-0040](./docs/decisions/ADR-0040-agents-edit-task-worktree.md)). The dock
   and intake stay read-only. Keeping the agent inside the worktree is prompt-only, not sandboxed.
   Codex/Copilot flags and a worktree diff in Review are follow-ups.
+- **Start work runs the chosen agent team** ([ADR-0050](./docs/decisions/ADR-0050-team-start-work.md)):
+  the Tasks board picks a team next to Start work (default: the project's first team; "Single agent"
+  keeps the old behaviour). Members run one after the other in the task worktree, each through its own
+  provider and model; the next member gets the handoff plus the previous member's answer. Each
+  member's run span carries its team and member ids, so the session inspector shows which members
+  ran, failed or were not used. Autowork and review comments still run the single Fluid Agent.
 - **Drag a card to a column to run its action** (#98): dropping a card on Doing starts work (same
   start flow), on Review opens its worktree in Changes (nothing when the task has no worktree), on Done
   merges its branch (local, in review) or its open PR/MR (GitHub/GitLab). Refusals and forge errors show
@@ -301,6 +307,8 @@ Updated: 2026-11-27
   and provider/model selection, but keep independent intake and agent flows.
 - [ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md): Start Work runs the configured
   agent in an isolated per-task worktree, never over the dirty main checkout.
+- [ADR-0050](./docs/decisions/ADR-0050-team-start-work.md): Start work runs the chosen team's members
+  sequentially in the task worktree; which members ran is read from their run spans.
 - [ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md): Ollama is a selectable local LLM provider;
   its default command is plain text, not JSON.
 - [ADR-0027](./docs/decisions/ADR-0027-genai-trace-model.md): local loopback OTLP traces, pinned GenAI

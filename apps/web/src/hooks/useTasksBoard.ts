@@ -113,13 +113,13 @@ export function useTasksBoard() {
   );
 
   const start = useCallback(
-    async (key: string) => {
+    async (key: string, team?: string) => {
       setError(null);
       setNotice(null);
       try {
-        const started = await api.startTask(key, boardTaskContext);
+        const started = await api.startTask(key, boardTaskContext, team);
         setNotice(
-          `Agent run started on ${started.branch} in an isolated worktree` +
+          `${started.team ? `Team ${started.team} started` : 'Agent run started'} on ${started.branch} in an isolated worktree` +
             `${started.created ? ' (branch created)' : started.reused ? ' (worktree reused)' : ''}.`,
         );
         announceTaskWorkStarted({

@@ -39,6 +39,17 @@ export type { TaskQueryParams };
 
 const mockTasks: Task[] = [...seedTasks];
 
+/**
+ * Query of a start request. `team` picks the agent team (ADR-0050): `undefined` lets the server take
+ * the project's first team, `''` keeps the single Fluid Agent, an id names a team.
+ */
+export function startQuery(context: TaskContext, team?: string): string {
+  const params = new URLSearchParams(briefQuery(context));
+  if (team !== undefined) params.set('team', team);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
 function briefQuery(context: TaskContext): string {
   const params = new URLSearchParams();
   if (context.filesToRead.length) params.set('files', context.filesToRead.join(','));
@@ -50,11 +61,15 @@ function briefQuery(context: TaskContext): string {
 
 export const api = {
   mode: apiMode,
-  startTask(key: string, context: TaskContext = { filesToRead: [], commands: [], rules: [] }): Promise<StartTaskResponse> {
+  startTask(
+    key: string,
+    context: TaskContext = { filesToRead: [], commands: [], rules: [] },
+    team?: string,
+  ): Promise<StartTaskResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
     }
-    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${startQuery(context, team)}`, 'POST', {}).then(
       (value) => startTaskResponseSchema.parse(value),
     );
   },
