@@ -53,15 +53,14 @@ pub(crate) fn build_prompt_with(intro: &str, messages: &[IntakeMessage]) -> Stri
     prompt
 }
 
-/// Reads the first JSON object in the agent output and checks the fields the web client relies on.
-/// Output with no usable JSON object is shown as a plain reply with no draft.
+/// Reads the last usable JSON object in the agent output and checks the fields the web client relies
+/// on. Output with no usable JSON object is shown as a plain reply with no draft.
 pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
     let plain = text.trim();
     if plain.is_empty() {
         return Err("the agent reply is empty".into());
     }
-    let parsed = read_object(text).and_then(|value| reply_from_value(&value));
-    let Some(mut reply) = parsed else {
+    let Some(mut reply) = read_reply(text) else {
         return Ok(IntakeReply {
             reply: plain.to_string(),
             draft: None,
@@ -98,11 +97,20 @@ pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
     Ok(reply)
 }
 
-/// The first JSON object in `text`, from its first `{` to its last `}`.
-fn read_object(text: &str) -> Option<Value> {
-    let start = text.find('{')?;
-    let end = text.rfind('}').filter(|end| *end >= start)?;
-    serde_json::from_str::<Value>(&text[start..=end]).ok()
+/// The last JSON object in `text` that decodes as an intake reply. Claude often writes a short
+/// explanation before the answer, with stray or example braces on the way, so every `{` is tried
+/// and `serde_json` finds that candidate's balanced end instead of slicing from the first brace to
+/// the last one. Objects that do not carry a reply are skipped.
+fn read_reply(text: &str) -> Option<IntakeReply> {
+    text.match_indices('{')
+        .filter_map(|(start, _)| {
+            let value = serde_json::Deserializer::from_str(&text[start..])
+                .into_iter::<Value>()
+                .next()?
+                .ok()?;
+            reply_from_value(&value)
+        })
+        .next_back()
 }
 
 /// Reads the intake reply from a JSON object. The model sometimes answers in the agent contract
@@ -119,7 +127,7 @@ fn reply_from_value(value: &Value) -> Option<IntakeReply> {
         .iter()
         .find_map(|message| match message {
             Value::Object(_) => reply_from_value(message),
-            Value::String(inner) => read_object(inner).and_then(|object| reply_from_value(&object)),
+            Value::String(inner) => read_reply(inner),
             _ => None,
         })
 }
