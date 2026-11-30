@@ -73,3 +73,44 @@ describe('task intake set contracts (#99)', () => {
     expect(withSet.currentSet[0]).toMatchObject({ ref: 'a', parent: null, related: [] });
   });
 });
+
+describe('task intake question contracts (#111)', () => {
+  const item = {
+    key: 'screen',
+    header: 'Screen',
+    question: 'Where should the button live?',
+    multiple: true,
+    custom: true,
+    options: [
+      { value: 'board', label: 'Board' },
+      { value: 'home', label: 'Now' },
+    ],
+  };
+  const questions = [{ id: 'q1', items: [item] }];
+
+  it('mirrors AgentQuestion with its flags and options', () => {
+    const reply = taskIntakeReplySchema.parse({ reply: 'Which screen?', draft: null, questions });
+    expect(reply.questions?.[0]?.items[0]).toEqual({
+      ...item,
+      options: [
+        { value: 'board', label: 'Board', description: '' },
+        { value: 'home', label: 'Now', description: '' },
+      ],
+    });
+    expect(reply.set).toBeNull();
+  });
+
+  it('defaults missing questions to null', () => {
+    expect(taskIntakeReplySchema.parse({ reply: 'x', draft: null }).questions).toBeNull();
+  });
+
+  it('rejects shapes the Rust parser rejects too', () => {
+    const parse = (value: unknown) => taskIntakeReplySchema.safeParse(value).success;
+    expect(parse({ reply: 'x', draft: null, questions: [] })).toBe(true);
+    expect(parse({ reply: 'x', draft: null, questions: [questions[0], questions[0], questions[0]] })).toBe(false);
+    expect(parse({ reply: 'x', draft: null, questions: [questions[0], questions[0]] })).toBe(false);
+    expect(parse({ reply: 'x', draft: null, questions: [{ id: 'q', items: [item, item] }] })).toBe(false);
+    expect(parse({ reply: 'x', draft: null, questions: [{ id: 'q', items: [{ ...item, options: [item.options[0]] }] }] })).toBe(false);
+    expect(parse({ reply: 'x', draft: null, questions: [{ id: '', items: [item] }] })).toBe(false);
+  });
+});

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { agentQuestionSchema } from './agents';
+
 // Tasks are the bridge between code, agents and the project board. The wire shape is owned by
 // Rust (`fluid-core`); these schemas validate it at the web/MCP boundary.
 
@@ -257,9 +259,46 @@ export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
  * The agent's answer: a reply to show, and a draft once it has enough detail. `set` proposes several
  * linked issues instead of one `draft`; each reply carries the complete proposal of the round.
  */
+/** The zod mirror of the Rust question bounds: at most four items, 2–5 options, unique keys. */
+export const taskIntakeQuestionSchema = agentQuestionSchema.superRefine((question, ctx) => {
+  if (question.items.length > 4) {
+    ctx.addIssue({ code: 'custom',message: 'a question has at most four items' });
+  }
+  const keys = new Set<string>();
+  for (const item of question.items) {
+    if (keys.has(item.key)) {
+      ctx.addIssue({ code: 'custom',message: 'question item keys must be unique' });
+    }
+    keys.add(item.key);
+    if (item.options.length < 2 || item.options.length > 5) {
+      ctx.addIssue({ code: 'custom',message: 'an item needs 2 to 5 options' });
+    }
+  }
+});
+export type TaskIntakeQuestion = z.infer<typeof taskIntakeQuestionSchema>;
+
 export const taskIntakeReplySchema = z.object({
   reply: z.string().min(1),
   draft: taskIntakeDraftSchema.nullable(),
   set: z.array(taskIntakeSetItemSchema).nullable().default(null),
+  /** Contract-based questions for intake; the same `AgentQuestion` shape ADR-0044 uses in the dock. */
+  questions: z
+    .array(taskIntakeQuestionSchema)
+    .max(2)
+    .superRefine((list, ctx) => {
+      const ids = new Set<string>();
+      list.forEach((question, index) => {
+        if (ids.has(question.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'id'],
+            message: 'question ids must be unique',
+          });
+        }
+        ids.add(question.id);
+      });
+    })
+    .nullable()
+    .default(null),
 });
 export type TaskIntakeReply = z.infer<typeof taskIntakeReplySchema>;
