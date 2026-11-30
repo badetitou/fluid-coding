@@ -18,6 +18,7 @@ path = "src/main.rs"
 [dependencies]
 fluid-core = { path = "../fluid-core" }
 fluid-index = { path = "../fluid-index" }
+fluid-mcp = { path = "../fluid-mcp" }
 axum.workspace = true
 tokio = { workspace = true, features = ["process", "time"] }
 tower-http.workspace = true
