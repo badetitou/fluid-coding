@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import { conversationHandoffEvent, openDockEvent, taskWorkStartedEvent } from '../lib/agentEvents';
+import { shouldCloseDockOnEscape } from './dockEscape';
 import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
@@ -14,6 +15,27 @@ const AgentDock = lazy(() => import('../components/AgentDock').then((module) => 
 export function Shell() {
   const [dockOpen, setDockOpen] = useState(() => initialDockOpen(window.innerWidth));
   const railPosition = useRailPosition();
+  const dockToggleRef = useRef<HTMLButtonElement>(null);
+
+  // The toggle button stays mounted, so focusing it synchronously is safe.
+  const closeDock = useCallback(() => {
+    setDockOpen(false);
+    dockToggleRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!dockOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const active = document.activeElement;
+      const inside = active instanceof Element && active.closest('#agent-dock') !== null;
+      if (shouldCloseDockOnEscape(event.key, event.defaultPrevented, inside)) {
+        event.preventDefault();
+        closeDock();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [dockOpen, closeDock]);
 
   useEffect(() => {
     const openForHandoff = () => setDockOpen(true);
@@ -33,7 +55,11 @@ export function Shell() {
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <TopBar dockOpen={dockOpen} onToggleDock={() => setDockOpen((open) => !open)} />
+        <TopBar
+          dockOpen={dockOpen}
+          onToggleDock={() => setDockOpen((open) => !open)}
+          dockToggleRef={dockToggleRef}
+        />
         <NavRail />
         <div className="shell-main">
           <div className="shell-body" data-dock={dockOpen ? 'open' : 'closed'}>
@@ -43,7 +69,7 @@ export function Shell() {
               </Suspense>
             </main>
             {dockOpen ? <Suspense fallback={null}>
-              <AgentDock onClose={() => setDockOpen(false)} />
+              <AgentDock onClose={closeDock} />
             </Suspense> : null}
           </div>
           <StatusBar />
