@@ -1,0 +1,124 @@
+use std::path::PathBuf;
+
+use agent_client_protocol::v1::schema::PermissionOptionKind;
+use fluid_core::TrustMode;
+
+use super::*;
+use crate::agents::cli::Workdir;
+
+fn options() -> Vec<PermissionOption> {
+    vec![
+        PermissionOption::new("always", "Always", PermissionOptionKind::AllowAlways),
+        PermissionOption::new("once", "Once", PermissionOptionKind::AllowOnce),
+        PermissionOption::new("no", "No", PermissionOptionKind::RejectOnce),
+    ]
+}
+
+const KINDS: [Option<ToolKind>; 10] = [
+    Some(ToolKind::Read),
+    Some(ToolKind::Edit),
+    Some(ToolKind::Delete),
+    Some(ToolKind::Move),
+    Some(ToolKind::Search),
+    Some(ToolKind::Execute),
+    Some(ToolKind::Think),
+    Some(ToolKind::Fetch),
+    Some(ToolKind::Other),
+    None,
+];
+
+fn id(option: Option<PermissionOptionId>) -> Option<String> {
+    option.map(|id| id.to_string())
+}
+
+#[test]
+fn auto_in_a_worktree_allows_every_kind_once() {
+    for kind in KINDS {
+        assert_eq!(
+            id(choose(Access::EditAndRun, kind, &options())).as_deref(),
+            Some("once"),
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn edit_in_a_worktree_allows_only_file_changes() {
+    for kind in KINDS {
+        let changes = matches!(
+            kind,
+            Some(ToolKind::Edit | ToolKind::Delete | ToolKind::Move)
+        );
+        let expected = if changes { "once" } else { "no" };
+        assert_eq!(
+            id(choose(Access::Edit, kind, &options())).as_deref(),
+            Some(expected),
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn read_only_rejects_every_kind() {
+    for kind in KINDS {
+        assert_eq!(
+            id(choose(Access::ReadOnly, kind, &options())).as_deref(),
+            Some("no"),
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn the_table_follows_trust_and_workdir_not_a_flag() {
+    let tree = Workdir::TaskWorktree(PathBuf::from("/w"));
+    let project = Workdir::Project(PathBuf::from("/p"));
+    let access = |trust, dir: Option<&Workdir>| Access::resolve(trust, dir);
+    assert!(allows(
+        access(TrustMode::Auto, Some(&tree)),
+        Some(ToolKind::Execute)
+    ));
+    assert!(!allows(
+        access(TrustMode::Edit, Some(&tree)),
+        Some(ToolKind::Execute)
+    ));
+    assert!(allows(
+        access(TrustMode::Edit, Some(&tree)),
+        Some(ToolKind::Edit)
+    ));
+    assert!(!allows(
+        access(TrustMode::Propose, Some(&tree)),
+        Some(ToolKind::Edit)
+    ));
+    for trust in [TrustMode::Propose, TrustMode::Edit, TrustMode::Auto] {
+        assert!(!allows(access(trust, Some(&project)), Some(ToolKind::Edit)));
+        assert!(!allows(access(trust, None), Some(ToolKind::Edit)));
+    }
+}
+
+#[test]
+fn allow_never_picks_a_remembered_choice() {
+    let only_always = vec![PermissionOption::new(
+        "always",
+        "Always",
+        PermissionOptionKind::AllowAlways,
+    )];
+    assert_eq!(
+        choose(Access::EditAndRun, Some(ToolKind::Edit), &only_always),
+        None
+    );
+}
+
+#[test]
+fn reject_falls_back_to_reject_always_then_to_cancel() {
+    let always = vec![PermissionOption::new(
+        "never",
+        "Never",
+        PermissionOptionKind::RejectAlways,
+    )];
+    assert_eq!(
+        id(choose(Access::ReadOnly, None, &always)).as_deref(),
+        Some("never")
+    );
+    assert_eq!(choose(Access::ReadOnly, None, &[]), None);
+}

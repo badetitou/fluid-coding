@@ -4,6 +4,9 @@
 //! patch proposals, and the edit plugin applies patches and creates checkpoints. Only in a task
 //! worktree, in `edit` or `auto` trust, may the CLI edit files and run checks there (ADR-0040).
 
+// Wired into `fluid.rs` and `configured.rs` by the switch-over branch (ADR-0053).
+#[allow(dead_code)]
+mod acp;
 mod cli;
 mod configured;
 pub(crate) mod fake;

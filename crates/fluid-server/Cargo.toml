@@ -19,7 +19,10 @@ path = "src/main.rs"
 fluid-core = { path = "../fluid-core" }
 fluid-index = { path = "../fluid-index" }
 axum.workspace = true
-tokio = { workspace = true, features = ["process", "time"] }
+tokio = { workspace = true, features = ["process", "time", "sync"] }
+# ACP client (ADR-0053). The token-usage feature is unstable: pin the version and re-check on upgrade.
+agent-client-protocol = { version = "=5.6.1", features = ["unstable_end_turn_token_usage"] }
+tokio-util = { version = "0.7", features = ["compat"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

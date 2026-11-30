@@ -118,7 +118,7 @@ fn parse_messages(value: &Value, plugin: &str) -> Result<Vec<String>, PluginErro
     Ok(Vec::new())
 }
 
-pub(super) fn text_response(
+pub(in crate::agents) fn text_response(
     text: &str,
     request: &AgentRequest,
     config: &CliConfig,
@@ -139,7 +139,7 @@ pub(super) fn text_response(
 /// The text of an event stream is the model's answer. When that answer is the one-object contract
 /// (`messages` or `patches`), it is read like a document, so its messages reach the caller instead
 /// of the whole JSON envelope. Any other text stays a plain message.
-pub(super) fn answer_response(
+pub(in crate::agents) fn answer_response(
     answer: &str,
     request: &AgentRequest,
     config: &CliConfig,

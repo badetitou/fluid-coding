@@ -24,6 +24,19 @@ struct ActiveRun {
     /// The child leads its own process group (see `execute`), so a stop can end the tools it started too.
     pid: u32,
     stopped: AtomicBool,
+    /// Asks the agent to wind down before the kill (ACP `session/cancel`); taken by the first stop.
+    cancel: Mutex<Option<CancelHook>>,
+}
+
+/// How long an agent that was asked to cancel gets before its process group is killed anyway.
+const CANCEL_GRACE: Duration = Duration::from_millis(1500);
+
+struct CancelHook(Box<dyn Fn() + Send + Sync>);
+
+impl std::fmt::Debug for CancelHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CancelHook")
+    }
 }
 
 /// Kills every process in the group led by `pid`, so a tool the CLI started cannot keep its output
@@ -32,6 +45,8 @@ fn kill_group(pid: u32) -> bool {
     if cfg!(unix) {
         Command::new("kill")
             .args(["-KILL", "--", &format!("-{pid}")])
+            // An empty group (the process already exited) is not worth a line on stderr.
+            .stderr(std::process::Stdio::null())
             .status()
             .is_ok_and(|status| status.success())
     } else {
@@ -47,18 +62,19 @@ fn registry() -> MutexGuard<'static, HashMap<String, Arc<ActiveRun>>> {
 
 /// Owns one run's child process. Dropping it unregisters the run, so a finished run cannot be stopped.
 #[derive(Debug)]
-pub(super) struct RunHandle {
+pub(crate) struct RunHandle {
     run: Arc<ActiveRun>,
     key: Option<String>,
 }
 
 impl RunHandle {
     /// Registers `child` under `conversation_id` when the run has one; a run without an id cannot be stopped.
-    pub(super) fn start(conversation_id: Option<&str>, child: Child) -> Self {
+    pub(crate) fn start(conversation_id: Option<&str>, child: Child) -> Self {
         let run = Arc::new(ActiveRun {
             pid: child.id(),
             child: Mutex::new(child),
             stopped: AtomicBool::new(false),
+            cancel: Mutex::new(None),
         });
         let key = conversation_id.map(str::to_string);
         if let Some(key) = &key {
@@ -67,27 +83,36 @@ impl RunHandle {
         Self { run, key }
     }
 
+    /// Registers what a stop does before it kills: the agent gets `CANCEL_GRACE` to end its turn.
+    pub(crate) fn on_stop(&self, hook: impl Fn() + Send + Sync + 'static) {
+        *self
+            .run
+            .cancel
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(CancelHook(Box::new(hook)));
+    }
+
     /// Locks the child only for the call: the pipes are taken here, and a stop never waits behind a wait.
-    pub(super) fn child(&self) -> MutexGuard<'_, Child> {
+    pub(crate) fn child(&self) -> MutexGuard<'_, Child> {
         self.run
             .child
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn was_stopped(&self) -> bool {
+    pub(crate) fn was_stopped(&self) -> bool {
         self.run.stopped.load(Ordering::SeqCst)
     }
 
     /// Ends the run's process group, as a stop does: used when the run is over and its tools must go too.
-    pub(super) fn terminate(&self) {
+    pub(crate) fn terminate(&self) {
         if !kill_group(self.run.pid) {
             let _ = self.child().kill();
         }
     }
 
     /// Waits for the process to exit without holding the child lock, so a stop can still reach it.
-    pub(super) fn wait(&self) -> io::Result<ExitStatus> {
+    pub(crate) fn wait(&self) -> io::Result<ExitStatus> {
         loop {
             if let Some(status) = self.child().try_wait()? {
                 return Ok(status);
@@ -115,6 +140,20 @@ pub(crate) fn stop_run(conversation_id: &str) -> bool {
     let run = registry().get(conversation_id).cloned();
     let Some(run) = run else { return false };
     run.stopped.store(true, Ordering::SeqCst);
+    let hook = run
+        .cancel
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    if let Some(hook) = hook {
+        (hook.0)();
+        // The run normally ends on its own once the agent answers the cancel; this is the backstop.
+        thread::spawn(move || {
+            thread::sleep(CANCEL_GRACE);
+            kill_if_running(&run);
+        });
+        return true;
+    }
     // A process that already exited cannot be killed; its run settles from its own exit status.
     if !kill_group(run.pid) {
         let _ = run
@@ -124,6 +163,23 @@ pub(crate) fn stop_run(conversation_id: &str) -> bool {
             .kill();
     }
     true
+}
+
+fn kill_if_running(run: &ActiveRun) {
+    let running = matches!(
+        run.child
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .try_wait(),
+        Ok(None)
+    );
+    if running && !kill_group(run.pid) {
+        let _ = run
+            .child
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .kill();
+    }
 }
 
 /// Whether any agent CLI run is currently in flight anywhere in this server process.

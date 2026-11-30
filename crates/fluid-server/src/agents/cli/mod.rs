@@ -20,11 +20,11 @@ use tokio::task::spawn_blocking;
 use crate::process_path::{child_path, resolve_program};
 use crate::telemetry::RunTelemetry;
 
-mod access;
+pub(in crate::agents) mod access;
 mod opencode_live;
-mod parse;
-mod prompt;
-mod runs;
+pub(in crate::agents) mod parse;
+pub(in crate::agents) mod prompt;
+pub(in crate::agents) mod runs;
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -32,8 +32,7 @@ mod usage;
 
 pub(crate) use access::Workdir;
 pub(crate) use opencode_live::answer_question;
-use runs::RunHandle;
-pub(crate) use runs::{has_active_runs, stop_run};
+pub(crate) use runs::{RunHandle, has_active_runs, stop_run};
 
 /// The failure recorded when the user stops a run; the transcript shows it as the run's outcome.
 pub(crate) const STOPPED_BY_USER: &str = "Run stopped by the user.";

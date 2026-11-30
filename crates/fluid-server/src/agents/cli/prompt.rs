@@ -5,14 +5,14 @@ use fluid_core::{AgentRequest, AttachmentRef, TrustMode, prompt_line};
 
 use super::access::Access;
 
-pub(super) fn run_seed(request: &AgentRequest) -> String {
+pub(in crate::agents) fn run_seed(request: &AgentRequest) -> String {
     request
         .conversation_id
         .clone()
         .unwrap_or_else(|| request.task_key.clone())
 }
 
-pub(super) fn build_prompt(request: &AgentRequest, access: Access) -> String {
+pub(in crate::agents) fn build_prompt(request: &AgentRequest, access: Access) -> String {
     let files = if request.files.is_empty() {
         "files needed for the task".to_string()
     } else {
