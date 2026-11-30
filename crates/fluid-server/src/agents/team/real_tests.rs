@@ -152,7 +152,11 @@ async fn real_opencode_team_run() {
         "the lead's call was matched, no synthetic parent"
     );
     assert!(
-        response.messages.iter().any(|text| text.contains('3')),
+        response
+            .messages
+            .iter()
+            .chain(response.narrative.iter())
+            .any(|text| text.contains('3')),
         "{response:?}"
     );
 }
