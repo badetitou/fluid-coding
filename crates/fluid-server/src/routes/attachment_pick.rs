@@ -33,7 +33,10 @@ pub(crate) fn interpret_picker_output(
     if stderr.contains(USER_CANCELED) {
         return Ok(None);
     }
-    Err(ApiError::internal(format!("the file picker failed: {}", stderr.trim())))
+    Err(ApiError::internal(format!(
+        "the file picker failed: {}",
+        stderr.trim()
+    )))
 }
 
 #[cfg(target_os = "macos")]
@@ -54,7 +57,9 @@ async fn run_picker() -> Result<Option<String>, ApiError> {
 
 #[cfg(not(target_os = "macos"))]
 async fn run_picker() -> Result<Option<String>, ApiError> {
-    Err(ApiError::unavailable("the native file picker is only available on macOS"))
+    Err(ApiError::unavailable(
+        "the native file picker is only available on macOS",
+    ))
 }
 
 /// Opens the system file chooser and answers with the chosen path, or null when cancelled.
