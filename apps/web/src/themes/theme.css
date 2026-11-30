@@ -17,6 +17,8 @@
   --lh-tight: 1.25; --lh-body: 1.5; --lh-loose: 1.65;
   --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --font-ui: var(--sans);
+  --font-code: var(--mono);
   /* Shared elevation and highlight. Same in every theme. */
   --shadow-1: 0 18px 55px rgb(0 0 0 / 0.35);
   --shadow-2: -18px 0 45px rgb(0 0 0 / 0.12);

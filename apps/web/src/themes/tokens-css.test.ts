@@ -153,3 +153,53 @@ describe('shell stylesheets use the scales', () => {
     expect(issues.radius, 'border radius must be var(--r-*), var(--r), 0 or 50%').toEqual([]);
   });
 });
+
+// Interface text uses the sans stack; code, paths and ids use the mono stack.
+// Both are reached only through the --font-ui and --font-code aliases.
+describe('font families go through --font-ui and --font-code', () => {
+  it('theme.css aliases the sans and mono stacks', () => {
+    const declared = parseDeclarations(firstRootBlock(themeCss));
+    expect(declared['font-ui'], '--font-ui').toBe('var(--sans)');
+    expect(declared['font-code'], '--font-code').toBe('var(--mono)');
+  });
+
+  const withoutBodyRule = (css: string): string =>
+    withoutFirstRoot(css).replace(/(^|\n)body \{[^}]*\}/, '$1');
+
+  it.each(SHELL_STYLESHEETS)('%s references the stacks only through the aliases', (_name, url) => {
+    const css = withoutBodyRule(readCss(url));
+    expect(css.match(/var\(--(mono|sans)\b/g), 'no direct var(--mono) or var(--sans)').toBeNull();
+  });
+});
+
+// Each rule as [selector, body], with comments removed.
+const cssRules = (css: string): Array<[string, string]> =>
+  [...stripBlockComments(css).matchAll(/([^{}]*)\{([^{}]*)\}/g)].map((match) => [
+    (match[1] ?? '').split(';').pop()?.trim() ?? '',
+    match[2] ?? '',
+  ]);
+
+const TABLE_HEADER_SELECTORS = /\.data-table th\b|\.budget-head\b/;
+
+describe('labels are sentence case without tracking', () => {
+  it.each(SHELL_STYLESHEETS)('%s has no uppercase or positive tracking outside table headers', (_name, url) => {
+    const offending = cssRules(readCss(url))
+      .filter(([selector]) => !TABLE_HEADER_SELECTORS.test(selector))
+      .filter(([, body]) => {
+        if (/text-transform:\s*uppercase/.test(body)) return true;
+        return [...body.matchAll(/letter-spacing:\s*(\.?\d[\d.]*)/g)].some(
+          (match) => parseFloat(match[1] ?? '0') > 0,
+        );
+      })
+      .map(([selector]) => selector);
+    expect(offending, 'uppercase or positive letter-spacing selectors').toEqual([]);
+  });
+
+  it.each(SHELL_STYLESHEETS)('%s never capitalises filter buttons', (_name, url) => {
+    const offending = cssRules(readCss(url))
+      .filter(([selector]) => /\.filter-btn\b/.test(selector))
+      .filter(([, body]) => /text-transform:\s*capitalize/.test(body))
+      .map(([selector]) => selector);
+    expect(offending).toEqual([]);
+  });
+});

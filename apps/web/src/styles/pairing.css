@@ -14,7 +14,7 @@
 .pair-timer { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .pair-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--teal); font: inherit; text-decoration: underline; cursor: pointer; }
 .pair-dialog .pair-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); justify-self: stretch; }
-.pair-url { justify-self: stretch; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--bg); color: var(--ink); font: var(--fs-sm) var(--mono); overflow-wrap: anywhere; user-select: all; }
+.pair-url { justify-self: stretch; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--bg); color: var(--ink); font: var(--fs-sm) var(--font-code); overflow-wrap: anywhere; user-select: all; }
 .pair-error { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--red); border-radius: var(--r); background: var(--red-dim); color: var(--red); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pair-devices ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .pair-devices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
