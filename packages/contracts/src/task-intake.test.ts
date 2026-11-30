@@ -112,5 +112,22 @@ describe('task intake question contracts (#111)', () => {
     expect(parse({ reply: 'x', draft: null, questions: [{ id: 'q', items: [item, item] }] })).toBe(false);
     expect(parse({ reply: 'x', draft: null, questions: [{ id: 'q', items: [{ ...item, options: [item.options[0]] }] }] })).toBe(false);
     expect(parse({ reply: 'x', draft: null, questions: [{ id: '', items: [item] }] })).toBe(false);
+    expect(parse({ reply: 'x', draft: null, questions: [{ id: 'q', items: [] }] })).toBe(false);
+    expect(parse({ reply: 'x', draft: null, questions: [{ id: 'q', items: [{ ...item, question: '  ' }] }] })).toBe(false);
+    expect(parse({
+      reply: 'x',
+      draft: null,
+      questions: [{ id: 'q', items: [{ ...item, options: [item.options[0], { ...item.options[1], value: 'board' }] }] }],
+    })).toBe(false);
+  });
+
+  it('rejects a question turn that also proposes a draft or a set', () => {
+    const parse = (value: unknown) => taskIntakeReplySchema.safeParse(value).success;
+    expect(parse({
+      reply: 'x', draft: { title: 'Too early', body: '', subtasks: [] }, questions,
+    })).toBe(false);
+    expect(parse({
+      reply: 'x', draft: null, set: [{ ref: 'a', title: 'Too early' }], questions,
+    })).toBe(false);
   });
 });

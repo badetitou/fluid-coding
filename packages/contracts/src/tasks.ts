@@ -257,19 +257,33 @@ export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
 
 /** The zod mirror of the Rust question bounds: at most four items, 2–5 options, unique keys. */
 export const taskIntakeQuestionSchema = agentQuestionSchema.superRefine((question, ctx) => {
-  if (question.items.length > 4) {
-    ctx.addIssue({ code: 'custom', message: 'a question has at most four items' });
+  if (question.items.length === 0 || question.items.length > 4) {
+    ctx.addIssue({ code: 'custom', message: 'a question needs 1 to 4 items' });
   }
   const keys = new Set<string>();
-  for (const item of question.items) {
+  question.items.forEach((item, itemIndex) => {
     if (keys.has(item.key)) {
-      ctx.addIssue({ code: 'custom', message: 'question item keys must be unique' });
+      ctx.addIssue({ code: 'custom', path: ['items', itemIndex, 'key'], message: 'question item keys must be unique' });
     }
     keys.add(item.key);
-    if (item.options.length < 2 || item.options.length > 5) {
-      ctx.addIssue({ code: 'custom', message: 'an item needs 2 to 5 options' });
+    if (item.question.trim().length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['items', itemIndex, 'question'], message: 'an item needs a question' });
     }
-  }
+    if (item.options.length < 2 || item.options.length > 5) {
+      ctx.addIssue({ code: 'custom', path: ['items', itemIndex, 'options'], message: 'an item needs 2 to 5 options' });
+    }
+    const values = new Set<string>();
+    item.options.forEach((option, optionIndex) => {
+      if (values.has(option.value)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', itemIndex, 'options', optionIndex, 'value'],
+          message: 'question option values must be unique',
+        });
+      }
+      values.add(option.value);
+    });
+  });
 });
 export type TaskIntakeQuestion = z.infer<typeof taskIntakeQuestionSchema>;
 
@@ -301,5 +315,14 @@ export const taskIntakeReplySchema = z.object({
     })
     .nullable()
     .default(null),
+}).superRefine((reply, ctx) => {
+  // Rust rejects this as "the agent proposed a question and a proposal together" (#111).
+  if (reply.questions && reply.questions.length > 0 && (reply.draft !== null || (reply.set?.length ?? 0) > 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['questions'],
+      message: 'a question turn cannot propose a draft or a set',
+    });
+  }
 });
 export type TaskIntakeReply = z.infer<typeof taskIntakeReplySchema>;
