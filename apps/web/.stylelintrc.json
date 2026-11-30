@@ -1,0 +1,15 @@
+{
+  "plugins": ["stylelint-declaration-strict-value"],
+  "rules": {
+    "scale-unlimited/declaration-strict-value": [
+      ["font-size", "border-radius", "color", "background-color", "border-color", "font-family"],
+      {
+        "ignoreKeywords": ["inherit", "initial", "unset", "0", "transparent", "currentColor"],
+        "ignoreValues": ["50%", "/^[0-9.]+em$/", "/^color-mix\\(/"],
+        "ignoreFunctions": false,
+        "disableFix": true,
+        "message": "Use a design token: var(--fs-*), var(--r-*) or a theme colour token"
+      }
+    ]
+  }
+}
