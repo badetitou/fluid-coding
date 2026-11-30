@@ -11,9 +11,10 @@ pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginErro
     if let Ok(value) = serde_json::from_str::<Value>(trimmed) {
         return Ok(value);
     }
-    // Some CLIs print one log line before their JSON result.
+    // Some CLIs print one log line before their JSON result. Only an object counts: a line of a
+    // pretty-printed answer can be a bare JSON string (its last message).
     for line in trimmed.lines().rev() {
-        if let Ok(value) = serde_json::from_str::<Value>(line) {
+        if let Ok(value @ Value::Object(_)) = serde_json::from_str::<Value>(line) {
             return Ok(value);
         }
     }
@@ -32,10 +33,25 @@ pub(super) fn parse_json(stdout: &str, plugin: &str) -> Result<Value, PluginErro
             return Ok(value);
         }
     }
+    // A fenced block, with prose before or after it (Claude closes the fence, then explains).
+    if let Some(value) = fenced_objects(trimmed).pop() {
+        return Ok(value);
+    }
     Err(PluginError::new(
         plugin,
         "agent CLI did not return valid JSON",
     ))
+}
+
+/// The JSON objects inside ``` fences, in order.
+fn fenced_objects(text: &str) -> Vec<Value> {
+    let objects = text.split("```").skip(1).step_by(2).filter_map(|block| {
+        let body = block.strip_prefix("json").unwrap_or(block);
+        serde_json::from_str::<Value>(body.trim())
+            .ok()
+            .filter(Value::is_object)
+    });
+    objects.collect()
 }
 
 fn parse_field<T: DeserializeOwned>(
