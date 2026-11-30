@@ -66,6 +66,35 @@ pub fn is_supported_media_type(media_type: &str) -> bool {
     )
 }
 
+/// ISO-8601 UTC timestamp (`2026-11-20T09:12:00Z`) for a count of seconds since the Unix epoch. Pure
+/// arithmetic, so the core can stamp an attachment's metadata without a date library.
+pub fn utc_timestamp(unix_seconds: i64) -> String {
+    const SECONDS_PER_DAY: i64 = 86_400;
+    let days = unix_seconds.div_euclid(SECONDS_PER_DAY);
+    let within_day = unix_seconds.rem_euclid(SECONDS_PER_DAY);
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        within_day / 3_600,
+        (within_day % 3_600) / 60,
+        within_day % 60
+    )
+}
+
+/// Howard Hinnant's civil-from-days algorithm; `days` is the count since 1970-01-01.
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    (year + i64::from(month <= 2), month, day)
+}
+
 /// The attachment must name a file by its absolute path; relative paths would depend on the cwd.
 pub fn is_absolute_attachment_path(path: &str) -> bool {
     std::path::Path::new(path).is_absolute()
@@ -116,6 +145,12 @@ mod tests {
         assert!(is_supported_media_type("application/pdf"));
         assert!(!is_supported_media_type("video/mp4"));
         assert!(!is_supported_media_type("application/octet-stream"));
+    }
+
+    #[test]
+    fn utc_timestamp_formats_epoch_seconds() {
+        assert_eq!(utc_timestamp(0), "1970-01-01T00:00:00Z");
+        assert_eq!(utc_timestamp(1_763_629_920), "2025-11-20T09:12:00Z");
     }
 
     #[test]

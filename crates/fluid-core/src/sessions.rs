@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentResponse, PatchProposal, TrustMode};
+use crate::{AgentResponse, AttachmentRef, PatchProposal, TrustMode};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +21,10 @@ pub struct ChatTurn {
     /// still going, so the transcript can show what the agent did before the answer arrives.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<ToolActivity>,
+    /// External files the message referred to (ADR-0049), with the status the run saw, so the chat
+    /// shows each chip again after a reload. Only references are kept, never the file's content.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<AttachmentRef>,
 }
 
 /// Maximum characters kept from a tool's input or output: the transcript shows a preview, not a dump.

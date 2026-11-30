@@ -1,4 +1,4 @@
-import { type KeyboardEvent } from 'react';
+import { type KeyboardEvent, type ReactNode } from 'react';
 import type {
   AgentTrustMode,
   GeneralSettingsView,
@@ -28,9 +28,9 @@ export interface AgentRunFormActions {
   onStop(): void;
 }
 
-interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; }
+interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attach?: ReactNode; }
 
-export function AgentRunForm({ state, actions }: AgentRunFormProps) {
+export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (shouldSendOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
@@ -40,6 +40,7 @@ export function AgentRunForm({ state, actions }: AgentRunFormProps) {
 
   return (
     <ChatField
+      attach={attach}
       view={{ value: state.prompt, label: 'Message to agent (Enter to send, Shift+Enter for a newline)',
         placeholder: 'Ask about the codebase, fix an issue, or review your changes…', status: '',
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}

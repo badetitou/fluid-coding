@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   agentRequestSchema,
+  attachPathRequestSchema,
   attachmentRefSchema,
+  chatTurnSchema,
   changeBriefSchema,
   chatSessionSchema,
   codeMatrixSchema,
@@ -257,5 +259,19 @@ describe('attachments fixture', () => {
       'missing',
       'unreadable',
     ]);
+  });
+});
+
+describe('attachments fixture: attach route and stored turn', () => {
+  it('parses the attach request, its response and a stored turn with its chips', () => {
+    const fixture = loadFixture('attachments.json') as {
+      attachPath: unknown;
+      attachResponse: unknown;
+      turn: unknown;
+    };
+    expect(attachPathRequestSchema.parse(fixture.attachPath).path.startsWith('/')).toBe(true);
+    expect(attachmentRefSchema.parse(fixture.attachResponse).status).toBe('ready');
+    const turn = chatTurnSchema.parse(fixture.turn);
+    expect(turn.attachments[0]?.status).toBe('ready');
   });
 });

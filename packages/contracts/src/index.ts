@@ -55,6 +55,7 @@ export {
   agentRunStopSchema,
   type AgentRunStop,
   agentQuestionItemSchema,
+  attachPathRequestSchema,
   attachmentRefSchema,
   attachmentStatusSchema,
   type AttachmentRef,

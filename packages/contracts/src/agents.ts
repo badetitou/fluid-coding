@@ -99,6 +99,10 @@ export const attachmentRefSchema = z.object({
 });
 export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 
+/** Body of `POST /agents/attachments`: the absolute path the user picked (ADR-0049). */
+export const attachPathRequestSchema = z.object({ path: nonBlank });
+export type AttachPathRequest = z.infer<typeof attachPathRequestSchema>;
+
 export const agentRequestSchema = z.object({
   conversationId: nonBlank.optional(),
   taskKey: nonBlank,
@@ -218,6 +222,8 @@ export const chatTurnSchema = z.object({
   createdAt: nonBlank,
   pending: z.boolean().default(false),
   tools: z.array(toolActivitySchema).default([]),
+  // External files the message referred to, with the status the run saw (ADR-0049).
+  attachments: z.array(attachmentRefSchema).default([]),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 

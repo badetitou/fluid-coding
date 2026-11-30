@@ -1,6 +1,6 @@
 # ADR-0049 — Chat attachments are read by reference from outside the project
 
-- Status: proposed
+- Status: proposed (implemented in PR #92, to validate)
 - Date: 2026-11-27
 - Deciders: Benoit (to validate)
 - Amends: ADR-0041 (streamed agent runs), ADR-0038 (shared chat field)
@@ -29,7 +29,10 @@ caches.
    `ready`. A missing or unreadable file is not a request error; the run goes ahead and the status
    reaches the agent. No path is read implicitly: a file is looked at only when the user sends the
    message that carries it.
-   Checking at attach time (a separate route when the user picks a file) is not built yet.
+   At attach time, `POST /agents/attachments` takes `{ path }` (an absolute path) and returns the
+   reference with its metadata and status, so the chip can show a problem before the message is sent.
+   Browsers do not expose a file's absolute path, so the chat takes the path as text the user pastes.
+   The run checks each reference again, because the file may have moved since.
 3. **Support is decided by media type, in Rust.** Images (`image/png`, `image/jpeg`, `image/webp`,
    `image/gif`) and PDFs (`application/pdf`) are supported. Other types (for example `video/*`) are
    reported as `unsupported`. A PDF without a PDF header is reported as `unreadable`. Each attachment
@@ -48,12 +51,14 @@ caches.
 ## Consequences
 
 - The server now looks at files outside the project root: the status check opens the file's header.
-  It is limited to attachments the user explicitly sent. The run is not separately traced for these reads yet.
+  It is limited to attachments the user explicitly sent. Each decision is logged with `tracing` (name,
+  media type, status) when the run starts.
 - The agent reads external files through its own tools, granted by `AgentPort` run arguments; no adapter
   gets a private file loop (AGENTS.md rule 5). Granting a folder gives the run read access to every file
   in it, not only the attached one; this is the cost of the Claude CLI's permission model.
 - A file moved after it was attached shows as missing on the next send; the reference is never re-resolved
-  silently. Storing attachments on the chat turn so the chip survives a reload is not built yet.
+  silently. Each chat turn stores its references with the status its run saw (`ChatTurn.attachments`),
+  so the chip is shown again after a reload.
 - Contract changes (Rust structs, `packages/contracts`, fixtures) are required and tested on both sides.
 
 ## Alternatives considered

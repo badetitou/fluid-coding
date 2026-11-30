@@ -8,11 +8,11 @@ use axum::{
     routing::post,
 };
 use fluid_core::{
-    AgentRequest, AgentResponse, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
+    AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
     is_absolute_attachment_path,
 };
-use fluid_index::check_attachments;
-use serde::Serialize;
+use fluid_index::{check_attachments, describe_attachment};
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use crate::{AppState, agents, error::ApiError};
@@ -20,6 +20,7 @@ use crate::{AppState, agents, error::ApiError};
 pub(crate) fn api() -> Router<AppState> {
     Router::new()
         .route("/plugins", get(plugins))
+        .route("/attachments", post(attach))
         .route("/{id}/run", post(run))
         .route("/{id}/start", post(start))
         .route("/runs/{conversation_id}/stop", post(stop))
@@ -85,7 +86,41 @@ fn prepare_attachments(request: &mut AgentRequest) -> Result<(), ApiError> {
         return Err(ApiError::bad_request("attachment paths must be absolute"));
     }
     check_attachments(&mut request.attachments);
+    for attachment in &request.attachments {
+        tracing::info!(
+            attachment = %attachment.name,
+            media_type = %attachment.media_type,
+            status = ?attachment.status,
+            "attachment read decided for a chat run"
+        );
+    }
     Ok(())
+}
+
+/// The path a user picked for a chat message, as sent by the UI (ADR-0049).
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AttachPathRequest {
+    pub(crate) path: String,
+}
+
+/// Builds the reference for a picked file and reports its status at attach time, so the chip can
+/// show "not supported" or "missing" before the message is sent. Nothing is copied.
+pub(crate) async fn attach(
+    Json(body): Json<AttachPathRequest>,
+) -> Result<Json<AttachmentRef>, ApiError> {
+    describe_picked(&body.path).map(Json)
+}
+
+fn describe_picked(path: &str) -> Result<AttachmentRef, ApiError> {
+    let path = path.trim();
+    if path.is_empty() {
+        return Err(ApiError::bad_request("attachment path must not be empty"));
+    }
+    if !is_absolute_attachment_path(path) {
+        return Err(ApiError::bad_request("attachment paths must be absolute"));
+    }
+    Ok(describe_attachment(path))
 }
 
 pub(crate) async fn run(
@@ -361,5 +396,20 @@ mod attachment_tests {
             request.attachments[0].status,
             Some(AttachmentStatus::Missing)
         );
+    }
+
+    #[test]
+    fn attach_refuses_a_relative_or_empty_path() {
+        assert!(describe_picked("docs/spec.pdf").is_err());
+        assert!(describe_picked("   ").is_err());
+    }
+
+    #[test]
+    fn attach_reports_the_status_of_a_picked_file() {
+        let attachment = describe_picked("/tmp/fluid-attach-never-created.pdf")
+            .expect("an absolute path is accepted");
+        assert_eq!(attachment.name, "fluid-attach-never-created.pdf");
+        assert_eq!(attachment.media_type, "application/pdf");
+        assert_eq!(attachment.status, Some(AttachmentStatus::Missing));
     }
 }

@@ -4,8 +4,11 @@
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
+use std::time::UNIX_EPOCH;
 
-use fluid_core::{AttachmentRef, AttachmentStatus, is_supported_media_type};
+use fluid_core::{
+    AttachmentRef, AttachmentStatus, is_supported_media_type, media_type_for_name, utc_timestamp,
+};
 
 /// Bytes read to confirm a PDF header. A PDF starts with `%PDF-` within its first bytes.
 const PDF_MAGIC: &[u8] = b"%PDF-";
@@ -33,6 +36,36 @@ pub fn inspect(attachment: &AttachmentRef) -> AttachmentStatus {
         Ok(_) => AttachmentStatus::Ready,
         Err(_) => AttachmentStatus::Unreadable,
     }
+}
+
+/// Builds the reference for a file the user picked: its name, media type, size and modification time
+/// are read now, and its status is decided. The path is the reference's id; nothing is copied.
+pub fn describe(absolute_path: &str) -> AttachmentRef {
+    let path = Path::new(absolute_path);
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| absolute_path.to_string());
+    let metadata = fs::metadata(path)
+        .ok()
+        .filter(|metadata| metadata.is_file());
+    let size_bytes = metadata.as_ref().map(|metadata| metadata.len());
+    let modified_at = metadata
+        .as_ref()
+        .and_then(|metadata| metadata.modified().ok())
+        .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+        .map(|elapsed| utc_timestamp(elapsed.as_secs() as i64));
+    let mut attachment = AttachmentRef {
+        id: absolute_path.to_string(),
+        media_type: media_type_for_name(&name).to_string(),
+        name,
+        absolute_path: absolute_path.to_string(),
+        size_bytes,
+        modified_at,
+        status: None,
+    };
+    attachment.status = Some(inspect(&attachment));
+    attachment
 }
 
 /// Sets `status` on every reference in place, so the run and its prompt see the same decision.
@@ -130,6 +163,22 @@ mod tests {
             inspect(&reference(dir.path())),
             AttachmentStatus::Unreadable
         );
+    }
+
+    #[test]
+    fn describe_reads_metadata_and_decides_the_status() {
+        let dir = TempDir::new("describe");
+        let pdf = dir.path().join("spec.pdf");
+        fs::write(&pdf, b"%PDF-1.7\n%%EOF").unwrap();
+        let described = describe(&pdf.to_string_lossy());
+        assert_eq!(described.name, "spec.pdf");
+        assert_eq!(described.media_type, "application/pdf");
+        assert_eq!(described.size_bytes, Some(14));
+        assert!(described.modified_at.is_some());
+        assert_eq!(described.status, Some(AttachmentStatus::Ready));
+        let gone = describe(&dir.path().join("gone.pdf").to_string_lossy());
+        assert_eq!(gone.size_bytes, None);
+        assert_eq!(gone.status, Some(AttachmentStatus::Missing));
     }
 
     #[test]

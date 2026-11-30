@@ -31,10 +31,12 @@ interface ChatFieldProps {
   controls: ChatFieldControls;
   /** Extra rows in the gear popover; the dock adds its issue field, Home adds an intake note. */
   details?: ReactNode;
+  /** Attachment control shown under the prompt line (the dock passes it; Home intake does not). */
+  attach?: ReactNode;
 }
 
 /** The full terminal-style chat field: prompt line, context/settings popovers and agent chips. */
-export function ChatField({ view, actions, controls, details }: ChatFieldProps) {
+export function ChatField({ view, actions, controls, details, attach }: ChatFieldProps) {
   const [showContext, setShowContext] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const { trustDisabled, contextDisabled, sendTitle, sendAriaLabel, ...composerView } = view;
@@ -43,6 +45,7 @@ export function ChatField({ view, actions, controls, details }: ChatFieldProps) 
   return (
     <ChatComposer
       view={composerView}
+      attach={attach}
       actions={{ onChange: actions.onChange, onSubmit: actions.onSubmit, onKeyDown: actions.onKeyDown }}
       meta={<>
         {showContext && !contextDisabled ? (
