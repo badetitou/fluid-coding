@@ -1,7 +1,7 @@
 //! Requests linked to a task, with the CI checks of each. Linking and aggregation are pure
 //! (`fluid_core`); this module only reads the forge repository and its commit checks.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, hash_map::Entry};
 
 use fluid_core::{
     ChecksState, ForgeCheck, ForgeKind, LinkedPullRequest, PluginError, Task, linked_candidates,
@@ -47,15 +47,19 @@ impl ForgeService {
         for task in tasks {
             let mut linked_states = Vec::new();
             for candidate in linked_candidates(task, &candidates) {
-                if !checks_by_sha.contains_key(&candidate.head_sha) {
-                    let checks =
-                        github::commit_checks(&self.client, &account, slug, &candidate.head_sha)
-                            .await?;
-                    checks_by_sha.insert(candidate.head_sha.clone(), checks);
-                }
-                let checks = checks_by_sha
-                    .get(&candidate.head_sha)
-                    .expect("checks were just read");
+                let checks = match checks_by_sha.entry(candidate.head_sha.clone()) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => {
+                        let checks = github::commit_checks(
+                            &self.client,
+                            &account,
+                            slug,
+                            &candidate.head_sha,
+                        )
+                        .await?;
+                        entry.insert(checks)
+                    }
+                };
                 linked_states.push(fluid_core::aggregate_checks(checks));
             }
             if !linked_states.is_empty() {
