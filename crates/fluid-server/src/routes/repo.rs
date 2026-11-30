@@ -64,7 +64,7 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
         .map(|repo| {
             // `components()` drops the `.` of a single-repo project, so the root reads cleanly.
             std::path::Path::new(&project.workspace_root)
-                .join(&repo.path)
+                .join(repo.local_path().unwrap_or("."))
                 .components()
                 .collect::<std::path::PathBuf>()
                 .to_string_lossy()

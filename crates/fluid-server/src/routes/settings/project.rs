@@ -75,7 +75,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
                 .into_iter()
                 .map(|repo| ProjectRepoView {
                     key: repo.key,
-                    path: repo.path,
+                    path: repo.path.unwrap_or_default(),
                     languages: repo.languages,
                 })
                 .collect(),

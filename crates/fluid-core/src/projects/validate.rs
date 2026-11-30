@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use super::{
     error::ProjectError,
+    kind::ProjectKind,
     model::{Project, ProjectIndex, ProjectManifest, ProjectTrust, Repo},
 };
 
@@ -74,6 +75,55 @@ pub fn repo_key_from_path(path: &str) -> String {
     }
 }
 
+/// Validate a repository URL: `https://host/owner/repo[.git]`, `ssh://…`, `git://…` or the scp-like
+/// `git@host:owner/repo[.git]` form. Pure and lexical: no DNS, network or filesystem access.
+pub fn validate_remote_repo_url(value: &str) -> Result<(), ProjectError> {
+    let remote = value.trim();
+    let invalid = || ProjectError::InvalidRemoteUrl(value.to_string());
+    if remote.is_empty() || remote.len() > 512 || remote.chars().any(char::is_whitespace) {
+        return Err(invalid());
+    }
+    let path = if let Some(rest) = remote.strip_prefix("git@") {
+        let (host, path) = rest.split_once(':').ok_or_else(invalid)?;
+        if !is_host(host) {
+            return Err(invalid());
+        }
+        path
+    } else {
+        let (scheme, rest) = remote.split_once("://").ok_or_else(invalid)?;
+        if !matches!(
+            scheme.to_ascii_lowercase().as_str(),
+            "http" | "https" | "ssh" | "git"
+        ) {
+            return Err(invalid());
+        }
+        let (authority, path) = rest.split_once('/').ok_or_else(invalid)?;
+        if !is_host(authority.rsplit('@').next().unwrap_or(authority)) {
+            return Err(invalid());
+        }
+        path
+    };
+    let segments = path
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .split('/')
+        .collect::<Vec<_>>();
+    if path.contains(['?', '#'])
+        || segments.len() < 2
+        || segments
+            .iter()
+            .any(|part| part.is_empty() || *part == "." || *part == ".." || part.contains('@'))
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+fn is_host(host: &str) -> bool {
+    let host = host.split_once(':').map_or(host, |(name, _)| name);
+    !host.is_empty() && host.len() <= 255 && !host.contains('/') && !host.contains('@')
+}
+
 /// Prefix a provider-local entity key with its repo: `<repoKey>::<localKey>`.
 pub fn namespaced_key(repo_key: &str, local_key: &str) -> Result<String, ProjectError> {
     validate_repo_key(repo_key)?;
@@ -95,8 +145,31 @@ pub fn split_namespaced_key(key: &str) -> Option<(String, String)> {
 
 impl Repo {
     pub fn validate(&self) -> Result<(), ProjectError> {
+        self.validate_for(ProjectKind::Local)
+    }
+
+    /// Validate a repo under a project kind. Local repos keep a required relative path; pharo repos
+    /// omit it and declare a remote URL instead.
+    pub fn validate_for(&self, kind: ProjectKind) -> Result<(), ProjectError> {
         validate_repo_key(&self.key)?;
-        super::path::validate_relative_path(&self.path, true, "repo.path")?;
+        match (&self.path, kind) {
+            (Some(path), _) => {
+                super::path::validate_relative_path(path, true, "repo.path")?;
+            }
+            (None, ProjectKind::Local) => {
+                return Err(ProjectError::MissingRepoPath(self.key.clone()));
+            }
+            (None, ProjectKind::Pharo) => {}
+        }
+        match (&self.remote_url, kind) {
+            (Some(remote), _) => {
+                validate_remote_repo_url(remote)?;
+            }
+            (None, ProjectKind::Pharo) => {
+                return Err(ProjectError::MissingRemoteUrl(self.key.clone()));
+            }
+            (None, ProjectKind::Local) => {}
+        }
         if let Some(branch) = &self.default_branch {
             text(branch, "repo.defaultBranch")?;
         }
@@ -111,15 +184,25 @@ impl ProjectManifest {
         if self.repos.is_empty() {
             return Err(ProjectError::Blank("repos"));
         }
+        if let Some(config) = &self.pharo_config {
+            if config.command.is_empty()
+                || config.command.iter().any(|part| part.trim().is_empty())
+                || config.project.trim().is_empty()
+            {
+                return Err(ProjectError::InvalidPharoConfig);
+            }
+        }
         let mut keys = BTreeSet::new();
         let mut paths = BTreeSet::new();
         for repo in &self.repos {
-            repo.validate()?;
+            repo.validate_for(self.kind)?;
             if !keys.insert(repo.key.clone()) {
                 return Err(ProjectError::DuplicateRepoKey(repo.key.clone()));
             }
-            if !paths.insert(repo.path.clone()) {
-                return Err(ProjectError::DuplicateRepoPath(repo.path.clone()));
+            if let Some(path) = &repo.path
+                && !paths.insert(path.clone())
+            {
+                return Err(ProjectError::DuplicateRepoPath(path.clone()));
             }
         }
         for relation in &self.relations {
@@ -158,6 +241,8 @@ impl ProjectManifest {
             version: self.version,
             id: self.id,
             name: self.name,
+            kind: self.kind,
+            pharo_config: self.pharo_config,
             workspace_root: root,
             repos: self.repos,
             active_repo: active,
@@ -183,6 +268,8 @@ impl Project {
             version: self.version,
             id: self.id.clone(),
             name: self.name.clone(),
+            kind: self.kind,
+            pharo_config: self.pharo_config.clone(),
             repos: self.repos.clone(),
             settings: self.settings.clone(),
             relations: self.relations.clone(),

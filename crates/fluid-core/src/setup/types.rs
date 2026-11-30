@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{PluginManifest, ProjectError, TrustMode};
+use crate::{PluginManifest, ProjectError, ProjectKind, ProjectPharoConfig, TrustMode};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -66,7 +66,10 @@ fn default_launch_path() -> String {
 #[serde(rename_all = "camelCase")]
 pub struct SetupRepoInput {
     pub repo_key: String,
-    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -76,6 +79,10 @@ pub struct SetupGuidedInput {
     pub name: String,
     #[serde(default = "empty")]
     pub root: String,
+    #[serde(default)]
+    pub kind: ProjectKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pharo_config: Option<ProjectPharoConfig>,
     #[serde(default)]
     pub repos: Vec<SetupRepoInput>,
     #[serde(default)]
@@ -93,6 +100,8 @@ impl Default for SetupGuidedInput {
         Self {
             name: empty(),
             root: empty(),
+            kind: ProjectKind::Local,
+            pharo_config: None,
             repos: Vec::new(),
             languages: Vec::new(),
             plugins: Vec::new(),
@@ -120,6 +129,8 @@ impl SetupRequest {
         static DEFAULT: SetupGuidedInput = SetupGuidedInput {
             name: String::new(),
             root: String::new(),
+            kind: ProjectKind::Local,
+            pharo_config: None,
             repos: Vec::new(),
             languages: Vec::new(),
             plugins: Vec::new(),
@@ -172,7 +183,10 @@ pub struct SetupStatus {
 #[serde(rename_all = "camelCase")]
 pub struct SetupRepoProposal {
     pub repo_key: String,
-    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_url: Option<String>,
     #[serde(default)]
     pub languages: Vec<String>,
 }
@@ -199,6 +213,10 @@ pub struct SetupProject {
 pub struct SetupProposal {
     pub source: SetupSource,
     pub project: SetupProject,
+    #[serde(default)]
+    pub kind: ProjectKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pharo_config: Option<ProjectPharoConfig>,
     pub repos: Vec<SetupRepoProposal>,
     #[serde(default)]
     pub plugins: Vec<SetupPluginChoice>,

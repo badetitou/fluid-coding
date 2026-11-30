@@ -14,7 +14,10 @@ pub(crate) fn load(project: &Project, warnings: &mut Vec<String>) -> Vec<TagAssi
     let mut tags = Vec::new();
 
     for repo in repos {
-        let directory = root.join(&repo.path).join(".fluid").join("tags");
+        let directory = root
+            .join(repo.local_path().unwrap_or("."))
+            .join(".fluid")
+            .join("tags");
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

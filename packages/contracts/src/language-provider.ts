@@ -8,6 +8,7 @@ import {
   pluginSlotsSchema,
 } from './agents';
 import { codeEntitySchema, codeRelationSchema } from './code-graph';
+import { DEFAULT_PHARO_COMMAND, DEFAULT_PHARO_PROJECT } from './project';
 
 // A LanguageProvider is the plugin seam for code intelligence. The serializable
 // manifest is enough for the UI and the plugin host; the runtime functions are
@@ -60,8 +61,8 @@ export type LanguageProvider = z.infer<typeof languageProviderSchema>;
 export const pharoConfigSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('plexus'),
-    command: z.array(z.string().min(1)).default(['npx', '--yes', '@evref-bl/plexus', 'mcp', '--project', '.']),
-    project: z.string().default('.'),
+    command: z.array(z.string().min(1)).default([...DEFAULT_PHARO_COMMAND]),
+    project: z.string().default(DEFAULT_PHARO_PROJECT),
   }),
   z.object({
     mode: z.literal('http'),

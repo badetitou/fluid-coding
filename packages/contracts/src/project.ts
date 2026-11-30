@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Mirrors `fluid_core::projects` and `fluid_server::projects` (ADR-0014).
+// Mirrors `fluid_core::projects` and `fluid_server::projects` (ADR-0014, ADR-0052).
 // Rust owns the domain; zod validates the untrusted web/CLI boundary.
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -17,6 +17,42 @@ const isRelativePath = (value: string, allowRootDot: boolean): boolean => {
   return true;
 };
 
+const isHost = (value: string): boolean => {
+  const host = value.split(':')[0] ?? '';
+  return host.length > 0 && host.length <= 255 && !host.includes('/') && !host.includes('@');
+};
+
+/** Lexical mirror of `fluid_core::validate_remote_repo_url`: no DNS, network or filesystem. */
+const isRemoteRepoUrl = (value: string): boolean => {
+  const remote = value.trim();
+  if (!remote || remote.length > 512 || /\s/.test(remote)) return false;
+  let path: string;
+  if (remote.startsWith('git@')) {
+    const separator = remote.indexOf(':', 4);
+    if (separator < 0 || !isHost(remote.slice(4, separator))) return false;
+    path = remote.slice(separator + 1);
+  } else {
+    const schemeEnd = remote.indexOf('://');
+    if (schemeEnd < 0) return false;
+    if (!['http', 'https', 'ssh', 'git'].includes(remote.slice(0, schemeEnd).toLowerCase())) {
+      return false;
+    }
+    const rest = remote.slice(schemeEnd + 3);
+    const slash = rest.indexOf('/');
+    if (slash < 0 || !isHost((rest.slice(0, slash).split('@').pop() ?? ''))) return false;
+    path = rest.slice(slash + 1);
+  }
+  if (/[?#]/.test(path)) return false;
+  const segments = path.replace(/\/+$/, '').replace(/\.git$/, '').split('/');
+  return (
+    segments.length >= 2 &&
+    segments.every(
+      (segment) =>
+        segment.length > 0 && segment !== '.' && segment !== '..' && !segment.includes('@'),
+    )
+  );
+};
+
 export const projectIdSchema = z.string().regex(ID_PATTERN, 'invalid project id');
 export type ProjectId = z.infer<typeof projectIdSchema>;
 
@@ -28,6 +64,9 @@ export type NamespacedKey = z.infer<typeof namespacedKeySchema>;
 
 export const projectTrustSchema = z.enum(['propose', 'edit', 'auto']);
 export type ProjectTrust = z.infer<typeof projectTrustSchema>;
+
+export const projectKindSchema = z.enum(['local', 'pharo']).default('local');
+export type ProjectKind = z.infer<typeof projectKindSchema>;
 
 export const filePathSchema = z
   .string()
@@ -42,15 +81,38 @@ export const repoPathSchema = z
   );
 export type RepoPath = z.infer<typeof repoPathSchema>;
 
+export const remoteRepoUrlSchema = z
+  .string()
+  .refine(isRemoteRepoUrl, 'repo URL must name a remote git repository');
+export type RemoteRepoUrl = z.infer<typeof remoteRepoUrlSchema>;
+
+export const DEFAULT_PHARO_PROJECT = '.';
+export const DEFAULT_PHARO_COMMAND = [
+  'npx',
+  '--yes',
+  '@evref-bl/plexus',
+  'mcp',
+  '--project',
+  DEFAULT_PHARO_PROJECT,
+] as const;
+
 const nonBlank = z.string().refine((value) => value.trim().length > 0, 'must not be blank');
+
+/** Pure PLexus declaration. Upper layers own the process and MCP implementation. */
+export const projectPharoConfigSchema = z.object({
+  mode: z.literal('plexus'),
+  command: z.array(nonBlank).default([...DEFAULT_PHARO_COMMAND]),
+  project: nonBlank.default(DEFAULT_PHARO_PROJECT),
+});
+export type ProjectPharoConfig = z.infer<typeof projectPharoConfigSchema>;
 
 export const repoSchema = z.object({
   key: repoKeySchema,
-  path: repoPathSchema,
-  remoteUrl: nonBlank.optional(),
-  defaultBranch: nonBlank.optional(),
+  path: repoPathSchema.nullish(),
+  remoteUrl: remoteRepoUrlSchema.nullish(),
+  defaultBranch: nonBlank.nullish(),
   languages: z.array(nonBlank).default([]),
-  trust: projectTrustSchema.optional(),
+  trust: projectTrustSchema.nullish(),
   trusted: z.boolean().default(true),
 });
 export type Repo = z.infer<typeof repoSchema>;
@@ -76,13 +138,22 @@ export const repoRelationSchema = z.object({
 });
 export type RepoRelation = z.infer<typeof repoRelationSchema>;
 
-const checkMembers = <T extends { repos: Repo[]; relations?: RepoRelation[] }>(value: T) => {
+type ProjectMembers = {
+  repos: Repo[];
+  relations?: RepoRelation[] | null;
+  kind?: ProjectKind | null;
+  pharoConfig?: ProjectPharoConfig | null;
+};
+
+const checkMembers = <T extends ProjectMembers>(value: T): boolean => {
   const keys = value.repos.map((repo) => repo.key);
-  const paths = value.repos.map((repo) => repo.path);
+  const paths = value.repos.flatMap((repo) => (repo.path == null ? [] : [repo.path]));
+  const pharo = value.kind === 'pharo';
   return (
     keys.length > 0 &&
     new Set(keys).size === keys.length &&
     new Set(paths).size === paths.length &&
+    value.repos.every((repo) => (pharo ? repo.remoteUrl != null : repo.path != null)) &&
     (value.relations ?? []).every(
       (relation) => keys.includes(relation.fromRepo) && keys.includes(relation.toRepo),
     )
@@ -94,6 +165,8 @@ export const projectManifestSchema = z
     version: z.number().int().default(1),
     id: projectIdSchema,
     name: nonBlank,
+    kind: projectKindSchema,
+    pharoConfig: projectPharoConfigSchema.nullish(),
     repos: z.array(repoSchema).min(1),
     settings: projectSettingsSchema.default(() => ({
       defaultTrust: 'propose' as const,
@@ -103,7 +176,10 @@ export const projectManifestSchema = z
     })),
     relations: z.array(repoRelationSchema).default([]),
   })
-  .refine(checkMembers, 'repo keys and paths must be unique; relations must reference repos');
+  .refine(
+    checkMembers,
+    'repo keys and paths must be unique; local repos need a path and pharo repos need a remote URL',
+  );
 export type ProjectManifest = z.infer<typeof projectManifestSchema>;
 
 export const projectSchema = z
@@ -111,6 +187,8 @@ export const projectSchema = z
     version: z.number().int().default(1),
     id: projectIdSchema,
     name: nonBlank,
+    kind: projectKindSchema,
+    pharoConfig: projectPharoConfigSchema.nullish(),
     workspaceRoot: nonBlank,
     repos: z.array(repoSchema).min(1),
     activeRepo: repoKeySchema,
@@ -124,7 +202,7 @@ export const projectSchema = z
   })
   .refine(
     (value) => checkMembers(value) && value.repos.some((repo) => repo.key === value.activeRepo),
-    'activeRepo must name a member repo; keys and paths must be unique',
+    'activeRepo must name a member repo; local repos need a path and pharo repos need a remote URL',
   );
 export type Project = z.infer<typeof projectSchema>;
 
@@ -132,7 +210,7 @@ export const projectRefSchema = z.object({
   id: projectIdSchema,
   name: nonBlank,
   root: nonBlank,
-  activeRepo: repoKeySchema.optional(),
+  activeRepo: repoKeySchema.nullish(),
 });
 export type ProjectRef = z.infer<typeof projectRefSchema>;
 
@@ -140,7 +218,7 @@ export const projectIndexSchema = z
   .object({
     version: z.number().int().default(1),
     projects: z.array(projectRefSchema).default([]),
-    activeId: projectIdSchema.optional(),
+    activeId: projectIdSchema.nullish(),
   })
   .refine(
     (value) => {
@@ -156,6 +234,8 @@ export const createProjectRequestSchema = z
     id: projectIdSchema,
     name: nonBlank,
     root: nonBlank,
+    kind: projectKindSchema,
+    pharoConfig: projectPharoConfigSchema.nullish(),
     repos: z.array(repoSchema).min(1),
     settings: projectSettingsSchema.default(() => ({
       defaultTrust: 'propose' as const,
@@ -164,19 +244,26 @@ export const createProjectRequestSchema = z
       taskProviders: [],
     })),
     relations: z.array(repoRelationSchema).default([]),
-    activeRepo: repoKeySchema.optional(),
+    activeRepo: repoKeySchema.nullish(),
   })
   .refine(checkMembers, 'invalid project manifest');
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 
 /** Mirrors `fluid_server::projects::ProjectPatch`: absent fields are left untouched by Rust. */
-export const projectPatchSchema = z.object({
-  name: nonBlank.optional(),
-  activeRepo: repoKeySchema.optional(),
-  repos: z.array(repoSchema).min(1).optional(),
-  settings: projectSettingsSchema.optional(),
-  relations: z.array(repoRelationSchema).optional(),
-});
+export const projectPatchSchema = z
+  .object({
+    name: nonBlank.optional(),
+    kind: z.enum(['local', 'pharo']).optional(),
+    pharoConfig: projectPharoConfigSchema.nullish(),
+    activeRepo: repoKeySchema.nullish(),
+    repos: z.array(repoSchema).min(1).optional(),
+    settings: projectSettingsSchema.optional(),
+    relations: z.array(repoRelationSchema).optional(),
+  })
+  .refine(
+    (value) => !value.repos || checkMembers({ repos: value.repos, kind: value.kind ?? 'local' }),
+    'invalid project repos',
+  );
 export type ProjectPatch = z.infer<typeof projectPatchSchema>;
 
 export const projectListSchema = z.array(projectSchema);

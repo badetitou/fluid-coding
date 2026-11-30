@@ -2,7 +2,7 @@
 
 mod support;
 
-use fluid_core::{Project, ProjectManifest, ProjectSettings, Repo, build_matrix};
+use fluid_core::{Project, ProjectKind, ProjectManifest, ProjectSettings, Repo, build_matrix};
 use fluid_index::load;
 use support::TempWorkspace;
 
@@ -11,9 +11,11 @@ fn project(root: &str) -> Project {
         version: 1,
         id: "layered".into(),
         name: "Layered".into(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![Repo {
             key: "app".into(),
-            path: ".".into(),
+            path: Some(".".into()),
             remote_url: None,
             default_branch: None,
             languages: Vec::new(),

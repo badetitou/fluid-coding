@@ -76,7 +76,7 @@ pub(crate) fn reviewed_project(
     Ok(Project {
         workspace_root: path.to_string_lossy().into_owned(),
         repos: vec![fluid_core::Repo {
-            path: ".".into(),
+            path: Some(".".into()),
             ..repo.clone()
         }],
         ..project.clone()
