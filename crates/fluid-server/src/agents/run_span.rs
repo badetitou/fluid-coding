@@ -49,6 +49,15 @@ pub(crate) struct RunRecord<'a> {
     pub(crate) end_ms: i64,
     pub(crate) usage: Option<TokenUsage>,
     pub(crate) error: Option<&'a str>,
+    /// The team member this run was, for a Start work run by a team (ADR-0050).
+    pub(crate) member: Option<MemberTag<'a>>,
+}
+
+/// Names the team and member of a run, so the inspector can tell which members ran.
+#[derive(Clone, Copy)]
+pub(crate) struct MemberTag<'a> {
+    pub(crate) team: &'a str,
+    pub(crate) member: &'a str,
 }
 
 pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
@@ -58,6 +67,17 @@ pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
         key: fluid_core::session_graph::TRANSCRIPT_SOURCE.into(),
         value: RUN_SOURCE.into(),
     }];
+    if let Some(tag) = record.member {
+        for (key, value) in [
+            (fluid_core::TEAM_ID_ATTRIBUTE, tag.team),
+            (fluid_core::TEAM_MEMBER_ATTRIBUTE, tag.member),
+        ] {
+            attributes.push(SpanAttribute {
+                key: key.into(),
+                value: value.into(),
+            });
+        }
+    }
     if let Some(error) = record.error {
         attributes.push(SpanAttribute {
             key: "error.message".into(),
@@ -71,7 +91,10 @@ pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
         conversation_id: Some(conversation.clone()),
         session_id: Some(conversation),
         operation: "invoke_agent".into(),
-        name: format!("Run · {}", record.provider),
+        name: match record.member {
+            Some(tag) => format!("Run · {} · {}", tag.member, record.provider),
+            None => format!("Run · {}", record.provider),
+        },
         agent_name: Some(record.provider.to_string()),
         provider_name: Some(record.provider.to_string()),
         start_ms: record.start_ms,
@@ -112,6 +135,7 @@ mod tests {
             end_ms: 15_000,
             usage: Some(usage.clone()),
             error: Some("exited 1"),
+            member: None,
         });
         assert_eq!(span.span_id, "chat-1-run-1000");
         assert_eq!(span.conversation_id.as_deref(), Some("chat-1"));
@@ -139,6 +163,31 @@ mod tests {
     }
 
     #[test]
+    fn a_member_run_names_its_team_and_member() {
+        let span = run_span(&RunRecord {
+            conversation: "chat-1",
+            provider: "opencode",
+            start_ms: 1,
+            end_ms: 2,
+            usage: None,
+            error: None,
+            member: Some(MemberTag {
+                team: "core",
+                member: "reviewer",
+            }),
+        });
+        assert_eq!(span.name, "Run · reviewer · opencode");
+        assert!(is_run_span(&span));
+        let has = |key: &str, value: &str| {
+            span.attributes
+                .iter()
+                .any(|attribute| attribute.key == key && attribute.value == value)
+        };
+        assert!(has(fluid_core::TEAM_ID_ATTRIBUTE, "core"));
+        assert!(has(fluid_core::TEAM_MEMBER_ATTRIBUTE, "reviewer"));
+    }
+
+    #[test]
     fn a_clock_going_backwards_never_gives_a_negative_duration() {
         let span = run_span(&RunRecord {
             conversation: "chat-1",
@@ -147,6 +196,7 @@ mod tests {
             end_ms: 4_000,
             usage: None,
             error: None,
+            member: None,
         });
         assert_eq!(span.duration_ms, 0);
         assert_eq!(span.error_type, None);

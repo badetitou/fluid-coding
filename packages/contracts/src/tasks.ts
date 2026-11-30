@@ -171,6 +171,8 @@ export const startTaskResponseSchema = z.object({
   worktree: z.string().min(1),
   conversationId: z.string().min(1),
   agent: z.string().min(1),
+  // Id of the agent team that runs the task (ADR-0050); absent for the single Fluid Agent.
+  team: z.string().min(1).optional(),
 });
 export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;
 

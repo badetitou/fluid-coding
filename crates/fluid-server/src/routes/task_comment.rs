@@ -116,6 +116,7 @@ pub(crate) async fn comment_task(
         worktree: worktree.path.to_string_lossy().to_string(),
         conversation_id,
         agent: agents::FLUID_ID.to_string(),
+        team: None,
     }))
 }
 

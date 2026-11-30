@@ -9,21 +9,22 @@ mod configured;
 pub(crate) mod fake;
 mod fluid;
 pub(crate) mod run_span;
+pub(crate) mod team;
+mod turn;
 
 pub(crate) use cli::{Workdir, answer_question, has_active_runs, stop_run};
 pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use fluid::FluidAgent;
+pub(crate) use team::run_team;
+pub(crate) use turn::settle_background_run;
 
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    sync::Arc,
 };
 
-use fluid_core::{
-    AgentEvent, AgentPort, AgentProgress, AgentResponse, PatchProposal, PluginManifest, RunProgress,
-};
+use fluid_core::{AgentPort, AgentResponse, PatchProposal, PluginManifest};
 
 use crate::telemetry::{RunTelemetry, endpoint_port};
 
@@ -49,18 +50,37 @@ pub(crate) fn build(
     settings_path: &Path,
     cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
+    build_with_model(id, None, settings_path, cwd).ok()
+}
+
+/// Like `build`, with the model a team member asks for. `fluid` takes the model from the request
+/// instead; a direct CLI id gets it in its command, and a provider that takes no model is refused.
+pub(crate) fn build_with_model(
+    id: &str,
+    model: Option<&str>,
+    settings_path: &Path,
+    cwd: Option<Workdir>,
+) -> Result<Box<dyn AgentPort>, String> {
     match id {
-        FLUID_ID => Some(Box::new(FluidAgent::new(settings_path, cwd))),
-        FAKE_ID => Some(Box::new(FakeAgent)),
-        OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", settings_path, cwd),
+        FLUID_ID => Ok(Box::new(FluidAgent::new(settings_path, cwd))),
+        FAKE_ID => Ok(Box::new(FakeAgent)),
+        OPENCODE_ID => configured(
+            OPENCODE_ID,
+            "opencode",
+            "opencode CLI",
+            settings_path,
+            cwd,
+            model,
+        ),
         CLAUDE_CODE_ID => configured(
             CLAUDE_CODE_ID,
             "claude",
             "Claude Code CLI",
             settings_path,
             cwd,
+            model,
         ),
-        _ => None,
+        _ => Err(format!("unknown agent provider `{id}`")),
     }
 }
 
@@ -70,14 +90,19 @@ fn configured(
     label: &str,
     settings_path: &Path,
     cwd: Option<Workdir>,
-) -> Option<Box<dyn AgentPort>> {
-    let command = crate::settings::model::PROVIDERS
-        .iter()
-        .find(|provider| provider.id == provider_id)?
-        .default_command
-        .to_string();
+    model: Option<&str>,
+) -> Result<Box<dyn AgentPort>, String> {
+    let command = match model {
+        Some(model) => crate::settings::command_for_model(provider_id, model)?,
+        None => crate::settings::model::PROVIDERS
+            .iter()
+            .find(|provider| provider.id == provider_id)
+            .ok_or_else(|| format!("unknown provider `{provider_id}`"))?
+            .default_command
+            .to_string(),
+    };
     let settings = crate::settings::read(settings_path);
-    Some(Box::new(ConfiguredAgent::new(cli::CliConfig {
+    Ok(Box::new(ConfiguredAgent::new(cli::CliConfig {
         plugin_id: id.to_string(),
         provider_id: provider_id.to_string(),
         label: label.to_string(),
@@ -143,159 +168,6 @@ pub(crate) async fn record_run(
     let session = fluid_core::session_from_run(agent_id, &request.prompt, response);
     state.inner.sessions.write().await.push(session);
     Ok(conversation_id)
-}
-
-/// Forwards a run's progress from the thread that reads the CLI output to the consumer task.
-struct ChannelProgress(tokio::sync::mpsc::UnboundedSender<AgentEvent>);
-
-impl AgentProgress for ChannelProgress {
-    fn emit(&self, event: AgentEvent) {
-        // The consumer only stops when the run is over, so a closed channel means nobody is left to
-        // show the event; the run itself carries on and settles the turn.
-        let _ = self.0.send(event);
-    }
-}
-
-/// Runs an agent turn that no request awaits: the conversation id is returned before the run
-/// starts, and the pending turn fills in as the agent reports progress. The turn is settled with the
-/// response, or with the failure, so the transcript never stays pending. `root` makes apply and
-/// checkpoint restore target a task worktree; `None` is the active project.
-pub(crate) async fn settle_background_run(
-    state: crate::AppState,
-    agent: Box<dyn AgentPort>,
-    request: fluid_core::AgentRequest,
-    root: Option<PathBuf>,
-) {
-    let conversation_id = request.conversation_id.clone().unwrap_or_default();
-    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
-    let consumer = tokio::spawn(show_progress(
-        state.clone(),
-        conversation_id.clone(),
-        receiver,
-    ));
-    let progress = Arc::new(ChannelProgress(sender));
-    let started_ms = run_span::now_ms();
-    let outcome = agent
-        .run_with_progress(&request, progress.clone())
-        .await
-        .map_err(|error| error.to_string());
-    // Dropping the last sender ends the consumer, so every progress event is written before the
-    // turn settles and nothing can overwrite the settled turn afterwards.
-    drop(progress);
-    let usage = match consumer.await {
-        Ok(usage) => usage,
-        Err(error) => {
-            tracing::error!(%conversation_id, %error, "progress writer stopped");
-            None
-        }
-    };
-    let provider = run_span::provider_name(
-        &agent.manifest().id,
-        outcome
-            .as_ref()
-            .ok()
-            .map(|response| response.agent.as_str()),
-        crate::settings::read(&state.inner.settings_path)
-            .selected
-            .as_deref(),
-    );
-    let record = run_span::RunRecord {
-        conversation: &conversation_id,
-        provider: &provider,
-        start_ms: started_ms,
-        end_ms: run_span::now_ms(),
-        usage,
-        error: outcome.as_ref().err().map(String::as_str),
-    };
-    record_run_span(&state, &record).await;
-    let now = crate::time::now_iso();
-    // A run in a task's worktree is the task's work: once it is saved, the task waits for review.
-    let task_run = root.is_some() && !request.task_key.is_empty();
-    match outcome {
-        Ok(mut response) => {
-            let provider = response.agent.clone();
-            if record_run(&state, &provider, &request, &mut response, root)
-                .await
-                .is_err()
-            {
-                let failure = "the run finished but could not be saved";
-                settle_failure(&state, &conversation_id, failure, &now).await;
-            } else if task_run {
-                let moved = crate::routes::mark_in_review(&state, &request.task_key).await;
-                if moved.is_err() {
-                    tracing::warn!(%conversation_id, "could not move the task to review");
-                }
-            }
-        }
-        Err(error) => settle_failure(&state, &conversation_id, &error, &now).await,
-    }
-}
-
-/// Files the run's own span with the conversation's traces, when session tracing is on.
-async fn record_run_span(state: &crate::AppState, record: &run_span::RunRecord<'_>) {
-    if record.conversation.is_empty()
-        || !crate::settings::read(&state.inner.settings_path).session_tracing
-    {
-        return;
-    }
-    let span = run_span::run_span(record);
-    let id = crate::session_traces::safe_id(record.conversation);
-    if let Err(error) = state.inner.traces.lock().await.append(&id, &[span]) {
-        tracing::warn!(conversation_id = %record.conversation, %error, "could not record the run span");
-    }
-}
-
-/// Applies progress to the pending turn in batches: whatever arrived while one batch was written
-/// goes into the next, so a fast CLI costs one file write per batch, not one per line.
-async fn show_progress(
-    state: crate::AppState,
-    conversation_id: String,
-    mut receiver: tokio::sync::mpsc::UnboundedReceiver<AgentEvent>,
-) -> Option<fluid_core::session_graph::TokenUsage> {
-    let mut progress = RunProgress::default();
-    let mut recorded_session = String::new();
-    while let Some(event) = receiver.recv().await {
-        progress.apply(event);
-        while let Ok(event) = receiver.try_recv() {
-            progress.apply(event);
-        }
-        let written = state.inner.chat_sessions.lock().await.update_pending(
-            &conversation_id,
-            progress.messages(),
-            progress.tools().to_vec(),
-        );
-        if let Err(error) = written {
-            tracing::warn!(%conversation_id, %error, "could not show run progress");
-        }
-        if let Some(session) = progress.session().filter(|id| *id != recorded_session) {
-            let saved = state
-                .inner
-                .chat_sessions
-                .lock()
-                .await
-                .set_pending_session(&conversation_id, session);
-            match saved {
-                Ok(()) => recorded_session = session.to_string(),
-                Err(error) => {
-                    tracing::warn!(%conversation_id, %error, "could not record the agent session");
-                }
-            }
-        }
-    }
-    progress.usage().cloned()
-}
-
-async fn settle_failure(state: &crate::AppState, conversation_id: &str, error: &str, now: &str) {
-    tracing::warn!(%conversation_id, %error, "background agent run failed");
-    if let Err(save) = state
-        .inner
-        .chat_sessions
-        .lock()
-        .await
-        .fail(conversation_id, error, now)
-    {
-        tracing::error!(%conversation_id, %save, "could not settle the background run");
-    }
 }
 
 fn unique_patch_id(patches: &BTreeMap<String, PatchProposal>, requested: &str) -> String {
