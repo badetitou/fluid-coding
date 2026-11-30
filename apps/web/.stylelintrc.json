@@ -1,0 +1,15 @@
+{
+  "plugins": ["stylelint-declaration-strict-value"],
+  "rules": {
+    "scale-unlimited/declaration-strict-value": [
+      ["font-size", "border-radius"],
+      {
+        "ignoreKeywords": ["inherit", "initial", "unset", "0"],
+        "ignoreValues": ["50%", "/^[0-9.]+em$/"],
+        "ignoreFunctions": false,
+        "disableFix": true,
+        "message": "Use a design token: var(--fs-*) or var(--r-*)"
+      }
+    ]
+  }
+}

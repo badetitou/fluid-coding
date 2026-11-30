@@ -5,6 +5,20 @@
  * Values are kept in sync with definitions.ts by themes/theme.test.ts.
  */
 
+/* Shared scales: type, radius, spacing. Same in every theme. */
+:root {
+  --fs-xs: 11px;   /* badges and counters ONLY */
+  --fs-sm: 12px;   /* floor for any text that is read */
+  --fs-md: 13px;   /* body */
+  --fs-lg: 15px;
+  --fs-xl: 18px;
+  --fs-h1: clamp(22px, 2.2vw, 28px);
+  --fs-display: clamp(32px, 5vw, 48px);  /* welcome title only */
+  --lh-tight: 1.25; --lh-body: 1.5; --lh-loose: 1.65;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+}
+
 :root,
 [data-theme='fluid-dark'],
 [data-preview='fluid-dark'] {

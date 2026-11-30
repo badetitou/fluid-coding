@@ -5,26 +5,26 @@
 
 .pair-backdrop { padding: 16px; }
 .pair-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
-.pair-dialog h3 { margin: 14px 0 6px; font-size: 12px; color: var(--ink-2); }
+.pair-dialog h3 { margin: 14px 0 6px; font-size: var(--fs-sm); color: var(--ink-2); }
 .pair-offer { display: grid; justify-items: center; gap: 8px; }
 .pair-qr { position: relative; width: 200px; height: 200px; border-radius: var(--r); background: #fff; padding: 6px; box-sizing: content-box; }
 .pair-qr img { display: block; width: 200px; height: 200px; }
 .pair-qr.is-expired img { opacity: 0.12; }
 .pair-qr-renew { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
-.pair-timer { margin: 0; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pair-timer { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .pair-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--teal); font: inherit; text-decoration: underline; cursor: pointer; }
-.pair-dialog .pair-note { margin: 0; color: var(--ink-3); font-size: 12px; justify-self: stretch; }
-.pair-url { justify-self: stretch; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 11px var(--mono); overflow-wrap: anywhere; user-select: all; }
-.pair-error { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--red); border-radius: var(--r); background: var(--red-dim); color: var(--red); font-size: 12px; overflow-wrap: anywhere; }
+.pair-dialog .pair-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); justify-self: stretch; }
+.pair-url { justify-self: stretch; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--bg); color: var(--ink); font: var(--fs-sm) var(--mono); overflow-wrap: anywhere; user-select: all; }
+.pair-error { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--red); border-radius: var(--r); background: var(--red-dim); color: var(--red); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pair-devices ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .pair-devices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.pair-device-name { display: grid; min-width: 0; font-size: 12px; }
+.pair-device-name { display: grid; min-width: 0; font-size: var(--fs-sm); }
 .pair-device-name strong, .pair-device-name small { overflow-wrap: anywhere; }
 .pair-device-name small { color: var(--ink-3); }
 .pair-dialog .confirm-actions { margin-top: 16px; flex-wrap: wrap; }
 
 .pair-landing { display: grid; align-content: center; justify-items: start; gap: 8px; min-height: 100dvh; max-width: 420px; margin: 0 auto; padding: 24px; color: var(--ink); }
-.pair-landing h1 { margin: 0; font-size: 20px; }
+.pair-landing h1 { margin: 0; font-size: var(--fs-xl); }
 .pair-landing p { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .pair-landing [role='alert'] { color: var(--red); }
 
