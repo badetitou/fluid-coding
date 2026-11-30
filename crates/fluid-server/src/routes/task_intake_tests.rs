@@ -20,6 +20,21 @@ fn accepts_a_question_turn_without_a_draft() {
         parse_reply(r#"{"reply": "Which screen is affected?", "draft": null}"#).expect("question");
     assert_eq!(reply.reply, "Which screen is affected?");
     assert!(reply.draft.is_none());
+    assert!(reply.questions.is_empty());
+}
+
+#[test]
+fn reads_questions_from_the_reply_json() {
+    let text = r#"{"reply": "Two details first.", "draft": null, "set": null, "questions": [
+        {"id": "scope", "items": [{"key": "screen", "header": "Screen",
+        "question": "Where?", "options": [{"value": "board", "label": "Board", "description": ""}],
+        "multiple": false, "custom": false}]}]}"#;
+    let reply = parse_reply(text).expect("questions");
+    assert!(reply.draft.is_none() && reply.set.is_none());
+    let question = reply.questions.first().expect("question");
+    assert_eq!(question.id, "scope");
+    assert_eq!(question.items[0].key, "screen");
+    assert_eq!(question.items[0].options[0].label, "Board");
 }
 
 #[test]
@@ -191,6 +206,23 @@ fn the_shared_fixture_matches_the_rust_reply() {
     .expect("fixture");
     let reply: IntakeReply = serde_json::from_value(fixture["reply"].clone()).expect("reply");
     let start: IntakeStart = serde_json::from_value(fixture["start"].clone()).expect("start");
+    let asking: IntakeReply =
+        serde_json::from_value(fixture["questionReply"].clone()).expect("question");
+    let follow_up: IntakeReply =
+        serde_json::from_value(fixture["followUpReply"].clone()).expect("follow-up");
     assert_eq!(start.agent, "fluid");
     assert_eq!(reply.draft.expect("draft").title, "Add export");
+    assert!(
+        reply.questions.is_empty(),
+        "older answers still have no questions"
+    );
+    assert!(asking.draft.is_none() && asking.set.is_none());
+    let question = asking.questions.first().expect("question");
+    assert_eq!(question.id, "export-details");
+    assert_eq!(question.items[0].options[0].label, "Task board");
+    assert!(follow_up.questions.is_empty());
+    assert_eq!(
+        follow_up.draft.expect("draft").title,
+        "Add CSV export to the Board"
+    );
 }

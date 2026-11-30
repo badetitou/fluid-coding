@@ -190,14 +190,24 @@ describe('task intake fixture', () => {
     const request = taskIntakeRequestSchema.parse(fixture.request);
     const start = taskIntakeStartSchema.parse(fixture.start);
     const reply = taskIntakeReplySchema.parse(fixture.reply);
+    const asking = taskIntakeReplySchema.parse(fixture.questionReply);
+    const followUpReply = taskIntakeReplySchema.parse(fixture.followUpReply);
 
     expect(request.messages[0]).toMatchObject({ role: 'user' });
     const followUp = taskIntakeRequestSchema.parse(fixture.followUp);
     expect(followUp.conversationId).toBe(start.conversationId);
     expect(followUp.messages).toHaveLength(3);
+    expect(followUp.messages[2]?.content).toBe('Board, CSV');
     expect(start.conversationId).toMatch(/^chat-/);
     expect(start.agent).toBe('fluid');
     expect(reply.draft?.subtasks).toEqual(['Add button', 'Test export']);
+    expect(reply.questions).toEqual([]);
+    expect(asking.draft).toBeNull();
+    expect(asking.set).toBeNull();
+    expect(asking.questions[0]?.id).toBe('export-details');
+    expect(asking.questions[0]?.items[0]?.options[0]?.label).toBe('Task board');
+    expect(followUpReply.questions).toEqual([]);
+    expect(followUpReply.draft?.title).toBe('Add CSV export to the Board');
   });
 });
 

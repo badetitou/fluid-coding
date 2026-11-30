@@ -13,6 +13,33 @@ describe('task intake contracts', () => {
   it('accepts a question turn with no draft', () => {
     const reply = taskIntakeReplySchema.parse({ reply: 'Which screen does this touch?', draft: null });
     expect(reply.draft).toBeNull();
+    expect(reply.questions).toEqual([]);
+  });
+
+  it('reuses the agent question schema for intake questions', () => {
+    const asking = taskIntakeReplySchema.parse({
+      reply: 'Two details first.',
+      draft: null,
+      set: null,
+      questions: [{
+        id: 'scope',
+        items: [{
+          key: 'format',
+          header: 'Format',
+          question: 'Which format?',
+          options: [{ value: 'csv', label: 'CSV' }],
+        }],
+      }],
+    });
+    expect(asking.questions[0]?.items[0]).toMatchObject({
+      key: 'format', multiple: false, custom: false,
+    });
+    expect(asking.questions[0]?.items[0]?.options[0]).toEqual({
+      value: 'csv', label: 'CSV', description: '',
+    });
+    expect(taskIntakeReplySchema.safeParse({
+      reply: 'x', draft: null, questions: [{ items: [] }],
+    }).success).toBe(false);
   });
 
   it('defaults a draft to an empty body and no sub-tasks', () => {

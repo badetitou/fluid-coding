@@ -7,8 +7,8 @@
   "followUp": {
     "messages": [
       { "role": "user", "content": "Add CSV export to the Board" },
-      { "role": "assistant", "content": "Which screen is affected?" },
-      { "role": "user", "content": "The task board" }
+      { "role": "assistant", "content": "Two details before I draft the issue." },
+      { "role": "user", "content": "Board, CSV" }
     ],
     "conversationId": "chat-intake-export"
   },
@@ -23,5 +23,49 @@
       "body": "## Context\n\nUsers need CSV output.",
       "subtasks": ["Add button", "Test export"]
     }
+  },
+  "questionReply": {
+    "reply": "Two details before I draft the issue.",
+    "draft": null,
+    "set": null,
+    "questions": [
+      {
+        "id": "export-details",
+        "items": [
+          {
+            "key": "screen",
+            "header": "Screen",
+            "question": "Where should the export button live?",
+            "options": [
+              { "value": "board", "label": "Task board", "description": "Next to the filters" },
+              { "value": "home", "label": "Now", "description": "In the task bar" }
+            ],
+            "multiple": false,
+            "custom": false
+          },
+          {
+            "key": "format",
+            "header": "Format",
+            "question": "Which format do you need?",
+            "options": [
+              { "value": "csv", "label": "CSV", "description": "" },
+              { "value": "tsv", "label": "TSV", "description": "" }
+            ],
+            "multiple": false,
+            "custom": true
+          }
+        ]
+      }
+    ]
+  },
+  "followUpReply": {
+    "reply": "Draft ready for the board export.",
+    "draft": {
+      "title": "Add CSV export to the Board",
+      "body": "## Context\n\nUsers need CSV output on the board.",
+      "subtasks": ["Add button", "Test export"]
+    },
+    "set": null,
+    "questions": []
   }
 }
