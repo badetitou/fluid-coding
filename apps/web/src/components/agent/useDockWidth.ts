@@ -32,6 +32,13 @@ export function useDockWidth(): DockWidthController {
     setWidth(readStoredWidth());
   }, []);
 
+  // Re-clamp the displayed width to the window; the stored preference is not overwritten.
+  useEffect(() => {
+    const onWindowResize = () => setWidth((current) => clampDockWidth(current, window.innerWidth));
+    window.addEventListener('resize', onWindowResize);
+    return () => window.removeEventListener('resize', onWindowResize);
+  }, []);
+
   const resize = useCallback((next: number) => {
     setWidth(clampDockWidth(next, window.innerWidth));
   }, []);

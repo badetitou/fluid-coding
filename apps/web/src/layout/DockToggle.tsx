@@ -1,13 +1,17 @@
+import type { Ref } from 'react';
+
 interface DockToggleProps {
   open: boolean;
   onToggle: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
 /** Icon-only top-bar control that shows or hides the AI chat side panel. */
-export function DockToggle({ open, onToggle }: DockToggleProps) {
+export function DockToggle({ open, onToggle, buttonRef }: DockToggleProps) {
   const label = open ? 'Hide the AI chat panel' : 'Show the AI chat panel';
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={`icon-btn dock-toggle${open ? ' is-open' : ''}`}
       onClick={onToggle}

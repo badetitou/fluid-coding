@@ -1,9 +1,9 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import {
-  clampDockWidth,
   dockWidthLimit,
   DOCK_WIDTH_MIN,
+  keyboardDockWidth,
   resizedDockWidth,
 } from './dockWidth';
 
@@ -14,7 +14,7 @@ interface DockResizerProps {
   onReset(): void;
 }
 
-/** Accessible divider for the right-hand agent panel: drag, arrows or double-click. */
+/** Accessible divider for the right-hand agent panel: drag, arrows, End/Home or double-click. */
 export function DockResizer({
   width,
   onResize,
@@ -24,6 +24,13 @@ export function DockResizer({
   const start = useRef({ x: 0, width });
   const latest = useRef(width);
   const dragging = useRef(false);
+  const [max, setMax] = useState(() => dockWidthLimit(window.innerWidth));
+
+  useEffect(() => {
+    const onWindowResize = () => setMax(dockWidthLimit(window.innerWidth));
+    window.addEventListener('resize', onWindowResize);
+    return () => window.removeEventListener('resize', onWindowResize);
+  }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -52,16 +59,13 @@ export function DockResizer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.shiftKey ? 48 : 24;
+    const next = keyboardDockWidth(width, event.key, event.shiftKey, window.innerWidth);
+    if (next === null) return;
+    event.preventDefault();
     if (event.key === 'Home') {
-      event.preventDefault();
       onReset();
       return;
     }
-    const delta = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
-    if (!delta) return;
-    event.preventDefault();
-    const next = clampDockWidth(width + delta, window.innerWidth);
     onResize(next);
     onCommit(next);
   };
@@ -73,10 +77,10 @@ export function DockResizer({
       aria-label="Resize the Fluid Agent panel"
       aria-orientation="vertical"
       aria-valuemin={DOCK_WIDTH_MIN}
-      aria-valuemax={dockWidthLimit(window.innerWidth)}
+      aria-valuemax={max}
       aria-valuenow={width}
       tabIndex={0}
-      title="Drag · arrows · double-click to reset"
+      title="Drag · arrows · End = widest · Home = reset · double-click to reset"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}

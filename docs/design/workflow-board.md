@@ -14,9 +14,9 @@ Rules (breakpoint 900 px, decided by the user; pure rules in `layout/dockSheet.t
   at least 96 px above the sheet, so the Board header stays visible even in `full`.
 - A chevron button in the dock header toggles peek/full (`aria-pressed`, label "Expand the agent" /
   "Show the page behind the agent"). Hidden above 900 px. The close button is unchanged.
-- Wide screens (above 900 px) are unchanged: side dock, resizable (320-720 px).
+- Wide screens (above 900 px): side dock, resizable from 320 px up to viewport - rail (36 px) - 560 px (`PAGE_MIN`, always left to the page); re-clamped when the window is resized, the stored width is kept. Divider keys: ArrowLeft grows, ArrowRight shrinks, Shift = larger step, End = widest, Home = reset. Escape inside the dock closes it and focus returns to the top-bar toggle.
 - Motion: height transition 200 ms; `prefers-reduced-motion` already collapses transitions globally.
-- Keyboard: toggle and close are plain buttons in tab order; Escape-to-close is a next step.
+- Keyboard: toggle and close are plain buttons in tab order; Escape closes the dock and returns focus to the top-bar toggle.
 - 375 px: the dock tabs and composer fit the sheet width; the chat area scrolls inside the sheet.
 - Limits: the 800 px layout is a sheet with the page above it. The shell's nav stacking stays at 720 px,
   which is a separate media query.
