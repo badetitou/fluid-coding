@@ -44,7 +44,7 @@ pub fn list_worktrees(
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .ok_or(WorktreeListError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(&repo.path);
+    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let output = Command::new("git")
         .arg("-C")
         .arg(&dir)

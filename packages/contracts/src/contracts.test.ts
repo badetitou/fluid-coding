@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   changeBriefSchema,
@@ -10,6 +13,8 @@ import {
   startTaskResponseSchema,
   taskDraftSchema,
 } from './index';
+
+const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
 
 const target = {
   key: 'scip-typescript npm fluid 0.0.0 src/tags/`TagStore.ts`/TagStore#',
@@ -91,8 +96,38 @@ describe('languageProviderSchema', () => {
     expect(provider.capabilities.images).toBe(true);
   });
 
+  it('matches the shared pharo-live manifest and its live capabilities', () => {
+    const fixture = JSON.parse(
+      readFileSync(resolve(fixtureDir, 'pharo-live-provider.json'), 'utf8'),
+    ) as unknown;
+    const provider = languageProviderSchema.parse(fixture);
+    expect(provider.id).toBe('pharo-live');
+    expect(provider.mode).toBe('live');
+    expect(provider.capabilities).toMatchObject({
+      images: true,
+      tests: true,
+      eval: true,
+      writes: true,
+    });
+    expect(provider.config).toMatchObject({
+      mode: 'plexus',
+      command: ['npx', '--yes', '@evref-bl/plexus', 'mcp', '--project', '.'],
+      project: '.',
+    });
+    expect(languageProviderSchema.parse(JSON.parse(JSON.stringify(provider)))).toEqual(provider);
+  });
+
   it('accepts both PLexus and direct HTTP configs', () => {
-    expect(pharoConfigSchema.parse({ mode: 'plexus' }).mode).toBe('plexus');
+    const plexus = pharoConfigSchema.parse({ mode: 'plexus' });
+    expect(plexus.mode).toBe('plexus');
+    expect(plexus.mode === 'plexus' ? plexus.command : []).toEqual([
+      'npx',
+      '--yes',
+      '@evref-bl/plexus',
+      'mcp',
+      '--project',
+      '.',
+    ]);
     expect(pharoConfigSchema.parse({ mode: 'http' }).mode).toBe('http');
   });
 });

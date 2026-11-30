@@ -15,7 +15,7 @@ pub fn list_local_branches(project: &Project) -> Result<Vec<String>, String> {
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .ok_or_else(|| "no active repo to list branches for".to_string())?;
-    let dir = Path::new(&project.workspace_root).join(&repo.path);
+    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let output = Command::new("git")
         .arg("-C")
         .arg(&dir)

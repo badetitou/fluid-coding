@@ -48,6 +48,56 @@ describe('project fixture', () => {
       relations: project.relations,
     });
     expect(manifest.repos).toHaveLength(2);
+    expect(manifest.kind).toBe('local');
+  });
+
+  it('round-trips the shared pharo project with no local repo path', () => {
+    const value = load('pharo-project.json');
+    const project = projectSchema.parse(value);
+    expect(project.kind).toBe('pharo');
+    expect(project.repos[0]?.path).toBeUndefined();
+    expect(project.repos[0]?.remoteUrl).toBe('https://github.com/badetitou/Model.git');
+    expect(project.pharoConfig?.command).toEqual([
+      'npx',
+      '--yes',
+      '@evref-bl/plexus',
+      'mcp',
+      '--project',
+      '.',
+    ]);
+    expect(JSON.parse(JSON.stringify(project))).toEqual(value);
+    expect(projectManifestSchema.parse(value).kind).toBe('pharo');
+  });
+
+  it('requires a path for local repos and a remote URL for pharo repos', () => {
+    const local = {
+      id: 'atlas',
+      name: 'Atlas',
+      workspaceRoot: '/work/atlas',
+      repos: [{ key: 'web' }],
+      activeRepo: 'web',
+    };
+    expect(projectSchema.safeParse(local).success).toBe(false);
+    expect(
+      projectSchema.safeParse({ ...local, repos: [{ key: 'web', path: '.', remoteUrl: 'nope' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      projectSchema.safeParse({
+        ...local,
+        kind: 'pharo',
+        activeRepo: 'model',
+        repos: [{ key: 'model', remoteUrl: 'https://github.com/badetitou/Model.git' }],
+      }).success,
+    ).toBe(true);
+    expect(
+      projectSchema.safeParse({
+        ...local,
+        kind: 'pharo',
+        activeRepo: 'model',
+        repos: [{ key: 'model' }],
+      }).success,
+    ).toBe(false);
   });
 });
 

@@ -3,8 +3,8 @@
 mod support;
 
 use fluid_core::{
-    ImpactRequest, Project, ProjectManifest, ProjectSettings, RelationKind, Repo, analyze_impact,
-    build_matrix,
+    ImpactRequest, Project, ProjectKind, ProjectManifest, ProjectSettings, RelationKind, Repo,
+    analyze_impact, build_matrix,
 };
 use fluid_index::{IndexError, load};
 use support::TempWorkspace;
@@ -17,7 +17,7 @@ const TAG: &str = "{\n  \"version\": 1,\n  \"id\": \"app-class-1\",\n  \"target\
 fn repo(key: &str, path: &str, languages: &[&str]) -> Repo {
     Repo {
         key: key.into(),
-        path: path.into(),
+        path: Some(path.into()),
         remote_url: None,
         default_branch: None,
         languages: languages.iter().map(|value| (*value).to_string()).collect(),
@@ -63,6 +63,8 @@ fn fixture() -> (TempWorkspace, Project) {
         version: 1,
         id: "real-index-fixture".into(),
         name: "Real index fixture".into(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![
             repo("web", "apps/web", &["typescript"]),
             repo("backend", "crates/backend", &["java"]),
@@ -184,6 +186,8 @@ fn rejects_a_repo_path_outside_the_workspace() {
         version: 1,
         id: "unsafe".into(),
         name: "Unsafe".into(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         workspace_root: workspace.root.to_string_lossy().to_string(),
         repos: vec![repo("web", "../outside", &["typescript"])],
         active_repo: "web".into(),

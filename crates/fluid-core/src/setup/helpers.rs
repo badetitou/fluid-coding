@@ -2,7 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{PluginManifest, validate_id, validate_relative_path, validate_repo_key};
+use crate::{
+    PluginManifest, ProjectError, validate_id, validate_relative_path, validate_remote_repo_url,
+    validate_repo_key,
+};
 use model_detect::LANGUAGES;
 
 use super::*;
@@ -218,12 +221,31 @@ pub fn validate_proposal(proposal: &SetupProposal, known_ids: &[String]) -> Resu
     let mut paths = BTreeSet::new();
     for repo in &proposal.repos {
         validate_repo_key(&repo.repo_key)?;
-        validate_relative_path(&repo.path, true, "repo.path")?;
-        if !paths.insert(repo.path.clone()) {
-            return Err(SetupError::InvalidPath {
-                field: "repo.path",
-                value: repo.path.clone(),
-            });
+        match &repo.path {
+            Some(path) => {
+                validate_relative_path(path, true, "repo.path")?;
+                if !paths.insert(path.clone()) {
+                    return Err(SetupError::InvalidPath {
+                        field: "repo.path",
+                        value: path.clone(),
+                    });
+                }
+            }
+            None if proposal.kind.is_pharo() => {}
+            None => {
+                return Err(SetupError::Project(ProjectError::MissingRepoPath(
+                    repo.repo_key.clone(),
+                )));
+            }
+        }
+        match &repo.remote_url {
+            Some(url) => validate_remote_repo_url(url)?,
+            None if proposal.kind.is_pharo() => {
+                return Err(SetupError::Project(ProjectError::MissingRemoteUrl(
+                    repo.repo_key.clone(),
+                )));
+            }
+            None => {}
         }
     }
     for choice in &proposal.plugins {

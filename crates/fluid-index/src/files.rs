@@ -56,8 +56,15 @@ pub(crate) fn collect(
     repos.sort_by(|left, right| left.key.cmp(&right.key));
     let mut candidates = Vec::new();
     for repo in repos {
-        validate_relative_path(&repo.path, true, "repo.path")?;
-        let repo_root = root.join(&repo.path);
+        let Some(path) = repo.local_path() else {
+            warnings.push(format!(
+                "repo `{}` has no local path; skipping local scan",
+                repo.key
+            ));
+            continue;
+        };
+        validate_relative_path(path, true, "repo.path")?;
+        let repo_root = root.join(path);
         let metadata = match fs::symlink_metadata(&repo_root) {
             Ok(metadata) => metadata,
             Err(source) => {

@@ -24,7 +24,7 @@ fn project_at(project: &Project, root: &FsPath) -> Project {
     let active = scoped.active_repo.clone();
     scoped.repos.retain(|repo| repo.key == active);
     for repo in &mut scoped.repos {
-        repo.path = ".".into();
+        repo.path = Some(".".into());
     }
     scoped
 }
@@ -208,6 +208,6 @@ mod tests {
         assert_eq!(scoped.workspace_root, root.to_string_lossy());
         assert_eq!(scoped.repos.len(), 1);
         assert_eq!(scoped.repos[0].key, "app");
-        assert_eq!(scoped.repos[0].path, ".");
+        assert_eq!(scoped.repos[0].path.as_deref(), Some("."));
     }
 }

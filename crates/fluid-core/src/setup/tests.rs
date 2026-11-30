@@ -1,8 +1,9 @@
 use super::*;
-use crate::{ProjectError, TrustMode};
+use crate::{ProjectError, ProjectKind, TrustMode};
 use serde_json::Value;
 
 const SETUP_FIXTURE: &str = include_str!("../../../../fixtures/contracts/setup.json");
+const PHARO_SETUP_FIXTURE: &str = include_str!("../../../../fixtures/contracts/pharo-setup.json");
 
 #[test]
 fn shared_setup_fixture_matches_the_rust_wire_types() {
@@ -26,6 +27,32 @@ fn shared_setup_fixture_matches_the_rust_wire_types() {
     let result: SetupApplyResult = serde_json::from_value(value["result"].clone()).expect("result");
     assert_eq!(result.project_id, "fluid");
     assert_eq!(result.launch_path, "/");
+}
+
+#[test]
+fn shared_pharo_setup_fixture_matches_the_rust_wire_types() {
+    let value: Value = serde_json::from_str(PHARO_SETUP_FIXTURE).expect("pharo setup json");
+    let guided: SetupGuidedInput =
+        serde_json::from_value(value["guided"].clone()).expect("guided input");
+    assert_eq!(guided.kind, ProjectKind::Pharo);
+    assert_eq!(guided.repos[0].path, None);
+    assert_eq!(
+        serde_json::to_value(&guided).expect("serialize"),
+        value["guided"]
+    );
+
+    let proposal: SetupProposal =
+        serde_json::from_value(value["proposal"].clone()).expect("proposal");
+    assert_eq!(proposal.kind, ProjectKind::Pharo);
+    assert_eq!(
+        proposal.repos[0].remote_url.as_deref(),
+        Some("https://github.com/badetitou/Model.git")
+    );
+    validate_proposal(&proposal, &[]).expect("valid pharo proposal");
+    assert_eq!(
+        serde_json::to_value(&proposal).expect("serialize"),
+        value["proposal"]
+    );
 }
 
 #[test]
@@ -88,9 +115,12 @@ fn enrichment_changes_only_wording() {
             name: "workspace".into(),
             root: "/work/x".into(),
         },
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![SetupRepoProposal {
             repo_key: "repo".into(),
-            path: ".".into(),
+            path: Some(".".into()),
+            remote_url: None,
             languages: vec![],
         }],
         plugins: vec![SetupPluginChoice {
@@ -125,9 +155,12 @@ fn validation_rejects_unknown_plugin_on_apply() {
             name: "Atlas".into(),
             root: "/work/x".into(),
         },
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![SetupRepoProposal {
             repo_key: "repo".into(),
-            path: "../outside".into(),
+            path: Some("../outside".into()),
+            remote_url: None,
             languages: vec![],
         }],
         plugins: vec![SetupPluginChoice {
@@ -145,7 +178,7 @@ fn validation_rejects_unknown_plugin_on_apply() {
         Err(SetupError::Project(ProjectError::InvalidPath { .. }))
     ));
     let mut valid = proposal;
-    valid.repos[0].path = ".".into();
+    valid.repos[0].path = Some(".".into());
     assert_eq!(
         validate_proposal(&valid, &[]),
         Err(SetupError::UnknownPlugin("hallucinated".into()))

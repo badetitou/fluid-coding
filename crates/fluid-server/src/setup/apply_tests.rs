@@ -43,7 +43,7 @@ async fn apply_writes_project_manifest_index_and_activates_it() {
         fs::read_to_string(root.join(".fluid-coding/project.json")).expect("manifest");
     let manifest: ProjectManifest = serde_json::from_str(&manifest_text).expect("manifest json");
     assert_eq!(manifest.id, "atlas");
-    assert_eq!(manifest.repos[0].path, ".");
+    assert_eq!(manifest.repos[0].path.as_deref(), Some("."));
     assert_eq!(manifest.settings.default_trust, ProjectTrust::Propose);
     assert_eq!(manifest.settings.plugins, ["typescript-static"]);
     assert_eq!(manifest.settings.task_providers, ["local"]);

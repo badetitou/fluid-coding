@@ -35,7 +35,10 @@ fn scan(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
     let mut tasks = Vec::new();
 
     for repo in repos {
-        let directory = root.join(&repo.path).join(".claude").join("issues");
+        let directory = root
+            .join(repo.local_path().unwrap_or("."))
+            .join(".claude")
+            .join("issues");
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
@@ -120,7 +123,7 @@ fn scan(project: &Project) -> (Vec<Task>, Vec<TaskWarning>) {
 
 /// Workspace-relative path, so warnings from different repos never collide on `.claude/issues/x`.
 fn workspace_path(repo: &fluid_core::Repo, in_repo: &str) -> String {
-    match repo.path.trim_end_matches('/') {
+    match repo.local_path().unwrap_or("").trim_end_matches('/') {
         "." | "" => in_repo.to_string(),
         base => format!("{base}/{in_repo}"),
     }

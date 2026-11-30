@@ -18,6 +18,7 @@ const guidedProposal = () =>
     guided: {
       name: 'fluid',
       root: '~/dev/fluid',
+      kind: 'local',
       repos: [{ repoKey: 'fluid', path: '.' }],
       languages: [],
       plugins: [],

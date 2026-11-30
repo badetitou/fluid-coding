@@ -38,7 +38,7 @@ pub fn merge_branch(project: &Project, branch: &str) -> Result<(), MergeError> {
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .ok_or(MergeError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(&repo.path);
+    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let full_ref = format!("refs/heads/{branch}");
     let exists = git(&dir, &["rev-parse", "--verify", "--quiet", &full_ref])
         .map_err(MergeError::Git)?

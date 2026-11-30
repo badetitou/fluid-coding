@@ -49,7 +49,7 @@ fn task_worktree_path(
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .ok_or(WorktreeStartError::NoActiveRepo)?;
-    let repo_dir = Path::new(&project.workspace_root).join(&repo.path);
+    let repo_dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let path = canonicalize(&repo_dir)?
         .join(".fluid-coding")
         .join("worktrees")

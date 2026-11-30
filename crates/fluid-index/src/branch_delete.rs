@@ -137,7 +137,7 @@ fn resolve(project: &Project, base: &str, branch: &str) -> Result<Target, Branch
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .ok_or(BranchDeleteError::NoActiveRepo)?;
-    let repo_dir = Path::new(&project.workspace_root).join(&repo.path);
+    let repo_dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let branches = list_local_branches(project).map_err(BranchDeleteError::Git)?;
     if !branches.iter().any(|name| name == branch) {
         return Err(BranchDeleteError::UnknownBranch(branch.to_string()));

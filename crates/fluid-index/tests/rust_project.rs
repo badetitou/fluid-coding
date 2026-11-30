@@ -2,7 +2,7 @@
 
 mod support;
 
-use fluid_core::{ProjectManifest, ProjectSettings, Repo};
+use fluid_core::{ProjectKind, ProjectManifest, ProjectSettings, Repo};
 use fluid_index::load;
 use support::TempWorkspace;
 
@@ -12,7 +12,7 @@ const TS: &str = "export function boot() {}\n";
 fn repo(key: &str, path: &str, language: &str) -> Repo {
     Repo {
         key: key.into(),
-        path: path.into(),
+        path: Some(path.into()),
         remote_url: None,
         default_branch: None,
         languages: vec![language.into()],
@@ -50,6 +50,8 @@ fn fixture() -> (TempWorkspace, fluid_core::Project) {
         version: 1,
         id: "rust-index-fixture".into(),
         name: "Rust index fixture".into(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![
             repo("core", "crates/core", "rust"),
             repo("web", "apps/web", "typescript"),

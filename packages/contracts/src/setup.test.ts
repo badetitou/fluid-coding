@@ -24,6 +24,10 @@ interface SetupFixture {
 }
 
 const fixture = JSON.parse(readFileSync(resolve(fixtureDir, 'setup.json'), 'utf8')) as SetupFixture;
+const pharo = JSON.parse(readFileSync(resolve(fixtureDir, 'pharo-setup.json'), 'utf8')) as {
+  guided: unknown;
+  proposal: Record<string, unknown>;
+};
 
 describe('setup wire contract', () => {
   it('parses the shared fixture', () => {
@@ -58,6 +62,28 @@ describe('setup wire contract', () => {
     expect(parsed.taskProvider).toBe('local');
     expect(parsed.repos).toEqual([]);
     expect(parsed.languages).toEqual([]);
+    expect(parsed.kind).toBe('local');
+  });
+
+  it('round-trips the shared pharo setup without a local repo path', () => {
+    const guided = setupGuidedInputSchema.parse(pharo.guided);
+    expect(guided.kind).toBe('pharo');
+    expect(guided.repos[0]?.path).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(guided))).toEqual(pharo.guided);
+
+    const proposal = setupProposalSchema.parse(pharo.proposal);
+    expect(proposal.kind).toBe('pharo');
+    expect(proposal.repos[0]?.remoteUrl).toBe('https://github.com/badetitou/Model.git');
+    expect(JSON.parse(JSON.stringify(proposal))).toEqual(pharo.proposal);
+  });
+
+  it('rejects a pharo proposal whose repo has no remote URL', () => {
+    expect(
+      setupProposalSchema.safeParse({
+        ...pharo.proposal,
+        repos: [{ repoKey: 'model' }],
+      }).success,
+    ).toBe(false);
   });
 
   it('defaults detection to null and validates observed workspace facts', () => {

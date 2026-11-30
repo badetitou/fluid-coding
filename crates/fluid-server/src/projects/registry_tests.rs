@@ -1,7 +1,8 @@
 use super::{CreateProjectRequest, ProjectPatch, ProjectRegistry};
 use crate::projects::files::{write_json, write_project};
 use fluid_core::{
-    PROJECT_CONFIG_PATH, PROJECTS_INDEX_PATH, ProjectIndex, ProjectManifest, ProjectRef, Repo,
+    PROJECT_CONFIG_PATH, PROJECTS_INDEX_PATH, ProjectIndex, ProjectKind, ProjectManifest,
+    ProjectRef, Repo,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fs, path::PathBuf};
@@ -41,9 +42,11 @@ fn manifest(id: &str, name: &str) -> ProjectManifest {
         version: 1,
         id: id.into(),
         name: name.into(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![Repo {
             key: "web".into(),
-            path: "apps/web".into(),
+            path: Some("apps/web".into()),
             remote_url: None,
             default_branch: None,
             languages: Vec::new(),
@@ -62,7 +65,7 @@ fn falls_back_to_one_implicit_repo_without_touching_the_home() {
     let active = registry.active().expect("active");
     assert_eq!(active.id, "default");
     assert_eq!(active.active_repo, "main");
-    assert_eq!(active.repos[0].path, ".");
+    assert_eq!(active.repos[0].path.as_deref(), Some("."));
     assert!(!sandbox.home.join(PROJECTS_INDEX_PATH).exists());
 }
 
@@ -108,10 +111,12 @@ fn create_patch_and_activate_persist_to_local_files() {
         id: "atlas".into(),
         name: "Atlas".into(),
         root: sandbox.root.to_string_lossy().to_string(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         repos: vec![
             Repo {
                 key: "web".into(),
-                path: "apps/web".into(),
+                path: Some("apps/web".into()),
                 remote_url: None,
                 default_branch: None,
                 languages: Vec::new(),
@@ -120,7 +125,7 @@ fn create_patch_and_activate_persist_to_local_files() {
             },
             Repo {
                 key: "core".into(),
-                path: "crates/core".into(),
+                path: Some("crates/core".into()),
                 remote_url: None,
                 default_branch: None,
                 languages: Vec::new(),

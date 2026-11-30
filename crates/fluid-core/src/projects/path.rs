@@ -73,7 +73,10 @@ pub fn scope_path(
             value: String::new(),
         });
     }
-    let repo_root = root.join(&repo.path);
+    let path = repo
+        .local_path()
+        .ok_or_else(|| ProjectError::MissingRepoPath(repo.key.clone()))?;
+    let repo_root = root.join(path);
     let absolute_path = repo_root.join(relative_path);
     if !absolute_path.starts_with(&repo_root) || absolute_path == repo_root {
         return Err(ProjectError::InvalidPath {
@@ -98,7 +101,7 @@ mod tests {
         vec![
             Repo {
                 key: "web".into(),
-                path: "apps/web".into(),
+                path: Some("apps/web".into()),
                 remote_url: None,
                 default_branch: None,
                 languages: Vec::new(),
@@ -107,7 +110,7 @@ mod tests {
             },
             Repo {
                 key: "root".into(),
-                path: ".".into(),
+                path: Some(".".into()),
                 remote_url: None,
                 default_branch: None,
                 languages: Vec::new(),
@@ -147,6 +150,16 @@ mod tests {
             );
         }
         assert!(scope_path("/work", &repos(), "missing", "a.ts").is_err());
+    }
+
+    #[test]
+    fn a_remote_only_repo_has_no_scoped_local_path() {
+        let mut repos = repos();
+        repos[0].path = None;
+        assert!(matches!(
+            scope_path("/work", &repos, "web", "src/main.ts"),
+            Err(ProjectError::MissingRepoPath(_))
+        ));
     }
 
     #[test]

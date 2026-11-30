@@ -47,7 +47,7 @@ fn sorted_repos(project: &Project) -> Vec<&Repo> {
 
 fn issues_dir(project: &Project, repo: &Repo) -> PathBuf {
     Path::new(&project.workspace_root)
-        .join(&repo.path)
+        .join(repo.local_path().unwrap_or("."))
         .join(".claude")
         .join("issues")
 }

@@ -28,7 +28,7 @@ export function RepoProposalRows({ repos, onChange }: RepoProposalRowsProps) {
             <input
               className="search-input"
               aria-label={`Proposed repository ${index + 1} path`}
-              value={repo.path}
+              value={repo.path ?? ''}
               onChange={(event) => update(index, { path: event.target.value })}
             />
           </label>

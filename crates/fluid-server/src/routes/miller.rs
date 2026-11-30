@@ -85,7 +85,7 @@ async fn read_source(state: &AppState, file: &str) -> Result<Vec<CodeLine>, ApiE
         .ok_or_else(|| ApiError::internal(format!("repo `{repo_key}` is not configured")))?;
     validate_relative_path(relative, false, "file").map_err(ApiError::bad_request)?;
     let path = std::path::Path::new(&project.workspace_root)
-        .join(&repo.path)
+        .join(repo.local_path().unwrap_or("."))
         .join(relative);
     let text = std::fs::read_to_string(&path)
         .map_err(|error| ApiError::internal(format!("cannot read `{file}`: {error}")))?;

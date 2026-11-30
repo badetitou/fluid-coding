@@ -4,7 +4,7 @@ use std::{
     process::Command,
 };
 
-use fluid_core::{Project, ProjectSettings, Repo};
+use fluid_core::{Project, ProjectKind, ProjectSettings, Repo};
 
 use super::{analyze_at, safe_ref};
 
@@ -75,10 +75,12 @@ fn project(root: &Path) -> Project {
         version: 1,
         id: "baseline-fixture".into(),
         name: "Baseline fixture".into(),
+        kind: ProjectKind::Local,
+        pharo_config: None,
         workspace_root: root.to_string_lossy().into_owned(),
         repos: vec![Repo {
             key: "app".into(),
-            path: ".".into(),
+            path: Some(".".into()),
             remote_url: None,
             default_branch: Some("main".into()),
             languages: Vec::new(),

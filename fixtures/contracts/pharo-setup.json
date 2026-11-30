@@ -1,0 +1,44 @@
+{
+  "guided": {
+    "name": "Plexus model",
+    "root": "~/.fluid-coding/projects/plexus-model",
+    "kind": "pharo",
+    "pharoConfig": {
+      "mode": "plexus",
+      "command": ["npx", "--yes", "@evref-bl/plexus", "mcp", "--project", "."],
+      "project": "."
+    },
+    "repos": [
+      { "repoKey": "model", "remoteUrl": "https://github.com/badetitou/Model.git" }
+    ],
+    "languages": ["pharo"],
+    "plugins": [],
+    "trust": "propose",
+    "taskProvider": "local"
+  },
+  "proposal": {
+    "source": "deterministic",
+    "project": {
+      "name": "Plexus model",
+      "root": "~/.fluid-coding/projects/plexus-model"
+    },
+    "kind": "pharo",
+    "pharoConfig": {
+      "mode": "plexus",
+      "command": ["npx", "--yes", "@evref-bl/plexus", "mcp", "--project", "."],
+      "project": "."
+    },
+    "repos": [
+      {
+        "repoKey": "model",
+        "remoteUrl": "https://github.com/badetitou/Model.git",
+        "languages": ["pharo"]
+      }
+    ],
+    "plugins": [],
+    "trust": "propose",
+    "taskProvider": "local",
+    "questions": [],
+    "warnings": []
+  }
+}
