@@ -8,6 +8,7 @@ import { Pill } from '../components/Pill';
 import type { LayoutDirection } from '@fluid-coding/contracts';
 import { AnalysisActionsProvider } from '../components/session-analysis/context';
 import { LayoutToggle } from '../components/session-analysis/LayoutToggle';
+import { TeamUsage } from '../components/session-analysis/TeamUsage';
 import { TraceCanvas } from '../components/session-analysis/TraceCanvas';
 import { TraceInspector } from '../components/session-analysis/TraceInspector';
 import { useCaptureContent } from '../components/session-analysis/useCaptureContent';
@@ -90,6 +91,10 @@ export function SessionAnalysisPage() {
           {error}
         </p>
       ) : null}
+
+      {graph?.sessions.map((session) =>
+        session.team ? <TeamUsage key={session.id} team={session.team} /> : null,
+      )}
 
       {!query.ids.length ? (
         <EmptyState

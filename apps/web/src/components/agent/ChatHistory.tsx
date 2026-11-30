@@ -23,7 +23,7 @@ export function ChatHistory({ sessions, activeId, onOpen, onRename, onDelete }: 
         <article key={session.id} className="history-item" data-active={activeId === session.id}>
           <button type="button" className="history-open" onClick={() => onOpen(session.id)}>
             <span className="history-icon">✦</span><span><strong>{session.title}</strong>
-              <small>{session.turnCount} turn{session.turnCount === 1 ? '' : 's'} · {session.agent}</small></span>
+              <small>{session.turnCount} turn{session.turnCount === 1 ? '' : 's'} · {session.agent}{session.team ? ` · team ${session.team}` : ''}</small></span>
           </button>
           {editing === session.id ? <form className="history-edit" onSubmit={(event) => {
             event.preventDefault(); onRename(session.id, title); setEditing(null);

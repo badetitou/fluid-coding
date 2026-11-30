@@ -3,13 +3,14 @@ import type { Task, TaskBrief, TaskPatch } from '@fluid-coding/contracts';
 import { acceptanceProgress } from '../lib/tasks';
 import { takesReviewComment } from '../lib/taskComment';
 import { TaskPullRequests } from './TaskPullRequests';
+import { StartWork } from './start-work/StartWork';
 import { TaskReviewComment } from './TaskReviewComment';
 
 interface TaskDetailProps {
   task: Task;
   brief: TaskBrief | null;
   onMove: (key: string, patch: TaskPatch) => void;
-  onStart: (key: string) => void;
+  onStart: (key: string, team?: string) => void;
   onReview: (task: Task) => void;
   onAnalyse: (task: Task) => void;
   onComment: (key: string, comment: string) => void;
@@ -90,14 +91,7 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
         >
           {task.autowork ? 'Autowork on' : 'Set autowork'}
         </button>
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => onStart(task.key)}
-          title="Create an isolated worktree and run the Fluid Agent on this brief"
-        >
-          Start work
-        </button>
+        <StartWork taskKey={task.key} onStart={onStart} />
         {task.status === 'in_review' && task.branch ? (
           <>
             <button
