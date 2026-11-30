@@ -1,4 +1,5 @@
 mod agents;
+mod attachment_pick;
 mod branches;
 mod changes;
 mod chat;

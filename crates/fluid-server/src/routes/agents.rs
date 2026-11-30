@@ -21,6 +21,7 @@ pub(crate) fn api() -> Router<AppState> {
     Router::new()
         .route("/plugins", get(plugins))
         .route("/attachments", post(attach))
+        .route("/attachments/pick", post(super::attachment_pick::pick))
         .route("/{id}/run", post(run))
         .route("/{id}/start", post(start))
         .route("/runs/{conversation_id}/stop", post(stop))
