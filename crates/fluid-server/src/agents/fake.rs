@@ -107,6 +107,7 @@ mod tests {
     fn request(trust: TrustMode) -> AgentRequest {
         AgentRequest {
             model: None,
+            attachments: Vec::new(),
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "make the demo hunk".into(),

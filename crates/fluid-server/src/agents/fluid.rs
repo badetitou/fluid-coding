@@ -137,6 +137,7 @@ mod tests {
     fn request() -> AgentRequest {
         AgentRequest {
             model: None,
+            attachments: Vec::new(),
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),

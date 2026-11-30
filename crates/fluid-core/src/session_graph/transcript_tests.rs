@@ -27,6 +27,7 @@ fn turn(prompt: &str, tools: Vec<ToolActivity>) -> ChatTurn {
         created_at: "2026-11-27T10:00:00Z".into(),
         pending: false,
         tools,
+        attachments: Vec::new(),
     }
 }
 

@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import type { ChatTurn } from '@fluid-coding/contracts';
 import { Breadcrumbs } from './Breadcrumbs';
+import { AttachmentChips } from './AttachmentChips';
 import { ToolCalls } from './ToolCalls';
 import { resolveRunView, transcriptBlocks } from './activityModel';
 
@@ -12,9 +13,9 @@ interface AgentActivityProps {
   conversationId?: string | null;
 }
 
-function UserTurn({ prompt }: { prompt: string }) {
+function UserTurn({ prompt, attachments = [] }: { prompt: string; attachments?: ChatTurn['attachments'] }) {
   return <article className="chat-turn is-user"><div className="chat-avatar">Y</div>
-    <div className="chat-content"><span className="chat-author">You</span><p>{prompt}</p></div></article>;
+    <div className="chat-content"><span className="chat-author">You</span><p>{prompt}</p><AttachmentChips attachments={attachments} /></div></article>;
 }
 
 function AgentTurn({ turn, agent, conversationId }: { turn?: ChatTurn; agent: string; conversationId?: string | null }) {
@@ -44,7 +45,7 @@ export function AgentActivity({ turns, pendingPrompt, agent = 'Agent', busy, con
   return (
     <section className="conversation" aria-label="Conversation">
       {turns.map((turn, index) => <Fragment key={`${turn.createdAt}-${index}`}>
-        <UserTurn prompt={turn.prompt} /><AgentTurn turn={turn} agent={agent} conversationId={conversationId} />
+        <UserTurn prompt={turn.prompt} attachments={turn.attachments} /><AgentTurn turn={turn} agent={agent} conversationId={conversationId} />
       </Fragment>)}
       {pending ? <><UserTurn prompt={pendingPrompt} /><AgentTurn agent={agent} /></> : null}
     </section>

@@ -25,6 +25,7 @@ import {
 import type { ApplicablePatch } from '../lib/patches';
 import { newConversationId, runPreflightError } from '../lib/agentRun';
 import { useAgentBootstrap } from './useAgentBootstrap';
+import { useAttachments, type AttachmentsController } from './useAttachments';
 import { useCheckpointActions } from './useCheckpointActions';
 import { useChatSessions } from './useChatSessions';
 import { usePendingTurnPolling } from './usePendingTurnPolling';
@@ -32,6 +33,9 @@ import { useWorkspaceFiles } from './useWorkspaceFiles';
 
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
+  attachments: Pick<AttachmentsController, 'attachments' | 'busy' | 'error'>;
+  attach(path: string): Promise<boolean>;
+  removeAttachment(id: string): void;
   setTaskKey(value: string): void;
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
@@ -66,6 +70,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     trust: readAgentTrust(defaultTrustStorage()),
   }));
   const workspace = useWorkspaceFiles();
+  const chips = useAttachments();
 
   const { reloadSessions, openSession, renameSession, deleteSession } = useChatSessions(
     dispatch,
@@ -139,8 +144,10 @@ export function useAgentWorkbench(): AgentWorkbenchController {
         trust: state.trust,
         files: workspace.files.map((file) => file.path),
         model: selectedModel(state.settings),
+        attachments: chips.attachments,
       });
       const started = await codingApi.startAgent(state.pluginId, request);
+      chips.clear();
       const session = await codingApi.chatSession(started.conversationId);
       dispatch({ type: 'loadSession', value: session });
       // A pending turn is finished by the shared poll; a settled one (mock mode) is announced now.
@@ -153,7 +160,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions]);
+  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips]);
 
   // The run keeps going on the server until its process ends; the pending turn then settles as failed
   // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.
@@ -199,6 +206,9 @@ export function useAgentWorkbench(): AgentWorkbenchController {
 
   return {
     state,
+    attachments: { attachments: chips.attachments, busy: chips.busy, error: chips.error },
+    attach: chips.attach,
+    removeAttachment: chips.remove,
     setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => {

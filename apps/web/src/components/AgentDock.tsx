@@ -12,6 +12,7 @@ import { agentIdentity, displayAgent } from '../lib/agentIdentity';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
+import { AttachControl } from './agent/AttachControl';
 import { ChatWelcome } from './agent/ChatWelcome';
 import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
@@ -109,7 +110,9 @@ export function AgentDock({ onClose }: AgentDockProps) {
             prompt: state.prompt, trust: state.trust, busy: running, files: workspace.files.map((file) => file.path) }}
             actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
               onTrust: workbench.setTrust, onProvider: workbench.setProvider,
-              onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }} />
+              onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
+            attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}
+              onRemove={workbench.removeAttachment} />} />
         </>
       ) : null}
 

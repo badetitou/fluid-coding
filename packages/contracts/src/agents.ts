@@ -84,6 +84,25 @@ export const patchProposalSchema = z.object({
 });
 export type PatchProposal = z.infer<typeof patchProposalSchema>;
 
+/** Mirrors fluid_core::attachments::AttachmentRef (ADR-0049): a reference, never a copy. */
+export const attachmentStatusSchema = z.enum(['ready', 'unsupported', 'missing', 'unreadable']);
+export type AttachmentStatus = z.infer<typeof attachmentStatusSchema>;
+
+export const attachmentRefSchema = z.object({
+  id: nonBlank,
+  name: nonBlank,
+  absolutePath: nonBlank,
+  mediaType: nonBlank,
+  sizeBytes: z.number().int().nonnegative().optional(),
+  modifiedAt: nonBlank.optional(),
+  status: attachmentStatusSchema.optional(),
+});
+export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
+
+/** Body of `POST /agents/attachments`: the absolute path the user picked (ADR-0049). */
+export const attachPathRequestSchema = z.object({ path: nonBlank });
+export type AttachPathRequest = z.infer<typeof attachPathRequestSchema>;
+
 export const agentRequestSchema = z.object({
   conversationId: nonBlank.optional(),
   taskKey: nonBlank,
@@ -93,6 +112,8 @@ export const agentRequestSchema = z.object({
   brief: z.record(z.string(), z.unknown()).nullable().optional(),
   // Model chosen in the chat selector for this run; absent means the saved provider command.
   model: nonBlank.optional(),
+  // External files the message refers to by path; absent or empty for a plain message.
+  attachments: z.array(attachmentRefSchema).max(10).default([]),
 });
 export type AgentRequest = z.infer<typeof agentRequestSchema>;
 
@@ -201,6 +222,8 @@ export const chatTurnSchema = z.object({
   createdAt: nonBlank,
   pending: z.boolean().default(false),
   tools: z.array(toolActivitySchema).default([]),
+  // External files the message referred to, with the status the run saw (ADR-0049).
+  attachments: z.array(attachmentRefSchema).default([]),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 

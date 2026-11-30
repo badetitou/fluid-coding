@@ -3,6 +3,8 @@ import {
   agentRequestSchema,
   agentResponseSchema,
   agentRunStopSchema,
+  attachmentRefSchema,
+  type AttachmentRef,
   answerQuestionResponseSchema,
   type AgentRunStop,
   type LayoutDirection,
@@ -116,6 +118,19 @@ export const codingApi = {
     }
     return sendJson<unknown>(`/agents/${segment(id)}/run`, 'POST', body).then((value) =>
       agentResponseSchema.parse(value),
+    );
+  },
+
+  /** Resolves a pasted absolute path to an attachment reference (ADR-0049); a relative path is a 400. */
+  attachPath(path: string): Promise<AttachmentRef> {
+    if (apiMode === 'mock') {
+      if (!path.startsWith('/')) return Promise.reject(new Error('Attachment path must be absolute.'));
+      const name = path.split('/').filter(Boolean).at(-1) ?? path;
+      return Promise.resolve({ id: `mock-${name}`, name, absolutePath: path,
+        mediaType: 'application/octet-stream', status: 'ready' as const });
+    }
+    return sendJson<unknown>('/agents/attachments', 'POST', { path }).then((value) =>
+      attachmentRefSchema.parse(value),
     );
   },
 

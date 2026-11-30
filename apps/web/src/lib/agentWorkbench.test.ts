@@ -50,7 +50,7 @@ describe('agentWorkbenchReducer', () => {
       id: 'chat-1', title: 'Parser', createdAt: '2026-01-01', updatedAt: '2026-01-02',
       taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [{ prompt: 'Follow up',
         agentSession: 'agent-2', messages: ['done'], patches: response.patches,
-        narrative: null, createdAt: '2026-01-02', pending: false, tools: [] }],
+        narrative: null, createdAt: '2026-01-02', pending: false, tools: [], attachments: [] }],
     } });
     expect(loaded.activeConversationId).toBe('chat-1');
     expect(loaded.submittedPrompt).toBe('Follow up');
@@ -63,7 +63,7 @@ describe('agentWorkbenchReducer', () => {
       id: 'chat-3', title: 'Run', createdAt: '2026-01-01', updatedAt: '2026-01-02',
       taskKey: 'local:12', agent: 'fluid', trust: 'auto', turns: [{ prompt: 'Start work: fix',
         agentSession: 'agent-3', messages: [], patches: [], narrative: null,
-        createdAt: '2026-01-02', pending: true, tools: [] }],
+        createdAt: '2026-01-02', pending: true, tools: [], attachments: [] }],
     } });
     expect(reloaded.prompt).toBe('next question');
     expect(reloaded.submittedPrompt).toBe('Start work: fix');

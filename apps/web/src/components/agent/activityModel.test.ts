@@ -4,7 +4,7 @@ import { canOpenTool, isAnswerContract, resolveRunView, toolSummary, transcriptB
 
 const turn = (overrides: Partial<ChatTurn>): ChatTurn => ({
   prompt: 'Fix the parser', agentSession: '', messages: [], patches: [], narrative: null,
-  createdAt: '2026-11-27T09:02:40Z', pending: false, tools: [], ...overrides,
+  createdAt: '2026-11-27T09:02:40Z', pending: false, tools: [], attachments: [], ...overrides,
 });
 
 const tool = (overrides: Partial<ToolActivity>): ToolActivity => ({

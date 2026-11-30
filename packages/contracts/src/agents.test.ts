@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   agentCliOutputSchema,
+  attachmentRefSchema,
+  chatTurnSchema,
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
@@ -28,6 +30,26 @@ const patch = {
   ],
   summary: 'parser fix',
 };
+
+describe('attachments on agent requests', () => {
+  it('defaults to no attachments and rejects a blank path or an unknown status', () => {
+    const plain = agentRequestSchema.parse({ taskKey: 'chat', prompt: 'hi' });
+    expect(plain.attachments).toEqual([]);
+    const blank = agentRequestSchema.safeParse({
+      taskKey: 'chat',
+      prompt: 'hi',
+      attachments: [{ id: 'a', name: 'x.pdf', absolutePath: ' ', mediaType: 'application/pdf' }],
+    });
+    expect(blank.success).toBe(false);
+    expect(attachmentRefSchema.safeParse({ id: 'a', name: 'x.pdf', absolutePath: '/x.pdf', mediaType: 'application/pdf', status: 'lost' }).success).toBe(false);
+  });
+
+  it('refuses more attachments than one message may carry', () => {
+    const one = { id: 'a', name: 'x.pdf', absolutePath: '/x.pdf', mediaType: 'application/pdf' };
+    const tooMany = Array.from({ length: 11 }, (_, i) => ({ ...one, id: `a${i}` }));
+    expect(agentRequestSchema.safeParse({ taskKey: 'chat', prompt: 'hi', attachments: tooMany }).success).toBe(false);
+  });
+});
 
 describe('agentRequestSchema', () => {
   it('defaults to propose mode with no files or brief', () => {
@@ -264,5 +286,12 @@ describe('agent questions', () => {
   it('reads whether the run took the answer', () => {
     expect(answerQuestionResponseSchema.parse({ answered: true })).toEqual({ answered: true });
     expect(() => answerQuestionResponseSchema.parse({ answered: 'yes' })).toThrow();
+  });
+});
+
+describe('chat turns keep their attachments', () => {
+  it('defaults to no attachments for turns recorded before ADR-0049', () => {
+    const turn = chatTurnSchema.parse({ prompt: 'hi', agentSession: 's', messages: [], patches: [], narrative: null, createdAt: '2026-11-27T10:00:00Z' });
+    expect(turn.attachments).toEqual([]);
   });
 });

@@ -124,6 +124,7 @@ impl ChatSessionStore {
             created_at: now.to_string(),
             pending: true,
             tools: Vec::new(),
+            attachments: request.attachments.clone(),
         };
         // A follow-up message continues the stored conversation: its earlier turns stay on disk.
         let session = if path.exists() {
@@ -245,6 +246,7 @@ impl ChatSessionStore {
             created_at: now.to_string(),
             pending: false,
             tools,
+            attachments: request.attachments.clone(),
         };
         let mut session = if path.exists() {
             self.read_path(&path)?
@@ -390,6 +392,7 @@ mod tests {
     fn request(prompt: &str) -> AgentRequest {
         AgentRequest {
             model: None,
+            attachments: Vec::new(),
             conversation_id: Some("chat-1".into()),
             task_key: "local:1".into(),
             prompt: prompt.into(),

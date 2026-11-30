@@ -23,10 +23,12 @@ interface ChatComposerProps {
   actions: ChatComposerActions;
   /** Runs controls replace the default status/send row (the dock's mode, provider and model chips). */
   meta?: ReactNode;
+  /** Attachment chips and the path field, between the prompt line and the controls. */
+  attach?: ReactNode;
 }
 
 /** The textarea and send affordance shared by the dock and the Home task chat. */
-export function ChatComposer({ view, actions, meta }: ChatComposerProps) {
+export function ChatComposer({ view, actions, meta, attach }: ChatComposerProps) {
   return (
     <form className={`agent-composer agent-dock-composer ${view.className ?? ''}`.trim()}
       onSubmit={(event) => { event.preventDefault(); actions.onSubmit(); }}>
@@ -36,6 +38,7 @@ export function ChatComposer({ view, actions, meta }: ChatComposerProps) {
           placeholder={view.placeholder} onChange={(event) => actions.onChange(event.target.value)}
           onKeyDown={actions.onKeyDown} />
       </div>
+      {attach}
       {meta ?? (
         <div className="composer-actions">
           <span className="composer-status">{view.status}</span>
