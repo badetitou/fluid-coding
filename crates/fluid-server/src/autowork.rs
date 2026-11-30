@@ -51,18 +51,32 @@ async fn tick(state: &AppState) -> Result<(), crate::error::ApiError> {
 }
 
 async fn next_autowork_task(state: &AppState) -> Option<String> {
+    // A failed forge read still lets local tasks run; forge issues wait for the next tick.
+    let forge_prefix = match routes::refresh_for_queue(state).await {
+        Ok(prefix) => prefix,
+        Err(error) => {
+            tracing::warn!(error = ?error, "autowork could not refresh forge issues");
+            None
+        }
+    };
     let workspace = state.workspace().await;
     let tasks = workspace.tasks.read().await;
-    pick_next_autowork(&tasks)
+    pick_next_autowork(&tasks, forge_prefix.as_deref())
 }
 
-fn pick_next_autowork(tasks: &TaskStore) -> Option<String> {
+/// `forge_prefix` is the active repo's issue key prefix; forge issues outside it are never queued.
+fn pick_next_autowork(tasks: &TaskStore, forge_prefix: Option<&str>) -> Option<String> {
     let mut candidates = tasks
         .values()
         .filter(|task| {
             task.autowork
                 && task.status == TaskStatus::Todo
-                && task.source == fluid_core::TaskSource::Local
+                && match task.source {
+                    fluid_core::TaskSource::Local => true,
+                    fluid_core::TaskSource::Github | fluid_core::TaskSource::Gitlab => {
+                        forge_prefix.is_some_and(|prefix| task.key.starts_with(prefix))
+                    }
+                }
         })
         .cloned()
         .collect::<Vec<_>>();
@@ -90,7 +104,7 @@ mod tests {
             task(2, TaskStatus::Todo, true),
             task(4, TaskStatus::Todo, false),
         ]);
-        assert_eq!(pick_next_autowork(&store).as_deref(), Some("local:2"));
+        assert_eq!(pick_next_autowork(&store, None).as_deref(), Some("local:2"));
     }
 
     #[test]
@@ -99,15 +113,45 @@ mod tests {
             task(1, TaskStatus::Done, true),
             task(2, TaskStatus::Todo, false),
         ]);
-        assert_eq!(pick_next_autowork(&store), None);
+        assert_eq!(pick_next_autowork(&store, None), None);
+    }
+
+    fn forge_task(key: &str, status: TaskStatus, source: fluid_core::TaskSource) -> Task {
+        let mut issue = task(1, status, true);
+        issue.key = key.into();
+        issue.source = source;
+        issue
     }
 
     #[test]
-    fn skips_forge_tasks_even_when_flagged() {
-        let mut remote = task(1, TaskStatus::Todo, true);
-        remote.key = "github:o/r#1".into();
-        remote.source = fluid_core::TaskSource::Github;
-        let store = TaskStore::from_tasks([remote]);
-        assert_eq!(pick_next_autowork(&store), None);
+    fn queues_an_open_forge_issue_with_no_labels_brief_or_subtasks() {
+        let issue = forge_task(
+            "github:o/r#1",
+            TaskStatus::Todo,
+            fluid_core::TaskSource::Github,
+        );
+        assert!(issue.labels.is_empty() && issue.body.is_empty() && issue.children.is_empty());
+        let store = TaskStore::from_tasks([issue]);
+        assert_eq!(
+            pick_next_autowork(&store, Some("github:o/r#")).as_deref(),
+            Some("github:o/r#1")
+        );
+    }
+
+    #[test]
+    fn never_queues_closed_forge_issues_or_other_repositories() {
+        let closed = forge_task(
+            "github:o/r#1",
+            TaskStatus::Done,
+            fluid_core::TaskSource::Github,
+        );
+        let other = forge_task(
+            "github:x/y#2",
+            TaskStatus::Todo,
+            fluid_core::TaskSource::Github,
+        );
+        let store = TaskStore::from_tasks([closed, other]);
+        assert_eq!(pick_next_autowork(&store, Some("github:o/r#")), None);
+        assert_eq!(pick_next_autowork(&store, None), None);
     }
 }

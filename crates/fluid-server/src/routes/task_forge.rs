@@ -88,7 +88,21 @@ pub(super) async fn refresh(
             ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, issue),
         })
         .collect::<Vec<_>>();
-    let mapped = with_delivery(state, &target, mapped).await;
+    let mut mapped = with_delivery(state, &target, mapped).await;
+    // The autowork flag is queue state kept in the store, not on the forge: carry it over.
+    let queued: std::collections::HashSet<String> = state
+        .workspace()
+        .await
+        .tasks
+        .read()
+        .await
+        .values()
+        .filter(|task| task.source == target.source && task.autowork)
+        .map(|task| task.key.clone())
+        .collect();
+    for task in &mut mapped {
+        task.autowork = queued.contains(&task.key);
+    }
     state
         .workspace()
         .await
@@ -131,4 +145,13 @@ async fn with_delivery(state: &AppState, target: &ForgeTarget, mut tasks: Vec<Ta
         task.status = forge_task_status(task.status, branches.contains(&branch), open_draft);
     }
     tasks
+}
+
+/// Refreshes the forge snapshot for the autowork queue. Returns the key prefix of the active repo's
+/// issues (`github:owner/repo#`), so the queue only ever picks issues of that repository.
+pub(crate) async fn refresh_for_queue(state: &AppState) -> Result<Option<String>, ApiError> {
+    refresh(state, None).await?;
+    Ok(resolve(state, None)
+        .await?
+        .map(|target| format!("{}:{}#", target.source.as_str(), target.slug)))
 }
