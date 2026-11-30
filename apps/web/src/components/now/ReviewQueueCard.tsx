@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
 import { confidencePercent } from '../../pages/now/model';
 import { Panel } from '../Panel';
+import { Icon } from '../Icon';
 
 type Queue = Now['reviewQueue'];
 type TagItem = Queue['proposedTags']['items'][number];
@@ -42,7 +43,7 @@ function QueueRow({
         {children}
       </details>
       <Link className="text-link" to={to}>
-        Review →
+        Review <Icon name="arrow-right" size={12} />
       </Link>
     </li>
   );

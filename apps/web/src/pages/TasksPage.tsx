@@ -20,6 +20,7 @@ import { deleteConfirmation } from '../lib/taskDelete';
 import { nextStatus, openCount } from '../lib/tasks';
 
 const sources: Array<TaskSource | 'all'> = ['all', 'local', 'github', 'gitlab'];
+const sourceLabels: Record<TaskSource | 'all', string> = { all: 'All', local: 'Local', github: 'GitHub', gitlab: 'GitLab' };
 
 export function TasksPage() {
   const board = useTasksBoard();
@@ -64,7 +65,7 @@ export function TasksPage() {
               aria-pressed={archive.showArchived}
               onClick={() => archive.setShowArchived(!archive.showArchived)}
             >
-              {archive.showArchived ? 'Back to board' : 'Archivées'}
+              {archive.showArchived ? 'Back to board' : 'Archived'}
             </button>
             <button type="button" className="btn btn-primary" onClick={() => board.setShowForm(true)}>
               New issue
@@ -90,7 +91,7 @@ export function TasksPage() {
               key={source}
               onClick={() => board.setSource(source)}
             >
-              {source}
+              {sourceLabels[source]}
             </button>
           ))}
         </div>

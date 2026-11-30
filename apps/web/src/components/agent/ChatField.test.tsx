@@ -31,7 +31,7 @@ describe('ChatField', () => {
   it('renders the dock field for both chats: prompt line, selects, context, gear and send', () => {
     const markup = render();
     expect(markup).toContain('class="composer-input"');
-    expect(markup).toContain('›');
+    expect(markup).toContain('composer-prompt-mark');
     expect(markup).toContain('aria-label="Describe a task for this project"');
     for (const label of ['Agent mode', 'LLM provider', 'Model', 'Workspace context', 'Task and agent settings']) {
       expect(markup).toContain(`aria-label="${label}"`);

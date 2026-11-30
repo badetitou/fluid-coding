@@ -1,6 +1,7 @@
 import type { Task } from '@fluid-coding/contracts';
 import { parentIsOnBoard } from '../lib/taskNesting';
 import { parentLabel } from '../lib/tasks';
+import { Icon } from './Icon';
 
 interface TaskBreadcrumbProps {
   task: Task;
@@ -30,7 +31,7 @@ export function TaskBreadcrumb({ task, canBack, onOpen, onBack }: TaskBreadcrumb
           ) : (
             <span className="task-breadcrumb-parent" title={name}>{name}</span>
           )}
-          <span aria-hidden="true">›</span>
+          <Icon name="chevron-right" size={12} />
           <span aria-current="page">#{task.number ?? '?'}</span>
         </>
       ) : null}
