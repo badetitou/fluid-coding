@@ -1,6 +1,7 @@
 import type { ChatSessionSummary, Task } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  autoworkDisabledReason,
   creationNotice,
   groupByStatus,
   latestSessionForTask,
@@ -181,5 +182,13 @@ describe('archived tasks', () => {
     expect(Object.values(board).flat().map((item) => item.key)).toEqual(['local:1']);
     expect(openCount(tasks)).toBe(1);
     expect(nextStatus('archived')).toBe('archived');
+  });
+});
+
+describe('autoworkDisabledReason', () => {
+  it('allows autowork on local tasks only', () => {
+    expect(autoworkDisabledReason('local')).toBeNull();
+    expect(autoworkDisabledReason('github')).toMatch(/local tasks/);
+    expect(autoworkDisabledReason('gitlab')).toMatch(/local tasks/);
   });
 });

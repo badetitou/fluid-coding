@@ -98,3 +98,8 @@ export function creationNotice(task: Task): string {
   const forge = task.source === 'github' ? 'GitHub' : 'GitLab';
   return `Created ${task.key} on ${forge}.`;
 }
+
+/** Why the autowork toggle is unavailable for a task, or null when it can be set. Only local tasks store the flag. */
+export function autoworkDisabledReason(source: Task['source']): string | null {
+  return source === 'local' ? null : 'Autowork is only available for local tasks; forge issues are read-only';
+}

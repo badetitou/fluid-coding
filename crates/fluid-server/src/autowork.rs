@@ -101,4 +101,13 @@ mod tests {
         ]);
         assert_eq!(pick_next_autowork(&store), None);
     }
+
+    #[test]
+    fn skips_forge_tasks_even_when_flagged() {
+        let mut remote = task(1, TaskStatus::Todo, true);
+        remote.key = "github:o/r#1".into();
+        remote.source = fluid_core::TaskSource::Github;
+        let store = TaskStore::from_tasks([remote]);
+        assert_eq!(pick_next_autowork(&store), None);
+    }
 }
