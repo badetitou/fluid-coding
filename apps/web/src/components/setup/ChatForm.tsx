@@ -22,7 +22,7 @@ export function ChatForm({ value, busy, onChange, onSend }: ChatFormProps) {
           <textarea
             className="task-body-input"
             value={value}
-            placeholder="I want to work on project X at ~/dev/x"
+            placeholder="Set up https://github.com/owner/repo.git as a Pharo project"
             onChange={(event) => onChange(event.target.value)}
           />
         </label>
@@ -30,8 +30,8 @@ export function ChatForm({ value, busy, onChange, onSend }: ChatFormProps) {
           {busy ? 'Proposing…' : 'Propose from chat'}
         </button>
         <p className="panel-note">
-          If your description names a folder, the proposal switches to that folder and the scan
-          reads it. Nothing is written until you click Create project.
+          A GitHub URL proposes a remote Pharo project; a folder path is scanned locally. Nothing is
+          written until you click Create project.
         </p>
       </form>
     </Panel>

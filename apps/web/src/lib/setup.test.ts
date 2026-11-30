@@ -38,7 +38,25 @@ describe('deterministic setup helpers', () => {
     expect(parseChat('I want to work on project X at ~/dev/x.')).toEqual({
       name: 'X',
       root: '~/dev/x',
+      remoteUrl: '',
+      invalidRemoteUrl: '',
+      kind: 'local',
     });
+  });
+
+  it('never turns a remote URL into a local path', () => {
+    const hints = parseChat('Set up https://github.com/badetitou/Model.git as a Pharo project');
+    expect(hints).toEqual({
+      name: '',
+      root: '',
+      remoteUrl: 'https://github.com/badetitou/Model.git',
+      invalidRemoteUrl: '',
+      kind: 'pharo',
+    });
+    const invalid = parseChat('Use https://github.com/only-owner');
+    expect(invalid.remoteUrl).toBe('');
+    expect(invalid.invalidRemoteUrl).toBe('https://github.com/only-owner');
+    expect(invalid.root).toBe('');
   });
 
   it('produces the same proposal for the same request', () => {
@@ -53,6 +71,22 @@ describe('deterministic setup helpers', () => {
     expect(proposal.repos[0]?.languages).toContain('typescript');
     expect(proposal.plugins[0]).toMatchObject({ id: 'ts-static', enabled: true });
     expect(proposal.questions.length).toBeGreaterThan(0);
+  });
+
+  it('proposes a remote Pharo project from chat without scanning a checkout', () => {
+    const proposal = mockSetupProposal({
+      mode: 'chat',
+      text: 'Set up https://github.com/badetitou/Model.git as a Pharo project',
+    });
+    expect(proposal.kind).toBe('pharo');
+    expect(proposal.taskProvider).toBe('github');
+    expect(proposal.project.root).toBe('~/.fluid-coding/projects/model');
+    expect(proposal.repos[0]).toMatchObject({
+      remoteUrl: 'https://github.com/badetitou/Model.git',
+    });
+    expect(proposal.repos[0]?.path).toBeUndefined();
+    expect(proposal.plugins[0]).toMatchObject({ id: 'pharo-live', enabled: true });
+    expect(proposal.permissions).toEqual(['network:out', 'process:spawn']);
   });
 
   it('keeps guided proposals deterministic with the registry plugin ids', () => {
@@ -118,6 +152,37 @@ describe('validating LLM-shaped input', () => {
 });
 
 describe('explicit permissions', () => {
+  it('uses the permissions declared by the remote proposal', () => {
+    const remote = mockSetupProposal({
+      mode: 'guided',
+      guided: {
+        name: 'Model',
+        root: '~/.fluid-coding/projects/model',
+        kind: 'pharo',
+        pharoConfig: { mode: 'plexus', command: ['npx', '@evref-bl/plexus'], project: '.' },
+        repos: [{ repoKey: 'model', remoteUrl: 'https://github.com/badetitou/Model.git' }],
+        languages: ['pharo'],
+        plugins: [],
+        trust: 'propose',
+        taskProvider: 'github',
+      },
+    });
+    expect(requiredPermissions(remote, mockSetupPlugins())).toEqual([
+      'network:out',
+      'process:spawn',
+    ]);
+    expect(missingPermissions(remote, ['network:out'], mockSetupPlugins())).toEqual([
+      'process:spawn',
+    ]);
+    const disabled = togglePlugin(
+      remote,
+      'pharo-live',
+      mockSetupPlugins().map((plugin) => plugin.id),
+      mockSetupPlugins(),
+    );
+    expect(disabled.permissions).toEqual([]);
+  });
+
   it('requires a separate checkbox for sensitive plugin permissions', () => {
     const base = mergeProposal(guidedProposal(), {
       plugins: [{ id: 'fake-agent', enabled: true, reason: 'chosen' }],

@@ -15,6 +15,7 @@ import {
   type SetupRequest,
 } from '@fluid-coding/contracts';
 import { languagesFromFiles, missingPermissions, parseChat } from './setupCore';
+import { remoteProposal } from './setupRemote';
 
 function mockFilesFor(root: string): string[] {
   const key = root.toLowerCase();
@@ -43,6 +44,7 @@ export function mockSetupPlugins(): PluginManifest[] {
     { id: 'ts-static', label: 'TypeScript static provider', kind: 'language', version: '0.1.0', capabilities: ['typescript'] },
     { id: 'java-static', label: 'Java static provider', kind: 'language', version: '0.1.0', capabilities: ['java'] },
     { id: 'pharo-static', label: 'Pharo static provider', kind: 'language', version: '0.1.0', capabilities: ['pharo'] },
+    { id: 'pharo-live', label: 'Pharo live provider (PLexus)', kind: 'language', version: '1.0.0', capabilities: ['tests', 'eval', 'images', 'writes'], permissions: ['network:out', 'process:spawn'] },
     { id: 'fake-agent', label: 'Fake agent', kind: 'agent', version: '0.1.0', capabilities: ['patches'], permissions: ['workspace:read', 'workspace:write'] },
   ]);
 }
@@ -63,7 +65,12 @@ export function mockSetupProposal(request: SetupRequest): SetupProposal {
     valid.mode === 'guided'
       ? setupGuidedInputSchema.parse(valid.guided)
       : setupGuidedInputSchema.parse(valid.guided ?? {});
-  const parsed = valid.mode === 'chat' ? parseChat(valid.text) : { name: '', root: '' };
+  const parsed = valid.mode === 'chat' ? parseChat(valid.text) : { name: '', root: '', remoteUrl: '', invalidRemoteUrl: '', kind: 'local' as const };
+  if (parsed.remoteUrl) return remoteProposal(parsed.remoteUrl, parsed.name || guided.name);
+  const guidedRemote = guided.kind === 'pharo'
+    ? guided.repos.find((repo) => repo.remoteUrl?.trim())?.remoteUrl ?? ''
+    : '';
+  if (guidedRemote) return remoteProposal(guidedRemote, guided.name);
   const name = (parsed.name || guided.name || 'fluid-coding').trim();
   const root = (parsed.root || guided.root || '~/dev/fluid-coding').trim();
   const languages = guided.languages.length
