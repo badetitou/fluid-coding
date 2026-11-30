@@ -641,12 +641,14 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-pr-head .chip[data-tone='good'] { color: var(--green); }
 .task-pr-head .chip[data-tone='pending'] { color: var(--amber); }
 .task-chats-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 240px; overflow-y: auto; }
-.task-chat { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 9px; border-radius: 6px; background: var(--bg-2); font-size: 12px; }
+.task-chat { min-width: 0; }
+.task-chat-open { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 9px; border: 1px solid transparent; border-radius: 6px; background: var(--bg-2); color: var(--ink); font-size: 12px; text-align: left; cursor: pointer; }
+.task-chat-open:hover { border-color: #2b6e68; background: var(--panel-3); }
 .task-chat-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-chat .chip { flex: none; }
-.task-chat .chip[data-tone='good'] { color: var(--green); }
-.task-chat .chip[data-tone='bad'] { color: var(--red); }
-.task-chat .chip[data-tone='pending'] { color: var(--amber); }
+.task-chat-open .chip { flex: none; }
+.task-chat-open .chip[data-tone='good'] { color: var(--green); }
+.task-chat-open .chip[data-tone='bad'] { color: var(--red); }
+.task-chat-open .chip[data-tone='pending'] { color: var(--amber); }
 .task-chats-note { margin: 0; font-size: 12px; }
 .task-chats-error { margin: 0; padding: 6px 8px; border-radius: 5px; color: var(--red); font-size: 12px; }
 .task-detail .panel-actions { justify-content: flex-end; }
