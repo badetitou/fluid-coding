@@ -91,9 +91,7 @@ pub(super) async fn patch_local(
         .cloned()
         .ok_or_else(|| ApiError::not_found("task not found"))?;
     if cached.source != TaskSource::Local {
-        return Err(ApiError::bad_request(
-            "connected forge issues are read-only",
-        ));
+        return super::task_autowork::patch_forge_autowork(tasks, key, patch);
     }
     let now = now_iso();
     let Some(project) = persistent_project(state).await else {
