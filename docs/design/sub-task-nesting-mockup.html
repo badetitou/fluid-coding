@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sub-task nesting mockup</title>
+<!-- Static mockup for issue #150. Option C of docs/design/sub-task-nesting.md: flat child cards with a
+     parent chip, parent card with progress and an expandable child list. Tokens as in
+     home-chat-mode-mockup.html. No network. -->
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a1018; --bg-2: #0e1723; --panel: #121d2b; --panel-2: #172436; --panel-3: #1c2b3f;
+  --line: #26374d; --line-soft: #1d2b3d; --ink: #e7eef8; --ink-2: #adbdcf; --ink-3: #7d90a8;
+  --teal: #2dd4bf; --teal-dim: #123a3a; --amber: #fbbf24; --amber-dim: #3a2c12; --green: #34d399;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+  --r: 10px;
+}
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --bg: #f9fafb; --bg-2: #fff; --panel: #f9fafb; --panel-2: #fff; --panel-3: #f3f4f6;
+    --line: #d1d5db; --line-soft: #e5e7eb; --ink: #111827; --ink-2: #374151; --ink-3: #6b7280;
+    --teal: #3b82f6; --teal-dim: #dbeafe; --amber: #b45309; --amber-dim: #fef3c7; --green: #15803d; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); padding: 16px 24px 48px; }
+h1, h2, p, ul { margin: 0; } ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 0 14px; border-bottom: 1px dashed var(--line); color: var(--ink-3); font-size: 12px; }
+.ctl button { border: 1px solid var(--line); background: var(--panel-2); border-radius: 7px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.ctl button[aria-pressed=true] { background: var(--teal-dim); color: var(--teal); }
+h2.sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 22px 0 8px; font-weight: 600; }
+.stage { margin: 0 auto; transition: max-width .2s; max-width: 1200px; }
+.stage[data-w=narrow] { max-width: 380px; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.stage[data-w=narrow] .board { grid-template-columns: repeat(4, 86%); overflow-x: auto; scroll-snap-type: x mandatory; }
+.stage[data-w=narrow] .board > .colm { scroll-snap-align: start; }
+.colm { background: var(--bg-2); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.colm > h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); display: flex; justify-content: space-between; }
+.card { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card.done { opacity: .65; }
+.top { display: flex; gap: 6px; align-items: center; font: 11px var(--mono); color: var(--ink-3); }
+.chip { display: inline-flex; max-width: 100%; border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 1px 8px; font-size: 11px; color: var(--ink-2); min-width: 0; }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.chip { text-align: left; }
+.title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.prog { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-3); }
+.stage[data-w=narrow] .prog { flex-wrap: wrap; }
+.bar { flex: 1 1 80px; height: 6px; border-radius: 3px; background: var(--line); display: flex; overflow: hidden; }
+.bar i { display: block; height: 100%; transform-origin: left; transition: transform .2s; }
+.bar .d { background: var(--green); } .bar .p { background: var(--teal); }
+.tog { margin-left: auto; border: 1px solid var(--line); background: var(--panel-2); border-radius: 6px; width: 28px; height: 28px; display: grid; place-items: center; }
+.stage[data-w=narrow] .tog { width: 40px; height: 40px; }
+.tog svg { width: 12px; height: 12px; transition: transform .18s; fill: none; stroke: currentColor; stroke-width: 2; }
+.tog[aria-expanded=true] svg { transform: rotate(90deg); }
+.kids-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .18s, opacity .18s; }
+.kids-wrap.open { grid-template-rows: 1fr; opacity: 1; }
+.kids { overflow: hidden; min-height: 0; }
+.kids ul { display: flex; flex-direction: column; border-top: 1px solid var(--line-soft); padding-top: 4px; max-height: 240px; overflow-y: auto; }
+.kid { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 5px 2px; border-radius: 6px; min-height: 28px; font-size: 12px; }
+.stage[data-w=narrow] .kid { min-height: 40px; }
+.kid:hover { background: var(--panel-3); }
+.kid .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kid .n { font: 11px var(--mono); color: var(--ink-3); }
+.kid .s { font-size: 11px; color: var(--ink-3); }
+.stage[data-w=narrow] .kid .s { display: none; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; border: 1.5px solid var(--ink-3); }
+.dot.done { background: var(--green); border-color: var(--green); } .dot.prog { background: var(--teal); border-color: var(--teal); }
+.more { border: 0; background: none; color: var(--teal); font-size: 12px; text-align: left; padding: 4px 2px; }
+@keyframes hl { from { background: var(--teal-dim); } to { background: transparent; } }
+.hl { animation: hl .6s; }
+.rm .kids-wrap, .rm .tog svg, .rm .bar i, .rm .stage { transition: none; }
+@media (prefers-reduced-motion: reduce) { .kids-wrap, .tog svg, .bar i, .stage { transition: none; } .hl { animation: none; background: var(--teal-dim); } }
+/* panel */
+.panel { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
+.crumb { font-size: 12px; color: var(--ink-3); display: flex; gap: 6px; min-width: 0; }
+.crumb button { border: 0; background: none; color: var(--teal); padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.panel h2 { font-size: 16px; }
+.subs-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 12px; }
+.subs .kid .t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pill { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; font-size: 11px; color: var(--ink-2); background: var(--panel-2); white-space: nowrap; }
+.skel { height: 28px; border-radius: 6px; background: var(--panel-3); }
+.pgrid { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.muted { color: var(--ink-3); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="ctl" role="group" aria-label="Mockup controls">
+  <span>Width</span>
+  <button type="button" data-w="wide" aria-pressed="true">Wide</button>
+  <button type="button" data-w="narrow" aria-pressed="false">380 px</button>
+  <button type="button" id="rm" aria-pressed="false">Simulate reduced motion</button>
+  <span>Tab to the chevrons and chips; Enter toggles. Mockup controls are not part of the app.</span>
+</div>
+<div class="stage" id="stage">
+<h2 class="sec">Board: parent with children, a childless parent, a flat task, long titles</h2>
+<div class="board">
+  <div class="colm"><h3>Todo <span>2</span></h3>
+    <ul style="display:flex;flex-direction:column;gap:8px">
+    <li class="card"><div class="top">#12</div><span class="title">Export orders</span>
+      <div class="prog"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="5" aria-valuenow="2" aria-valuetext="2 of 5 sub-tasks done"><i class="d" style="width:40%"></i><i class="p" style="width:20%"></i></div><span>2/5 done</span>
+      <button class="tog" type="button" aria-expanded="true" aria-controls="k12" aria-label="Hide 5 sub-tasks"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg></button></div>
+      <div class="kids-wrap open" id="k12"><div class="kids"><ul>
+        <li><button class="kid" type="button"><span class="dot done"></span><span class="n">#13</span><span class="t">CSV button</span><span class="s">Done</span></button></li>
+        <li><button class="kid" type="button"><span class="dot done"></span><span class="n">#14</span><span class="t">Server endpoint</span><span class="s">Done</span></button></li>
+        <li><button class="kid" type="button"><span class="dot prog"></span><span class="n">#15</span><span class="t">Streaming for large exports</span><span class="s">In progress</span></button></li>
+        <li><button class="kid" type="button"><span class="dot"></span><span class="n">#16</span><span class="t">Docs</span><span class="s">Todo</span></button></li>
+        <li><button class="kid" type="button"><span class="dot"></span><span class="n">#17</span><span class="t">Rate limit</span><span class="s">Todo</span></button></li>
+      </ul></div></div></li>
+    <li class="card"><div class="top">#30</div><span class="title">Parent without sub-tasks yet: looks like any flat card</span></li>
+    </ul></div>
+  <div class="colm"><h3>In Progress <span>1</span></h3>
+    <ul><li class="card"><div class="top">#15</div>
+      <button class="chip" type="button" title="#12 Export orders"><span>↳ #12 Export orders</span></button>
+      <span class="title">Streaming for large exports</span></li></ul></div>
+  <div class="colm"><h3>In Review <span>1</span></h3>
+    <ul><li class="card"><div class="top">#41</div>
+      <button class="chip" type="button" title="#40 Rework the whole onboarding flow so a new project reaches its first agent run without leaving the page"><span>↳ #40 Rework the whole onboarding flow so a new project reaches its first agent run without leaving the page</span></button>
+      <span class="title">A deliberately long sub-task title that keeps going to show the two line clamp on a child card in a narrow column of the Board</span></li></ul></div>
+  <div class="colm"><h3>Done <span>2</span></h3>
+    <ul style="display:flex;flex-direction:column;gap:8px"><li class="card done"><div class="top">#13</div><button class="chip" type="button"><span>↳ #12 Export orders</span></button><span class="title">CSV button</span></li>
+    <li class="card done"><div class="top">#14</div><button class="chip" type="button"><span>↳ #12 Export orders</span></button><span class="title">Server endpoint</span></li></ul></div>
+</div>
+
+<h2 class="sec">Parent with many children (14): 6 rows, then "Show all", inner scroll</h2>
+<div class="board" style="grid-template-columns:minmax(0,320px)">
+  <div class="card"><div class="top">#50</div><span class="title">Migrate every settings page</span>
+    <div class="prog"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="14" aria-valuenow="9" aria-valuetext="9 of 14 sub-tasks done"><i class="d" style="width:64%"></i><i class="p" style="width:14%"></i></div><span>9/14 done</span>
+    <button class="tog" type="button" aria-expanded="true" aria-controls="k50" aria-label="Hide 14 sub-tasks"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg></button></div>
+    <div class="kids-wrap open" id="k50"><div class="kids"><ul id="many"></ul><button class="more" type="button" id="more">Show all 14</button></div></div></div>
+</div>
+
+<h2 class="sec">Task panel: parent (list), child (breadcrumb), loading, error</h2>
+<div class="pgrid">
+  <div class="panel"><h2>#12 Export orders</h2><p class="muted">Users download their orders as CSV.</p>
+    <div class="subs"><div class="subs-head"><span>Sub-tasks 2/5</span><span class="muted">Enter opens</span></div>
+    <div class="bar" style="margin:6px 0"><i class="d" style="width:40%"></i><i class="p" style="width:20%"></i></div>
+    <ul><li><button class="kid" type="button"><span class="dot done"></span><span class="n">#13</span><span class="t">CSV button</span><span class="pill">Done</span></button></li>
+    <li><button class="kid" type="button"><span class="dot prog"></span><span class="n">#15</span><span class="t">Streaming for large exports with back-pressure and a progress indicator in the UI</span><span class="pill">In progress</span></button></li></ul></div></div>
+  <div class="panel"><div class="crumb"><button type="button">Export orders</button><span>&gt; #15</span></div><h2>#15 Streaming for large exports</h2>
+    <p class="muted">Parent: #12 Export orders, 2/5 done. Siblings listed as in the parent panel; this one is marked.</p></div>
+  <div class="panel"><div class="subs-head"><span>Sub-tasks</span></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <div class="panel"><div class="subs-head"><span>Sub-tasks unavailable</span><button class="pill" type="button">Retry</button></div><p class="muted">The rest of the panel stays usable.</p></div>
+</div>
+</div>
+<script>
+const many = document.getElementById('many');
+const names = ['General','Profile','Billing','Teams','Tokens','Webhooks','Audit log','Security','Notifications','Appearance','Language','Beta flags','Danger zone','Import'];
+function row(i, st) { return '<li><button class="kid" type="button"><span class="dot '+(st)+'"></span><span class="n">#'+(51+i)+'</span><span class="t">Migrate '+names[i]+' settings page</span><span class="s">'+({done:'Done',prog:'In progress','':'Todo'}[st])+'</span></button></li>'; }
+function render(all) { many.innerHTML = names.slice(0, all ? 14 : 6).map((_, i) => row(i, i < 9 ? 'done' : i < 11 ? 'prog' : '')).join(''); document.getElementById('more').textContent = all ? 'Show fewer' : 'Show all 14'; }
+let all = false; render(false);
+document.getElementById('more').onclick = () => { all = !all; render(all); };
+document.querySelectorAll('.tog').forEach(b => b.onclick = () => {
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', open);
+  b.setAttribute('aria-label', (open ? 'Hide ' : 'Show ') + b.getAttribute('aria-label').replace(/^\w+ /, ''));
+  const w = document.getElementById(b.getAttribute('aria-controls')); w.classList.toggle('open', open);
+  w.querySelectorAll('.kid').forEach(k => k.tabIndex = open ? 0 : -1);
+  if (!open) w.setAttribute('inert', ''); else w.removeAttribute('inert');
+});
+document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+  document.getElementById('stage').dataset.w = b.dataset.w;
+  document.querySelectorAll('[data-w]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+document.getElementById('rm').onclick = e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); document.body.classList.toggle('rm', on); };
+</script>
+</body>
+</html>
