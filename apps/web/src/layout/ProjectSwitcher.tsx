@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { Project } from '@fluid-coding/contracts';
 import { projectsApi } from '../api/projects';
 import { useReloadWorkspace, useWorkspace } from '../app/WorkspaceDataProvider';
+import { Icon } from '../components/Icon';
 
 export function ProjectSwitcher() {
   const menuRef = useRef<HTMLDetailsElement>(null);
@@ -69,7 +70,7 @@ export function ProjectSwitcher() {
         </div>
         {error ? <p className="project-menu-error" role="alert">{error}</p> : null}
         <Link className="project-create" to="/setup" onClick={() => menuRef.current?.removeAttribute('open')}>
-          <span aria-hidden="true">＋</span> Create a new project
+          <Icon name="plus" size={14} /> Create a new project
         </Link>
       </div>
     </details>

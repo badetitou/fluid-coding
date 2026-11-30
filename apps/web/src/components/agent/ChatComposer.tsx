@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { Icon } from '../Icon';
 
 export interface ChatComposerView {
   value: string;
@@ -33,7 +34,7 @@ export function ChatComposer({ view, actions, meta, attach }: ChatComposerProps)
     <form className={`agent-composer agent-dock-composer ${view.className ?? ''}`.trim()}
       onSubmit={(event) => { event.preventDefault(); actions.onSubmit(); }}>
       <div className="composer-input">
-        <span className="composer-prompt-mark" aria-hidden="true">›</span>
+        <span className="composer-prompt-mark" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
         <textarea ref={view.inputRef} aria-label={view.label} rows={2} value={view.value} disabled={view.disabled}
           placeholder={view.placeholder} onChange={(event) => actions.onChange(event.target.value)}
           onKeyDown={actions.onKeyDown} />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
 import { analysisHref } from '../../lib/analysisUrl';
+import { Icon } from '../Icon';
 
 interface ChatHistoryProps {
   sessions: ChatSessionSummary[];
@@ -22,7 +23,7 @@ export function ChatHistory({ sessions, activeId, onOpen, onRename, onDelete }: 
       {sessions.map((session) => (
         <article key={session.id} className="history-item" data-active={activeId === session.id}>
           <button type="button" className="history-open" onClick={() => onOpen(session.id)}>
-            <span className="history-icon">✦</span><span><strong>{session.title}</strong>
+            <span className="history-icon"><Icon name="sparkle" size={14} /></span><span><strong>{session.title}</strong>
               <small>{session.turnCount} turn{session.turnCount === 1 ? '' : 's'} · {session.agent}</small></span>
           </button>
           {editing === session.id ? <form className="history-edit" onSubmit={(event) => {

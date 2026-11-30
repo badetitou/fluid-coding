@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
 import { Panel } from '../Panel';
 import { Pill } from '../Pill';
+import { Icon } from '../Icon';
 
 type NextTask = NonNullable<Now['nextTask']>;
 
@@ -74,7 +75,7 @@ export function NextTaskCard({
           {starting ? 'Starting…' : 'Start work'}
         </button>
         <Link to="/tasks" className="text-link">
-          Open in board →
+          Open in board <Icon name="arrow-right" size={12} />
         </Link>
       </div>
     </Panel>

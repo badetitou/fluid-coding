@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Team } from '@fluid-coding/contracts';
 import { MemberEditor } from './MemberEditor';
 import { useCardFocus } from './useCardFocus';
+import { Icon } from '../components/Icon';
 import {
   addMember,
   draftFromMember,
@@ -105,7 +106,7 @@ export function TeamCard({
               disabled={locked}
               onClick={() => removeChip(item.id)}
             >
-              ×
+              <Icon name="close" size={12} />
             </button>
           </li>
         ))}

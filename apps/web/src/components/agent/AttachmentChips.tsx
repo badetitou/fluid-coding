@@ -1,5 +1,6 @@
 import type { AttachmentRef } from '@fluid-coding/contracts';
 import { statusKind, statusLabel } from './attachmentModel';
+import { Icon } from '../Icon';
 
 interface AttachmentChipsProps {
   attachments: readonly AttachmentRef[];
@@ -18,7 +19,7 @@ export function AttachmentChips({ attachments, onRemove }: AttachmentChipsProps)
           <small className="attachment-status">{statusLabel(item.status)}</small>
           {onRemove ? (
             <button type="button" className="attachment-remove" aria-label={`Remove ${item.name}`}
-              onClick={() => onRemove(item.id)}>×</button>
+              onClick={() => onRemove(item.id)}><Icon name="close" size={12} /></button>
           ) : null}
         </li>
       ))}

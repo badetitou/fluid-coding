@@ -4,6 +4,7 @@ import { Breadcrumbs } from './Breadcrumbs';
 import { AttachmentChips } from './AttachmentChips';
 import { ToolCalls } from './ToolCalls';
 import { Markdown } from './Markdown';
+import { Icon } from '../Icon';
 import { resolveRunView, transcriptBlocks } from './activityModel';
 
 interface AgentActivityProps {
@@ -27,7 +28,7 @@ function AgentTurn({ turn, agent, conversationId }: { turn?: ChatTurn; agent: st
   const atRoot = !view || view.path.length === 0;
   const messages = view?.messages ?? [];
   const blocks = view ? transcriptBlocks(messages, view.tools) : [];
-  return <article className="chat-turn is-agent"><div className="chat-avatar" aria-hidden="true">✦</div>
+  return <article className="chat-turn is-agent"><div className="chat-avatar" aria-hidden="true"><Icon name="sparkle" size={14} /></div>
     <div className="chat-content"><span className="chat-author">{agent}</span>
       {view && !atRoot ? <Breadcrumbs crumbs={view.crumbs} onNavigate={(depth) => setPath(view.path.slice(0, depth))} /> : null}
       {blocks.map((block) => block.kind === 'tools'

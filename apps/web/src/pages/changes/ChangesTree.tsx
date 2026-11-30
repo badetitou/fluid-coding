@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import type { FileTreeNode } from '../../mock/data';
 import { statusLetter, treeFocusAfterKey, visibleTreeRows } from './model';
+import { Icon } from '../../components/Icon';
 
 interface ChangesTreeProps {
   nodes: FileTreeNode[];
@@ -58,7 +59,7 @@ export function ChangesTree({
               onClick={() => (hasChildren ? onToggle(node.path) : onSelect(node.path))}
             >
               <span className="tree-caret" aria-hidden="true">
-                {hasChildren ? (isCollapsed ? '▸' : '▾') : ''}
+                {hasChildren ? <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={12} /> : null}
               </span>
               {node.status ? (
                 <span className={`file-status is-${node.status}`} aria-hidden="true">

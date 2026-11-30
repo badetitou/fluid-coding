@@ -44,5 +44,6 @@
 | [0049](./ADR-0049-attachments-by-reference.md) | Chat attachments are read by reference from outside the project | proposed |
 | [0049](./ADR-0049-device-pairing.md) | Pair a phone on the local network with a QR code and a device session | accepted |
 | [0051](./ADR-0051-intake-questions-in-contract.md) | Task intake asks questions in the reply contract | proposed |
+| [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget raised to 160 KB gzip for UI standardisation | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
