@@ -80,6 +80,21 @@ fn envelope_without_a_reply_stays_a_plain_reply() {
 }
 
 #[test]
+fn envelope_with_plain_sentences_becomes_the_reply() {
+    let text = r#"{"agent":"claude-opus-5-5","session":"task-intake","patches":[],"messages":["First point.","Which scope?"],"narrative":"internal note"}"#;
+    let reply = parse_reply(text).expect("plain messages");
+    assert_eq!(reply.reply, "First point.\n\nWhich scope?");
+    assert!(reply.draft.is_none() && reply.set.is_none());
+    assert!(!reply.reply.contains("internal note"));
+}
+
+#[test]
+fn envelope_with_blank_messages_stays_a_plain_reply() {
+    let text = r#"{"agent":"x","session":"s","patches":[],"messages":["  "]}"#;
+    assert_eq!(parse_reply(text).expect("plain").reply, text);
+}
+
+#[test]
 fn rejects_blank_titles_subtasks_and_replies() {
     assert!(parse_reply(r#"{"reply": "x", "draft": {"title": "  "}}"#).is_err());
     assert!(parse_reply(r#"{"reply": "x", "draft": {"title": "ok", "subtasks": [" "]}}"#).is_err());
