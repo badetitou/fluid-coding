@@ -172,23 +172,11 @@
   font: 11px var(--mono);
 }
 
-.llm-provider-model {
+.llm-provider-hint {
   grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  margin: 0;
   color: var(--ink-3);
   font-size: 11px;
-}
-
-.llm-provider-model select {
-  min-width: 0;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--ink);
-  font: 12px var(--mono);
 }
 
 .llm-provider-path {

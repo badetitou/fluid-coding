@@ -57,8 +57,8 @@ fn write_creates_the_home_and_round_trips() {
         version: 1,
         selected: Some("claude".into()),
         commands: BTreeMap::from([
-            ("opencode".into(), "opencode".into()),
-            ("claude".into(), "claude -p".into()),
+            ("opencode".into(), "opencode acp --log-level DEBUG".into()),
+            ("claude".into(), "claude-agent-acp".into()),
         ]),
         theme: "badetitou-light".into(),
         rail_position: RailPosition::Right,
@@ -66,6 +66,7 @@ fn write_creates_the_home_and_round_trips() {
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
         changes_view_mode: ChangesViewMode::Tree,
+        model_choices: BTreeMap::new(),
     };
     write(&path, &settings).expect("write");
     assert!(path.is_file());

@@ -110,8 +110,7 @@ impl RunTelemetry {
 
     /// Flags a traced run needs. `opencode run` otherwise hands the prompt to the desktop app's
     /// background service, which never saw this environment and exports nothing; `--standalone`
-    /// keeps the run in a private server that inherits it. `ollama run` exports no spans at all, so
-    /// `--verbose` makes it print token counts the run reports as usage instead.
+    /// keeps the run in a private server that inherits it.
     pub(crate) fn args(&self, provider_id: &str, argv: &[String]) -> Vec<String> {
         let mut out = argv.to_vec();
         if !self.enabled {
@@ -119,7 +118,6 @@ impl RunTelemetry {
         }
         let flag = match provider_id {
             "opencode" => "--standalone",
-            "ollama" => "--verbose",
             _ => return out,
         };
         let has = |name: &str| {

@@ -36,35 +36,28 @@ export interface TracingDraft {
 /** The selector option that keeps the provider's own command: no model is named. */
 export const DEFAULT_MODEL = '';
 
-/** The model a command names, or null when it names none (the provider's default). */
-export function providerModel(provider: LlmProvider, command: string): string | null {
-  if (provider.models.length === 0) return null;
-  const tokens = command.trim().split(/\s+/);
-  return provider.models.find((model) => tokens.includes(model)) ?? null;
+/** The model chosen for a provider, or null for the provider's default. Never part of the command. */
+export function providerModel(provider: LlmProvider): string | null {
+  return provider.model && provider.models.includes(provider.model) ? provider.model : null;
 }
 
 /** The model the selected provider runs with, to send with a chat request; undefined for default. */
 export function selectedModel(settings: GeneralSettingsView | null): string | undefined {
   const provider = settings?.providers.find((item) => item.id === settings.selected);
   if (!provider) return undefined;
-  return providerModel(provider, provider.command) ?? undefined;
-}
-
-/** Rebuilds the command for a discovered model using the provider's own template. */
-export function commandWithModel(provider: LlmProvider, model: string): string {
-  return provider.modelCommand?.replace('{model}', model) ?? provider.command;
+  return providerModel(provider) ?? undefined;
 }
 
 /**
- * Patch for a model chosen in the chat selector. "default" clears the saved override so the
- * provider's own command applies again; unknown models produce no write.
+ * Patch for a model chosen in the chat selector. The adapter applies the model over ACP, so it is
+ * stored beside the command. "default" clears the choice; unknown models produce no write.
  */
 export function modelPatch(provider: LlmProvider, model: string): GeneralSettingsPatch {
   if (model === DEFAULT_MODEL) {
-    return provider.modelCommand ? { clearCommands: [provider.id] } : {};
+    return provider.takesModel ? { modelChoices: { [provider.id]: null } } : {};
   }
   if (!provider.models.includes(model)) return {};
-  return { commands: { [provider.id]: commandWithModel(provider, model) } };
+  return { modelChoices: { [provider.id]: model } };
 }
 
 /** Builds the smallest patch that expresses the user's explicit edits. */
@@ -127,9 +120,11 @@ export function applyPatchToView(
       return { ...provider, command: defaults[provider.id] ?? provider.command, source: 'default' as const };
     }
     const command = patch.commands?.[provider.id] ?? provider.command;
+    const choice = patch.modelChoices?.[provider.id];
     return {
       ...provider,
       command,
+      model: choice === undefined ? provider.model : choice,
       source: patch.commands?.[provider.id] === undefined ? provider.source : ('override' as const),
     };
   });
@@ -144,6 +139,6 @@ export function applyPatchToView(
     captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
     confirmBranchDelete: patch.confirmBranchDelete ?? view.confirmBranchDelete,
     changesViewMode: patch.changesViewMode ?? view.changesViewMode,
-    effectiveCommand: chosen?.command ?? 'claude -p',
+    effectiveCommand: chosen?.command ?? 'claude-agent-acp',
   };
 }

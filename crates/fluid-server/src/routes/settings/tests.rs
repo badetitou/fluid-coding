@@ -40,7 +40,7 @@ async fn general_view_lists_all_five_providers() {
             .iter()
             .map(|provider| provider.id.as_str())
             .collect::<Vec<_>>(),
-        ["opencode", "codex", "claude", "copilot", "ollama"]
+        ["opencode", "codex", "claude", "copilot", "dsh"]
     );
     assert!(
         view.providers
@@ -48,36 +48,9 @@ async fn general_view_lists_all_five_providers() {
             .all(|provider| provider.source == DetectionSource::Default
                 || provider.source == DetectionSource::Override)
     );
-    assert_eq!(view.effective_command, "claude -p");
+    assert_eq!(view.effective_command, "claude-agent-acp");
     assert_eq!(view.rail_position, RailPosition::Left);
     assert_eq!(view.changes_view_mode, ChangesViewMode::List);
-}
-
-#[test]
-fn saving_a_provider_with_models_remembers_the_first_installed_model() {
-    let mut settings = crate::settings::GeneralSettings {
-        selected: Some("ollama".into()),
-        ..crate::settings::GeneralSettings::default()
-    };
-    let catalog = crate::settings::ModelCatalog::from([(
-        "ollama".to_string(),
-        vec!["llama3:latest".into(), "qwen2.5-coder:7b".into()],
-    )]);
-    super::remember_first_model(&mut settings, &catalog);
-    assert_eq!(
-        settings.commands.get("ollama").map(String::as_str),
-        Some("ollama run llama3:latest")
-    );
-
-    // An explicit choice is the last remembered one and wins over the default.
-    settings
-        .commands
-        .insert("ollama".into(), "ollama run qwen2.5-coder:7b".into());
-    super::remember_first_model(&mut settings, &catalog);
-    assert_eq!(
-        settings.commands.get("ollama").map(String::as_str),
-        Some("ollama run qwen2.5-coder:7b")
-    );
 }
 
 #[tokio::test]
@@ -225,10 +198,11 @@ async fn general_view_offers_the_known_claude_models_next_to_default() {
         !claude.models_installed,
         "known aliases are not installed models"
     );
+    assert!(claude.takes_model);
+    assert_eq!(claude.command, "claude-agent-acp");
     assert_eq!(
-        claude.model_command.as_deref(),
-        Some("claude -p --output-format json --model {model}")
+        claude.install_hint.as_deref(),
+        Some("npm i -g @agentclientprotocol/claude-agent-acp")
     );
-    assert_eq!(claude.command, "claude -p --output-format json");
     assert_eq!(claude.source, DetectionSource::Default);
 }

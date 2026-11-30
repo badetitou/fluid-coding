@@ -1,6 +1,5 @@
 import type { LlmProvider } from '@fluid-coding/contracts';
 import { Pill } from '../components/Pill';
-import { commandWithModel, providerModel } from './model';
 
 interface LlmProviderRowProps {
   provider: LlmProvider;
@@ -42,21 +41,10 @@ export function LlmProviderRow({
         />
         <span className="llm-provider-source">{provider.source}</span>
       </div>
-      {provider.models.length > 0 && provider.modelsInstalled ? (
-        <label className="llm-provider-model">
-          <span>Installed model</span>
-          <select
-            aria-label={`Model for ${provider.label}`}
-            value={providerModel(provider, command) ?? ''}
-            onChange={(event) => onCommand(commandWithModel(provider, event.target.value))}
-          >
-            {provider.models.map((model) => (
-              <option key={model} value={model}>
-                {model}
-              </option>
-            ))}
-          </select>
-        </label>
+      {!provider.detected && provider.installHint ? (
+        <p className="llm-provider-hint">
+          Needs its ACP adapter: <code>{provider.installHint}</code>
+        </p>
       ) : null}
       {provider.detected && provider.path ? (
         <code className="llm-provider-path">{provider.path}</code>

@@ -58,18 +58,22 @@ describe('settings workspace', () => {
 
   it('renders all five providers with detected badges and command overrides', () => {
     const markup = renderToStaticMarkup(<GeneralSettingsPanel controller={controller()} />);
-    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'ollama']) {
+    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'dsh']) {
       expect(markup).toContain(`data-provider="${id}"`);
     }
     expect(markup).toContain('Detected');
     expect(markup).toContain('Not found');
     expect(markup).toContain('aria-label="Command override for Claude"');
-    expect(markup).toContain('value="claude -p --output-format json"');
-    expect(markup).toContain('aria-label="Model for Ollama"');
-    // Claude's models are the backend's known aliases, offered in the chat selector, not installed here.
-    expect(markup).not.toContain('aria-label="Model for Claude"');
-    expect(markup).toContain('value="llama3:latest"');
-    expect(markup).toContain('value="qwen2.5-coder:7b"');
+    expect(markup).toContain('value="claude-agent-acp"');
+    expect(markup).toContain('value="opencode acp"');
+    expect(markup).toContain('value="dsh --profile acp"');
+    // The model is picked in the chat, never in the settings, and Ollama is gone.
+    expect(markup).not.toContain('aria-label="Model for');
+    expect(markup).not.toContain('Ollama');
+    expect(markup).not.toContain('Installed model');
+    // An adapter that is not installed is explained, with its install command.
+    expect(markup).toContain('npm i -g @agentclientprotocol/codex-acp');
+    expect(markup).not.toContain('npm i -g @agentclientprotocol/claude-agent-acp');
     expect(markup).toContain('applied as you change it');
     expect(markup).not.toContain('Save general settings');
     expect(markup).toContain('Record local agent traces');

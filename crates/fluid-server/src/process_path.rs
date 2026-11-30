@@ -1,5 +1,5 @@
 //! Finds the executables that local agents and narrative adapters spawn. A server started from the
-//! macOS app or a Finder launch inherits a minimal PATH, so Homebrew, the official Ollama installer
+//! macOS app or a Finder launch inherits a minimal PATH, so Homebrew, the official installers
 //! (`/usr/local/bin`) and the per-user install locations (`~/.local/bin`, `~/.opencode/bin`) are
 //! searched after the inherited entries. A stat only: no shell is evaluated and nothing is spawned
 //! here.
@@ -112,9 +112,9 @@ mod tests {
     fn finds_an_executable_in_a_later_search_directory() {
         let empty = scratch_dir("empty");
         let tools = scratch_dir("tools");
-        write_program(&tools, "fluid-test-ollama", 0o755);
-        let found = find_in(&[empty, tools.clone()], "fluid-test-ollama");
-        assert_eq!(found, Some(tools.join("fluid-test-ollama")));
+        write_program(&tools, "fluid-test-tool", 0o755);
+        let found = find_in(&[empty, tools.clone()], "fluid-test-tool");
+        assert_eq!(found, Some(tools.join("fluid-test-tool")));
     }
 
     #[cfg(unix)]

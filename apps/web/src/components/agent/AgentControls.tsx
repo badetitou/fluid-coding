@@ -53,7 +53,7 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
   } = state;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
   const models = provider?.models ?? [];
-  const model = provider ? providerModel(provider, provider.command) : null;
+  const model = provider ? providerModel(provider) : null;
 
   return (
     <div className="composer-meta">
