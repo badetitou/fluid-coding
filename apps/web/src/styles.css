@@ -1214,6 +1214,10 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .question-error { margin: 0; color: var(--danger, #c33); overflow-wrap: anywhere; }
 .question-submit { justify-self: start; padding: 4px 12px; border: 1px solid var(--violet); border-radius: 6px; background: var(--violet); color: #fff; cursor: pointer; }
 .question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.intake-question-card { margin: 8px 0; }
+.intake-question + .intake-question { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.task-intake .intake-question-card { margin: 0; }
+.now-chat-questions { max-width: min(92%, 680px); min-width: 0; }
 .review-option { display: grid; gap: 2px; }
 .review-option-row { display: flex; align-items: center; gap: 6px; }
 .review-option-row .project-menu-item { flex: 1; min-width: 0; }

@@ -198,6 +198,11 @@ describe('task intake fixture', () => {
     expect(start.conversationId).toMatch(/^chat-/);
     expect(start.agent).toBe('fluid');
     expect(reply.draft?.subtasks).toEqual(['Add button', 'Test export']);
+    const questionReply = taskIntakeReplySchema.parse(fixture.questionReply);
+    expect(questionReply.questions?.[0]?.items.map((entry) => entry.key)).toEqual(['screen', 'format']);
+    expect(questionReply.questions?.[0]?.items[0]?.custom).toBe(true);
+    expect(questionReply.draft).toBeNull();
+    expect(questionReply.set).toBeNull();
   });
 });
 

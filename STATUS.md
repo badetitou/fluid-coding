@@ -293,6 +293,8 @@ Updated: 2026-11-27
 
 ## Decisions
 
+- [ADR-0051](./docs/decisions/ADR-0051-intake-questions-in-contract.md): task intake asks questions
+  in its reply contract, so Now and the Board render the same graphical answers for every provider.
 - [ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md): the Analysis delta compares the
   change with its PR/MR target branch, or `HEAD` when unknown, never with invented counts.
 - [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md): task intake runs durably in the

@@ -23,5 +23,39 @@
       "body": "## Context\n\nUsers need CSV output.",
       "subtasks": ["Add button", "Test export"]
     }
+  },
+  "questionReply": {
+    "reply": "Two details before I draft the issue.",
+    "draft": null,
+    "set": null,
+    "questions": [
+      {
+        "id": "export-scope",
+        "items": [
+          {
+            "key": "screen",
+            "header": "Screen",
+            "question": "Where should the export button live?",
+            "multiple": true,
+            "custom": true,
+            "options": [
+              { "value": "board", "label": "Task board", "description": "Next to the filters" },
+              { "value": "home", "label": "Now", "description": "In the task bar" }
+            ]
+          },
+          {
+            "key": "format",
+            "header": "Format",
+            "question": "Which format do you need?",
+            "multiple": false,
+            "custom": false,
+            "options": [
+              { "value": "csv", "label": "CSV", "description": "" },
+              { "value": "tsv", "label": "TSV", "description": "" }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }
