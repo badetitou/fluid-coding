@@ -56,6 +56,7 @@ pub(super) async fn run(
     let agent_request = AgentRequest {
         model: None,
         attachments: Vec::new(),
+        team: None,
         conversation_id: None,
         task_key: SCRIPTED_TASK.into(),
         prompt: prompt(&request, &known),

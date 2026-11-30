@@ -36,6 +36,7 @@ mod task_merge;
 mod task_pull_requests;
 mod task_start;
 mod tasks;
+mod team_delegate;
 mod teams;
 mod teams_assistant;
 mod tools;
@@ -107,6 +108,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tags", get(general::tags).post(general::upsert_tag))
         .route("/teams", get(teams::get).put(teams::put))
         .route("/teams/assistant", post(teams_assistant::assist))
+        .route("/runs/{run}/delegate", post(team_delegate::delegate))
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))

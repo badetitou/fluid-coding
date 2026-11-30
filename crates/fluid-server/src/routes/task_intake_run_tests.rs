@@ -136,6 +136,7 @@ pub(super) fn intake_request(prompt: &str) -> AgentRequest {
     AgentRequest {
         model: None,
         attachments: Vec::new(),
+        team: None,
         conversation_id: None,
         task_key: "task-intake".into(),
         prompt: prompt.into(),

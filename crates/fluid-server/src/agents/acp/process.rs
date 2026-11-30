@@ -71,7 +71,11 @@ pub(super) fn spawn(
     let child = command
         .spawn()
         .map_err(|error| fail(format!("cannot start `{}`: {error}", config.command)))?;
-    let handle = RunHandle::start(request.conversation_id.as_deref(), child);
+    let key = config
+        .run_key
+        .as_deref()
+        .or(request.conversation_id.as_deref());
+    let handle = RunHandle::start(key, child);
     let (stdin, stdout, stderr) = {
         let mut child = handle.child();
         (child.stdin.take(), child.stdout.take(), child.stderr.take())

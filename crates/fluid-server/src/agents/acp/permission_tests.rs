@@ -122,3 +122,34 @@ fn reject_falls_back_to_reject_always_then_to_cancel() {
     );
     assert_eq!(choose(Access::ReadOnly, None, &[]), None);
 }
+
+#[test]
+fn only_the_fluid_servers_delegate_tool_is_a_delegate_call() {
+    for (name, title) in [
+        (Some("delegate"), Some("fluid: delegate")),
+        (None, Some("fluid_delegate")),
+        (Some("mcp__fluid__delegate"), None),
+        (Some("Fluid-Delegate"), Some("whatever")),
+    ] {
+        assert!(is_delegate_call(name, title), "{name:?} {title:?}");
+    }
+    for (name, title) in [
+        (None, None),
+        (Some("delegate"), Some("other: delegate")),
+        (Some("fluid_read"), Some("fluid: read file")),
+        (Some("fluidx_delegatey"), None),
+        (Some("shell"), Some("Run delegate.sh")),
+    ] {
+        assert!(!is_delegate_call(name, title), "{name:?} {title:?}");
+    }
+}
+
+#[test]
+fn a_delegate_call_is_allowed_once_whatever_the_access_level() {
+    assert_eq!(id(choose_delegate(&options())).as_deref(), Some("once"));
+    // Nothing else is widened: a read-only run still rejects an `other` call.
+    assert_eq!(
+        id(choose(Access::ReadOnly, Some(ToolKind::Other), &options())).as_deref(),
+        Some("no")
+    );
+}

@@ -424,6 +424,7 @@ mod tests {
         AgentRequest {
             model: None,
             attachments: Vec::new(),
+            team: None,
             conversation_id: Some("chat-1".into()),
             task_key: "local:1".into(),
             prompt: prompt.into(),

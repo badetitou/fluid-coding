@@ -51,6 +51,14 @@ describe('teams fixture', () => {
     const doc = teamsDocumentSchema.parse(JSON.parse(readFileSync(fixture, 'utf8')) as unknown);
     expect(doc.teams[0]?.members).toHaveLength(2);
     expect(doc.teams[0]?.members[1]?.model).toBeUndefined();
+    expect(doc.teams[0]?.lead).toBe('reviewer');
+  });
+
+  it('leaves the lead absent when the file has none', () => {
+    const doc = teamsDocumentSchema.parse({
+      teams: [{ id: 't', name: 'T', members: [{ id: 'a', role: 'dev', providerId: 'opencode' }] }],
+    });
+    expect(doc.teams[0]?.lead).toBeUndefined();
   });
 
   it('accepts the empty document', () => {

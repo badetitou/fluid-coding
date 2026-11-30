@@ -1,10 +1,7 @@
 //! The ACP client for one run: what it declares to the agent, which agent requests it answers, and
 //! the conversation itself (`initialize`, `session/new`, `session/prompt`, `session/cancel`).
 
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex, PoisonError, atomic::AtomicU64},
-};
+use std::sync::PoisonError;
 
 use agent_client_protocol::{
     Agent, ByteStreams, Client, UntypedMessage,
@@ -13,84 +10,24 @@ use agent_client_protocol::{
         ConnectionTo,
         schema::{
             CancelNotification, ClientCapabilities, ContentBlock, CreateElicitationRequest,
-            ElicitationCapabilities, ElicitationFormCapabilities, FileSystemCapabilities,
-            Implementation, InitializeRequest, NewSessionRequest, PromptRequest,
-            ReadTextFileRequest, ReadTextFileResponse, RequestPermissionOutcome,
-            RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome,
-            SessionConfigOption, SetSessionConfigOptionRequest, StopReason, TextContent,
-            WriteTextFileRequest, WriteTextFileResponse,
+            ElicitationCapabilities, ElicitationFormCapabilities, EnvVariable,
+            FileSystemCapabilities, Implementation, InitializeRequest, McpServer, McpServerStdio,
+            NewSessionRequest, PromptRequest, ReadTextFileRequest, ReadTextFileResponse,
+            RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
+            SelectedPermissionOutcome, SessionConfigOption, SetSessionConfigOptionRequest,
+            TextContent, WriteTextFileRequest, WriteTextFileResponse,
         },
     },
 };
-use fluid_core::{AgentEvent, AgentProgress};
-use tokio::sync::{Mutex as AsyncMutex, watch};
+use fluid_core::AgentEvent;
 use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 
-use super::{elicit, fs, model, permission, process::Pipes, questions, update};
-use crate::agents::access::Access;
-
-/// Everything the request handlers need, cloned into each of them.
-#[derive(Clone)]
-pub(super) struct Shared {
-    pub(super) access: Access,
-    pub(super) root: PathBuf,
-    pub(super) progress: Option<Arc<dyn AgentProgress>>,
-    /// The agent's message text so far; the final answer is parsed from it.
-    pub(super) text: Arc<Mutex<String>>,
-    mapper: Arc<Mutex<update::Mapper>>,
-    pub(super) inbox: Arc<AsyncMutex<questions::Inbox>>,
-    pub(super) cancelled: watch::Receiver<bool>,
-    pub(super) next_question: Arc<AtomicU64>,
-}
-
-impl Shared {
-    pub(super) fn new(
-        access: Access,
-        root: PathBuf,
-        progress: Option<Arc<dyn AgentProgress>>,
-        inbox: questions::Inbox,
-        cancelled: watch::Receiver<bool>,
-    ) -> Self {
-        Self {
-            access,
-            root,
-            progress,
-            text: Arc::default(),
-            mapper: Arc::default(),
-            inbox: Arc::new(AsyncMutex::new(inbox)),
-            cancelled,
-            next_question: Arc::default(),
-        }
-    }
-
-    pub(super) fn emit(&self, event: AgentEvent) {
-        if let AgentEvent::Text(text) = &event {
-            self.text
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push_str(text);
-        }
-        if let Some(progress) = &self.progress {
-            progress.emit(event);
-        }
-    }
-
-    fn is_cancelled(&self) -> bool {
-        *self.cancelled.borrow()
-    }
-
-    pub(super) fn answer_text(&self) -> String {
-        self.text
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-}
-
-/// What the turn produced besides its text.
-pub(super) struct Turn {
-    pub(super) stop: StopReason,
-}
+use super::{
+    elicit, fs, model, permission,
+    process::Pipes,
+    shared::{Shared, Turn},
+};
+use crate::agents::team::BridgeSpec;
 
 /// The capabilities fluid declares: file reads and writes it serves itself, and form questions. No
 /// terminal: shell execution stays with the agent.
@@ -110,6 +47,7 @@ pub(super) async fn converse(
     shared: Shared,
     prompt: String,
     model_wanted: Option<String>,
+    bridge: Option<BridgeSpec>,
 ) -> Result<Turn, agent_client_protocol::Error> {
     let transport = ByteStreams::new(stdin.compat_write(), stdout.compat());
     let on_update = shared.clone();
@@ -125,14 +63,19 @@ pub(super) async fn converse(
             async move |message: UntypedMessage, _cx| {
                 // Typed parsing would fail the connection on an update this crate does not know.
                 if message.method == "session/update" {
-                    let events = on_update
-                        .mapper
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .params(&message.params);
+                    let (events, started) = {
+                        let mut mapper = on_update
+                            .mapper
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner);
+                        let events = mapper.params(&message.params);
+                        (events, mapper.drain_started())
+                    };
                     for event in events {
                         on_update.emit(event);
                     }
+                    // After the events: a delegation that claims a call finds it already shown.
+                    on_update.report_started(started);
                 }
                 Ok(())
             },
@@ -141,8 +84,13 @@ pub(super) async fn converse(
         .on_receive_request(
             async move |request: RequestPermissionRequest, responder, _cx| {
                 let kind = request.tool_call.fields.kind;
+                let fields = &request.tool_call.fields;
+                let delegate = on_permission.lead.is_some()
+                    && permission::is_delegate_call(fields.name.as_deref(), fields.title.as_deref());
                 let chosen = if on_permission.is_cancelled() {
                     None
+                } else if delegate {
+                    permission::choose_delegate(&request.options)
                 } else {
                     permission::choose(on_permission.access, kind, &request.options)
                 };
@@ -185,9 +133,10 @@ pub(super) async fn converse(
                 .client_capabilities(capabilities())
                 .client_info(Implementation::new("fluid-coding", env!("CARGO_PKG_VERSION")));
             cx.send_request(init).block_task().await?;
-            // No MCP server is declared yet: the ADR-0031 tool server does not exist.
+            // Only the lead of a team run declares an MCP server: fluid's own bridge (ADR-0054).
+            let servers = bridge.iter().map(mcp_server).collect();
             let session = cx
-                .send_request(NewSessionRequest::new(main.root.clone()))
+                .send_request(NewSessionRequest::new(main.root.clone()).mcp_servers(servers))
                 .block_task()
                 .await?;
             let id = session.session_id.clone();
@@ -222,14 +171,34 @@ pub(super) async fn converse(
             for event in held {
                 main.emit(event);
             }
+            let late = main
+                .mapper
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .drain_started();
+            main.report_started(late);
             if let Some(usage) = &response.usage {
-                main.emit(update::usage_event(usage));
+                main.emit(super::update::usage_event(usage));
             }
             Ok(Turn {
                 stop: response.stop_reason,
             })
         })
         .await
+}
+
+/// fluid's MCP bridge as a stdio server; the token travels in the environment, never in argv.
+fn mcp_server(bridge: &BridgeSpec) -> McpServer {
+    let env = bridge
+        .env
+        .iter()
+        .map(|(name, value)| EnvVariable::new(name, value))
+        .collect();
+    McpServer::Stdio(
+        McpServerStdio::new(fluid_core::MCP_SERVER_NAME, &bridge.command)
+            .args(bridge.args.clone())
+            .env(env),
+    )
 }
 
 /// Sets the model through the session's model option. An agent that advertises no matching option

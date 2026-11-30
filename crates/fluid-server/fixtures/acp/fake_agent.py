@@ -10,16 +10,27 @@ Modes:
   cancel    starts a tool call, then waits for session/cancel; ARG1 is a marker file it writes on cancel
   early     exits with status 3 and a message on stderr right after initialize
   silent    initializes, then closes its pipes without answering session/new
+  lead      a team lead (ADR-0054): ARG1 is a release file, ARG2 a cancel marker file, ARG3 a member
+            id, ARG4... tasks. It announces one `delegate` tool call per task (as an agent does just
+            before it calls the MCP tool), asks permission for each, then waits until the release
+            file exists (answers) or session/cancel arrives (writes the marker, cancels). The test
+            plays the MCP bridge by calling the delegate route itself.
+  mcp       answers with the `mcpServers` its session/new declared, as JSON in the one message
+  hold      a team member: ARG1 is a gate file, ARG2 a log file, ARG3 a cancel marker file. It logs
+            `start`, waits for the gate file or session/cancel, then logs `end` (or `cancelled`).
 
 Written from the ACP v1 schema, not recorded from a live agent.
 """
 import json
+import os
+import select
 import sys
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "full"
 args = sys.argv[2:]
 SESSION = "sess-1"
 model_set = None
+session_new = {}
 next_id = [100]
 
 
@@ -134,7 +145,69 @@ def prompt_cancel(request_id):
     sys.exit(0)
 
 
-PROMPTS = {"full": prompt_full, "fs": prompt_fs, "question": prompt_question,
+def wait_or_cancel(release, marker):
+    """Waits for the release file or a session/cancel; returns "released" or "cancelled"."""
+    while True:
+        if os.path.exists(release):
+            return "released"
+        ready, _, _ = select.select([sys.stdin], [], [], 0.05)
+        if ready:
+            line = sys.stdin.readline()
+            if not line:
+                sys.exit(0)
+            if json.loads(line).get("method") == "session/cancel":
+                with open(marker, "w") as handle:
+                    handle.write("cancelled")
+                return "cancelled"
+
+
+def prompt_lead(request_id):
+    release, marker, member, tasks = args[0], args[1], args[2], args[3:]
+    text("Delegating ")
+    verdicts = []
+    for number, task in enumerate(tasks, 1):
+        call_id = "delegate-%d" % number
+        tool(call_id, "fluid: delegate", "other", "in_progress", name="delegate",
+             rawInput={"member": member, "task": task})
+        response = call("session/request_permission", {
+            "sessionId": SESSION,
+            "toolCall": {"toolCallId": call_id, "kind": "other", "title": "fluid: delegate"},
+            "options": [
+                {"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                {"optionId": "reject", "name": "Reject", "kind": "reject_once"},
+            ],
+        })
+        outcome = response["result"]["outcome"]
+        verdicts.append(outcome.get("optionId", outcome["outcome"]))
+    if wait_or_cancel(release, marker) == "cancelled":
+        reply(request_id, {"stopReason": "cancelled"})
+        return
+    for number in range(1, len(tasks) + 1):
+        tool_done("delegate-%d" % number, "answered")
+    finish(request_id, answer_json("lead done " + ",".join(verdicts)))
+
+
+def prompt_mcp(request_id):
+    finish(request_id, answer_json(json.dumps(session_new.get("mcpServers", []))))
+
+
+def prompt_hold(request_id):
+    gate, log, marker = args[0], args[1], args[2]
+    with open(log, "a") as handle:
+        handle.write("start\n")
+    text("member working ")
+    tool("member-1", "Work", "execute", "in_progress", rawInput={"command": "work"})
+    state = wait_or_cancel(gate, marker)
+    with open(log, "a") as handle:
+        handle.write("end\n" if state == "released" else "cancelled\n")
+    if state == "cancelled":
+        reply(request_id, {"stopReason": "cancelled"})
+        return
+    tool_done("member-1", "ok")
+    finish(request_id, answer_json("held ok"))
+
+
+PROMPTS = {"mcp": prompt_mcp, "lead": prompt_lead, "hold": prompt_hold, "full": prompt_full, "fs": prompt_fs, "question": prompt_question,
            "cancel": prompt_cancel}
 
 for line in sys.stdin:
@@ -149,6 +222,7 @@ for line in sys.stdin:
     elif method == "session/new":
         if mode == "silent":
             sys.exit(0)
+        session_new = message["params"]
         reply(request_id, {"sessionId": SESSION, "configOptions": [{
             "id": "model", "name": "Model", "category": "model", "type": "select",
             "currentValue": "default-model",

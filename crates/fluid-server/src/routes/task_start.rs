@@ -32,7 +32,9 @@ pub(crate) async fn start_task(
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
     let context = brief_context(&query);
-    Ok(Json(start_run(&state, &key, &context).await?))
+    Ok(Json(
+        start_run(&state, &key, &context, query.team().as_deref()).await?,
+    ))
 }
 
 /// Starts a task by key using default brief context. Used by the autowork queue.
@@ -40,7 +42,7 @@ pub(crate) async fn start_task_by_key(
     state: AppState,
     key: &str,
 ) -> Result<StartTaskResponse, ApiError> {
-    start_run(&state, key, &TaskContext::default()).await
+    start_run(&state, key, &TaskContext::default(), None).await
 }
 
 /// The start flow itself, shared with a drop on the Doing column.
@@ -48,8 +50,9 @@ pub(crate) async fn start_run(
     state: &AppState,
     key: &str,
     context: &TaskContext,
+    team: Option<&str>,
 ) -> Result<StartTaskResponse, ApiError> {
-    start_run_with(state, key, context, handoff_prompt_for).await
+    start_run_with(state, key, context, handoff_prompt_for, team).await
 }
 
 /// The start flow with the run's prompt chosen by the caller: the handoff for a start, or a fix
@@ -59,7 +62,13 @@ pub(crate) async fn start_run_with(
     key: &str,
     context: &TaskContext,
     build_prompt: fn(&TaskBrief, &Task) -> String,
+    team: Option<&str>,
 ) -> Result<StartTaskResponse, ApiError> {
+    // An unknown team refuses the start before a worktree is created.
+    let team = match team.map(str::trim).filter(|id| !id.is_empty()) {
+        Some(id) => Some(super::teams::resolve_team(state, id).await?),
+        None => None,
+    };
     let workspace = state.workspace().await;
     let task = workspace
         .tasks
@@ -99,6 +108,7 @@ pub(crate) async fn start_run_with(
     let request = AgentRequest {
         model: None,
         attachments: Vec::new(),
+        team: None,
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: build_prompt(&brief, &task),
@@ -107,10 +117,11 @@ pub(crate) async fn start_run_with(
         files: context.files_to_read.clone(),
         brief: serde_json::to_value(&brief).ok(),
     };
-    let agent = agents::build(
+    let agent = agents::build_with_team(
         agents::FLUID_ID,
         &state.inner.settings_path,
         Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
+        team,
     )
     .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
     // The conversation exists before the run, so the dock can open it while the agent works.

@@ -82,3 +82,18 @@ pub(crate) async fn write_on(
         .expect("body");
     (status, serde_json::from_slice(&bytes).expect("json"))
 }
+
+/// Status and message of an `ApiError`, as the client would see them.
+pub(crate) async fn error_parts(error: crate::error::ApiError) -> (StatusCode, String) {
+    use axum::response::IntoResponse;
+    let response = error.into_response();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 1_000_000)
+        .await
+        .expect("body");
+    let json: Value = serde_json::from_slice(&bytes).expect("json");
+    (
+        status,
+        json["error"].as_str().unwrap_or_default().to_string(),
+    )
+}

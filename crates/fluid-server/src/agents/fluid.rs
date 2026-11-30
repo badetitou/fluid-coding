@@ -10,7 +10,7 @@ use std::{
 
 use fluid_core::{
     AgentPort, AgentProgress, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError,
-    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime, Team,
 };
 
 use crate::{
@@ -21,6 +21,7 @@ use crate::{
 use super::FLUID_ID;
 use super::access::Workdir;
 use super::acp::{self, AcpConfig};
+use super::team;
 
 const NO_PROVIDER: &str = "No LLM provider selected. Choose one in Settings → General, then save.";
 
@@ -45,6 +46,8 @@ pub(crate) fn manifest() -> PluginManifest {
 pub(crate) struct FluidAgent {
     settings_path: PathBuf,
     cwd: Option<Workdir>,
+    /// The team to run when the request names one (ADR-0054); resolved by the route.
+    team: Option<Team>,
 }
 
 impl FluidAgent {
@@ -52,7 +55,14 @@ impl FluidAgent {
         Self {
             settings_path: settings_path.to_path_buf(),
             cwd,
+            team: None,
         }
+    }
+
+    /// Runs this team's lead instead of the selected provider.
+    pub(crate) fn with_team(mut self, team: Option<Team>) -> Self {
+        self.team = team;
+        self
     }
 }
 
@@ -86,7 +96,19 @@ impl FluidAgent {
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
         let settings_path = self.settings_path.clone();
         let cwd = self.cwd.clone();
+        let team = self.team.clone();
         Box::pin(async move {
+            if let Some(wanted) = &request.team {
+                return match team {
+                    Some(team) if team.id == *wanted => {
+                        team::run_lead(&settings_path, cwd, team, request, progress).await
+                    }
+                    _ => Err(PluginError::new(
+                        FLUID_ID,
+                        format!("team `{wanted}` was not resolved for this run"),
+                    )),
+                };
+            }
             let settings = settings::read(&settings_path);
             let (provider_id, command) = selected_command(&settings)
                 .ok_or_else(|| PluginError::new(FLUID_ID, NO_PROVIDER))?;
@@ -110,6 +132,8 @@ impl FluidAgent {
                         .as_deref()
                         .unwrap_or(&request.task_key),
                 ),
+                run_key: None,
+                team_lead: None,
             };
             acp::run(request.clone(), config, progress).await
         })
@@ -118,7 +142,7 @@ impl FluidAgent {
 
 /// The model for one run: the chat's choice, else the provider's saved one. A name that could not
 /// be a model id, or a provider that takes no model, refuses the run before anything spawns.
-fn run_model(
+pub(super) fn run_model(
     settings: &settings::model::GeneralSettings,
     provider_id: &str,
     requested: Option<&str>,
@@ -159,6 +183,7 @@ mod tests {
         AgentRequest {
             model: None,
             attachments: Vec::new(),
+            team: None,
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),

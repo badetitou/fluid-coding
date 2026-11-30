@@ -96,6 +96,7 @@ pub(crate) async fn intake(
     let agent_request = AgentRequest {
         model: None,
         attachments: Vec::new(),
+        team: None,
         conversation_id: request.conversation_id,
         task_key: INTAKE_TASK_KEY.into(),
         prompt,

@@ -23,6 +23,7 @@ pub mod sessions;
 pub mod setup;
 pub mod tags;
 pub mod tasks;
+pub mod team_run;
 pub mod teams;
 pub mod tools;
 
@@ -52,6 +53,7 @@ pub use sessions::*;
 pub use setup::*;
 pub use tags::*;
 pub use tasks::*;
+pub use team_run::*;
 pub use teams::*;
 pub use tools::*;
 

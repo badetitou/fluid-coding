@@ -6,6 +6,7 @@ fn chat_request(task_key: &str, trust: TrustMode) -> AgentRequest {
     AgentRequest {
         model: None,
         attachments: Vec::new(),
+        team: None,
         conversation_id: None,
         task_key: task_key.into(),
         prompt: "Continue".into(),

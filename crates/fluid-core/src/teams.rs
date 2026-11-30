@@ -25,6 +25,9 @@ pub struct Team {
     pub name: String,
     #[serde(default)]
     pub members: Vec<TeamMember>,
+    /// Id of the member that leads a team run. Absent: the first member leads (`lead_member`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead: Option<String>,
 }
 
 /// Wire and file shape: `{ "teams": [...] }`.
@@ -49,6 +52,8 @@ pub enum TeamError {
     DuplicateMemberId { team: String, member: String },
     #[error("member `{member}` of team `{team}` needs a role")]
     EmptyRole { team: String, member: String },
+    #[error("lead `{lead}` of team `{team}` is not a member of the team")]
+    UnknownLead { team: String, lead: String },
     #[error("unknown provider `{provider}` for member `{member}` of team `{team}`")]
     UnknownProvider {
         team: String,
@@ -58,9 +63,18 @@ pub enum TeamError {
 }
 
 impl TeamsDocument {
-    /// Turns blank optional fields (`model`, `instructions`) into `None`, so they are omitted on write
-    /// and never reach a provider as an empty argument.
+    /// Turns blank optional fields (`model`, `instructions`, `lead`) into `None`, so they are omitted
+    /// on write and never reach a provider as an empty argument.
     pub fn normalize(&mut self) {
+        for team in &mut self.teams {
+            if team
+                .lead
+                .as_ref()
+                .is_some_and(|lead| lead.trim().is_empty())
+            {
+                team.lead = None;
+            }
+        }
         for member in self
             .teams
             .iter_mut()
@@ -113,6 +127,14 @@ impl TeamsDocument {
                     });
                 }
             }
+            if let Some(lead) = &team.lead
+                && !member_ids.contains(lead.as_str())
+            {
+                return Err(TeamError::UnknownLead {
+                    team: team.id.clone(),
+                    lead: lead.clone(),
+                });
+            }
         }
         Ok(())
     }
@@ -136,6 +158,7 @@ mod tests {
                 id: "core".into(),
                 name: "Core".into(),
                 members: vec![blank.clone()],
+                lead: None,
             }],
         };
         doc.normalize();
@@ -166,6 +189,7 @@ mod tests {
                 id: "core".into(),
                 name: "Core".into(),
                 members,
+                lead: None,
             }],
         }
     }
@@ -189,9 +213,36 @@ mod tests {
         let fixture = include_str!("../../../fixtures/contracts/teams.json");
         let parsed: TeamsDocument = serde_json::from_str(fixture).expect("fixture");
         assert_eq!(parsed.teams[0].members.len(), 2);
+        assert_eq!(parsed.teams[0].lead.as_deref(), Some("reviewer"));
         assert_eq!(parsed.validate(&providers()), Ok(()));
         let value: serde_json::Value = serde_json::from_str(fixture).expect("value");
         assert_eq!(serde_json::to_value(&parsed).expect("to value"), value);
+    }
+
+    #[test]
+    fn a_lead_must_be_a_member_and_a_blank_lead_is_dropped() {
+        let known = providers();
+        let mut with_lead = doc(vec![member("a", "opencode"), member("b", "opencode")]);
+        with_lead.teams[0].lead = Some("b".into());
+        assert_eq!(with_lead.validate(&known), Ok(()));
+        let json = serde_json::to_string(&with_lead).expect("serialize");
+        assert!(json.contains("\"lead\":\"b\""));
+        with_lead.teams[0].lead = Some("ghost".into());
+        assert_eq!(
+            with_lead.validate(&known),
+            Err(TeamError::UnknownLead {
+                team: "core".into(),
+                lead: "ghost".into()
+            })
+        );
+        with_lead.teams[0].lead = Some("  ".into());
+        with_lead.normalize();
+        assert_eq!(with_lead.teams[0].lead, None);
+        assert!(
+            !serde_json::to_string(&with_lead)
+                .expect("json")
+                .contains("lead")
+        );
     }
 
     #[test]

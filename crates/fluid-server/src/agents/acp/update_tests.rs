@@ -214,3 +214,27 @@ fn end_of_turn_usage_maps_to_token_usage() {
         })
     );
 }
+
+#[test]
+fn started_calls_hand_out_their_raw_input_once() {
+    let update = |body: Value| serde_json::json!({ "sessionId": "s", "update": body });
+    let mut mapper = Mapper::default();
+    mapper.params(&update(serde_json::json!({
+        "sessionUpdate": "tool_call", "toolCallId": "d1", "title": "fluid: delegate",
+        "kind": "other", "status": "in_progress",
+        "rawInput": { "member": "builder", "task": "x" }
+    })));
+    mapper.params(&update(serde_json::json!({
+        "sessionUpdate": "tool_call", "toolCallId": "d2", "title": "Read",
+        "kind": "read", "status": "in_progress"
+    })));
+    let started = mapper.drain_started();
+    assert_eq!(
+        started.len(),
+        1,
+        "a call with no input has nothing to report"
+    );
+    assert_eq!(started[0].0, "d1");
+    assert_eq!(started[0].1["member"], "builder");
+    assert!(mapper.drain_started().is_empty());
+}
