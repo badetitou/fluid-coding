@@ -43,7 +43,7 @@ fn only_delegates(input: &serde_json::Value) -> bool {
     let Some(code) = input.get("code").and_then(serde_json::Value::as_str) else {
         return false;
     };
-    crate::agents::team::delegate_args(input).is_some() && code.matches("tools.").count() == 1
+    super::delegate_script::is_plain_delegate_script(code)
 }
 
 fn named_delegate(name: Option<&str>, title: Option<&str>) -> bool {

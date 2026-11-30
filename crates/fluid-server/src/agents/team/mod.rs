@@ -26,6 +26,7 @@ mod scripted_tests;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
 pub(crate) use correlate::delegate_args;
 pub(crate) use delegate::{DelegateError, delegate};
 pub(crate) use lead::run_lead;

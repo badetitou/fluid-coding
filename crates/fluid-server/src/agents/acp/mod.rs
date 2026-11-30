@@ -32,6 +32,7 @@ use prompt::{build_prompt, run_seed};
 
 mod answer;
 mod client;
+mod delegate_script;
 mod elicit;
 mod fs;
 mod model;
