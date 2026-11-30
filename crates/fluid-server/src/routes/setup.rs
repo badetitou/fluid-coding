@@ -77,7 +77,7 @@ pub(crate) async fn propose(
             name,
             plugin_ids,
         };
-        tokio::task::spawn_blocking(move || FilesystemSetup::enrich(input))
+        tokio::task::spawn_blocking(move || input.enrich())
             .await
             .ok()
             .flatten()

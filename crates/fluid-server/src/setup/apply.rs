@@ -1,18 +1,22 @@
 //! Explicit Apply: validate everything, then write the manifest, index and active selection.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use fluid_core::{
     PluginManifest, Project, ProjectError, ProjectSettings, ProjectTrust, Repo, SetupApplyRequest,
     SetupApplyResult, SetupError, SetupTaskProvider, TrustMode, missing_permissions,
-    validate_proposal,
+    validate_declared_permissions, validate_proposal, validate_root_text,
 };
 
 use crate::ProjectRegistry;
 
 use super::{SetupContext, resolve_root};
 
-/// Validate first; every write happens only after permission gating succeeds.
+/// Validate first; every write happens only after permission gating and tool preflight succeed.
 pub(crate) fn apply(
     registry: &mut ProjectRegistry,
     setup: &SetupContext,
@@ -25,6 +29,7 @@ pub(crate) fn apply(
         .map(|manifest| manifest.id.clone())
         .collect::<Vec<_>>();
     validate_proposal(proposal, &known_ids)?;
+    validate_declared_permissions(proposal, manifests)?;
     let required = missing_permissions(proposal, manifests);
     let denied = required
         .into_iter()
@@ -33,13 +38,25 @@ pub(crate) fn apply(
     if !denied.is_empty() {
         return Err(SetupError::PermissionDenied(denied));
     }
-
-    let root = resolve_root(&proposal.project.root)?;
-    let canonical_root = fs::canonicalize(&root).map_err(io)?;
-    if !proposal.kind.is_pharo() {
-        validate_repos(&canonical_root, proposal)?;
+    if proposal.kind.is_pharo() {
+        if let Some(tool) = setup.missing_pharo_tool() {
+            return Err(SetupError::MissingTool(tool));
+        }
     }
+
     let id = unique_id(&proposal.project.name, registry)?;
+    let (root, created_root) = if proposal.kind.is_pharo() {
+        let root = metadata_root(setup, &proposal.project.root)?;
+        let created = !root.exists();
+        fs::create_dir_all(&root).map_err(io)?;
+        let rollback = created.then_some(root.clone());
+        (root, rollback)
+    } else {
+        let root = resolve_root(&proposal.project.root)?;
+        let canonical_root = fs::canonicalize(&root).map_err(io)?;
+        validate_repos(&canonical_root, proposal)?;
+        (canonical_root, None)
+    };
     let trust = project_trust(proposal.trust);
     let repos = proposal
         .repos
@@ -81,6 +98,9 @@ pub(crate) fn apply(
     let backup = fs::read(setup.index_path()).ok();
     if let Err(error) = registry.upsert(create) {
         restore(setup.index_path(), backup);
+        if let Some(root) = created_root {
+            let _ = fs::remove_dir_all(root);
+        }
         return Err(SetupError::Io(error.to_string()));
     }
     Ok(SetupApplyResult {
@@ -88,6 +108,44 @@ pub(crate) fn apply(
         active: true,
         launch_path: "/".to_string(),
     })
+}
+
+/// A pharo root is metadata only: it must stay under the fluid home and may not exist yet.
+fn metadata_root(setup: &SetupContext, text: &str) -> Result<PathBuf, SetupError> {
+    validate_root_text(text)?;
+    let value = text.trim();
+    let home =
+        fs::canonicalize(setup.home_path()).unwrap_or_else(|_| setup.home_path().to_path_buf());
+    let expanded = if value == "~" {
+        home.clone()
+    } else if let Some(rest) = value.strip_prefix("~/") {
+        home.join(rest)
+    } else {
+        PathBuf::from(value)
+    };
+    let absolute = if expanded.is_absolute() {
+        expanded
+    } else {
+        std::env::current_dir().map_err(io)?.join(expanded)
+    };
+    if !absolute.starts_with(&home) {
+        return Err(SetupError::InvalidPath {
+            field: "root",
+            value: text.to_string(),
+        });
+    }
+    Ok(absolute)
+}
+
+/// Pure helper used by the context probe and its unit test.
+pub(crate) fn missing_pharo_tool_with(available: impl Fn(&str) -> bool) -> Option<&'static str> {
+    if !available("node") {
+        Some("node")
+    } else if !available("npx") {
+        Some("npx")
+    } else {
+        None
+    }
 }
 
 fn validate_repos(root: &Path, proposal: &fluid_core::SetupProposal) -> Result<(), SetupError> {
@@ -187,4 +245,22 @@ fn provider_name(provider: SetupTaskProvider) -> &'static str {
 
 fn io(error: std::io::Error) -> SetupError {
     SetupError::Io(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pharo_preflight_names_the_missing_tool() {
+        assert_eq!(missing_pharo_tool_with(|_| true), None);
+        assert_eq!(
+            missing_pharo_tool_with(|program| program == "npx"),
+            Some("node")
+        );
+        assert_eq!(
+            missing_pharo_tool_with(|program| program == "node"),
+            Some("npx")
+        );
+    }
 }

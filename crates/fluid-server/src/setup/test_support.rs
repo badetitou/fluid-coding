@@ -18,15 +18,16 @@ use fluid_core::PROJECTS_INDEX_PATH;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::AppState;
+use crate::{AppState, setup::set_pharo_tools_missing};
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-const VARS: [&str; 4] = [
+const VARS: [&str; 5] = [
     "FLUID_WORKSPACE",
     "FLUID_CODING_HOME",
     "FLUID_PROJECTS_INDEX",
     "FLUID_LLM_CMD",
+    "PATH",
 ];
 
 struct EnvGuard {
@@ -66,13 +67,22 @@ impl Sandbox {
         let base = std::env::temp_dir().join(format!("fluid-setup-{nanos}-{}", std::process::id()));
         let workspace = base.join("workspace");
         let home = base.join("home");
+        let bin = base.join("bin");
         fs::create_dir_all(&workspace).expect("workspace");
         fs::create_dir_all(&home).expect("home");
+        fs::create_dir_all(&bin).expect("tool bin");
+        write_fake_tool(&bin, "node");
+        write_fake_tool(&bin, "npx");
+        let original_path = std::env::var_os("PATH").unwrap_or_default();
+        let mut path = OsString::from(&bin);
+        path.push(":");
+        path.push(original_path);
         unsafe {
             std::env::set_var("FLUID_WORKSPACE", &workspace);
             std::env::set_var("FLUID_CODING_HOME", &home);
             std::env::set_var("FLUID_PROJECTS_INDEX", home.join(PROJECTS_INDEX_PATH));
             std::env::set_var("FLUID_LLM_CMD", "fluid-setup-llm-not-installed");
+            std::env::set_var("PATH", path);
         }
         Self {
             base,
@@ -91,14 +101,34 @@ impl Sandbox {
         self.base.join("home")
     }
 
+    /// Force the missing-tool branch without depending on what the real PATH contains.
+    pub(crate) fn without_pharo_tools(&self) {
+        set_pharo_tools_missing(true);
+    }
+
     pub(crate) fn router(&self) -> Router {
         let state = AppState::try_new().expect("state");
         Router::new().nest("/api", crate::routes::api(state))
     }
 }
 
+#[cfg(unix)]
+fn write_fake_tool(bin: &Path, name: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = bin.join(name);
+    fs::write(&path, "#!/bin/sh\nexit 0\n").expect("fake tool");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("fake tool mode");
+}
+
+#[cfg(not(unix))]
+fn write_fake_tool(bin: &Path, name: &str) {
+    fs::write(bin.join(name), "@echo off\n").expect("fake tool");
+}
+
 impl Drop for Sandbox {
     fn drop(&mut self) {
+        set_pharo_tools_missing(false);
         let _ = fs::remove_dir_all(&self.base);
     }
 }
@@ -142,6 +172,25 @@ pub(crate) fn guided(root: &Path, plugins: &[&str]) -> Value {
             "plugins": plugins,
             "trust": "propose",
             "taskProvider": "local"
+        }
+    })
+}
+
+pub(crate) const PHARO_REMOTE: &str = "https://github.com/badetitou/Model.git";
+
+pub(crate) fn pharo_chat(remote_url: &str) -> Value {
+    json!({
+        "mode": "chat",
+        "text": format!("Set up {remote_url} as a Pharo project"),
+        "guided": {
+            "name": "",
+            "root": "",
+            "kind": "pharo",
+            "repos": [],
+            "languages": [],
+            "plugins": [],
+            "trust": "propose",
+            "taskProvider": "github"
         }
     })
 }

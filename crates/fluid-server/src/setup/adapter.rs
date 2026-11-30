@@ -1,71 +1,18 @@
 //! Deterministic filesystem adapter plus optional, opt-in LLM wording enrichment.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    process::Command,
-};
+use std::collections::BTreeSet;
 
 use fluid_core::{
-    PluginKind, SetupEnrichment, SetupError, SetupFacts, SetupPluginChoice, SetupPort,
-    SetupProject, SetupProposal, SetupRepoProposal, SetupRequest, SetupSource, filter_plugins,
-    languages_from_files, merge_enrichment, parse_chat, repo_key_from_path, validate_proposal,
-    validate_root_text,
+    PluginKind, SetupError, SetupFacts, SetupPluginChoice, SetupPort, SetupProject, SetupProposal,
+    SetupRepoProposal, SetupRequest, SetupSource, filter_plugins, languages_from_files,
+    merge_enrichment, parse_chat, repo_key_from_path, validate_proposal, validate_root_text,
 };
 
-use super::{SetupScan, resolve_root, scan};
+use super::{SetupScan, pharo, resolve_root, scan};
 
 /// The offline adapter. It only reads the `SetupFacts` supplied by the route.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct FilesystemSetup;
-
-#[derive(Debug, Clone)]
-pub(crate) struct EnrichmentInput {
-    pub(crate) text: String,
-    pub(crate) name: String,
-    pub(crate) plugin_ids: Vec<String>,
-}
-
-impl FilesystemSetup {
-    /// LLM output is untrusted: only a safe project name and known plugin reasons survive.
-    /// A missing, failing or invalid response is simply ignored, keeping setup offline-capable.
-    pub(crate) fn enrich(input: EnrichmentInput) -> Option<SetupEnrichment> {
-        let line = super::llm_command();
-        let facts = serde_json::json!({
-            "name": input.name,
-            "chat": input.text,
-            "pluginIds": input.plugin_ids,
-        });
-        let prompt = format!(
-            "Return JSON with optional fields `name` (short project name) and `reasons` \
-             (object mapping known plugin ids to one short reason). Do not add paths, files, \
-             repos, languages or permissions. Facts: {facts}"
-        );
-        let (program, args) = command_argv(&line, &prompt)?;
-        let output = Command::new(program).args(&args).output().ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        let text = String::from_utf8_lossy(&output.stdout);
-        let parsed: SetupEnrichment = serde_json::from_str(text.trim()).ok()?;
-        let name = parsed.name.and_then(|value| {
-            let value = value.trim().to_string();
-            let safe = !value.is_empty()
-                && value.len() <= 128
-                && !value.contains(['/', '\\'])
-                && !value.split_whitespace().any(|part| part == "..");
-            safe.then_some(value)
-        });
-        let reasons: BTreeMap<String, String> = parsed
-            .reasons
-            .into_iter()
-            .filter(|(id, reason)| {
-                input.plugin_ids.contains(id) && !reason.trim().is_empty() && reason.len() <= 200
-            })
-            .map(|(id, reason)| (id, reason.trim().to_string()))
-            .collect();
-        (name.is_some() || !reasons.is_empty()).then_some(SetupEnrichment { name, reasons })
-    }
-}
 
 impl SetupPort for FilesystemSetup {
     fn propose(
@@ -75,6 +22,9 @@ impl SetupPort for FilesystemSetup {
     ) -> Result<SetupProposal, SetupError> {
         let guided = request.guided();
         let hints = request.chat_text().map(parse_chat).unwrap_or_default();
+        if remote_requested(guided, &hints) {
+            return pharo::propose(request, facts, None);
+        }
         let raw_root = if !hints.root.is_empty() {
             hints.root.clone()
         } else {
@@ -190,7 +140,7 @@ impl SetupPort for FilesystemSetup {
         };
         let (plugins, plugin_warnings) = filter_plugins(requested, &known_ids);
         warnings.extend(plugin_warnings);
-        let mut proposal = SetupProposal {
+        let proposal = SetupProposal {
             source: SetupSource::Deterministic,
             project: SetupProject {
                 name,
@@ -200,15 +150,26 @@ impl SetupPort for FilesystemSetup {
             pharo_config: guided.pharo_config.clone(),
             repos,
             plugins,
+            permissions: Vec::new(),
             trust: guided.trust,
             task_provider: guided.task_provider,
             questions,
             warnings,
         };
         validate_proposal(&proposal, &known_ids)?;
-        proposal = merge_enrichment(proposal, facts.enrichment.clone());
-        Ok(proposal)
+        Ok(merge_enrichment(proposal, facts.enrichment.clone()))
     }
+}
+
+fn remote_requested(guided: &fluid_core::SetupGuidedInput, hints: &fluid_core::ChatHints) -> bool {
+    guided.kind.is_pharo()
+        || !hints.remote_url.is_empty()
+        || !hints.invalid_remote_url.is_empty()
+        || guided.repos.iter().any(|repo| {
+            repo.remote_url
+                .as_deref()
+                .is_some_and(|url| !url.trim().is_empty())
+        })
 }
 
 fn first_nonblank<'a>(values: &[&'a str]) -> Option<&'a str> {
@@ -251,43 +212,10 @@ fn suggest_plugins(
     choices
 }
 
-/// Split on whitespace, replace `{prompt}` in place or append it. No shell is involved.
-fn command_argv(line: &str, prompt: &str) -> Option<(String, Vec<String>)> {
-    let mut tokens = line.split_whitespace();
-    let program = tokens.next()?.to_string();
-    if program.is_empty() {
-        return None;
-    }
-    let mut args = Vec::new();
-    let mut inserted = false;
-    for token in tokens {
-        if token.contains("{prompt}") {
-            args.push(token.replace("{prompt}", prompt));
-            inserted = true;
-        } else {
-            args.push(token.to_string());
-        }
-    }
-    if !inserted {
-        args.push(prompt.to_string());
-    }
-    Some((program, args))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fluid_core::TrustMode;
-
-    #[test]
-    fn command_argv_appends_or_places_the_prompt() {
-        let (program, args) = command_argv("claude -p", "PROMPT").expect("argv");
-        assert_eq!(program, "claude");
-        assert_eq!(args, ["-p", "PROMPT"]);
-        let (_, args) = command_argv("llm --prompt={prompt}", "PROMPT").expect("argv");
-        assert_eq!(args, ["--prompt=PROMPT"]);
-        assert!(command_argv(" ", "PROMPT").is_none());
-    }
+    use fluid_core::{ProjectKind, SetupGuidedInput, TrustMode};
 
     #[test]
     fn basename_and_nonblank_helpers_are_safe_on_empty_input() {
@@ -300,5 +228,15 @@ mod tests {
     #[test]
     fn untrusted_trust_default_is_propose() {
         assert_eq!(TrustMode::default(), TrustMode::Propose);
+    }
+
+    #[test]
+    fn remote_requests_are_detected_before_any_local_scan() {
+        let guided = SetupGuidedInput {
+            kind: ProjectKind::Pharo,
+            ..SetupGuidedInput::default()
+        };
+        let hints = fluid_core::ChatHints::default();
+        assert!(remote_requested(&guided, &hints));
     }
 }

@@ -1,10 +1,8 @@
 //! Wire types for first-run setup (ADR-0015). Every field mirrors `packages/contracts/src/setup.ts`.
 
-use std::fmt;
-
 use serde::{Deserialize, Serialize};
 
-use crate::{PluginManifest, ProjectError, ProjectKind, ProjectPharoConfig, TrustMode};
+use crate::{PluginManifest, ProjectKind, ProjectPharoConfig, SetupPermission, TrustMode};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -220,6 +218,9 @@ pub struct SetupProposal {
     pub repos: Vec<SetupRepoProposal>,
     #[serde(default)]
     pub plugins: Vec<SetupPluginChoice>,
+    /// Sensitive permissions the user must grant explicitly; derived from enabled plugin manifests.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub permissions: Vec<SetupPermission>,
     #[serde(default = "default_trust")]
     pub trust: TrustMode,
     #[serde(default)]
@@ -252,6 +253,10 @@ pub struct SetupApplyResult {
 pub struct ChatHints {
     pub name: String,
     pub root: String,
+    pub remote_url: String,
+    pub kind: ProjectKind,
+    /// A URL-looking token that failed lexical validation. Never becomes a path.
+    pub invalid_remote_url: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -272,40 +277,3 @@ pub struct SetupFacts {
     pub known_plugins: Vec<PluginManifest>,
     pub enrichment: Option<SetupEnrichment>,
 }
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SetupError {
-    Blank(&'static str),
-    InvalidPath { field: &'static str, value: String },
-    Project(ProjectError),
-    UnknownPlugin(String),
-    PermissionDenied(Vec<String>),
-    Io(String),
-}
-
-impl From<ProjectError> for SetupError {
-    fn from(error: ProjectError) -> Self {
-        Self::Project(error)
-    }
-}
-
-impl fmt::Display for SetupError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Blank(field) => write!(formatter, "{field} must not be blank"),
-            Self::InvalidPath { field, value } => {
-                write!(formatter, "{field} `{value}` is not a safe local path")
-            }
-            Self::Project(error) => write!(formatter, "{error}"),
-            Self::UnknownPlugin(id) => write!(formatter, "unknown plugin `{id}`"),
-            Self::PermissionDenied(permissions) => write!(
-                formatter,
-                "allow these permissions before applying: {}",
-                permissions.join(", ")
-            ),
-            Self::Io(message) => write!(formatter, "setup I/O error: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for SetupError {}

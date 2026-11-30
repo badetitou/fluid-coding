@@ -14,7 +14,7 @@
     "languages": ["pharo"],
     "plugins": [],
     "trust": "propose",
-    "taskProvider": "local"
+    "taskProvider": "github"
   },
   "proposal": {
     "source": "deterministic",
@@ -35,9 +35,16 @@
         "languages": ["pharo"]
       }
     ],
-    "plugins": [],
+    "plugins": [
+      {
+        "id": "pharo-live",
+        "enabled": true,
+        "reason": "Remote Pharo project uses the declared PLexus provider"
+      }
+    ],
+    "permissions": ["network:out", "process:spawn"],
     "trust": "propose",
-    "taskProvider": "local",
+    "taskProvider": "github",
     "questions": [],
     "warnings": []
   }

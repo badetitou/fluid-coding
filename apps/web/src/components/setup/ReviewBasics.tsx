@@ -23,7 +23,7 @@ export function ReviewBasics({ proposal, onEdit }: ReviewBasicsProps) {
           />
         </label>
         <label className="field">
-          Root path
+          {proposal.kind === 'pharo' ? 'Metadata root' : 'Root path'}
           <input
             className="search-input"
             value={proposal.project.root}
@@ -31,7 +31,11 @@ export function ReviewBasics({ proposal, onEdit }: ReviewBasicsProps) {
           />
         </label>
       </div>
-      <RepoProposalRows repos={proposal.repos} onChange={(repos) => onEdit({ repos })} />
+      <RepoProposalRows
+        repos={proposal.repos}
+        kind={proposal.kind}
+        onChange={(repos) => onEdit({ repos })}
+      />
       <div className="run-row">
         <label className="field">
           Trust

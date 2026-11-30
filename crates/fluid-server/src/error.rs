@@ -111,6 +111,9 @@ impl From<SetupError> for ApiError {
                 status: StatusCode::INTERNAL_SERVER_ERROR,
                 message,
             },
+            SetupError::MissingTool(tool) => {
+                Self::unavailable(format!("required tool `{tool}` is not installed"))
+            }
             other => Self::bad_request(other),
         }
     }
