@@ -12,14 +12,14 @@ record the result in the PR.
 | Incremental re-index, one file | < 2 s | integration test with a temp repo |
 | Cold server start, small repo | < 150 ms | `hyperfine ./target/release/fluid-server --check` |
 | First contentful paint, local | < 300 ms | Playwright trace, throttled CPU 4× |
-| Initial JS, gzip | < 150 KB | `scripts/check-bundle.mjs` |
+| Initial JS, gzip | < 160 KB (ADR-0053) | `scripts/check-bundle.mjs` |
 | Map at 5,000 cells | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Session graph build, 10k spans p95 | < 20 ms | criterion bench for `build_session_graph` |
 | Analysis canvas, 300 visible nodes | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Memory, 1M LOC | < 300 MB | RSS after index and 100 requests |
 | Idle CPU | ~0% | no polling; SSE only while a job runs |
 
-The `@xyflow/react` v13 chunk for the lazy `/analysis` route is excluded from the 150 KB initial JS
+The `@xyflow/react` v13 chunk for the lazy `/analysis` route is excluded from the 160 KB initial JS
 budget; its gzip size is still recorded in the PR when the chunk lands.
 
 WASM adds: one transfer of the graph per generation, no per-cell crossing, worker-owned instance,
