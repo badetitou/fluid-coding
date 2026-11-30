@@ -5,8 +5,8 @@ use std::{
 };
 
 use fluid_core::{
-    AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn, RUN_FAILED_PREFIX,
-    ToolActivity,
+    AgentRequest, AgentResponse, BackToNow, ChatSession, ChatSessionSummary, ChatTurn,
+    RUN_FAILED_PREFIX, ToolActivity,
 };
 
 /// The text segments written before the last tool call of a run. They stay in the settled turn, so
@@ -21,6 +21,7 @@ fn narration_before_tools(messages: &[String], tools: &[ToolActivity]) -> Vec<St
 pub(crate) enum ChatSessionError {
     InvalidId,
     NotFound(String),
+    NotOnNow(String),
     Io(String),
     Json(String),
 }
@@ -30,6 +31,7 @@ impl fmt::Display for ChatSessionError {
         match self {
             Self::InvalidId => write!(formatter, "invalid conversation id"),
             Self::NotFound(id) => write!(formatter, "conversation `{id}` not found"),
+            Self::NotOnNow(id) => write!(formatter, "conversation `{id}` is not on Now"),
             Self::Io(message) => write!(formatter, "conversation storage error: {message}"),
             Self::Json(message) => write!(formatter, "invalid conversation file: {message}"),
         }
@@ -148,6 +150,7 @@ impl ChatSessionStore {
                 task_key: request.task_key.clone(),
                 agent: provider.to_string(),
                 trust: request.trust,
+                back_to_now: None,
                 turns: vec![turn],
             }
         };
@@ -263,6 +266,7 @@ impl ChatSessionStore {
                 task_key: request.task_key.clone(),
                 agent: provider.to_string(),
                 trust: request.trust,
+                back_to_now: None,
                 turns: Vec::new(),
             }
         };
@@ -285,6 +289,29 @@ impl ChatSessionStore {
         }
         let mut session = self.get(id)?;
         session.title = trimmed.chars().take(120).collect();
+        self.write(&session)?;
+        Ok(session)
+    }
+
+    /// Sends a conversation back to Now. Parking a chat again shows its card again.
+    pub(crate) fn park_on_now(&self, id: &str, now: &str) -> Result<ChatSession, ChatSessionError> {
+        let mut session = self.get(id)?;
+        session.back_to_now = Some(BackToNow {
+            parked_at: now.to_string(),
+            archived: false,
+        });
+        self.write(&session)?;
+        Ok(session)
+    }
+
+    /// Hides a Now card. The conversation itself stays stored and reachable from its task.
+    pub(crate) fn archive_now_card(&self, id: &str) -> Result<ChatSession, ChatSessionError> {
+        let mut session = self.get(id)?;
+        let flag = session
+            .back_to_now
+            .as_mut()
+            .ok_or_else(|| ChatSessionError::NotOnNow(id.to_string()))?;
+        flag.archived = true;
         self.write(&session)?;
         Ok(session)
     }
@@ -686,5 +713,32 @@ mod tests {
             store.get("../secret"),
             Err(ChatSessionError::InvalidId)
         ));
+    }
+
+    #[test]
+    fn a_chat_parked_on_now_is_archived_but_kept() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .record(
+                "chat-now",
+                "fake",
+                &request("Fix cards"),
+                &response(),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("record");
+        assert!(matches!(
+            store.archive_now_card("chat-now"),
+            Err(ChatSessionError::NotOnNow(_))
+        ));
+        let parked = store
+            .park_on_now("chat-now", "2026-01-01T01:00:00Z")
+            .expect("park");
+        assert_eq!(parked.back_to_now.map(|flag| flag.archived), Some(false));
+        let archived = store.archive_now_card("chat-now").expect("archive");
+        assert_eq!(archived.back_to_now.map(|flag| flag.archived), Some(true));
+        assert_eq!(store.get("chat-now").expect("kept").turns.len(), 1);
+        fs::remove_dir_all(root).expect("cleanup");
     }
 }

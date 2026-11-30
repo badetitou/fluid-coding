@@ -131,6 +131,7 @@ impl From<ChatSessionError> for ApiError {
         match &error {
             ChatSessionError::InvalidId => Self::bad_request(message),
             ChatSessionError::NotFound(_) => Self::not_found(message),
+            ChatSessionError::NotOnNow(_) => Self::conflict(message),
             ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
         }
     }

@@ -34,6 +34,12 @@ Updated: 2026-11-30
 
 ## Works
 
+- **Back to now parks a task chat on Home** (`/api/chat/sessions/{id}/back-to-now`): a chat in a task's
+  Chats list can be sent back to Now. Each parked, unarchived chat is a card under the task bar with one
+  summary sentence (first sentence of its latest message, computed in `fluid-core/back_to_now.rs`), its status
+  and task key; a running chat turns a beam around its card. Opening a card reopens the conversation in the
+  dock; Archive hides the card and keeps the chat. Summaries are deterministic, not an LLM recap, and the dock
+  itself has no Back to now button yet.
 - `packages/contracts`: zod contracts for graph, tags, change briefs, language providers, MCP tools,
   tasks, edits, agents/narrative and session traces/graphs; 87 tests pass. Three task read tools share
   the task schemas.
