@@ -98,7 +98,7 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     }
     let mut settings = GeneralSettings::default();
     for (id, command) in value.commands {
-        // ADR-0053 migration: Ollama is gone, and an old one-shot command falls back to the
+        // ADR-0054 migration: Ollama is gone, and an old one-shot command falls back to the
         // provider's ACP default.
         if is_removed_provider(&id) {
             continue;

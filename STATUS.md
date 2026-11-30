@@ -67,9 +67,9 @@ Updated: 2026-11-30
   sonnet and haiku next to "default", which stays the initial choice. The chosen model is sent with
   the chat request and used for that run; "default" clears the saved override. The Claude list is the
   backend's known aliases, not discovered from the CLI.
-- **The Ollama provider is gone** ([ADR-0053](./docs/decisions/ADR-0053-agents-through-acp.md)): Ollama is
+- **The Ollama provider is gone** ([ADR-0054](./docs/decisions/ADR-0054-agents-through-acp.md)): Ollama is
   reached through an ACP agent (for example opencode) configured with an Ollama model.
-- **All agents go through ACP** ([ADR-0053](./docs/decisions/ADR-0053-agents-through-acp.md), supersedes
+- **All agents go through ACP** ([ADR-0054](./docs/decisions/ADR-0054-agents-through-acp.md), supersedes
   ADR-0026 and ADR-0042): `fluid` reads the provider selected in Settings → General and runs its ACP agent
   command (`opencode acp`, `claude-agent-acp`, `codex-acp`, `copilot --acp`, `dsh --profile acp`; a saved
   override wins) as one session in the active project root or task worktree. The dock shows each tool call
@@ -166,7 +166,10 @@ Updated: 2026-11-30
   the cached Model analysis (cycles, impacted cells, engine warnings) next to the index/task-parse
   warnings, with one shared zod/Rust contract and fixture. The card no longer says "cycle analysis
   not available yet"; the full analysis stays on Structure.
-- **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts.
+- **First-run setup**: `/setup` guided form or chat, validated against shared zod/Rust contracts. A
+  GitHub URL with `kind: pharo` proposes a remote-only project: metadata root only, no clone/Tonel
+  scan, `pharo-live` with explicit `network:out`/`process:spawn`, and typed errors for invalid URL,
+  missing Node/PLexus or refused permission.
   Apply writes `.fluid-coding/project.json` and activates it; nothing is written before explicit
   Apply, and hallucinated plugin ids are dropped.
 - `assets/logo.svg`, `assets/fluid-coding.icns` and the web favicon: fluid geometry with teal/violet

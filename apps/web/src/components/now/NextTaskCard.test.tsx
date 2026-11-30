@@ -48,7 +48,7 @@ describe('NextTaskCard', () => {
     expect(html).toContain('backend');
     expect(html).toContain('tasks');
     expect(html).toContain('>todo<');
-    expect(html).toContain('Open in board →');
+    expect(html).toContain('Open in board');
   });
 
   it('promotes the start action to primary when no task is in progress', () => {

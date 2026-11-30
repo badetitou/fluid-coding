@@ -13,6 +13,8 @@ import {
 } from '../lib/agentEvents';
 import { agentIdentity, displayAgent } from '../lib/agentIdentity';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
+import { DockHeader } from './agent/DockHeader';
+import { Icon } from './Icon';
 import { AgentActivity } from './agent/AgentActivity';
 import { AgentRunForm } from './agent/AgentRunForm';
 import { AttachControl } from './agent/AttachControl';
@@ -76,23 +78,9 @@ export function AgentDock({ onClose }: AgentDockProps) {
     <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" data-sheet={sheet} style={dockStyle}>
       <DockResizer width={dockWidth.width} onResize={dockWidth.resize}
         onCommit={dockWidth.commit} onReset={dockWidth.reset} />
-      <header className="dock-head">
-        <div className="dock-identity">
-          <span className="assistant-mark" aria-hidden="true">✦</span>
-          <div><strong>Fluid Agent</strong><span>
-            <i data-state={identity.configured ? 'ready' : 'idle'} /> {status} · {identity.label}
-          </span></div>
-        </div>
-        <div className="dock-head-actions">
-          <button type="button" className="icon-btn" onClick={() => { workbench.reset(); setTab('chat'); }}
-            aria-label="New conversation" title="New conversation">＋</button>
-          <button type="button" className="icon-btn dock-sheet-toggle" onClick={() => setSheet(toggledSheet)}
-            aria-pressed={sheet === 'full'} title={sheet === 'full' ? 'Show the page' : 'Expand'}
-            aria-label={sheet === 'full' ? 'Show the page behind the agent' : 'Expand the agent'}>
-            {sheet === 'full' ? '⌄' : '⌃'}</button>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close agent dock">×</button>
-        </div>
-      </header>
+      <DockHeader configured={identity.configured} label={identity.label} status={status}
+        sheetFull={sheet === 'full'} onNewConversation={() => { workbench.reset(); setTab('chat'); }}
+        onToggleSheet={() => setSheet(toggledSheet)} onClose={onClose} />
 
       <nav className="dock-tabs" aria-label="Agent views">
         {(['chat', 'changes', 'history'] as DockTab[]).map((item) => (
@@ -116,7 +104,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
               conversationId={state.activeConversationId} />
             {patches.length > 0 ? (
               <button type="button" className="change-summary" onClick={() => setTab('changes')}>
-                <span className="change-summary-icon">⌁</span>
+                <span className="change-summary-icon"><Icon name="diff" size={18} /></span>
                 <span><strong>{patches.length} proposed change{patches.length === 1 ? '' : 's'}</strong>
                   <small>Review the diff before applying</small></span><b>Review</b>
               </button>

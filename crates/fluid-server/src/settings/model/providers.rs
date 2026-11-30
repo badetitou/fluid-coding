@@ -22,7 +22,7 @@ pub const THEMES: [&str; 6] = [
 pub struct ProviderDefinition {
     pub id: &'static str,
     pub label: &'static str,
-    /// The ACP agent command (ADR-0053). The model is never part of it: the adapter applies the
+    /// The ACP agent command (ADR-0054). The model is never part of it: the adapter applies the
     /// model chosen in the chat through ACP.
     pub default_command: &'static str,
     /// Whether the chat can pick a model for this provider: its list comes from the user's machine
@@ -50,7 +50,7 @@ pub fn claude_models() -> Vec<String> {
 }
 
 /// Stable ids and defaults. The order is the display order in the UI. Every command is an ACP
-/// agent (ADR-0053); Ollama is reached through an ACP agent configured with an Ollama model.
+/// agent (ADR-0054); Ollama is reached through an ACP agent configured with an Ollama model.
 pub const PROVIDERS: [ProviderDefinition; 5] = [
     ProviderDefinition {
         id: "opencode",
@@ -148,7 +148,7 @@ pub fn upgrade_saved_command(id: &str, command: &str) -> String {
         )
 }
 
-/// Command prefixes the one-shot CLI connectors saved before ADR-0053. An override that starts with
+/// Command prefixes the one-shot CLI connectors saved before ADR-0054. An override that starts with
 /// one of them is replaced by the provider's ACP default when the settings file is read.
 const PRE_ACP_PREFIXES: [(&str, &str); 4] = [
     ("opencode", "opencode run"),
@@ -189,7 +189,7 @@ pub fn provider_takes_model(id: &str) -> bool {
         .any(|provider| provider.id == id && provider.takes_model)
 }
 
-/// The Ollama provider was removed (ADR-0053); saved entries for it are ignored, not an error.
+/// The Ollama provider was removed (ADR-0054); saved entries for it are ignored, not an error.
 pub fn is_removed_provider(id: &str) -> bool {
     id == "ollama"
 }

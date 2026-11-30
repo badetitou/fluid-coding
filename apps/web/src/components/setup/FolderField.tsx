@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ClipboardEvent, type DragEvent } from 'react';
 import { normalizeFolder, pathFromDrop, type FolderPhase } from '../../lib/setupFolder';
+import { looksLikeRemoteUrl } from '../../lib/setupRemote';
 
 interface FolderFieldProps {
   value: string;
@@ -7,11 +8,13 @@ interface FolderFieldProps {
   onChange(value: string): void;
   /** Runs detection for the current value (Enter, blur, drop). */
   onDetect(value?: string): void;
+  /** A pasted or dropped GitHub URL opens the remote Pharo flow, never the folder scanner. */
+  onRemoteUrl(url: string): void;
 }
 
 const alertId = 'setup-folder-alert';
 
-export function FolderField({ value, phase, onChange, onDetect }: FolderFieldProps) {
+export function FolderField({ value, phase, onChange, onDetect, onRemoteUrl }: FolderFieldProps) {
   const alertRef = useRef<HTMLParagraphElement>(null);
   const failed = phase.kind === 'notFound' || phase.kind === 'failed';
 
@@ -26,6 +29,11 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
   const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData('text');
     const cleaned = normalizeFolder(text);
+    if (looksLikeRemoteUrl(text)) {
+      event.preventDefault();
+      onRemoteUrl(text.trim());
+      return;
+    }
     if (cleaned === text) return;
     event.preventDefault();
     onChange(cleaned);
@@ -37,6 +45,10 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
       event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain'),
     );
     if (!dropped) return;
+    if (looksLikeRemoteUrl(dropped)) {
+      onRemoteUrl(dropped);
+      return;
+    }
     onChange(dropped);
     onDetect(dropped);
   };
@@ -53,13 +65,13 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
       onDrop={onDrop}
     >
       <label className="field" htmlFor="setup-folder-input">
-        Folder of your project
+        Project folder or GitHub URL
       </label>
       <input
         id="setup-folder-input"
         className="search-input"
         value={value}
-        placeholder="~/dev/my-project"
+        placeholder="~/dev/my-project or https://github.com/owner/repo.git"
         autoComplete="off"
         spellCheck={false}
         aria-invalid={failed}
@@ -77,7 +89,8 @@ export function FolderField({ value, phase, onChange, onDetect }: FolderFieldPro
         </p>
       ) : (
         <p className="panel-note setup-folder-status">
-          Paste or drop a folder, then press Enter. Nothing is written until you create the project.
+          Paste a folder or a remote Pharo URL, then press Enter. Nothing is written until you create
+          the project.
         </p>
       )}
       {failed ? (

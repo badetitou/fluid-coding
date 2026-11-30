@@ -4,10 +4,14 @@
 mod adapter;
 mod apply;
 mod detect;
+mod enrich;
+mod pharo;
 mod scan;
 
 #[cfg(test)]
 mod apply_tests;
+#[cfg(test)]
+mod pharo_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
@@ -23,22 +27,35 @@ use std::{
 };
 
 use fluid_core::{
-    DetectedWorkspace, PluginKind, PluginManifest, PluginRegistry, ProjectIndex,
-    SetupProjectSummary, SetupStatus, builtin_language_plugins,
+    DetectedWorkspace, PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRegistry,
+    PluginRuntime, ProjectIndex, SetupProjectSummary, SetupStatus, builtin_language_plugins,
+    pharo_live_manifest,
 };
 
 use crate::{RegistryError, agents, llm};
 
-pub(crate) use adapter::{EnrichmentInput, FilesystemSetup};
-pub(crate) use apply::apply as apply_setup;
+pub(crate) use adapter::FilesystemSetup;
+pub(crate) use apply::{apply as apply_setup, missing_pharo_tool_with};
 pub(crate) use detect::{detect_workspace, strip_chat_paths};
+pub(crate) use enrich::EnrichmentInput;
 pub(crate) use scan::{SetupScan, resolve_root, scan};
 
 pub(crate) const LLM_CMD_ENV: &str = "FLUID_LLM_CMD";
 
+/// Test-only switch: the real PATH may contain Node on a developer machine, so route tests need a
+/// deterministic way to assert the missing-tool error without touching the process environment.
+#[cfg(test)]
+static PHARO_TOOLS_MISSING: AtomicBool = AtomicBool::new(false);
+
+#[cfg(test)]
+pub(crate) fn set_pharo_tools_missing(missing: bool) {
+    PHARO_TOOLS_MISSING.store(missing, Ordering::Release);
+}
+
 /// Locates the real project index without touching the demo/workspace loading path.
 #[derive(Debug, Clone)]
 pub(crate) struct SetupContext {
+    home: PathBuf,
     index_path: PathBuf,
     workspace_root: PathBuf,
     launched_with_workspace: bool,
@@ -56,6 +73,7 @@ impl SetupContext {
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(fluid_core::PROJECTS_INDEX_PATH));
         Self {
+            home,
             index_path,
             workspace_root: workspace.to_path_buf(),
             launched_with_workspace,
@@ -70,6 +88,7 @@ impl SetupContext {
             .or_else(|| home.parent().map(Path::to_path_buf))
             .unwrap_or_else(|| PathBuf::from("."));
         Self {
+            home: home.clone(),
             index_path: home.join(fluid_core::PROJECTS_INDEX_PATH),
             workspace_root,
             launched_with_workspace: true,
@@ -79,6 +98,24 @@ impl SetupContext {
 
     pub(crate) fn index_path(&self) -> &Path {
         &self.index_path
+    }
+
+    pub(crate) fn home_path(&self) -> &Path {
+        &self.home
+    }
+
+    /// PATH lookup only: no spawn and no shell. PLexus is declared through `npx`.
+    pub(crate) fn has_pharo_tools(&self) -> bool {
+        self.missing_pharo_tool().is_none()
+    }
+
+    /// The first tool a Pharo apply cannot run without, if any.
+    pub(crate) fn missing_pharo_tool(&self) -> Option<&'static str> {
+        #[cfg(test)]
+        if PHARO_TOOLS_MISSING.load(Ordering::Acquire) {
+            return Some("node");
+        }
+        missing_pharo_tool_with(|program| crate::process_path::find_program(program).is_some())
     }
 
     /// The real project this app process was launched against, never a tab-local guess.
@@ -152,6 +189,31 @@ impl SetupContext {
     }
 }
 
+/// The live Pharo manifest is declared by the core but has no runtime adapter in this slice. Setup
+/// still needs to offer it so a remote project can request the right capabilities explicitly.
+pub(crate) fn pharo_live_plugin_manifest() -> PluginManifest {
+    let provider = pharo_live_manifest();
+    PluginManifest {
+        id: provider.id,
+        label: provider.label,
+        kind: PluginKind::Language,
+        version: "1.0.0".to_string(),
+        capabilities: vec![
+            "tests".to_string(),
+            "eval".to_string(),
+            "images".to_string(),
+            "writes".to_string(),
+        ],
+        config: provider.config,
+        runtime: PluginRuntime::Native,
+        host: PluginHost::Server,
+        entry: "@evref-bl/plexus".to_string(),
+        permissions: vec![PluginPermission::NetworkOut, PluginPermission::ProcessSpawn],
+        slots: Vec::new(),
+        contract_version: fluid_core::CURRENT_CONTRACT_VERSION,
+    }
+}
+
 /// Manifest list from the actual agent, language and narrative registries.
 pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
     let mut registry = PluginRegistry::default();
@@ -164,6 +226,7 @@ pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
     for manifest in agents::registry() {
         add(manifest);
     }
+    add(pharo_live_plugin_manifest());
     for plugin in builtin_language_plugins() {
         add(plugin.descriptor());
     }
@@ -190,6 +253,7 @@ pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
 fn registry_manifest_by_id(id: &str) -> Option<PluginManifest> {
     agents::registry()
         .into_iter()
+        .chain(std::iter::once(pharo_live_plugin_manifest()))
         .chain(
             builtin_language_plugins()
                 .iter()

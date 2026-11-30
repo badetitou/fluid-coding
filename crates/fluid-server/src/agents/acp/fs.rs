@@ -1,6 +1,6 @@
 //! The client file methods (`fs/read_text_file`, `fs/write_text_file`), served inside the run's
 //! working directory only. Every path is canonicalized first, so `..` and a symlink that leads out
-//! are refused. Writes need more than read-only access (ADR-0040, ADR-0053).
+//! are refused. Writes need more than read-only access (ADR-0040, ADR-0054).
 
 use std::path::{Component, Path, PathBuf};
 

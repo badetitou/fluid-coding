@@ -20,7 +20,7 @@ The **General** tab manages the LLM providers available on this machine:
 | `copilot` | Copilot | `copilot --acp` |
 | `dsh` | DeepSeek Harness | `dsh --profile acp` |
 
-Every provider is an Agent Client Protocol agent ([ADR-0053](./decisions/ADR-0053-agents-through-acp.md)).
+Every provider is an Agent Client Protocol agent ([ADR-0054](./decisions/ADR-0054-agents-through-acp.md)).
 The command can be overridden per provider. The model is not part of the command: the adapter applies
 the model chosen in the chat (opencode's installed models, Claude's `opus`, `sonnet` and `haiku`).
 Ollama is no longer a provider; reach it through an ACP agent configured with an Ollama model. A saved

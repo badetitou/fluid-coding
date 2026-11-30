@@ -1,6 +1,6 @@
 //! Maps ACP `session/update` notifications to `AgentEvent`s. No I/O: the wire format is external, so
 //! this module is pinned by the fixtures in `fixtures/acp/` (one of them recorded from a real
-//! `opencode acp`). An update it does not know is logged and skipped, never an error (ADR-0053).
+//! `opencode acp`). An update it does not know is logged and skipped, never an error (ADR-0054).
 //!
 //! The mapper keeps one thing between updates: a call that arrives as `pending` is held until it
 //! moves. opencode announces a shell call as `pending` with the title `shell` and no command, and

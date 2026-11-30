@@ -1,6 +1,6 @@
 # ADR-0042 — opencode runs report live tool calls through `opencode serve`
 
-- Status: superseded by [ADR-0053](./ADR-0053-agents-through-acp.md); `opencode acp` replaces `opencode serve`
+- Status: superseded by [ADR-0054](./ADR-0054-agents-through-acp.md); `opencode acp` replaces `opencode serve`
 - Date: 2026-11-27
 - Deciders: Benoit (to validate)
 - Amends: the opencode branch of the CLI adapter (`crates/fluid-server/src/agents/cli/`); extends

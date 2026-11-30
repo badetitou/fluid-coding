@@ -1,4 +1,4 @@
-//! The generic ACP adapter (ADR-0053): runs any Agent Client Protocol agent command as one fluid
+//! The generic ACP adapter (ADR-0054): runs any Agent Client Protocol agent command as one fluid
 //! agent run. `AgentPort` stays the boundary; no ACP type leaves this module. The agent's message
 //! text is read as the one-object final answer (`answer.rs`), so the patch/messages contract holds.
 //!

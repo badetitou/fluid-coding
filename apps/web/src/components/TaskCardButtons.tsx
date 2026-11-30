@@ -1,5 +1,6 @@
 import type { Task } from '@fluid-coding/contracts';
 import { statusLabel } from '../lib/tasks';
+import { Icon } from './Icon';
 
 /** What a card's buttons do. Each one runs the same action as dropping the card on that column. */
 export interface TaskCardActions {
@@ -18,6 +19,7 @@ interface TaskCardButtonsProps {
 export function TaskCardButtons({ task, actions }: TaskCardButtonsProps) {
   const canMerge = task.source === 'local' && task.status === 'in_review' && Boolean(task.branch);
   const done = task.status === 'done';
+  const advanceLabel = `Move from ${statusLabel(task.status)} and run its action`;
   return (
     <div className="task-card-actions">
       {done ? (
@@ -31,7 +33,7 @@ export function TaskCardButtons({ task, actions }: TaskCardButtonsProps) {
         </>
       ) : (
         <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
-          Supprimer
+          Delete
         </button>
       )}
       {task.status === 'in_review' && task.branch ? (
@@ -67,9 +69,10 @@ export function TaskCardButtons({ task, actions }: TaskCardButtonsProps) {
           type="button"
           className="task-advance"
           onClick={() => actions.onAdvance(task)}
-          title={`Move from ${statusLabel(task.status)} and run its action`}
+          aria-label={advanceLabel}
+          title={advanceLabel}
         >
-          →
+          <Icon name="arrow-right" size={14} />
         </button>
       ) : null}
     </div>

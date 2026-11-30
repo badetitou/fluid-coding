@@ -4,6 +4,7 @@ import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { buildBriefFacts, type RiskLevel } from '../lib/brief';
 import { BriefActions } from './brief/BriefActions';
 import { BriefChecks } from './brief/BriefChecks';
+import { Icon } from './Icon';
 import { BriefChips } from './brief/BriefChips';
 import { BriefTagCounts } from './brief/BriefTagCounts';
 import type { PillTone } from './Pill';
@@ -74,7 +75,7 @@ export function ChangeBriefPanel({ compact = false, showActions = false }: Chang
 
       {compact ? (
         <Link className="brief-link" to="/changes">
-          Open full review →
+          Open full review <Icon name="arrow-right" size={12} />
         </Link>
       ) : null}
     </div>

@@ -64,9 +64,10 @@ describe('TaskCard', () => {
     const done = render(task({ status: 'done' }));
     expect(done).toContain('>Archive<');
     expect(done).toContain('>Trash<');
-    expect(done).not.toContain('>Supprimer<');
+    expect(done).not.toContain('>Delete<');
     const todo = render(task({ status: 'todo' }));
-    expect(todo).toContain('>Supprimer<');
+    expect(todo).toContain('>Delete<');
+    expect(render(task({ status: 'todo', source: 'local' }))).toContain('aria-label="Move from');
     expect(todo).not.toContain('>Archive<');
   });
 

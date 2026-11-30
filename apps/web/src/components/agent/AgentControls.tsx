@@ -6,6 +6,7 @@ import {
   type LlmProviderId,
 } from '@fluid-coding/contracts';
 import { DEFAULT_MODEL, providerModel } from '../../settings/model';
+import { Icon } from '../Icon';
 
 export interface AgentControlsState {
   /** Run-level trust for this turn; distinct from the project default stored in the manifest. */
@@ -100,13 +101,13 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           aria-label="Workspace context" aria-pressed={contextOpen} disabled={contextDisabled}
           title={contextDisabled ? 'Intake sends no files; context applies to coding runs' : undefined}
           onClick={actions.onToggleContext}>
-          <span aria-hidden="true">◇</span> {files}
+          <span aria-hidden="true"><Icon name="context" size={14} /></span> {files}
         </button>
         {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
       </div>
       <div className="composer-meta-actions">
         <button type="button" className="composer-icon" aria-label="Task and agent settings"
-          aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}>⚙</button>
+          aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}><Icon name="settings" size={16} /></button>
         {busy && actions.onStop ? (
           <button type="button" className="send-button stop-button" aria-label="Stop the running agent"
             title="Stop the running agent" onClick={actions.onStop}>■</button>
@@ -114,7 +115,7 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           <button type="submit" className="send-button" disabled={busy || !canSend}
             aria-label={sendAriaLabel ?? 'Send message'}
             title={sendTitle ?? 'Send with Enter · Shift+Enter for a newline'}>
-            {busy ? '•••' : '↵'}
+            {busy ? '•••' : <Icon name="send" size={16} />}
           </button>
         )}
       </div>

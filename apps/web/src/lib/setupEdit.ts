@@ -1,5 +1,6 @@
 import {
   setupProposalSchema,
+  type PluginManifest,
   type SetupPluginChoice,
   type SetupProposal,
   type SetupRepoProposal,
@@ -45,6 +46,7 @@ export function togglePlugin(
   proposal: SetupProposal,
   pluginId: string,
   knownIds?: readonly string[],
+  manifests?: readonly PluginManifest[],
 ): SetupProposal {
   const current = setupProposalSchema.parse(proposal);
   if (knownIds && !knownIds.includes(pluginId)) {
@@ -59,5 +61,16 @@ export function togglePlugin(
         choice.id === pluginId ? { ...choice, enabled: !choice.enabled } : choice,
       )
     : [...current.plugins, { id: pluginId, enabled: true, reason: 'Enabled during review.' }];
-  return setupProposalSchema.parse({ ...current, plugins });
+  // A disabled plugin must not leave permissions the server would reject at Apply.
+  const enabled = new Set(plugins.filter((choice) => choice.enabled).map((choice) => choice.id));
+  const permissions = manifests
+    ? current.permissions.filter((permission) =>
+        manifests.some(
+          (manifest) =>
+            enabled.has(manifest.id) &&
+            (manifest.permissions as readonly string[]).includes(permission),
+        ),
+      )
+    : current.permissions;
+  return setupProposalSchema.parse({ ...current, plugins, permissions });
 }
