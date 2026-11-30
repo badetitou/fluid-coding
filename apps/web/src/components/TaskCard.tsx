@@ -1,15 +1,14 @@
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChecksState, Task } from '@fluid-coding/contracts';
-import { parentLabel, sourceMark, statusLabel, taskDescription, taskOpenUrl } from '../lib/tasks';
+import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting';
+import { sourceMark, taskDescription, taskOpenUrl } from '../lib/tasks';
+import { TaskCardButtons, type TaskCardActions } from './TaskCardButtons';
 import { TaskChecksIcon } from './TaskChecksIcon';
+import { TaskChildList } from './TaskChildList';
+import { TaskParentChip } from './TaskParentChip';
+import { TaskProgress } from './TaskProgress';
 
-/** What a card's buttons do. Each one runs the same action as dropping the card on that column. */
-export interface TaskCardActions {
-  onAdvance: (task: Task) => void;
-  onDelete: (key: string) => void;
-  onArchive: (key: string) => void;
-  onReview: (task: Task) => void;
-  onMerge: (key: string) => void;
-}
+export type { TaskCardActions };
 
 interface TaskCardProps {
   task: Task;
@@ -18,19 +17,43 @@ interface TaskCardProps {
   actions: TaskCardActions;
   /** Aggregated CI state read once for the whole board; undefined means no linked request. */
   checkState?: ChecksState;
+  /** Whether a parent's child list is open; kept per parent by the board. */
+  expanded?: boolean;
+  onToggleExpand?: (key: string) => void;
 }
 
-export function TaskCard({ task, selected, onSelect, actions, checkState }: TaskCardProps) {
-  const canMerge = task.source === 'local' && task.status === 'in_review' && Boolean(task.branch);
+export function TaskCard({ task, selected, onSelect, actions, checkState, expanded = false, onToggleExpand }: TaskCardProps) {
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
-  const done = task.status === 'done';
+  const chevron = useRef<HTMLButtonElement>(null);
+  // A press on a child row must not start a drag of the parent card: the card is not draggable until release.
+  const [childPress, setChildPress] = useState(false);
+  const onPressChild = (event: MouseEvent<HTMLLIElement>) => {
+    if (!(event.target instanceof Element) || !event.target.closest('.task-children')) return;
+    setChildPress(true);
+    window.addEventListener('mouseup', () => setChildPress(false), { once: true });
+  };
+  const total = task.childCounts?.total ?? 0;
+  const toggle = onToggleExpand && total > 0 ? () => onToggleExpand(task.key) : null;
+
+  // Right and Left work on the card's main button only, so they never fight a child row or a field.
+  const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (!toggle || !(event.target instanceof HTMLElement) || !event.target.classList.contains('task-card-main')) return;
+    const next = expansionForKey(event.key, expanded);
+    if (next === null) return;
+    event.preventDefault();
+    toggle();
+  };
+
   return (
     <li
       className={`task-card${selected ? ' is-selected' : ''}`}
       data-source={task.source}
-      draggable
+      data-parent={total > 0}
+      draggable={!childPress}
+      onMouseDown={onPressChild}
+      onKeyDown={onKeyDown}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', task.key);
@@ -42,19 +65,11 @@ export function TaskCard({ task, selected, onSelect, actions, checkState }: Task
             {sourceMark(task.source)}
           </span>
           #{task.number ?? '?'}
-          {task.parent ? <span className="task-sub" title={`Sub-issue of ${task.parent}`}>sub of {parentLabel(task.parent)}</span> : null}
           {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
         </span>
         {task.source === 'github' ? <TaskChecksIcon state={checkState} /> : null}
         {openUrl ? (
-          <a
-            className="task-card-open"
-            href={openUrl}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={openLabel}
-            title={openLabel}
-          >
+          <a className="task-card-open" href={openUrl} target="_blank" rel="noreferrer" aria-label={openLabel} title={openLabel}>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M15 3h6v6" />
               <path d="M10 14 21 3" />
@@ -64,7 +79,7 @@ export function TaskCard({ task, selected, onSelect, actions, checkState }: Task
         ) : null}
       </div>
       <button type="button" className="task-card-main" onClick={() => onSelect(task.key)}>
-        <span className="task-card-title">{task.title}</span>
+        <span className="task-card-title" title={task.title}>{task.title}</span>
         {description ? <span className="task-card-desc">{description}</span> : null}
         <span className="task-card-labels">
           {task.labels.map((label) => (
@@ -74,60 +89,32 @@ export function TaskCard({ task, selected, onSelect, actions, checkState }: Task
           ))}
         </span>
       </button>
-      <div className="task-card-actions">
-        {done ? (
-          <>
-            <button type="button" className="task-archive" onClick={() => actions.onArchive(task.key)}>
-              Archive
-            </button>
-            <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
-              Trash
-            </button>
-          </>
-        ) : (
-          <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
-            Supprimer
-          </button>
-        )}
-        {task.status === 'in_review' && task.branch ? (
+      <TaskParentChip task={task} onOpenParent={onSelect} />
+      {task.childCounts && total > 0 ? (
+        <>
+          <TaskProgress counts={task.childCounts} />
           <button
             type="button"
-            className="task-advance"
-            onClick={() => actions.onReview(task)}
-            title="Inspect this task's worktree in Structure, Changes and session analysis"
+            ref={chevron}
+            className="task-card-expand"
+            aria-expanded={expanded}
+            aria-label={toggleLabel(total, expanded)}
+            onClick={toggle ?? undefined}
           >
-            Review
+            <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
           </button>
-        ) : null}
-        {canMerge ? (
-          <button
-            type="button"
-            className="task-merge"
-            onClick={() => actions.onMerge(task.key)}
-            aria-label="Merge and close"
-            title={`Merge ${task.branch} into the main checkout and close ${task.key}`}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="6" cy="6" r="2.5" />
-              <circle cx="6" cy="18" r="2.5" />
-              <circle cx="18" cy="18" r="2.5" />
-              <path d="M6 8.5v7" />
-              <path d="M18 15.5V11a3 3 0 0 0-3-3H10" />
-              <path d="m16 4.5 2 2 3.5-3.5" />
-            </svg>
-          </button>
-        ) : null}
-        {task.source === 'local' && !done ? (
-          <button
-            type="button"
-            className="task-advance"
-            onClick={() => actions.onAdvance(task)}
-            title={`Move from ${statusLabel(task.status)} and run its action`}
-          >
-            →
-          </button>
-        ) : null}
-      </div>
+          {expanded ? (
+            <TaskChildList
+              items={task.childItems ?? []}
+              total={total}
+              limit={cardChildLimit}
+              onOpen={onSelect}
+              onEscape={() => chevron.current?.focus()}
+            />
+          ) : null}
+        </>
+      ) : null}
+      <TaskCardButtons task={task} actions={actions} />
     </li>
   );
 }

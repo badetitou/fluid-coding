@@ -175,6 +175,19 @@ describe('tasks fixture', () => {
   });
 });
 
+describe('task nesting fixture', () => {
+  it('reads the derived children and parent fields shared with Rust', () => {
+    const tasks = taskSchema.array().parse(loadFixture('tasks.json'));
+    const parent = tasks.find((task) => task.key === 'local:12');
+    const child = tasks.find((task) => task.key === 'local:13');
+    expect(parent?.childCounts).toEqual({ total: 1, done: 0, inProgress: 0 });
+    expect(parent?.childItems?.[0]?.key).toBe('local:13');
+    expect(child?.parentTitle).toBe('Add task tracking to fluid-coding');
+    expect(child?.parentStatus).toBe('in_progress');
+    expect(tasks[2]?.childItems).toBeUndefined();
+  });
+});
+
 describe('task drop fixture', () => {
   it('parses the drop request and the started response shared with Rust', () => {
     const fixture = loadFixture('task-drop.json') as Record<string, unknown>;

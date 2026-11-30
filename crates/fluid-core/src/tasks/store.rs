@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{Task, TaskQuery, TaskSource, TaskStatus, model::default_limit};
+use super::{NestingIndex, Task, TaskQuery, TaskSource, TaskStatus, model::default_limit};
 
 impl Default for TaskQuery {
     fn default() -> Self {
@@ -143,11 +143,23 @@ impl TaskStore {
                 .then_with(|| a.number.cmp(&b.number))
                 .then_with(|| a.key.cmp(&b.key))
         });
+        let index = NestingIndex::build(self.values());
         tasks
             .into_iter()
             .skip(query.offset)
             .take(query.limit)
+            .map(|mut task| {
+                index.apply(&mut task);
+                task
+            })
             .collect()
+    }
+
+    /// One task with its derived sub-task fields, as the API returns it.
+    pub fn get_nested(&self, key: &str) -> Option<Task> {
+        let mut task = self.get(key).cloned()?;
+        NestingIndex::build(self.values()).apply(&mut task);
+        Some(task)
     }
 }
 

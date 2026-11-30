@@ -1,4 +1,5 @@
 import type { TaskContext, TaskDropColumn, TaskDropResponse } from '@fluid-coding/contracts';
+import { openChildrenNotice } from './taskNesting';
 import type { BoardStatus } from './tasks';
 
 /** The handoff context a board action sends with a start, as the board has always sent it. */
@@ -27,6 +28,12 @@ export function dropColumnFor(status: BoardStatus): TaskDropColumn | null {
 
 /** What the user sees after a drop that did something. A drop that changed nothing says nothing. */
 export function dropNotice(response: TaskDropResponse): string | null {
+  const base = baseNotice(response);
+  const open = openChildrenNotice(response.openChildren);
+  return open ? [base, `${open}.`].filter(Boolean).join(' ') : base;
+}
+
+function baseNotice(response: TaskDropResponse): string | null {
   switch (response.action) {
     case 'start':
       return `Agent run started on ${response.started?.branch ?? response.task.key} in an isolated worktree.`;

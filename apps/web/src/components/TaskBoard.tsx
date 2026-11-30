@@ -1,6 +1,8 @@
 import type { Task, TaskChecksByKey } from '@fluid-coding/contracts';
 import { groupByStatus, statusLabel, taskStatuses, type BoardStatus } from '../lib/tasks';
 import { dropColumnFor } from '../lib/taskDrop';
+import { useState } from 'react';
+import { readExpanded, writeExpanded } from '../lib/taskNesting';
 import { TaskCard, type TaskCardActions } from './TaskCard';
 
 interface TaskBoardProps {
@@ -14,8 +16,24 @@ interface TaskBoardProps {
   checks?: TaskChecksByKey;
 }
 
+function sessionStorageOrNull(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, checks = {} }: TaskBoardProps) {
   const board = groupByStatus(tasks);
+  const [expanded, setExpanded] = useState(() => readExpanded(sessionStorageOrNull()));
+  const toggleExpanded = (key: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      writeExpanded(sessionStorageOrNull(), next);
+      return next;
+    });
   return (
     <div className="task-board">
       {taskStatuses.map((status: BoardStatus) => {
@@ -57,6 +75,8 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, check
                   onSelect={onSelect}
                   actions={actions}
                   checkState={checks[task.key]}
+                  expanded={expanded.has(task.key)}
+                  onToggleExpand={toggleExpanded}
                 />
               ))}
             </ul>

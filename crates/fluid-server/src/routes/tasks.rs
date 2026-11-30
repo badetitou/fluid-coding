@@ -76,8 +76,7 @@ pub(crate) async fn get_task(
     let workspace = state.workspace().await;
     let tasks = workspace.tasks.read().await;
     tasks
-        .get(&key)
-        .cloned()
+        .get_nested(&key)
         .map(Json)
         .ok_or_else(|| ApiError::not_found("task not found"))
 }

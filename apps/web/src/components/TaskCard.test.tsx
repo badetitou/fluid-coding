@@ -23,13 +23,15 @@ function task(overrides: Partial<Task>): Task {
   };
 }
 
-function render(card: Task, checkState?: ChecksState): string {
+function render(card: Task, checkState?: ChecksState, expanded = false): string {
   return renderToStaticMarkup(
     <TaskCard
       task={card}
       selected={false}
       onSelect={() => undefined}
       checkState={checkState}
+      expanded={expanded}
+      onToggleExpand={() => undefined}
       actions={{
         onAdvance: () => undefined,
         onDelete: () => undefined,
@@ -81,5 +83,41 @@ describe('TaskCard', () => {
     expect(render(github, 'none')).not.toContain('task-ci-icon');
     expect(render(github)).not.toContain('task-ci-icon');
     expect(render(task({ source: 'local' }), 'success')).not.toContain('task-ci-icon');
+  });
+
+  const parent = task({
+    childCounts: { total: 5, done: 2, inProgress: 1 },
+    childItems: [{ key: 'local:11', number: 11, title: 'First child', status: 'done' }],
+  });
+
+  it('shows a progress bar and a collapsed toggle on a parent, and nothing on a flat card', () => {
+    const html = render(parent);
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="2"');
+    expect(html).toContain('aria-valuemax="5"');
+    expect(html).toContain('aria-valuetext="2 of 5 sub-tasks done"');
+    expect(html).toContain('2/5 done');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-label="Show 5 sub-tasks"');
+    expect(html).not.toContain('task-child-row');
+    expect(render(task({}))).not.toContain('progressbar');
+    expect(render(task({ childCounts: { total: 0, done: 0, inProgress: 0 } }))).not.toContain('progressbar');
+  });
+
+  it('lists the child rows when expanded', () => {
+    const html = render(parent, undefined, true);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-label="#11 First child, Done"');
+    expect(html).toContain('4 more not listed here');
+  });
+
+  it('puts a parent chip on a sub-task: a button on the board, plain text off it', () => {
+    const child = task({ parent: 'local:3', parentTitle: 'Export orders', parentStatus: 'todo' });
+    expect(render(child)).toContain('<button type="button" class="task-parent-chip"');
+    expect(render(child)).toContain('↳ local:3 Export orders');
+    expect(render(child)).not.toContain('sub of');
+    const orphan = task({ parent: 'github:o/r#9' });
+    expect(render(orphan)).toContain('<span class="task-parent-chip" data-plain="true"');
+    expect(render(orphan)).toContain('↳ #9');
   });
 });
