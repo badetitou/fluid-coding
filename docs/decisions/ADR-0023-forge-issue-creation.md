@@ -46,6 +46,20 @@ project, not from browser-stored credentials.
   create tool is introduced.
 - GitHub `repo` scope already covers issue creation; GitLab users reconnect to grant `api`.
 
+## Amendment: GitHub sub-issues (#139)
+
+- A GitHub issue created with a `parent` is attached as a native sub-issue: after the issue exists,
+  `POST /repos/{owner}/{repo}/issues/{parent}/sub_issues` is called with the child's database id.
+  The parent must be a GitHub issue of the same repository on the board, else the route answers 400.
+- A failed link is an error that names the created key (`created github:o/r#140 but could not attach
+  it to github:o/r#135`). The issue is not rolled back; the user can attach it on GitHub.
+- A GitHub snapshot reads `parent_issue_url` as the task's parent. A parent missing from the open
+  snapshot (closed or hidden) is detached, so its child stays visible at the top level.
+- The Now/Board set creation links GitHub children to their parent as sub-issues. GitLab still has
+  no sub-issue call here: a child of a GitLab parent is created unlinked, with the parent named in
+  its body. Milestones are still rejected for remote creation.
+- The checklist of a single forge issue stays a checklist (ADR-0035): only sets create real children.
+
 ## Dogfood note
 
 The write path was exercised with local HTTP doubles for both forges: the route resolves the active

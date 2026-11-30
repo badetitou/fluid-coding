@@ -55,6 +55,47 @@ fn names(value: Option<&Value>, field: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The number of a GitHub parent issue key (`github:owner/repo#12`) of this repository. `None` for
+/// any other repository, provider or malformed key, so a link never crosses repositories.
+pub fn github_parent_number(slug: &str, parent_key: &str) -> Option<u64> {
+    parent_key
+        .strip_prefix("github:")?
+        .strip_prefix(slug)?
+        .strip_prefix('#')?
+        .parse::<u64>()
+        .ok()
+        .filter(|number| *number > 0)
+}
+
+/// The parent key of a GitHub issue from its REST `parent_issue_url`
+/// (`https://api.github.com/repos/owner/repo/issues/12`). `None` when there is no parent or the
+/// parent lives in another repository.
+pub fn github_parent_key(slug: &str, issue: &Value) -> Option<String> {
+    let url = issue.get("parent_issue_url")?.as_str()?;
+    let (repo_path, number) = url.rsplit_once("/issues/")?;
+    if !repo_path.ends_with(&format!("/repos/{slug}")) {
+        return None;
+    }
+    let number = number.parse::<u64>().ok().filter(|number| *number > 0)?;
+    Some(github_key(slug, number))
+}
+
+/// Drops a parent link whose parent is not in `tasks`, so a child of a closed or hidden issue is
+/// shown at the top level instead of disappearing from every board column.
+pub fn detach_missing_parents(tasks: &mut [Task]) {
+    let keys: std::collections::HashSet<String> =
+        tasks.iter().map(|task| task.key.clone()).collect();
+    for task in tasks.iter_mut() {
+        if task
+            .parent
+            .as_ref()
+            .is_some_and(|parent| !keys.contains(parent))
+        {
+            task.parent = None;
+        }
+    }
+}
+
 /// Maps one issue from the REST list. `None` for pull requests or malformed entries.
 pub fn github_issue_task(slug: &str, issue: &Value) -> Option<Task> {
     if issue.get("pull_request").is_some() {
@@ -77,7 +118,7 @@ pub fn github_issue_task(slug: &str, issue: &Value) -> Option<Task> {
             .unwrap_or_default()
             .to_string(),
         status,
-        parent: None,
+        parent: github_parent_key(slug, issue),
         children: Vec::new(),
         labels: names(issue.get("labels"), "name"),
         assignees: names(issue.get("assignees"), "login"),
@@ -219,6 +260,54 @@ mod tests {
 
         let pull = json!({ "number": 13, "title": "x", "state": "open", "pull_request": {}, "created_at": "t", "updated_at": "t" });
         assert!(github_issue_task("a/b", &pull).is_none());
+    }
+
+    #[test]
+    fn reads_the_parent_of_a_sub_issue_in_the_same_repository_only() {
+        let child = json!({
+            "number": 136, "title": "Child", "state": "open",
+            "parent_issue_url": "https://api.github.com/repos/a/b/issues/135",
+            "created_at": "t", "updated_at": "t"
+        });
+        let task = github_issue_task("a/b", &child).expect("task");
+        assert_eq!(task.parent.as_deref(), Some("github:a/b#135"));
+
+        let other_repo = json!({
+            "number": 136, "title": "Child", "state": "open",
+            "parent_issue_url": "https://api.github.com/repos/c/d/issues/9",
+            "created_at": "t", "updated_at": "t"
+        });
+        assert_eq!(
+            github_issue_task("a/b", &other_repo).expect("task").parent,
+            None
+        );
+        let no_parent = json!({ "number": 1, "title": "Root", "state": "open", "parent_issue_url": null, "created_at": "t", "updated_at": "t" });
+        assert_eq!(
+            github_issue_task("a/b", &no_parent).expect("task").parent,
+            None
+        );
+    }
+
+    #[test]
+    fn parent_keys_must_belong_to_the_same_repository() {
+        assert_eq!(github_parent_number("a/b", "github:a/b#135"), Some(135));
+        assert_eq!(github_parent_number("a/b", "github:a/bc#135"), None);
+        assert_eq!(github_parent_number("a/b", "github:c/d#135"), None);
+        assert_eq!(github_parent_number("a/b", "github:a/b#0"), None);
+        assert_eq!(github_parent_number("a/b", "local:135"), None);
+        assert_eq!(github_parent_number("a/b", "github:a/b#x"), None);
+    }
+
+    #[test]
+    fn detaches_a_parent_that_is_not_in_the_snapshot() {
+        let mut tasks = vec![
+            github_issue_task("a/b", &json!({ "number": 1, "title": "P", "state": "open", "created_at": "t", "updated_at": "t" })).expect("task"),
+            github_issue_task("a/b", &json!({ "number": 2, "title": "C", "state": "open", "parent_issue_url": "https://api.github.com/repos/a/b/issues/1", "created_at": "t", "updated_at": "t" })).expect("task"),
+            github_issue_task("a/b", &json!({ "number": 3, "title": "Orphan", "state": "open", "parent_issue_url": "https://api.github.com/repos/a/b/issues/99", "created_at": "t", "updated_at": "t" })).expect("task"),
+        ];
+        detach_missing_parents(&mut tasks);
+        assert_eq!(tasks[1].parent.as_deref(), Some("github:a/b#1"));
+        assert_eq!(tasks[2].parent, None);
     }
 
     #[test]

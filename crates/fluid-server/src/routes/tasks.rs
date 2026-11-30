@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, Query, State},
 };
 use fluid_core::{
-    ForgeKind, Task, TaskBrief, TaskContext, TaskDraft, TaskPatch, TaskProviderManifest, TaskQuery,
+    Task, TaskBrief, TaskContext, TaskDraft, TaskPatch, TaskProviderManifest, TaskQuery,
     TaskSource, TaskStatus, make_brief, provider_manifests, serialize_local_markdown,
 };
 use serde::Deserialize;
@@ -106,39 +106,7 @@ pub(crate) async fn create_task(
         None => target.filter(|target| target.connected),
     };
     if let Some(target) = remote {
-        if draft.parent.is_some() {
-            return Err(ApiError::bad_request(
-                "forge issues cannot be created as sub-tasks yet",
-            ));
-        }
-        if draft.milestone.is_some() {
-            return Err(ApiError::bad_request(
-                "forge issues cannot be created with a milestone yet",
-            ));
-        }
-        let issue = state
-            .forge()
-            .create_issue(
-                target.kind,
-                &target.slug,
-                &draft.title,
-                &draft.body,
-                &draft.labels,
-            )
-            .await
-            .map_err(|error| ApiError::internal(error.to_string()))?;
-        let task = match target.kind {
-            ForgeKind::GitHub => fluid_core::github_issue_task(&target.slug, &issue),
-            ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, &issue),
-        }
-        .ok_or_else(|| ApiError::internal("forge returned an issue the board cannot display"))?;
-        state
-            .workspace()
-            .await
-            .tasks
-            .write()
-            .await
-            .upsert(task.clone());
+        let task = super::task_forge::create_remote(&state, &target, &draft).await?;
         return Ok(Json(task));
     }
     let workspace = state.workspace().await;

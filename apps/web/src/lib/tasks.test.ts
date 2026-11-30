@@ -7,6 +7,7 @@ import {
   latestSessionForTask,
   nextStatus,
   openCount,
+  parentLabel,
   sourceMark,
   taskDescription,
   taskOpenUrl,
@@ -198,5 +199,12 @@ describe('autoworkDisabledReason', () => {
   it('refuses closed or in-flight forge issues', () => {
     expect(autoworkDisabledReason({ source: 'github', status: 'done' })).toMatch(/open Todo/);
     expect(autoworkDisabledReason({ source: 'github', status: 'in_progress' })).toMatch(/open Todo/);
+  });
+});
+
+describe('parentLabel', () => {
+  it('shows the issue number of a forge parent and the key of a local one', () => {
+    expect(parentLabel('github:badetitou/fluid-coding#135')).toBe('#135');
+    expect(parentLabel('local:12')).toBe('local:12');
   });
 });

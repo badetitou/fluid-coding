@@ -180,6 +180,9 @@ fn response(kind: ForgeKind, method: &str, path: &str) -> (u16, String) {
     let route = path.split('?').next().unwrap_or(path);
     let key = match (method, kind, route) {
         ("POST", ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/issues") => "createdIssue",
+        ("POST", ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/issues/135/sub_issues") => {
+            "createdIssue"
+        }
         ("POST", ForgeKind::GitLab, "/api/v4/projects/group%2Fproj/issues") => "createdIssue",
         (
             "PATCH",
