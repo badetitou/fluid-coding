@@ -1,5 +1,6 @@
 import type { TaskIntakeMessage, TaskIntakeQuestion } from '@fluid-coding/contracts';
 import { IntakeQuestionCard } from './agent/IntakeQuestionCard';
+import { Markdown } from './agent/Markdown';
 
 interface TaskIntakeChatViewProps {
   messages: TaskIntakeMessage[];
@@ -23,7 +24,7 @@ export function TaskIntakeChatView({
         {messages.map((message, index) => (
           <li key={index} className={`task-intake-turn ${message.role}`}>
             <span className="task-intake-role">{message.role === 'user' ? 'You' : 'Agent'}</span>
-            <p>{message.content}</p>
+            <Markdown source={message.content} />
           </li>
         ))}
       </ol>

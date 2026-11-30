@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { prefersReducedMotion } from '../../pages/now/chatMode';
 import { AgentActivity } from '../agent/AgentActivity';
+import { Markdown } from '../agent/Markdown';
 import { IntakeQuestionCard } from '../agent/IntakeQuestionCard';
 import { ProposalCard } from './ProposalCard';
 import { hasProposal } from '../../pages/now/taskComposer';
@@ -37,7 +38,7 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
         {(asking ? messages.slice(0, -1) : messages).map((message, index) => (
           <li key={index} className={`now-msg ${message.role === 'user' ? 'user' : 'agent'}`}>
             <span className="now-msg-who">{message.role === 'user' ? 'You' : agentLabel}</span>
-            <p className="now-msg-body">{message.content}</p>
+            <Markdown className="now-msg-body" source={message.content} />
           </li>
         ))}
         {asking ? (

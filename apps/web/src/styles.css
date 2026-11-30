@@ -717,6 +717,20 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .typing-indicator i:nth-child(2) { animation-delay: .14s; }
 .agent-working { display: grid; gap: 2px; }
 .is-streaming::after { content: "▍"; margin-left: 2px; color: var(--violet); animation: caret 1s steps(2) infinite; }
+/* Markdown in chat messages (#143). Colours come from theme tokens only, so light and dark both apply. */
+.chat-markdown { display: grid; gap: 7px; min-width: 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.chat-markdown > * { margin: 0; }
+.chat-markdown h3, .chat-markdown h4, .chat-markdown h5 { color: var(--ink); font-weight: 700; letter-spacing: -0.01em; }
+.chat-markdown h3 { font-size: 14px; }
+.chat-markdown h4 { font-size: 13.5px; }
+.chat-markdown h5 { font-size: 13px; }
+.chat-markdown ul, .chat-markdown ol { display: grid; gap: 3px; padding-left: 20px; }
+.chat-markdown strong { color: var(--ink); font-weight: 700; }
+.chat-markdown a { color: var(--teal); text-decoration: underline; text-underline-offset: 2px; }
+.chat-markdown code { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-3); color: var(--ink); font: 12px var(--mono); }
+.chat-markdown pre { overflow-x: auto; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-3); }
+.chat-markdown pre code { padding: 0; border: 0; background: none; color: var(--ink); white-space: pre; }
+.chat-markdown--streaming > :last-child::after { content: "▍"; margin-left: 2px; color: var(--violet); animation: caret 1s steps(2) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 .tool-calls { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 12px; }
 .tool-calls > summary { cursor: pointer; padding: 6px 10px; color: var(--ink-2); }
@@ -1173,7 +1187,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-chat-empty { margin: 0; color: var(--ink-3); font-size: 13px; }
 .now-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(78%, 620px); }
 .now-msg-who { color: var(--ink-2); font-size: 11px; }
-.now-msg-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.now-msg-body { margin: 0; overflow-wrap: anywhere; line-height: 1.55; }
 .now-msg.user { align-self: flex-end; align-items: flex-end; }
 .now-msg.user .now-msg-body { padding: 8px 13px; border-radius: 14px 14px 4px 14px; border: 1px solid var(--teal); background: var(--teal-dim); color: var(--ink); }
 .now-msg.agent { align-self: flex-start; max-width: min(88%, 680px); }

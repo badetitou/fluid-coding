@@ -7,6 +7,7 @@ import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { canSend, composerHint, hasProposal, sendLabel, shortcutSends, visibleTurns } from '../../pages/now/taskComposer';
 import { ChatField } from '../agent/ChatField';
 import { IntakeQuestionCard } from '../agent/IntakeQuestionCard';
+import { Markdown } from '../agent/Markdown';
 import { ProposalCard } from './ProposalCard';
 
 interface TaskComposerProps {
@@ -66,7 +67,7 @@ export function TaskComposer({ controller, projectName, chat, inChat = false }: 
         {(inChat ? [] : visibleTurns(messages)).map((message, index) => (
           <li key={index} className={`task-intake-turn ${message.role}`}>
             <span className="task-intake-role">{message.role === 'user' ? 'You' : 'Agent'}</span>
-            <p>{message.content}</p>
+            <Markdown source={message.content} />
           </li>
         ))}
       </ol>
