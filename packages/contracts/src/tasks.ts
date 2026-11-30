@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { agentQuestionSchema } from './agents';
+
 // Tasks are the bridge between code, agents and the project board. The wire shape is owned by
 // Rust (`fluid-core`); these schemas validate it at the web/MCP boundary.
 
@@ -256,10 +258,12 @@ export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
 /**
  * The agent's answer: a reply to show, and a draft once it has enough detail. `set` proposes several
  * linked issues instead of one `draft`; each reply carries the complete proposal of the round.
+ * `questions` reuses the dock's `AgentQuestion` shape; an answer without it still has none.
  */
 export const taskIntakeReplySchema = z.object({
   reply: z.string().min(1),
   draft: taskIntakeDraftSchema.nullable(),
   set: z.array(taskIntakeSetItemSchema).nullable().default(null),
+  questions: z.array(agentQuestionSchema).default([]),
 });
 export type TaskIntakeReply = z.infer<typeof taskIntakeReplySchema>;

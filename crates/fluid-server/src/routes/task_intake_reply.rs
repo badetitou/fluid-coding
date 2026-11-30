@@ -18,11 +18,17 @@ pub(crate) fn build_prompt(messages: &[IntakeMessage], current: &[IntakeSetItem]
          \"body\": \"<markdown with Context, Acceptance criteria as - [ ] items, and Out of scope>\", \
          \"subtasks\": [\"<small step>\"]}, \"set\": null | [{\"ref\": \"<short unique id, e.g. a>\", \
          \"title\": \"<one-line outcome>\", \"body\": \"<markdown>\", \
-         \"parent\": null | \"<ref of a parent issue in the set>\", \"related\": [\"<ref of a linked issue>\"]}]}\n\
+         \"parent\": null | \"<ref of a parent issue in the set>\", \"related\": [\"<ref of a linked issue>\"]}], \
+         \"questions\": [] | [{\"id\": \"<unique id>\", \"items\": [{\"key\": \"<answer key>\", \
+         \"header\": \"<short label>\", \"question\": \"<what you ask>\", \
+         \"options\": [{\"value\": \"<stored value>\", \"label\": \"<shown label>\", \"description\": \"<hint>\"}], \
+         \"multiple\": false, \"custom\": false}]}]}\n\
          Use \"draft\" for one issue. Use \"set\" when the idea needs several issues: either linked issues \
          without a parent (\"related\"), or child issues whose \"parent\" is another issue you propose. \
-         Never fill both. Each reply carries the complete proposal for this round: set \"draft\" and \"set\" \
-         to null while you still need answers, and return the whole set again when you change it.\n\
+         Never fill both. Use \"questions\" for the choices you need before drafting: one item per detail, \
+         2 to 5 options each, \"multiple\" for several choices and \"custom\" to allow typed answers. \
+         A question round sets \"draft\" and \"set\" to null; once the user answers, return \
+         \"questions\": [] with the complete proposal for this round.\n\
          Put your whole answer in \"reply\". Never answer with agent, session, patches, messages or \
          narrative fields.\n",
     );
@@ -67,6 +73,7 @@ pub(crate) fn parse_reply(text: &str) -> Result<IntakeReply, String> {
             reply: plain.to_string(),
             draft: None,
             set: None,
+            questions: Vec::new(),
         });
     };
     reply.reply = reply.reply.trim().to_string();
@@ -151,5 +158,6 @@ fn plain_messages(messages: &[Value]) -> Option<IntakeReply> {
         reply: texts.join("\n\n"),
         draft: None,
         set: None,
+        questions: Vec::new(),
     })
 }

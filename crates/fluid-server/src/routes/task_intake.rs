@@ -9,7 +9,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{AgentPort, AgentRequest, TrustMode};
+use fluid_core::{AgentPort, AgentQuestion, AgentRequest, TrustMode};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppState, agents, error::ApiError};
@@ -54,13 +54,17 @@ pub(crate) struct IntakeDraft {
 }
 
 /// The agent's answer for this round. `draft` and `set` are the complete proposal: an absent one
-/// withdraws what the user saw before. A set holds several linked issues (#99).
+/// withdraws what the user saw before. A set holds several linked issues (#99). `questions` reuses
+/// `AgentQuestion` from `fluid-core`: the questions travel in this JSON contract, not as provider
+/// tool events, so every `AgentPort` provider can ask them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct IntakeReply {
     pub reply: String,
     pub draft: Option<IntakeDraft>,
     #[serde(default)]
     pub set: Option<Vec<IntakeSetItem>>,
+    #[serde(default)]
+    pub questions: Vec<AgentQuestion>,
 }
 
 /// The run starts in the background: the client gets this at once, then follows the pending turn.

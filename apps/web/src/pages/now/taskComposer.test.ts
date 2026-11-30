@@ -22,8 +22,8 @@ const draft: TaskIntakeDraft = {
   subtasks: ['Parse', 'Write', 'Test', 'Docs', 'Review', 'Ship', 'Announce'],
 };
 
-const question: TaskIntakeReply = { reply: 'Which format?', draft: null, set: null };
-const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft, set: null };
+const question: TaskIntakeReply = { reply: 'Which format?', draft: null, set: null, questions: [] };
+const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft, set: null, questions: [] };
 const streaming = [{ prompt: 'Export', messages: ['Reading the brief'], tools: [], pending: true }] as unknown as ChatTurn[];
 
 /** Sends `text` and returns the state with the request in flight. */
@@ -118,7 +118,7 @@ describe('composerReducer', () => {
 
   it('shows a plain-text agent reply as the assistant turn', () => {
     const asking = sending(initialComposerState, 'Export');
-    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null, set: null };
+    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null, set: null, questions: [] };
     const next = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: plain });
     expect(next.error).toBeNull();
     expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: plain.reply });
@@ -305,7 +305,7 @@ const setItems: TaskIntakeSetItem[] = [
   { ref: 'p', title: 'Export', body: '', parent: null, related: [] },
   { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
 ];
-const setProposal: TaskIntakeReply = { reply: 'Two issues.', draft: null, set: setItems };
+const setProposal: TaskIntakeReply = { reply: 'Two issues.', draft: null, set: setItems, questions: [] };
 
 describe('a proposed set (#99)', () => {
   it('counts as a proposal, so it can be created only from proposed', () => {
@@ -323,7 +323,7 @@ describe('a proposed set (#99)', () => {
   it('a later reply without a set withdraws it, as it does for a draft', () => {
     const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
     const again = composerReducer(sending(proposed, 'Only the export'), {
-      type: 'intake-ok', request: 2, reply: { reply: 'Which format?', draft: null, set: null },
+      type: 'intake-ok', request: 2, reply: { reply: 'Which format?', draft: null, set: null, questions: [] },
     });
     expect(again).toMatchObject({ phase: 'idle', set: [] });
   });
@@ -331,7 +331,7 @@ describe('a proposed set (#99)', () => {
   it('a reply with a new set replaces the whole set', () => {
     const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
     const edited = composerReducer(sending(proposed, 'Add a docs issue'), {
-      type: 'intake-ok', request: 2, reply: { reply: 'Added.', draft: null, set: [...setItems, { ref: 'd', title: 'Docs', body: '', parent: null, related: [] }] },
+      type: 'intake-ok', request: 2, reply: { reply: 'Added.', draft: null, set: [...setItems, { ref: 'd', title: 'Docs', body: '', parent: null, related: [] }], questions: [] },
     });
     expect(edited.set.map((item) => item.ref)).toEqual(['p', 'c', 'd']);
   });
