@@ -9,7 +9,7 @@ use axum::{
 };
 use fluid_core::{
     AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
-    is_absolute_attachment_path,
+    TrustMode, is_absolute_attachment_path,
 };
 use fluid_index::{check_attachments, describe_attachment};
 use serde::{Deserialize, Serialize};
@@ -123,6 +123,64 @@ fn describe_picked(path: &str) -> Result<AttachmentRef, ApiError> {
     Ok(describe_attachment(path))
 }
 
+/// Where a chat run works (ADR-0040). In `edit` or `auto` the run works in the task's worktree: the
+/// existing one, or a new one created on the first message of a task that is in the workspace, as Start
+/// work does. `propose`, and a chat that is not about a task, stay read-only in the active project.
+async fn chat_workdir(
+    state: &AppState,
+    request: &AgentRequest,
+) -> Result<Option<agents::Workdir>, ApiError> {
+    let Some(project) = state.inner.projects.read().await.active() else {
+        return Ok(None);
+    };
+    if request.trust != TrustMode::Propose {
+        if let Some(workdir) = task_worktree(state, &project, &request.task_key).await? {
+            return Ok(Some(workdir));
+        }
+    }
+    Ok(Some(agents::Workdir::Project(PathBuf::from(
+        project.workspace_root,
+    ))))
+}
+
+/// The task's worktree, created when missing. `None` when the key is not a task of the workspace.
+async fn task_worktree(
+    state: &AppState,
+    project: &fluid_core::Project,
+    key: &str,
+) -> Result<Option<agents::Workdir>, ApiError> {
+    if let Some(path) = fluid_index::existing_task_worktree(project, key) {
+        return Ok(Some(agents::Workdir::TaskWorktree(path)));
+    }
+    let workspace = state.workspace().await;
+    let Some(task) = workspace.tasks.read().await.get(key).cloned() else {
+        return Ok(None);
+    };
+    let branch = task
+        .branch
+        .clone()
+        .unwrap_or_else(|| fluid_core::branch_name(&task));
+    let worktree_project = project.clone();
+    let worktree_key = task.key.clone();
+    let worktree_branch = branch.clone();
+    let worktree = tokio::task::spawn_blocking(move || {
+        fluid_index::start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
+    // Start work records the branch and moves the task to In Progress; a chat run on it does the same.
+    super::task_local::mark_started(state, &task, &branch).await?;
+    Ok(Some(agents::Workdir::TaskWorktree(worktree.path)))
+}
+
+/// Patches and checkpoints of a worktree run target that worktree; a project run targets the project.
+fn patch_root(workdir: Option<&agents::Workdir>) -> Option<PathBuf> {
+    match workdir {
+        Some(agents::Workdir::TaskWorktree(path)) => Some(path.clone()),
+        Some(agents::Workdir::Project(_)) | None => None,
+    }
+}
+
 pub(crate) async fn run(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -132,17 +190,13 @@ pub(crate) async fn run(
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
     prepare_attachments(&mut request)?;
-    let cwd = {
-        let projects = state.inner.projects.read().await;
-        projects
-            .active()
-            .map(|project| agents::Workdir::Project(PathBuf::from(project.workspace_root)))
-    };
-    let agent = agents::build(&id, &state.inner.settings_path, cwd)
+    let workdir = chat_workdir(&state, &request).await?;
+    let root = patch_root(workdir.as_ref());
+    let agent = agents::build(&id, &state.inner.settings_path, workdir)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
     let provider = response.agent.clone();
-    agents::record_run(&state, &provider, &request, &mut response, None).await?;
+    agents::record_run(&state, &provider, &request, &mut response, root).await?;
     Ok(Json(response))
 }
 
@@ -157,13 +211,9 @@ pub(crate) async fn start(
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
     prepare_attachments(&mut request)?;
-    let cwd = {
-        let projects = state.inner.projects.read().await;
-        projects
-            .active()
-            .map(|project| agents::Workdir::Project(PathBuf::from(project.workspace_root)))
-    };
-    let agent = agents::build(&id, &state.inner.settings_path, cwd)
+    let workdir = chat_workdir(&state, &request).await?;
+    let root = patch_root(workdir.as_ref());
+    let agent = agents::build(&id, &state.inner.settings_path, workdir)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let conversation_id = request
         .conversation_id
@@ -181,7 +231,7 @@ pub(crate) async fn start(
         state.clone(),
         agent,
         request,
-        None,
+        root,
     ));
     Ok(Json(StartAgentResponse {
         conversation_id,
@@ -413,3 +463,7 @@ mod attachment_tests {
         assert_eq!(attachment.status, Some(AttachmentStatus::Missing));
     }
 }
+
+#[cfg(test)]
+#[path = "agents_workdir_tests.rs"]
+mod workdir_tests;

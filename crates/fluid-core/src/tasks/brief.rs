@@ -115,6 +115,16 @@ pub fn review_comment_prompt(brief: &TaskBrief, task: &Task, comment: &str) -> S
     prompt
 }
 
+/// The prompt when the reviewer asks for a merge conflict fix on a task branch: the handoff again,
+/// then the fix instruction, so the agent merges the base in, resolves the conflicts and commits.
+pub fn merge_conflict_prompt(brief: &TaskBrief, task: &Task) -> String {
+    let mut prompt = handoff_prompt_for(brief, task);
+    prompt.push_str(
+        "\n\nFix the merge conflict on this task branch: merge the base branch in, resolve every conflicting file, run the brief checks, and commit the resolution on this branch.",
+    );
+    prompt
+}
+
 pub fn section(body: &str, name: &str) -> String {
     let lines = body.lines().map(str::trim_end).collect::<Vec<_>>();
     let heading = format!("## {}", name.to_ascii_lowercase());
@@ -226,6 +236,15 @@ mod tests {
         assert!(prompt.starts_with(&handoff_prompt_for(&brief, &task)));
         assert!(prompt.contains("Review comment from the user"));
         assert!(prompt.ends_with("Rename the helper."));
+    }
+
+    #[test]
+    fn a_merge_conflict_fix_follows_the_handoff_and_names_the_conflict() {
+        let task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
+        let brief = make_brief(&task, &TaskContext::default());
+        let prompt = merge_conflict_prompt(&brief, &task);
+        assert!(prompt.starts_with(&handoff_prompt_for(&brief, &task)));
+        assert!(prompt.contains("Fix the merge conflict on this task branch"));
     }
 
     #[test]
