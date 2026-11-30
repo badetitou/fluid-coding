@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-11-27
+Updated: 2026-11-30
 
 ## Now
 
@@ -217,6 +217,13 @@ Updated: 2026-11-27
   intake endpoint always proposes a draft with no attached files.
 - Chat history is durable per project in `.fluid-coding/sessions/`: successful runs append atomic
   JSON records, and the dock can list, reopen, rename, and delete conversations across restarts.
+- **Linked chats open from the task detail** (#131): each chat in `TaskChats` is a button labelled with
+  its title; clicking it sends an explicit, typed `fluid:conversation-handoff` event, buffered like
+  `takePendingTaskWork` until the lazy dock mounts. The dock selects Chat and calls the same
+  `openSession(id)` as History (running turns keep being polled), so a following message continues that
+  conversation with its recorded `taskKey`. This is a user-triggered handoff, not a shared active state
+  between Now and the dock: no work is announced, no status or file changes, and the read errors stay
+  visible in the panel and the dock.
 - **Structure Analysis shows a signed delta** ([ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md)):
   `/api/model/analysis` now compares cycles, self-calls, isolated entities, entities and relations
   with the target branch of the current branch's open PR/MR, falling back to `HEAD` and to an
@@ -297,8 +304,10 @@ Updated: 2026-11-27
   change with its PR/MR target branch, or `HEAD` when unknown, never with invented counts.
 - [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md): task intake runs durably in the
   background; Now and the dock share the polling hook and activity renderer, not an active conversation.
+  Opening a stored conversation is an explicit user handoff, never shared state.
 - [ADR-0038](./docs/decisions/ADR-0038-shared-chat-field.md): Home and the dock share one chat field
-  and provider/model selection, but keep independent intake and agent flows.
+  and provider/model selection, but keep independent intake and agent flows; an explicit handoff opens
+  a conversation in the dock without giving Home a shared active id.
 - [ADR-0029](./docs/decisions/ADR-0029-start-work-task-worktree.md): Start Work runs the configured
   agent in an isolated per-task worktree, never over the dirty main checkout.
 - [ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md): Ollama is a selectable local LLM provider;
