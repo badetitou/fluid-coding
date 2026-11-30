@@ -9,6 +9,7 @@ pub mod change;
 pub mod change_tree;
 pub mod checks;
 pub mod diff;
+pub mod html_text;
 pub mod impact;
 pub mod language;
 pub mod matrix;
