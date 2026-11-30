@@ -86,7 +86,11 @@ pub(super) async fn converse(
                 let kind = request.tool_call.fields.kind;
                 let fields = &request.tool_call.fields;
                 let delegate = on_permission.lead.is_some()
-                    && permission::is_delegate_call(fields.name.as_deref(), fields.title.as_deref());
+                    && permission::is_delegate_call(
+                        fields.name.as_deref(),
+                        fields.title.as_deref(),
+                        fields.raw_input.as_ref(),
+                    );
                 let chosen = if on_permission.is_cancelled() {
                     None
                 } else if delegate {

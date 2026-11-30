@@ -27,7 +27,26 @@ pub(super) fn allows(access: Access, kind: Option<ToolKind>) -> bool {
 /// Whether a call is the `delegate` tool of fluid's own MCP server (ADR-0054). ACP names no server in a
 /// permission request, so the call's name or title must carry both words (`fluid_delegate`,
 /// `mcp__fluid__delegate`, `fluid: delegate`). Only a team lead is ever offered this server.
-pub(super) fn is_delegate_call(name: Option<&str>, title: Option<&str>) -> bool {
+///
+/// opencode 2.4.2 names the call `execute` (name and title) and puts the call in the raw input as
+/// `{ "code": "... await tools.fluid.delegate({ member, task }) ..." }`. That counts only when the
+/// script makes no other `tools.` call, so a script that also runs a shell tool is not widened.
+pub(super) fn is_delegate_call(
+    name: Option<&str>,
+    title: Option<&str>,
+    raw_input: Option<&serde_json::Value>,
+) -> bool {
+    named_delegate(name, title) || raw_input.is_some_and(only_delegates)
+}
+
+fn only_delegates(input: &serde_json::Value) -> bool {
+    let Some(code) = input.get("code").and_then(serde_json::Value::as_str) else {
+        return false;
+    };
+    crate::agents::team::delegate_args(input).is_some() && code.matches("tools.").count() == 1
+}
+
+fn named_delegate(name: Option<&str>, title: Option<&str>) -> bool {
     [name, title].into_iter().flatten().any(|text| {
         let lower = text.to_ascii_lowercase();
         let words: Vec<&str> = lower

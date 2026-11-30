@@ -238,3 +238,32 @@ fn started_calls_hand_out_their_raw_input_once() {
     assert_eq!(started[0].1["member"], "builder");
     assert!(mapper.drain_started().is_empty());
 }
+
+/// The real recording (opencode 2.4.2, `fixtures/acp/opencode-2.4.2-mcp-delegate.jsonl`): the
+/// lead's `delegate` call is announced as `execute` with an empty raw input, and the arguments
+/// only arrive with the first update.
+#[test]
+fn the_recorded_opencode_call_is_matched_by_the_bridge_arguments() {
+    let mut mapper = Mapper::default();
+    let mut observed = Vec::new();
+    for line in include_str!("../../../fixtures/acp/opencode-2.4.2-mcp-delegate.jsonl").lines() {
+        mapper.params(&serde_json::from_str(line).expect("recorded line"));
+        observed.extend(mapper.drain_started());
+    }
+    let calls: Vec<_> = observed
+        .iter()
+        .filter_map(|(id, input)| {
+            crate::agents::team::delegate_args(input).map(|args| (id.as_str(), args))
+        })
+        .collect();
+    assert_eq!(
+        calls,
+        [(
+            "call_c63ea04670df47c2b631380b",
+            (
+                "reviewer".to_string(),
+                "Count the files in the repo root (not .git) and report the number".to_string()
+            )
+        )]
+    );
+}

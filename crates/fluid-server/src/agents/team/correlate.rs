@@ -26,10 +26,70 @@ fn text<'a>(input: &'a Value, key: &str) -> Option<&'a str> {
     input.get(key).and_then(Value::as_str).map(str::trim)
 }
 
+/// `{ member, task }` of a `delegate` call, whichever way the agent shows it. Most agents put the MCP
+/// tool's arguments in the raw input. opencode 2.4.2 wraps every MCP tool in an `execute` call whose
+/// raw input is `{ "code": "await tools.fluid.delegate({ member: \"..\", task: \"..\" })" }`.
+pub(crate) fn delegate_args(input: &Value) -> Option<(String, String)> {
+    if let (Some(member), Some(task)) = (text(input, "member"), text(input, "task")) {
+        return Some((member.to_string(), task.to_string()));
+    }
+    let code = input.get("code")?.as_str()?;
+    let call = code.find("fluid.delegate(")?;
+    let rest = &code[call..];
+    Some((field(rest, "member")?, field(rest, "task")?))
+}
+
+/// The string literal after `key:` in a JavaScript object literal; the key may be quoted.
+fn field(source: &str, key: &str) -> Option<String> {
+    let mut from = 0;
+    while let Some(found) = source[from..].find(key) {
+        let start = from + found;
+        from = start + key.len();
+        let before = source[..start].chars().next_back();
+        if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+            continue;
+        }
+        let after = source[from..].trim_start_matches(['"', '\'', '`']);
+        let Some(value) = after.trim_start().strip_prefix(':') else {
+            continue;
+        };
+        return literal(value.trim_start()).map(|text| text.trim().to_string());
+    }
+    None
+}
+
+/// The contents of the quoted string at the start of `source`, escapes resolved.
+fn literal(source: &str) -> Option<String> {
+    let mut chars = source.chars();
+    let quote = chars.next().filter(|c| matches!(c, '"' | '\'' | '`'))?;
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            c if c == quote => return Some(out),
+            '\\' => match chars.next()? {
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                'r' => out.push('\r'),
+                'u' => {
+                    let hex: String = chars.by_ref().take(4).collect();
+                    out.push(
+                        u32::from_str_radix(&hex, 16)
+                            .ok()
+                            .and_then(char::from_u32)?,
+                    );
+                }
+                other => out.push(other),
+            },
+            c => out.push(c),
+        }
+    }
+    None
+}
+
 impl TeamRun {
     /// Called by the ACP adapter for each call the lead starts, with the call's raw input.
     pub(crate) fn observe_call(&self, id: &str, input: &Value) {
-        let (Some(member), Some(task)) = (text(input, "member"), text(input, "task")) else {
+        let Some((member, task)) = delegate_args(input) else {
             return;
         };
         self.calls
@@ -37,8 +97,8 @@ impl TeamRun {
             .unwrap_or_else(PoisonError::into_inner)
             .push(Observed {
                 id: id.to_string(),
-                member: member.to_string(),
-                task: task.to_string(),
+                member,
+                task,
                 claimed: false,
             });
     }
@@ -89,5 +149,32 @@ impl TeamRun {
             }));
         }
         id
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn plain_arguments_are_read_directly() {
+        let input = json!({ "member": " reviewer ", "task": "count" });
+        assert_eq!(
+            delegate_args(&input),
+            Some(("reviewer".into(), "count".into()))
+        );
+        assert_eq!(delegate_args(&json!({ "command": "ls" })), None);
+    }
+
+    #[test]
+    fn opencodes_execute_wrapper_is_unwrapped_to_the_same_arguments() {
+        let code = "const answer = await tools.fluid.delegate({\n  member: \"reviewer\",\n  task: \"Say \\\"hi\\\"\\nthen stop\"\n});\nreturn answer;";
+        assert_eq!(
+            delegate_args(&json!({ "code": code })),
+            Some(("reviewer".into(), "Say \"hi\"\nthen stop".into()))
+        );
+        let other = "await tools.github.search({ member: \"x\", task: \"y\" })";
+        assert_eq!(delegate_args(&json!({ "code": other })), None);
     }
 }

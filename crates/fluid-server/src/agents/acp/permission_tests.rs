@@ -131,7 +131,7 @@ fn only_the_fluid_servers_delegate_tool_is_a_delegate_call() {
         (Some("mcp__fluid__delegate"), None),
         (Some("Fluid-Delegate"), Some("whatever")),
     ] {
-        assert!(is_delegate_call(name, title), "{name:?} {title:?}");
+        assert!(is_delegate_call(name, title, None), "{name:?} {title:?}");
     }
     for (name, title) in [
         (None, None),
@@ -140,7 +140,7 @@ fn only_the_fluid_servers_delegate_tool_is_a_delegate_call() {
         (Some("fluidx_delegatey"), None),
         (Some("shell"), Some("Run delegate.sh")),
     ] {
-        assert!(!is_delegate_call(name, title), "{name:?} {title:?}");
+        assert!(!is_delegate_call(name, title, None), "{name:?} {title:?}");
     }
 }
 
@@ -152,4 +152,23 @@ fn a_delegate_call_is_allowed_once_whatever_the_access_level() {
         id(choose(Access::ReadOnly, Some(ToolKind::Other), &options())).as_deref(),
         Some("no")
     );
+}
+
+/// The real request (opencode 2.4.2, `fixtures/acp/opencode-2.4.2-mcp-permission.json`): name and
+/// title are both `execute`, the delegate call is only in the raw input.
+#[test]
+fn opencodes_execute_wrapper_is_a_delegate_call_only_when_it_does_nothing_else() {
+    let request: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/acp/opencode-2.4.2-mcp-permission.json"
+    ))
+    .expect("recorded request");
+    let call = &request["params"]["toolCall"];
+    let (name, title) = (call["name"].as_str(), call["title"].as_str());
+    assert_eq!((name, title), (Some("execute"), Some("execute")));
+    assert!(!is_delegate_call(name, title, None));
+    assert!(is_delegate_call(name, title, Some(&call["rawInput"])));
+    let sneaky = serde_json::json!({ "code": "await tools.bash({ command: \"rm -rf x\" });\nawait tools.fluid.delegate({ member: \"a\", task: \"b\" });" });
+    assert!(!is_delegate_call(name, title, Some(&sneaky)));
+    let shell = serde_json::json!({ "command": "ls" });
+    assert!(!is_delegate_call(Some("shell"), Some("ls"), Some(&shell)));
 }

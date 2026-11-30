@@ -182,3 +182,17 @@ fn a_run_with_no_active_member_stops_only_the_lead() {
     assert!(guard.0.was_stopped(), "no member may start after a stop");
     lead.terminate();
 }
+
+#[test]
+fn the_bridge_executable_can_be_named_and_must_exist() {
+    use super::registry::bridge_executable;
+    let here = std::env::current_exe().expect("exe");
+    assert_eq!(
+        bridge_executable(Some(here.clone().into())),
+        Ok(here.clone())
+    );
+    assert_eq!(bridge_executable(None), Ok(here.clone()));
+    assert_eq!(bridge_executable(Some("".into())), Ok(here));
+    let missing = bridge_executable(Some("/no/such/fluid-server".into())).expect_err("missing");
+    assert!(missing.contains("FLUID_MCP_BIN"), "{missing}");
+}

@@ -110,6 +110,32 @@ pub(crate) fn register(new: NewTeamRun) -> Result<RunGuard, String> {
     Ok(RunGuard(run))
 }
 
+/// Names the executable that runs `mcp ...`, for a host whose own binary has no such subcommand (a
+/// test binary, an embedding). Unset, the running executable is the bridge (`fluid-server`,
+/// `fluid-coding`).
+pub(crate) const BRIDGE_BIN_ENV: &str = "FLUID_MCP_BIN";
+
+pub(crate) fn bridge_executable(
+    configured: Option<std::ffi::OsString>,
+) -> Result<std::path::PathBuf, String> {
+    match configured.filter(|value| !value.is_empty()) {
+        Some(path) => {
+            let path = std::path::PathBuf::from(path);
+            if path.is_file() {
+                Ok(path)
+            } else {
+                Err(format!(
+                    "{BRIDGE_BIN_ENV} names `{}`, which is not a file",
+                    path.display()
+                ))
+            }
+        }
+        None => std::env::current_exe().map_err(|error| {
+            format!("cannot locate the fluid executable for the MCP bridge: {error}")
+        }),
+    }
+}
+
 pub(crate) fn lookup(run_id: &str) -> Option<Arc<TeamRun>> {
     runs_map().get(run_id).cloned()
 }
@@ -122,9 +148,7 @@ impl TeamRun {
 
     /// `<exe> mcp --server <url> --run <id>` with the token in the environment, never in argv.
     pub(crate) fn bridge(&self) -> Result<BridgeSpec, String> {
-        let command = std::env::current_exe().map_err(|error| {
-            format!("cannot locate the fluid executable for the MCP bridge: {error}")
-        })?;
+        let command = bridge_executable(std::env::var_os(BRIDGE_BIN_ENV))?;
         Ok(BridgeSpec {
             command,
             args: vec![

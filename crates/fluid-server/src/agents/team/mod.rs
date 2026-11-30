@@ -20,10 +20,13 @@ mod providers;
 mod registry;
 
 #[cfg(test)]
+mod real_tests;
+#[cfg(test)]
 mod scripted_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use correlate::delegate_args;
 pub(crate) use delegate::{DelegateError, delegate};
 pub(crate) use lead::run_lead;
 pub(crate) use registry::{BridgeSpec, TeamRun, lookup, stop_children};
