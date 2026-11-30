@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { AgentTrustMode, Now } from '@fluid-coding/contracts';
 import { codingApi } from '../../api/coding';
 import { api } from '../../api/tasks';
-import { announceOpenDock, announceTaskWorkStarted } from '../../lib/agentEvents';
+import { announceConversationHandoff, announceOpenDock, announceTaskWorkStarted } from '../../lib/agentEvents';
 
 /** Home applies a patch the user clicked Apply on, so it runs at edit trust (propose never applies). */
 const APPLY_TRUST: AgentTrustMode = 'edit';
@@ -66,20 +66,11 @@ export function useNowActions(now: Now | null, refetch: (force?: boolean) => voi
     [refetch],
   );
 
-  const openConversation = useCallback(
-    (sessionId: string) => {
-      const agent = now?.currentAgent;
-      const task = now?.currentTask;
-      announceTaskWorkStarted({
-        taskKey: agent?.taskKey ?? '',
-        conversationId: sessionId,
-        branch: task?.branch ?? '',
-        worktree: task?.worktree ?? '',
-        agent: agent?.provider ?? '',
-      });
-    },
-    [now],
-  );
+  // Opening a past conversation is a handoff, not the start of a run: the dock loads the session and
+  // keeps its own tab, mode and worktree context (ADR-0038/ADR-0045).
+  const openConversation = useCallback((sessionId: string) => {
+    announceConversationHandoff({ conversationId: sessionId });
+  }, []);
 
   return {
     startingKey,

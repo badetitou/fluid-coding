@@ -26,7 +26,8 @@ flows must stay independent: sending in one does not select a conversation in th
 
 2. **Keep the two flows separate.** The dock keeps its local `useAgentWorkbench` reducer and server
    sessions. Home keeps the pure `taskComposer` reducer through `createComposerRunner` and its draft
-   card. No browser-local conversation store, no new selection events and no shared active id.
+   card. No browser-local conversation store, no implicit selection events and no shared active id
+   (the explicit handoff added below is the sole exception, and it only targets the dock).
 
 3. **Provider and model are genuinely shared.** `hooks/useChatSettings.ts` reads and patches the same
    machine-level General settings as the dock and Settings → General, and listens to both settings
@@ -62,6 +63,11 @@ Negative:
 - The two fields still have different send shortcuts and separate state. A change to `ChatField`
   affects both surfaces and needs both test paths.
 - Settings loads asynchronously in Home; the initial render shows "loading…" in the provider chip.
+- Opening a stored conversation, from Home's current agent or from a task's chat list, is an explicit
+  user-triggered handoff (`fluid:conversation-handoff`), buffered until the lazy dock mounts. It only
+  calls the dock's `openSession(id)`: Home gains no dock tabs, session list or shared active id, and
+  nothing announces that work started. The dock keeps the session's recorded `taskKey`; the next
+  message continues that conversation.
 
 ## Alternatives considered
 

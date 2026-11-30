@@ -53,6 +53,7 @@ describe('agentWorkbenchReducer', () => {
         narrative: null, createdAt: '2026-01-02', pending: false, tools: [], attachments: [] }],
     } });
     expect(loaded.activeConversationId).toBe('chat-1');
+    expect(loaded.taskKey).toBe('local:12');
     expect(loaded.submittedPrompt).toBe('Follow up');
     expect(loaded.response?.session).toBe('agent-2');
   });

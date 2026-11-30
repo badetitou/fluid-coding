@@ -49,6 +49,11 @@ two flows independent.
   "no new endpoint or store" is superseded by points 1 and 2 above.
 - A client that only understands the old single-shot response must call the new result endpoint
   after the turn settles; both web surfaces do so through the shared hook.
+- Opening one of those stored conversations, from Home or from a task's chat list, is an explicit
+  user handoff and never a side effect of intake polling. The typed, buffered
+  `fluid:conversation-handoff` event lets the dock load the session with the same `openSession(id)` as
+  History, including a still-pending turn; Now keeps its own reducer and has no shared active id with
+  the dock.
 - Polling stays the transport for now (ADR-0041). SSE would remove the timer but needs a second
   delivery path, so it remains out of scope.
 - The result endpoint reads the settled text, which includes narration before the last tool call.
