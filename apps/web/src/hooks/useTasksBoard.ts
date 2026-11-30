@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
 import { creationNotice } from '../lib/tasks';
+import { boardTaskContext } from '../lib/taskDrop';
 import { useTaskArchive } from './useTaskArchive';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
-
-const defaultContext = { filesToRead: ['AGENTS.md'], commands: ['cargo test --workspace'], rules: ['one issue, one branch'] };
+import { initialTaskRefreshState, reduceTaskRefresh } from '../pages/tasks/model';
 
 export function useTasksBoard() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -19,18 +19,27 @@ export function useTasksBoard() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [checksRevision, setChecksRevision] = useState(0);
   const reloadWorkspace = useReloadWorkspace();
 
+  const [refreshState, dispatchRefresh] = useReducer(reduceTaskRefresh, initialTaskRefreshState);
+
+  /** The grouped CI read follows a board refresh or a card action, never a card render. */
+  const bumpChecks = useCallback(() => setChecksRevision((revision) => revision + 1), []);
+
+  // A failed reload keeps the last loaded tasks; only the refresh state records the error.
   const refresh = useCallback(async () => {
+    dispatchRefresh({ type: 'started' });
+    bumpChecks();
     try {
       const [loaded, found] = await Promise.all([api.tasks(), api.taskWarnings().catch((): TaskWarning[] => [])]);
       setTasks(loaded);
       setWarnings(found);
-      setError(null);
+      dispatchRefresh({ type: 'succeeded' });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'failed to load tasks');
+      dispatchRefresh({ type: 'failed', message: cause instanceof Error ? cause.message : 'failed to load tasks' });
     }
-  }, []);
+  }, [bumpChecks]);
 
   useEffect(() => {
     void refresh();
@@ -42,7 +51,7 @@ export function useTasksBoard() {
       return;
     }
     void api
-      .taskBrief(selectedKey, defaultContext)
+      .taskBrief(selectedKey, boardTaskContext)
       .then(setBrief)
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'failed to load brief'));
   }, [selectedKey, tasks]);
@@ -80,12 +89,13 @@ export function useTasksBoard() {
         const merged = await api.mergeTask(key);
         setTasks((current) => current.map((task) => (task.key === key ? merged : task)));
         setNotice(`Merged ${merged.branch ?? key} into the main checkout and closed ${key}.`);
+        bumpChecks();
         await reloadWorkspace();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'failed to merge task');
       }
     },
-    [reloadWorkspace],
+    [bumpChecks, reloadWorkspace],
   );
 
   const create = useCallback(
@@ -113,7 +123,7 @@ export function useTasksBoard() {
       setError(null);
       setNotice(null);
       try {
-        const started = await api.startTask(key, defaultContext);
+        const started = await api.startTask(key, boardTaskContext);
         setNotice(
           `Agent run started on ${started.branch} in an isolated worktree` +
             `${started.created ? ' (branch created)' : started.reused ? ' (worktree reused)' : ''}.`,
@@ -125,12 +135,13 @@ export function useTasksBoard() {
           worktree: started.worktree,
           agent: started.agent,
         });
+        bumpChecks();
         await reloadWorkspace();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'failed to start work');
       }
     },
-    [reloadWorkspace],
+    [bumpChecks, reloadWorkspace],
   );
 
   const comment = useCallback(
@@ -170,6 +181,10 @@ export function useTasksBoard() {
     error,
     notice,
     refresh,
+    setNotice,
+    dismissError: () => setError(null),
+    refreshState,
+    checksRevision,
     setSearch,
     setSource,
     setSelectedKey,

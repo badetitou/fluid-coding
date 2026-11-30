@@ -8,7 +8,7 @@ use tower::ServiceExt;
 
 use crate::{
     routes::test_support::{app, write_on},
-    settings::model::{DetectionSource, RailPosition},
+    settings::model::{ChangesViewMode, DetectionSource, RailPosition},
 };
 
 // Shared with the zod tests. The manifest is the source of truth; the view is its wire projection.
@@ -50,6 +50,7 @@ async fn general_view_lists_all_five_providers() {
     );
     assert_eq!(view.effective_command, "claude -p");
     assert_eq!(view.rail_position, RailPosition::Left);
+    assert_eq!(view.changes_view_mode, ChangesViewMode::List);
 }
 
 #[test]
@@ -100,17 +101,58 @@ async fn general_patch_persists_to_the_resolved_settings_path() {
         &router,
         Method::PATCH,
         "/api/settings/general",
-        json!({ "theme": "badetitou-light", "railPosition": "right" }),
+        json!({
+            "theme": "badetitou-light",
+            "railPosition": "right",
+            "changesViewMode": "tree"
+        }),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(value["theme"], "badetitou-light");
     assert_eq!(value["railPosition"], "right");
+    assert_eq!(value["changesViewMode"], "tree");
     let stored = std::fs::read_to_string(&path).expect("settings file");
     assert!(stored.contains("badetitou-light"));
+    assert!(stored.contains("\"changesViewMode\": \"tree\""));
     assert!(!stored.contains("tmp"), "atomic write leaves no temp file");
     let reloaded = get_json(&router, "/api/settings/general").await;
     assert_eq!(reloaded["theme"], "badetitou-light");
+    assert_eq!(reloaded["changesViewMode"], "tree");
+    let _ = std::fs::remove_dir_all(workspace);
+}
+
+#[tokio::test]
+async fn concurrent_general_patches_do_not_lose_each_other() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let workspace = std::env::temp_dir().join(format!(
+        "fluid-settings-parallel-{nanos}-{}",
+        std::process::id()
+    ));
+    let state = crate::AppState::try_new_in(workspace.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    let (first, second) = tokio::join!(
+        write_on(
+            &router,
+            Method::PATCH,
+            "/api/settings/general",
+            json!({ "changesViewMode": "tree" }),
+        ),
+        write_on(
+            &router,
+            Method::PATCH,
+            "/api/settings/general",
+            json!({ "railPosition": "right" }),
+        ),
+    );
+    assert_eq!(first.0, StatusCode::OK);
+    assert_eq!(second.0, StatusCode::OK);
+    let reloaded = get_json(&router, "/api/settings/general").await;
+    assert_eq!(reloaded["changesViewMode"], "tree");
+    assert_eq!(reloaded["railPosition"], "right");
     let _ = std::fs::remove_dir_all(workspace);
 }
 

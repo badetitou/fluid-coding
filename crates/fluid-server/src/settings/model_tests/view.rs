@@ -15,6 +15,7 @@ fn config_round_trips_and_rejects_invalid_files() {
         session_tracing: true,
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
+        changes_view_mode: ChangesViewMode::Tree,
     };
     let text = serde_json::to_string(&settings).expect("serialize");
     let parsed: GeneralSettings = serde_json::from_str(&text).expect("parse");
@@ -152,6 +153,7 @@ fn view_reports_detection_overrides_and_effective_command() {
         session_tracing: true,
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
+        changes_view_mode: ChangesViewMode::Tree,
     };
     let unchanged = view(&GeneralSettings::default(), None, &ModelCatalog::new());
     assert_eq!(unchanged.providers.len(), PROVIDERS.len());
@@ -201,6 +203,7 @@ fn view_reports_detection_overrides_and_effective_command() {
     );
     assert_eq!(rendered.selected.as_deref(), Some("opencode"));
     assert_eq!(rendered.effective_command, "opencode --print");
+    assert_eq!(rendered.changes_view_mode, ChangesViewMode::Tree);
     assert_eq!(rendered.theme, "solarized-light");
 
     let selected_default = view(

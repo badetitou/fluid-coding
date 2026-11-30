@@ -1,23 +1,41 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { sourceMark, statusLabel, taskDescription, taskOpenUrl } from '../lib/tasks';
+import { TaskChecksIcon } from './TaskChecksIcon';
+
+/** What a card's buttons do. Each one runs the same action as dropping the card on that column. */
+export interface TaskCardActions {
+  onAdvance: (task: Task) => void;
+  onDelete: (key: string) => void;
+  onArchive: (key: string) => void;
+  onReview: (task: Task) => void;
+  onMerge: (key: string) => void;
+}
 
 interface TaskCardProps {
   task: Task;
   selected: boolean;
   onSelect: (key: string) => void;
-  onAdvance: (key: string) => void;
-  onDelete: (key: string) => void;
-  onReview: (task: Task) => void;
-  onMerge: (key: string) => void;
+  actions: TaskCardActions;
+  /** Aggregated CI state read once for the whole board; undefined means no linked request. */
+  checkState?: ChecksState;
 }
 
-export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onReview, onMerge }: TaskCardProps) {
+export function TaskCard({ task, selected, onSelect, actions, checkState }: TaskCardProps) {
   const canMerge = task.source === 'local' && task.status === 'in_review' && Boolean(task.branch);
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
+  const done = task.status === 'done';
   return (
-    <li className={`task-card${selected ? ' is-selected' : ''}`} data-source={task.source}>
+    <li
+      className={`task-card${selected ? ' is-selected' : ''}`}
+      data-source={task.source}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', task.key);
+      }}
+    >
       <div className="task-card-top">
         <span className="task-card-id">
           <span className="task-source-mark" title={task.source}>
@@ -25,7 +43,9 @@ export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onRevi
           </span>
           #{task.number ?? '?'}
           {task.parent ? <span className="task-sub">sub</span> : null}
+          {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
         </span>
+        {task.source === 'github' ? <TaskChecksIcon state={checkState} /> : null}
         {openUrl ? (
           <a
             className="task-card-open"
@@ -55,14 +75,25 @@ export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onRevi
         </span>
       </button>
       <div className="task-card-actions">
-        <button type="button" className="task-delete" onClick={() => onDelete(task.key)}>
-          Supprimer
-        </button>
+        {done ? (
+          <>
+            <button type="button" className="task-archive" onClick={() => actions.onArchive(task.key)}>
+              Archive
+            </button>
+            <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
+              Trash
+            </button>
+          </>
+        ) : (
+          <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
+            Supprimer
+          </button>
+        )}
         {task.status === 'in_review' && task.branch ? (
           <button
             type="button"
             className="task-advance"
-            onClick={() => onReview(task)}
+            onClick={() => actions.onReview(task)}
             title="Inspect this task's worktree in Structure, Changes and session analysis"
           >
             Review
@@ -72,7 +103,7 @@ export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onRevi
           <button
             type="button"
             className="task-merge"
-            onClick={() => onMerge(task.key)}
+            onClick={() => actions.onMerge(task.key)}
             aria-label="Merge and close"
             title={`Merge ${task.branch} into the main checkout and close ${task.key}`}
           >
@@ -86,8 +117,13 @@ export function TaskCard({ task, selected, onSelect, onAdvance, onDelete, onRevi
             </svg>
           </button>
         ) : null}
-        {task.source === 'local' ? (
-          <button type="button" className="task-advance" onClick={() => onAdvance(task.key)} title={`Move from ${statusLabel(task.status)}`}>
+        {task.source === 'local' && !done ? (
+          <button
+            type="button"
+            className="task-advance"
+            onClick={() => actions.onAdvance(task)}
+            title={`Move from ${statusLabel(task.status)} and run its action`}
+          >
             →
           </button>
         ) : null}

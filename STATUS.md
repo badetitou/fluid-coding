@@ -5,8 +5,8 @@ Updated: 2026-11-27
 ## Now
 
 - Target user workflow (chat → Todo → Start work / autowork → Review → main), with status per step:
-  [docs/workflow.md](./docs/workflow.md). Steps 1–5.1 exist; autowork queue and merge into `main` are
-  next.
+  [docs/workflow.md](./docs/workflow.md). Steps 1–5.1 and 4.2 (global autowork queue, v1) exist;
+  merge into `main` is next.
 - Design locked: Structure workbench, MCP + opencode + Claude Code through one `AgentPort`,
   `.fluid/` tags, extracted fluid platform.
 - **First POC scope is the full loop, not a read-only viewer** ([ADR-0012](./docs/decisions/ADR-0012-poc-scope.md)):
@@ -77,6 +77,12 @@ Updated: 2026-11-27
   --allowedTools=Bash` ([ADR-0040](./docs/decisions/ADR-0040-agents-edit-task-worktree.md)). The dock
   and intake stay read-only. Keeping the agent inside the worktree is prompt-only, not sandboxed.
   Codex/Copilot flags and a worktree diff in Review are follow-ups.
+- **Drag a card to a column to run its action** (#98): dropping a card on Doing starts work (same
+  start flow), on Review opens its worktree in Changes (nothing when the task has no worktree), on Done
+  merges its branch (local, in review) or its open PR/MR (GitHub/GitLab). Refusals and forge errors show
+  in a bottom-right notification, and the board refreshes after every action. Done cards offer Archive
+  and Trash; Trash confirms then archives, since there is no permanent delete yet. The → button runs the
+  same action. `POST /api/tasks/{key}/drop`, decided by `fluid_core::drop_action`.
 - **Review a branch from the topbar** ([ADR-0043](./docs/decisions/ADR-0043-review-target-branch.md)):
   the topbar selector picks the main checkout, a task worktree or a branch; the views then read that
   checkout and its committed changes against `main`. A local task whose agent run finished moves to
@@ -91,6 +97,9 @@ Updated: 2026-11-27
   and unmerged commits for the confirmation. The base branch and the main checkout's branch are refused
   (409) and the selector shows the reason. The remote is never touched. The General setting "Do you want
   to confirm each time" (on by default) gates a permanent-delete dialog that informs but never blocks.
+- **Now chat proposes a set of linked issues** (#99): the intake reply can carry several issues, linked
+  without a parent or attached to a parent in the set. The agent edits the set each round; the user sees
+  all of it and creates it on the local board only after confirming. Forge creation of a set is next.
 - **Task intake** ([ADR-0035](./docs/decisions/ADR-0035-task-intake-chat.md),
   [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md)): the Board's create form and Now have
   an "Explain with the agent" chat. `POST /api/tasks/intake` starts a durable background run and
@@ -98,6 +107,11 @@ Updated: 2026-11-27
   then `GET /api/tasks/intake/{id}` returns the parsed draft issue with sub-tasks. The user reviews it
   before the normal `POST /api/tasks` creates it. Intake conversations appear in dock history but are
   still propose-only, with no shared active conversation.
+- **GitHub tasks show their linked pull requests and CI checks** (#95): the task panel lists the
+  requests from the task's branch or with a `Closes/Fixes/Resolves #N` body, each with its state and
+  aggregated checks (success, failure, pending, or an explicit "no checks"). `GET
+  /api/tasks/{key}/pull-requests` reads it on demand; a failed forge read is a visible error in the
+  panel. GitLab merge requests are not read yet.
 - Language plugins wired into `fluid-core` and served through `/api/languages/plugins` and
   `/api/languages/query`: TypeScript, JavaScript, Java and Pharo Tonel; live Pharo remains a later
   adapter with the same trait.
@@ -179,6 +193,11 @@ Updated: 2026-11-27
   narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
   static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
   is 147.7 KiB gzip; Monaco, both chat fields and the analysis canvas are non-initial chunks.
+- **Changes has a List/Tree toggle** (#102, [ADR-0049](./docs/decisions/ADR-0049-changes-tree-view.md)):
+  the tree is shaped in pure `fluid-core` (folders with changes only, collapsed single-child chains)
+  and returned with the flat diffs in one `/api/changes` response. The choice is a machine-level
+  General setting (`changesViewMode`, `list` by default), editable from the page or Settings, and it
+  survives reload/restart. Empty state and ellipsized long paths work in both modes.
 - The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
   agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
   tab for patch review and reversible checkpoints. The unified diff scrolls as one block (no
@@ -213,6 +232,13 @@ Updated: 2026-11-27
   a conversation with no matching telemetry is drawn from its stored turns: one turn node, tool-call
   batches and a group per sub-agent with its own calls. Calls made after a sub-agent returns stay
   with the turn, expanded batches show their tool rows above the batch, and breadcrumbs stay on one line.
+- **Pair another device** ([ADR-0049](./docs/decisions/ADR-0049-device-pairing.md)): the status bar's
+  "Pair other device" opens a QR code for an opt-in HTTPS listener on the computer's private LAN
+  address (self-signed in-memory certificate, one-time 5-minute token in the URL fragment, then an
+  `HttpOnly` device cookie). The phone gets the same UI with a bottom tab bar and a full-height dock
+  sheet. Pairing management stays loopback-only; Stop pairing signs every device out. Sessions and the
+  certificate live in memory: a restart pairs again. Verified with curl over real TLS (HTTP/2) and in
+  the in-app browser; not yet tried on a physical phone.
 - **Analysis canvas is a linked tree** ([ADR-0048](./docs/decisions/ADR-0048-analysis-tree-layout.md)):
   every node has an edge from its parent (calls on aggregated edges into their batch), a sub-agent
   box holds its whole subtree and moves with it, open batches keep their rows and show up to 200
@@ -267,6 +293,8 @@ Updated: 2026-11-27
 
 ## Decisions
 
+- [ADR-0051](./docs/decisions/ADR-0051-intake-questions-in-contract.md): task intake asks questions
+  in its reply contract, so Now and the Board render the same graphical answers for every provider.
 - [ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md): the Analysis delta compares the
   change with its PR/MR target branch, or `HEAD` when unknown, never with invented counts.
 - [ADR-0045](./docs/decisions/ADR-0045-streamed-task-intake.md): task intake runs durably in the

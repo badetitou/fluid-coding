@@ -1,6 +1,7 @@
 import type { ChatSessionSummary, Task } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  autoworkDisabledReason,
   creationNotice,
   groupByStatus,
   latestSessionForTask,
@@ -24,6 +25,7 @@ function task(overrides: Partial<Task>): Task {
     children: [],
     labels: [],
     assignees: [],
+    autowork: false,
     createdAt: '2026-11-25T10:00:00Z',
     updatedAt: '2026-11-25T10:00:00Z',
     links: { symbols: [], cells: [], changes: [], pullRequests: [] },
@@ -180,5 +182,21 @@ describe('archived tasks', () => {
     expect(Object.values(board).flat().map((item) => item.key)).toEqual(['local:1']);
     expect(openCount(tasks)).toBe(1);
     expect(nextStatus('archived')).toBe('archived');
+  });
+});
+
+describe('autoworkDisabledReason', () => {
+  it('allows autowork on local tasks in any status', () => {
+    expect(autoworkDisabledReason({ source: 'local', status: 'in_progress' })).toBeNull();
+  });
+
+  it('allows autowork on an open Todo forge issue, whatever its labels or brief', () => {
+    expect(autoworkDisabledReason({ source: 'github', status: 'todo' })).toBeNull();
+    expect(autoworkDisabledReason({ source: 'gitlab', status: 'todo' })).toBeNull();
+  });
+
+  it('refuses closed or in-flight forge issues', () => {
+    expect(autoworkDisabledReason({ source: 'github', status: 'done' })).toMatch(/open Todo/);
+    expect(autoworkDisabledReason({ source: 'github', status: 'in_progress' })).toMatch(/open Todo/);
   });
 });

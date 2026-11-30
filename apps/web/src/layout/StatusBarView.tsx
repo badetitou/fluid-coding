@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { apiMode, type ApiMode } from '../api/client';
 import type { WorkspaceData } from '../data/workspace';
+import { PairButton } from './PairButton';
 import { dotClass, serviceLabel, shouldClosePanel, statusFacts, warningLabel } from './statusModel';
 
 interface StatusBarViewProps {
@@ -90,6 +91,7 @@ export function StatusBarView({ workspace, mode }: StatusBarViewProps) {
           </button>
         ) : null}
       </div>
+      <PairButton mode={mode} />
     </footer>
   );
 }

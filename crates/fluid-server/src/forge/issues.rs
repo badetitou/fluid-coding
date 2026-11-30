@@ -20,7 +20,10 @@ impl ForgeService {
         })
     }
 
-    async fn issue_account(&self, kind: ForgeKind) -> Result<StoredAccount, PluginError> {
+    pub(super) async fn issue_account(
+        &self,
+        kind: ForgeKind,
+    ) -> Result<StoredAccount, PluginError> {
         self.accounts
             .read()
             .await

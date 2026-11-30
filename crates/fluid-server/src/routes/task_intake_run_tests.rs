@@ -11,6 +11,7 @@ use super::*;
 use crate::routes::test_support;
 
 const DRAFT_JSON: &str = r#"{"reply":"Draft ready.","draft":{"title":"Add export","body":"Context","subtasks":["Add button"]}}"#;
+const QUESTION_JSON: &str = r#"{"reply":"Which screen?","questions":[{"id":"q1","items":[{"key":"screen","header":"Screen","question":"Where should export live?","multiple":false,"custom":false,"options":[{"value":"board","label":"Board"},{"value":"home","label":"Now"}]}]}],"draft":null,"set":null}"#;
 
 fn user(content: &str) -> IntakeMessage {
     IntakeMessage {
@@ -86,6 +87,34 @@ impl AgentPort for StreamingIntake {
     }
 }
 
+/// A provider-agnostic script: ask a question, then propose a draft once the user's answer is in the
+/// prompt. It stands in for the same contract reply from fluid, Claude Code or Ollama.
+struct QuestionThenDraft;
+
+impl AgentPort for QuestionThenDraft {
+    fn manifest(&self) -> PluginManifest {
+        let mut manifest = crate::agents::FakeAgent.manifest();
+        manifest.id = "intake-question-probe".into();
+        manifest
+    }
+
+    fn run<'a>(
+        &'a self,
+        request: &'a AgentRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
+        Box::pin(async move {
+            let answer = request.prompt.contains("Screen: Board");
+            Ok(AgentResponse {
+                agent: "intake-question-probe".into(),
+                session: String::new(),
+                patches: Vec::new(),
+                messages: vec![if answer { DRAFT_JSON } else { QUESTION_JSON }.into()],
+                narrative: None,
+            })
+        })
+    }
+}
+
 async fn wait_for_settled(state: &crate::AppState, id: &str) -> fluid_core::ChatSession {
     for _ in 0..200 {
         let session = state
@@ -95,7 +124,7 @@ async fn wait_for_settled(state: &crate::AppState, id: &str) -> fluid_core::Chat
             .await
             .get(id)
             .expect("session");
-        if !session.turns[0].pending {
+        if !session.turns.last().expect("turn").pending {
             return session;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
@@ -120,7 +149,7 @@ pub(super) fn intake_request(prompt: &str) -> AgentRequest {
 async fn a_background_run_shows_progress_then_settles_with_a_draft() {
     let state = test_support::state();
     let before = state.inner.workspace.read().await.tasks.read().await.len();
-    let prompt = build_prompt(&[user("Add CSV export")]);
+    let prompt = build_prompt(&[user("Add CSV export")], &[]);
     let started = start_intake(
         &state,
         Box::new(StreamingIntake { fail: false }),
@@ -221,6 +250,66 @@ async fn an_unfinished_run_has_no_result_yet() {
         .await
         .expect_err("pending run");
     assert_eq!(error.into_response().status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_question_answer_reaches_the_follow_up_in_the_same_conversation() {
+    let state = test_support::state();
+    let started = start_intake(
+        &state,
+        Box::new(QuestionThenDraft),
+        intake_request("Add export"),
+        Some("Add export".into()),
+    )
+    .await
+    .expect("first run");
+
+    let _ = wait_for_settled(&state, &started.conversation_id).await;
+    let first = result(State(state.clone()), Path(started.conversation_id.clone()))
+        .await
+        .expect("question reply")
+        .0;
+    let question = first.questions.expect("questions");
+    assert_eq!(question[0].items[0].key, "screen");
+    assert!(first.draft.is_none() && first.set.is_none());
+
+    // This is the user turn the web card formats and sends through the same intake route.
+    let answer = "Answers:\nScreen: Board";
+    let follow_prompt = build_prompt(
+        &[
+            user("Add export"),
+            IntakeMessage {
+                role: IntakeRole::Assistant,
+                content: first.reply,
+            },
+            user(answer),
+        ],
+        &[],
+    );
+    let mut follow_up = intake_request(&follow_prompt);
+    follow_up.conversation_id = Some(started.conversation_id.clone());
+    let next = start_intake(&state, Box::new(QuestionThenDraft), follow_up, None)
+        .await
+        .expect("follow-up run");
+    assert_eq!(next.conversation_id, started.conversation_id);
+
+    let session = wait_for_settled(&state, &started.conversation_id).await;
+    assert_eq!(
+        session.turns.len(),
+        2,
+        "the answer must not start a new conversation"
+    );
+    assert!(
+        session.turns[1].prompt.contains(answer),
+        "the follow-up prompt must carry the answer"
+    );
+    let final_reply = result(State(state), Path(started.conversation_id))
+        .await
+        .expect("draft reply")
+        .0;
+    assert_eq!(final_reply.reply, "Draft ready.");
+    assert!(final_reply.questions.is_none());
+    assert_eq!(final_reply.draft.expect("draft").title, "Add export");
 }
 
 #[test]

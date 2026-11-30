@@ -9,7 +9,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{AgentPort, AgentRequest, TrustMode};
+use fluid_core::{AgentPort, AgentQuestion, AgentRequest, TrustMode};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppState, agents, error::ApiError};
@@ -39,6 +39,9 @@ pub(crate) struct IntakeRequest {
     /// The conversation a follow-up continues; absent on the first message.
     #[serde(default)]
     pub conversation_id: Option<String>,
+    /// The set the user is looking at, so the agent can edit it on this round (#99).
+    #[serde(default)]
+    pub current_set: Vec<IntakeSetItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,10 +53,17 @@ pub(crate) struct IntakeDraft {
     pub subtasks: Vec<String>,
 }
 
+/// The agent's answer for this round. `draft` and `set` are the complete proposal: an absent one
+/// withdraws what the user saw before. A set holds several linked issues (#99). `questions` is a
+/// contract-based question card for intake, independent of any provider tool event (#111).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct IntakeReply {
     pub reply: String,
     pub draft: Option<IntakeDraft>,
+    #[serde(default)]
+    pub set: Option<Vec<IntakeSetItem>>,
+    #[serde(default)]
+    pub questions: Option<Vec<AgentQuestion>>,
 }
 
 /// The run starts in the background: the client gets this at once, then follows the pending turn.
@@ -66,16 +76,17 @@ pub(crate) struct IntakeStart {
 
 pub(crate) async fn intake(
     State(state): State<AppState>,
-    Json(request): Json<IntakeRequest>,
+    Json(mut request): Json<IntakeRequest>,
 ) -> Result<Json<IntakeStart>, ApiError> {
     validate_messages(&request.messages).map_err(ApiError::bad_request)?;
+    normalize_set(&mut request.current_set).map_err(ApiError::bad_request)?;
     let agent = agents::build(
         agents::FLUID_ID,
         &state.inner.settings_path,
         active_workspace(&state).await.map(agents::Workdir::Project),
     )
     .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
-    let prompt = build_prompt(&request.messages);
+    let prompt = build_prompt(&request.messages, &request.current_set);
     let title = request
         .messages
         .last()
@@ -221,6 +232,7 @@ pub(crate) fn validate_messages(messages: &[IntakeMessage]) -> Result<(), String
 }
 
 pub(crate) use super::task_intake_reply::{build_prompt, build_prompt_with, parse_reply};
+pub(crate) use super::task_intake_set::{IntakeSetItem, normalize_set};
 
 #[cfg(test)]
 #[path = "task_intake_follow_up_tests.rs"]
@@ -228,6 +240,9 @@ mod follow_up_tests;
 #[cfg(test)]
 #[path = "task_intake_run_tests.rs"]
 mod run_tests;
+#[cfg(test)]
+#[path = "task_intake_set_tests.rs"]
+mod set_tests;
 #[cfg(test)]
 #[path = "task_intake_tests.rs"]
 mod tests;

@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AgentResponse, AttachmentRef, PatchProposal, TrustMode};
 
+/// Opens the message of a turn a failed run settled with, so a chat's status can tell it apart.
+pub const RUN_FAILED_PREFIX: &str = "The run failed: ";
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatTurn {

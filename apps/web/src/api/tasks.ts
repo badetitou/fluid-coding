@@ -1,6 +1,8 @@
 import {
   taskBriefSchema,
   taskDraftSchema,
+  taskDropRequestSchema,
+  taskDropResponseSchema,
   taskIntakeReplySchema,
   taskCommentRequestSchema,
   taskIntakeRequestSchema,
@@ -16,8 +18,11 @@ import {
   type TaskBrief,
   type TaskContext,
   type TaskDraft,
+  type TaskDropColumn,
+  type TaskDropResponse,
   type TaskIntakeMessage,
   type TaskIntakeReply,
+  type TaskIntakeSetItem,
   type TaskIntakeStart,
   type TaskPatch,
   type TaskProviderManifest,
@@ -63,12 +68,34 @@ export const api = {
       startTaskResponseSchema.parse(value),
     );
   },
+  /**
+   * Runs the action of the column a card was dropped on (#98). The server decides the action and
+   * refuses with the reason; the handoff context is only used when the drop starts work.
+   */
+  dropTask(key: string, column: TaskDropColumn, context: TaskContext): Promise<TaskDropResponse> {
+    if (apiMode === 'mock') {
+      return Promise.reject(new Error('Board actions need the server: run with VITE_API_MODE=server.'));
+    }
+    const body = taskDropRequestSchema.parse({
+      column,
+      files: context.filesToRead,
+      commands: context.commands,
+      rules: context.rules,
+    });
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/drop`, 'POST', body).then((value) =>
+      taskDropResponseSchema.parse(value),
+    );
+  },
   /** Starts the intake run; its progress is read from the conversation until the turn settles. */
-  intakeTask(messages: TaskIntakeMessage[], conversationId?: string): Promise<TaskIntakeStart> {
+  intakeTask(
+    messages: TaskIntakeMessage[],
+    conversationId?: string,
+    currentSet: TaskIntakeSetItem[] = [],
+  ): Promise<TaskIntakeStart> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('The task intake needs the server: run with VITE_API_MODE=server.'));
     }
-    const valid = taskIntakeRequestSchema.parse({ messages, conversationId });
+    const valid = taskIntakeRequestSchema.parse({ messages, conversationId, currentSet });
     return sendJson<unknown>('/tasks/intake', 'POST', valid).then((value) =>
       taskIntakeStartSchema.parse(value),
     );

@@ -1,0 +1,32 @@
+[
+  {
+    "path": "repo/src/a/b",
+    "label": "repo/src/a/b/",
+    "kind": "folder",
+    "additions": 5,
+    "deletions": 1,
+    "files": 2,
+    "children": [
+      {
+        "path": "repo/src/a/b/one.ts",
+        "label": "one.ts",
+        "kind": "file",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1,
+        "files": 1,
+        "children": []
+      },
+      {
+        "path": "repo/src/a/b/two.ts",
+        "label": "two.ts",
+        "kind": "file",
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "files": 1,
+        "children": []
+      }
+    ]
+  }
+]

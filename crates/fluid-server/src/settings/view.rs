@@ -8,9 +8,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::model::{
-    DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE, GeneralSettings,
-    ModelCatalog, PROVIDERS, RailPosition, find_executable, proposed_model, provider_label,
-    selected_command_with_models, upgrade_saved_command,
+    ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE,
+    GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable, proposed_model,
+    provider_label, selected_command_with_models, upgrade_saved_command,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,6 +42,7 @@ pub struct GeneralSettingsView {
     pub session_tracing: bool,
     pub capture_gen_ai_content: bool,
     pub confirm_branch_delete: bool,
+    pub changes_view_mode: ChangesViewMode,
 }
 
 pub fn view(
@@ -97,6 +98,7 @@ pub fn view(
         session_tracing: settings.session_tracing,
         capture_gen_ai_content: settings.capture_gen_ai_content,
         confirm_branch_delete: settings.confirm_branch_delete,
+        changes_view_mode: settings.changes_view_mode,
     }
 }
 

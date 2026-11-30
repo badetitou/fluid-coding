@@ -37,6 +37,21 @@ describe('settings workspace model', () => {
     });
   });
 
+  it('builds and applies the machine-level Changes view mode patch', () => {
+    const view = mockGeneralView();
+    expect(
+      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, undefined, undefined, 'tree'),
+    ).toEqual({ changesViewMode: 'tree' });
+    expect(
+      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, undefined, undefined, 'list'),
+    ).toEqual({});
+    const next = generalSettingsViewSchema.parse(
+      applyPatchToView(view, { changesViewMode: 'tree' }),
+    );
+    expect(next.changesViewMode).toBe('tree');
+    expect(view.changesViewMode).toBe('list');
+  });
+
   it('builds and applies the local trace settings patch', () => {
     const view = mockGeneralView();
     expect(

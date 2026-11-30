@@ -59,6 +59,20 @@ impl Policy {
         Self { origins, hosts }
     }
 
+    /// Policy for the pairing listener (ADR-0049): exactly one origin, so the loopback names and
+    /// every other interface address are refused.
+    pub(crate) fn for_origin(origin: &str) -> Self {
+        let origin = origin.to_ascii_lowercase();
+        let hosts = origin
+            .split_once("://")
+            .map(|(_, host)| vec![host.to_string()])
+            .unwrap_or_default();
+        Self {
+            origins: vec![origin],
+            hosts,
+        }
+    }
+
     /// `port` is the port the listener is actually bound to; it is never taken from inherited env.
     pub(crate) fn from_env(port: u16) -> Self {
         let raw = std::env::var(DEV_ORIGINS_ENV).unwrap_or_default();
@@ -142,7 +156,12 @@ fn cors_layer(shared: SharedPolicy) -> CorsLayer {
 
 async fn guard(State(shared): State<SharedPolicy>, request: Request, next: Next) -> Response {
     let headers = request.headers();
-    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+    // HTTP/2 (the pairing listener negotiates it) has no Host header: the authority is in the URI.
+    let authority = request.uri().authority().map(|a| a.as_str());
+    let host = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .or(authority);
     let origin = headers
         .get(header::ORIGIN)
         .map(|v| v.to_str().unwrap_or("null"));
@@ -159,4 +178,39 @@ fn has_numeric_port(authority: &str) -> bool {
     authority
         .rsplit_once(':')
         .is_some_and(|(host, port)| !host.is_empty() && port.parse::<u16>().is_ok())
+}
+
+#[cfg(test)]
+mod for_origin_tests {
+    use super::*;
+
+    #[test]
+    fn the_pairing_policy_allows_only_its_own_origin_and_host() {
+        let policy = Policy::for_origin("https://192.168.1.24:4301");
+        assert!(
+            policy
+                .check(
+                    &Method::POST,
+                    Some("192.168.1.24:4301"),
+                    Some("https://192.168.1.24:4301")
+                )
+                .is_ok()
+        );
+        assert_eq!(
+            policy.check(&Method::GET, Some("127.0.0.1:4301"), None),
+            Err(Denied::ForeignHost)
+        );
+        assert_eq!(
+            policy.check(&Method::GET, Some("192.168.1.99:4301"), None),
+            Err(Denied::ForeignHost)
+        );
+        assert_eq!(
+            policy.check(
+                &Method::POST,
+                Some("192.168.1.24:4301"),
+                Some("https://evil.example")
+            ),
+            Err(Denied::ForeignOrigin)
+        );
+    }
 }

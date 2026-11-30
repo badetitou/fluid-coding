@@ -1,4 +1,6 @@
-import type { ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeReply } from '@fluid-coding/contracts';
+import type {
+  ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeQuestion, TaskIntakeReply, TaskIntakeSetItem,
+} from '@fluid-coding/contracts';
 import { appendTurn } from '../../lib/taskIntake';
 
 /** `idle` → `asking` (intake running) → `proposed` (draft shown) → `creating` → `idle`. */
@@ -15,7 +17,13 @@ export interface ComposerState {
   thread: string | null;
   /** The pending turn as the agent writes it: streamed text, tools and sub-agents included. */
   progress: ChatTurn[];
+  /** Contract-based questions the last reply asked; the answer is sent as the next user turn (#111). */
+  questions: TaskIntakeQuestion[];
+  /** True while a question answer is the pending user turn, so a failure does not type it back. */
+  answering: boolean;
   draft: TaskIntakeDraft | null;
+  /** A proposed set of linked issues (#99); the agent replaces it whole on each round. Empty when none. */
+  set: TaskIntakeSetItem[];
   phase: ComposerPhase;
   error: string | null;
   notice: { text: string; key: string } | null;
@@ -26,13 +34,15 @@ export interface ComposerState {
 export type ComposerEvent =
   | { type: 'input'; value: string }
   | { type: 'send'; offline: boolean }
+  | { type: 'answer'; content: string; offline: boolean }
   | { type: 'intake-start'; request: number; conversationId: string }
   | { type: 'intake-progress'; request: number; turns: ChatTurn[] }
   | { type: 'intake-ok'; request: number; reply: TaskIntakeReply }
   | { type: 'intake-fail'; request: number; message: string }
   | { type: 'create' }
   | { type: 'create-ok'; text: string; key: string }
-  | { type: 'create-fail'; message: string; parentCreated: boolean }
+  /** `created`: some issues already exist, so the draft or set is dropped rather than retried. */
+  | { type: 'create-fail'; message: string; created: boolean }
   | { type: 'discard' };
 
 export const initialComposerState: ComposerState = {
@@ -42,7 +52,10 @@ export const initialComposerState: ComposerState = {
   conversationId: null,
   thread: null,
   progress: [],
+  questions: [],
+  answering: false,
   draft: null,
+  set: [],
   phase: 'idle',
   error: null,
   notice: null,
@@ -60,17 +73,40 @@ export function visibleTurns(messages: TaskIntakeMessage[]): TaskIntakeMessage[]
 }
 
 /** Sending is single-flight: a new message waits for the reply, and a draft can be refined. */
-export function canSend(input: string, phase: ComposerPhase, offline: boolean): boolean {
-  return !offline && input.trim().length > 0 && (phase === 'idle' || phase === 'proposed');
+export function canSend(
+  input: string,
+  phase: ComposerPhase,
+  offline: boolean,
+  questions = 0,
+): boolean {
+  return !offline && questions === 0 && input.trim().length > 0 && (phase === 'idle' || phase === 'proposed');
 }
 
-export function canCreate(phase: ComposerPhase, draft: TaskIntakeDraft | null): boolean {
-  return phase === 'proposed' && draft !== null;
+/** An answer is the only send accepted while questions are open (#111). */
+export function canAnswer(questions: TaskIntakeQuestion[], phase: ComposerPhase, offline: boolean): boolean {
+  return !offline && questions.length > 0 && phase === 'idle';
+}
+
+/** True when there is something to create: one draft, or a set with at least one issue. */
+export function hasProposal(draft: TaskIntakeDraft | null, set: TaskIntakeSetItem[]): boolean {
+  return draft !== null || set.length > 0;
+}
+
+export function canCreate(phase: ComposerPhase, draft: TaskIntakeDraft | null, set: TaskIntakeSetItem[] = []): boolean {
+  return phase === 'proposed' && hasProposal(draft, set);
 }
 
 /** Discard is refused while an issue is being created: its result must not be dropped silently. */
 export function canDiscard(phase: ComposerPhase): boolean {
   return phase !== 'creating';
+}
+
+/**
+ * The live view shows only the turn still being written. The session also holds every earlier turn of
+ * the thread, which the log above already renders; keeping them here would show each message twice.
+ */
+export function liveTurns(turns: ChatTurn[]): ChatTurn[] {
+  return turns.filter((turn) => turn.pending);
 }
 
 /** The pure transition table. Effects (API calls) live in the hook and report back as events. */
@@ -79,7 +115,7 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     case 'input':
       return { ...state, input: event.value };
     case 'send': {
-      if (!canSend(state.input, state.phase, event.offline)) return state;
+      if (!canSend(state.input, state.phase, event.offline, state.questions.length)) return state;
       const content = state.input.trim();
       return {
         ...state,
@@ -88,6 +124,23 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         messages: appendTurn(state.messages, { role: 'user', content }),
         conversationId: null,
         progress: [],
+        answering: false,
+        phase: 'asking',
+        error: null,
+        notice: null,
+        request: state.request + 1,
+      };
+    }
+    case 'answer': {
+      if (!canAnswer(state.questions, state.phase, event.offline) || !event.content.trim()) return state;
+      const content = event.content.trim();
+      return {
+        ...state,
+        sent: content,
+        messages: appendTurn(state.messages, { role: 'user', content }),
+        conversationId: null,
+        progress: [],
+        answering: true,
         phase: 'asking',
         error: null,
         notice: null,
@@ -100,7 +153,7 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     }
     case 'intake-progress': {
       if (event.request !== state.request) return state;
-      return { ...state, progress: event.turns };
+      return { ...state, progress: liveTurns(event.turns) };
     }
     case 'intake-ok': {
       if (event.request !== state.request) return state;
@@ -111,15 +164,18 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         messages: appendTurn(state.messages, { role: 'assistant', content: reply.reply }),
         conversationId: null,
         progress: [],
+        questions: reply.questions ?? [],
+        answering: false,
         draft: reply.draft,
-        phase: reply.draft ? 'proposed' : 'idle',
+        set: reply.set ?? [],
+        phase: hasProposal(reply.draft, reply.set ?? []) ? 'proposed' : 'idle',
       };
     }
     case 'intake-fail': {
       if (event.request !== state.request) return state;
       // Give the message back and drop its turn: nothing typed is lost, the transcript stays truthful.
       // A draft from before the refinement stays, so Create still works; typed text is never overwritten.
-      const restore = state.input.trim().length === 0 && state.sent !== null;
+      const restore = !state.answering && state.input.trim().length === 0 && state.sent !== null;
       return {
         ...state,
         input: restore ? (state.sent ?? '') : state.input,
@@ -127,19 +183,20 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
         messages: state.messages.slice(0, -1),
         conversationId: null,
         progress: [],
+        answering: false,
         error: event.message,
-        phase: state.draft ? 'proposed' : 'idle',
+        phase: hasProposal(state.draft, state.set) ? 'proposed' : 'idle',
       };
     }
     case 'create':
-      if (!canCreate(state.phase, state.draft)) return state;
+      if (!canCreate(state.phase, state.draft, state.set)) return state;
       return { ...state, phase: 'creating', error: null, notice: null };
     case 'create-ok':
-      return { ...state, messages: [], draft: null, thread: null, phase: 'idle', notice: { text: event.text, key: event.key } };
+      return { ...state, messages: [], draft: null, set: [], thread: null, phase: 'idle', notice: { text: event.text, key: event.key } };
     case 'create-fail':
-      if (event.parentCreated) {
-        // The parent issue exists: keeping the draft would let a retry create it twice.
-        return { ...state, messages: [], draft: null, thread: null, phase: 'idle', error: event.message };
+      if (event.created) {
+        // Part of it exists: keeping the proposal would let a retry create those issues twice.
+        return { ...state, messages: [], draft: null, set: [], thread: null, phase: 'idle', error: event.message };
       }
       return { ...state, phase: 'proposed', error: event.message };
     case 'discard':

@@ -1,16 +1,22 @@
+import { useMemo } from 'react';
 import type { TaskSource } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ArchivedTasks } from '../components/ArchivedTasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ActionNotice } from '../components/ActionNotice';
 import { TaskBoard } from '../components/TaskBoard';
+import type { TaskCardActions } from '../components/TaskCard';
 import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
+import { TaskRefreshButton, TaskRefreshStatus } from '../components/TaskRefresh';
 import { TaskWarnings } from '../components/TaskWarnings';
 import { useReviewTask } from '../hooks/useReviewTask';
+import { useTaskChecks } from '../hooks/useTaskChecks';
+import { useTaskDrop } from '../hooks/useTaskDrop';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
-import { openCount } from '../lib/tasks';
+import { nextStatus, openCount } from '../lib/tasks';
 
 const sources: Array<TaskSource | 'all'> = ['all', 'local', 'github', 'gitlab'];
 
@@ -18,6 +24,24 @@ export function TasksPage() {
   const board = useTasksBoard();
   const { archive } = board;
   const review = useReviewTask();
+  const drop = useTaskDrop({ refresh: board.refresh, onNotice: board.setNotice });
+  const githubKeys = useMemo(
+    () => board.tasks.filter((task) => task.source === 'github').map((task) => task.key),
+    [board.tasks],
+  );
+  const checks = useTaskChecks(githubKeys, board.checksRevision);
+  const failure = drop.error ?? board.error;
+  // Each card button runs the same action as dropping the card on that column (#98).
+  const actions: TaskCardActions = {
+    onAdvance: (task) => {
+      const next = nextStatus(task.status);
+      if (next !== 'archived') void drop.drop(task.key, next);
+    },
+    onDelete: archive.request,
+    onArchive: (key) => void archive.archiveNow(key),
+    onReview: (task) => void review.review(task),
+    onMerge: (key) => void board.merge(key),
+  };
   return (
     <div className="page page-tasks">
       <PageHeader
@@ -25,6 +49,7 @@ export function TasksPage() {
         actions={
           <>
             <span className="pill">{openCount(board.tasks)} open</span>
+            <TaskRefreshButton state={board.refreshState} onRefresh={() => void board.refresh()} />
             <button
               type="button"
               className="btn"
@@ -66,8 +91,20 @@ export function TasksPage() {
         <GitHubConnect kind="github" onConnected={() => void board.refresh()} />
         <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
+      <TaskRefreshStatus state={board.refreshState} />
+      {checks.status === 'error' ? (
+        <p className="task-ci-error" role="alert">
+          CI status unavailable: {checks.message}
+        </p>
+      ) : null}
       <TaskWarnings warnings={board.warnings} />
-      {board.error ? <p className="task-error">{board.error}</p> : null}
+      <ActionNotice
+        message={failure}
+        onDismiss={() => {
+          drop.dismiss();
+          board.dismissError();
+        }}
+      />
       {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
       {board.showForm ? (
         <TaskCreateForm onSubmit={board.create} onCancel={() => board.setShowForm(false)} />
@@ -88,10 +125,9 @@ export function TasksPage() {
           tasks={board.tasks}
           selectedKey={board.selected?.key ?? null}
           onSelect={board.setSelectedKey}
-          onMove={board.move}
-          onDelete={archive.request}
-          onReview={(task) => void review.review(task)}
-          onMerge={(key) => void board.merge(key)}
+          onDrop={(key, status) => void drop.drop(key, status)}
+          actions={actions}
+          checks={checks.status === 'ready' ? checks.checks : {}}
         />
         {board.selected ? (
           <TaskDetail

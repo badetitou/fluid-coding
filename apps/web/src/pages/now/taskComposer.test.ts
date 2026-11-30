@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatTurn, TaskIntakeDraft, TaskIntakeReply } from '@fluid-coding/contracts';
+import type {
+  ChatTurn, TaskIntakeDraft, TaskIntakeQuestion, TaskIntakeReply, TaskIntakeSetItem,
+} from '@fluid-coding/contracts';
 import {
+  canAnswer,
   canCreate,
   canDiscard,
+  hasProposal,
   canSend,
   composerHint,
   composerReducer,
   draftPreview,
   initialComposerState,
+  liveTurns,
   sendLabel,
   shortcutSends,
   visibleTurns,
@@ -20,8 +25,20 @@ const draft: TaskIntakeDraft = {
   subtasks: ['Parse', 'Write', 'Test', 'Docs', 'Review', 'Ship', 'Announce'],
 };
 
-const question: TaskIntakeReply = { reply: 'Which format?', draft: null };
-const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft };
+const question: TaskIntakeReply = { reply: 'Which format?', draft: null, set: null, questions: null };
+const card: TaskIntakeQuestion[] = [{
+  id: 'q1',
+  items: [{
+    key: 'screen', header: 'Screen', question: 'Where should it live?',
+    multiple: false, custom: false,
+    options: [
+      { value: 'board', label: 'Task board', description: '' },
+      { value: 'home', label: 'Now', description: '' },
+    ],
+  }],
+}];
+const questionCard: TaskIntakeReply = { reply: 'Which screen?', draft: null, set: null, questions: card };
+const proposal: TaskIntakeReply = { reply: 'Here is a draft.', draft, set: null, questions: null };
 const streaming = [{ prompt: 'Export', messages: ['Reading the brief'], tools: [], pending: true }] as unknown as ChatTurn[];
 
 /** Sends `text` and returns the state with the request in flight. */
@@ -38,6 +55,11 @@ describe('canSend / canCreate / canDiscard', () => {
     expect(canSend('x', 'asking', false)).toBe(false);
     expect(canSend('x', 'creating', false)).toBe(false);
     expect(canSend('x', 'idle', true)).toBe(false);
+    expect(canSend('x', 'idle', false, card.length)).toBe(false);
+    expect(canAnswer(card, 'idle', false)).toBe(true);
+    expect(canAnswer(card, 'asking', false)).toBe(false);
+    expect(canAnswer([], 'idle', false)).toBe(false);
+    expect(canAnswer(card, 'idle', true)).toBe(false);
   });
 
   it('creates only a proposed draft, and never discards while creating', () => {
@@ -83,6 +105,15 @@ describe('composerReducer', () => {
     expect(streamingState.phase).toBe('asking');
   });
 
+  it('keeps only the pending turn live when the session holds the whole thread', () => {
+    const settled = { prompt: 'Export', messages: ['Which format?'], tools: [], pending: false } as unknown as ChatTurn;
+    const thread = [settled, ...streaming] as ChatTurn[];
+    const asking = sending(initialComposerState, 'CSV please');
+    const live = composerReducer(asking, { type: 'intake-progress', request: asking.request, turns: thread });
+    expect(live.progress).toEqual(streaming);
+    expect(liveTurns(thread)).toEqual(streaming);
+  });
+
   it('clears the live turn on settle, and ignores progress from an older request', () => {
     const asking = sending(initialComposerState, 'Export CSV');
     const stale = composerReducer(asking, { type: 'intake-progress', request: 0, turns: streaming });
@@ -105,9 +136,41 @@ describe('composerReducer', () => {
     expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: 'Which format?' });
   });
 
+  it('carries contract questions from the reply and refuses typed sends until they are answered', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    expect(asked.questions).toEqual(card);
+    expect(asked.phase).toBe('idle');
+    expect(canSend('more detail', asked.phase, false, asked.questions.length)).toBe(false);
+    const typed = composerReducer(asked, { type: 'input', value: 'more detail' });
+    expect(composerReducer(typed, { type: 'send', offline: false })).toBe(typed);
+  });
+
+  it('appends a formatted answer as the next user turn in the same request', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    const answered = composerReducer(asked, { type: 'answer', content: 'Answers:\nScreen: Task board', offline: false });
+    expect(answered.messages.at(-1)).toEqual({ role: 'user', content: 'Answers:\nScreen: Task board' });
+    expect(answered).toMatchObject({ phase: 'asking', sent: 'Answers:\nScreen: Task board', answering: true });
+    expect(answered.request).toBe(asked.request + 1);
+    expect(composerReducer(answered, { type: 'answer', content: 'again', offline: false })).toBe(answered);
+  });
+
+  it('keeps the cards when an answer fails, without typing the formatted answer back', () => {
+    const asking = sending(initialComposerState, 'Export');
+    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    const answered = composerReducer(asked, { type: 'answer', content: 'Answers:\nScreen: Task board', offline: false });
+    const failed = composerReducer(answered, {
+      type: 'intake-fail', request: answered.request, message: 'boom',
+    });
+    expect(failed).toMatchObject({ input: '', questions: card, phase: 'idle', answering: false });
+    expect(failed.messages).toHaveLength(2);
+    expect(canAnswer(failed.questions, failed.phase, false)).toBe(true);
+  });
+
   it('shows a plain-text agent reply as the assistant turn', () => {
     const asking = sending(initialComposerState, 'Export');
-    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null };
+    const plain: TaskIntakeReply = { reply: 'I need to know the format first.', draft: null, set: null, questions: null };
     const next = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: plain });
     expect(next.error).toBeNull();
     expect(next.messages.at(-1)).toEqual({ role: 'assistant', content: plain.reply });
@@ -173,7 +236,7 @@ describe('composerReducer', () => {
     const failed = composerReducer(composerReducer(proposed, { type: 'create' }), {
       type: 'create-fail',
       message: 'forge refused',
-      parentCreated: false,
+      created: false,
     });
     expect(failed).toMatchObject({ phase: 'proposed', error: 'forge refused' });
     expect(failed.draft).toEqual(draft);
@@ -187,7 +250,7 @@ describe('composerReducer', () => {
     const failed = composerReducer(composerReducer(proposed, { type: 'create' }), {
       type: 'create-fail',
       message: 'Created local:3, but a sub-task failed: disk full',
-      parentCreated: true,
+      created: true,
     });
     expect(failed).toMatchObject({ phase: 'idle', draft: null, messages: [] });
   });
@@ -287,5 +350,67 @@ describe('reducer edge cases from review', () => {
 
   it('ignores Enter during IME composition', () => {
     expect(shortcutSends({ key: 'Enter', metaKey: true, ctrlKey: false, isComposing: true })).toBe(false);
+  });
+});
+
+const setItems: TaskIntakeSetItem[] = [
+  { ref: 'p', title: 'Export', body: '', parent: null, related: [] },
+  { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
+];
+const setProposal: TaskIntakeReply = { reply: 'Two issues.', draft: null, set: setItems, questions: null };
+
+describe('a proposed set (#99)', () => {
+  it('counts as a proposal, so it can be created only from proposed', () => {
+    expect(hasProposal(null, setItems)).toBe(true);
+    expect(hasProposal(null, [])).toBe(false);
+    expect(canCreate('proposed', null, setItems)).toBe(true);
+    expect(canCreate('asking', null, setItems)).toBe(false);
+  });
+
+  it('a set reply moves to proposed and carries the set', () => {
+    const next = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    expect(next).toMatchObject({ phase: 'proposed', draft: null, set: setItems });
+  });
+
+  it('a later reply without a set withdraws it, as it does for a draft', () => {
+    const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    const again = composerReducer(sending(proposed, 'Only the export'), {
+      type: 'intake-ok', request: 2, reply: { reply: 'Which format?', draft: null, set: null, questions: null },
+    });
+    expect(again).toMatchObject({ phase: 'idle', set: [] });
+  });
+
+  it('a reply with a new set replaces the whole set', () => {
+    const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    const edited = composerReducer(sending(proposed, 'Add a docs issue'), {
+      type: 'intake-ok', request: 2, reply: { reply: 'Added.', draft: null, set: [...setItems, { ref: 'd', title: 'Docs', body: '', parent: null, related: [] }], questions: null },
+    });
+    expect(edited.set.map((item) => item.ref)).toEqual(['p', 'c', 'd']);
+  });
+
+  it('creating a set and discarding it both clear the set', () => {
+    const proposed = composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal });
+    const created = composerReducer(composerReducer(proposed, { type: 'create' }), { type: 'create-ok', text: 'Created', key: 'local:1' });
+    expect(created).toMatchObject({ set: [], phase: 'idle' });
+    expect(composerReducer(proposed, { type: 'discard' })).toMatchObject({ set: [], phase: 'idle' });
+  });
+
+  it('a partly created set is dropped, so a retry cannot create its issues twice', () => {
+    const creating = composerReducer(
+      composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal }),
+      { type: 'create' },
+    );
+    const failed = composerReducer(creating, { type: 'create-fail', message: 'boom', created: true });
+    expect(failed).toMatchObject({ set: [], phase: 'idle', error: 'boom' });
+  });
+
+  it('a set that failed before anything was created stays proposed', () => {
+    const creating = composerReducer(
+      composerReducer(sending(initialComposerState, 'Export'), { type: 'intake-ok', request: 1, reply: setProposal }),
+      { type: 'create' },
+    );
+    expect(composerReducer(creating, { type: 'create-fail', message: 'disk full', created: false })).toMatchObject({
+      phase: 'proposed', set: setItems,
+    });
   });
 });

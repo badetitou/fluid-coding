@@ -4,6 +4,7 @@ import { FirstRunGate } from './app/FirstRunGate';
 import { WorkspaceDataProvider } from './app/WorkspaceDataProvider';
 import { Shell } from './layout/Shell';
 import { NowPage } from './pages/NowPage';
+import { PairPage } from './pages/PairPage';
 
 // Every route except the home page loads on demand, keeping the initial JS within the 150 KiB budget
 // (docs/quality/performance.md). The home page stays eager because it is the first screen.
@@ -26,9 +27,20 @@ function WorkspaceDataLayout() {
   );
 }
 
+// /pair runs before the phone has a session, so it sits outside the first-run gate and the data providers.
 export function App() {
   return (
     <BrowserRouter>
+      <Routes>
+        <Route path="pair" element={<PairPage />} />
+        <Route path="*" element={<AppRoutes />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function AppRoutes() {
+  return (
       <FirstRunGate>
         <Routes>
           <Route path="welcome" element={<Suspense fallback={null}><WelcomePage /></Suspense>} />
@@ -51,6 +63,5 @@ export function App() {
           </Route>
         </Routes>
       </FirstRunGate>
-    </BrowserRouter>
   );
 }

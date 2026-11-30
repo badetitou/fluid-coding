@@ -8,6 +8,8 @@ import {
   attachmentRefSchema,
   chatTurnSchema,
   changeBriefSchema,
+  changesResponseSchema,
+  changeTreeNodeSchema,
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
@@ -16,6 +18,8 @@ import {
   nowSchema,
   sessionTraceSchema,
   tagAssignmentSchema,
+  taskDropRequestSchema,
+  taskDropResponseSchema,
   taskIntakeReplySchema,
   taskIntakeRequestSchema,
   taskIntakeStartSchema,
@@ -121,6 +125,30 @@ describe('change brief fixture', () => {
   });
 });
 
+describe('changes response fixture', () => {
+  it('parses both modes from the same shared answer as the Rust contract', () => {
+    const response = changesResponseSchema.parse(loadFixture('changes-response.json'));
+    expect(response.files[0]?.path).toBe('repo/src/a/b/one.ts');
+    expect(response.tree[0]?.label).toBe('repo/src/a/b/');
+    expect(response.tree[0]?.children[0]?.status).toBe('modified');
+    expect(response.files).toHaveLength(response.tree[0]?.files ?? 0);
+  });
+});
+
+describe('change tree fixture', () => {
+  it('parses the tree shaped by the Rust core', () => {
+    const tree = changeTreeNodeSchema.array().parse(loadFixture('change-tree.json'));
+
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.label).toBe('repo/src/a/b/');
+    expect(tree[0]?.files).toBe(2);
+    expect(tree[0]?.children.map((child) => child.path)).toEqual([
+      'repo/src/a/b/one.ts',
+      'repo/src/a/b/two.ts',
+    ]);
+  });
+});
+
 describe('tasks fixture', () => {
   it('parses local, GitHub and GitLab issues on one board', () => {
     const tasks = taskSchema.array().parse(loadFixture('tasks.json'));
@@ -147,6 +175,19 @@ describe('tasks fixture', () => {
   });
 });
 
+describe('task drop fixture', () => {
+  it('parses the drop request and the started response shared with Rust', () => {
+    const fixture = loadFixture('task-drop.json') as Record<string, unknown>;
+    const request = taskDropRequestSchema.parse(fixture.request);
+    const response = taskDropResponseSchema.parse(fixture.response);
+
+    expect(request.column).toBe('doing');
+    expect(response.action).toBe('start');
+    expect(response.started?.conversationId).toBe('chat-7');
+    expect(response.task.status).toBe('in_progress');
+  });
+});
+
 describe('task intake fixture', () => {
   it('starts a durable run and settles it with the same parsed reply as Rust', () => {
     const fixture = loadFixture('task-intake.json') as Record<string, unknown>;
@@ -161,6 +202,11 @@ describe('task intake fixture', () => {
     expect(start.conversationId).toMatch(/^chat-/);
     expect(start.agent).toBe('fluid');
     expect(reply.draft?.subtasks).toEqual(['Add button', 'Test export']);
+    const questionReply = taskIntakeReplySchema.parse(fixture.questionReply);
+    expect(questionReply.questions?.[0]?.items.map((entry) => entry.key)).toEqual(['screen', 'format']);
+    expect(questionReply.questions?.[0]?.items[0]?.custom).toBe(true);
+    expect(questionReply.draft).toBeNull();
+    expect(questionReply.set).toBeNull();
   });
 });
 

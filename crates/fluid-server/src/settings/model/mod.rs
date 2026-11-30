@@ -11,8 +11,8 @@ pub const GENERAL_SETTINGS_FILE: &str = "general-settings.json";
 
 pub use executable::find_executable;
 pub use general::{
-    DetectionSource, GeneralSettings, GeneralSettingsPatch, RailPosition, SettingsError,
-    apply_patch, sanitize,
+    ChangesViewMode, DetectionSource, GeneralSettings, GeneralSettingsPatch, RailPosition,
+    SettingsError, apply_patch, sanitize,
 };
 pub use providers::{
     DEFAULT_EFFECTIVE_COMMAND, ModelCatalog, PROVIDERS, claude_models, command_for_model,

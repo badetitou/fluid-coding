@@ -63,6 +63,10 @@ describe('settings wire contract', () => {
     );
     expect(generalSettingsViewSchema.parse(general).sessionTracing).toBe(true);
     expect(generalSettingsViewSchema.parse(general).captureGenAiContent).toBe(false);
+    expect(generalSettingsViewSchema.parse(general).changesViewMode).toBe('list');
+    expect(
+      generalSettingsViewSchema.parse({ ...general, changesViewMode: 'tree' }).changesViewMode,
+    ).toBe('tree');
     expect(
       generalSettingsViewSchema.parse({ ...general, sessionTracing: false, captureGenAiContent: true }),
     ).toMatchObject({ sessionTracing: false, captureGenAiContent: true });
@@ -137,6 +141,10 @@ describe('settings wire contract', () => {
       'badetitou-light',
     );
     expect(generalSettingsPatchSchema.parse({ railPosition: 'right' }).railPosition).toBe('right');
+    expect(generalSettingsPatchSchema.parse({ changesViewMode: 'tree' }).changesViewMode).toBe(
+      'tree',
+    );
+    expect(generalSettingsPatchSchema.safeParse({ changesViewMode: 'grid' }).success).toBe(false);
     expect(generalSettingsPatchSchema.parse({ sessionTracing: false }).sessionTracing).toBe(false);
     expect(
       generalSettingsPatchSchema.parse({ captureGenAiContent: true }).captureGenAiContent,

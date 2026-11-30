@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { Task, TaskBrief, TaskPatch } from '@fluid-coding/contracts';
-import { acceptanceProgress } from '../lib/tasks';
+import { acceptanceProgress, autoworkDisabledReason } from '../lib/tasks';
 import { takesReviewComment } from '../lib/taskComment';
+import { TaskChats } from './TaskChats';
+import { TaskPullRequests } from './TaskPullRequests';
 import { TaskReviewComment } from './TaskReviewComment';
 
 interface TaskDetailProps {
@@ -16,6 +18,7 @@ interface TaskDetailProps {
 
 export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, onComment }: TaskDetailProps) {
   const [copied, setCopied] = useState(false);
+  const autoworkReason = autoworkDisabledReason(task);
   return (
     <aside className="task-detail panel">
       <div className="panel-head">
@@ -61,6 +64,8 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
         ) : (
           <p className="muted">Building the brief…</p>
         )}
+        <TaskChats taskKey={task.key} />
+        {task.source === 'github' ? <TaskPullRequests taskKey={task.key} /> : null}
         {takesReviewComment(task) ? <TaskReviewComment onSend={(text) => onComment(task.key, text)} /> : null}
         {task.links.pullRequests.map((url) => (
           <a key={url} className="brief-link" href={url} target="_blank" rel="noreferrer">
@@ -79,6 +84,15 @@ export function TaskDetail({ task, brief, onMove, onStart, onReview, onAnalyse, 
           disabled={!brief}
         >
           {copied ? 'Copied' : 'Copy branch'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => onMove(task.key, { autowork: !task.autowork })}
+          disabled={autoworkReason !== null}
+          title={autoworkReason ?? 'When enabled, the global autowork queue can start this task when no agent is running.'}
+        >
+          {task.autowork ? 'Autowork on' : 'Set autowork'}
         </button>
         <button
           type="button"

@@ -239,6 +239,16 @@ Routes under `/api`:
 | `GET`, `PATCH /tasks/{key}` | read or patch a task; status updates remain local-only |
 | `GET /tasks/{key}/brief` | `files`, `commands`, `rules` are comma-separated context lists |
 | `GET /tasks/{key}/local.md` | `{ "markdown": "..." }` for local tasks only |
+| `POST /tasks/intake` | durable follow-up run: `{ messages, conversationId?, currentSet? }` → `{ conversationId, agent }`; the transcript is bounded to 40 messages of 8,000 bytes ending with a user message |
+| `GET /tasks/intake/{conversationId}` | settled `{ reply, draft, set, questions }`; pending → 400, failed → 502, unknown id → 404 |
+
+An intake reply is one JSON object parsed only by Rust (`parse_reply`); the zod mirror in
+`packages/contracts/src/tasks.ts` validates the same shape in the web client. `questions` is
+`null` or an `AgentQuestion[]` (`id`, `items` with `key`, `header`, `question`, `multiple`, `custom`
+and 2–5 `options`). At most two cards per turn, at most four items per card, unique ids and keys,
+and `draft`/`set` must stay null while questions are open ([ADR-0051](../decisions/ADR-0051-intake-questions-in-contract.md)).
+Answers are appended to the same transcript on the next `POST /tasks/intake`; there is no answer
+endpoint and no provider tool dependency.
 
 Local Markdown uses `board.py` frontmatter (`id`, `title`, `status`, `parent`, `branch`, `remote`,
 `created`, `updated`, `labels`, `assignees`, `milestone`, plus `remote_key` and fluid link keys) and a

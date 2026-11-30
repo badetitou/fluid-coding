@@ -20,12 +20,19 @@ mod sessions;
 mod settings;
 mod setup;
 mod task_archive;
+mod task_autowork;
+mod task_chats;
+mod task_checks;
 mod task_comment;
+mod task_drop;
 mod task_forge;
 mod task_intake;
 mod task_intake_reply;
+mod task_intake_set;
 mod task_local;
 mod task_merge;
+mod task_pull_requests;
+mod task_start;
 mod tasks;
 mod teams;
 mod teams_assistant;
@@ -39,7 +46,9 @@ use axum::{
 
 use crate::AppState;
 
+pub(crate) use task_forge::refresh_for_queue;
 pub(crate) use task_local::mark_in_review;
+pub(crate) use task_start::start_task_by_key;
 
 #[cfg(test)]
 mod session_analysis_opencode_tests;
@@ -90,6 +99,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
+        .route("/tasks/checks", get(task_checks::task_checks))
         .route("/tasks/intake", post(task_intake::intake))
         .route("/tasks/intake/{conversation_id}", get(task_intake::result))
         .route("/tasks/warnings", get(task_local::warnings))
@@ -100,8 +110,14 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/archive", post(task_archive::archive))
         .route("/tasks/{key}/restore", post(task_archive::restore))
         .route("/tasks/{key}/merge", post(task_merge::merge_and_close))
-        .route("/tasks/{key}/start", post(tasks::start_task))
+        .route("/tasks/{key}/drop", post(task_drop::drop_on_column))
+        .route("/tasks/{key}/start", post(task_start::start_task))
         .route("/tasks/{key}/comment", post(task_comment::comment_task))
+        .route(
+            "/tasks/{key}/pull-requests",
+            get(task_pull_requests::linked_pull_requests),
+        )
+        .route("/tasks/{key}/chats", get(task_chats::task_chats))
         .route("/tasks/{key}/brief", get(tasks::task_brief))
         .route("/tasks/{key}/local.md", get(tasks::task_local_markdown))
         .route("/edits", get(edit::list_patches))

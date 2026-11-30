@@ -275,3 +275,86 @@ async fn startup_and_reload_both_link_children() {
     assert_eq!(parent["children"], json!(["local:2", "local:3"]));
     fs::remove_dir_all(root).ok();
 }
+
+fn forge_issue(number: u64, status: fluid_core::TaskStatus) -> fluid_core::Task {
+    let mut task = fluid_core::Task::local(number, "Remote", "2026-11-26T10:00:00Z");
+    task.key = format!("github:badetitou/fluid#{number}");
+    task.source = fluid_core::TaskSource::Github;
+    task.status = status;
+    task
+}
+
+#[tokio::test]
+async fn queuing_an_open_forge_issue_with_no_labels_brief_or_subtasks_is_accepted() {
+    let root = project_copy();
+    let state = AppState::try_new_in(root.clone()).expect("state");
+    let issue = forge_issue(113, fluid_core::TaskStatus::Todo);
+    assert!(issue.labels.is_empty() && issue.body.is_empty() && issue.children.is_empty());
+    state.workspace().await.tasks.write().await.upsert(issue);
+    let app = crate::app(state.clone());
+    let (status, body) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/github%3Abadetitou%2Ffluid%23113",
+        json!({ "autowork": true }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["autowork"], json!(true));
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
+    let stored = tasks.get("github:badetitou/fluid#113").expect("task");
+    assert!(stored.autowork);
+    assert_eq!(stored.status, fluid_core::TaskStatus::Todo);
+    fs::remove_dir_all(root).ok();
+}
+
+#[tokio::test]
+async fn forge_issues_only_accept_the_autowork_flag_while_open_and_todo() {
+    let root = project_copy();
+    let state = AppState::try_new_in(root.clone()).expect("state");
+    {
+        let workspace = state.workspace().await;
+        let mut tasks = workspace.tasks.write().await;
+        tasks.upsert(forge_issue(113, fluid_core::TaskStatus::Todo));
+        tasks.upsert(forge_issue(114, fluid_core::TaskStatus::Done));
+    }
+    let app = crate::app(state.clone());
+    let (status, error) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/github%3Abadetitou%2Ffluid%23113",
+        json!({ "title": "Renamed" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(
+        error["error"]
+            .as_str()
+            .is_some_and(|m| m.contains("read-only"))
+    );
+    let (status, error) = write_on(
+        &app,
+        Method::PATCH,
+        "/api/tasks/github%3Abadetitou%2Ffluid%23114",
+        json!({ "autowork": true }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(error["error"].as_str().is_some_and(|m| m.contains("Todo")));
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
+    assert!(
+        !tasks
+            .get("github:badetitou/fluid#113")
+            .expect("task")
+            .autowork
+    );
+    assert!(
+        !tasks
+            .get("github:badetitou/fluid#114")
+            .expect("task")
+            .autowork
+    );
+    fs::remove_dir_all(root).ok();
+}

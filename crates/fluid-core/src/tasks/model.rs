@@ -143,6 +143,9 @@ pub struct Task {
     pub remote_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote_key: Option<String>,
+    /// When true, the global autowork queue may start this task automatically (workflow step 4.2).
+    #[serde(default)]
+    pub autowork: bool,
     pub created_at: String,
     pub updated_at: String,
     #[serde(default)]
@@ -171,6 +174,7 @@ impl Task {
             branch: None,
             remote_url: None,
             remote_key: None,
+            autowork: false,
             created_at: now.to_string(),
             updated_at: now.to_string(),
             links: TaskLinks::default(),
@@ -201,6 +205,9 @@ impl Task {
         }
         if let Some(branch) = &patch.branch {
             self.branch = Some(branch.clone());
+        }
+        if let Some(autowork) = patch.autowork {
+            self.autowork = autowork;
         }
         self.updated_at = now.to_string();
     }
@@ -259,5 +266,27 @@ mod tests {
             serde_json::to_string(&TaskStatus::Archived).unwrap(),
             "\"archived\""
         );
+    }
+
+    #[test]
+    fn autowork_flag_defaults_false_and_patches() {
+        let mut task = Task::local(1, "T", "2026-01-01T00:00:00Z");
+        assert!(!task.autowork);
+        task.apply(
+            &TaskPatch {
+                autowork: Some(true),
+                ..TaskPatch::default()
+            },
+            "2026-01-02T00:00:00Z",
+        );
+        assert!(task.autowork);
+        task.apply(
+            &TaskPatch {
+                autowork: Some(false),
+                ..TaskPatch::default()
+            },
+            "2026-01-03T00:00:00Z",
+        );
+        assert!(!task.autowork);
     }
 }

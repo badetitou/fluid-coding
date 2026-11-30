@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { prefersReducedMotion } from '../../pages/now/chatMode';
 import { AgentActivity } from '../agent/AgentActivity';
-import { TaskDraftCard } from './TaskDraftCard';
+import { IntakeQuestionCard } from '../agent/IntakeQuestionCard';
+import { ProposalCard } from './ProposalCard';
+import { hasProposal } from '../../pages/now/taskComposer';
 
 interface NowChatProps {
   controller: TaskComposerController;
@@ -12,7 +14,9 @@ interface NowChatProps {
 
 /** The Home conversation: my messages as right-aligned bubbles, the agent's replies as a live run. */
 export function NowChat({ controller, agentLabel }: NowChatProps) {
-  const { messages, phase, draft, progress, sent, conversationId } = controller;
+  const { messages, phase, draft, set, progress, sent, conversationId, offline } = controller;
+  const questions = controller.questions ?? [];
+  const proposed = hasProposal(draft, set);
   const asking = phase === 'asking';
   const end = useRef<HTMLDivElement>(null);
   const turns = messages.length;
@@ -21,7 +25,7 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
   useEffect(() => {
     const reduced = prefersReducedMotion();
     end.current?.scrollIntoView({ block: 'end', behavior: reduced ? 'auto' : 'smooth' });
-  }, [turns, phase, draft, progress]);
+  }, [turns, phase, proposed, progress, questions.length]);
 
   return (
     <section className="now-chat" aria-label="Conversation with the Fluid Agent">
@@ -42,9 +46,15 @@ export function NowChat({ controller, agentLabel }: NowChatProps) {
               conversationId={conversationId} />
           </li>
         ) : null}
-        {draft ? (
+        {questions.length > 0 && !asking ? (
+          <li className="now-chat-questions">
+            <IntakeQuestionCard questions={questions} disabled={offline}
+              onSubmit={(answer) => controller.answerQuestions(answer)} />
+          </li>
+        ) : null}
+        {proposed ? (
           <li className="now-chat-draft">
-            <TaskDraftCard draft={draft} busy={phase !== 'proposed'} onCreate={controller.create}
+            <ProposalCard draft={draft} set={set} busy={phase !== 'proposed'} onCreate={controller.create}
               onDiscard={controller.discard} />
           </li>
         ) : null}

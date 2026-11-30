@@ -35,6 +35,9 @@ pub(crate) struct Inner {
     pub(crate) forge: Arc<ForgeService>,
     /// Machine-level settings path, resolved once so requests never depend on the working directory.
     pub(crate) settings_path: PathBuf,
+    /// Serializes the read-modify-write of that file: concurrent patches from fields, dock or page
+    /// must not overwrite each other's changes.
+    pub(crate) settings_write: Mutex<()>,
     /// Ollama daemon address, resolved once; tests point at a port with no daemon.
     pub(crate) ollama_base_url: String,
     /// Agent sessions recorded from runs since the server started, oldest first.
@@ -43,6 +46,8 @@ pub(crate) struct Inner {
     pub(crate) chat_sessions: Mutex<crate::chat_sessions::ChatSessionStore>,
     /// OTLP spans stored under the active project's `.fluid-coding/traces/`.
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
+    /// Opt-in network listener and paired devices (ADR-0049).
+    pub(crate) pairing: Arc<crate::pairing::PairingService>,
 }
 
 impl AppState {
@@ -60,6 +65,10 @@ impl AppState {
 
     pub(crate) fn setup(&self) -> &crate::setup::SetupContext {
         &self.inner.setup
+    }
+
+    pub(crate) fn pairing(&self) -> &crate::pairing::PairingService {
+        &self.inner.pairing
     }
 
     pub(crate) fn forge(&self) -> &ForgeService {
@@ -130,12 +139,14 @@ impl AppState {
                 setup,
                 forge,
                 settings_path,
+                settings_write: Mutex::new(()),
                 ollama_base_url,
                 sessions: RwLock::new(Vec::new()),
                 chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
                     &session_root,
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
+                pairing: Arc::new(crate::pairing::PairingService::default()),
             }),
         })
     }

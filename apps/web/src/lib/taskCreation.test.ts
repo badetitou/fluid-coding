@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { taskSchema, type Task, type TaskDraft } from '@fluid-coding/contracts';
-import { SubtaskCreationError, createTaskWithSubtasks, type TaskCreator } from './taskCreation';
+import { SetCreationError, SubtaskCreationError, createTaskSet, createTaskWithSubtasks, type TaskCreator } from './taskCreation';
 
 const draft: TaskDraft = { title: 'Export CSV', body: '## Context', source: 'auto', labels: [] };
 
@@ -26,7 +26,7 @@ function fakeCreator(options: { source?: 'local' | 'github'; failOnCall?: number
     async createTask(input) {
       calls.push(input);
       if (options.failOnCall === calls.length) throw new Error('disk full');
-      const key = options.source === 'github' && calls.length === 1 ? 'github:o/r#4' : `local:${calls.length}`;
+      const key = options.source === 'github' ? `github:o/r#${calls.length}` : `local:${calls.length}`;
       return taskFor(input, key);
     },
   };
@@ -75,5 +75,62 @@ describe('createTaskWithSubtasks', () => {
       createTask: () => Promise.reject(new Error('forge refused')),
     };
     await expect(createTaskWithSubtasks(creator, draft)).rejects.toThrow('forge refused');
+  });
+});
+
+describe('createTaskSet (#99)', () => {
+  const items = [
+    { ref: 'c', title: 'CSV button', body: '', parent: 'p', related: [] },
+    { ref: 'p', title: 'Export', body: 'Context', parent: null, related: [] },
+    { ref: 'd', title: 'Docs', body: '', parent: null, related: ['p'] },
+  ];
+
+  it('creates parents first, attaches children to the new key, and lists related issues in the body', async () => {
+    const { creator, calls } = fakeCreator();
+    const created = await createTaskSet(creator, items);
+    expect(created.map((task) => task.title)).toEqual(['Export', 'CSV button', 'Docs']);
+    expect(calls[1]).toEqual({ title: 'CSV button', body: '', source: 'local', labels: [], parent: 'local:1' });
+    expect(calls[2]?.body).toBe('## Related issues\n- Export\n');
+    expect(calls[0]?.parent).toBeUndefined();
+  });
+
+  it('creates the roots on auto, so a set works when local tasks are disabled', async () => {
+    const { creator, calls } = fakeCreator({ source: 'github' });
+    await createTaskSet(creator, [{ ref: 'a', title: 'Solo', body: '', parent: null, related: [] }]);
+    expect(calls).toEqual([{ title: 'Solo', body: '', source: 'auto', labels: [] }]);
+  });
+
+  it('keeps a child of a forge parent out of the sub-task link, and names the parent in its body', async () => {
+    const { creator, calls } = fakeCreator({ source: 'github' });
+    const created = await createTaskSet(creator, [
+      { ref: 'p', title: 'Export', body: '', parent: null, related: [] },
+      { ref: 'c', title: 'CSV button', body: 'Do it', parent: 'p', related: [] },
+    ]);
+    expect(created.map((task) => task.source)).toEqual(['github', 'github']);
+    expect(calls[1]).toEqual({
+      title: 'CSV button',
+      body: 'Do it\n\n## Related issues\n- Export\n',
+      source: 'auto',
+      labels: [],
+    });
+    expect(calls[1]?.parent).toBeUndefined();
+  });
+
+  it('reports the issues that exist when a later one fails, so the caller does not retry them', async () => {
+    const { creator } = fakeCreator({ failOnCall: 2 });
+    const error = await createTaskSet(creator, items).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(SetCreationError);
+    expect((error as SetCreationError).created.map((task) => task.key)).toEqual(['local:1']);
+    expect((error as SetCreationError).message).toContain('"CSV button" failed: disk full');
+  });
+
+  it('refuses a parent chain that loops instead of creating it', async () => {
+    const { creator, calls } = fakeCreator();
+    const loop = [
+      { ref: 'a', title: 'A', body: '', parent: 'b', related: [] },
+      { ref: 'b', title: 'B', body: '', parent: 'a', related: [] },
+    ];
+    await expect(createTaskSet(creator, loop)).rejects.toThrow('loops');
+    expect(calls).toEqual([]);
   });
 });

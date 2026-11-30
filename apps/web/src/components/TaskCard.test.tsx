@@ -1,4 +1,4 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TaskCard } from './TaskCard';
@@ -15,6 +15,7 @@ function task(overrides: Partial<Task>): Task {
     children: [],
     labels: [],
     assignees: [],
+    autowork: false,
     createdAt: '2026-11-27T10:00:00Z',
     updatedAt: '2026-11-27T10:00:00Z',
     links: { symbols: [], cells: [], changes: [], pullRequests: [] },
@@ -22,16 +23,20 @@ function task(overrides: Partial<Task>): Task {
   };
 }
 
-function render(card: Task): string {
+function render(card: Task, checkState?: ChecksState): string {
   return renderToStaticMarkup(
     <TaskCard
       task={card}
       selected={false}
       onSelect={() => undefined}
-      onAdvance={() => undefined}
-      onDelete={() => undefined}
-      onReview={() => undefined}
-      onMerge={() => undefined}
+      checkState={checkState}
+      actions={{
+        onAdvance: () => undefined,
+        onDelete: () => undefined,
+        onArchive: () => undefined,
+        onReview: () => undefined,
+        onMerge: () => undefined,
+      }}
     />,
   );
 }
@@ -51,5 +56,30 @@ describe('TaskCard', () => {
     expect(
       render(task({ source: 'github', key: 'github:o/r#10', status: 'in_review', branch: '10-inspect' })),
     ).not.toContain(mergeLabel);
+  });
+
+  it('offers archive and trash in the done column, and the usual delete elsewhere', () => {
+    const done = render(task({ status: 'done' }));
+    expect(done).toContain('>Archive<');
+    expect(done).toContain('>Trash<');
+    expect(done).not.toContain('>Supprimer<');
+    const todo = render(task({ status: 'todo' }));
+    expect(todo).toContain('>Supprimer<');
+    expect(todo).not.toContain('>Archive<');
+  });
+
+  it('can be dragged, and the arrow button is not offered once the task is done', () => {
+    expect(render(task({ status: 'todo' }))).toContain('draggable="true"');
+    expect(render(task({ status: 'done' }))).not.toContain('title="Move from');
+  });
+
+  it('shows the CI icon only on a GitHub card with a state worth showing', () => {
+    const github = task({ source: 'github', key: 'github:o/r#10' });
+    expect(render(github, 'failure')).toContain('aria-label="CI checks failed"');
+    expect(render(github, 'pending')).toContain('data-glyph="spinner"');
+    expect(render(github, 'success')).toContain('aria-label="CI checks passed"');
+    expect(render(github, 'none')).not.toContain('task-ci-icon');
+    expect(render(github)).not.toContain('task-ci-icon');
+    expect(render(task({ source: 'local' }), 'success')).not.toContain('task-ci-icon');
   });
 });

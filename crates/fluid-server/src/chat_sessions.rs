@@ -5,7 +5,8 @@ use std::{
 };
 
 use fluid_core::{
-    AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn, ToolActivity,
+    AgentRequest, AgentResponse, ChatSession, ChatSessionSummary, ChatTurn, RUN_FAILED_PREFIX,
+    ToolActivity,
 };
 
 /// The text segments written before the last tool call of a run. They stay in the settled turn, so
@@ -51,9 +52,23 @@ impl ChatSessionStore {
         Ok(self.read_all()?.iter().map(ChatSession::summary).collect())
     }
 
+    /// Every session, newest first, for callers that derive their own view of them.
+    pub(crate) fn sessions(&self) -> Result<Vec<ChatSession>, ChatSessionError> {
+        self.read_all()
+    }
+
     /// The most recently updated session, parsed in the same single pass over the files as `list`.
     pub(crate) fn latest(&self) -> Result<Option<ChatSession>, ChatSessionError> {
         Ok(self.read_all()?.into_iter().next())
+    }
+
+    /// True when any stored conversation has a turn still pending. Used by the autowork queue to
+    /// avoid starting a new task while a non-CLI/background run is in flight.
+    pub(crate) fn has_pending_turn(&self) -> Result<bool, ChatSessionError> {
+        Ok(self
+            .read_all()?
+            .into_iter()
+            .any(|session| session.turns.iter().any(|turn| turn.pending)))
     }
 
     /// Every session, newest `updated_at` first; each file is read and parsed once.
@@ -180,7 +195,7 @@ impl ChatSessionStore {
         let mut session = self.get(id)?;
         if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
             turn.pending = false;
-            turn.messages = vec![format!("The run failed: {error}")];
+            turn.messages = vec![format!("{RUN_FAILED_PREFIX}{error}")];
         }
         session.updated_at = now.to_string();
         self.write(&session)

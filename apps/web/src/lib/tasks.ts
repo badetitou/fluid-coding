@@ -98,3 +98,9 @@ export function creationNotice(task: Task): string {
   const forge = task.source === 'github' ? 'GitHub' : 'GitLab';
   return `Created ${task.key} on ${forge}.`;
 }
+
+/** Why the autowork toggle is unavailable for a task, or null when it can be set. Forge issues can be queued while open and in Todo. */
+export function autoworkDisabledReason(task: Pick<Task, 'source' | 'status'>): string | null {
+  if (task.source === 'local') return null;
+  return task.status === 'todo' ? null : 'Autowork queues open Todo issues only';
+}

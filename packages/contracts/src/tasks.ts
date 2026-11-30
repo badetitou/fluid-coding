@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { agentQuestionSchema } from './agents';
+
 // Tasks are the bridge between code, agents and the project board. The wire shape is owned by
 // Rust (`fluid-core`); these schemas validate it at the web/MCP boundary.
 
@@ -42,6 +44,7 @@ export const taskSchema = z.object({
   branch: z.string().optional(),
   remoteUrl: z.string().optional(),
   remoteKey: z.string().optional(),
+  autowork: z.boolean().default(false),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   links: taskLinksSchema.default({ symbols: [], cells: [], changes: [], pullRequests: [] }),
@@ -77,6 +80,7 @@ export const taskPatchSchema = z.object({
   labels: z.array(z.string()).optional(),
   milestone: z.string().optional(),
   branch: z.string().optional(),
+  autowork: z.boolean().optional(),
 });
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
 
@@ -172,6 +176,34 @@ export const startTaskResponseSchema = z.object({
 });
 export type StartTaskResponse = z.infer<typeof startTaskResponseSchema>;
 
+/** The board columns that run an action when a card is dropped on them (#98). `todo` is not one. */
+export const taskDropColumnSchema = z.enum(['doing', 'review', 'done']);
+export type TaskDropColumn = z.infer<typeof taskDropColumnSchema>;
+
+/**
+ * Body of `POST /api/tasks/{key}/drop`. The handoff context is sent only for a start, and matches the
+ * brief query of `POST /api/tasks/{key}/start`.
+ */
+export const taskDropRequestSchema = z.object({
+  column: taskDropColumnSchema,
+  files: z.array(z.string()).default([]),
+  commands: z.array(z.string()).default([]),
+  rules: z.array(z.string()).default([]),
+});
+export type TaskDropRequest = z.infer<typeof taskDropRequestSchema>;
+
+/**
+ * The action the drop ran and the task after it. `started` is set when work started, and
+ * `reviewBranch` when the user was moved into that branch's worktree.
+ */
+export const taskDropResponseSchema = z.object({
+  action: z.enum(['none', 'start', 'review', 'merge']),
+  task: taskSchema,
+  started: startTaskResponseSchema.optional(),
+  reviewBranch: z.string().min(1).optional(),
+});
+export type TaskDropResponse = z.infer<typeof taskDropResponseSchema>;
+
 /** Body of `POST /api/tasks/{key}/comment`: a reviewer's comment sent back to the agent (step 5.1). */
 export const taskCommentRequestSchema = z.object({ comment: z.string().trim().min(1) });
 export type TaskCommentRequest = z.infer<typeof taskCommentRequestSchema>;
@@ -192,12 +224,27 @@ export const taskIntakeDraftSchema = z.object({
 export type TaskIntakeDraft = z.infer<typeof taskIntakeDraftSchema>;
 
 /**
+ * One issue of a proposed set (#99). `ref` is a short id unique inside the set; `parent` names the
+ * parent issue in the same set, and `related` names issues linked to this one without a parent.
+ */
+export const taskIntakeSetItemSchema = z.object({
+  ref: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string().default(''),
+  parent: z.string().min(1).nullable().default(null),
+  related: z.array(z.string().min(1)).default([]),
+});
+export type TaskIntakeSetItem = z.infer<typeof taskIntakeSetItemSchema>;
+
+/**
  * `POST /api/tasks/intake`: the conversation so far, ending with the user's latest message. A
  * follow-up names the conversation its first message started, so the turns stay in one record.
+ * `currentSet` is the set the user is reviewing, so the agent can edit it on this round.
  */
 export const taskIntakeRequestSchema = z.object({
   messages: z.array(taskIntakeMessageSchema).min(1),
   conversationId: z.string().min(1).optional(),
+  currentSet: z.array(taskIntakeSetItemSchema).default([]),
 });
 export type TaskIntakeRequest = z.infer<typeof taskIntakeRequestSchema>;
 
@@ -208,9 +255,74 @@ export const taskIntakeStartSchema = z.object({
 });
 export type TaskIntakeStart = z.infer<typeof taskIntakeStartSchema>;
 
-/** The agent's answer: a reply to show, and a draft once it has enough detail. */
+/** The zod mirror of the Rust question bounds: at most four items, 2–5 options, unique keys. */
+export const taskIntakeQuestionSchema = agentQuestionSchema.superRefine((question, ctx) => {
+  if (question.items.length === 0 || question.items.length > 4) {
+    ctx.addIssue({ code: 'custom', message: 'a question needs 1 to 4 items' });
+  }
+  const keys = new Set<string>();
+  question.items.forEach((item, itemIndex) => {
+    if (keys.has(item.key)) {
+      ctx.addIssue({ code: 'custom', path: ['items', itemIndex, 'key'], message: 'question item keys must be unique' });
+    }
+    keys.add(item.key);
+    if (item.question.trim().length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['items', itemIndex, 'question'], message: 'an item needs a question' });
+    }
+    if (item.options.length < 2 || item.options.length > 5) {
+      ctx.addIssue({ code: 'custom', path: ['items', itemIndex, 'options'], message: 'an item needs 2 to 5 options' });
+    }
+    const values = new Set<string>();
+    item.options.forEach((option, optionIndex) => {
+      if (values.has(option.value)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', itemIndex, 'options', optionIndex, 'value'],
+          message: 'question option values must be unique',
+        });
+      }
+      values.add(option.value);
+    });
+  });
+});
+export type TaskIntakeQuestion = z.infer<typeof taskIntakeQuestionSchema>;
+
+/**
+ * The agent's answer: a reply to show, and a draft once it has enough detail. `set` proposes several
+ * linked issues instead of one `draft`; `questions` asks a choice before either is proposed. Each
+ * reply carries the complete proposal of the round.
+ */
 export const taskIntakeReplySchema = z.object({
   reply: z.string().min(1),
   draft: taskIntakeDraftSchema.nullable(),
+  set: z.array(taskIntakeSetItemSchema).nullable().default(null),
+  /** Contract-based questions for intake; the same `AgentQuestion` shape ADR-0044 uses in the dock. */
+  questions: z
+    .array(taskIntakeQuestionSchema)
+    .max(2)
+    .superRefine((list, ctx) => {
+      const ids = new Set<string>();
+      list.forEach((question, index) => {
+        if (ids.has(question.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'id'],
+            message: 'question ids must be unique',
+          });
+        }
+        ids.add(question.id);
+      });
+    })
+    .nullable()
+    .default(null),
+}).superRefine((reply, ctx) => {
+  // Rust rejects this as "the agent proposed a question and a proposal together" (#111).
+  if (reply.questions && reply.questions.length > 0 && (reply.draft !== null || (reply.set?.length ?? 0) > 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['questions'],
+      message: 'a question turn cannot propose a draft or a set',
+    });
+  }
 });
 export type TaskIntakeReply = z.infer<typeof taskIntakeReplySchema>;

@@ -1,5 +1,5 @@
 import type { ChatSession, ChatTurn } from '@fluid-coding/contracts';
-import { createTaskWithSubtasks, SubtaskCreationError } from '../../lib/taskCreation';
+import { createTaskSet, createTaskWithSubtasks, SetCreationError, SubtaskCreationError } from '../../lib/taskCreation';
 import { errorMessage } from '../../lib/agentWorkbench';
 import { creationNotice } from '../../lib/tasks';
 import { api } from '../../api/tasks';
@@ -7,7 +7,10 @@ import { api } from '../../api/tasks';
 /** The part of the task API the composer uses; tests pass a fake. */
 export type TaskApi = Pick<typeof api, 'mode' | 'intakeTask' | 'intakeResult' | 'createTask'>;
 
-import { canCreate, canSend, composerReducer, initialComposerState, type ComposerEvent, type ComposerState } from './taskComposer';
+import {
+  canAnswer, canCreate, canSend, composerReducer, initialComposerState,
+  type ComposerEvent, type ComposerState,
+} from './taskComposer';
 
 export interface ComposerRunner {
   getState(): ComposerState;
@@ -17,6 +20,8 @@ export interface ComposerRunner {
   onCreated: () => void;
   setInput(value: string): void;
   send(): void;
+  /** Sends a formatted question answer in the same durable conversation (#111). */
+  answerQuestions(answer: string): void;
   /** The pending turn's live text and tools, stored for `NowChat` by the shared polling hook. */
   intakeProgress(turns: ChatTurn[]): void;
   /** The run settled: ask the server for the parsed reply, never read a draft from partial text. */
@@ -40,6 +45,48 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
     listeners.forEach((listener) => listener());
   };
 
+  /** A failed creation that left something behind must still refresh the Board, and never retry as a whole. */
+  const createFailed = (cause: unknown, created: boolean): void => {
+    dispatch({
+      type: 'create-fail',
+      message: cause instanceof Error ? cause.message : 'failed to create task',
+      created,
+    });
+    if (created) runner.onCreated();
+  };
+
+  const createDraft = (draft: NonNullable<ComposerState['draft']>): void => {
+    dispatch({ type: 'create' });
+    createTaskWithSubtasks(client, { title: draft.title, body: draft.body, source: 'auto', labels: [] }, draft.subtasks)
+      .then((task) => {
+        dispatch({ type: 'create-ok', text: creationNotice(task), key: task.key });
+        runner.onCreated();
+      })
+      .catch((cause: unknown) => createFailed(cause, cause instanceof SubtaskCreationError));
+  };
+
+  const createSet = (items: ComposerState['set']): void => {
+    dispatch({ type: 'create' });
+    createTaskSet(client, items)
+      .then((tasks) => {
+        const where = tasks.every((task) => task.source === 'local') ? ' in the local board' : '';
+        dispatch({ type: 'create-ok', text: `Created ${tasks.length} issues${where}.`, key: tasks[0]?.key ?? '' });
+        runner.onCreated();
+      })
+      .catch((cause: unknown) => createFailed(cause, cause instanceof SetCreationError && cause.created.length > 0));
+  };
+
+  /** Called after the reducer accepted a message or an answer: one durable run, one request id. */
+  const startRun = (): void => {
+    const request = state.request;
+    const messages = state.messages;
+    const thread = state.thread;
+    client.intakeTask(messages, thread ?? undefined, state.set).then(
+      (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
+      (cause: unknown) => dispatch({ type: 'intake-fail', request, message: errorMessage(cause) }),
+    );
+  };
+
   const runner: ComposerRunner = {
     getState: () => state,
     subscribe(listener) {
@@ -50,20 +97,14 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
     onCreated: initialOnCreated,
     setInput: (value) => dispatch({ type: 'input', value }),
     send() {
-      if (!canSend(state.input, state.phase, offline)) return;
+      if (!canSend(state.input, state.phase, offline, state.questions.length)) return;
       dispatch({ type: 'send', offline });
-      const request = state.request;
-      const messages = state.messages;
-      const thread = state.thread;
-      client.intakeTask(messages, thread ?? undefined).then(
-        (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
-        (cause: unknown) =>
-          dispatch({
-            type: 'intake-fail',
-            request,
-            message: errorMessage(cause),
-          }),
-      );
+      startRun();
+    },
+    answerQuestions(answer) {
+      if (!canAnswer(state.questions, state.phase, offline) || !answer.trim()) return;
+      dispatch({ type: 'answer', content: answer, offline });
+      startRun();
     },
     intakeProgress(turns) {
       if (state.phase !== 'asking') return;
@@ -83,23 +124,9 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
       dispatch({ type: 'intake-fail', request: state.request, message });
     },
     create() {
-      if (!canCreate(state.phase, state.draft) || !state.draft) return;
-      const draft = state.draft;
-      dispatch({ type: 'create' });
-      createTaskWithSubtasks(client, { title: draft.title, body: draft.body, source: 'auto', labels: [] }, draft.subtasks)
-        .then((task) => {
-          dispatch({ type: 'create-ok', text: creationNotice(task), key: task.key });
-          runner.onCreated();
-        })
-        .catch((cause: unknown) => {
-          const parentCreated = cause instanceof SubtaskCreationError;
-          dispatch({
-            type: 'create-fail',
-            message: cause instanceof Error ? cause.message : 'failed to create task',
-            parentCreated,
-          });
-          if (parentCreated) runner.onCreated();
-        });
+      if (!canCreate(state.phase, state.draft, state.set)) return;
+      if (state.draft) createDraft(state.draft);
+      else createSet(state.set);
     },
     discard: () => dispatch({ type: 'discard' }),
   };

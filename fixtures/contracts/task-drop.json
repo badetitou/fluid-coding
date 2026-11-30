@@ -1,0 +1,35 @@
+{
+  "request": {
+    "column": "doing",
+    "files": ["AGENTS.md"],
+    "commands": ["cargo test --workspace"],
+    "rules": ["one issue, one branch"]
+  },
+  "response": {
+    "action": "start",
+    "task": {
+      "version": 1,
+      "key": "local:7",
+      "source": "local",
+      "number": 7,
+      "title": "Drag tasks between board columns",
+      "body": "",
+      "status": "in_progress",
+      "children": [],
+      "labels": [],
+      "assignees": [],
+      "branch": "7-drag-tasks-between-board-columns",
+      "createdAt": "2026-11-27T10:00:00Z",
+      "updatedAt": "2026-11-27T10:05:00Z",
+      "links": { "symbols": [], "cells": [], "changes": [], "pullRequests": [] }
+    },
+    "started": {
+      "branch": "7-drag-tasks-between-board-columns",
+      "created": true,
+      "reused": false,
+      "worktree": ".fluid-coding/worktrees/7-drag-tasks-between-board-columns",
+      "conversationId": "chat-7",
+      "agent": "fluid"
+    }
+  }
+}

@@ -60,10 +60,17 @@ pub(crate) async fn select(
     State(state): State<AppState>,
     Json(request): Json<SelectRequest>,
 ) -> Result<Json<ReviewStateView>, ApiError> {
-    let project = configured_project(&state).await?;
-    let Some(branch) = request.branch else {
-        workspace::replace(&state, &project, false).await?;
-        return Ok(Json(current_state(&state).await?));
+    focus(&state, request.branch).await?;
+    Ok(Json(current_state(&state).await?))
+}
+
+/// Points the views at a branch's checkout (or the main checkout when `None`). Shared by the topbar
+/// selector and a task card dropped on the Review column (#98).
+pub(crate) async fn focus(state: &AppState, branch: Option<String>) -> Result<(), ApiError> {
+    let project = configured_project(state).await?;
+    let Some(branch) = branch else {
+        workspace::replace(state, &project, false).await?;
+        return Ok(());
     };
     let base = state.workspace().await.impact.base.clone();
     let blocking_project = project.clone();
@@ -73,17 +80,17 @@ pub(crate) async fn select(
         .await
         .map_err(|error| ApiError::internal(format!("review task stopped: {error}")))??;
     match resolved {
-        Resolved::Main => workspace::replace(&state, &project, false).await?,
+        Resolved::Main => workspace::replace(state, &project, false).await?,
         Resolved::Worktree(path) => {
             let target = ReviewTarget {
                 branch,
                 path,
                 base: install_base,
             };
-            review::install(&state, &project, target).await?;
+            review::install(state, &project, target).await?;
         }
     }
-    Ok(Json(current_state(&state).await?))
+    Ok(())
 }
 
 enum Resolved {
@@ -341,7 +348,8 @@ mod tests {
 
         let (status, body) = get_on(&app, "/api/changes").await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, serde_json::json!([]), "main is clean");
+        assert_eq!(body["files"], serde_json::json!([]), "main is clean");
+        assert_eq!(body["tree"], serde_json::json!([]));
 
         let (status, body) = write_on(
             &app,
@@ -355,7 +363,7 @@ mod tests {
         assert_eq!(body["active"]["base"], "main");
 
         let (_, changes) = get_on(&app, "/api/changes").await;
-        assert!(changes.to_string().contains("a.txt"), "{changes}");
+        assert!(changes["files"].to_string().contains("a.txt"), "{changes}");
 
         let (status, body) = write_on(
             &app,
@@ -367,7 +375,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["active"], serde_json::Value::Null);
         let (_, changes) = get_on(&app, "/api/changes").await;
-        assert_eq!(changes, serde_json::json!([]));
+        assert_eq!(changes["files"], serde_json::json!([]));
         fs::remove_dir_all(path).expect("cleanup");
     }
 }

@@ -92,6 +92,7 @@ pub fn github_issue_task(slug: &str, issue: &Value) -> Option<Task> {
             .and_then(Value::as_str)
             .map(str::to_string),
         remote_key: Some(format!("{slug}#{number}")),
+        autowork: false,
         created_at: issue.get("created_at")?.as_str()?.to_string(),
         updated_at: issue.get("updated_at")?.as_str()?.to_string(),
         links: TaskLinks::default(),
@@ -142,6 +143,7 @@ pub fn gitlab_issue_task(slug: &str, issue: &Value) -> Option<Task> {
             .and_then(Value::as_str)
             .map(str::to_string),
         remote_key: Some(format!("{slug}#{number}")),
+        autowork: false,
         created_at: issue.get("created_at")?.as_str()?.to_string(),
         updated_at: issue.get("updated_at")?.as_str()?.to_string(),
         links: TaskLinks::default(),
