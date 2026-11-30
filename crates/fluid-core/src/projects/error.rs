@@ -9,6 +9,10 @@ pub enum ProjectError {
     InvalidPath { field: &'static str, value: String },
     DuplicateRepoKey(String),
     DuplicateRepoPath(String),
+    MissingRepoPath(String),
+    MissingRemoteUrl(String),
+    InvalidRemoteUrl(String),
+    InvalidPharoConfig,
     UnknownRepo(String),
     InvalidKey(String),
     InvalidRelation(String),
@@ -38,6 +42,25 @@ impl fmt::Display for ProjectError {
             }
             Self::DuplicateRepoKey(key) => write!(formatter, "duplicate repoKey `{key}`"),
             Self::DuplicateRepoPath(path) => write!(formatter, "duplicate repo path `{path}`"),
+            Self::MissingRepoPath(key) => {
+                write!(
+                    formatter,
+                    "repo `{key}` needs a local path for a local project"
+                )
+            }
+            Self::MissingRemoteUrl(key) => {
+                write!(
+                    formatter,
+                    "repo `{key}` needs a remote URL for a pharo project"
+                )
+            }
+            Self::InvalidRemoteUrl(url) => write!(formatter, "invalid repo URL `{url}`"),
+            Self::InvalidPharoConfig => {
+                write!(
+                    formatter,
+                    "invalid pharo config: expected a PLexus command and project"
+                )
+            }
             Self::UnknownRepo(key) => write!(formatter, "unknown repoKey `{key}`"),
             Self::InvalidKey(key) => write!(formatter, "invalid namespaced entity key `{key}`"),
             Self::InvalidRelation(message) => {

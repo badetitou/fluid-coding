@@ -13,7 +13,9 @@ mod edit_tests;
 #[cfg(test)]
 mod registry_tests;
 
-use fluid_core::{ProjectManifest, ProjectSettings, Repo, RepoRelation};
+use fluid_core::{
+    ProjectKind, ProjectManifest, ProjectPharoConfig, ProjectSettings, Repo, RepoRelation,
+};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use edits::{
@@ -28,6 +30,10 @@ pub(crate) struct CreateProjectRequest {
     pub id: String,
     pub name: String,
     pub root: String,
+    #[serde(default)]
+    pub kind: ProjectKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pharo_config: Option<ProjectPharoConfig>,
     pub repos: Vec<Repo>,
     #[serde(default)]
     pub settings: ProjectSettings,
@@ -43,6 +49,8 @@ impl CreateProjectRequest {
             version: 1,
             id: self.id,
             name: self.name,
+            kind: self.kind,
+            pharo_config: self.pharo_config,
             repos: self.repos,
             settings: self.settings,
             relations: self.relations,
@@ -56,6 +64,10 @@ impl CreateProjectRequest {
 pub(crate) struct ProjectPatch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ProjectKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pharo_config: Option<ProjectPharoConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_repo: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

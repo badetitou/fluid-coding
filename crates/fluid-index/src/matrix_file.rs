@@ -117,7 +117,7 @@ pub(crate) fn load(project: &Project, warnings: &mut Vec<String>) -> Vec<(String
     let mut found = Vec::new();
     for repo in &project.repos {
         let path = Path::new(&project.workspace_root)
-            .join(&repo.path)
+            .join(repo.local_path().unwrap_or("."))
             .join(".fluid/matrix.json");
         let Ok(metadata) = fs::metadata(&path) else {
             continue;

@@ -143,7 +143,8 @@ impl SetupPort for FilesystemSetup {
                         } else {
                             repo_key_from_path(&checkout)
                         },
-                        path: checkout,
+                        path: Some(checkout),
+                        remote_url: None,
                         languages: if guided.languages.is_empty() {
                             languages_from_files(&files)
                         } else {
@@ -159,6 +160,7 @@ impl SetupPort for FilesystemSetup {
                 .map(|repo| SetupRepoProposal {
                     repo_key: repo.repo_key.clone(),
                     path: repo.path.clone(),
+                    remote_url: repo.remote_url.clone(),
                     languages: if guided.languages.is_empty() {
                         all_languages.clone()
                     } else {
@@ -194,6 +196,8 @@ impl SetupPort for FilesystemSetup {
                 name,
                 root: root_text,
             },
+            kind: guided.kind,
+            pharo_config: guided.pharo_config.clone(),
             repos,
             plugins,
             trust: guided.trust,

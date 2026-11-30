@@ -66,7 +66,7 @@ fn repo_dir(project: &Project) -> Option<PathBuf> {
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .or_else(|| project.repos.first())?;
-    Some(Path::new(&project.workspace_root).join(&repo.path))
+    Some(Path::new(&project.workspace_root).join(repo.local_path().unwrap_or(".")))
 }
 
 /// Resolve a branch name through the conventional remote tracking ref, then locally.
@@ -127,13 +127,15 @@ impl TempTree {
         })?;
         let tree = Self { root };
         for repo in &project.repos {
-            validate_relative_path(&repo.path, true, "repo.path")?;
-            fs::create_dir_all(tree.root.join(&repo.path)).map_err(|source| {
-                IndexError::RepoIo {
+            if let Some(path) = &repo.path {
+                validate_relative_path(path, true, "repo.path")?;
+            }
+            fs::create_dir_all(tree.root.join(repo.local_path().unwrap_or("."))).map_err(
+                |source| IndexError::RepoIo {
                     repo: repo.key.clone(),
                     source,
-                }
-            })?;
+                },
+            )?;
         }
         Ok(tree)
     }
@@ -145,7 +147,7 @@ impl TempTree {
         index: usize,
         commit: &str,
     ) -> Result<(), IndexError> {
-        let source = Path::new(&project.workspace_root).join(&repo.path);
+        let source = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
         let archive = self.root.join(format!(".baseline-{index}.tar"));
         let git = Command::new("git")
             .arg("-C")
@@ -162,7 +164,7 @@ impl TempTree {
                 String::from_utf8_lossy(&git.stderr).trim()
             )));
         }
-        let target = self.root.join(&repo.path);
+        let target = self.root.join(repo.local_path().unwrap_or("."));
         let tar = Command::new("tar")
             .arg("-xf")
             .arg(&archive)

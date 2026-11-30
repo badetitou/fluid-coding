@@ -21,7 +21,7 @@ pub(crate) fn collect(
     let mut files = BTreeSet::new();
 
     for repo in repos {
-        let repo_root = root.join(&repo.path);
+        let repo_root = root.join(repo.local_path().unwrap_or("."));
         let output = Command::new("git")
             .arg("-C")
             .arg(&repo_root)
@@ -143,7 +143,7 @@ pub fn collect_diffs(
     for repo in repos {
         let output = Command::new("git")
             .arg("-C")
-            .arg(root.join(&repo.path))
+            .arg(root.join(repo.local_path().unwrap_or(".")))
             .args([
                 "diff",
                 base.unwrap_or("HEAD"),
@@ -189,7 +189,7 @@ pub fn current_branch(project: &Project, base: &str, warnings: &mut Vec<String>)
             ahead: None,
         };
     };
-    let dir = Path::new(&project.workspace_root).join(&repo.path);
+    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let branch =
         git_line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]).filter(|name| name != "HEAD");
     if branch.is_none() {
@@ -220,9 +220,49 @@ pub fn origin_url(project: &Project) -> Option<String> {
         .repos
         .iter()
         .find(|repo| repo.key == project.active_repo)?;
-    git_line(
-        &Path::new(&project.workspace_root).join(&repo.path),
-        &["remote", "get-url", "origin"],
-    )
-    .or_else(|| repo.remote_url.clone())
+    let local_dir = repo
+        .local_path()
+        .map(|path| Path::new(&project.workspace_root).join(path));
+    local_dir
+        .as_deref()
+        .and_then(|dir| git_line(dir, &["remote", "get-url", "origin"]))
+        .or_else(|| repo.remote_url.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use fluid_core::{Project, ProjectKind, Repo};
+
+    use super::origin_url;
+
+    fn remote_only_project() -> Project {
+        Project {
+            version: 1,
+            id: "plexus-model".into(),
+            name: "Plexus model".into(),
+            kind: ProjectKind::Pharo,
+            pharo_config: None,
+            workspace_root: "~/.fluid-coding/projects/plexus-model".into(),
+            repos: vec![Repo {
+                key: "model".into(),
+                path: None,
+                remote_url: Some("https://github.com/badetitou/Model.git".into()),
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            }],
+            active_repo: "model".into(),
+            settings: Default::default(),
+            relations: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn origin_url_uses_the_declared_remote_without_a_local_git_dir() {
+        assert_eq!(
+            origin_url(&remote_only_project()),
+            Some("https://github.com/badetitou/Model.git".into())
+        );
+    }
 }

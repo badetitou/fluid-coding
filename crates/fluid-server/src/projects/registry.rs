@@ -190,6 +190,12 @@ impl ProjectRegistry {
         if let Some(name) = patch.name {
             project.name = name;
         }
+        if let Some(kind) = patch.kind {
+            project.kind = kind;
+        }
+        if let Some(config) = patch.pharo_config {
+            project.pharo_config = Some(config);
+        }
         if let Some(repos) = patch.repos {
             project.repos = repos;
         }

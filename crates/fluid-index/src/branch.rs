@@ -40,7 +40,7 @@ pub fn start_branch(project: &Project, branch: &str) -> Result<BranchStart, Bran
         .iter()
         .find(|repo| repo.key == project.active_repo)
         .ok_or(BranchStartError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(&repo.path);
+    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
     let valid = git(&dir, &["check-ref-format", "--branch", branch])
         .map(|output| output.status.success())
         .unwrap_or(false);

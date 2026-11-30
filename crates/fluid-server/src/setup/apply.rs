@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, fs, path::Path};
 
 use fluid_core::{
-    PluginManifest, Project, ProjectSettings, ProjectTrust, Repo, SetupApplyRequest,
+    PluginManifest, Project, ProjectError, ProjectSettings, ProjectTrust, Repo, SetupApplyRequest,
     SetupApplyResult, SetupError, SetupTaskProvider, TrustMode, missing_permissions,
     validate_proposal,
 };
@@ -36,7 +36,9 @@ pub(crate) fn apply(
 
     let root = resolve_root(&proposal.project.root)?;
     let canonical_root = fs::canonicalize(&root).map_err(io)?;
-    validate_repos(&canonical_root, proposal)?;
+    if !proposal.kind.is_pharo() {
+        validate_repos(&canonical_root, proposal)?;
+    }
     let id = unique_id(&proposal.project.name, registry)?;
     let trust = project_trust(proposal.trust);
     let repos = proposal
@@ -45,7 +47,7 @@ pub(crate) fn apply(
         .map(|repo| Repo {
             key: repo.repo_key.clone(),
             path: repo.path.clone(),
-            remote_url: None,
+            remote_url: repo.remote_url.clone(),
             default_branch: None,
             languages: repo.languages.clone(),
             trust: Some(trust),
@@ -67,6 +69,8 @@ pub(crate) fn apply(
         id: id.clone(),
         name: proposal.project.name.trim().to_string(),
         root: root.to_string_lossy().to_string(),
+        kind: proposal.kind,
+        pharo_config: proposal.pharo_config.clone(),
         repos,
         settings,
         relations: Vec::new(),
@@ -88,18 +92,21 @@ pub(crate) fn apply(
 
 fn validate_repos(root: &Path, proposal: &fluid_core::SetupProposal) -> Result<(), SetupError> {
     for repo in &proposal.repos {
-        let path = root.join(&repo.path);
+        let declared = repo.path.as_deref().ok_or_else(|| {
+            SetupError::Project(ProjectError::MissingRepoPath(repo.repo_key.clone()))
+        })?;
+        let path = root.join(declared);
         if !path.is_dir() {
             return Err(SetupError::InvalidPath {
                 field: "repo.path",
-                value: repo.path.clone(),
+                value: declared.to_string(),
             });
         }
         let canonical = fs::canonicalize(&path).map_err(io)?;
         if !canonical.starts_with(root) {
             return Err(SetupError::InvalidPath {
                 field: "repo.path",
-                value: repo.path.clone(),
+                value: declared.to_string(),
             });
         }
     }
