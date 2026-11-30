@@ -42,5 +42,6 @@
 | [0047](./ADR-0047-every-run-traced.md) | Every agent run is traced: Claude, opencode and Ollama | proposed |
 | [0048](./ADR-0048-analysis-tree-layout.md) | The analysis canvas is a linked tree, down or right | proposed |
 | [0049](./ADR-0049-device-pairing.md) | Pair a phone on the local network with a QR code and a device session | accepted |
+| [0051](./ADR-0051-agent-browser-reads-server-fetched-pages.md) | Agent browser: the server fetches pages, the panel shows what the agent reads | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
