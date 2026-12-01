@@ -94,6 +94,11 @@ Updated: 2026-11-30
   in a bottom-right notification, and the board refreshes after every action. Done cards offer Archive
   and Trash; Trash confirms then archives, since there is no permanent delete yet. The → button runs the
   same action. `POST /api/tasks/{key}/drop`, decided by `fluid_core::drop_action`.
+- **Decision bar on Review** (#208): when the review target is a task, a sticky bar offers Comment (sends it
+  to the task's agent), Merge into main and Discard branch (confirmed; removes the worktree and branch and
+  archives the task). Merge is disabled with "Nothing to merge: no file changed" when the diff is empty. A
+  merge refused because main has uncommitted files returns `409 {code: "main_dirty", files}`; the bar
+  lists them above itself with Retry and the task stays In Review. Discard is `POST /api/tasks/{key}/discard`.
 - **Review a branch from the topbar** ([ADR-0043](./docs/decisions/ADR-0043-review-target-branch.md)):
   the topbar selector picks the main checkout, a task worktree or a branch; the views then read that
   checkout and its committed changes against `main`. A local task whose agent run finished moves to

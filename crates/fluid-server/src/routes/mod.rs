@@ -25,6 +25,7 @@ mod task_autowork;
 mod task_chats;
 mod task_checks;
 mod task_comment;
+mod task_discard;
 mod task_drop;
 mod task_fix_conflict;
 mod task_forge;
@@ -124,6 +125,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/tasks/{key}/archive", post(task_archive::archive))
         .route("/tasks/{key}/restore", post(task_archive::restore))
         .route("/tasks/{key}/merge", post(task_merge::merge_and_close))
+        .route("/tasks/{key}/discard", post(task_discard::discard))
         .route("/tasks/{key}/drop", post(task_drop::drop_on_column))
         .route("/tasks/{key}/start", post(task_start::start_task))
         .route("/tasks/{key}/comment", post(task_comment::comment_task))

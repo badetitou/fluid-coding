@@ -8,13 +8,18 @@ use fluid_core::{PluginError, SetupError, TagError};
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::{BranchDeleteError, TaskWriteError, TeamsFileError, WorktreeStartError};
+use fluid_index::{
+    BranchDeleteError, MergeError, TaskWriteError, TeamsFileError, WorktreeStartError,
+};
 use serde_json::json;
 
 #[derive(Debug)]
 pub(crate) struct ApiError {
     status: StatusCode,
     message: String,
+    /// Machine-readable cause and the paths involved, for refusals the UI explains in detail.
+    code: Option<&'static str>,
+    files: Vec<String>,
 }
 
 impl ApiError {
@@ -22,6 +27,8 @@ impl ApiError {
         Self {
             status: StatusCode::BAD_REQUEST,
             message: error.to_string(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -29,6 +36,8 @@ impl ApiError {
         Self {
             status: StatusCode::UNPROCESSABLE_ENTITY,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -36,6 +45,8 @@ impl ApiError {
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -44,6 +55,8 @@ impl ApiError {
         Self {
             status: StatusCode::BAD_GATEWAY,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -52,6 +65,8 @@ impl ApiError {
         Self {
             status: StatusCode::SERVICE_UNAVAILABLE,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -59,6 +74,8 @@ impl ApiError {
         Self {
             status: StatusCode::UNAUTHORIZED,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -66,6 +83,8 @@ impl ApiError {
         Self {
             status: StatusCode::GONE,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -73,6 +92,8 @@ impl ApiError {
         Self {
             status: StatusCode::NOT_FOUND,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 
@@ -81,6 +102,21 @@ impl ApiError {
         Self {
             status: StatusCode::CONFLICT,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
+        }
+    }
+
+    /// The main checkout has uncommitted changes, so a merge into it was refused.
+    pub(crate) fn main_dirty(files: Vec<String>) -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            message: format!(
+                "the main checkout has uncommitted changes: {}",
+                files.join(", ")
+            ),
+            code: Some("main_dirty"),
+            files,
         }
     }
 
@@ -88,6 +124,8 @@ impl ApiError {
         Self {
             status: StatusCode::PAYLOAD_TOO_LARGE,
             message: message.into(),
+            code: None,
+            files: Vec::new(),
         }
     }
 }
@@ -110,6 +148,8 @@ impl From<SetupError> for ApiError {
             SetupError::Io(message) => Self {
                 status: StatusCode::INTERNAL_SERVER_ERROR,
                 message,
+                code: None,
+                files: Vec::new(),
             },
             SetupError::MissingTool(tool) => {
                 Self::unavailable(format!("required tool `{tool}` is not installed"))
@@ -147,6 +187,18 @@ impl From<BranchDeleteError> for ApiError {
             BranchDeleteError::UnknownBranch(_) => Self::not_found(error.to_string()),
             BranchDeleteError::Refused { .. } => Self::conflict(error.to_string()),
             BranchDeleteError::Git(_) => Self::internal(error.to_string()),
+        }
+    }
+}
+
+impl From<MergeError> for ApiError {
+    fn from(error: MergeError) -> Self {
+        match error {
+            MergeError::NoActiveRepo => Self::bad_request(error),
+            MergeError::UnknownBranch(_) => Self::not_found(error.to_string()),
+            MergeError::MergeInProgress => Self::conflict(error.to_string()),
+            MergeError::DirtyMain(files) => Self::main_dirty(files),
+            MergeError::Git(_) => Self::unprocessable(error.to_string()),
         }
     }
 }
@@ -198,6 +250,11 @@ impl From<SessionTraceError> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.status, Json(json!({ "error": self.message }))).into_response()
+        let mut body = json!({ "error": self.message });
+        if let (Some(code), Some(object)) = (self.code, body.as_object_mut()) {
+            object.insert("code".into(), json!(code));
+            object.insert("files".into(), json!(self.files));
+        }
+        (self.status, Json(body)).into_response()
     }
 }

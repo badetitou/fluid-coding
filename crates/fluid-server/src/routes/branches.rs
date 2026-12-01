@@ -84,15 +84,29 @@ pub(crate) async fn delete(
     Json(request): Json<DeleteRequest>,
 ) -> Result<Json<DeletedView>, ApiError> {
     let project = review::configured_project(&state).await?;
+    Ok(Json(
+        remove_branch(&state, &project, &request.branch)
+            .await?
+            .into(),
+    ))
+}
+
+/// Removes a branch with its worktree and, when the views were reading it, falls back to the main
+/// checkout. Shared by the branch selector and "Discard" on the review decision bar.
+pub(crate) async fn remove_branch(
+    state: &AppState,
+    project: &fluid_core::Project,
+    branch: &str,
+) -> Result<BranchDeleted, ApiError> {
     let base = state.workspace().await.impact.base.clone();
-    let branch = request.branch.clone();
+    let wanted = branch.to_string();
     let blocking_project = project.clone();
     let deleted = tokio::task::spawn_blocking(move || {
-        fluid_index::delete_branch(&blocking_project, &base, &branch)
+        fluid_index::delete_branch(&blocking_project, &base, &wanted)
     })
     .await
     .map_err(|error| ApiError::internal(format!("branch delete stopped: {error}")))?
-    .inspect_err(|error| tracing::warn!(%error, branch = %request.branch, "branch delete: refused or failed"))?;
+    .inspect_err(|error| tracing::warn!(%error, %branch, "branch delete: refused or failed"))?;
     tracing::info!(
         branch = %deleted.branch,
         worktree_removed = deleted.worktree_removed,
@@ -107,9 +121,9 @@ pub(crate) async fn delete(
         .as_ref()
         .is_some_and(|target| target.branch == deleted.branch);
     if reviewing_deleted {
-        workspace::replace(&state, &project, false).await?;
+        workspace::replace(state, project, false).await?;
     }
-    Ok(Json(deleted.into()))
+    Ok(deleted)
 }
 
 #[cfg(test)]

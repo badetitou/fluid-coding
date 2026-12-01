@@ -45,7 +45,7 @@ export function decisionPlan(task: PlanTask, changedFiles: number | null, forge:
   }
   if (changedFiles === null) return { integration, canComment, blocked: null, pending: true };
   if (changedFiles === 0) {
-    return { integration, canComment, pending: false, blocked: `Nothing changed on this branch, so there is nothing to ${verb}.` };
+    return { integration, canComment, pending: false, blocked: `Nothing to ${forge ? 'open a pull request for' : 'merge'}: no file changed` };
   }
   return { integration, canComment, blocked: null, pending: false };
 }
@@ -103,8 +103,8 @@ export function discardConfirmation(task: Pick<Task, 'key' | 'title' | 'source'>
   if (task.source === 'local') {
     return {
       title: `Discard ${task.key}?`,
-      message: `"${task.title}" will be archived and removed from the board. You can restore it from Archived.`,
-      confirmLabel: 'Discard task',
+      message: `The worktree and the branch of "${task.title}" will be deleted, unmerged work included, and the task archived. This cannot be undone.`,
+      confirmLabel: 'Discard branch',
     };
   }
   const forge = task.source === 'github' ? 'GitHub' : 'GitLab';
