@@ -1,7 +1,7 @@
 import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { TaskCard } from './TaskCard';
+import { TaskCard, type TaskCardSignals } from './TaskCard';
 
 function task(overrides: Partial<Task>): Task {
   return {
@@ -23,13 +23,13 @@ function task(overrides: Partial<Task>): Task {
   };
 }
 
-function render(card: Task, checkState?: ChecksState, expanded = false): string {
+function render(card: Task, checkState?: ChecksState, expanded = false, run?: TaskCardSignals['run']): string {
   return renderToStaticMarkup(
     <TaskCard
       task={card}
       selected={false}
       onSelect={() => undefined}
-      checkState={checkState}
+      signals={{ checks: checkState, run }}
       expanded={expanded}
       onToggleExpand={() => undefined}
       actions={{
@@ -77,6 +77,19 @@ describe('TaskCard', () => {
     expect(render(github, 'none')).not.toContain('task-ci-icon');
     expect(render(github)).not.toContain('task-ci-icon');
     expect(render(task({ source: 'local' }), 'success')).not.toContain('task-ci-icon');
+  });
+
+  it('shows the agent run as a pill that names the state, and nothing when idle', () => {
+    const long = task({ title: 'A very long title '.repeat(20) });
+    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1' });
+    expect(running).toContain('data-run="running"');
+    expect(running).toContain('>Running<');
+    expect(running).toContain('aria-label="Running: open the conversation of A very long title');
+    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1' })).toContain(
+      '>Waiting for your answer<',
+    );
+    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1' })).toContain('>Run failed<');
+    expect(render(long)).not.toContain('task-run-pill');
   });
 
   const parent = task({

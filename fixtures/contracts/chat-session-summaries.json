@@ -6,7 +6,28 @@
     "taskKey": "local:155",
     "agent": "fluid",
     "turnCount": 2,
-    "running": true
+    "running": true,
+    "runState": "running"
+  },
+  {
+    "id": "chat-waiting",
+    "title": "Push the branch?",
+    "updatedAt": "2026-12-01T09:30:00Z",
+    "taskKey": "local:207",
+    "agent": "opencode",
+    "turnCount": 1,
+    "running": true,
+    "runState": "waiting"
+  },
+  {
+    "id": "chat-failed",
+    "title": "Run the checks",
+    "updatedAt": "2026-11-30T12:00:00Z",
+    "taskKey": "local:13",
+    "agent": "claude-code",
+    "turnCount": 1,
+    "running": false,
+    "runState": "failed"
   },
   {
     "id": "chat-finished",
@@ -15,7 +36,8 @@
     "taskKey": "local:12",
     "agent": "fake",
     "turnCount": 1,
-    "running": false
+    "running": false,
+    "runState": "idle"
   },
   {
     "id": "chat-no-turn",
@@ -24,6 +46,7 @@
     "taskKey": "local:11",
     "agent": "opencode",
     "turnCount": 0,
-    "running": false
+    "running": false,
+    "runState": "idle"
   }
 ]

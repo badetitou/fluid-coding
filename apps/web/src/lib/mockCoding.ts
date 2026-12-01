@@ -103,6 +103,7 @@ export function mockChatSessions() {
       ({
         id, title, updatedAt, taskKey, agent, turnCount: turns.length,
         running: turns.at(-1)?.pending === true,
+        runState: turns.at(-1)?.pending === true ? 'running' : 'idle',
       })));
 }
 

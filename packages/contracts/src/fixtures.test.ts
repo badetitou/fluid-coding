@@ -231,9 +231,10 @@ describe('chat sessions fixture', () => {
     expect(sessions[0]?.trust).toBe('task');
   });
 
-  it('parses the shared summary list with its running flag', () => {
+  it('parses the shared summary list with its running flag and run state', () => {
     const summaries = chatSessionListSchema.parse(loadFixture('chat-session-summaries.json'));
-    expect(summaries.map((item) => item.running)).toEqual([true, false, false]);
+    expect(summaries.map((item) => item.running)).toEqual([true, true, false, false, false]);
+    expect(summaries.map((item) => item.runState)).toEqual(['running', 'waiting', 'failed', 'idle', 'idle']);
   });
 });
 

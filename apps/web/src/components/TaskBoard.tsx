@@ -3,6 +3,7 @@ import { groupByStatus, statusLabel, taskStatuses, type BoardStatus } from '../l
 import { dropColumnFor } from '../lib/taskDrop';
 import { useState } from 'react';
 import { readExpanded, writeExpanded } from '../lib/taskNesting';
+import type { TaskRunsByKey } from '../lib/taskRun';
 import { TaskCard, type TaskCardActions } from './TaskCard';
 
 interface TaskBoardProps {
@@ -14,6 +15,8 @@ interface TaskBoardProps {
   actions: TaskCardActions;
   /** One grouped CI read for the whole board (#122); no card fetches its own state. */
   checks?: TaskChecksByKey;
+  /** One read of the chat summaries for the whole board (#207): the agent state per task. */
+  runs?: TaskRunsByKey;
 }
 
 function sessionStorageOrNull(): Storage | null {
@@ -24,7 +27,7 @@ function sessionStorageOrNull(): Storage | null {
   }
 }
 
-export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, checks = {} }: TaskBoardProps) {
+export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, checks = {}, runs = {} }: TaskBoardProps) {
   const board = groupByStatus(tasks);
   const [expanded, setExpanded] = useState(() => readExpanded(sessionStorageOrNull()));
   const toggleExpanded = (key: string) =>
@@ -74,7 +77,7 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, check
                   selected={task.key === selectedKey}
                   onSelect={onSelect}
                   actions={actions}
-                  checkState={checks[task.key]}
+                  signals={{ checks: checks[task.key], run: runs[task.key] }}
                   expanded={expanded.has(task.key)}
                   onToggleExpand={toggleExpanded}
                 />

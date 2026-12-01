@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentResponse, AttachmentRef, BackToNow, PatchProposal, TrustMode};
+use crate::{AgentResponse, AttachmentRef, BackToNow, ChatRunState, PatchProposal, TrustMode};
 
 /// Opens the message of a turn a failed run settled with, so a chat's status can tell it apart.
 pub const RUN_FAILED_PREFIX: &str = "The run failed: ";
@@ -156,6 +156,10 @@ pub struct ChatSessionSummary {
     /// True while the last turn of this conversation is still being written. List views read this
     /// flag instead of loading every session, so no per-card request is needed.
     pub running: bool,
+    /// Where the agent run stands (running, waiting for an answer, failed, idle). The Board card
+    /// shows it as a pill, so the client never inspects turns or tool calls itself (#207).
+    #[serde(default)]
+    pub run_state: ChatRunState,
 }
 
 impl ChatSession {
@@ -168,6 +172,7 @@ impl ChatSession {
             agent: self.agent.clone(),
             turn_count: self.turns.len(),
             running: self.turns.last().is_some_and(|turn| turn.pending),
+            run_state: ChatRunState::of(self),
         }
     }
 }
@@ -324,13 +329,24 @@ mod tests {
     fn shared_summary_fixture_matches_the_rust_contract() {
         let fixture = include_str!("../../../fixtures/contracts/chat-session-summaries.json");
         let summaries: Vec<ChatSessionSummary> = serde_json::from_str(fixture).expect("summaries");
-        assert_eq!(summaries.iter().filter(|item| item.running).count(), 1);
+        assert_eq!(summaries.iter().filter(|item| item.running).count(), 2);
         assert_eq!(
             summaries
                 .iter()
                 .find(|item| item.running)
                 .map(|item| item.id.as_str()),
             Some("chat-running")
+        );
+        let states: Vec<ChatRunState> = summaries.iter().map(|item| item.run_state).collect();
+        assert_eq!(
+            states,
+            [
+                ChatRunState::Running,
+                ChatRunState::Waiting,
+                ChatRunState::Failed,
+                ChatRunState::Idle,
+                ChatRunState::Idle
+            ]
         );
     }
 

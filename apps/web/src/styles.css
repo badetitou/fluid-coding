@@ -588,6 +588,14 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-ci-error { color: var(--red); font-size: var(--fs-sm); }
 .task-advance { justify-self: end; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-3); color: var(--ink-2); font-size: var(--fs-sm); }
 .task-advance:hover { border-color: var(--teal); color: var(--teal); }
+/* Agent state pill on a card (#207): a button that opens the task's conversation in the dock. */
+.task-run-pill { justify-self: start; max-width: 100%; min-width: 0; cursor: pointer; font-family: var(--font-ui); }
+.task-run-pill::before { flex: none; }
+.task-run-pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.task-run-pill:hover { border-color: currentColor; }
+.task-run-pill:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.task-run-pill[data-run='running']::before { animation: pulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .task-run-pill[data-run='running']::before { animation: none; } }
 .task-card-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
 .task-delete { padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--ink-3); font-size: var(--fs-sm); }
 .task-delete:hover { border-color: var(--red); background: var(--red-dim); color: var(--red); }
