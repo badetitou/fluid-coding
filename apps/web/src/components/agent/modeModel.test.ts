@@ -6,7 +6,7 @@ import {
   isIntakeMode,
   modeForConversation,
   modeHint,
-  runTrust,
+  modeOnProjectLoad,
   trustLabel,
   trustOfMode,
 } from './modeModel';
@@ -27,10 +27,16 @@ describe('dock modes', () => {
     for (const { id } of DOCK_MODES) expect(dockModeFromTrust(trustOfMode(id))).toBe(id);
   });
 
-  it('runs the agent chat at the matching trust, and no agent run for Create a task', () => {
-    expect(runTrust('ask')).toBe('edit');
-    expect(runTrust('auto')).toBe('auto');
-    expect(runTrust('task')).toBeNull();
+  it('keeps the run trust on the mode: Create a task never applies a patch', () => {
+    expect(trustOfMode('task')).toBe('propose');
+    expect(trustOfMode('ask')).toBe('edit');
+    expect(trustOfMode('auto')).toBe('auto');
+  });
+
+  it('applies the project default only when no mode was chosen while it loaded', () => {
+    expect(modeOnProjectLoad(false, 'auto')).toBe('auto');
+    expect(modeOnProjectLoad(false, 'propose')).toBe('task');
+    expect(modeOnProjectLoad(true, 'auto')).toBeNull();
   });
 
   it('shows the intake only for Create a task', () => {

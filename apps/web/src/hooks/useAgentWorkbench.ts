@@ -12,7 +12,6 @@ import {
 import { codingApi } from '../api/coding';
 import { settingsApi } from '../api/settings';
 import { announceAgentTurnFinished } from '../lib/agentEvents';
-import { defaultTrustStorage, readAgentTrust, writeAgentTrust } from '../lib/agentTrustPref';
 import { announceExternalGeneralSettings } from '../settings/events';
 import { modelPatch, selectedModel } from '../settings/model';
 import {
@@ -66,11 +65,8 @@ function announceFinishedTurn(
 }
 
 export function useAgentWorkbench(): AgentWorkbenchController {
-  // The chat opens in the mode the viewer last chose here (Auto on first visit).
-  const [state, dispatch] = useReducer(agentWorkbenchReducer, undefined, () => ({
-    ...initialAgentWorkbenchState,
-    trust: readAgentTrust(defaultTrustStorage()),
-  }));
+  // The run trust follows the dock's mode selector, which opens on the project default.
+  const [state, dispatch] = useReducer(agentWorkbenchReducer, initialAgentWorkbenchState);
   const workspace = useWorkspaceFiles();
   const chips = useAttachments();
   const { choice: team } = useTeamChoice();
@@ -215,10 +211,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     removeAttachment: chips.remove,
     setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
-    setTrust: (value) => {
-      writeAgentTrust(defaultTrustStorage(), value);
-      dispatch({ type: 'trust', value });
-    },
+    setTrust: (value) => dispatch({ type: 'trust', value }),
     setProvider,
     setModel,
     setNarrativeId: (value) => dispatch({ type: 'narrativeId', value }),

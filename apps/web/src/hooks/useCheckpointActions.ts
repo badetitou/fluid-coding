@@ -20,7 +20,7 @@ export function useCheckpointActions(
   const apply = useCallback(
     async (patch: ApplicablePatch) => {
       if (trust === 'propose') {
-        dispatch({ type: 'error', value: 'Switch trust to edit or auto before applying a patch.' });
+        dispatch({ type: 'error', value: 'Switch the mode to Ask or auto before applying a patch.' });
         return;
       }
       dispatch({ type: 'busy', value: true });

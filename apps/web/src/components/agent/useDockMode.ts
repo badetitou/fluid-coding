@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AgentTrustMode } from '@fluid-coding/contracts';
 import { settingsApi } from '../../api/settings';
-import { DEFAULT_DOCK_MODE, dockModeFromTrust, modeForConversation, runTrust, type DockMode } from './modeModel';
+import { DEFAULT_DOCK_MODE, modeForConversation, modeOnProjectLoad, trustOfMode, type DockMode } from './modeModel';
 
 export interface DockModeController {
   mode: DockMode;
@@ -13,7 +13,8 @@ export interface DockModeController {
 
 /**
  * The dock's one mode. It opens on Create a task, then on the project's default trust once the project
- * settings load, unless a mode was chosen meanwhile. Ask and auto set the agent chat's run trust.
+ * settings load, unless a mode was chosen meanwhile. Every mode sets the workbench's run trust, so the
+ * agent chat and the Changes tab always act at the trust the selector shows.
  */
 export function useDockMode(setTrust: (value: AgentTrustMode) => void): DockModeController {
   const [mode, setMode] = useState<DockMode>(DEFAULT_DOCK_MODE);
@@ -27,15 +28,15 @@ export function useDockMode(setTrust: (value: AgentTrustMode) => void): DockMode
 
   const show = useCallback((next: DockMode) => {
     setMode(next);
-    const trust = runTrust(next);
-    if (trust) trustSetter.current(trust);
+    trustSetter.current(trustOfMode(next));
   }, []);
 
   useEffect(() => {
     let live = true;
     settingsApi.project()
       .then((view) => {
-        if (live && !chosen.current) show(dockModeFromTrust(view.defaultTrust));
+        const next = modeOnProjectLoad(chosen.current, view.defaultTrust);
+        if (live && next) show(next);
       })
       .catch((error: unknown) => {
         console.warn('fluid: could not read the project default mode; the dock stays on Create a task', error);

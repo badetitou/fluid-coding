@@ -41,14 +41,20 @@ export function dockModeFromTrust(trust: ProjectTrust | AgentTrustMode): DockMod
   return MODE_OF_TRUST[trust];
 }
 
-/** The trust a mode stands for; the settings selects store this value. */
+/**
+ * The trust a mode stands for: the settings selects store it, and the dock keeps the workbench's run
+ * trust on it, so Apply in the Changes tab follows the mode on screen (Create a task never applies).
+ */
 export function trustOfMode(mode: DockMode): AgentTrustMode {
   return TRUST_OF_MODE[mode];
 }
 
-/** The trust an agent chat run uses in this mode; null for Create a task, which runs no coding agent. */
-export function runTrust(mode: DockMode): AgentTrustMode | null {
-  return mode === 'task' ? null : TRUST_OF_MODE[mode];
+/**
+ * The mode to show once the project settings load: the project default, unless a mode was already
+ * chosen (by the user, New task, Start work or History) while the request was in flight.
+ */
+export function modeOnProjectLoad(alreadyChosen: boolean, defaultTrust: ProjectTrust): DockMode | null {
+  return alreadyChosen ? null : dockModeFromTrust(defaultTrust);
 }
 
 /** The label of a stored trust value, as the dock names it (settings and setup selects). */
