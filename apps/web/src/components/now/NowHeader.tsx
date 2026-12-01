@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-
 interface NowHeaderProps {
   title: string;
   refreshing: boolean;
@@ -26,12 +24,6 @@ export function NowHeader({ title, refreshing, chat = false, onBack }: NowHeader
             Refreshing
           </span>
         ) : null}
-        <Link className="btn" to="/changes">
-          Open change review
-        </Link>
-        <Link className="btn" to="/tasks">
-          Tasks board
-        </Link>
       </div>
     </header>
   );

@@ -2,22 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { taskStatusLabels, type Now } from '@fluid-coding/contracts';
 import { diffHref, shortWorktree } from '../../pages/now/model';
-import { EmptyState } from '../EmptyState';
-import { Panel } from '../Panel';
 import { Pill, type PillTone } from '../Pill';
 
 type Task = NonNullable<Now['currentTask']>;
-
-interface CurrentTaskCardProps {
-  task: Task | null;
-  nextTaskKey: string | null;
-}
-
-const TITLE = (
-  <>
-    <span className="now-marker">2</span> Current task
-  </>
-);
 
 const STATUS_PILL: Partial<Record<Task['status'], { tone: PillTone; label: string }>> = {
   in_progress: { tone: 'accent', label: 'in progress' },
@@ -34,22 +21,8 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function CurrentTaskCard({ task, nextTaskKey }: CurrentTaskCardProps) {
-  return (
-    <Panel title={TITLE} className="now-card">
-      {task ? (
-        <TaskFields task={task} />
-      ) : (
-        <EmptyState
-          title="No task in progress."
-          detail={nextTaskKey ? 'Start work from the next task card.' : 'Nothing in todo.'}
-        />
-      )}
-    </Panel>
-  );
-}
-
-function TaskFields({ task }: { task: Task }) {
+/** The task half of the Working block: title, status, branch, worktree, diff link. */
+export function WorkingTask({ task }: { task: Task }) {
   const pill = STATUS_PILL[task.status] ?? {
     tone: 'neutral' as const,
     label: taskStatusLabels[task.status],
@@ -63,17 +36,14 @@ function TaskFields({ task }: { task: Task }) {
         <Pill tone={pill.tone} dot mono={false}>
           {pill.label}
         </Pill>
+        {task.milestone ? <span className="now-muted">milestone {task.milestone}</span> : null}
       </div>
       <dl className="now-kv">
-        <dt>Milestone</dt>
-        <dd>{task.milestone ?? '—'}</dd>
         <dt>Branch</dt>
         <dd>{task.branch ? <code>{task.branch}</code> : '—'}</dd>
         <dt>Worktree</dt>
         <dd>{task.worktree ? <WorktreeValue worktree={task.worktree} /> : '—'}</dd>
       </dl>
-      <p className="now-deferred">changed files: not available yet</p>
-      <p className="now-deferred">checkpoint: not available yet</p>
       <div className="now-actions">
         <Link className="text-link" to={diffHref(task.worktree)}>
           Open worktree diff

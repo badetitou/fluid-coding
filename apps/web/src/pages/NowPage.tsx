@@ -1,18 +1,14 @@
 import { lazy, Suspense, useMemo, useRef } from 'react';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { useChatSettings } from '../hooks/useChatSettings';
-import { CurrentAgentCard } from '../components/now/CurrentAgentCard';
-import { CurrentTaskCard } from '../components/now/CurrentTaskCard';
-import { ModelHealthCard } from '../components/now/ModelHealthCard';
-import { NextTaskCard } from '../components/now/NextTaskCard';
 import { NowChat } from '../components/now/NowChat';
+import { NeedsYouBlock } from '../components/now/NeedsYouBlock';
+import { NextBlock } from '../components/now/NextBlock';
+import { WorkingBlock } from '../components/now/WorkingBlock';
 import { NowChatCardsPanel } from '../components/now/NowChatCardsPanel';
 import { NowErrorBanner } from '../components/now/NowErrorBanner';
-import { NowGrid } from '../components/now/NowGrid';
 import { NowHeader } from '../components/now/NowHeader';
 import { NowSkeleton } from '../components/now/NowSkeleton';
-import { ReviewCard } from '../components/now/ReviewCard';
-import { ReviewQueueCard } from '../components/now/ReviewQueueCard';
 import { fieldError, headerTitle, startDisabledReason } from './now/model';
 import { agentLabel, chatLayout, chatTitle, showBack } from './now/chatMode';
 import { canAnswer, canSend } from './now/taskComposer';
@@ -96,35 +92,6 @@ export function NowPage() {
   }
 
   const nextTask = now.nextTask;
-  const cards = [
-    <CurrentAgentCard
-      agent={now.currentAgent}
-      error={fieldError(now, 'currentAgent')}
-      nowMs={nowMs}
-      onOpenConversation={actions.openConversation}
-      onOpenDock={actions.openDock}
-      onRetry={() => refetch(true)}
-    />,
-    <CurrentTaskCard task={now.currentTask} nextTaskKey={nextTask?.key ?? null} />,
-    <NextTaskCard
-      task={nextTask}
-      promote={now.currentTask === null}
-      starting={actions.startingKey !== null}
-      startDisabledReason={nextTask ? startDisabledReason(nextTask.source) : null}
-      onStart={actions.startWork}
-    />,
-    <ReviewCard
-      patches={now.toReview.patches}
-      applyingId={actions.applyingId}
-      onApply={actions.applyPatch}
-    />,
-    <ReviewQueueCard queue={now.reviewQueue} />,
-    <ModelHealthCard
-      warnings={now.warnings}
-      health={now.modelHealth}
-      error={fieldError(now, 'modelHealth')}
-    />,
-  ];
 
   return (
     <div className="now-page" ref={page} data-mode={chatMode.mode}>
@@ -146,7 +113,24 @@ export function NowPage() {
               {actions.actionError}
             </p>
           ) : null}
-          <NowGrid slots={cards} />
+          <div className="now-blocks">
+            <WorkingBlock
+              agent={now.currentAgent}
+              task={now.currentTask}
+              error={fieldError(now, 'currentAgent')}
+              nowMs={nowMs}
+              onOpenConversation={actions.openConversation}
+              onRetry={() => refetch(true)}
+            />
+            <NeedsYouBlock now={now} applyingId={actions.applyingId} onApply={actions.applyPatch} />
+            <NextBlock
+              task={nextTask}
+              promote={now.currentTask === null}
+              starting={actions.startingKey !== null}
+              startDisabledReason={nextTask ? startDisabledReason(nextTask.source) : null}
+              onStart={actions.startWork}
+            />
+          </div>
         </div>
       ) : null}
     </div>

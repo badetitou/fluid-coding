@@ -1036,26 +1036,21 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-spinner { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--teal); animation: now-spin 0.9s linear infinite; }
 @keyframes now-spin { to { transform: rotate(360deg); } }
 
-/* Grid: one column in numeric order (CSS order from --o); two columns in a wide content area. */
-.now-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
-.now-col { display: contents; }
-.now-slot { order: var(--o, 0); min-width: 0; }
-@container content (min-width: 1180px) {
-  .now-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .now-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-}
-
-/* Card title marker and title line (shared by all six cards). */
-.now-slot .panel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.now-marker { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--r-sm); background: var(--panel-3); color: var(--ink-3); font: var(--fs-sm) var(--font-ui); flex: none; }
-.now-card-agent { border-left: 3px solid var(--teal); background: linear-gradient(120deg, var(--hero-start), var(--panel) 60%); }
-.now-empty { border-style: dashed; background: transparent; }
+/* Three blocks in one column: Working, Needs you, Next. An empty block folds to one line. */
+.now-blocks { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 860px; }
+.now-block .panel-body { display: flex; flex-direction: column; gap: 14px; }
+.now-block-working .now-agent + .now-task { padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.now-sub { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.now-sub-title { font-size: var(--fs-md); color: var(--ink-2); }
+.now-needs { gap: 16px; }
+.now-fold { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border: 1px dashed var(--line); border-radius: var(--r); min-width: 0; scroll-margin-top: 12px; }
+.now-fold-title { font-size: var(--fs-md); font-weight: 700; color: var(--ink-2); }
+.now-fold-text { color: var(--ink-3); font-size: var(--fs-md); min-width: 0; overflow-wrap: anywhere; }
+.now-fold-action { margin-left: auto; }
+#now-to-review { scroll-margin-top: 12px; }
 .now-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .now-muted { color: var(--ink-3); font-size: var(--fs-sm); }
 .now-more { color: var(--ink-3); font-size: var(--fs-sm); padding-top: 4px; }
-.now-deferred { color: var(--ink-3); font-size: var(--fs-sm); font-style: italic; }
-.now-empty-text { color: var(--ink-3); font-size: var(--fs-md); }
-.now-empty-good { color: var(--green); }
 .now-error { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: var(--red); }
 .now-error p { font-size: var(--fs-md); overflow-wrap: anywhere; }
 .now-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; font-size: var(--fs-md); }
@@ -1087,7 +1082,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-patches { display: flex; flex-direction: column; gap: 8px; }
 .now-patch { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--r-md); background: var(--panel-2); min-width: 0; }
 .now-patch-summary { font-weight: 600; overflow-wrap: anywhere; }
-.now-checks { padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .now-action-error { color: var(--red); font-size: var(--fs-md); overflow-wrap: anywhere; }
 
 /* 5. Review queue */
@@ -1103,24 +1097,9 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-queue-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line-soft); font-size: var(--fs-sm); min-width: 0; }
 .now-queue-item > span { min-width: 0; overflow-wrap: anywhere; }
 .now-queue-target { font-family: var(--font-code); }
-.now-queue-empty { color: var(--green); font-size: var(--fs-md); }
 .now-confidence { display: inline-flex; align-items: center; gap: 6px; flex: none; font: var(--fs-sm) var(--font-ui); color: var(--ink-2); }
 .now-bar { display: inline-block; width: 46px; height: 4px; border-radius: var(--r-sm); background: var(--panel-3); overflow: hidden; }
 .now-bar i { display: block; height: 100%; border-radius: var(--r-sm); background: var(--violet); }
-
-/* 6. Model health (collapsed by default) */
-.now-health-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 16px; cursor: pointer; list-style: none; }
-.now-health-summary::-webkit-details-marker { display: none; }
-.now-health-summary::after { content: '▸'; color: var(--ink-3); }
-.now-health[open] > .now-health-summary { border-bottom: 1px solid var(--line-soft); }
-.now-health[open] > .now-health-summary::after { content: '▾'; }
-.now-health-body { display: flex; flex-direction: column; gap: 8px; }
-.now-health-note { color: var(--ink-3); font-size: var(--fs-sm); }
-.now-health-group { color: var(--ink-2); font: var(--fs-sm) var(--font-ui); }
-.now-health-items { display: flex; flex-direction: column; }
-.now-health-item { padding: 5px 0; border-top: 1px solid var(--line-soft); color: var(--ink-2); font: var(--fs-sm) var(--font-ui); overflow-wrap: anywhere; }
-.now-warnings { display: flex; flex-direction: column; }
-.now-warning { padding: 6px 0; border-top: 1px solid var(--line-soft); color: var(--amber); font: var(--fs-sm) var(--font-ui); overflow-wrap: anywhere; }
 
 /* Loading, errors */
 .now-skel { pointer-events: none; }
