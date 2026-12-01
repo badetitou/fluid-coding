@@ -7,6 +7,7 @@ import {
 } from '@fluid-coding/contracts';
 import { seedGuidedFromDetection } from './setupSeed';
 import type { SetupMode } from './setupCore';
+import { clearSentText } from './chatInput';
 
 export interface SetupState {
   mode: SetupMode;
@@ -28,6 +29,8 @@ export type SetupAction =
   | { type: 'mode'; value: SetupMode }
   | { type: 'guided'; value: Partial<SetupGuidedInput> }
   | { type: 'chatText'; value: string }
+  /** A chat proposal came back: the field is cleared unless the user typed something else meanwhile. */
+  | { type: 'chatSent'; value: string }
   | { type: 'status'; value: SetupStatus }
   | { type: 'proposal'; value: SetupProposal }
   | { type: 'permission'; permission: string; allowed: boolean }
@@ -64,6 +67,8 @@ export function setupReducer(state: SetupState, action: SetupAction): SetupState
       };
     case 'chatText':
       return { ...state, chatText: action.value, error: null };
+    case 'chatSent':
+      return { ...state, chatText: clearSentText(state.chatText, action.value) };
     case 'status': {
       const seeded = seedGuidedFromDetection(state.guided, action.value.detectedWorkspace, {
         seeded: state.detectionSeeded,
