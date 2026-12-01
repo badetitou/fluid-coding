@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Task } from '@fluid-coding/contracts';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { canSendComment } from '../../lib/taskComment';
@@ -17,12 +17,13 @@ export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const discardRef = useRef<HTMLButtonElement>(null);
   const { busy, refusal, notice } = decision;
   const working = busy !== null;
   const { integration } = plan;
 
   return (
-    <section className="decision-bar" aria-label="Decide this review">
+    <section className="decision-bar" data-writing={writing} aria-label="Decide this review">
       {writing ? (
         <form
           className="decision-comment"
@@ -81,19 +82,17 @@ export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
           </button>
         ) : null}
         {integration.kind === 'merge' ? (
-          <button type="button" className="btn btn-primary" disabled={working} onClick={() => void decision.merge(plan.blocked)}>
-            {busy === 'merge' ? 'Merging…' : 'Merge into main'}
+          <button type="button" className="btn btn-primary" disabled={working || plan.pending} onClick={() => void decision.merge(plan.blocked)}>
+            {busy === 'merge' ? 'Merging…' : plan.pending ? 'Reading changes…' : 'Merge into main'}
           </button>
         ) : integration.url ? (
           <a className="btn btn-primary" href={integration.url} target="_blank" rel="noreferrer">
             Open pull request ↗
           </a>
         ) : (
-          <button type="button" className="btn btn-primary" disabled={working} onClick={() => void decision.merge('No pull request is linked to this task yet. Ask the agent to open one, then review it here.')}>
-            Open pull request
-          </button>
+          <span className="decision-note decision-ok">No pull request is linked yet. Ask the agent to open one.</span>
         )}
-        <button type="button" className="btn btn-danger decision-discard" disabled={working} onClick={() => setConfirming(true)}>
+        <button ref={discardRef} type="button" className="btn btn-danger decision-discard" disabled={working} onClick={() => setConfirming(true)}>
           {busy === 'discard' ? 'Discarding…' : 'Discard'}
         </button>
       </div>
@@ -104,7 +103,10 @@ export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
             setConfirming(false);
             void decision.discard();
           }}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => {
+            setConfirming(false);
+            requestAnimationFrame(() => discardRef.current?.focus());
+          }}
         />
       ) : null}
     </section>

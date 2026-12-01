@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Task } from '@fluid-coding/contracts';
 import { api } from '../../api/tasks';
 import { useReloadWorkspace } from '../../app/WorkspaceDataProvider';
@@ -18,9 +18,12 @@ export function useDecision({ task, leave, refreshTask }: DecisionOptions) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const reload = useReloadWorkspace();
+  const running = useRef(false);
 
   const run = useCallback(
     async (action: DecisionAction, work: () => Promise<void>) => {
+      if (running.current) return;
+      running.current = true;
       setBusy(action);
       setRefusal(null);
       setNotice(null);
@@ -29,6 +32,7 @@ export function useDecision({ task, leave, refreshTask }: DecisionOptions) {
       } catch (cause) {
         setRefusal(refusalMessage(action, cause instanceof Error ? cause.message : ''));
       } finally {
+        running.current = false;
         setBusy(null);
       }
     },

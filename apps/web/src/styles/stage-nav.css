@@ -60,4 +60,5 @@
 @media (max-width: 720px) {
   .decision-bar .btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
   .decision-discard { margin-left: 0; }
+  .decision-bar[data-writing='true'] { position: static; box-shadow: none; }
 }

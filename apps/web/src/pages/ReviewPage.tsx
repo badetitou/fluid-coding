@@ -12,6 +12,8 @@ export function ReviewPage() {
   const scope = useReviewScope();
   const { fileChanges } = useWorkspace();
   const decision = useDecision({ task: scope.task, leave: scope.back, refreshTask: scope.refreshTask });
+  // The workspace reloads after the scope switches: judge the diff only once the bar and task agree.
+  const diffLoaded = !scope.leaving && scope.state?.active?.taskKey === scope.task?.key;
   return (
     <div className="review-page">
       <ReviewScopeBar
@@ -31,7 +33,7 @@ export function ReviewPage() {
       </nav>
       <Outlet />
       {scope.task ? (
-        <DecisionBar task={scope.task} plan={decisionPlan(scope.task, fileChanges.length)} decision={decision} />
+        <DecisionBar task={scope.task} plan={decisionPlan(scope.task, diffLoaded ? fileChanges.length : null)} decision={decision} />
       ) : null}
     </div>
   );

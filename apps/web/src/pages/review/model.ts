@@ -12,26 +12,29 @@ export interface DecisionPlan {
   canComment: boolean;
   /** Why a local merge is refused before asking the server; null when it may be tried. */
   blocked: string | null;
+  /** The scoped diff is still loading: merge waits instead of judging an empty list. */
+  pending: boolean;
 }
 
 type PlanTask = Pick<Task, 'source' | 'status' | 'branch'> & { links: Pick<Task['links'], 'pullRequests'> };
 
 /** The decision bar's choices for the task under review; `changedFiles` is the scoped diff size. */
-export function decisionPlan(task: PlanTask, changedFiles: number): DecisionPlan {
+export function decisionPlan(task: PlanTask, changedFiles: number | null): DecisionPlan {
   const canComment = takesReviewComment(task);
   if (task.source !== 'local') {
     const url = task.links.pullRequests[0] ?? null;
-    return { integration: { kind: 'pull-request', url }, canComment, blocked: null };
+    return { integration: { kind: 'pull-request', url }, canComment, blocked: null, pending: false };
   }
   const integration: Integration = { kind: 'merge' };
   if (task.status !== 'in_review') {
-    return { integration, canComment, blocked: 'Only a task in review can be merged. It is not in review now.' };
+    return { integration, canComment, pending: false, blocked: 'Only a task in review can be merged. It is not in review now.' };
   }
-  if (!task.branch) return { integration, canComment, blocked: 'This task has no branch to merge.' };
+  if (!task.branch) return { integration, canComment, pending: false, blocked: 'This task has no branch to merge.' };
+  if (changedFiles === null) return { integration, canComment, blocked: null, pending: true };
   if (changedFiles === 0) {
-    return { integration, canComment, blocked: 'Nothing changed on this branch, so there is nothing to merge.' };
+    return { integration, canComment, pending: false, blocked: 'Nothing changed on this branch, so there is nothing to merge.' };
   }
-  return { integration, canComment, blocked: null };
+  return { integration, canComment, blocked: null, pending: false };
 }
 
 /** Server errors arrive as `<path> failed: <reason>`; the reason is what the user needs. */
@@ -44,10 +47,10 @@ function mergeRefusal(lower: string, reason: string): string | null {
   if (lower.includes('merge is already in progress')) {
     return 'The main checkout is in the middle of a merge. Finish or abort it, then merge again.';
   }
-  if (/local changes|would be overwritten|uncommitted|not clean|dirty/.test(lower)) {
+  if (/your local changes to the following files would be overwritten|commit your changes or stash them|untracked working tree files would be overwritten/.test(lower)) {
     return 'The main checkout has uncommitted changes. Commit or stash them, then merge again.';
   }
-  if (lower.includes('conflict')) {
+  if (lower.includes('automatic merge failed') || lower.includes('conflict (')) {
     return 'The branch conflicts with main. The merge was undone; fix the conflict from the task, then merge again.';
   }
   if (lower.includes('only tasks in review')) return 'Only a task in review can be merged. It is not in review now.';

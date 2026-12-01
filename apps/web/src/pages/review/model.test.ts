@@ -10,10 +10,15 @@ const local = {
 
 describe('decisionPlan', () => {
   it('merges a local task in review that changed files', () => {
-    expect(decisionPlan(local, 3)).toEqual({ integration: { kind: 'merge' }, canComment: true, blocked: null });
+    expect(decisionPlan(local, 3)).toEqual({ integration: { kind: 'merge' }, canComment: true, blocked: null, pending: false });
   });
   it('refuses to merge when nothing changed', () => {
     expect(decisionPlan(local, 0).blocked).toMatch(/Nothing changed/);
+  });
+  it('waits while the scoped diff has not loaded instead of refusing', () => {
+    const plan = decisionPlan(local, null);
+    expect(plan.pending).toBe(true);
+    expect(plan.blocked).toBeNull();
   });
   it('refuses a task that is not in review', () => {
     const plan = decisionPlan({ ...local, status: 'in_progress' }, 2);
@@ -42,7 +47,7 @@ describe('refusalMessage', () => {
   it('explains a dirty main checkout', () => {
     const text = refusalMessage(
       'merge',
-      '/tasks/x/merge failed: could not merge b: git could not merge: error: Your local changes would be overwritten by merge',
+      '/tasks/x/merge failed: could not merge b: git could not merge: error: Your local changes to the following files would be overwritten by merge: a.rs. Please commit your changes or stash them',
     );
     expect(text).toMatch(/uncommitted changes/);
   });
@@ -50,9 +55,13 @@ describe('refusalMessage', () => {
     expect(
       refusalMessage('merge', 'x failed: could not merge b: a merge is already in progress in the main checkout'),
     ).toMatch(/middle of a merge/);
-    expect(refusalMessage('merge', 'x failed: could not merge b: git could not merge: CONFLICT (content)')).toMatch(
+    expect(refusalMessage('merge', 'x failed: could not merge b: git could not merge: CONFLICT (content): Merge conflict in a.rs')).toMatch(
       /conflicts with main/,
     );
+  });
+  it('does not read other words as a dirty checkout or a conflict', () => {
+    expect(refusalMessage('merge', 'x failed: could not merge b: the repo is dirty-ish')).not.toMatch(/uncommitted/);
+    expect(refusalMessage('merge', 'x failed: could not merge b: resolved conflicts earlier')).not.toMatch(/conflicts with main/);
   });
   it('maps a forge refusal', () => {
     expect(refusalMessage('merge', 'x failed: no open pull or merge request for b')).toMatch(/No open pull request/);
