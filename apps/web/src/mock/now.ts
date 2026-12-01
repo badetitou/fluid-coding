@@ -34,7 +34,7 @@ export const mockNow: Now = nowSchema.parse({
     patches: {
       count: 1,
       items: [
-        { id: 'edit-1', taskKey: 'local:12', branch: '12-tighten-parser', summary: 'Tighten the parser', fileCount: 1 },
+        { id: 'edit-1', taskKey: 'local:12', branch: '12-add-task-tracking', summary: 'Tighten the parser', fileCount: 1 },
       ],
     },
   },

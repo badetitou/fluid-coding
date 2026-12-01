@@ -36,7 +36,7 @@
         {
           "id": "edit-1",
           "taskKey": "local:12",
-          "branch": "12-tighten-parser",
+          "branch": "12-add-task-tracking",
           "summary": "Tighten the parser",
           "fileCount": 1
         }
