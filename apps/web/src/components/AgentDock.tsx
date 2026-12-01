@@ -135,7 +135,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
       ) : null}
 
       {tab === 'history' ? (
-        <ChatHistory sessions={state.sessions} activeId={state.activeConversationId}
+        <ChatHistory sessions={state.sessions} activeId={state.activeConversationId} running={running}
           onOpen={(id) => { void workbench.openSession(id); setTab('chat'); }}
           onRename={(id, title) => void workbench.renameSession(id, title)}
           onDelete={(id) => void workbench.deleteSession(id)} />

@@ -826,6 +826,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .history-item { display: grid; gap: 8px; padding: 9px; border: 1px solid var(--line-soft); border-radius: var(--r-md); background: var(--panel); text-align: left; }
 .history-item:hover { border-color: var(--teal); }
 .history-item[data-active='true'] { border-color: var(--violet); background: color-mix(in srgb, var(--violet-dim) 45%, var(--panel)); }
+/* The beam (styles/chat-beam.css) paints the border box only; the violet active fill stays inside. */
+.history-item.chat-beam[data-running='true'] { border-color: transparent; background: linear-gradient(color-mix(in srgb, var(--violet-dim) 45%, var(--panel)) 0 0) padding-box, var(--chat-beam-fill) border-box; }
 .history-open { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; padding: 0; border: 0; background: transparent; text-align: left; }
 .history-open > span:last-child { display: grid; gap: 3px; min-width: 0; }
 .history-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }

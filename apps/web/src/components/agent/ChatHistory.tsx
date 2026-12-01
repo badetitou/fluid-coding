@@ -3,16 +3,20 @@ import { Link } from 'react-router-dom';
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
 import { analysisHref } from '../../lib/analysisUrl';
 import { Icon } from '../Icon';
+import { historyBeamRuns } from './historyModel';
+import '../../styles/chat-beam.css';
 
 interface ChatHistoryProps {
   sessions: ChatSessionSummary[];
   activeId: string | null;
+  /** The active conversation has a turn in flight (busy or still pending). */
+  running: boolean;
   onOpen(id: string): void;
   onRename(id: string, title: string): void;
   onDelete(id: string): void;
 }
 
-export function ChatHistory({ sessions, activeId, onOpen, onRename, onDelete }: ChatHistoryProps) {
+export function ChatHistory({ sessions, activeId, running, onOpen, onRename, onDelete }: ChatHistoryProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -21,7 +25,8 @@ export function ChatHistory({ sessions, activeId, onOpen, onRename, onDelete }: 
       <div className="history-head"><strong>Conversations</strong><span>{sessions.length} saved locally</span></div>
       {sessions.length === 0 ? <p className="history-empty">No saved conversations yet.</p> : null}
       {sessions.map((session) => (
-        <article key={session.id} className="history-item" data-active={activeId === session.id}>
+        <article key={session.id} className="history-item chat-beam" data-active={activeId === session.id}
+          data-running={historyBeamRuns(session.id, activeId, running)}>
           <button type="button" className="history-open" onClick={() => onOpen(session.id)}>
             <span className="history-icon"><Icon name="sparkle" size={14} /></span><span><strong>{session.title}</strong>
               <small>{session.turnCount} turn{session.turnCount === 1 ? '' : 's'} · {session.agent}</small></span>
