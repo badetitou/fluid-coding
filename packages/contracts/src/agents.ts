@@ -242,6 +242,10 @@ export const chatSessionSchema = z.object({
 });
 export type ChatSession = z.infer<typeof chatSessionSchema>;
 
+/** Mirrors `ChatRunState` in `fluid-core`: where a conversation's agent run stands (#207). */
+export const chatRunStateSchema = z.enum(['idle', 'running', 'waiting', 'failed']);
+export type ChatRunState = z.infer<typeof chatRunStateSchema>;
+
 export const chatSessionSummarySchema = chatSessionSchema.pick({
   id: true,
   title: true,
@@ -252,6 +256,8 @@ export const chatSessionSummarySchema = chatSessionSchema.pick({
   turnCount: z.number().int().nonnegative(),
   // Derived server-side from the last turn: no per-conversation load needed in a history list.
   running: z.boolean(),
+  // Computed server-side too; absent in an older server's answer, which then shows no pill.
+  runState: chatRunStateSchema.default('idle'),
 });
 export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
 

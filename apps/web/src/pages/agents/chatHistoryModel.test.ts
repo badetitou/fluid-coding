@@ -10,6 +10,7 @@ const summary = (id: string, running: boolean, updatedAt = '2026-12-01T10:00:00Z
   agent: 'fluid',
   turnCount: 2,
   running,
+  runState: running ? 'running' : 'idle',
 });
 
 describe('conversation beam rule', () => {

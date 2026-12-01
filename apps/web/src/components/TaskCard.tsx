@@ -2,28 +2,35 @@ import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting';
 import { sourceMark, taskDescription, taskOpenUrl } from '../lib/tasks';
+import type { TaskRun } from '../lib/taskRun';
 import { TaskCardButtons, type TaskCardActions } from './TaskCardButtons';
 import { Icon } from './Icon';
 import { TaskChecksIcon } from './TaskChecksIcon';
 import { TaskChildList } from './TaskChildList';
+import { TaskRunPill } from './TaskRunPill';
 import { TaskParentChip } from './TaskParentChip';
 import { TaskProgress } from './TaskProgress';
 
 export type { TaskCardActions };
+
+/** What the board read once for every card: CI state and agent run. Undefined means none to show. */
+export interface TaskCardSignals {
+  checks?: ChecksState;
+  run?: TaskRun;
+}
 
 interface TaskCardProps {
   task: Task;
   selected: boolean;
   onSelect: (key: string) => void;
   actions: TaskCardActions;
-  /** Aggregated CI state read once for the whole board; undefined means no linked request. */
-  checkState?: ChecksState;
+  signals?: TaskCardSignals;
   /** Whether a parent's child list is open; kept per parent by the board. */
   expanded?: boolean;
   onToggleExpand?: (key: string) => void;
 }
 
-export function TaskCard({ task, selected, onSelect, actions, checkState, expanded = false, onToggleExpand }: TaskCardProps) {
+export function TaskCard({ task, selected, onSelect, actions, signals = {}, expanded = false, onToggleExpand }: TaskCardProps) {
   const description = taskDescription(task.body);
   const openUrl = taskOpenUrl(task.remoteUrl);
   const openLabel = `Open issue on ${task.source}`;
@@ -68,7 +75,7 @@ export function TaskCard({ task, selected, onSelect, actions, checkState, expand
           #{task.number ?? '?'}
           {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
         </span>
-        {task.source === 'github' ? <TaskChecksIcon state={checkState} /> : null}
+        {task.source === 'github' ? <TaskChecksIcon state={signals.checks} /> : null}
         {openUrl ? (
           <a className="task-card-open" href={openUrl} target="_blank" rel="noreferrer" aria-label={openLabel} title={openLabel}>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -90,6 +97,7 @@ export function TaskCard({ task, selected, onSelect, actions, checkState, expand
           ))}
         </span>
       </button>
+      {signals.run ? <TaskRunPill run={signals.run} taskTitle={task.title} /> : null}
       <TaskParentChip task={task} onOpenParent={onSelect} />
       {task.childCounts && total > 0 ? (
         <>

@@ -16,6 +16,7 @@ import { useReviewTask } from '../hooks/useReviewTask';
 import { useTaskChecks } from '../hooks/useTaskChecks';
 import { useTaskDrop } from '../hooks/useTaskDrop';
 import { useTaskNesting } from '../hooks/useTaskNesting';
+import { useTaskRuns } from '../hooks/useTaskRuns';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
 import { nextStatus, openCount } from '../lib/tasks';
@@ -33,6 +34,7 @@ export function TasksPage() {
     [board.tasks],
   );
   const checks = useTaskChecks(githubKeys, board.checksRevision);
+  const runs = useTaskRuns(board.checksRevision);
   const { nesting, select } = useTaskNesting({
     tasks: board.allTasks,
     selected: board.selected,
@@ -109,6 +111,11 @@ export function TasksPage() {
           CI status unavailable: {checks.message}
         </p>
       ) : null}
+      {runs.error ? (
+        <p className="task-ci-error" role="alert">
+          Agent states may be stale: {runs.error}
+        </p>
+      ) : null}
       <TaskWarnings warnings={board.warnings} />
       <ActionNotice
         message={failure}
@@ -140,6 +147,7 @@ export function TasksPage() {
           onDrop={(key, status) => void drop.drop(key, status)}
           actions={actions}
           checks={checks.status === 'ready' ? checks.checks : {}}
+          runs={runs.runs}
         />
         {board.selected && nesting ? (
           <TaskDetail

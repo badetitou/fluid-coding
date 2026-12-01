@@ -11,6 +11,7 @@ const summary = (id: string, running: boolean): ChatSessionSummary => ({
   agent: 'fluid',
   turnCount: 2,
   running,
+  runState: running ? 'running' : 'idle',
 });
 
 const render = (conversations: ChatSessionSummary[]): string =>
