@@ -1,10 +1,10 @@
 /** URL state for the analysis route. Presentation-only; the server owns graph semantics. */
 import type { LayoutDirection } from '@fluid-coding/contracts';
 
-export const MAX_ANALYSIS_IDS = 20;
+const MAX_ANALYSIS_IDS = 20;
 const SAFE_ID = /^[A-Za-z0-9._:/-]{1,160}$/;
 
-export interface AnalysisQuery {
+interface AnalysisQuery {
   ids: string[];
   expand: string[];
   selected: string | null;
@@ -12,7 +12,7 @@ export interface AnalysisQuery {
   direction: LayoutDirection;
 }
 
-export function parseIdList(value: string | null, max: number): string[] {
+function parseIdList(value: string | null, max: number): string[] {
   if (!value) return [];
   const result: string[] = [];
   for (const part of value.split(',')) {

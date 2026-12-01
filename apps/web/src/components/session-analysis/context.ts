@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export interface AnalysisActions {
+interface AnalysisActions {
   onToggleExpand(spanId: string): void;
   onSelect(nodeId: string): void;
 }

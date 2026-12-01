@@ -64,7 +64,7 @@ export const initialComposerState: ComposerState = {
 };
 
 /** The transcript shown above the bar: the last turns only, so the bar stays short. */
-export const VISIBLE_TURNS = 6;
+const VISIBLE_TURNS = 6;
 /** Body lines and sub-tasks shown on the draft card before "+N more". */
 const PREVIEW_BODY_LINES = 3;
 const PREVIEW_SUBTASKS = 5;
@@ -231,7 +231,7 @@ export function shortcutSends(event: {
   return event.key === 'Enter' && !event.isComposing && (event.metaKey || event.ctrlKey);
 }
 
-export interface DraftPreview {
+interface DraftPreview {
   title: string;
   bodyLines: string[];
   subtasks: string[];

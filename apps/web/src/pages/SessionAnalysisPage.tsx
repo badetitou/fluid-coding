@@ -22,7 +22,7 @@ import {
 } from '../lib/sessionAnalysis';
 
 /** Lazy route: the React Flow chunk and its CSS never enter the initial bundle. */
-export function SessionAnalysisPage() {
+function SessionAnalysisPage() {
   const [params, setParams] = useSearchParams();
   const query = useMemo(() => parseAnalysisQuery(params), [params]);
   const idsKey = query.ids.join(',');

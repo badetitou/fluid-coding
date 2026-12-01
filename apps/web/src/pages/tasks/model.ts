@@ -4,12 +4,12 @@ export interface TaskRefreshState {
   error: string | null;
 }
 
-export type TaskRefreshEvent = { type: 'started' } | { type: 'succeeded' } | { type: 'failed'; message: string };
+type TaskRefreshEvent = { type: 'started' } | { type: 'succeeded' } | { type: 'failed'; message: string };
 
 /** The board loads once on mount, so it starts loading. */
 export const initialTaskRefreshState: TaskRefreshState = { loading: true, error: null };
 
-export function reduceTaskRefresh(state: TaskRefreshState, event: TaskRefreshEvent): TaskRefreshState {
+export function reduceTaskRefresh(_state: TaskRefreshState, event: TaskRefreshEvent): TaskRefreshState {
   switch (event.type) {
     case 'started':
       return { loading: true, error: null };

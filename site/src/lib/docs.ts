@@ -5,7 +5,7 @@ interface MarkdownModule {
   frontmatter: { title?: string; description?: string };
 }
 
-export interface DocEntry {
+interface DocEntry {
   slug: string;
   Content: AstroComponentFactory;
   frontmatter: { title?: string; description?: string };

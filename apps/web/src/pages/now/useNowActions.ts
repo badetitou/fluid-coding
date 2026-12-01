@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { AgentTrustMode, Now } from '@fluid-coding/contracts';
+import type { AgentTrustMode } from '@fluid-coding/contracts';
 import { codingApi } from '../../api/coding';
 import { api } from '../../api/tasks';
 import { useWorkspace } from '../../app/WorkspaceDataProvider';
@@ -9,7 +9,7 @@ import { announceConversationHandoff, announceOpenDock, announceTaskWorkStarted 
 /** Home applies a patch the user clicked Apply on, so it runs at ask trust (task never applies). */
 const APPLY_TRUST: AgentTrustMode = 'ask';
 
-export interface NowActions {
+interface NowActions {
   startingKey: string | null;
   applyingId: string | null;
   actionError: string | null;
@@ -24,7 +24,7 @@ function messageOf(error: unknown): string {
 }
 
 /** Home's write actions. Start work and Apply refetch the aggregate once they settle. */
-export function useNowActions(now: Now | null, refetch: (force?: boolean) => void): NowActions {
+export function useNowActions(refetch: (force?: boolean) => void): NowActions {
   const [startingKey, setStartingKey] = useState<string | null>(null);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);

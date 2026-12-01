@@ -7,8 +7,6 @@ import {
   type ModelAnalysisState,
 } from '../lib/modelAnalysisLoader';
 
-export type { ModelAnalysisState };
-
 function makeLoader(): ModelAnalysisLoader {
   return createModelAnalysisLoader(() =>
     apiMode === 'mock'

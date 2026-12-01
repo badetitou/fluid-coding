@@ -1,6 +1,6 @@
 import type { ReviewOption } from '@fluid-coding/contracts';
 
-export interface ReviewGroups {
+interface ReviewGroups {
   main: ReviewOption | null;
   tasks: ReviewOption[];
   worktrees: ReviewOption[];

@@ -3,7 +3,7 @@ import type { AttachmentRef } from '@fluid-coding/contracts';
 import { AttachmentChips } from './AttachmentChips';
 import { canAttach, limitHint } from './attachmentModel';
 
-export interface AttachControlState {
+interface AttachControlState {
   attachments: readonly AttachmentRef[];
   busy: boolean;
   error: string | null;

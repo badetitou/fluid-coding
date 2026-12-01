@@ -1,6 +1,6 @@
 import { codeEntitySchema, type CodeEntity, type SourceRange } from '@fluid-coding/contracts';
 
-export type EditorLanguage = 'typescript' | 'javascript' | 'java' | 'pharo';
+type EditorLanguage = 'typescript' | 'javascript' | 'java' | 'pharo';
 
 export function languageFromPath(path: string): EditorLanguage | null {
   if (/\.tsx?$/i.test(path)) return 'typescript';

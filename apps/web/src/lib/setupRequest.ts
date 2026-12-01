@@ -7,7 +7,7 @@ import {
 import { parseChat, type SetupMode } from './setupCore';
 import { remoteGuidedInput } from './setupRemote';
 
-export type BuildRequestResult =
+type BuildRequestResult =
   | { ok: true; request: SetupRequest }
   | { ok: false; message: string };
 

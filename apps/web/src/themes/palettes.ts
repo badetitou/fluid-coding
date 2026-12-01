@@ -5,7 +5,7 @@ import type { ThemeId } from '@fluid-coding/contracts';
  * from each theme's tokens (BRAND colors, DEFAULT_SERIES or SOLARIZED_SERIES),
  * or kept identical to the original fluid-coding shell for `fluid-dark`.
  */
-export interface WebPalette {
+interface WebPalette {
   teal: string;
   tealDim: string;
   violet: string;

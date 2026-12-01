@@ -7,7 +7,7 @@ import { TeamPicker } from './TeamPicker';
 import { MODE_HINT_ID } from './modeModel';
 import { shouldSendOnEnter } from './composerModel';
 
-export interface AgentRunFormState {
+interface AgentRunFormState {
   identity: AgentIdentity;
   settings: GeneralSettingsView | null;
   taskKey: string;
@@ -16,7 +16,7 @@ export interface AgentRunFormState {
   files: string[];
 }
 
-export interface AgentRunFormActions {
+interface AgentRunFormActions {
   onTaskKey(value: string): void;
   onPrompt(value: string): void;
   onProvider(id: LlmProviderId): void;

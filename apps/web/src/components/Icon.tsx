@@ -1,5 +1,4 @@
 import { iconPaths, type IconName } from './icons';
-export type { IconName } from './icons';
 
 interface IconProps { name: IconName; size?: number; className?: string; }
 

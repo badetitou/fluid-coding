@@ -35,8 +35,6 @@ import { apiMode, getJson, sendJson } from './client';
 
 // Task seam: mock-first, /api/tasks when VITE_API_MODE=server. Responses are zod-validated.
 
-export type { TaskQueryParams };
-
 const mockTasks: Task[] = [...seedTasks];
 
 function briefQuery(context: TaskContext, team?: string): string {

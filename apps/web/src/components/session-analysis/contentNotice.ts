@@ -1,5 +1,5 @@
 /** What the inspector says when a span has no captured content. */
-export type ContentNotice =
+type ContentNotice =
   | { kind: 'off' }
   | { kind: 'empty' }
   | { kind: 'unknown' };

@@ -41,7 +41,7 @@ describe('status bar model', () => {
   });
 
   it('lists only facts the server actually reported', () => {
-    const facts = statusFacts({ health, generation: 'real:atlas', source: 'real', mode: 'server' });
+    const facts = statusFacts({ health, source: 'real', mode: 'server' });
     const values = Object.fromEntries(facts.map((fact) => [fact.label, fact.value]));
 
     expect(values).toMatchObject({
@@ -56,7 +56,7 @@ describe('status bar model', () => {
   });
 
   it('never invents server counts in local demo mode', () => {
-    const facts = statusFacts({ health: null, generation: 'g-0128', source: 'mock', mode: 'mock' });
+    const facts = statusFacts({ health: null, source: 'mock', mode: 'mock' });
     const values = Object.fromEntries(facts.map((fact) => [fact.label, fact.value]));
 
     expect(values).toEqual({

@@ -59,7 +59,7 @@ export function taskNumber(key: string): string {
   return match ? `#${match[1]}` : key;
 }
 
-export interface ScopeBarModel {
+interface ScopeBarModel {
   reviewing: boolean;
   /** "Reviewing #14 Fix login", "Reviewing branch spike" or "Reviewing the main checkout". */
   label: string;

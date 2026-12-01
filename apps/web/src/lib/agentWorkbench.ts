@@ -11,7 +11,7 @@ import type {
 import type { ApplicablePatch } from './patches';
 import { clearSentText } from './chatInput';
 
-export interface AgentWorkbenchState {
+interface AgentWorkbenchState {
   /** Stable virtual agent id; the provider behind it comes from General settings. */
   pluginId: string;
   settings: GeneralSettingsView | null;

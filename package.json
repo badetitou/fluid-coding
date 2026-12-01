@@ -17,7 +17,6 @@
     "check": "pnpm -r typecheck && pnpm test && if [ -d apps/web/dist ]; then pnpm check:bundle; else echo \"check:bundle skipped: apps/web/dist not built\"; fi"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "typescript": "^7.0.2"
   }
 }

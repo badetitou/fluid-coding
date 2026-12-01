@@ -1,7 +1,7 @@
 import type { ChecksState, TaskChecksByKey } from '@fluid-coding/contracts';
 
 /** What a card shows for one task. Only three states have a glyph; none is never a pass. */
-export type TaskCheckPresentation = {
+type TaskCheckPresentation = {
   glyph: 'check' | 'cross' | 'spinner';
   tone: 'good' | 'bad' | 'pending';
   label: string;
@@ -28,7 +28,7 @@ export type TaskChecksState =
   | { status: 'ready'; checks: TaskChecksByKey }
   | { status: 'error'; message: string };
 
-export type TaskChecksEvent =
+type TaskChecksEvent =
   | { type: 'started' }
   | { type: 'succeeded'; checks: TaskChecksByKey }
   | { type: 'failed'; message: string };

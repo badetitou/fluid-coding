@@ -3,7 +3,7 @@ import { isRemoteRepoUrl, looksLikeRemoteUrl } from './setupRemote';
 
 export type SetupMode = 'guided' | 'chat';
 
-export interface ChatHints {
+interface ChatHints {
   name: string;
   root: string;
   remoteUrl: string;
@@ -54,7 +54,7 @@ export function parseChat(text: string): ChatHints {
   };
 }
 
-export const sensitivePermissions = ['workspace:write', 'network:out', 'process:spawn'] as const;
+const sensitivePermissions = ['workspace:write', 'network:out', 'process:spawn'] as const;
 
 export function requiredPermissions(
   proposal: SetupProposal,

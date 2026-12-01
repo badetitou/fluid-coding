@@ -86,29 +86,6 @@ fn default_version() -> u32 {
     1
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct TaxonomyKind {
-    pub id: String,
-    pub label: String,
-    #[serde(default)]
-    pub multi: bool,
-    #[serde(default)]
-    pub free: bool,
-    #[serde(default)]
-    pub values: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct Taxonomy {
-    #[serde(default = "default_version")]
-    pub version: u32,
-    pub kinds: Vec<TaxonomyKind>,
-}
-
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum TagError {
     #[error("a tag target needs a non-empty stable key")]

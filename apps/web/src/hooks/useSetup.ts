@@ -18,9 +18,7 @@ interface RunResult {
   proposal: SetupProposal | null;
 }
 
-export type { SetupState } from '../lib/setupReducer';
-
-export interface SetupController {
+interface SetupController {
   state: SetupState;
   setMode(mode: SetupMode): void;
   patchGuided(patch: Partial<SetupGuidedInput>): void;

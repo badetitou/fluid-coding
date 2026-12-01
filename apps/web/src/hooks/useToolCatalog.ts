@@ -3,7 +3,7 @@ import type { ToolDescriptor } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
 import { errorMessage } from '../lib/agentWorkbench';
 
-export interface ToolCatalogState {
+interface ToolCatalogState {
   tools: ToolDescriptor[];
   error: string | null;
 }

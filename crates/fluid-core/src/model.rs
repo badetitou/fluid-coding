@@ -1,6 +1,6 @@
 use crate::role::EntityRole;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// A normalized code graph. Adapters translate Model, Structure, SCIP, tree-sitter and git data into
 /// these shapes; the rest of the core only sees this model.
@@ -29,13 +29,6 @@ impl CodeGraph {
         self.entities
             .iter()
             .filter(|entity| entity.file.as_deref() == Some(file))
-            .collect()
-    }
-
-    pub fn entity_index(&self) -> HashMap<&str, &CodeEntity> {
-        self.entities
-            .iter()
-            .map(|entity| (entity.key.as_str(), entity))
             .collect()
     }
 

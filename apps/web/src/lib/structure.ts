@@ -1,7 +1,7 @@
 import type { WorkspaceData } from '../data/workspace';
 import type { Cell, Edge, Glyph, TagRow } from '../mock/data';
 
-export type CellState = 'changed' | 'impacted-1' | 'impacted-2' | 'stable';
+type CellState = 'changed' | 'impacted-1' | 'impacted-2' | 'stable';
 
 export function cellState(cell: Cell): CellState {
   if (cell.changed) return 'changed';
@@ -36,7 +36,7 @@ export function nonSourceCount(symbols: Glyph[]): number {
   return symbols.filter((glyph) => glyph.role !== undefined).length;
 }
 
-export interface CellLinks {
+interface CellLinks {
   incoming: Edge[];
   outgoing: Edge[];
   weight: number;
@@ -55,7 +55,7 @@ export function tagsForCell(ws: WorkspaceData, cellId: string): TagRow[] {
   return ws.tags.filter((tag) => files.has(tag.file));
 }
 
-export interface MatrixStats {
+interface MatrixStats {
   cells: number;
   changed: number;
   impacted: number;

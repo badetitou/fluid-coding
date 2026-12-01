@@ -17,7 +17,7 @@ export function progressAriaText(counts: ChildCounts): string {
   return `${counts.done} of ${counts.total} sub-tasks done`;
 }
 
-export interface ProgressSegments {
+interface ProgressSegments {
   done: number;
   inProgress: number;
   open: number;
@@ -52,7 +52,7 @@ export function childRowLabel(child: TaskChild): string {
   return `${child.number ? `#${child.number}` : child.key} ${child.title}, ${statusLabel(child.status)}`;
 }
 
-export interface ChildWindow {
+interface ChildWindow {
   rows: TaskChild[];
   /** Rows loaded but folded behind "Show all". */
   hidden: number;

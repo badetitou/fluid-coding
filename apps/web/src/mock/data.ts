@@ -1,4 +1,4 @@
-export type LayerId = 'entry' | 'business' | 'persistence' | 'model' | 'util';
+type LayerId = 'entry' | 'business' | 'persistence' | 'model' | 'util';
 
 export interface Cell {
   id: string;
@@ -538,25 +538,4 @@ export const sessions: Session[] = [
     deletions: 1,
     note: 'No session registered · ask for a review',
   },
-];
-
-export const agentMessages = [
-  { role: 'user' as const, text: 'Add orphan detection for tags after a refactor.' },
-  {
-    role: 'assistant' as const,
-    text: "I'll add an orphan detector and wire it into the tag store. It compares each tag target key with the current graph and reports the ones that no longer resolve.",
-  },
-  { role: 'tool' as const, text: 'fluid.get_relations · TagStore · 3 callers' },
-  { role: 'tool' as const, text: 'structure.impact · working tree · 2 cells changed, 5 impacted' },
-  { role: 'proposal' as const, text: 'Add tag orphan detection' },
-  {
-    role: 'assistant' as const,
-    text: 'Ready for review. business/tags and persistence/tags change; entry/workspace is impacted at distance 2.',
-  },
-];
-
-export const languages = [
-  { id: 'typescript', label: 'TypeScript', mode: 'static', status: 'indexed', detail: 'Model + Structure' },
-  { id: 'java', label: 'Java', mode: 'static', status: 'available', detail: 'SCIP on demand' },
-  { id: 'pharo', label: 'Pharo', mode: 'live', status: 'not-running', detail: 'PLexus · local' },
 ];

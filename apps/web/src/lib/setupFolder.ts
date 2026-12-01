@@ -52,7 +52,7 @@ export function classifyDetectError(message: string): 'notFound' | 'failed' {
   return notFoundPattern.test(message) ? 'notFound' : 'failed';
 }
 
-export function proposalLanguages(proposal: SetupProposal): string[] {
+function proposalLanguages(proposal: SetupProposal): string[] {
   return [...new Set(proposal.repos.flatMap((repo) => repo.languages))].sort();
 }
 

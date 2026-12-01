@@ -14,8 +14,8 @@ interface StatusBarViewProps {
 /** Presentational status bar: every item either navigates or expands the facts reported by the server. */
 export function StatusBarView({ workspace, mode }: StatusBarViewProps) {
   const panel = useRef<HTMLDetailsElement>(null);
-  const { health, generation, warnings } = workspace;
-  const facts = statusFacts({ health, generation, source: workspace.source, mode });
+  const { health, warnings } = workspace;
+  const facts = statusFacts({ health, source: workspace.source, mode });
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {

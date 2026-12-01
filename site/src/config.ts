@@ -1,4 +1,4 @@
-export const base = import.meta.env.BASE_URL;
+const base = import.meta.env.BASE_URL;
 
 /** Prefix a site-relative path with the GitHub Pages project base. */
 export function withBase(path = ''): string {

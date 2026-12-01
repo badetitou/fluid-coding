@@ -2,9 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{
-    ProjectError, validate_id, validate_relative_path, validate_remote_repo_url, validate_repo_key,
-};
+use crate::{ProjectError, validate_relative_path, validate_remote_repo_url, validate_repo_key};
 use model_detect::LANGUAGES;
 
 use super::*;
@@ -196,10 +194,6 @@ pub fn validate_proposal(proposal: &SetupProposal, known_ids: &[String]) -> Resu
         return Err(SetupError::Blank("project.name"));
     }
     Ok(())
-}
-
-pub fn validate_project_id(value: &str) -> Result<(), SetupError> {
-    validate_id(value).map_err(SetupError::Project)
 }
 
 /// LLM data may only change wording: the project name and plugin reasons. It never supplies a

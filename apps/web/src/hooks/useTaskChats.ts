@@ -8,7 +8,7 @@ export type TaskChatsState =
   | { status: 'ready'; chats: TaskChat[] }
   | { status: 'error'; message: string };
 
-export interface TaskChatsView {
+interface TaskChatsView {
   state: TaskChatsState;
   /** Re-reads the chats at once, e.g. after a chat was sent back to Now. */
   reload(): void;

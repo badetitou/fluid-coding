@@ -3,9 +3,6 @@ import { apiBase, apiMode, sendJson } from './client';
 
 const idle: PairingStatus = { active: false, address: null, devices: [] };
 
-/** Pairing needs the Rust server (network listener, certificate); mock mode has none. */
-export const pairingAvailable = apiMode === 'server';
-
 export class RedeemError extends Error {
   constructor(
     readonly status: number,

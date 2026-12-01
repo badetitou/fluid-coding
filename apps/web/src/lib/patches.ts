@@ -24,9 +24,9 @@ export interface WorkspaceFile {
   source: string;
 }
 
-export type HunkRowKind = 'hunk' | 'del' | 'add';
+type HunkRowKind = 'hunk' | 'del' | 'add';
 
-export interface HunkRow {
+interface HunkRow {
   key: string;
   kind: HunkRowKind;
   oldLine?: number;
@@ -85,7 +85,7 @@ export function applyHunksToSource(source: string, hunks: PatchHunk[]): string {
   return lines.join('\n');
 }
 
-export function applyPatchToFile(file: WorkspaceFile, patch: ApplicableFilePatch): string {
+function applyPatchToFile(file: WorkspaceFile, patch: ApplicableFilePatch): string {
   return patch.after ?? applyHunksToSource(file.source, patch.hunks);
 }
 

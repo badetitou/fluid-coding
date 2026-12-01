@@ -4,7 +4,7 @@ import { teamsAssistantApi } from '../api/teams';
 import { errorMessage } from '../lib/agentWorkbench';
 import { buildRequest } from './assistantModel';
 
-export interface AssistantController {
+interface AssistantController {
   transcript: AssistantMessage[];
   proposal: Team[] | null;
   pending: boolean;

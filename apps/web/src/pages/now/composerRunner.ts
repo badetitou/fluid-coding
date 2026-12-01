@@ -12,7 +12,7 @@ import {
   type ComposerEvent, type ComposerState,
 } from './taskComposer';
 
-export interface ComposerRunner {
+interface ComposerRunner {
   getState(): ComposerState;
   subscribe(listener: () => void): () => void;
   readonly offline: boolean;

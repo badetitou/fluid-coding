@@ -1130,7 +1130,6 @@ name = "fluid-wasm"
 version = "0.0.0"
 dependencies = [
  "fluid-core",
- "serde",
  "serde_json",
  "wasm-bindgen",
 ]

@@ -6,13 +6,13 @@ import { errorMessage } from '../../lib/agentWorkbench';
 import { needsConfirmation } from './model';
 
 /** A deletion waiting on the user's confirmation; the preview fills in once it has loaded. */
-export interface PendingDelete {
+interface PendingDelete {
   branch: string;
   preview: BranchDeletePreview | null;
   previewError: string | null;
 }
 
-export interface BranchDeleteFlow {
+interface BranchDeleteFlow {
   pending: PendingDelete | null;
   /** The branch being deleted right now, if any. */
   deleting: string | null;

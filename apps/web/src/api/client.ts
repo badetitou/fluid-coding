@@ -3,7 +3,6 @@
 
 export type ApiMode = 'mock' | 'server';
 
-export const generation = 'g-0128';
 export const apiBase = '/api';
 
 // Production bundles (the local .app and release builds) always talk to the Rust server; mock mode

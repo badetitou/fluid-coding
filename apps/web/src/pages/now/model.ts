@@ -31,7 +31,7 @@ export function elapsedLabel(fromIso: string, nowMs: number): string {
   return `${Math.floor(hours / 24)} d ago`;
 }
 
-export interface AgentPill {
+interface AgentPill {
   tone: 'warn' | 'good' | 'accent';
   label: string;
 }

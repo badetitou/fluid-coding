@@ -1,6 +1,6 @@
 import type { GeneralSettingsView } from '@fluid-coding/contracts';
 
-export const AGENT_NAME = 'Fluid Agent';
+const AGENT_NAME = 'Fluid Agent';
 
 /** "Fluid Agent · Claude": the provider label shown above each reply; just the name before settings load. */
 export function agentLabel(settings: GeneralSettingsView | null): string {

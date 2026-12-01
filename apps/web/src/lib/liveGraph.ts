@@ -3,16 +3,16 @@ import type { TraceFlowNode } from './flowTypes';
 
 /** Pure helpers for the live analysis view: diff, position-preserving merge, polling policy. */
 
-export const POLL_INTERVAL_MS = 1000;
+const POLL_INTERVAL_MS = 1000;
 /** The graph carries no "running" signal, so polling slows down after this many unchanged polls. */
 export const MAX_IDLE_POLLS = 10;
-export const IDLE_POLL_INTERVAL_MS = 3000;
+const IDLE_POLL_INTERVAL_MS = 3000;
 export const ERROR_RETRY_MS = 3000;
 /** At most this many nodes carry a CSS animation at once. */
 export const MAX_ANIMATED = 30;
 export const FOLLOW_DURATION_MS = 400;
 
-export interface GraphDiff {
+interface GraphDiff {
   added: string[];
   removed: string[];
   newest: string | null;

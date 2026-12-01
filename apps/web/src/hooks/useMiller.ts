@@ -3,13 +3,13 @@ import { millerSchema, type Miller } from '@fluid-coding/contracts';
 import { apiMode, getJson } from '../api/client';
 import type { MillerSelection } from '../lib/code';
 
-export type MillerState =
+type MillerState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; listing: Miller };
 
 /** Query string for `/api/miller`: only the package and class the user picked. */
-export function millerQuery(selection: MillerSelection): string {
+function millerQuery(selection: MillerSelection): string {
   const params = new URLSearchParams();
   if (selection.package !== null) params.set('package', selection.package);
   if (selection.classKey !== null) params.set('class', selection.classKey);

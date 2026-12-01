@@ -16,7 +16,7 @@ export function visibleMessages(turn: ChatTurn): string[] {
 
 /** One step of a transcript, in the order the agent produced it: a text segment, or the tool calls
  *  made between two segments. `index` is the segment's place in the messages. */
-export type TranscriptBlock =
+type TranscriptBlock =
   | { kind: 'text'; index: number; text: string }
   | { kind: 'tools'; tools: ToolActivity[] };
 
@@ -60,14 +60,14 @@ export function canOpenTool(tool: ToolActivity): boolean {
 
 /** The team lead's `delegate` call (ADR-0055). A provider may prefix the MCP server name
  *  (`mcp__fluid__delegate`, `fluid_delegate`), so any name ending in `delegate` counts. */
-export function isDelegateTool(tool: Pick<ToolActivity, 'name'>): boolean {
+function isDelegateTool(tool: Pick<ToolActivity, 'name'>): boolean {
   return /(^|\W)delegate$/i.test(tool.name);
 }
 
 /** Splits a delegate call's summary into the member id and the task. The lead's own call carries
  *  the JSON input (possibly cut mid-value, so it is matched as text); fluid's synthetic
  *  `delegate:<n>` parent carries "<member>: <task>". */
-export function delegateParts(tool: ToolActivity): { member: string | null; task: string } {
+function delegateParts(tool: ToolActivity): { member: string | null; task: string } {
   const text = tool.summary.trim();
   const json = /"member"\s*:\s*"([^"]+)/.exec(text);
   if (json) {
@@ -88,7 +88,7 @@ export function toolRowText(tool: ToolActivity): { name: string; summary: string
 
 /** What the transcript shows at a breadcrumb path: the conversation at the root, or a sub-agent run
  *  reached by following tool ids. An id that no longer exists ends the path where it breaks. */
-export interface RunView {
+interface RunView {
   path: string[];
   crumbs: string[];
   messages: string[];

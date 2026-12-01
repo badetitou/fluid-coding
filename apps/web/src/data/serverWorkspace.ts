@@ -23,7 +23,7 @@ import type {
 } from '../mock/data';
 import type { WorkspaceData } from './workspace';
 
-export interface ServerSnapshotInput {
+interface ServerSnapshotInput {
   health: HealthSnapshot;
   matrix: CodeMatrix;
   impact: Impact;

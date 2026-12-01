@@ -4,7 +4,7 @@ import { codingApi } from '../api/coding';
 import { languageFromPath } from '../lib/editor';
 import { errorMessage } from '../lib/agentWorkbench';
 
-export interface LanguageProviderState {
+interface LanguageProviderState {
   providers: LanguageProviderManifests;
   result: LanguageQueryResult | null;
   error: string | null;

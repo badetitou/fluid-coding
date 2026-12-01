@@ -25,7 +25,7 @@ export interface SetupState {
   guidedDirty: boolean;
 }
 
-export type SetupAction =
+type SetupAction =
   | { type: 'mode'; value: SetupMode }
   | { type: 'guided'; value: Partial<SetupGuidedInput> }
   | { type: 'chatText'; value: string }

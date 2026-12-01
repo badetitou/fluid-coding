@@ -6,9 +6,9 @@ import { errorMessage } from '../lib/agentWorkbench';
 /** One cadence for every durable run: the dock and the task intake share this hook. */
 export const PENDING_POLL_MS = 600;
 
-export type LoadSession = (id: string) => Promise<ChatSession>;
+type LoadSession = (id: string) => Promise<ChatSession>;
 
-export interface PendingTurnPollingOptions {
+interface PendingTurnPollingOptions {
   conversationId: string | null;
   pending: boolean;
   /** A still-writing turn, stored by the caller so the UI shows tools and text as they arrive. */

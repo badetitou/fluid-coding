@@ -1,7 +1,7 @@
 import type { TaskIntakeSetItem } from '@fluid-coding/contracts';
 
 /** One line of the proposed set: the item and how far it is nested under its parent. */
-export interface SetRow {
+interface SetRow {
   item: TaskIntakeSetItem;
   depth: number;
 }

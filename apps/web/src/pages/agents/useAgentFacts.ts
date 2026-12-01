@@ -13,7 +13,7 @@ import {
   type ProviderFact,
 } from './model';
 
-export interface AgentFactsState {
+interface AgentFactsState {
   loading: boolean;
   error: string | null;
   agents: ProviderFact[];

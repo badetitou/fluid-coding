@@ -3,7 +3,7 @@ import type { LayoutDirection, SessionGraph } from '@fluid-coding/contracts';
 import { fetchSessionAnalysis } from '../../api/coding';
 import { ERROR_RETRY_MS, nextIdleCount, pollDelay } from '../../lib/liveGraph';
 
-export interface LiveAnalysis {
+interface LiveAnalysis {
   graph: SessionGraph | null;
   error: string | null;
   /** True only while there is no graph yet for the current selection. */

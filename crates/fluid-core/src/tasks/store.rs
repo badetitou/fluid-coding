@@ -91,12 +91,6 @@ impl TaskStore {
             + 1
     }
 
-    pub fn children_of(&self, key: &str) -> Vec<&Task> {
-        self.values()
-            .filter(|task| task.parent.as_deref() == Some(key))
-            .collect()
-    }
-
     pub fn list(&self, query: &TaskQuery) -> Vec<Task> {
         let search = query
             .search

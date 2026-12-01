@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type MetricTone = 'neutral' | 'good' | 'warn' | 'danger';
+type MetricTone = 'neutral' | 'good' | 'warn' | 'danger';
 
 interface MetricProps {
   label: string;

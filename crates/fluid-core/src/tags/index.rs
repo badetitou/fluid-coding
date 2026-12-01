@@ -6,10 +6,6 @@ pub fn tag_id_for(target_key: &str, name: &str) -> String {
     format!("{}-{:016x}", slugify(name), stable_hash(target_key))
 }
 
-pub fn tag_file_path(id: &str) -> String {
-    format!(".fluid/tags/{id}.json")
-}
-
 pub fn find_orphans<'a>(
     tags: &'a [TagAssignment],
     known_keys: &HashSet<String>,

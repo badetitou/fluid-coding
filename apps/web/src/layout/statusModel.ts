@@ -2,14 +2,13 @@ import { apiMode, type ApiMode } from '../api/client';
 import type { HealthSnapshot } from '../app/health';
 import type { WorkspaceSource } from '../data/workspace';
 
-export interface StatusFact {
+interface StatusFact {
   label: string;
   value: string;
 }
 
-export interface StatusInput {
+interface StatusInput {
   health: HealthSnapshot | null;
-  generation: string;
   source: WorkspaceSource;
   mode: ApiMode;
 }
@@ -45,7 +44,7 @@ export function shouldClosePanel(open: boolean, pointerInsidePanel: boolean): bo
 }
 
 /** Facts for the status panel. No measured value is invented when no server is connected. */
-export function statusFacts({ health, generation, source, mode }: StatusInput): StatusFact[] {
+export function statusFacts({ health, source, mode }: StatusInput): StatusFact[] {
   const mock = apiMode === 'mock' && mode === 'mock';
   const facts: StatusFact[] = [
     { label: 'Mode', value: mock ? 'local demo' : 'server' },

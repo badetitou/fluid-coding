@@ -4,7 +4,7 @@ import { Pill } from '../../components/Pill';
 import { activeRunningConversationId } from './chatHistoryModel';
 import '../../styles/chat-beam.css';
 
-export interface ChatHistoryPanelViewProps {
+interface ChatHistoryPanelViewProps {
   conversations: ChatSessionSummary[];
   loading: boolean;
   error: string | null;

@@ -7,7 +7,7 @@ import {
   generalSettingsExternalEvent,
 } from '../../settings/events';
 
-export interface ChangesViewModeController {
+interface ChangesViewModeController {
   mode: ChangesViewMode;
   error: string | null;
   setMode(mode: ChangesViewMode): void;

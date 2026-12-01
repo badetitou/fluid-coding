@@ -1,11 +1,9 @@
 import {
   themeIdSchema,
-  tokensFor,
   type ThemeDefinition,
   type ThemeId,
   type ThemeMode,
 } from '@fluid-coding/contracts';
-import { WEB_PALETTES } from './palettes';
 import {
   BADETITOU_DARK_TOKENS,
   BADETITOU_LIGHT_TOKENS,
@@ -17,7 +15,7 @@ import {
 } from './tokens';
 
 /** The six machine-level themes; ids are the shared contract's stable ids. */
-export const themes: Record<ThemeId, ThemeDefinition> = {
+const themes: Record<ThemeId, ThemeDefinition> = {
   'fluid-dark': {
     id: 'fluid-dark',
     label: 'fluid dark',
@@ -58,7 +56,7 @@ export const themes: Record<ThemeId, ThemeDefinition> = {
 };
 
 /** Default mode of each theme. High contrast follows the OS in CSS (dark first). */
-export const themeModes: Record<ThemeId, ThemeMode> = {
+const themeModes: Record<ThemeId, ThemeMode> = {
   'fluid-dark': 'dark',
   'badetitou-light': 'light',
   'badetitou-dark': 'dark',
@@ -67,52 +65,10 @@ export const themeModes: Record<ThemeId, ThemeMode> = {
   'high-contrast': 'dark',
 };
 
-export const themeIds = themeIdSchema.options;
+const themeIds = themeIdSchema.options;
 
 export const themeOptions = themeIds.map((id) => ({
   id,
   label: themes[id].label,
   mode: themeModes[id],
 }));
-
-/** Maps fluid tokens onto the CSS variables consumed by `styles.css`. */
-export function cssVariablesFor(id: ThemeId): Record<string, string> {
-  const { tokens } = tokensFor(themes[id], themeModes[id]);
-  const palette = WEB_PALETTES[id];
-  const [gradientStart, gradientMid, gradientEnd] = tokens.gradient ?? [
-    tokens.primary,
-    tokens.primary,
-    tokens.primary,
-  ];
-  return {
-    '--bg': tokens.surfaceInset ?? tokens.surface,
-    '--bg-2': tokens.surface,
-    '--panel': tokens.surfaceCard,
-    '--panel-2': tokens.surfaceElevated,
-    '--panel-3': tokens.selected,
-    '--line': tokens.border,
-    '--line-soft': tokens.borderSubtle,
-    '--ink': tokens.ink,
-    '--ink-2': tokens.inkSecondary,
-    '--ink-3': tokens.inkMuted,
-    '--teal': tokens.primary,
-    '--teal-dim': palette.tealDim,
-    '--violet': palette.violet,
-    '--violet-dim': palette.violetDim,
-    '--amber': palette.amber,
-    '--amber-dim': palette.amberDim,
-    '--red': palette.red,
-    '--red-dim': palette.redDim,
-    '--green': palette.green,
-    '--on-accent': palette.onAccent,
-    '--gradient-start': gradientStart,
-    '--gradient-mid': gradientMid,
-    '--gradient-end': gradientEnd,
-    '--glow': palette.glow,
-    '--rail-bg': palette.railBackground,
-    '--topbar-bg': palette.topbarBackground,
-    '--column-bg': palette.columnBackground,
-    '--editor-bg': palette.editorBackground,
-    '--hero-start': palette.heroStart,
-  };
-}

@@ -24,7 +24,7 @@ export interface AgentControlsState {
   teamActive?: boolean;
 }
 
-export interface AgentControlsActions {
+interface AgentControlsActions {
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
   onToggleContext(): void;

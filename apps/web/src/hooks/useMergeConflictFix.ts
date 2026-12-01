@@ -5,7 +5,7 @@ import { requestMergeConflictFix } from '../lib/mergeConflict';
 /** Task keys with a fix request in flight. Module-level, so a remount does not lose a pending request. */
 const pendingKeys = new Set<string>();
 
-export interface MergeConflictFixState {
+interface MergeConflictFixState {
   pending: boolean;
   error: string | null;
   request: () => Promise<void>;

@@ -1,6 +1,6 @@
 import type { TaskWarning } from '@fluid-coding/contracts';
 
-export interface WarningRow {
+interface WarningRow {
   /** Stable React key: the file path plus its position among that file's warnings. */
   id: string;
   /** File name without its directory, e.g. `1-demo-videos.md`. */
@@ -9,14 +9,14 @@ export interface WarningRow {
   message: string;
 }
 
-export interface WarningSummary {
+interface WarningSummary {
   count: number;
   headline: string;
   rows: WarningRow[];
 }
 
 /** The message repeats the path in backticks; the row already shows the file, so drop the echo. */
-export function cleanMessage(warning: TaskWarning): string {
+function cleanMessage(warning: TaskWarning): string {
   return warning.message
     .replace(`invalid issue \`${warning.path}\`: `, 'invalid: ')
     .replace(`issue \`${warning.path}\`: `, '')

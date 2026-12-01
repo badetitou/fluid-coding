@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PairingOffer, PairingStatus } from '@fluid-coding/contracts';
 import { pairingApi } from '../api/pairing';
 
-export interface PairingState {
+interface PairingState {
   offer: PairingOffer | null;
   status: PairingStatus | null;
   loading: boolean;

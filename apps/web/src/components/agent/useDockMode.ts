@@ -3,7 +3,7 @@ import type { AgentTrustMode } from '@fluid-coding/contracts';
 import { settingsApi } from '../../api/settings';
 import { DEFAULT_DOCK_MODE, modeForConversation, modeOnProjectLoad, trustOfMode, type DockMode } from './modeModel';
 
-export interface DockModeController {
+interface DockModeController {
   mode: DockMode;
   /** The user (or an action such as New task) picked a mode: the project default no longer applies. */
   choose(mode: DockMode): void;

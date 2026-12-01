@@ -22,7 +22,7 @@ export function keyFile(key: string): string {
   return hash === -1 ? withoutRepo : withoutRepo.slice(0, hash);
 }
 
-export interface CycleView {
+interface CycleView {
   id: string;
   size: number;
   /** Members as `Name (file)` labels, in the server's order. */
@@ -37,7 +37,7 @@ export function cycleViews(analysis: ModelAnalysis): CycleView[] {
   }));
 }
 
-export interface SelfCallView {
+interface SelfCallView {
   key: string;
   label: string;
   file: string;
@@ -51,7 +51,7 @@ export function selfCallViews(analysis: ModelAnalysis): SelfCallView[] {
 export const NAME_RESOLVED_NOTE =
   'Call edges come from line scanning and are matched by name: treat these as leads to check in the source.';
 
-export interface AnalysisSummary {
+interface AnalysisSummary {
   cycles: number;
   selfCalls: number;
   cyclicEntities: number;
@@ -78,9 +78,9 @@ export function summaryLine(summary: AnalysisSummary): string {
   return `${cycles} · ${summary.unused} isolated · ${summary.entities} entities · ${summary.relations} relations`;
 }
 
-export type DeltaTone = 'danger' | 'warn' | 'good' | 'muted' | 'accent';
+type DeltaTone = 'danger' | 'warn' | 'good' | 'muted' | 'accent';
 
-export interface DeltaView {
+interface DeltaView {
   label: string;
   value: string;
   tone: DeltaTone;

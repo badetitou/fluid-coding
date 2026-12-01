@@ -23,7 +23,7 @@ export const emptyMemberDraft = (providerId = ''): MemberDraft => ({
   instructions: '',
 });
 
-export function slug(text: string): string {
+function slug(text: string): string {
   const base = text
     .trim()
     .toLowerCase()
@@ -57,7 +57,7 @@ export function removeTeam(teams: Team[], id: string): Team[] {
   return teams.filter((team) => team.id !== id);
 }
 
-export function memberFromDraft(draft: MemberDraft, id: string): TeamMember {
+function memberFromDraft(draft: MemberDraft, id: string): TeamMember {
   const member: TeamMember = {
     id,
     role: draft.role.trim(),

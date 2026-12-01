@@ -3,7 +3,7 @@ import type { NowChatCard } from '@fluid-coding/contracts';
 import { archiveNowChatCard, nowChatCards } from '../api/nowChatCards';
 import { chatsPollMs } from '../lib/taskChats';
 
-export interface NowChatCardsState {
+interface NowChatCardsState {
   cards: NowChatCard[];
   error: string | null;
   archive(id: string): void;

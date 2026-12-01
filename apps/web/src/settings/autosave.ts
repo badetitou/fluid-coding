@@ -29,7 +29,7 @@ export type GeneralSettingsChange =
   | { kind: 'changesViewMode'; mode: ChangesViewMode }
   | { kind: 'command'; id: LlmProviderId; command: string };
 
-export interface GeneralSettingsTransition {
+interface GeneralSettingsTransition {
   state: GeneralSettingsState;
   patch: GeneralSettingsPatch;
   /** What the UI should show now, before the server confirms the write. */

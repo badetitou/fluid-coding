@@ -1,7 +1,7 @@
 import type { ForgeKind } from '@fluid-coding/contracts';
 
 /** A repo on a connected platform. Derived from git `origin`, never from credentials. */
-export interface ForgeRepoLink {
+interface ForgeRepoLink {
   kind: ForgeKind;
   label: string;
   slug: string;

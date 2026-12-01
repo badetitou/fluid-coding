@@ -20,7 +20,7 @@ export function NowPage() {
   const { sessions } = useWorkspace();
   const chatSettings = useChatSettings();
   const { now, loading, refreshing, error, refetch } = useNow();
-  const actions = useNowActions(now, refetch);
+  const actions = useNowActions(refetch);
   // Captured once per successful load, so elapsed labels never re-render on a timer.
   const nowMs = useMemo(() => Date.now(), [now]);
 

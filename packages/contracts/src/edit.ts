@@ -32,9 +32,6 @@ export const patchProposalSchema = z.object({
 });
 export type PatchProposal = z.infer<typeof patchProposalSchema>;
 
-export const proposeEditRequestSchema = patchProposalSchema;
-export type ProposeEditRequest = z.infer<typeof proposeEditRequestSchema>;
-
 export const editListSchema = z.array(patchProposalSchema);
 export type EditList = z.infer<typeof editListSchema>;
 

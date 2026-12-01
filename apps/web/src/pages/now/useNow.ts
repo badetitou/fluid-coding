@@ -4,7 +4,7 @@ import { nowApi } from '../../api/now';
 import { agentTurnFinishedEvent, taskCreatedEvent } from '../../lib/agentEvents';
 import { shouldRefetch } from './model';
 
-export interface NowController {
+interface NowController {
   now: Now | null;
   /** True only until the first response (or failure) arrives. */
   loading: boolean;

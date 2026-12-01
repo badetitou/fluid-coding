@@ -1,6 +1,6 @@
 import type { PairedDevice } from '@fluid-coding/contracts';
 
-export interface Countdown {
+interface Countdown {
   expired: boolean;
   /** Whole seconds left, never negative. */
   seconds: number;
@@ -17,14 +17,14 @@ export function countdown(expiresAt: string, now: number): Countdown {
   return { expired: false, seconds, label: `${Math.floor(seconds / 60)}:${pad}` };
 }
 
-export interface DeviceRow {
+interface DeviceRow {
   id: string;
   label: string;
   pairedLabel: string;
 }
 
 /** Local `HH:MM`; falls back to the raw string when unparsable. */
-export function pairedTime(pairedAt: string): string {
+function pairedTime(pairedAt: string): string {
   const date = new Date(pairedAt);
   if (Number.isNaN(date.getTime())) return pairedAt;
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

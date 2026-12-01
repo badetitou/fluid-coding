@@ -3,7 +3,7 @@ import { clampDockWidth, DOCK_WIDTH_DEFAULT } from './dockWidth';
 
 const STORAGE_KEY = 'fluid:agent-dock-width';
 
-export interface DockWidthController {
+interface DockWidthController {
   width: number;
   /** Preview a width while dragging; it is not remembered until commit. */
   resize(width: number): void;

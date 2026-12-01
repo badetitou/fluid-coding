@@ -12,7 +12,7 @@ type MonacoHost = typeof globalThis & { MonacoEnvironment?: MonacoEnvironment };
 export const monacoTheme = 'fluid-night';
 
 /** Use bundled workers and a bundled Monaco instance; no CDN or runtime download. */
-export function setupMonaco(): void {
+function setupMonaco(): void {
   const host = self as unknown as MonacoHost;
   host.MonacoEnvironment = {
     getWorker(_workerId: string, label: string): Worker {

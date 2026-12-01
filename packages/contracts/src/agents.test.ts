@@ -15,7 +15,6 @@ import {
   narrativePluginsSchema,
   narrativeRequestSchema,
   narrativeResponseSchema,
-  patchProposalSchema,
 } from './agents';
 
 const patch = {
@@ -98,8 +97,12 @@ describe('agent response contracts', () => {
   });
 
   it('validates one hunk and an optional checkpoint request from CLI output', () => {
-    const parsed = patchProposalSchema.parse(patch);
-    expect(parsed.files[0]?.hunks[0]?.oldStart).toBe(1);
+    const parsed = agentCliOutputSchema.parse({
+      agent: 'opencode',
+      session: 's1',
+      patches: [patch],
+    });
+    expect(parsed.patches[0]?.files[0]?.hunks[0]?.oldStart).toBe(1);
 
     const output = agentCliOutputSchema.parse({
       agent: 'opencode',
@@ -112,9 +115,13 @@ describe('agent response contracts', () => {
   });
 
   it('rejects a patch whose hunk starts at line zero', () => {
-    const result = patchProposalSchema.safeParse({
-      ...patch,
-      files: [{ ...patch.files[0], hunks: [{ oldStart: 0, oldLines: [], newLines: [] }] }],
+    const result = agentCliOutputSchema.safeParse({
+      agent: 'opencode',
+      session: 's3',
+      patches: [{
+        ...patch,
+        files: [{ ...patch.files[0], hunks: [{ oldStart: 0, oldLines: [], newLines: [] }] }],
+      }],
     });
     expect(result.success).toBe(false);
   });

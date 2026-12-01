@@ -1,7 +1,4 @@
-import type { ChangesViewMode } from '@fluid-coding/contracts';
 import type { FileChange, FileTreeNode } from '../../mock/data';
-
-export type { ChangesViewMode };
 
 export const statusLetter: Record<FileChange['status'], string> = {
   added: 'A',
@@ -9,16 +6,16 @@ export const statusLetter: Record<FileChange['status'], string> = {
   deleted: 'D',
 };
 
-export interface TreeRow {
+interface TreeRow {
   node: FileTreeNode;
   depth: number;
   hasChildren: boolean;
   collapsed: boolean;
 }
 
-export type TreeArrowKey = 'ArrowDown' | 'ArrowUp' | 'ArrowRight' | 'ArrowLeft';
+type TreeArrowKey = 'ArrowDown' | 'ArrowUp' | 'ArrowRight' | 'ArrowLeft';
 
-export interface TreeFocusMove {
+interface TreeFocusMove {
   path: string;
   toggle?: string;
 }

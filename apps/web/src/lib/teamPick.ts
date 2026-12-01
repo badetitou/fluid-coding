@@ -3,7 +3,7 @@ import { leadOf } from '../teams/lead';
 
 /** Pure helpers for the dock's team picker (ADR-0055). The stored choice lives in `teamChoiceStore.ts`. */
 
-export type TeamResolution =
+type TeamResolution =
   | { kind: 'none' }
   | { kind: 'team'; team: Team }
   /** The stored id names no team any more: the run falls back to no team, and the UI says so. */
@@ -24,4 +24,3 @@ export function leadLabel(team: Team): string {
 export function vanishedNotice(id: string): string {
   return `Team "${id}" no longer exists. Runs use no team.`;
 }
-

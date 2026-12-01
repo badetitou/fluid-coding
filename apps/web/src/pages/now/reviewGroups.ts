@@ -1,6 +1,6 @@
 // Pure grouping for the To review card. No React, no I/O.
 
-export interface TaskGroup<T extends { taskKey: string }> {
+interface TaskGroup<T extends { taskKey: string }> {
   taskKey: string;
   items: T[];
 }

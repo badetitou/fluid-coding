@@ -15,7 +15,7 @@ export function section(body: string, name: string): string {
   return collected.join('\n').trim();
 }
 
-export function slugify(value: string): string {
+function slugify(value: string): string {
   let slug = '';
   let previousDash = false;
   for (const char of value) {

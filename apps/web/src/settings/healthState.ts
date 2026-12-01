@@ -10,7 +10,7 @@ export type SettingsHealthState =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; health: HealthSnapshot };
 
-export interface SettingsHealthPill {
+interface SettingsHealthPill {
   label: string;
   tone: PillTone;
   title: string;

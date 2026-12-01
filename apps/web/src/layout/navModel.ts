@@ -39,7 +39,7 @@ export function isMoreRoute(pathname: string): boolean {
   return ['/code', '/tags', '/teams'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
-export interface ReviewTab {
+interface ReviewTab {
   to: string;
   label: string;
 }

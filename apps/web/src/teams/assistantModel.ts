@@ -21,13 +21,13 @@ export function buildRequest(
 
 export type DiffKind = 'added' | 'changed' | 'removed' | 'same';
 
-export interface MemberDiff {
+interface MemberDiff {
   kind: DiffKind;
   member: TeamMember;
   before?: TeamMember;
 }
 
-export interface TeamDiff {
+interface TeamDiff {
   kind: DiffKind;
   id: string;
   name: string;

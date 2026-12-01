@@ -1,4 +1,4 @@
-export type TokenKind =
+type TokenKind =
   | 'plain'
   | 'keyword'
   | 'string'
@@ -8,7 +8,7 @@ export type TokenKind =
   | 'fn'
   | 'punct';
 
-export interface Token {
+interface Token {
   kind: TokenKind;
   text: string;
 }

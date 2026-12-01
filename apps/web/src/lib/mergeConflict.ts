@@ -1,4 +1,4 @@
-export type FixRequestResult = { ok: true } | { ok: false; message: string };
+type FixRequestResult = { ok: true } | { ok: false; message: string };
 
 /**
  * Asks the server to fix the conflict on one task through `send`. `pending` holds the task keys with a request in

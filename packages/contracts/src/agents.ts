@@ -16,12 +16,10 @@ export type PluginKind = z.infer<typeof pluginKindSchema>;
 export const pluginRuntimeSchema = z
   .enum(['web', 'wasm', 'native', 'process'])
   .default('native');
-export type PluginRuntime = z.infer<typeof pluginRuntimeSchema>;
 
 export const pluginHostSchema = z.enum(['web', 'server', 'both']).default('server');
-export type PluginHost = z.infer<typeof pluginHostSchema>;
 
-export const pluginPermissionSchema = z.enum([
+const pluginPermissionSchema = z.enum([
   'workspace:read',
   'workspace:write',
   'tasks:read',
@@ -30,7 +28,6 @@ export const pluginPermissionSchema = z.enum([
   'forge:read',
   'forge:write',
 ]);
-export type PluginPermission = z.infer<typeof pluginPermissionSchema>;
 
 const unique = <T>(values: readonly T[]): boolean => new Set(values).size === values.length;
 export const pluginSlotsSchema = z
@@ -62,28 +59,25 @@ export const pluginManifestSchema = z.object({
 });
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 
-export const patchHunkSchema = z.object({
+const patchHunkSchema = z.object({
   oldStart: z.number().int().min(1),
   oldLines: z.array(z.string()),
   newLines: z.array(z.string()),
 });
-export type PatchHunk = z.infer<typeof patchHunkSchema>;
 
-export const filePatchSchema = z.object({
+const filePatchSchema = z.object({
   path: nonBlank,
   hunks: z.array(patchHunkSchema),
   after: z.string().nullable().optional(),
 });
-export type FilePatch = z.infer<typeof filePatchSchema>;
 
-export const patchProposalSchema = z.object({
+const patchProposalSchema = z.object({
   id: nonBlank,
   taskKey: nonBlank,
   files: z.array(filePatchSchema),
   summary: z.string(),
   baseCheckpoint: z.string().nullable().optional(),
 });
-export type PatchProposal = z.infer<typeof patchProposalSchema>;
 
 /** Mirrors fluid_core::attachments::AttachmentRef (ADR-0049): a reference, never a copy. */
 export const attachmentStatusSchema = z.enum(['ready', 'unsupported', 'missing', 'unreadable']);
@@ -102,7 +96,6 @@ export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 
 /** Body of `POST /agents/attachments`: the absolute path the user picked (ADR-0049). */
 export const attachPathRequestSchema = z.object({ path: nonBlank });
-export type AttachPathRequest = z.infer<typeof attachPathRequestSchema>;
 
 export const agentRequestSchema = z.object({
   conversationId: nonBlank.optional(),

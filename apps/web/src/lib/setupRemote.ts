@@ -22,7 +22,7 @@ export function isRemoteRepoUrl(value: string): boolean {
   return remoteRepoUrlSchema.safeParse(value.trim()).success;
 }
 
-export function repoNameFromRemoteUrl(value: string): string {
+function repoNameFromRemoteUrl(value: string): string {
   if (!isRemoteRepoUrl(value)) return '';
   const trimmed = value.trim().replace(/\/+$/, '').replace(/\.git$/, '');
   return trimmed.split('/').at(-1) ?? '';
