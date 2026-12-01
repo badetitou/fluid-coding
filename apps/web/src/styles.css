@@ -790,7 +790,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); color: var(--ink-3); font: var(--fs-sm) var(--font-ui); }
 .composer-chip-select::after { content: '▾'; margin-left: 3px; font-size: var(--fs-xs); }
 .composer-chip select { max-width: 120px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink-2); font: var(--fs-sm) var(--font-ui); appearance: none; cursor: pointer; }
-.composer-chip[data-kind='mode'] select { color: var(--teal); }
 .composer-chip[data-kind='model'] select { color: var(--violet); }
 .composer-chip select:disabled { opacity: .55; cursor: not-allowed; }
 .composer-chip-context { gap: 5px; }

@@ -11,21 +11,25 @@ import { AttachControl } from './AttachControl';
 import { ChatWelcome } from './ChatWelcome';
 import { IntakeComposer } from './IntakeComposer';
 import { IntakePane } from './IntakePane';
-import { IntentSwitch } from './IntentSwitch';
-import { agentLabel, type DockIntent } from './intakeModel';
+import { ModeSelector } from './ModeSelector';
+import { agentLabel } from './intakeModel';
+import { isIntakeMode, type DockMode } from './modeModel';
 
 interface DockChatProps {
   workbench: AgentWorkbenchController;
   intake: TaskComposerController;
-  intent: DockIntent;
-  onIntent(intent: DockIntent): void;
+  mode: DockMode;
+  onMode(mode: DockMode): void;
   /** The Create a task field; the dock focuses it when Home or the Board ask for a new task. */
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onShowChanges(): void;
 }
 
-/** The Chat tab: one input with two intents. Both conversations stay alive while the intent changes. */
-export function DockChat({ workbench, intake, intent, onIntent, inputRef, onShowChanges }: DockChatProps) {
+/**
+ * The Chat tab: one input, three modes. Create a task shows the intake; Ask and auto show the agent chat.
+ * Both conversations stay alive while the mode changes.
+ */
+export function DockChat({ workbench, intake, mode, onMode, inputRef, onShowChanges }: DockChatProps) {
   const { repo } = useWorkspace();
   const workspace = useWorkspaceFiles();
   const { state } = workbench;
@@ -33,11 +37,12 @@ export function DockChat({ workbench, intake, intent, onIntent, inputRef, onShow
   const identity = agentIdentity(state.settings);
   // A Start work run keeps its conversation pending after the request returned: that is still work.
   const running = state.busy || Boolean(state.turns.at(-1)?.pending);
+  const intakeShown = isIntakeMode(mode);
 
   return (
     <>
       <div className="dock-scroll chat-scroll">
-        {intent === 'create' ? (
+        {intakeShown ? (
           <IntakePane controller={intake} agentLabel={agentLabel(state.settings)} />
         ) : (
           <>
@@ -55,15 +60,15 @@ export function DockChat({ workbench, intake, intent, onIntent, inputRef, onShow
           </>
         )}
       </div>
-      <IntentSwitch intent={intent} projectName={repo.name} onChange={onIntent} />
-      {intent === 'create' ? (
+      <ModeSelector mode={mode} projectName={repo.name} onChange={onMode} />
+      {intakeShown ? (
         <IntakeComposer controller={intake} projectName={repo.name} inputRef={inputRef}
           chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />
       ) : (
         <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,
-          prompt: state.prompt, trust: state.trust, busy: running, files: workspace.files.map((file) => file.path) }}
+          prompt: state.prompt, busy: running, files: workspace.files.map((file) => file.path) }}
           actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
-            onTrust: workbench.setTrust, onProvider: workbench.setProvider,
+            onProvider: workbench.setProvider,
             onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
           attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}
             onRemove={workbench.removeAttachment} />} />

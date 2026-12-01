@@ -1,14 +1,13 @@
 import { projectTrustSchema } from '@fluid-coding/contracts';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
+import { DOCK_MODES, trustOfMode } from '../components/agent/modeModel';
 import { draftFromView } from './projectModel';
 import type { ProjectSettingsController } from './useProjectSettings';
 
 interface ProjectSettingsPanelProps {
   controller: ProjectSettingsController;
 }
-
-const trustOptions = projectTrustSchema.options;
 
 function ReconfigureLink() {
   return (
@@ -115,15 +114,15 @@ export function ProjectSettingsPanel({ controller }: ProjectSettingsPanelProps) 
 
       <Panel title="Declarations" subtitle="project default · explicit save">
         <label className="project-setting-field">
-          <span>default trust</span>
+          <span>default mode</span>
           <select
-            aria-label="default trust"
+            aria-label="default mode"
             value={current.defaultTrust}
             onChange={(event) => setDefaultTrust(projectTrustSchema.parse(event.target.value))}
           >
-            {trustOptions.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode}
+            {DOCK_MODES.map((mode) => (
+              <option key={mode.id} value={trustOfMode(mode.id)}>
+                {mode.label}
               </option>
             ))}
           </select>
@@ -131,8 +130,8 @@ export function ProjectSettingsPanel({ controller }: ProjectSettingsPanelProps) 
         <ListField label="plugins" value={current.plugins} onChange={setPlugins} />
         <ListField label="task providers" value={current.taskProviders} onChange={setTaskProviders} />
         <p className="settings-note">
-          Comma-separated lists. Tags are preserved from the manifest; the dock mode changes only the
-          current run. Saving rewrites <code>.fluid-coding/project.json</code>.
+          Comma-separated lists. Tags are preserved from the manifest; the dock opens on this mode, and
+          changing it there affects only that panel. Saving rewrites <code>.fluid-coding/project.json</code>.
         </p>
         <div className="settings-status-bar">
           <button type="button" className="btn btn-primary" onClick={save} disabled={!dirty || saving}>

@@ -5,7 +5,6 @@ import type { TaskIntakeQuestion } from '@fluid-coding/contracts';
 import { initialComposerState } from '../../pages/now/taskComposer';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { IntakePane } from './IntakePane';
-import { IntentSwitch } from './IntentSwitch';
 
 const controller: TaskComposerController = {
   ...initialComposerState,
@@ -17,17 +16,6 @@ const controller: TaskComposerController = {
 const render = (patch: Partial<TaskComposerController>) => renderToStaticMarkup(
   <MemoryRouter><IntakePane controller={{ ...controller, ...patch }} agentLabel="Fluid Agent" /></MemoryRouter>,
 );
-
-describe('IntentSwitch', () => {
-  it('shows both intents as pressed-state buttons', () => {
-    const html = renderToStaticMarkup(<IntentSwitch intent="create" projectName="demo" onChange={() => undefined} />);
-    expect(html).toContain('Ask');
-    expect(html).toContain('Create a task');
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('aria-pressed="false"');
-    expect(html).toContain('drafts a task for demo');
-  });
-});
 
 describe('IntakePane', () => {
   it('starts with an invitation, and says when the server is needed', () => {

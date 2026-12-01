@@ -1,13 +1,13 @@
 import type { SetupProposal } from '@fluid-coding/contracts';
 import type { ProposalPatch } from '../../lib/setupEdit';
 import { RepoProposalRows } from './RepoProposalRows';
+import { DOCK_MODES, trustOfMode } from '../agent/modeModel';
 
 interface ReviewBasicsProps {
   proposal: SetupProposal;
   onEdit(patch: ProposalPatch): void;
 }
 
-const trustModes = ['propose', 'edit', 'auto'] as const;
 const taskProviders = ['local', 'github', 'gitlab'] as const;
 
 export function ReviewBasics({ proposal, onEdit }: ReviewBasicsProps) {
@@ -38,15 +38,15 @@ export function ReviewBasics({ proposal, onEdit }: ReviewBasicsProps) {
       />
       <div className="run-row">
         <label className="field">
-          Trust
+          Default mode
           <select
             className="field-select"
             value={proposal.trust}
             onChange={(event) => onEdit({ trust: event.target.value as SetupProposal['trust'] })}
           >
-            {trustModes.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode}
+            {DOCK_MODES.map((mode) => (
+              <option key={mode.id} value={trustOfMode(mode.id)}>
+                {mode.label}
               </option>
             ))}
           </select>

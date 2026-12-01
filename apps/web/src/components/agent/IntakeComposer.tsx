@@ -1,11 +1,10 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
-import type { AgentTrustMode } from '@fluid-coding/contracts';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
 import type { ChatSettingsController } from '../../hooks/useChatSettings';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { canSend, composerHint, hasProposal, sendLabel, shortcutSends } from '../../pages/now/taskComposer';
 import { ChatField } from './ChatField';
-import { INTENT_HINT_ID } from './intakeModel';
+import { MODE_HINT_ID } from './modeModel';
 
 interface IntakeComposerProps {
   controller: TaskComposerController;
@@ -21,8 +20,7 @@ export function IntakeComposer({ controller, projectName, chat, inputRef }: Inta
   const workspace = useWorkspaceFiles();
   const proposed = hasProposal(draft, set);
   const hadDraft = useRef(false);
-  // The intake endpoint always runs in propose mode with no attached files; keep those chips honest.
-  const trust: AgentTrustMode = 'propose';
+  // The intake endpoint sends no attached files; keep the context chip honest.
 
   // When the proposal leaves (created or discarded) its card unmounts: send focus back to the field.
   useEffect(() => {
@@ -52,12 +50,12 @@ export function IntakeComposer({ controller, projectName, chat, inputRef }: Inta
             : questions.length > 0 ? 'Answer the questions above' : composerHint(projectName),
           disabled: offline, busy: phase === 'asking',
           canSend: canSend(controller.input, phase, offline, questions.length),
-          inputRef, describedBy: INTENT_HINT_ID, trustDisabled: true, contextDisabled: true, sendAriaLabel: sendLabel(phase) }}
+          inputRef, describedBy: MODE_HINT_ID, contextDisabled: true, sendAriaLabel: sendLabel(phase) }}
         actions={{ onChange: controller.setInput, onSubmit: controller.send, onKeyDown,
-          onTrust: () => undefined, onProvider: chat.setProvider, onModel: chat.setModel }}
-        controls={{ trust, settings: chat.settings, files: workspace.files.map((file) => file.path),
+          onProvider: chat.setProvider, onModel: chat.setModel }}
+        controls={{ settings: chat.settings, files: workspace.files.map((file) => file.path),
           command: chat.settings?.effectiveCommand ?? '' }}
-        details={<span>Create a task only drafts an issue; mode and context apply to Ask runs.</span>}
+        details={<span>Create a task only drafts an issue; context applies to Ask and auto runs.</span>}
       />
     </>
   );

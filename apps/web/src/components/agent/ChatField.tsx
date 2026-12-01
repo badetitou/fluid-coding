@@ -1,25 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { AgentTrustMode, GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
+import type { GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
 import { AgentControls } from './AgentControls';
 import { ChatComposer, type ChatComposerActions, type ChatComposerView } from './ChatComposer';
 
 export interface ChatFieldView extends ChatComposerView {
-  trustDisabled?: boolean;
   contextDisabled?: boolean;
   sendTitle?: string;
   sendAriaLabel?: string;
 }
 
 export interface ChatFieldActions extends ChatComposerActions {
-  onTrust(value: AgentTrustMode): void;
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
   onStop?(): void;
 }
 
 export interface ChatFieldControls {
-  trust: AgentTrustMode;
   settings: GeneralSettingsView | null;
   files: string[];
   command: string;
@@ -42,7 +39,7 @@ interface ChatFieldProps {
 export function ChatField({ view, actions, controls, details, attach }: ChatFieldProps) {
   const [showContext, setShowContext] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const { trustDisabled, contextDisabled, sendTitle, sendAriaLabel, ...composerView } = view;
+  const { contextDisabled, sendTitle, sendAriaLabel, ...composerView } = view;
   const command = controls.command || controls.settings?.effectiveCommand || '';
 
   return (
@@ -70,13 +67,13 @@ export function ChatField({ view, actions, controls, details, attach }: ChatFiel
           </div>
         ) : null}
         <AgentControls
-          state={{ trust: controls.trust, settings: controls.settings, files: controls.files.length,
+          state={{ settings: controls.settings, files: controls.files.length,
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext, settingsOpen: showSettings,
-            status: view.status, trustDisabled, contextDisabled,
+            status: view.status, contextDisabled,
             teamChips: controls.teamChips, teamActive: controls.teamActive,
             sendTitle: sendTitle ?? (view.status ? `Send · ${view.status}` : undefined), sendAriaLabel }}
-          actions={{ onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel,
+          actions={{ onProvider: actions.onProvider, onModel: actions.onModel,
             onToggleContext: () => setShowContext((open) => !open),
             onToggleSettings: () => setShowSettings((open) => !open), onRun: actions.onSubmit,
             onStop: actions.onStop }}

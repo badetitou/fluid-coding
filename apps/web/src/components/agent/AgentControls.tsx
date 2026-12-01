@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  agentTrustModeSchema,
   llmProviderIdSchema,
-  type AgentTrustMode,
   type GeneralSettingsView,
   type LlmProviderId,
 } from '@fluid-coding/contracts';
@@ -11,8 +9,6 @@ import { Icon } from '../Icon';
 import { Disclosure } from '../Disclosure';
 
 export interface AgentControlsState {
-  /** Run-level trust for this turn; distinct from the project default stored in the manifest. */
-  trust: AgentTrustMode;
   settings: GeneralSettingsView | null;
   files: number;
   busy: boolean;
@@ -21,8 +17,7 @@ export interface AgentControlsState {
   settingsOpen: boolean;
   /** Home shows its intake hint here; the dock leaves it empty. */
   status?: string;
-  /** Intake always proposes a draft and sends no files: keep the chips visible but honest. */
-  trustDisabled?: boolean;
+  /** Intake sends no files: keep the context chip visible but honest. */
   contextDisabled?: boolean;
   sendTitle?: string;
   sendAriaLabel?: string;
@@ -33,7 +28,6 @@ export interface AgentControlsState {
 }
 
 export interface AgentControlsActions {
-  onTrust(value: AgentTrustMode): void;
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
   onToggleContext(): void;
@@ -45,18 +39,11 @@ export interface AgentControlsActions {
 
 interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; }
 
-/** Same three values as `projectTrustSchema`, but this select changes only the current run. */
-const modes: { value: AgentTrustMode; label: string }[] = [
-  { value: 'propose', label: 'propose' },
-  { value: 'edit', label: 'edit' },
-  { value: 'auto', label: 'auto' },
-];
-
-/** Compact terminal-style status row: mode, provider, model, context and send. */
+/** Compact terminal-style status row: provider, model, context and send. The dock's mode selector sits above. */
 export function AgentControls({ state, actions }: AgentControlsProps) {
   const {
-    trust, settings, files, busy, canSend, contextOpen, settingsOpen,
-    status, trustDisabled, contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
+    settings, files, busy, canSend, contextOpen, settingsOpen,
+    status, contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
   } = state;
   const overridden = teamActive ? 'The chosen team runs its lead with the lead\'s own provider and model' : undefined;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
@@ -69,19 +56,6 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
         {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
         <Disclosure className="composer-details">
       <div className="composer-chips">
-        <label className="composer-chip composer-chip-select" data-kind="mode">
-          <select
-            aria-label="Agent mode"
-            value={trust}
-            disabled={trustDisabled}
-            title={trustDisabled ? 'Intake always proposes a draft for your review' : undefined}
-            onChange={(event) => actions.onTrust(agentTrustModeSchema.parse(event.target.value))}
-          >
-            {modes.map((mode) => (
-              <option key={mode.value} value={mode.value}>{mode.label}</option>
-            ))}
-          </select>
-        </label>
         <label className="composer-chip composer-chip-select" data-kind="provider" data-overridden={teamActive || undefined}
           title={overridden}>
           <select
