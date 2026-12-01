@@ -8,12 +8,12 @@ import {
   canDiscard,
   hasProposal,
   canSend,
-  composerHint,
   composerReducer,
   draftPreview,
   initialComposerState,
   liveTurns,
   sendLabel,
+  sendTitle,
   shortcutSends,
   visibleTurns,
   type ComposerState,
@@ -306,8 +306,10 @@ describe('presentation helpers', () => {
     expect(preview.moreSubtasks).toBe(2);
   });
 
-  it('names the project in the hint and labels send as an action on the agent', () => {
-    expect(composerHint('fluid-coding')).toBe('Creates in fluid-coding · ⌘ Enter');
+  it('explains the send button in its tooltip and labels send as an action on the agent', () => {
+    expect(sendTitle(true, 0)).toBe('Needs the fluid-coding server');
+    expect(sendTitle(false, 2)).toBe('Answer the questions above first');
+    expect(sendTitle(false, 0)).toBe('Send with ⌘ or Ctrl Enter');
     expect(sendLabel('idle')).toBe('Send');
     expect(sendLabel('asking')).toBe('Sending');
   });

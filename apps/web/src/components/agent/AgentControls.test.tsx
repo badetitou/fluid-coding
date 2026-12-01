@@ -119,21 +119,22 @@ describe('agent controls', () => {
     expect(markup).toContain('>loading…</option>');
   });
 
-  it('shows the intake hint and disables the chips the intake cannot use', () => {
+  it('shows the chips inline with no status chip, and disables the ones the intake cannot use', () => {
     const markup = renderToStaticMarkup(
       <AgentControls
         state={{ trust: 'task', settings: mockGeneralView(), files: 12, busy: false, canSend: true,
-          contextOpen: false, settingsOpen: false, status: 'Creates in demo · ⌘ Enter',
-          trustDisabled: true, contextDisabled: true, sendTitle: 'Send · Creates in demo · ⌘ Enter' }}
+          contextOpen: false, settingsOpen: false,
+          trustDisabled: true, contextDisabled: true, sendTitle: 'Send with ⌘ or Ctrl Enter' }}
         actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
           onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }}
       />,
     );
-    expect(markup).toContain('class="composer-chip composer-chip-status">Creates in demo · ⌘ Enter');
+    expect(markup).not.toContain('composer-chip-status');
+    expect(markup).not.toContain('<details');
     expect(markup).toMatch(/aria-label="Agent mode"[^>]*disabled/);
     expect(markup).toMatch(/aria-label="Workspace context"[^>]*disabled/);
     expect(markup).toContain('title="Intake always proposes a draft for your review"');
-    expect(markup).toContain('title="Send · Creates in demo · ⌘ Enter"');
+    expect(markup).toContain('title="Send with ⌘ or Ctrl Enter"');
   });
   it('replaces Send with a Stop button while a run is busy, and only where stopping is offered', () => {
     const busy = (onStop?: () => void) => renderToStaticMarkup(

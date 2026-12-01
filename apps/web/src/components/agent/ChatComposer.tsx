@@ -5,7 +5,6 @@ export interface ChatComposerView {
   value: string;
   placeholder: string;
   label: string;
-  status: string;
   disabled?: boolean;
   busy?: boolean;
   canSend?: boolean;
@@ -24,8 +23,8 @@ export interface ChatComposerActions {
 interface ChatComposerProps {
   view: ChatComposerView;
   actions: ChatComposerActions;
-  /** Runs controls replace the default status/send row (the dock's mode, provider and model chips). */
-  meta?: ReactNode;
+  /** The controls row: agent chips, settings and send. */
+  meta: ReactNode;
   /** Attachment chips and the path field, between the prompt line and the controls. */
   attach?: ReactNode;
 }
@@ -42,15 +41,7 @@ export function ChatComposer({ view, actions, meta, attach }: ChatComposerProps)
           onKeyDown={actions.onKeyDown} />
       </div>
       {attach}
-      {meta ?? (
-        <div className="composer-actions">
-          <span className="composer-status">{view.status}</span>
-          <button type="submit" className="send-button" disabled={view.disabled || !view.canSend}
-            aria-label={view.busy ? 'Sending' : 'Send'} title={`Send · ${view.status}`}>
-            {view.busy ? '•••' : '↑'}
-          </button>
-        </div>
-      )}
+      {meta}
     </form>
   );
 }

@@ -762,7 +762,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .agent-composer:focus-within { border-color: color-mix(in srgb, var(--teal) 70%, var(--line)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 10%, transparent), var(--shadow-3); }
 .agent-composer textarea { width: 100%; min-height: 68px; max-height: 180px; padding: 3px 4px; border: 0; outline: 0; background: transparent; color: var(--ink); resize: none; font-size: var(--fs-md); line-height: 1.55; }
 .agent-composer textarea::placeholder { color: var(--ink-3); }
-.composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .composer-icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-3); }
 .composer-icon:hover, .composer-icon[aria-pressed='true'] { background: var(--panel-3); color: var(--teal); }
 .context-chip { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--bg-2); color: var(--ink-2); font-size: var(--fs-sm); }
@@ -770,7 +769,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .context-chip b { color: var(--ink-3); font: var(--fs-xs) var(--font-ui); }
 .send-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-md); background: var(--teal); color: var(--on-accent); font-size: var(--fs-xl); font-weight: 800; }
 .send-button:hover:not(:disabled) { background: color-mix(in srgb, var(--teal) 82%, white); transform: translateY(-1px); }
-.composer-status { display: flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--ink-3); font: var(--fs-sm) var(--font-ui); }
 .composer-popover { display: grid; gap: 5px; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); color: var(--ink-3); font-size: var(--fs-sm); }
 .composer-popover strong { color: var(--ink-2); font-size: var(--fs-sm); }
 .context-file-list { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
@@ -785,8 +783,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-input { display: grid; grid-template-columns: 13px minmax(0, 1fr); align-items: start; gap: 5px; }
 .composer-prompt-mark { padding-top: 1px; color: var(--teal); font: var(--fs-lg)/1.5 var(--font-code); }
 .agent-dock-composer textarea { min-height: 48px; max-height: 160px; padding: 1px 0; }
-.composer-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
-.composer-chips { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.composer-meta { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.composer-chips { display: flex; flex: 1 1 160px; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .composer-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); color: var(--ink-3); font: var(--fs-sm) var(--font-ui); }
 .composer-chip-select::after { content: '▾'; margin-left: 3px; font-size: var(--fs-xs); }
 .composer-chip select { max-width: 120px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink-2); font: var(--fs-sm) var(--font-ui); appearance: none; cursor: pointer; }
@@ -797,7 +795,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-chip-context span { color: var(--teal); }
 .composer-chip-context[data-active='true'] { border-color: var(--teal); color: var(--teal); }
 .composer-chip:disabled { opacity: 0.55; cursor: not-allowed; }
-.composer-chip-status { color: var(--ink-3); }
 /* Team picker (ADR-0055): a chosen team runs its lead, so provider and model are shown as not applying. */
 .composer-chip[data-kind='team'] select { max-width: 110px; overflow: hidden; text-overflow: ellipsis; color: var(--amber, var(--teal)); }
 .composer-chip[data-kind='team'][data-active='true'] { border-color: var(--teal); }
@@ -815,7 +812,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .composer-chip-warn button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 @keyframes chip-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .composer-chip-lead, .composer-chip-warn { animation: none; } .composer-chip[data-overridden] { transition: none; } }
-.composer-meta-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.composer-meta-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
 .agent-dock-composer .composer-icon { width: 24px; height: 24px; border-radius: var(--r-sm); }
 .agent-dock-composer .send-button { width: 26px; height: 24px; border-radius: var(--r-sm); font: var(--fs-sm)/1 var(--font-ui); }
 .send-button.stop-button { background: var(--red-dim); color: var(--red); }
@@ -1268,12 +1265,6 @@ button.task-parent-chip:hover { color: var(--teal); }
   .task-card-expand, .task-child-more, .task-parent-row, .task-breadcrumb button { min-height: 40px; }
 }
 
-/* Shared Details disclosure inside tighter hosts. */
-.composer-lead { display: flex; flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
-.composer-details { align-self: stretch; border: 0; background: none; }
-.composer-details .setup-details-summary { justify-content: flex-start; padding: 2px 4px; font-size: var(--fs-sm); color: var(--ink-2); }
-.composer-details .setup-details-body { padding: 6px 0 2px; }
-.composer-meta { flex-wrap: wrap; align-items: flex-start; }
 .status-facts-details { margin-top: 10px; }
 .status-panel-source { margin: 0; color: var(--ink-3); }
 .task-handoff { margin-top: 14px; }

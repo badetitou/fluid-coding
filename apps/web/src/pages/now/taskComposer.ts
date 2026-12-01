@@ -208,8 +208,11 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
   }
 }
 
-export function composerHint(projectName: string): string {
-  return `Creates in ${projectName} · ⌘ Enter`;
+/** Tooltip of the send button: why it is disabled, or how to send from the keyboard. */
+export function sendTitle(offline: boolean, questions: number): string {
+  if (offline) return 'Needs the fluid-coding server';
+  if (questions > 0) return 'Answer the questions above first';
+  return 'Send with ⌘ or Ctrl Enter';
 }
 
 /** Label of the send button: it sends a message to the agent; creating is the draft card's button. */
