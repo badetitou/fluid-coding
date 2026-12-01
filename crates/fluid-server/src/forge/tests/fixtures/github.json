@@ -94,5 +94,15 @@
     "html_url": "https://github.com/badetitou/fluid/issues/77",
     "created_at": "2026-11-26T10:00:00Z",
     "updated_at": "2026-11-26T10:00:00Z"
-  }
+  },
+  "createdReview": {
+    "number": 21,
+    "html_url": "https://github.com/badetitou/fluid/pull/21",
+    "title": "Open from bar"
+  },
+  "reviewExists": {
+    "message": "Validation Failed",
+    "errors": [{ "resource": "PullRequest", "code": "custom", "message": "A pull request already exists for badetitou:dupe." }]
+  },
+  "badCredentials": { "message": "Bad credentials" }
 }

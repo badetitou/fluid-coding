@@ -6,6 +6,7 @@
 
 mod account_store;
 mod client_ids;
+mod failure;
 mod github;
 mod github_account;
 pub(crate) mod github_device;

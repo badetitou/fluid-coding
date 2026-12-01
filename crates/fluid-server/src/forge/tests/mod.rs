@@ -2,6 +2,7 @@ mod issue_close_tests;
 mod issue_create_tests;
 mod linked_tests;
 mod mock;
+mod review_create_tests;
 mod review_tests;
 
 pub(crate) use mock::MockServer;

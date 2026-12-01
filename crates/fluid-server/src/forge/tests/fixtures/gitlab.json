@@ -91,5 +91,12 @@
     "web_url": "https://gitlab.example.com/group/proj/-/issues/31",
     "created_at": "2026-11-26T10:00:00Z",
     "updated_at": "2026-11-26T10:00:00Z"
-  }
+  },
+  "createdReview": {
+    "iid": 4,
+    "web_url": "https://gitlab.com/group/proj/-/merge_requests/4",
+    "title": "Open from bar"
+  },
+  "reviewExists": { "message": ["Another open merge request already exists for this source branch: !12"] },
+  "badCredentials": { "message": "401 Unauthorized" }
 }
