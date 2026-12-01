@@ -1,6 +1,6 @@
 import { agentTrustModeSchema, type AgentTrustMode } from '@fluid-coding/contracts';
 
-// Per-viewer preference for the agent chat's mode (propose, edit or auto). Not repository state.
+// Per-viewer preference for the agent chat's mode (task, ask or auto). Not repository state.
 // Every storage access can throw (private window, blocked site data), so each one is guarded.
 
 export const AGENT_TRUST_KEY = 'fluid.agent.trust';

@@ -135,7 +135,7 @@ fn enrichment_changes_only_wording() {
             reason: "scan".into(),
         }],
         permissions: Vec::new(),
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         task_provider: SetupTaskProvider::Local,
         questions: vec![],
         warnings: vec![],
@@ -176,7 +176,7 @@ fn validation_rejects_unknown_plugin_on_apply() {
             reason: String::new(),
         }],
         permissions: Vec::new(),
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         task_provider: SetupTaskProvider::Local,
         questions: vec![],
         warnings: vec![],
@@ -243,4 +243,17 @@ fn language_metadata_comes_from_model_detect() {
     assert!(is_language_file_name("src/main.rs"));
     assert!(is_language_file_name("Core.tonel"));
     assert!(!is_language_file_name("README.md"));
+}
+
+#[test]
+fn setup_input_with_a_legacy_trust_is_refused_by_name() {
+    let input: SetupGuidedInput = serde_json::from_str("{}").expect("defaults");
+    assert_eq!(input.trust, TrustMode::Task);
+    for legacy in ["propose", "edit"] {
+        let error = serde_json::from_str::<SetupGuidedInput>(&format!(r#"{{"trust":"{legacy}"}}"#))
+            .expect_err("legacy trust refused")
+            .to_string();
+        assert!(error.contains(&format!("`{legacy}`")), "{error}");
+        assert!(error.contains("task, ask, auto"), "{error}");
+    }
 }

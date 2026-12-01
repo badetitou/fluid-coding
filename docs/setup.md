@@ -43,7 +43,7 @@ edits never overwrite what the user has already changed.
 
 ## Safety
 
-- Nothing is written before Apply. The default trust mode is `propose`.
+- Nothing is written before Apply. The default trust mode is `task` (ADR-0058).
 - Paths from a detected project come from the filesystem; path-looking chat text is dropped before
   proposal so it cannot replace the detected root.
 - Plugin ids are checked against the registry; hallucinated ids are dropped with a warning.

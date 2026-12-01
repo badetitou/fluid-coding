@@ -43,7 +43,7 @@ describe('projects API seam', () => {
   it('sends a validated PATCH and parses the rewritten project', async () => {
     const patch = {
       settings: {
-        defaultTrust: 'edit' as const,
+        defaultTrust: 'ask' as const,
         plugins: ['ts-static'],
         tags: ['core', 'frontend'],
         taskProviders: ['local'],

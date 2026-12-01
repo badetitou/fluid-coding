@@ -13,7 +13,7 @@
     ],
     "languages": ["pharo"],
     "plugins": [],
-    "trust": "propose",
+    "trust": "task",
     "taskProvider": "github"
   },
   "proposal": {
@@ -43,7 +43,7 @@
       }
     ],
     "permissions": ["network:out", "process:spawn"],
-    "trust": "propose",
+    "trust": "task",
     "taskProvider": "github",
     "questions": [],
     "warnings": []

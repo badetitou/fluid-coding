@@ -50,5 +50,6 @@
 | [0055](./ADR-0055-team-runs-orchestrated-by-fluid.md) | Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool | proposed |
 | [0056](./ADR-0056-review-starts-on-the-task.md) | Review starts on the task; the topbar selector becomes the "Review a branch" menu | accepted |
 | [0057](./ADR-0057-project-mcp-servers-in-session-new.md) | A project's MCP servers (PLexus `pharo`) are declared in ACP `session/new` | proposed |
+| [0058](./ADR-0058-trust-modes-task-ask-auto.md) | Trust modes are `task` · `ask` · `auto`; legacy `propose`/`edit` are refused | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

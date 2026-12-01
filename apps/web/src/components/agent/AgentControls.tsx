@@ -47,8 +47,8 @@ interface AgentControlsProps { state: AgentControlsState; actions: AgentControls
 
 /** Same three values as `projectTrustSchema`, but this select changes only the current run. */
 const modes: { value: AgentTrustMode; label: string }[] = [
-  { value: 'propose', label: 'propose' },
-  { value: 'edit', label: 'edit' },
+  { value: 'task', label: 'task' },
+  { value: 'ask', label: 'ask' },
   { value: 'auto', label: 'auto' },
 ];
 

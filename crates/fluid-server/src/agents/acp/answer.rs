@@ -145,6 +145,9 @@ pub(in crate::agents) fn answer_response(
     text_response(answer, request, config)
 }
 
+/// Shown when a `task` run returns patches: task mode shapes issues, it never proposes code.
+pub(super) const TASK_PATCHES_DROPPED: &str = "The agent returned patches in task mode; they were dropped. Switch to ask or auto to change code.";
+
 pub(super) fn to_agent_response(
     value: &Value,
     request: &AgentRequest,
@@ -164,7 +167,20 @@ pub(super) fn to_agent_response(
         },
     };
     let mut messages = parse_messages(value, provider_id)?;
-    if matches!(request.trust, TrustMode::Edit | TrustMode::Auto)
+    // Task mode never proposes code (ADR-0058): patches the agent returned anyway are dropped, and
+    // the user is told so instead of seeing them vanish.
+    let patches = if request.trust == TrustMode::Task && !patches.is_empty() {
+        tracing::warn!(
+            provider_id,
+            count = patches.len(),
+            "task run returned patches; dropped"
+        );
+        messages.push(TASK_PATCHES_DROPPED.to_string());
+        Vec::new()
+    } else {
+        patches
+    };
+    if matches!(request.trust, TrustMode::Ask | TrustMode::Auto)
         && value.get("checkpoint").and_then(Value::as_bool) == Some(true)
     {
         messages.push(crate::agents::checkpoint_notice());

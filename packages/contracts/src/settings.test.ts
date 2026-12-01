@@ -42,7 +42,7 @@ const project = {
   name: 'Atlas',
   root: '/work/atlas',
   repos: [{ key: 'web', path: 'apps/web', languages: ['typescript'] }],
-  defaultTrust: 'propose',
+  defaultTrust: 'task',
   plugins: ['ts-static'],
   tags: ['core', 'frontend'],
   taskProviders: ['local'],
@@ -81,7 +81,7 @@ describe('settings wire contract', () => {
 
   it('parses the shared project view fixture with its tags intact', () => {
     const view = projectSettingsViewSchema.parse(load('settings-project.json'));
-    expect(view.defaultTrust).toBe('edit');
+    expect(view.defaultTrust).toBe('ask');
     expect(view.tags).toEqual(['core', 'frontend']);
     expect(view.taskProviders).toEqual(['local', 'github']);
   });

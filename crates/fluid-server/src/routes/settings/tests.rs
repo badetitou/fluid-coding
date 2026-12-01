@@ -137,7 +137,7 @@ async fn project_view_parses_without_a_configured_project() {
     assert_eq!(view.id, None);
     assert!(!view.root.is_empty(), "root is a path");
     assert!(view.repos.is_empty());
-    assert_eq!(view.default_trust, super::project::TrustView::Propose);
+    assert_eq!(view.default_trust, super::project::TrustView::Task);
     assert!(view.plugins.is_empty());
     assert!(view.task_providers.is_empty());
     assert!(matches!(
@@ -177,7 +177,7 @@ async fn project_view_exposes_tags_from_the_active_manifest() {
 
     assert!(view.configured);
     assert_eq!(view.id.as_deref(), Some("atlas"));
-    assert_eq!(view.default_trust, super::project::TrustView::Edit);
+    assert_eq!(view.default_trust, super::project::TrustView::Ask);
     assert_eq!(view.plugins, vec!["typescript-native", "rust-native"]);
     assert_eq!(view.tags, vec!["core", "frontend"]);
     assert_eq!(view.task_providers, vec!["local", "github"]);

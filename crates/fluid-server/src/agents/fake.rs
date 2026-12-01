@@ -68,6 +68,16 @@ impl AgentPort for FakeAgent {
             if request.task_key == SCRIPTED_TASK {
                 return scripted(request);
             }
+            if request.trust == TrustMode::Task {
+                // Task mode shapes issues and never proposes code (ADR-0058).
+                return Ok(AgentResponse {
+                    agent: FAKE_ID.into(),
+                    session: format!("fake-session-{}", request.task_key),
+                    patches: Vec::new(),
+                    messages: vec![format!("Task noted: {}", request.prompt.trim())],
+                    narrative: None,
+                });
+            }
             let hunk = PatchHunk {
                 old_start: 1,
                 old_lines: vec!["// replace me".into()],
@@ -85,10 +95,10 @@ impl AgentPort for FakeAgent {
                 summary: "Deterministic demo patch".into(),
                 base_checkpoint: None,
             };
-            let mut messages = vec!["Review the proposed hunk before applying.".to_string()];
-            if request.trust != TrustMode::Propose {
-                messages.push(checkpoint_notice());
-            }
+            let messages = vec![
+                "Review the proposed hunk before applying.".to_string(),
+                checkpoint_notice(),
+            ];
             Ok(AgentResponse {
                 agent: FAKE_ID.into(),
                 session: format!("fake-session-{}", request.task_key),
@@ -131,28 +141,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn propose_returns_one_hunk_and_never_writes_a_file() {
+    async fn task_mode_answers_without_a_patch() {
         let response = FakeAgent
-            .run(&request(TrustMode::Propose))
+            .run(&request(TrustMode::Task))
             .await
             .expect("fake agent succeeds");
         assert_eq!(response.agent, FAKE_ID);
-        assert_eq!(response.patches.len(), 1);
-        assert_eq!(response.patches[0].files.len(), 1);
-        assert_eq!(response.patches[0].files[0].hunks.len(), 1);
+        assert!(response.patches.is_empty());
         assert!(response.messages.iter().all(|m| !m.contains("checkpoint")));
-        assert!(response.narrative.is_none());
         assert!(!std::path::Path::new(DEMO_PATH).exists());
     }
 
     #[tokio::test]
-    async fn edit_mode_adds_an_advisory_checkpoint_message_without_writes() {
-        for trust in [TrustMode::Edit, TrustMode::Auto] {
+    async fn ask_and_auto_return_one_hunk_and_a_checkpoint_message_without_writes() {
+        for trust in [TrustMode::Ask, TrustMode::Auto] {
             let response = FakeAgent
                 .run(&request(trust))
                 .await
                 .expect("fake agent succeeds");
             assert_eq!(response.patches.len(), 1);
+            assert_eq!(response.patches[0].files[0].hunks.len(), 1);
             assert!(response.messages.contains(&checkpoint_notice()));
             assert!(response.patches[0].base_checkpoint.is_none());
             assert!(!std::path::Path::new(DEMO_PATH).exists());
@@ -161,7 +169,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_an_empty_task_key() {
-        let mut request = request(TrustMode::Propose);
+        let mut request = request(TrustMode::Task);
         request.task_key = " ".into();
         let error = FakeAgent
             .run(&request)

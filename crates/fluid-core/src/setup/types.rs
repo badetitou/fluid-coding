@@ -49,7 +49,7 @@ fn empty() -> String {
 }
 
 fn default_trust() -> TrustMode {
-    TrustMode::Propose
+    TrustMode::Task
 }
 
 fn default_true() -> bool {
@@ -132,7 +132,7 @@ impl SetupRequest {
             repos: Vec::new(),
             languages: Vec::new(),
             plugins: Vec::new(),
-            trust: TrustMode::Propose,
+            trust: TrustMode::Task,
             task_provider: SetupTaskProvider::Local,
         };
         match self {

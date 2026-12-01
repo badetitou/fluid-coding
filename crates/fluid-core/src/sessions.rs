@@ -285,7 +285,7 @@ mod tests {
             updated_at: "2026-12-01T10:01:00Z".into(),
             task_key: "local:155".into(),
             agent: "fluid".into(),
-            trust: TrustMode::Propose,
+            trust: TrustMode::Task,
             turns,
             back_to_now: None,
         }
@@ -339,7 +339,7 @@ mod tests {
         let fixture = include_str!("../../../fixtures/contracts/chat-sessions.json");
         let sessions: Vec<ChatSession> = serde_json::from_str(fixture).expect("chat sessions");
         assert_eq!(sessions[0].turns[0].prompt, "Review the parser changes");
-        assert_eq!(sessions[0].trust, TrustMode::Propose);
+        assert_eq!(sessions[0].trust, TrustMode::Task);
         let question = sessions[0].turns[0]
             .tools
             .iter()

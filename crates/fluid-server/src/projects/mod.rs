@@ -90,7 +90,7 @@ mod tests {
         )
         .expect("request");
         assert!(request.active_repo.is_none());
-        assert_eq!(request.settings.default_trust, ProjectTrust::Propose);
+        assert_eq!(request.settings.default_trust, ProjectTrust::Task);
         let manifest = request.into_manifest();
         assert_eq!(manifest.version, 1);
         assert!(manifest.relations.is_empty());

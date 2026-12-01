@@ -79,18 +79,18 @@ fn the_table_follows_trust_and_workdir_not_a_flag() {
         Some(ToolKind::Execute)
     ));
     assert!(!allows(
-        access(TrustMode::Edit, Some(&tree)),
+        access(TrustMode::Ask, Some(&tree)),
         Some(ToolKind::Execute)
     ));
     assert!(allows(
-        access(TrustMode::Edit, Some(&tree)),
+        access(TrustMode::Ask, Some(&tree)),
         Some(ToolKind::Edit)
     ));
     assert!(!allows(
-        access(TrustMode::Propose, Some(&tree)),
+        access(TrustMode::Task, Some(&tree)),
         Some(ToolKind::Edit)
     ));
-    for trust in [TrustMode::Propose, TrustMode::Edit, TrustMode::Auto] {
+    for trust in [TrustMode::Task, TrustMode::Ask, TrustMode::Auto] {
         assert!(!allows(access(trust, Some(&project)), Some(ToolKind::Edit)));
         assert!(!allows(access(trust, None), Some(ToolKind::Edit)));
     }

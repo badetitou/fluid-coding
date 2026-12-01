@@ -7,7 +7,7 @@
     { "key": "web", "path": "apps/web", "languages": ["typescript"] },
     { "key": "core", "path": "crates/core", "languages": ["rust"] }
   ],
-  "defaultTrust": "edit",
+  "defaultTrust": "ask",
   "plugins": ["typescript-native", "rust-native"],
   "tags": ["core", "frontend"],
   "taskProviders": ["local", "github"],

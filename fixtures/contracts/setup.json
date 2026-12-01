@@ -33,7 +33,7 @@
       "repos": [{ "repoKey": "fluid", "path": "." }],
       "languages": ["typescript"],
       "plugins": ["ts-static"],
-      "trust": "propose",
+      "trust": "task",
       "taskProvider": "local"
     }
   },
@@ -44,7 +44,7 @@
     "plugins": [
       { "id": "ts-static", "enabled": true, "reason": "package.json and tsconfig.json found" }
     ],
-    "trust": "propose",
+    "trust": "task",
     "taskProvider": "local",
     "questions": [],
     "warnings": []
@@ -57,7 +57,7 @@
       "plugins": [
         { "id": "ts-static", "enabled": true, "reason": "package.json and tsconfig.json found" }
       ],
-      "trust": "propose",
+      "trust": "task",
       "taskProvider": "local",
       "questions": [],
       "warnings": []

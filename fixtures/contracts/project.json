@@ -10,7 +10,7 @@
       "remoteUrl": "https://example.com/atlas/web.git",
       "defaultBranch": "main",
       "languages": ["typescript"],
-      "trust": "edit",
+      "trust": "ask",
       "trusted": true
     },
     {
@@ -23,7 +23,7 @@
   ],
   "activeRepo": "web",
   "settings": {
-    "defaultTrust": "edit",
+    "defaultTrust": "ask",
     "plugins": ["typescript-native", "rust-native"],
     "tags": ["core", "frontend"],
     "taskProviders": ["local", "github"]

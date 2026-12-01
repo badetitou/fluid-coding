@@ -6,7 +6,7 @@
     "taskKey": "local:12",
     "status": "waiting",
     "turnCount": 1,
-    "trust": "propose",
+    "trust": "task",
     "startedAt": "2026-11-25T10:00:00Z",
     "updatedAt": "2026-11-25T10:05:00Z"
   },

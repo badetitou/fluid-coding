@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { trustModeSchema } from './trust';
 
 // Mirrors `fluid_core::projects` and `fluid_server::projects` (ADR-0014, ADR-0052).
 // Rust owns the domain; zod validates the untrusted web/CLI boundary.
@@ -62,7 +63,7 @@ export type RepoKey = z.infer<typeof repoKeySchema>;
 export const namespacedKeySchema = z.string().regex(NAMESPACED_KEY_PATTERN, 'invalid namespaced key');
 export type NamespacedKey = z.infer<typeof namespacedKeySchema>;
 
-export const projectTrustSchema = z.enum(['propose', 'edit', 'auto']);
+export const projectTrustSchema = trustModeSchema;
 export type ProjectTrust = z.infer<typeof projectTrustSchema>;
 
 export const projectKindSchema = z.enum(['local', 'pharo']).default('local');
@@ -118,7 +119,7 @@ export const repoSchema = z.object({
 export type Repo = z.infer<typeof repoSchema>;
 
 export const projectSettingsSchema = z.object({
-  defaultTrust: projectTrustSchema.default('propose'),
+  defaultTrust: projectTrustSchema.default('task'),
   plugins: z.array(nonBlank).default([]),
   tags: z.array(nonBlank).default([]),
   taskProviders: z.array(nonBlank).default([]),
@@ -169,7 +170,7 @@ export const projectManifestSchema = z
     pharoConfig: projectPharoConfigSchema.nullish(),
     repos: z.array(repoSchema).min(1),
     settings: projectSettingsSchema.default(() => ({
-      defaultTrust: 'propose' as const,
+      defaultTrust: 'task' as const,
       plugins: [],
       tags: [],
       taskProviders: [],
@@ -193,7 +194,7 @@ export const projectSchema = z
     repos: z.array(repoSchema).min(1),
     activeRepo: repoKeySchema,
     settings: projectSettingsSchema.default(() => ({
-      defaultTrust: 'propose' as const,
+      defaultTrust: 'task' as const,
       plugins: [],
       tags: [],
       taskProviders: [],
@@ -238,7 +239,7 @@ export const createProjectRequestSchema = z
     pharoConfig: projectPharoConfigSchema.nullish(),
     repos: z.array(repoSchema).min(1),
     settings: projectSettingsSchema.default(() => ({
-      defaultTrust: 'propose' as const,
+      defaultTrust: 'task' as const,
       plugins: [],
       tags: [],
       taskProviders: [],

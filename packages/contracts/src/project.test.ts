@@ -28,7 +28,7 @@ describe('project fixture', () => {
     expect(project.activeRepo).toBe('web');
     expect(project.repos.map((repo) => repo.key)).toEqual(['web', 'core']);
     expect(project.repos[0]?.remoteUrl).toBe('https://example.com/atlas/web.git');
-    expect(project.settings.defaultTrust).toBe('edit');
+    expect(project.settings.defaultTrust).toBe('ask');
     expect(project.relations[0]).toMatchObject({
       fromRepo: 'web',
       toRepo: 'core',
@@ -137,7 +137,7 @@ describe('project validation', () => {
       repos: [{ key: 'main', path: '.' }],
       activeRepo: 'main',
     });
-    expect(parsed.settings.defaultTrust).toBe('propose');
+    expect(parsed.settings.defaultTrust).toBe('task');
     expect(parsed.repos[0]?.trusted).toBe(true);
     expect(parsed.repos[0]?.languages).toEqual([]);
     expect(parsed.relations).toEqual([]);
@@ -151,7 +151,7 @@ describe('project validation', () => {
         root: '/work/atlas',
         repos: [{ key: 'core', path: 'crates/core' }],
       }).settings.defaultTrust,
-    ).toBe('propose');
+    ).toBe('task');
     expect(projectPatchSchema.parse({ activeRepo: 'core' }).activeRepo).toBe('core');
     expect(
       projectIndexSchema.parse({ projects: [{ id: 'atlas', name: 'Atlas', root: '/work/atlas' }], activeId: 'atlas' })
@@ -205,7 +205,7 @@ describe('project patch contract', () => {
       relations: patch.relations,
     });
     expect(projectPatchSchema.parse({ settings: {} }).settings).toEqual({
-      defaultTrust: 'propose',
+      defaultTrust: 'task',
       plugins: [],
       tags: [],
       taskProviders: [],

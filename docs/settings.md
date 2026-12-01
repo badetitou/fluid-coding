@@ -91,7 +91,7 @@ The **Project** tab is a read-only view for now of the currently active project 
 
 - identity (`id`, `name`, `root`);
 - repositories (`key`, relative `path`, `languages`);
-- default trust (`propose`, `edit` or `auto`);
+- default trust (`task`, `ask` or `auto`; ADR-0058);
 - enabled plugins and task providers;
 - data source (`real` for an indexed project, `demo` before setup);
 - warnings produced while loading the workspace.

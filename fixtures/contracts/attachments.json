@@ -3,7 +3,7 @@
     "conversationId": "chat-attach-1",
     "taskKey": "chat",
     "prompt": "Summarise the spec and check the screenshot",
-    "trust": "propose",
+    "trust": "task",
     "files": [],
     "attachments": [
       {
