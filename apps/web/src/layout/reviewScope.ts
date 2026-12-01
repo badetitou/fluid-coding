@@ -50,6 +50,29 @@ export function taskNumber(key: string): string {
   return match ? `#${match[1]}` : key;
 }
 
+/** A request that matched nothing, with the scope that was active when it failed. */
+export interface MissingRequest {
+  intent: ReviewIntent;
+  scope: string | null;
+}
+
+/** Identifies the active scope; a "nothing to review" message is shown only under the scope it came from. */
+export function scopeKey(state: ReviewState): string | null {
+  return state.active?.branch ?? null;
+}
+
+/** The message to show now: only while the scope is still the one the request failed under. */
+export function visibleMissing(missing: MissingRequest | null, state: ReviewState | null): ReviewIntent | null {
+  return state && missing && missing.scope === scopeKey(state) ? missing.intent : null;
+}
+
+const echoLimit = 60;
+
+/** The requested value as shown in a message: long values are cut so the bar stays short. */
+export function echoValue(value: string): string {
+  return value.length > echoLimit ? `${value.slice(0, echoLimit)}…` : value;
+}
+
 export interface ScopeBarModel {
   reviewing: boolean;
   /** "Reviewing #14 Fix login", "Reviewing branch spike" or "Reviewing the main checkout". */

@@ -1,6 +1,6 @@
 # ADR-0056 — Review starts on the task; the branch menu is a second path
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Deciders: Benoit (to validate)
 - Amends: ADR-0043 (where the review scope is set and shown)
@@ -37,4 +37,9 @@ what every page shows. Home links appended `?patch=` and `?worktree=` that no pa
 - Two tabs share one scope; the last Review wins. The bar and the topbar show it, which is the mitigation.
 - Forge tasks and tasks without a worktree have no review target; their Review link lands on the bar's
   "Nothing to review" message.
+- The target is cleared only by choosing the main checkout, Back, or switching project
+  (`workspace::replace`). Merging or dropping a task does not clear it, so a scope left on a merged
+  task stays visible in the bar and the topbar until the user presses Back.
+- A "nothing to review" message belongs to the scope it was raised under; it clears when the scope
+  changes or on Back.
 - Merge and the review comment stay where they are; the decision bar is a separate decision.

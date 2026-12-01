@@ -8,7 +8,9 @@ import {
   parseReviewIntent,
   resolveIntent,
   withoutReviewIntent,
-  type ReviewIntent,
+  scopeKey,
+  visibleMissing,
+  type MissingRequest,
 } from '../../layout/reviewScope';
 
 /**
@@ -23,7 +25,7 @@ export function useReviewScope() {
   const [state, setState] = useState<ReviewState | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [missing, setMissing] = useState<ReviewIntent | null>(null);
+  const [missing, setMissing] = useState<MissingRequest | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -34,7 +36,8 @@ export function useReviewScope() {
         let next = await reviewApi.get();
         if (intent) {
           const target = resolveIntent(intent, next.options);
-          setMissing(target ? null : intent);
+          if (!target) setMissing({ intent, scope: scopeKey(next) });
+          else setMissing(null);
           if (target && !target.current) {
             next = await reviewApi.select(target.branch);
             await reload();
@@ -76,6 +79,7 @@ export function useReviewScope() {
   const back = useCallback(async () => {
     setLeaving(true);
     try {
+      setMissing(null);
       setState(await reviewApi.select(null));
       await reload();
       const fromApp = (window.history.state as { idx?: number } | null)?.idx;
@@ -88,5 +92,6 @@ export function useReviewScope() {
     }
   }, [navigate, reload]);
 
-  return { state, title, error, missing, leaving, back };
+  // The message belongs to the scope it was raised under: switching scope or leaving clears it.
+  return { state, title, error, missing: visibleMissing(missing, state), leaving, back };
 }

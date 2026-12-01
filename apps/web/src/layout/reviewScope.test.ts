@@ -2,11 +2,14 @@ import type { ReviewOption, ReviewState } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   menuTrigger,
+  echoValue,
   parseReviewIntent,
   resolveIntent,
   reviewHref,
   scopeBar,
+  scopeKey,
   taskNumber,
+  visibleMissing,
   withoutReviewIntent,
 } from './reviewScope';
 
@@ -73,5 +76,23 @@ describe('scope labels', () => {
   it('shows the scope in the topbar only while reviewing', () => {
     expect(menuTrigger({ active: null, options })).toEqual({ label: 'Review a branch', reviewing: false });
     expect(menuTrigger(active('local:14'))).toEqual({ label: 'Reviewing 14-fix', reviewing: true });
+  });
+});
+
+describe('missing request message', () => {
+  it('is tied to the scope it was raised under', () => {
+    expect(scopeKey({ active: null, options })).toBeNull();
+    expect(scopeKey(active('local:14'))).toBe('14-fix');
+  });
+  it('shows only under the same scope and clears when the scope changes', () => {
+    const missing = { intent: { kind: 'task' as const, value: 'local:9' }, scope: null };
+    expect(visibleMissing(missing, { active: null, options })?.value).toBe('local:9');
+    expect(visibleMissing(missing, active('local:14'))).toBeNull();
+    expect(visibleMissing(null, { active: null, options })).toBeNull();
+    expect(visibleMissing(missing, null)).toBeNull();
+  });
+  it('cuts long echoed values', () => {
+    expect(echoValue('short')).toBe('short');
+    expect(echoValue('x'.repeat(100))).toBe(`${'x'.repeat(60)}…`);
   });
 });

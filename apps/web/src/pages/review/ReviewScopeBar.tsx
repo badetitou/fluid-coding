@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { ReviewState } from '@fluid-coding/contracts';
-import { scopeBar, taskNumber, type ReviewIntent } from '../../layout/reviewScope';
+import { echoValue, scopeBar, taskNumber, type ReviewIntent } from '../../layout/reviewScope';
 
 interface ReviewScopeBarProps {
   state: ReviewState | null;
@@ -13,8 +13,8 @@ interface ReviewScopeBarProps {
 
 /** What the link asked for, in words, when no worktree matches it. */
 function missingText(intent: ReviewIntent): string {
-  if (intent.kind === 'task') return `Nothing to review for ${taskNumber(intent.value)} yet: it has no worktree.`;
-  return `No worktree or branch matches ${intent.value}.`;
+  if (intent.kind === 'task') return `Nothing to review for ${echoValue(taskNumber(intent.value))} yet: it has no worktree.`;
+  return `No worktree or branch matches ${echoValue(intent.value)}.`;
 }
 
 /** The scope the Review tabs read, always visible on the page; Back returns to the main checkout. */
