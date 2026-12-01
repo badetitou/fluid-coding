@@ -13,21 +13,24 @@ const settings = (detected: boolean) =>
 
 describe('getStarted', () => {
   it('waits for data', () => {
-    expect(getStartedSteps(null, settings(true))).toBeNull();
-    expect(showGetStarted(getStartedSteps(now({}), null))).toBe(false);
+    expect(getStartedSteps(null, settings(true), 0)).toBeNull();
+    expect(showGetStarted(getStartedSteps(now({}), null, 0))).toBe(false);
   });
   it('starts on connecting an agent', () => {
-    const steps = getStartedSteps(now({}), settings(false));
+    const steps = getStartedSteps(now({}), settings(false), 0);
     expect(showGetStarted(steps)).toBe(true);
     expect(currentStep(steps!)).toBe('agent');
   });
   it('moves to the first task, then to start work', () => {
-    expect(currentStep(getStartedSteps(now({}), settings(true))!)).toBe('task');
+    expect(currentStep(getStartedSteps(now({}), settings(true), 0)!)).toBe('task');
     const next = { key: 'a' } as Now['nextTask'];
-    expect(currentStep(getStartedSteps(now({ nextTask: next }), settings(true))!)).toBe('work');
+    expect(currentStep(getStartedSteps(now({ nextTask: next }), settings(true), 0)!)).toBe('work');
   });
   it('disappears once work runs', () => {
     const task = { key: 'a' } as Now['currentTask'];
-    expect(showGetStarted(getStartedSteps(now({ currentTask: task }), settings(true)))).toBe(false);
+    expect(showGetStarted(getStartedSteps(now({ currentTask: task }), settings(true), 0))).toBe(false);
+  });
+  it('stays hidden when idle after earlier agent sessions', () => {
+    expect(showGetStarted(getStartedSteps(now({}), settings(true), 2))).toBe(false);
   });
 });

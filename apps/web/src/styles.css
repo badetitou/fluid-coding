@@ -1327,4 +1327,3 @@ button.task-parent-chip:hover { color: var(--teal); }
 .get-started-step[data-done='true'] .get-started-label { color: var(--ink-3); text-decoration: line-through; }
 .get-started-label { min-width: 0; overflow-wrap: anywhere; }
 .get-started-action { margin-left: auto; }
-.welcome-card.setup-one { max-width: 560px; }

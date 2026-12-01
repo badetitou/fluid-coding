@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { setupBackTarget } from '../lib/setupBack';
 import { useEffect, useRef, useState } from 'react';
 import type { PluginManifest, SetupProposal } from '@fluid-coding/contracts';
 import { ApplyBar } from '../components/setup/ApplyBar';
@@ -33,6 +35,7 @@ export function SetupPage() {
   const missing = proposal ? missingPermissions(proposal, state.allowedPermissions, plugins) : [];
   const detected = phase.kind === 'detected' && proposal;
   const applied = state.applied;
+  const hasProject = (state.status?.projects.length ?? 0) > 0;
   const launchRoot = state.status?.detectedWorkspace?.root ?? null;
 
   // A proposal becomes the visible card: Create applies it, not the field the user typed into.
@@ -103,6 +106,7 @@ export function SetupPage() {
   return (
     <main className="welcome-page">
       <div className="welcome-card setup-one">
+        <Link className="text-link" to={setupBackTarget(hasProject)}>Back</Link>
         <div className="welcome-brand" aria-hidden="true">f</div>
         <h1>Create a project</h1>
         {state.status === null && !state.error ? (

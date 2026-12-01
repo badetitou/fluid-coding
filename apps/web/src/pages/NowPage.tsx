@@ -25,7 +25,7 @@ const TaskComposer = lazy(() => import('../components/now/TaskComposer')
 
 /** Home: what an agent is doing, what I am working on, what is next, what waits for review. */
 export function NowPage() {
-  const { repo } = useWorkspace();
+  const { repo, sessions } = useWorkspace();
   const { now, loading, refreshing, error, refetch } = useNow();
   const actions = useNowActions(now, refetch);
   const composerState = useTaskComposer(() => refetch(true));
@@ -94,7 +94,7 @@ export function NowPage() {
   }
 
   const nextTask = now.nextTask;
-  const steps = getStartedSteps(now, chatSettings.settings);
+  const steps = getStartedSteps(now, chatSettings.settings, sessions.length);
 
   return (
     <div className="now-page" ref={page} data-mode={chatMode.mode}>

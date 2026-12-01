@@ -1,6 +1,8 @@
 import type { GeneralSettingsView, Now } from '@fluid-coding/contracts';
 
 // "Done" is derived from data the server already serves; no flag is stored (rule 6).
+// An agent session that ever existed is durable proof the project is not new, so completion is
+// sticky: an idle established project never shows the checklist again.
 
 export type StepId = 'agent' | 'task' | 'work';
 
@@ -14,9 +16,10 @@ export interface GetStartedStep {
 export function getStartedSteps(
   now: Now | null,
   settings: GeneralSettingsView | null,
+  sessionCount: number,
 ): GetStartedStep[] | null {
   if (!now || !settings) return null;
-  const working = now.currentTask !== null || now.currentAgent !== null;
+  const working = now.currentTask !== null || now.currentAgent !== null || sessionCount > 0;
   return [
     { id: 'agent', label: 'Connect an agent', done: settings.providers.some((p) => p.detected) },
     {
