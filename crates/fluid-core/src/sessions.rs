@@ -307,8 +307,16 @@ mod tests {
 
     #[test]
     fn a_summary_is_running_only_when_the_last_turn_is_pending() {
-        assert!(session_with_turns(vec![turn(false), turn(true)]).summary().running);
-        assert!(!session_with_turns(vec![turn(true), turn(false)]).summary().running);
+        assert!(
+            session_with_turns(vec![turn(false), turn(true)])
+                .summary()
+                .running
+        );
+        assert!(
+            !session_with_turns(vec![turn(true), turn(false)])
+                .summary()
+                .running
+        );
         assert!(!session_with_turns(Vec::new()).summary().running);
     }
 
@@ -318,7 +326,10 @@ mod tests {
         let summaries: Vec<ChatSessionSummary> = serde_json::from_str(fixture).expect("summaries");
         assert_eq!(summaries.iter().filter(|item| item.running).count(), 1);
         assert_eq!(
-            summaries.iter().find(|item| item.running).map(|item| item.id.as_str()),
+            summaries
+                .iter()
+                .find(|item| item.running)
+                .map(|item| item.id.as_str()),
             Some("chat-running")
         );
     }
