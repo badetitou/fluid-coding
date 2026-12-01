@@ -6,7 +6,7 @@ import { ChatField, type ChatFieldActions, type ChatFieldControls, type ChatFiel
 
 const view: ChatFieldView = {
   value: 'next task', label: 'Describe a task for this project', placeholder: 'Describe a task…',
-  status: 'Creates in demo · ⌘ Enter', canSend: true,
+  canSend: true,
 };
 const actions: ChatFieldActions = {
   onChange: () => undefined, onSubmit: () => undefined, onKeyDown: () => undefined,
@@ -37,7 +37,9 @@ describe('ChatField', () => {
       expect(markup).toContain(`aria-label="${label}"`);
     }
     expect(markup).toContain('aria-label="Send message"');
-    expect(markup).toContain('class="composer-chip composer-chip-status">Creates in demo · ⌘ Enter');
+    expect(markup).not.toContain('composer-chip-status');
+    expect(markup).not.toContain('composer-details');
+    expect(markup).not.toContain('<details');
   });
 
   it('can keep the intake-only chips visible but disabled', () => {

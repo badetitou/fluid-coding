@@ -57,7 +57,7 @@ export function DockChat({ workbench, intake, intent, onIntent, inputRef, onShow
       </div>
       <IntentSwitch intent={intent} projectName={repo.name} onChange={onIntent} />
       {intent === 'create' ? (
-        <IntakeComposer controller={intake} projectName={repo.name} inputRef={inputRef}
+        <IntakeComposer controller={intake} inputRef={inputRef}
           chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />
       ) : (
         <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,

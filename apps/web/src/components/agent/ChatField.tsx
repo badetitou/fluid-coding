@@ -32,7 +32,7 @@ interface ChatFieldProps {
   view: ChatFieldView;
   actions: ChatFieldActions;
   controls: ChatFieldControls;
-  /** Extra rows in the gear popover; the dock adds its issue field, Home adds an intake note. */
+  /** Extra rows in the gear popover; the dock adds its issue field. */
   details?: ReactNode;
   /** Attachment control shown under the prompt line (the dock passes it; Home intake does not). */
   attach?: ReactNode;
@@ -73,9 +73,9 @@ export function ChatField({ view, actions, controls, details, attach }: ChatFiel
           state={{ trust: controls.trust, settings: controls.settings, files: controls.files.length,
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext, settingsOpen: showSettings,
-            status: view.status, trustDisabled, contextDisabled,
+            trustDisabled, contextDisabled,
             teamChips: controls.teamChips, teamActive: controls.teamActive,
-            sendTitle: sendTitle ?? (view.status ? `Send · ${view.status}` : undefined), sendAriaLabel }}
+            sendTitle, sendAriaLabel }}
           actions={{ onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel,
             onToggleContext: () => setShowContext((open) => !open),
             onToggleSettings: () => setShowSettings((open) => !open), onRun: actions.onSubmit,
