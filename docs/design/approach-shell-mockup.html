@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approach shell mockup: problems 4 and 7</title>
+<!-- Static mockup for docs/design/user-workflows.md section 4, problems 4 (rail vs workflow stages) and 7
+     (chrome that exposes internals). Self-contained: inline CSS and JS, no network. Token values are copied
+     from apps/web/src/themes/theme.css (fluid-dark and badetitou-light). Icon shapes come from components/icons.ts;
+     the rail marks (home, board, review, structure, code, tags, teams) are simplified stand-ins for layout/NavMark. -->
+<style>
+[data-t='dark'] {
+  color-scheme: dark;
+  --bg: #0a1018; --bg-2: #0e1723; --panel: #121d2b; --panel-2: #172436; --panel-3: #1c2b3f;
+  --line: #26374d; --line-soft: #1d2b3d; --ink: #e7eef8; --ink-2: #adbdcf; --ink-3: #7d90a8;
+  --teal: #2dd4bf; --teal-dim: #123a3a; --violet: #a78bfa; --violet-dim: #2a2246;
+  --amber: #fbbf24; --amber-dim: #3a2c12; --red: #f87171; --red-dim: #3a1f26; --green: #34d399;
+  --on-accent: #041c1b; --glow: #14263a; --rail-bg: rgba(12, 20, 31, 0.92);
+}
+[data-t='light'] {
+  color-scheme: light;
+  --bg: #f9fafb; --bg-2: #ffffff; --panel: #f9fafb; --panel-2: #ffffff; --panel-3: #f3f4f6;
+  --line: #d1d5db; --line-soft: #e5e7eb; --ink: #111827; --ink-2: #374151; --ink-3: #6b7280;
+  --teal: #326fd1; --teal-dim: #dbeafe; --violet: #9333ea; --violet-dim: #f3e8ff;
+  --amber: #9d6507; --amber-dim: #fef3c7; --red: #ce3a3a; --red-dim: #fee2e2; --green: #16823e;
+  --on-accent: #ffffff; --glow: #e0e7ff; --rail-bg: rgba(255, 255, 255, 0.92);
+}
+:root {
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 18px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-md)/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; } ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+code, .mono, kbd { font-family: var(--mono); font-size: 0.92em; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.muted { color: var(--ink-3); }
+
+/* ---------- Page chrome (outside the mock) ---------- */
+.hdr { position: sticky; top: 0; z-index: 20; background: var(--bg-2); border-bottom: 1px solid var(--line); padding: var(--sp-3) var(--sp-5); display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); align-items: center; }
+.hdr h1 { font-size: var(--fs-lg); margin-right: var(--sp-2); }
+.tabs, .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-3); padding: 2px; gap: 2px; }
+.tabs button, .seg button { border: 0; background: transparent; color: var(--ink-2); padding: 5px 12px; border-radius: 4px; font-size: var(--fs-sm); font-weight: 600; transition: background-color .15s, color .15s; }
+.tabs button[aria-selected='true'], .seg button[aria-pressed='true'] { background: var(--teal); color: var(--on-accent); }
+.tools { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin-left: auto; }
+.tabs button:focus-visible, .seg button:focus-visible { outline-offset: -2px; }
+.seg button:disabled { opacity: .5; cursor: not-allowed; }
+.frame, .brief, .cap { overflow-wrap: anywhere; }
+.tools .lbl { color: var(--ink-3); font-size: var(--fs-sm); margin-right: 4px; }
+main.doc { max-width: 1360px; margin: 0 auto; padding: var(--sp-5); display: grid; gap: var(--sp-4); }
+.brief { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); padding: var(--sp-4); max-width: 920px; }
+.brief h2 { font-size: var(--fs-xl); margin-bottom: var(--sp-2); }
+.brief p { color: var(--ink-2); }
+.brief .ev { color: var(--ink-3); font-size: var(--fs-sm); margin-top: var(--sp-2); }
+.cap { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); max-width: 1000px; }
+.cap > div { border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: var(--r-sm); background: var(--panel); padding: var(--sp-3) var(--sp-4); color: var(--ink-2); }
+.cap > div + div { border-left-color: var(--amber); }
+.cap b { display: block; color: var(--ink); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+.stage { overflow: auto; border: 1px dashed var(--line); border-radius: var(--r-md); padding: var(--sp-3); background: var(--bg-2); }
+.fade { animation: fadein .22s ease-out; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---------- The mocked app ---------- */
+.frame { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; margin: 0 auto; }
+.frame.desk { width: 1280px; }
+.frame.phone { width: 375px; }
+.shell { display: grid; grid-template-columns: auto minmax(0, 1fr) 300px; grid-template-rows: 44px 560px 28px; grid-template-areas: 'top top top' 'rail page dock' 'stat stat stat'; }
+.phone .shell { grid-template-columns: 1fr; grid-template-rows: 44px 520px 48px 56px; grid-template-areas: 'top' 'page' 'dock' 'rail'; }
+.topbar { grid-area: top; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); background: var(--bg-2); min-width: 0; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
+.btn.ghost { background: transparent; }
+.btn.icon { padding: 5px 7px; }
+.topbar .sp { flex: 1; }
+.logo { font-weight: 800; color: var(--teal); }
+.topbar .btn.ghost { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); display: inline-block; flex: none; }
+.dot.g { background: var(--green); } .dot.a { background: var(--amber); } .dot.r { background: var(--red); }
+.rail { grid-area: rail; background: var(--rail-bg); border-right: 1px solid var(--line); padding: var(--sp-3) var(--sp-2); display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.ni { display: flex; align-items: center; gap: var(--sp-2); border: 0; border-left: 3px solid transparent; background: transparent; color: var(--ink-2); padding: 7px 8px; border-radius: var(--r-sm); font-size: var(--fs-md); font-weight: 600; text-align: left; position: relative; transition: background-color .15s; }
+.ni:hover { background: var(--panel-3); }
+.ni[aria-current='page'] { background: var(--teal-dim); color: var(--ink); border-left-color: var(--teal); }
+.badge { margin-left: auto; min-width: 18px; padding: 0 5px; text-align: center; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; background: var(--red-dim); border: 1px solid var(--red); color: var(--ink); }
+.sp-grow { flex: 1; }
+/* Rail A: stage rail, wide, numbered, connector line */
+.rail.stages { width: 176px; }
+.rail.stages .num { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ink-3); font-size: var(--fs-xs); display: grid; place-items: center; flex: none; font-weight: 700; }
+.rail.stages .num .ic { width: 12px; height: 12px; }
+.rail.stages [aria-current='page'] .num { border-color: var(--teal); background: var(--teal); color: var(--on-accent); }
+.rail.stages .path { position: relative; display: flex; flex-direction: column; gap: 14px; }
+.rail.stages .path::before { content: ''; position: absolute; left: 20px; top: 20px; bottom: 20px; width: 2px; background: var(--line); }
+.rail .rule { height: 1px; background: var(--line); margin: var(--sp-2) 0; }
+.rail .more { color: var(--ink-3); font-size: var(--fs-sm); padding: 2px 8px 2px 11px; }
+/* Rail B: object rail, narrow, icon over label, grouped */
+.rail.objects { width: 76px; align-items: stretch; gap: 0; }
+.rail.objects .ni { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: var(--fs-sm); text-align: center; border-left: 0; }
+.rail.objects .ni[aria-current='page'] { box-shadow: inset 0 -2px var(--teal); }
+.rail.objects .badge { position: absolute; top: 1px; right: 6px; margin: 0; }
+.rail.objects .grp { color: var(--ink-3); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; text-align: center; margin: var(--sp-2) 0 2px; border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.rail.objects .grp:first-child { border: 0; margin-top: 0; padding: 0; }
+.bnav { grid-area: rail; display: flex; background: var(--bg-2); border-top: 1px solid var(--line); }
+.bnav .ni { flex: 1; flex-direction: column; justify-content: center; gap: 1px; border-left: 0; border-radius: 0; font-size: var(--fs-sm); text-align: center; }
+.bnav .ni[aria-current='page'] { box-shadow: inset 0 3px var(--teal); }
+.bnav .badge { position: absolute; top: 4px; left: 54%; margin: 0; }
+/* page */
+.page { grid-area: page; padding: var(--sp-4); overflow: hidden; background: radial-gradient(900px 300px at 70% -20%, var(--glow), transparent 70%); display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.phone .page { padding: var(--sp-3); }
+.page h2 { font-size: var(--fs-xl); }
+.eyebrow { color: var(--ink-2); font-size: var(--fs-sm); letter-spacing: .06em; text-transform: uppercase; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--panel-2); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.panel { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); min-width: 0; }
+.stepper { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; }
+.stepper .on { color: var(--ink); background: var(--teal-dim); border-radius: var(--r-pill); padding: 2px 10px; }
+.ptabs { display: flex; gap: var(--sp-4); border-bottom: 1px solid var(--line); }
+.ptabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 0; color: var(--ink-2); font-weight: 600; }
+.ptabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--teal); }
+.split { display: grid; grid-template-columns: 180px 1fr; gap: var(--sp-3); flex: 1; min-height: 0; }
+.phone .split { grid-template-columns: 1fr; }
+.phone .split .files { display: none; }
+.files { padding: var(--sp-2); display: grid; gap: 2px; align-content: start; font-size: var(--fs-sm); }
+.files li { display: flex; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: 4px; font-family: var(--mono); overflow: hidden; }
+.files li:first-child { background: var(--teal-dim); }
+.files li:first-child .muted { color: var(--ink-2); }
+.diff { font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.7; padding: var(--sp-2) 0; overflow: hidden; white-space: pre; }
+.diff div { padding: 0 var(--sp-3); }
+.diff .add { background: color-mix(in srgb, var(--green) 16%, transparent); }
+.diff .del { background: color-mix(in srgb, var(--red) 16%, transparent); }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.phone .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.col { padding: var(--sp-2); display: grid; gap: var(--sp-2); align-content: start; min-height: 120px; }
+.col h3 { font-size: var(--fs-sm); color: var(--ink-2); }
+.card { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); padding: 6px 8px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.card.sel { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+.p7body { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: var(--sp-3); flex: 1; min-height: 0; }
+.phone .p7body { grid-template-columns: 1fr; } .phone .p7body .briefcol { display: none; }
+/* dock */
+.dock { grid-area: dock; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.phone .dock { border: 0; border-top: 1px solid var(--line); flex-direction: row; align-items: center; padding: 0 var(--sp-3); gap: var(--sp-2); background: var(--bg-2); }
+.dock .dh { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); font-weight: 700; }
+.dock .dh span { font-weight: 500; color: var(--ink-3); font-size: var(--fs-sm); }
+.dock .msgs { flex: 1; padding: var(--sp-3); display: grid; gap: var(--sp-2); align-content: start; overflow: hidden; color: var(--ink-2); font-size: var(--fs-sm); }
+.bub { background: var(--panel-3); border-radius: var(--r-sm); padding: 6px 9px; }
+.bub.me { background: var(--teal-dim); color: var(--ink); justify-self: end; max-width: 90%; }
+.composer { border-top: 1px solid var(--line); padding: var(--sp-2) var(--sp-3) var(--sp-3); display: grid; gap: var(--sp-2); }
+.ta { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); color: var(--ink-3); padding: 7px 9px; font-size: var(--fs-sm); min-height: 40px; }
+.row { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.sel-ctl { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); padding: 3px 8px; font-size: var(--fs-sm); color: var(--ink-2); }
+.sel-ctl b { color: var(--ink); font-weight: 600; } .sel-ctl.disabled { border-style: dashed; }
+details.dt > summary { list-style: none; cursor: pointer; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; padding: 2px 4px; }
+details.dt > summary::-webkit-details-marker { display: none; }
+details.dt > summary .ic { transition: transform .2s; }
+details.dt[open] > summary .ic { transform: rotate(180deg); }
+details.dt > div { margin-top: var(--sp-2); }
+/* status bar */
+.status { grid-area: stat; border-top: 1px solid var(--line); background: var(--bg-2); display: flex; align-items: center; gap: var(--sp-4); padding: 0 var(--sp-3); font-size: var(--fs-sm); color: var(--ink-2); }
+.phone .status { display: none; }
+.status button { background: none; border: 0; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--ink-2); padding: 2px 4px; border-radius: 4px; }
+/* surface cards (problem 7) */
+.surf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
+.phone .surf { grid-template-columns: 1fr; }
+.sc { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); padding: var(--sp-3); display: grid; gap: var(--sp-2); align-content: start; min-width: 0; }
+.sc > h4 { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 1px var(--sp-3); font-size: var(--fs-sm); }
+.facts dt { color: var(--ink-3); } .facts dd { font-family: var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.pop { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2); box-shadow: 0 12px 30px rgb(0 0 0 / .22); padding: var(--sp-3); display: grid; gap: var(--sp-2); }
+.crit { display: grid; gap: 3px; font-size: var(--fs-sm); color: var(--ink-2); }
+.crit li::before { content: ''; display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--ink-3); border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+.crit li.ok::before { background: var(--green); border-color: var(--green); }
+.setlevel { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); padding: var(--sp-3); display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; margin-top: var(--sp-3); }
+.setlevel p { color: var(--ink-3); font-size: var(--fs-sm); flex-basis: 100%; }
+/* vocabulary */
+table { border-collapse: collapse; width: 100%; font-size: var(--fs-md); }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink-3); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; }
+td:last-child { font-weight: 700; } td:nth-child(2) { color: var(--ink-2); }
+.vgrid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-5); align-items: start; }
+.minis { display: flex; gap: var(--sp-4); }
+.minis .rail { height: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+@media (max-width: 900px) { .cap, .vgrid { grid-template-columns: 1fr; } .minis { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body data-t="dark">
+<header class="hdr">
+  <h1>Approach shell</h1>
+  <div class="tabs" role="tablist" aria-label="Problem" id="tabs">
+    <button role="tab" id="tab-p4" aria-controls="doc" tabindex="0" aria-selected="true" data-tab="p4" type="button">Problem 4</button>
+    <button role="tab" id="tab-p7" aria-controls="doc" tabindex="-1" aria-selected="false" data-tab="p7" type="button">Problem 7</button>
+    <button role="tab" id="tab-voc" aria-controls="doc" tabindex="-1" aria-selected="false" data-tab="voc" type="button">Vocabulary</button>
+  </div>
+  <div class="tools">
+    <span id="optwrap"><span class="lbl">Option</span><span class="seg" role="group" aria-label="Option"><button type="button" data-opt="A" aria-pressed="true">A</button><button type="button" data-opt="B" aria-pressed="false">B</button></span></span>
+    <span><span class="lbl">Width</span><span class="seg" role="group" aria-label="Width"><button type="button" data-w="desk" aria-pressed="true">Desktop 1280</button><button type="button" data-w="phone" aria-pressed="false">Phone 375</button></span></span>
+    <span><span class="lbl">Theme</span><span class="seg" role="group" aria-label="Theme"><button type="button" data-th="dark" aria-pressed="true">Dark</button><button type="button" data-th="light" aria-pressed="false">Light</button></span></span>
+  </div>
+</header>
+<main class="doc" id="doc" role="tabpanel"></main>
+
+<script>
+const S = { tab: 'p4', opt: { p4: 'A', p7: 'A' }, w: 'desk', th: 'dark' };
+
+/* Icon paths from apps/web/src/components/icons.ts, plus stand-ins for the rail marks. */
+const P = {
+  send: 'M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z', down: 'm6 9 6 6 6-6', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8ZM18.5 16v4M16.5 18h4',
+  settings: 'M12 9a3 3 0 1 0 .01 0ZM12.2 2.5h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7v-.2a2 2 0 0 0-2-2Z',
+  clip: 'm21 11.5-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9',
+  diff: 'M12 5v8M8 9h8M8 19h8', context: 'm12 3-9 5 9 5 9-5-9-5ZM3 13l9 5 9-5', panel: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM15 4v16',
+  more: 'M5 12h.01M12 12h.01M19 12h.01', close: 'M6 6l12 12M18 6 6 18',
+  home: 'M3 11l9-8 9 8M5 10v10h14V10', board: 'M4 4h6v16H4zM14 4h6v10h-6z', structure: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  code: 'm8 7-5 5 5 5M16 7l5 5-5 5', tags: 'M3 12V4h8l10 10-8 8L3 12Z', teams: 'M9 8a3 3 0 1 0 .01 0ZM2 20c0-4 3-6 7-6s7 2 7 6M17 8a3 3 0 0 1 0 6M18 14c2.5.5 4 2.5 4 6',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[n]}"/></svg>`;
+const dis = (label, body, open) => `<details class="dt"${open ? ' open' : ''}><summary>${label}${ic('down')}</summary><div>${body}</div></details>`;
+
+/* ---------- nav models (labels follow section 3 of the doc) ---------- */
+const NAV = {
+  A: [['home', 'Home'], ['board', 'Board'], ['diff', 'Review', 1], ['settings', 'Settings']],
+  B: [['Work', ['home', 'Home'], ['board', 'Board']], ['Inspect', ['diff', 'Changes', 1], ['structure', 'Structure']], ['Manage', ['settings', 'Settings']]],
+};
+const BADGE = '1 task to review';
+function railA(cur, mini) {
+  const item = ([m, l, n], i) => `<button type="button" class="ni step" ${l === cur ? 'aria-current="page"' : ''}><span class="num" aria-hidden="true">${ic(m)}</span>${l}${n ? `<span class="badge" aria-label="${BADGE}">${n}</span>` : ''}</button>`;
+  const steps = NAV.A.slice(0, 3).map(item).join('');
+  return `<nav class="rail stages" aria-label="Main"><div class="path">${steps}</div><div class="rule"></div>
+    <button type="button" class="ni">${ic('more')} More</button><div class="more">Code, Tags, Teams</div>
+    <div class="sp-grow"></div><button type="button" class="ni" ${cur === 'Settings' ? 'aria-current="page"' : ''}>${ic('settings')} Settings</button></nav>`;
+}
+function railB(cur) {
+  const it = ([m, l, n]) => `<button type="button" class="ni" ${l === cur ? 'aria-current="page"' : ''}>${ic(m)}${l}${n ? `<span class="badge" aria-label="${BADGE}">${n}</span>` : ''}</button>`;
+  return `<nav class="rail objects" aria-label="Main">${NAV.B.map(g => `<div class="grp">${g[0]}</div>${g.slice(1).map(it).join('')}`).join('')}</nav>`;
+}
+function bottomNav(o, cur) {
+  const items = o === 'A' ? [...NAV.A, ['more', 'More']] : [['home', 'Home'], ['board', 'Board'], ['diff', 'Changes', 3], ['structure', 'Structure'], ['more', 'More']];
+  return `<nav class="bnav" aria-label="Main">${items.map(([m, l, n]) => `<button type="button" class="ni" ${l === cur ? 'aria-current="page"' : ''}>${ic(m)}${l}${n ? `<span class="badge" aria-label="${BADGE}">${n}</span>` : ''}</button>`).join('')}</nav>`;
+}
+
+/* ---------- shell pieces ---------- */
+const topbar = (phone, o) => `<header class="topbar"><span class="logo">fluid</span><button type="button" class="btn ghost" aria-label="Project: badetitou / fluid-coding. Switch project"><b>badetitou / fluid-coding</b>${ic('down')}</button><span class="sp"></span>
+  ${phone ? `<span class="dot g" role="img" aria-label="Service ok"></span>` : ''}<button type="button" class="btn" aria-label="Agent panel">${ic('panel')}${phone ? '' : 'Agent'}</button></header>`;
+const statusBar = (extra) => `<footer class="status"><button type="button" aria-haspopup="dialog"><span class="dot g"></span>${extra || 'Ready'}</button><span class="sp-grow"></span><span class="muted">main · 3 repositories</span></footer>`;
+function dock(phone, composer) {
+  if (phone) return `<aside class="dock" aria-label="Agent panel"><span class="ta" style="flex:1;min-height:0;padding:6px 9px">Ask the agent…</span><button type="button" class="btn primary icon" aria-label="Send">${ic('send')}</button></aside>`;
+  return `<aside class="dock" aria-label="Agent panel"><div class="dh">${ic('sparkle')} Fluid Agent <span>Ready</span></div>
+   <div class="msgs"><div class="bub me">Why does login redirect to /?</div><div class="bub">The callback drops <code>returnTo</code> in <code>auth/callback.ts</code>. I can propose a fix on the task branch.</div></div>${composer}</aside>`;
+}
+const simpleComposer = `<div class="composer"><div class="ta">Ask a question or describe a task…</div><div class="row"><span class="sp-grow"></span><button type="button" class="btn primary icon" aria-label="Send">${ic('send')}</button></div></div>`;
+function shell(phone, o) {
+  return `<div class="frame ${phone ? 'phone' : 'desk'}"><div class="shell">${topbar(phone, o.opt)}${o.rail}<main class="page">${o.page}</main>${dock(phone, o.composer)}${phone ? '' : o.status}</div></div>`;
+}
+const diffBlock = `<div class="diff"><div class="muted">@@ src/auth/redirect.ts</div><div class="del">-  redirect('/')</div><div class="add">+  redirect(params.get('returnTo') ?? '/')</div><div class="add">+  assertSameOrigin(returnTo)</div><div>   return session</div></div>`;
+
+/* ---------- Problem 4 ---------- */
+function p4(opt, phone) {
+  const A = opt === 'A';
+  const body = A ? `<div class="eyebrow">Stage 3 of 4 · Review</div><h2>#14 Fix login redirect</h2>
+    <div class="stepper" aria-label="Progress"><span>Describe</span>›<span>Work</span>›<span class="on">Review</span>›<span>Merge</span></div>
+    <div class="ptabs" role="tablist" aria-label="Review views"><button role="tab" aria-selected="true" type="button">Changes</button><button role="tab" aria-selected="false" type="button">Structure</button><button role="tab" aria-selected="false" type="button">Analysis</button></div>
+    <div class="split"><ul class="panel files" aria-label="Files"><li>redirect.ts<span class="muted">+9 &minus;71</span></li><li>redirect.test.ts<span class="muted">+31</span></li><li>login.tsx<span class="muted">+2 &minus;47</span></li></ul><div class="panel">${diffBlock}</div></div>`
+  : `<div class="eyebrow">Inspect</div><h2>Changes</h2><div class="row"><span class="pill">3 files</span><span class="pill">+42 &minus;118</span><span class="pill mono">14-fix-login-redirect</span></div>
+    <div class="split"><ul class="panel files" aria-label="Files"><li>redirect.ts<span class="muted">+9 &minus;71</span></li><li>redirect.test.ts<span class="muted">+31</span></li><li>login.tsx<span class="muted">+2 &minus;47</span></li></ul><div class="panel">${diffBlock}</div></div>`;
+  const cur = A ? 'Review' : 'Changes';
+  return shell(phone, { opt, rail: phone ? bottomNav(opt, cur) : (A ? railA(cur) : railB(cur)), page: body, composer: simpleComposer, status: statusBar('Ready') });
+}
+
+/* ---------- Problem 7 surfaces ---------- */
+const sel = (k, v, dim) => `<span class="sel-ctl${dim ? ' disabled' : ''}">${k} <b>${v}</b></span>`;
+const A7 = {
+  composer: open => `<div class="ta">Ask a question or describe a task…</div><div class="row">${dis('Details', `<div class="row">${sel('Access', 'Suggest only')}${sel('Provider', 'Claude Code')}${sel('Model', 'sonnet')}<span class="sel-ctl">${ic('context')} 3 files</span><span class="sel-ctl">${ic('clip')} Attach a file</span></div>`, open)}<span class="sp-grow"></span><button type="button" class="btn primary icon" aria-label="Send">${ic('send')}</button></div>`,
+  status: open => `<div class="pop"><div class="row"><span class="dot g"></span><b>Ready</b><span class="muted">0 warnings</span></div>${dis('Details', `<dl class="facts">${FACTS}</dl>`, open)}<a href="#" style="color:var(--teal);font-weight:600">Reconfigure this project</a></div>`,
+  brief: open => `<div class="eyebrow">Task brief</div><b>#14 Fix login redirect</b><span class="pill">In review</span><p class="muted">Users lose the page they asked for after signing in.</p><ul class="crit"><li class="ok">Keeps returnTo</li><li>Rejects other origins</li></ul>${dis('Details', `<dl class="facts"><dt>Id</dt><dd>local:14</dd><dt>Branch</dt><dd>14-fix-login-redirect</dd><dt>Read</dt><dd>auth/*.ts</dd><dt>Check</dt><dd>pnpm test auth</dd><dt>Rules</dt><dd>no new deps</dd></dl>`, open)}<div class="row"><button type="button" class="btn primary">Review</button><button type="button" class="btn">Comment</button></div>`,
+};
+const FACTS = [['Mode', 'live'], ['Source', 'fluid-server'], ['Generation', '41'], ['Service', 'ok'], ['Contract', 'v7'], ['Project', 'fluid-coding'], ['Symbols', '1 842'], ['Cells', '236'], ['Layers', '4'], ['Domains', '9'], ['Tags', '31'], ['Tasks', '14']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+const B7 = {
+  composer: expert => expert
+    ? `<div class="ta">Ask a question or describe a task…</div><div class="row">${sel('Mode', 'propose', true)}${sel('Provider', 'Claude Code')}${sel('Model', 'sonnet')}<span class="sel-ctl">${ic('context')} 3</span><span class="sel-ctl">${ic('settings')}</span></div><div class="row"><span class="sel-ctl">${ic('clip')} Attach: paste an absolute file path</span><span class="sp-grow"></span><button type="button" class="btn primary icon" aria-label="Send">${ic('send')}</button></div>`
+    : `<div class="ta">Ask a question or describe a task…</div><div class="row"><span class="sp-grow"></span><button type="button" class="btn primary icon" aria-label="Send">${ic('send')}</button></div>`,
+  status: expert => expert
+    ? `<div class="pop"><div class="row"><span class="dot g"></span><b>service ok</b></div><dl class="facts">${FACTS}<dt>Index warnings</dt><dd>0</dd></dl><a href="#" style="color:var(--teal);font-weight:600">Reconfigure this project</a></div>`
+    : `<div class="pop"><div class="row"><span class="dot g"></span><b>Ready</b></div><p class="muted">Project indexed. No warnings.</p><a href="#" style="color:var(--teal);font-weight:600">Reconfigure this project</a></div>`,
+  brief: expert => expert
+    ? `<div class="eyebrow">Task brief · local</div><b>#14 Fix login redirect</b><div class="row"><span class="pill mono">local:14</span><span class="pill mono">14-fix-login-redirect</span><span class="pill">1/2 criteria</span></div><p class="muted">Users lose the page they asked for after signing in.</p><ul class="crit"><li class="ok">Keeps returnTo</li><li>Rejects other origins</li></ul><dl class="facts"><dt>Read</dt><dd>auth/*.ts</dd><dt>Check</dt><dd>pnpm test auth</dd><dt>Rules</dt><dd>no new deps</dd></dl><div class="row"><button type="button" class="btn primary">Review</button><button type="button" class="btn">Comment</button><button type="button" class="btn">Copy branch</button><button type="button" class="btn">Set autowork</button></div>`
+    : `<b>#14 Fix login redirect</b><span class="pill">In review</span><p class="muted">Users lose the page they asked for after signing in.</p><ul class="crit"><li class="ok">Keeps returnTo</li><li>Rejects other origins</li></ul><button type="button" class="btn primary">Review</button>`,
+};
+function p7(opt, phone) {
+  const A = opt === 'A';
+  const cols = ['Mode', 'Review', 'Settings'];
+  const board = `<div class="eyebrow">Work</div><h2>Board</h2><div class="p7body"><div class="board">
+    <div class="panel col"><h3>Todo 1</h3><div class="card">#15 Session cookie flags</div></div><div class="panel col"><h3>In progress 0</h3></div>
+    <div class="panel col"><h3>In review 1</h3><div class="card sel">#14 Fix login redirect</div></div><div class="panel col"><h3>Done 1</h3><div class="card">#12 Remove unused i18n keys</div></div></div>
+    <div class="panel briefcol sc" aria-label="Task brief">${A ? A7.brief(false) : B7.brief(false)}</div></div>`;
+  const p4o = S.opt.p4, rail = phone ? bottomNav(p4o, 'Board') : (p4o === 'A' ? railA('Board') : railB('Board'));
+  const sh = shell(phone, { opt, rail, page: board, composer: `<div class="composer">${A ? A7.composer(false) : B7.composer(false)}</div>`, status: statusBar(A ? 'Ready · 0 warnings' : 'Ready') });
+  const lab = A ? ['Details closed', 'Details open'] : ['Easy', 'Expert'];
+  const f = A ? A7 : B7;
+  const pair = (name, fn, wrap) => [false, true].map((x, i) => `<div class="sc"><h4><span>${name}</span><span>${lab[i]}</span></h4>${wrap ? wrap(fn(x)) : fn(x)}</div>`).join('');
+  const level = A ? '' : `<div class="setlevel"><b>Settings › General › Interface level</b><span class="seg" role="group" aria-label="Interface level"><button type="button" aria-pressed="true">Easy</button><button type="button" aria-pressed="false">Expert</button></span><p>Easy hides providers, access mode, index facts and agent handoff. Expert keeps today's density. Default: Easy.</p></div>`;
+  return `<p class="muted">Rail shown follows Problem 4, option ${p4o} (change it on the Problem 4 tab).</p>` + sh + level + `<div class="frame ${phone ? 'phone' : 'desk'}" style="border:0;background:none"><div class="surf" style="margin-top:var(--sp-3)">
+    ${pair('Agent panel composer', f.composer, h => `<div class="composer" style="border:0;padding:0">${h}</div>`)}
+    ${pair('Status bar popover', f.status)}${pair('Task brief panel', f.brief)}</div></div>`;
+}
+
+/* ---------- Vocabulary ---------- */
+const VOC = [
+  ['Landing page', 'Now, Home, Pick the next task, Back to Now', 'Home'],
+  ['A unit of work', 'Task, issue, card, brief, Outcome, local:14', 'Task (issue only for a forge object); #14'],
+  ['The task screen', 'Tasks (rail), Board (title), Tasks board', 'Board'],
+  ['Status names', 'Todo, In Progress, In Review, Done, doing', 'Todo, In progress, In review, Done'],
+  ['Isolated code copy', 'worktree, branch, task branch, checkout', 'branch in headlines, worktree in details'],
+  ['Topbar scope', 'Review target, Compare a branch, review badge', 'Reviewing: branch; menu "Review a branch"'],
+  ['Looking at a result', 'Review, Review changes, Open full review, To review, Analyse run', 'Review (verb); Needs review (list); Comment'],
+  ['The diff page', 'Changes, dock Changes tab, Change brief', 'Changes; dock tab "Proposed edits"'],
+  ['The matrix page', 'Structure, The shape of the change, map', 'Structure'],
+  ['The agent', 'Fluid Agent, AI assistant, AI chat panel, dock', 'Agent; panel: Agent panel'],
+  ['Where I type a goal', 'task bar, composer, intake, Explain with the agent', 'Describe a task / Ask a question'],
+  ['Chat history', 'Chats, History, parked chats', 'Conversations'],
+  ['Permission level', 'trust, mode, propose / edit / auto', 'Access: Suggest only / Edit files / Auto'],
+  ['Parts of a project', 'project, workspace, repo, checkout', 'Project; Repository'],
+];
+function voc(phone) {
+  const mini = (rail) => `<div style="background:var(--bg);">${rail}</div>`;
+  return `<div class="brief"><h2>One word per concept</h2><p>Source: section 3 of user-workflows.md. The mini rails show the proposed labels applied to both rail options of problem 4.</p></div>
+  <div class="vgrid"><div class="panel" style="overflow:auto"><table><thead><tr><th scope="col">Concept</th><th scope="col">Terms today</th><th scope="col">Proposed</th></tr></thead><tbody>${VOC.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>
+  <div class="minis"><div><p class="eyebrow" style="margin-bottom:6px">Option A</p><div class="frame" style="width:auto;border:0">${railA('Review')}</div></div><div><p class="eyebrow" style="margin-bottom:6px">Option B</p><div class="frame" style="width:auto;border:0">${railB('Changes')}</div></div></div></div>`;
+}
+
+/* ---------- copy ---------- */
+const COPY = {
+  p4: { t: 'Problem 4. Navigation rail versus workflow stages',
+    s: 'The rail lists object types (Now, Structure, Code, Changes, Tags, Tasks, Teams, Settings) while people work in stages: describe, work, review, merge. Session analysis is outside the rail and Tags and Teams belong to no step of the four workflows.',
+    ev: 'Evidence: NavRail.tsx:19-40 (eight items, two with counters); ADR-0028 (analysis not in the rail); workflows W1 to W4 never visit Tags or Teams.',
+    A: ['Home, Board, Review and Settings, in path order, with a connector. Changes, Structure and Analysis become tabs of one Review page; Code, Tags and Teams sit under More. On phone: Home, Board, Review, Settings and More.', 'The rail tells the story and has four entries; but Structure and Code lose one-click access and the tabs must carry the scoped review state.'],
+    B: ['Every page stays, grouped as Work, Inspect and Manage; only action counters show; Code, Tags and Teams stay hidden until the project has data for them. On phone: five bottom tabs; Settings moves under More with Code, Tags and Teams, because five is the most a thumb can reach.', 'No re-learning and no page merge; but the rail is still about nine items when everything is populated, so the approachability gain is smaller.'] },
+  p7: { t: 'Problem 7. Chrome that exposes internals',
+    s: 'The chat field shows 6 to 9 controls (mode, provider, model, context, gear, attach), the status popover lists 12 internal facts, and the task brief shows Read/Check/Rules handoff and ids such as local:14, to people who only wanted to type, see a dot, or read a task.',
+    ev: 'Evidence: AgentControls.tsx:59-122; statusModel.ts:51-73; TaskDetail.tsx:46-60; StructurePage.tsx:111 shows a route path as UI text.',
+    A: ['Each surface shows the minimum (textarea and send; dot and warnings; brief and actions) and one Details disclosure reveals the rest, as /setup does today. Below: each surface closed and open.', 'Consistent and cheap to build, one UI to test; but some settings need an extra click on every surface.'],
+    B: ['Surfaces never show a Details link. A Settings switch, Interface level, chooses Easy (minimum) or Expert (today\'s density). Below: each surface in Easy and Expert.', 'Users pick their level and screenshots stay stable; but two UIs to test, and the default decides who ever meets the full tool.'] },
+};
+
+function render() {
+  const phone = S.w === 'phone', doc = document.getElementById('doc');
+  document.body.dataset.t = S.th;
+  doc.setAttribute('aria-labelledby', 'tab-' + S.tab);
+  document.getElementById('optwrap').style.display = S.tab === 'voc' ? 'none' : '';
+  document.querySelectorAll('[data-tab]').forEach(b => { b.tabIndex = b.dataset.tab === S.tab ? 0 : -1; });
+  document.querySelectorAll('[data-w]').forEach(b => { b.disabled = S.tab === 'voc'; });
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+  document.querySelectorAll('[data-opt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.opt === S.opt[S.tab])));
+  document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === S.w)));
+  document.querySelectorAll('[data-th]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.th === S.th)));
+  let h;
+  if (S.tab === 'voc') h = voc(phone);
+  else {
+    const c = COPY[S.tab], o = S.opt[S.tab], pair = c[o];
+    h = `<section class="brief"><h2>${c.t}</h2><p>${c.s}</p><p class="ev">${c.ev}</p></section>
+      <div class="stage" role="region" aria-label="Option ${o} at ${phone ? 375 : 1280} px" tabindex="0">${(S.tab === 'p4' ? p4 : p7)(o, phone)}</div>
+      <div class="cap"><div><b>What changes (option ${o})</b>${pair[0]}</div><div><b>Trade-off</b>${pair[1]}</div></div>`;
+  }
+  doc.innerHTML = `<div class="fade" style="display:grid;gap:var(--sp-4)">${h}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) S.tab = b.dataset.tab; else if (b.dataset.opt) S.opt[S.tab] = b.dataset.opt;
+  else if (b.dataset.w) S.w = b.dataset.w; else if (b.dataset.th) S.th = b.dataset.th; else return;
+  render();
+});
+document.addEventListener('click', e => { if (e.target.closest('a[href="#"]')) e.preventDefault(); });
+document.getElementById('tabs').addEventListener('keydown', e => {
+  const ids = ['p4', 'p7', 'voc'], i = ids.indexOf(S.tab);
+  const n = e.key === 'ArrowRight' ? (i + 1) % 3 : e.key === 'ArrowLeft' ? (i + 2) % 3 : e.key === 'Home' ? 0 : e.key === 'End' ? 2 : -1;
+  if (n < 0) return;
+  e.preventDefault(); S.tab = ids[n]; render(); document.getElementById('tab-' + S.tab).focus();
+});
+render();
+</script>
+</body>
+</html>

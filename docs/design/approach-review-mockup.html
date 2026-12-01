@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fluid - where review starts and where it is decided (issue #172, problems 3 and 6)</title>
+<style>
+/* Real token names and values from apps/web/src/themes (dark and light). Static mockup: no build, no network. */
+:root{--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:18px;--r-sm:6px;--r-md:10px;--r-lg:14px;--r-pill:999px;
+--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
+--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
+--mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace}
+[data-theme=dark]{color-scheme:dark;--bg:#0a1018;--bg-2:#0e1723;--panel:#121d2b;--panel-2:#172436;--panel-3:#1c2b3f;--line:#26374d;--line-soft:#1d2b3d;--ink:#e7eef8;--ink-2:#adbdcf;--ink-3:#7d90a8;--teal:#2dd4bf;--teal-dim:#123a3a;--violet:#a78bfa;--violet-dim:#2a2246;--amber:#fbbf24;--amber-dim:#3a2c12;--red:#f87171;--red-dim:#3a1f26;--green:#34d399;--on-accent:#041c1b;--rail-bg:rgba(12,20,31,.92);--topbar-bg:rgba(14,23,35,.9);--column-bg:rgba(16,26,39,.75);--editor-bg:#0b1420}
+[data-theme=light]{color-scheme:light;--bg:#f9fafb;--bg-2:#ffffff;--panel:#f9fafb;--panel-2:#ffffff;--panel-3:#f3f4f6;--line:#d1d5db;--line-soft:#e5e7eb;--ink:#111827;--ink-2:#374151;--ink-3:#6b7280;--teal:#326fd1;--teal-dim:#dbeafe;--violet:#9333ea;--violet-dim:#f3e8ff;--amber:#9d6507;--amber-dim:#fef3c7;--red:#ce3a3a;--red-dim:#fee2e2;--green:#16823e;--on-accent:#ffffff;--rail-bg:rgba(255,255,255,.92);--topbar-bg:rgba(249,250,251,.92);--column-bg:rgba(255,255,255,.75);--editor-bg:#ffffff}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-md)/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}
+code,.mono{font-family:var(--mono);font-size:.92em}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.muted{color:var(--ink-3)}
+/* page chrome */
+.page-head{position:sticky;top:0;z-index:20;background:var(--topbar-bg);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:var(--sp-3) var(--sp-5)}
+.page-head h1{font-size:var(--fs-lg);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center}
+.tabs{display:flex;gap:var(--sp-1);margin-top:var(--sp-2)}
+.tab{border:1px solid transparent;background:none;padding:6px 14px;border-radius:var(--r-md);font-weight:600;color:var(--ink-2)}
+.tab[aria-selected=true]{background:var(--teal-dim);color:var(--ink);border-color:var(--teal)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--panel-2)}
+.seg button{border:0;background:none;padding:5px 12px;font-size:var(--fs-sm);font-weight:600;color:var(--ink-2);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button:focus-visible{outline-offset:-2px}
+.seg{max-width:100%}.seg button{overflow-wrap:anywhere}
+.seg button[aria-pressed=true]{background:var(--teal);color:var(--on-accent)}
+.lbl{font-size:var(--fs-sm);color:var(--ink-3);font-weight:600}
+main{padding:var(--sp-5);max-width:1400px;margin:0 auto}
+.brief{max-width:92ch;margin-bottom:var(--sp-4)}
+.brief h2{font-size:var(--fs-xl);margin-bottom:var(--sp-2)}
+.brief p{color:var(--ink-2);margin-bottom:var(--sp-2)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-3) 0}
+.chips button{border:1px solid var(--line);background:var(--panel-2);border-radius:var(--r-pill);padding:4px 12px;font-size:var(--fs-sm);font-weight:600;color:var(--ink-2)}
+.chips button[aria-pressed=true]{border-color:var(--teal);background:var(--teal-dim);color:var(--ink)}
+.stage{overflow-x:auto;padding-bottom:var(--sp-3)}
+.brief,.caption,.frame,.step{overflow-wrap:anywhere}
+.brief h2,.page h2,.card .t,.row>*{min-width:0}
+.caption{max-width:92ch;margin-top:var(--sp-3);display:grid;gap:var(--sp-2);grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.caption div{border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);padding:var(--sp-3)}
+.caption b{display:block;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3)}
+/* shell */
+.frame{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);overflow:hidden;display:flex;flex-direction:column;min-height:620px;animation:fade .2s ease-out}
+.w-desktop{width:1280px}.w-phone{width:375px}
+.topbar{display:flex;align-items:center;gap:var(--sp-3);padding:8px 12px;background:var(--topbar-bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:800;color:var(--teal)}
+.spacer{flex:1}
+.body{display:flex;flex:1;min-height:0}
+.rail{width:56px;flex:none;background:var(--rail-bg);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:8px 4px}
+.rail span{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0;border-radius:var(--r-sm);font-size:var(--fs-xs);color:var(--ink-3);font-weight:600;position:relative}
+.rail span.on{background:var(--teal-dim);color:var(--ink)}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.badge{position:absolute;top:1px;right:5px;background:var(--red);color:var(--on-accent);border-radius:var(--r-pill);padding:0 5px;font-size:var(--fs-xs);font-weight:700}
+.phone .body{flex-direction:column}.phone .rail{width:auto;flex-direction:row;justify-content:space-around;order:3;border-right:0;border-top:1px solid var(--line)}
+.phone .rail span{flex:1}
+.page{flex:1;min-width:0;padding:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-3)}
+.page h2{font-size:var(--fs-xl)}
+.dock{width:340px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+.phone .dock{width:auto;border-left:0;border-top:1px solid var(--line)}
+.dock-h{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;font-weight:700}
+.dock-b{padding:12px;display:grid;gap:10px;align-content:start;flex:1}
+.msg{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;color:var(--ink-2)}
+.tool{font-family:var(--mono);font-size:var(--fs-sm);color:var(--ink-3);border-left:2px solid var(--line);padding-left:8px}
+.q{border:1px solid var(--amber);background:var(--amber-dim);border-radius:var(--r-md);padding:10px;display:grid;gap:8px}
+.q label{display:flex;gap:8px;align-items:center;color:var(--ink)}
+.composer{margin:12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);padding:8px 10px;color:var(--ink-3)}
+/* parts */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);color:var(--ink);font-weight:600;font-size:var(--fs-md);transition:background .15s,transform .15s}
+.btn:hover:not(:disabled){background:var(--panel-3)}
+.btn-primary{background:var(--teal);border-color:var(--teal);color:var(--on-accent)}
+.btn-primary:hover:not(:disabled){background:var(--teal);filter:brightness(1.08)}
+.btn-danger{color:var(--red);border-color:var(--red)}
+.btn-small{padding:4px 9px;font-size:var(--fs-sm)}
+.pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel-2);color:var(--ink-2);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+.p-good{color:var(--green)}.p-warn{color:var(--ink);background:var(--amber-dim);border-color:var(--amber)}.p-danger{color:var(--ink);background:var(--red-dim);border-color:var(--red)}.p-acc{color:var(--ink);background:var(--teal-dim);border-color:var(--teal)}
+.dot::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.live::before{animation:pulse 1.2s ease-in-out infinite}
+.board{display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:var(--sp-3);flex:1;align-items:start}
+.phone .board{grid-template-columns:repeat(4,250px);overflow-x:auto;scroll-snap-type:x mandatory}
+.phone .col{scroll-snap-align:start}
+.col{background:var(--column-bg);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:var(--sp-2);display:grid;gap:var(--sp-2);align-content:start;min-height:150px}
+.col h3{font-size:var(--fs-sm);color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;padding:2px 4px}
+.card{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);padding:10px;display:grid;gap:6px}
+.card.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.card .t{font-weight:600;overflow-wrap:anywhere}
+.card .k{display:flex;gap:6px;align-items:center;color:var(--ink-3);font-size:var(--fs-sm)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.branch{font-family:var(--mono);font-size:var(--fs-sm);color:var(--ink-2);overflow-wrap:anywhere}
+.bar{border:1px solid var(--teal);background:var(--teal-dim);color:var(--ink);border-radius:var(--r-md);padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar b{color:var(--ink)}.scope .muted,.bar .muted{color:var(--ink-2)}
+.scope{border-bottom:2px solid var(--teal);background:var(--teal-dim);padding:6px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.alert{border:1px solid var(--red);border-left:4px solid var(--red);background:var(--red-dim);border-radius:var(--r-md);padding:10px 12px;color:var(--ink);display:grid;gap:6px}
+.alert b{color:var(--ink)}.note{border:1px solid var(--amber);border-left:4px solid var(--amber);background:var(--amber-dim);border-radius:var(--r-md);padding:10px 12px}
+.split{display:grid;grid-template-columns:240px 1fr;gap:var(--sp-3);flex:1}
+.phone .split{grid-template-columns:1fr}
+.files{display:grid;gap:4px;align-content:start}
+.files li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel);font-family:var(--mono);font-size:var(--fs-sm);overflow-wrap:anywhere}
+.files li.on{border-color:var(--teal)}
+.add{color:var(--green)}.del{color:var(--red)}
+pre.diff{margin:0;background:var(--editor-bg);border:1px solid var(--line);border-radius:var(--r-md);padding:10px;font-family:var(--mono);font-size:var(--fs-sm);overflow-x:auto;line-height:1.6}
+pre.diff .a{color:var(--green)}pre.diff .d{color:var(--red)}
+.decide{border:1px solid var(--line);background:var(--panel);border-radius:var(--r-md);padding:var(--sp-3);display:grid;gap:var(--sp-2)}
+.decide.sticky{position:sticky;bottom:0;box-shadow:0 -8px 24px rgb(0 0 0/.18)}
+.decide textarea{width:100%;min-height:64px;background:var(--editor-bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px;resize:vertical}
+.toast{border:1px solid var(--green);background:var(--panel-2);border-radius:var(--r-md);padding:8px 12px;color:var(--ink)}
+.strip{display:flex;gap:var(--sp-4);overflow-x:auto;padding-bottom:var(--sp-3);align-items:flex-start;scroll-snap-type:x proximity}
+.step{flex:none;width:340px;scroll-snap-align:start;display:grid;gap:var(--sp-2)}
+.step h3{font-size:var(--fs-md)}.step p{color:var(--ink-2);font-size:var(--fs-sm)}
+.step .frame{min-height:0;border-radius:var(--r-md)}
+.step .page{padding:var(--sp-3)}
+.mocktag{display:inline-block;margin-left:6px;padding:0 6px;border:1px dashed var(--ink-3);border-radius:var(--r-pill);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;vertical-align:middle}
+.mk{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}.mk .mocktag{margin-left:0}
+.assume{color:var(--ink-2);font-size:var(--fs-sm)}
+.status{display:flex;align-items:center;gap:var(--sp-3);height:28px;padding:0 var(--sp-3);border-top:1px solid var(--line);background:var(--topbar-bg);color:var(--ink-2);font-size:var(--fs-sm);flex:none}
+.status i{width:7px;height:7px;border-radius:50%;background:var(--green)}.phone .status{display:none}
+.strip:focus-visible,.stage:focus-visible{outline-offset:-2px}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="row"><h1>fluid: where review starts, where it is decided</h1><span class="muted">Issue #172 - mockup, fixture data only, nothing is wired</span></div>
+  <div class="tabs" role="tablist" aria-label="Section" id="tabs"></div>
+  <div class="row" id="controls" style="margin-top:8px"></div>
+</header>
+<main id="main" tabindex="-1" role="tabpanel"></main>
+<script>
+"use strict";
+/* ---------- fixtures ---------- */
+const FILES=[["src/auth/redirect.ts",9,71],["src/auth/redirect.test.ts",31,0],["src/routes/login.tsx",2,47]]; /* +42 and 118 removed in 3 files */
+const BR="14-fix-login-redirect";
+const S={tab:"p3",p3:{opt:"A",view:"entry",comment:false},p6:{opt:"A",view:"decide"},j:{end:"merge"},width:"desktop",theme:"dark"};
+const V3=[["entry","Board: In review"],["running","Agent running"],["waiting","Waiting for an answer"],["failed","Agent failed"],["arrival","Arrival: Changes"],["unchanged","Review, nothing changed"]];
+const V6A=[["decide","Decision bar"],["comment","Comment open"],["unchanged","Nothing changed"],["refused","Merge refused"],["forge","Forge: open PR"]];
+const V6B=[["decide","Board decision panel"],["comment","Comment open"],["unchanged","Nothing changed"],["refused","Merge refused"],["forge","Forge: open PR"],["readonly","Changes (read-only)"]];
+const TEXT={
+p3:{title:"Problem 3. Where review starts",
+ problem:"Today there are eight ways to start a review (card, detail, topbar pill, three Home links, drag, Settings), four verbs for the same act, and two Home links that pass ?patch= and ?worktree= which Changes ignores (audit W4.1, 4.2). The topbar pill looks like a branch label, so nobody learns that it scopes every page. An agent that is waiting or has failed is invisible on the Board (W3.5, 3.6).",
+ A:{c:"The only entry is one Review button on the task (card, Home item, detail). It opens Changes with a Reviewing task #14 bar. The topbar selector shrinks to a quiet Review a branch menu. Running, waiting and failed states live on the card itself.",t:"Matches how people think (a task, not a branch). Reviewing a free branch becomes a second-class path, and the scope is per page, not global. This contradicts ADR-0043 (global review target); Option A needs an ADR amendment."},
+ B:{c:"The topbar becomes a visible scope switch, Main | Reviewing a branch, with a teal bar and Exit review on every page. Every Review button only sets the scope and navigates, so Structure and Run analysis follow.",t:"One consistent global state for all pages, at the cost of a concept to teach. The card still carries the same states, but the user must notice the mode bar."}},
+p6:{title:"Problem 6. Where review is decided",
+ problem:"One decision, accept this work, has four homes: the comment box is in the Board detail, merge is an icon-only button on the card, apply patch is in the dock, and Changes shows three permanently disabled stubs (audit 4.3, 4.6, 4.7). The page where the user reads the diff offers no way to act. Failure cases (nothing changed, main is dirty) have no place to be explained.",
+ A:{c:"Changes gets one sticky decision bar: Comment, Discard and Merge into main (local) or Open pull request (forge). The disabled stubs go; the Board card keeps only Review. Errors appear above the bar.",t:"The end of the loop sits next to the diff. Changes becomes task-aware, so it needs the task context from the review target."},
+ B:{c:"Changes stays read-only with a Back to #14 button. The decision lives in the In review detail panel on the Board: comment, Merge, PR, Discard and a link to the diff.",t:"No change to Changes, but the user reads on one page and decides on another, which is the friction users report today."}}
+};
+/* ---------- html helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const pill=(c,t,x="")=>`<span class="pill ${c} ${x}">${t}</span>`;
+const mk=b=>`<span class="mk">${b}<span class="mocktag">added by the mock</span></span>`;
+const IC={home:'<path d="M2 7.5 8 2.5l6 5M3.5 6.5V13h9V6.5"/>',board:'<rect x="2" y="2.5" width="3.5" height="11"/><rect x="6.5" y="2.5" width="3.5" height="7"/><rect x="11" y="2.5" width="3" height="9"/>',changes:'<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M5.5 3.5h3a3 3 0 0 1 3 3"/>',structure:'<rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/>',settings:'<circle cx="8" cy="8" r="2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>'};
+const btn=(t,c="",go="",dis="")=>`<button type="button" class="btn ${c}" ${go?`data-go="${go}"`:""} ${dis?`disabled title="${dis}"`:""}>${t}</button>`;
+const tot=()=>[FILES.reduce((a,f)=>a+f[1],0),FILES.reduce((a,f)=>a+f[2],0)];
+/* ---------- shell parts ---------- */
+function topbar(opt,scoped){
+  const sel=opt==="A"
+   ?`<button type="button" class="btn btn-small" aria-haspopup="menu" title="Review a branch">Review a branch <span aria-hidden="true">&#9662;</span></button>`
+   :`<div class="seg" role="group" aria-label="Review scope"><button type="button" aria-pressed="${!scoped}">Main</button><button type="button" aria-pressed="${!!scoped}" class="mono">${scoped?BR:"Reviewing..."}</button></div>`;
+  return `<div class="topbar"><span class="logo">fluid</span><button type="button" class="btn btn-small" aria-label="Project: badetitou / fluid-coding. Switch project">badetitou / <b>fluid-coding</b> <span aria-hidden="true">&#9662;</span></button><span class="spacer"></span>${sel}<button type="button" class="btn btn-small">Agent</button></div>`+
+   (scoped&&opt==="B"?`<div class="scope"><b>Reviewing</b> <span class="branch">${BR}</span> <span class="muted">Changes - Structure - Run</span><span class="spacer"></span>${btn("Exit review","btn-small","entry")}</div>`:"");
+}
+function rail(on,badge){
+  const it=[["Home","home"],["Board","board"],["Changes","changes"],["Structure","structure"],["Settings","settings"]];
+  return `<nav class="rail" aria-label="Pages (mock)">${it.map(([n,k])=>`<span class="${n===on?"on":""}"${n===on?' aria-current="page"':""}><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${IC[k]}</svg>${n}${n==="Changes"&&badge?`<em class="badge" style="font-style:normal" aria-label="1 to review">1</em>`:""}</span>`).join("")}</nav>`;
+}
+const status=()=>`<footer class="status"><i aria-hidden="true"></i><span>Ready</span><span class="spacer"></span><span class="mono">main - 3 repositories</span></footer>`;
+function dock(st){
+  const h=(s,c)=>`<div class="dock-h"><span>Fluid Agent</span><span class="spacer"></span>${pill(c,s,"dot "+(s==="Working"?"live":""))}</div>`;
+  const u=`<div class="msg"><b>You</b><br>Start work on #14 Fix login redirect.</div>`;
+  const tools=`<div class="tool">read src/auth/redirect.ts</div><div class="tool">edit src/auth/redirect.ts</div>`;
+  const comp=`<div class="composer" aria-hidden="true">Ask a question...</div>`;
+  const m={
+   running:h("Working","p-acc")+`<div class="dock-b">${u}${tools}<div class="tool">run pnpm test auth</div><div class="msg">Reading how the redirect keeps the return URL...</div>${btn("Stop","btn-small")}</div>`,
+   waiting:h("Needs you","p-warn")+`<div class="dock-b">${u}${tools}<div class="q" role="group" aria-label="The agent asks a question"><b>The agent asks a question</b><span>Should an unknown return URL fall back to /home or to /login?</span><label><input type="radio" name="q" checked> /home</label><label><input type="radio" name="q"> /login</label>${btn("Submit answer","btn-primary btn-small")}</div></div>`,
+   failed:h("Failed","p-danger")+`<div class="dock-b">${u}${tools}<div class="alert" role="alert"><b>Run failed</b><span>Claude Code exited with code 1: provider timed out after 120 s. The task stays In progress.</span><div class="acts">${mk(btn("Retry","btn-primary btn-small"))}${mk(btn("Open the run","btn-small"))}</div></div></div>`,
+   review:h("Ready","p-good")+`<div class="dock-b">${u}<div class="msg">Done. I changed 3 files; the redirect now keeps the return URL.</div></div>`,
+   unchanged:h("Ready","p-good")+`<div class="dock-b">${u}<div class="msg">I checked the redirect and found it already correct. I did not change any file.</div></div>`};
+  return `<aside class="dock" aria-label="Agent panel (mock)">${m[st]||m.review}${comp}</aside>`;
+}
+function card(st,o={}){
+  const pr={running:pill("p-acc","Running","dot live"),waiting:pill("p-warn","Waiting for your answer","dot"),failed:pill("p-danger","Run failed","dot"),unchanged:pill("","No file changed")}[st]||"";
+  const a={todo:btn("Start work","btn-primary btn-small"),running:mk(btn("Open agent panel","btn-small")),waiting:mk(btn("Answer in the panel","btn-primary btn-small")),
+   failed:mk(btn("Retry","btn-primary btn-small"))+mk(btn("See the error","btn-small")),
+   review:btn("Review","btn-primary btn-small","arrival"),unchanged:btn("Review","btn-primary btn-small","unchanged"),refused:btn("Review","btn-primary btn-small","arrival")}[st];
+  return `<li class="card ${o.sel?"sel":""}"><div class="k"><span>#14</span>${o.pr||pr}</div><div class="t">Fix login redirect</div><div class="branch">${BR}</div><div class="acts">${a}</div></li>`;
+}
+function board(st,opt,scoped,extra=""){
+  const col=st==="todo"?0:["running","waiting","failed"].includes(st)?1:2;
+  const other=`<li class="card"><div class="k"><span>#15</span></div><div class="t">Session cookie flags</div><div class="acts">${btn("Start work","btn-small")}</div></li>`;
+  const done=`<li class="card"><div class="k"><span>#12</span>${pill("p-good","Merged")}</div><div class="t">Remove unused i18n keys</div></li>`;
+  const cols=[["Todo",other],["In progress",""],["In review",""],["Done",done]];
+  cols[col][1]+=card(st,{sel:true});
+  return `<div class="board">${cols.map(([n,c],i)=>`<section class="col" aria-label="${n}"><h3>${n} (${(c.match(/class="card/g)||[]).length})</h3><ul style="display:grid;gap:8px">${c||`<li class="muted" style="padding:6px">Nothing here</li>`}</ul></section>`).join("")}</div>`;
+}
+function frame(inner,cls=""){return `<div class="frame ${cls}" data-theme-inherit>${inner}</div>`}
+function layout(o,main,dk){
+  const ph=S.width==="phone",w=ph?"w-phone phone":"w-desktop";
+  return `<div class="frame ${w}">${o.top}<div class="body">${rail(o.rail,o.badge)}<div class="page">${main}</div>${dk&&!ph?dk:""}</div>${dk&&ph?dk:""}${status()}</div>`;
+}
+/* ---------- Changes and decisions ---------- */
+function diffBlock(){return `<pre class="diff" tabindex="0" aria-label="Diff of src/auth/redirect.ts"><span class="d">- const next = params.get("next") ?? "/";</span>
+<span class="a">+ const next = safeReturnUrl(params.get("next"), "/home");</span>
+<span class="a">+ if (!next) return redirect("/login");</span>
+  return redirect(next);</pre>`}
+function filesBlock(){const[a,d]=tot();return `<ul class="files" aria-label="Changed files">${FILES.map((f,i)=>`<li class="${i?"":"on"}"><span>${f[0]}</span><span><span class="add">+${f[1]}</span> <span class="del">&minus;${f[2]}</span></span></li>`).join("")}</ul>`}
+function decision(opt,view,variant){
+  const [a,d]=tot(),forge=view==="forge",un=view==="unchanged",rf=view==="refused";
+  const go=(S.tab==="p6"&&!rf&&!un&&!forge)?"refused":"";
+  const main=forge?btn("Open pull request","btn-primary"):btn(`Merge into main`,"btn-primary",go,un?"Nothing to merge: no file changed":"");
+  const msg=un?`<div class="note"><b>Nothing changed.</b> The agent finished without editing a file, so there is nothing to merge. Comment to ask for another attempt, or discard the branch.</div>`:
+   rf?`<div class="alert" role="alert"><b>Merge refused: main has uncommitted changes</b><span>2 files are modified on main (<code>package.json</code>, <code>src/app.ts</code>). Nothing was merged and the task is still In review.</span><div class="acts">${mk(btn("Retry merge","btn-small"))}${mk(btn("Copy git stash command","btn-small"))}</div></div>`:"";
+  const showC=view==="comment"||un||variant==="panel";
+  const ta=showC?`<label class="lbl" for="c-${variant}">Comment for the agent</label><textarea id="c-${variant}" placeholder="Ask for a change. The agent runs again and the task goes back to In progress.">Keep the old behaviour for relative URLs.</textarea>`:"";
+  const sum=`<div class="row"><b>${FILES.length} files</b><span><span class="add">+${a}</span> <span class="del">&minus;${d}</span></span>${forge?pill("p-acc","Forge variant"):""}</div>`;
+  return `<section class="decide ${variant==="bar"?"sticky":""}" aria-label="Review decision">${variant==="panel"?`<h3>#14 Fix login redirect ${pill("p-acc","In review")}</h3><div class="branch">${BR}</div>`:""}${sum}${msg}${ta}<div class="acts">${showC?btn("Send to agent","btn-small"):btn("Comment","btn-small","comment")}${main}${btn("Discard branch","btn-small btn-danger")}${variant==="panel"?btn("View diff ("+FILES.length+" files)","btn-small","readonly"):""}</div></section>`;
+}
+function changes(o3,o6,view,back){
+  const un=view==="unchanged";
+  const head=`<div class="row"><h2>Changes</h2><span class="spacer"></span>${pill("","3 files")}</div>`;
+  const nav=o3==="A"?`<div class="bar"><b>Reviewing task #14</b> Fix login redirect <span class="branch">${BR}</span><span class="spacer"></span>${btn("Back to board","btn-small","entry")}</div>`:"";
+  const body=un?`<div class="note" style="flex:1"><b>Nothing changed.</b> <span>${BR} is identical to main. There is no diff to read.</span></div>`
+    :`<div class="split">${filesBlock()}${diffBlock()}</div>`;
+  const dec=o6==="A"?decision(o6,view==="arrival"?"decide":view,"bar"):`<div class="bar"><span>Read-only. Decide on the task.</span><span class="spacer"></span>${btn("Back to #14","btn-primary btn-small","decide")}</div>`;
+  return nav+head+body+(back?"":dec);
+}
+/* ---------- screens ---------- */
+function screenP3(){
+  const {opt,view}=S.p3,o6=S.p6.opt;
+  if(["entry","running","waiting","failed"].includes(view)){
+    const st=view==="entry"?"review":view;
+    const main=`<div class="row"><h2>Board</h2></div>${board(st,opt,false)}`;
+    return layout({top:topbar(opt,false),rail:"Board",badge:st==="review"},main,dock(st==="review"?"review":st));
+  }
+  const un=view==="unchanged";
+  return layout({top:topbar(opt,true),rail:"Changes",badge:true},changes(opt,o6,un?"unchanged":(S.p3.comment?"comment":"arrival")),dock(un?"unchanged":"review"));
+}
+function screenP6(){
+  const {opt,view}=S.p6,o3=S.p3.opt;
+  if(opt==="B"&&view!=="readonly"){
+    const st=view==="unchanged"?"unchanged":"review";
+    const main=`<div class="row"><h2>Board</h2></div><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 360px;min-width:0">${board(st,opt,false)}</div><div style="flex:1 1 320px;min-width:0">${decision(opt,view,"panel")}</div></div>`;
+    return layout({top:topbar(o3,false),rail:"Board",badge:true},main,null);
+  }
+  if(opt==="B")return layout({top:topbar(o3,true),rail:"Changes",badge:true},changes(o3,"B","arrival"),null);
+  return layout({top:topbar(o3,true),rail:"Changes",badge:true},changes(o3,"A",view==="decide"?"decide":view),null);
+}
+/* ---------- journey ---------- */
+function mini(inner){return `<div class="frame ${S.width==="phone"?"phone":""}" data-mini>${inner}</div>`}
+function journey(){
+  const o3=S.p3.opt,o6=S.p6.opt,forge=S.j.end==="pr";
+  const done=forge?`Pull request opened on the forge. <span class="assume">Assumption, not in section 4: the task stays In review until the PR merges.</span>`:`Merged into main. Task moved to Done. <span class="assume">Assumption, not in section 4: review scope returns to main.</span>`;
+  const st=[
+   ["1. Todo","The card shows one clear verb.",`<div class="page"><ul>${card("todo",{sel:true})}</ul></div>`],
+   ["2. Start work","A toast names the branch; the agent panel opens beside the board.",`<div class="page"><div class="toast">Agent run started on <code>${BR}</code>.</div><ul>${card("running",{sel:true})}</ul></div>`+dock("running")],
+   ["3. Running, a question","The card says it is waiting, so the user finds the question without hunting.",`<div class="page"><ul>${card("waiting",{sel:true})}</ul></div>`+dock("waiting")],
+   ["4. In review",o3==="A"?"Option A: one Review button opens Changes with a task bar.":"Option B: Review sets the scope; a teal bar follows the user across pages.",
+     (o3==="B"?`<div class="scope"><b>Reviewing</b> <span class="branch">${BR}</span><span class="spacer"></span><button type="button" class="btn btn-small">Exit review</button></div>`:"")+`<div class="page">${o3==="A"?`<div class="bar"><b>Reviewing task #14</b><span class="spacer"></span>${btn("Back to board","btn-small")}</div>`:""}${filesBlock()}</div>`],
+   ["5. Decision",o6==="A"?"Option A: the bar sits under the diff.":"Option B: the decision panel on the Board, diff one click away.",
+     `<div class="page">${decision(o6,forge?"forge":"decide",o6==="A"?"bar":"panel")}<div class="toast">${done}</div></div>`]
+  ];
+  return `<div class="strip" role="region" aria-label="Journey steps, scroll sideways" tabindex="0">${st.map(([h,p,b])=>`<section class="step"><h3>${h}</h3><p>${p}</p>${mini(b)}</section>`).join("")}</div>`;
+}
+/* ---------- render ---------- */
+function controls(){
+  const c=$("#controls");let h="";
+  const seg=(label,key,items,val)=>`<span class="lbl" id="l-${key}">${label}</span><div class="seg" role="group" aria-labelledby="l-${key}">${items.map(([v,t])=>`<button type="button" data-k="${key}-${v}" data-set="${key}" data-v="${v}" aria-pressed="${val===v}">${t}</button>`).join("")}</div>`;
+  if(S.tab==="p3"||S.tab==="p6")h+=seg("Option","opt",[["A","A"],["B","B"]],S[S.tab].opt);
+  if(S.tab==="journey")h+=`<span class="lbl">Follows Problem 3 option ${S.p3.opt} and Problem 6 option ${S.p6.opt} (change them on those tabs)</span>`+seg("Integrate","end",[["merge","Merge (local)"],["pr","Open PR (forge)"]],S.j.end);
+  h+=seg("Width","width",[["desktop","Desktop 1280"],["phone","Phone 375"]],S.width)+seg("Theme","theme",[["dark","Dark"],["light","Light"]],S.theme);
+  c.innerHTML=h;
+}
+function chipsFor(){
+  const list=S.tab==="p3"?V3:(S.p6.opt==="A"?V6A:V6B),cur=S[S.tab].view;
+  return `<div class="chips" role="group" aria-label="State to show">${list.map(([v,t])=>`<button type="button" data-k="view-${v}" data-set="view" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`).join("")}</div>`;
+}
+function render(){
+  const keep=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.k:null;
+  document.documentElement.dataset.theme=S.theme;
+  $("#tabs").innerHTML=[["p3","Problem 3"],["p6","Problem 6"],["journey","Journey"]].map(([v,t])=>`<button type="button" role="tab" class="tab" id="tab-${v}" aria-controls="main" data-k="tab-${v}" data-tab="${v}" aria-selected="${S.tab===v}" tabindex="${S.tab===v?0:-1}">${t}</button>`).join("");
+  controls();
+  let h;
+  if(S.tab==="journey"){
+    h=`<div class="brief"><h2>Journey: it gets worked, then it gets reviewed</h2><p>W3 to W4 end to end for the options chosen on the Problem 3 and Problem 6 tabs: Todo, Start work, agent running with a question in the agent panel, In review, then comment back, merge or open a pull request. Scroll sideways.</p></div>${journey()}`;
+  }else{
+    const t=TEXT[S.tab],o=S[S.tab].opt,x=t[o];
+    h=`<div class="brief"><h2>${t.title}</h2><p><b>Problem.</b> ${t.problem}</p></div>${chipsFor()}<div class="stage" id="stage" tabindex="0" role="region" aria-label="Option ${o} preview, ${S.width}">${S.tab==="p3"?screenP3():screenP6()}</div>
+    <div class="caption"><div><b>What changes (option ${o})</b>${x.c}</div><div><b>Trade-off</b>${x.t}</div></div>`;
+  }
+  $("#main").setAttribute("aria-labelledby","tab-"+S.tab);
+  $("#main").innerHTML=h;
+  if(keep){const e=document.querySelector(`[data-k="${keep}"]`);if(e)e.focus()}
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.tab){S.tab=b.dataset.tab;return render()}
+  if(b.dataset.set){const k=b.dataset.set,v=b.dataset.v;
+    if(k==="opt"){S[S.tab].opt=v;if(S.tab==="p6"&&v==="A"&&S.p6.view==="readonly")S.p6.view="decide"}
+    else if(k==="view"){S[S.tab].view=v;if(S.tab==="p3")S.p3.comment=false}
+    else if(k==="end")S.j.end=v;
+    else S[k]=v;
+    return render()}
+  if(b.dataset.go==="comment"&&S.tab==="p3"){S.p3.comment=true;return render()}
+  if(b.dataset.go&&(S.tab==="p3"||S.tab==="p6")){if(S.tab==="p3")S.p3.comment=false;S[S.tab].view=b.dataset.go;
+    const list=S.tab==="p3"?V3:(S.p6.opt==="A"?V6A:V6B);if(!list.some(l=>l[0]===S[S.tab].view))S[S.tab].view=list[0][0];render()}
+});
+$("#tabs").addEventListener("keydown",e=>{
+  const ids=["p3","p6","journey"],i=ids.indexOf(S.tab);
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){S.tab=ids[(i+(e.key==="ArrowRight"?1:2))%3];render();const t=document.querySelector(`[data-k="tab-${S.tab}"]`);if(t)t.focus()}
+});
+render();
+</script>
+</body>
+</html>
