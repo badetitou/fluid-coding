@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
+import { announceShowChanges } from '../../lib/agentEvents';
+import { taskNumber } from '../../layout/reviewScope';
 import { groupByTask } from '../../pages/now/reviewGroups';
 
 type Patches = Now['toReview']['patches'];
@@ -22,12 +23,9 @@ function PatchRow({ patch, applyingId, onApply }: Omit<PatchListProps, 'patches'
       <p className="now-patch-summary">{patch.summary}</p>
       <p className="muted">{plural(patch.fileCount, 'file')}</p>
       <div className="now-actions">
-        <Link
-          to={`/changes?patch=${encodeURIComponent(patch.id)}`}
-          className="btn btn-primary btn-small"
-        >
+        <button type="button" className="btn btn-primary btn-small" onClick={announceShowChanges}>
           Review
-        </Link>
+        </button>
         <button
           type="button"
           className="btn btn-small"
@@ -50,7 +48,7 @@ export function PatchList({ patches, applyingId, onApply }: PatchListProps) {
       <h3 className="now-sub-title">Patches ({patches.count})</h3>
       {groupByTask(patches.items).map((group) => (
         <div className="now-group" key={group.taskKey}>
-          <code className="now-group-key">{group.taskKey}</code>
+          <code className="now-group-key">{taskNumber(group.taskKey)}</code>
           <ul className="now-patches">
             {group.items.map((patch) => (
               <PatchRow key={patch.id} patch={patch} applyingId={applyingId} onApply={onApply} />

@@ -39,7 +39,7 @@ export function IntakePane({ controller, agentLabel }: IntakePaneProps) {
         <div className="intake-empty">
           <h2>Describe a task</h2>
           <p>{offline
-            ? 'Creating a task needs the server: run with VITE_API_MODE=server.'
+            ? 'Connect to the fluid-coding server to use this.'
             : 'Say what should change. The agent drafts a task and asks if something is unclear.'}</p>
         </div>
       ) : null}

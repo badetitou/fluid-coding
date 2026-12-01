@@ -80,3 +80,14 @@ describe('scope labels', () => {
     expect(menuTrigger(active('local:14'))).toEqual({ label: 'Reviewing 14-fix', reviewing: true });
   });
 });
+
+import { reviewTabPath as tabPathForTest } from './reviewScope';
+import { describe as d2, expect as e2, it as i2 } from 'vitest';
+
+d2('reviewTabPath', () => {
+  i2('sends a bare /review to the Changes tab and keeps a chosen tab', () => {
+    e2(tabPathForTest('/review')).toBe('/review/changes');
+    e2(tabPathForTest('/review/')).toBe('/review/changes');
+    e2(tabPathForTest('/review/structure')).toBe('/review/structure');
+  });
+});

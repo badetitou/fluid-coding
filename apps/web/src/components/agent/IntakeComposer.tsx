@@ -47,7 +47,7 @@ export function IntakeComposer({ controller, projectName, chat, inputRef }: Inta
       {chat.error ? <p className="dock-notice" role="alert">{chat.error}</p> : null}
       <ChatField
         view={{ value: controller.input, label: 'Describe a task (Cmd or Ctrl Enter to send)',
-          placeholder: offline ? 'Needs the server: run with VITE_API_MODE=server' : 'Describe a task for this project…',
+          placeholder: offline ? 'Connect to the fluid-coding server to use this' : 'Describe a task for this project…',
           status: offline ? 'Needs the server'
             : questions.length > 0 ? 'Answer the questions above' : composerHint(projectName),
           disabled: offline, busy: phase === 'asking',

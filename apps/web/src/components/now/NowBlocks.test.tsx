@@ -83,7 +83,7 @@ describe('NeedsYouBlock', () => {
     });
     expect(out).toContain('2 to review');
     expect(out).toContain('Add script');
-    expect(out).toContain('href="/changes?patch=p-1"');
+    expect(out).not.toContain('/changes?patch=');
     expect(out).toContain('Proposed tags');
     expect(out).not.toContain('Tasks in review');
   });

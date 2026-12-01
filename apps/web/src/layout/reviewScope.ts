@@ -34,6 +34,12 @@ export function withoutReviewIntent(search: string): string {
   return rest ? `?${rest}` : '';
 }
 
+/** The pathname to keep when the scope request is stripped: a bare `/review` lands on its Changes tab. */
+export function reviewTabPath(pathname: string): string {
+  const trimmed = pathname.replace(/\/+$/, '');
+  return trimmed === '/review' || trimmed === '' ? '/review/changes' : trimmed;
+}
+
 /** The option a request names, or null when the task, branch or worktree is not reviewable. */
 export function resolveIntent(intent: ReviewIntent, options: ReviewOption[]): ReviewOption | null {
   const named = options.filter((option) => option.kind !== 'main');

@@ -32,7 +32,7 @@ describe('IntentSwitch', () => {
 describe('IntakePane', () => {
   it('starts with an invitation, and says when the server is needed', () => {
     expect(render({})).toContain('Describe a task');
-    expect(render({ offline: true })).toContain('needs the server');
+    expect(render({ offline: true })).toContain('Connect to the fluid-coding server');
   });
 
   it('renders the transcript and a proposed issue card with its actions', () => {

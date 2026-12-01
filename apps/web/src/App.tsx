@@ -57,7 +57,7 @@ function AppRoutes() {
             <Route element={<Shell />}>
               <Route index element={<NowPage />} />
               <Route path="review" element={<ReviewPage />}>
-                <Route index element={<Navigate to="changes" replace />} />
+                <Route index element={<KeepSearchRedirect to="changes" />} />
                 <Route path="changes" element={<ChangesPage />} />
                 <Route path="structure" element={<StructurePage />} />
                 <Route path="analysis" element={<SessionAnalysisPage />} />

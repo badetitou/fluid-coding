@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { taskStatusLabels, type Now } from '@fluid-coding/contracts';
 import { diffHref, shortWorktree } from '../../pages/now/model';
+import { taskNumber } from '../../layout/reviewScope';
+import { Disclosure } from '../Disclosure';
 import { Pill, type PillTone } from '../Pill';
 
 type Task = NonNullable<Now['currentTask']>;
@@ -30,7 +32,7 @@ export function WorkingTask({ task }: { task: Task }) {
   return (
     <div className="now-task">
       <p className="now-task-title">
-        <code className="now-key">{task.key}</code> {task.title}
+        <code className="now-key">{taskNumber(task.key)}</code> {task.title}
       </p>
       <div className="now-task-status">
         <Pill tone={pill.tone} dot mono={false}>
@@ -41,9 +43,15 @@ export function WorkingTask({ task }: { task: Task }) {
       <dl className="now-kv">
         <dt>Branch</dt>
         <dd>{task.branch ? <code>{task.branch}</code> : '—'}</dd>
-        <dt>Worktree</dt>
-        <dd>{task.worktree ? <WorktreeValue worktree={task.worktree} /> : '—'}</dd>
       </dl>
+      {task.worktree ? (
+        <Disclosure>
+          <dl className="now-kv">
+            <dt>Worktree</dt>
+            <dd><WorktreeValue worktree={task.worktree} /></dd>
+          </dl>
+        </Disclosure>
+      ) : null}
       {task.worktree ? (
         <div className="now-actions">
           <Link className="btn btn-primary btn-small" to={diffHref(task.worktree)}>

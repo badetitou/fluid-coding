@@ -91,6 +91,24 @@ export function takeNewTaskOpener(): HTMLElement | null {
   return opener;
 }
 
+/** Home patch "Review": open the dock on its Changes tab, where a patch is reviewed and applied. */
+export const showChangesEvent = 'fluid:show-changes';
+
+let pendingShowChanges = false;
+
+export function announceShowChanges(): void {
+  // The dock may be closed; keep the request until it mounts.
+  pendingShowChanges = true;
+  window.dispatchEvent(new Event(showChangesEvent));
+}
+
+/** Read and clear a Changes request waiting for a dock that was not mounted yet. */
+export function takePendingShowChanges(): boolean {
+  const waiting = pendingShowChanges;
+  pendingShowChanges = false;
+  return waiting;
+}
+
 /** Fired when the panel created an issue, so Home and the Board reload what they show. */
 export const taskCreatedEvent = 'fluid:task-created';
 

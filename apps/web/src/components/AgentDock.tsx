@@ -9,6 +9,7 @@ import {
   takePendingTaskWork,
   newTaskEvent,
   takePendingNewTask,
+  showChangesEvent, takePendingShowChanges,
   type ConversationHandoff,
   type TaskWorkStarted,
 } from '../lib/agentEvents';
@@ -72,7 +73,10 @@ export function AgentDock({ onClose }: AgentDockProps) {
       setSheet('full');
       setFocusRequest((count) => count + 1);
     };
+    const showChanges = () => { takePendingShowChanges(); setTab('changes'); setSheet('full'); };
     if (takePendingNewTask()) showNewTask();
+    else if (takePendingShowChanges()) showChanges();
+    window.addEventListener(showChangesEvent, showChanges);
     window.addEventListener(newTaskEvent, showNewTask);
     const waitingWork = takePendingTaskWork();
     const waitingConversation = takePendingConversationHandoff();
@@ -84,6 +88,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
       window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
       window.removeEventListener(conversationHandoffEvent, onConversationHandoff);
       window.removeEventListener(newTaskEvent, showNewTask);
+      window.removeEventListener(showChangesEvent, showChanges);
     };
   }, [workbench.openSession]);
 

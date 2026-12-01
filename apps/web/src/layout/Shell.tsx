@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import {
-  conversationHandoffEvent, newTaskEvent, openDockEvent, takeNewTaskOpener, taskWorkStartedEvent,
+  conversationHandoffEvent, newTaskEvent, showChangesEvent, openDockEvent, takeNewTaskOpener, taskWorkStartedEvent,
 } from '../lib/agentEvents';
 import { IntakeProvider } from '../components/agent/IntakeProvider';
 import { focusAfterClose } from '../components/agent/intakeModel';
@@ -25,11 +25,13 @@ export function Shell() {
     window.addEventListener(conversationHandoffEvent, openForHandoff);
     window.addEventListener(openDockEvent, openForHandoff);
     window.addEventListener(newTaskEvent, openForHandoff);
+    window.addEventListener(showChangesEvent, openForHandoff);
     return () => {
       window.removeEventListener(taskWorkStartedEvent, openForHandoff);
       window.removeEventListener(conversationHandoffEvent, openForHandoff);
       window.removeEventListener(openDockEvent, openForHandoff);
       window.removeEventListener(newTaskEvent, openForHandoff);
+      window.removeEventListener(showChangesEvent, openForHandoff);
     };
   }, []);
 

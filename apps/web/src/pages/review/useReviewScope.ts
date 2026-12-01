@@ -7,6 +7,7 @@ import { useReloadWorkspace, useWorkspace } from '../../app/WorkspaceDataProvide
 import {
   parseReviewIntent,
   resolveIntent,
+  reviewTabPath,
   withoutReviewIntent,
   type ReviewIntent,
 } from '../../layout/reviewScope';
@@ -48,7 +49,7 @@ export function useReviewScope() {
       } catch (reason: unknown) {
         if (live) setError(reason instanceof Error ? reason.message : 'Could not read the review scope.');
       }
-      if (live && intent) navigate(`${pathname}${withoutReviewIntent(search)}`, { replace: true });
+      if (live && intent) navigate(`${reviewTabPath(pathname)}${withoutReviewIntent(search)}`, { replace: true });
     };
     void run();
     return () => {
