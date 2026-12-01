@@ -22,6 +22,7 @@ use super::FLUID_ID;
 use super::access::Workdir;
 use super::acp::{self, AcpConfig};
 use super::team;
+use super::tool_servers::McpServerSpec;
 
 const NO_PROVIDER: &str = "No LLM provider selected. Choose one in Settings → General, then save.";
 
@@ -48,6 +49,8 @@ pub(crate) struct FluidAgent {
     cwd: Option<Workdir>,
     /// The team to run when the request names one (ADR-0055); resolved by the route.
     team: Option<Team>,
+    /// The project's MCP servers, declared in `session/new` (ADR-0057).
+    tool_servers: Vec<McpServerSpec>,
 }
 
 impl FluidAgent {
@@ -56,12 +59,19 @@ impl FluidAgent {
             settings_path: settings_path.to_path_buf(),
             cwd,
             team: None,
+            tool_servers: Vec::new(),
         }
     }
 
     /// Runs this team's lead instead of the selected provider.
     pub(crate) fn with_team(mut self, team: Option<Team>) -> Self {
         self.team = team;
+        self
+    }
+
+    /// Declares the project's MCP servers (a pharo project's PLexus server) in every run.
+    pub(crate) fn with_tool_servers(mut self, servers: Vec<McpServerSpec>) -> Self {
+        self.tool_servers = servers;
         self
     }
 }
@@ -97,11 +107,13 @@ impl FluidAgent {
         let settings_path = self.settings_path.clone();
         let cwd = self.cwd.clone();
         let team = self.team.clone();
+        let tool_servers = self.tool_servers.clone();
         Box::pin(async move {
             if let Some(wanted) = &request.team {
                 return match team {
                     Some(team) if team.id == *wanted => {
-                        team::run_lead(&settings_path, cwd, team, request, progress).await
+                        team::run_lead(&settings_path, cwd, team, tool_servers, request, progress)
+                            .await
                     }
                     _ => Err(PluginError::new(
                         FLUID_ID,
@@ -134,6 +146,7 @@ impl FluidAgent {
                 ),
                 run_key: None,
                 team_lead: None,
+                tool_servers,
             };
             acp::run(request.clone(), config, progress).await
         })

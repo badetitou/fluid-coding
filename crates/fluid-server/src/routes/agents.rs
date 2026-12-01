@@ -210,7 +210,8 @@ pub(crate) async fn run(
     let workdir = chat_workdir(&state, &request).await?;
     let root = patch_root(workdir.as_ref());
     let team = requested_team(&state, &id, &request).await?;
-    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team)
+    let tools = agents::tool_servers::for_active_project(&state).await?;
+    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team, tools)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
     let provider = response.agent.clone();
@@ -232,7 +233,8 @@ pub(crate) async fn start(
     let workdir = chat_workdir(&state, &request).await?;
     let root = patch_root(workdir.as_ref());
     let team = requested_team(&state, &id, &request).await?;
-    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team)
+    let tools = agents::tool_servers::for_active_project(&state).await?;
+    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team, tools)
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let conversation_id = request
         .conversation_id

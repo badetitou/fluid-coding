@@ -72,6 +72,7 @@ mod tests {
             telemetry: crate::telemetry::RunTelemetry::disabled(),
             run_key: None,
             team_lead: None,
+            tool_servers: Vec::new(),
         });
         let manifest = agent.manifest();
         manifest.validate().expect("valid manifest");

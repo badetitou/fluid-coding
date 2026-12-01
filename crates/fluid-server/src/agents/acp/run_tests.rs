@@ -79,6 +79,7 @@ pub(super) fn config(mode: &str, extra: &[&str], dir: Option<Workdir>) -> AcpCon
         telemetry: RunTelemetry::disabled(),
         run_key: None,
         team_lead: None,
+        tool_servers: Vec::new(),
     }
 }
 

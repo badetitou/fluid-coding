@@ -13,6 +13,7 @@ mod fluid;
 pub(crate) mod run_span;
 mod runs;
 pub(crate) mod team;
+pub(crate) mod tool_servers;
 
 pub(crate) use access::Workdir;
 pub(crate) use acp::answer_question;
@@ -65,29 +66,28 @@ pub(crate) fn build(
     settings_path: &Path,
     cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
-    build_with_team(id, settings_path, cwd, None)
+    build_with_team(id, settings_path, cwd, None, Vec::new())
 }
 
-/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0055).
+/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0055), and `tools` are
+/// the project's MCP servers the run declares in `session/new` (ADR-0057).
 pub(crate) fn build_with_team(
     id: &str,
     settings_path: &Path,
     cwd: Option<Workdir>,
     team: Option<fluid_core::Team>,
+    tools: Vec<tool_servers::McpServerSpec>,
 ) -> Option<Box<dyn AgentPort>> {
+    let target = (settings_path, cwd, tools);
     match id {
         FLUID_ID => Some(Box::new(
-            FluidAgent::new(settings_path, cwd).with_team(team),
+            FluidAgent::new(target.0, target.1)
+                .with_team(team)
+                .with_tool_servers(target.2),
         )),
         FAKE_ID => Some(Box::new(FakeAgent)),
-        OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", settings_path, cwd),
-        CLAUDE_CODE_ID => configured(
-            CLAUDE_CODE_ID,
-            "claude",
-            "Claude Code CLI",
-            settings_path,
-            cwd,
-        ),
+        OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", target),
+        CLAUDE_CODE_ID => configured(CLAUDE_CODE_ID, "claude", "Claude Code CLI", target),
         _ => None,
     }
 }
@@ -96,8 +96,7 @@ fn configured(
     id: &str,
     provider_id: &str,
     label: &str,
-    settings_path: &Path,
-    cwd: Option<Workdir>,
+    (settings_path, cwd, tools): (&Path, Option<Workdir>, Vec<tool_servers::McpServerSpec>),
 ) -> Option<Box<dyn AgentPort>> {
     let settings = crate::settings::read(settings_path);
     let default = crate::settings::model::PROVIDERS
@@ -118,6 +117,7 @@ fn configured(
         telemetry: RunTelemetry::new(&settings, endpoint_port(), id),
         run_key: None,
         team_lead: None,
+        tool_servers: tools,
     })))
 }
 
@@ -136,6 +136,7 @@ fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManife
         telemetry: RunTelemetry::disabled(),
         run_key: None,
         team_lead: None,
+        tool_servers: Vec::new(),
     })
     .manifest()
 }

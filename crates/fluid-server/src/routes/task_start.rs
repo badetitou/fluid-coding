@@ -69,6 +69,8 @@ pub(crate) async fn start_run_with(
         Some(id) => Some(super::teams::resolve_team(state, id).await?),
         None => None,
     };
+    // A pharo project whose PLexus command cannot start refuses too, before any worktree (ADR-0057).
+    let tools = agents::tool_servers::for_active_project(state).await?;
     let workspace = state.workspace().await;
     let task = workspace
         .tasks
@@ -122,6 +124,7 @@ pub(crate) async fn start_run_with(
         &state.inner.settings_path,
         Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
         team,
+        tools,
     )
     .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
     // The conversation exists before the run, so the dock can open it while the agent works.

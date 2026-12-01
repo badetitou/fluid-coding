@@ -27,7 +27,7 @@ use super::{
     process::Pipes,
     shared::{Shared, Turn},
 };
-use crate::agents::team::BridgeSpec;
+use crate::agents::tool_servers::McpServerSpec;
 
 /// The capabilities fluid declares: file reads and writes it serves itself, and form questions. No
 /// terminal: shell execution stays with the agent.
@@ -47,7 +47,7 @@ pub(super) async fn converse(
     shared: Shared,
     prompt: String,
     model_wanted: Option<String>,
-    bridge: Option<BridgeSpec>,
+    servers: Vec<McpServerSpec>,
 ) -> Result<Turn, agent_client_protocol::Error> {
     let transport = ByteStreams::new(stdin.compat_write(), stdout.compat());
     let on_update = shared.clone();
@@ -137,8 +137,8 @@ pub(super) async fn converse(
                 .client_capabilities(capabilities())
                 .client_info(Implementation::new("fluid-coding", env!("CARGO_PKG_VERSION")));
             cx.send_request(init).block_task().await?;
-            // Only the lead of a team run declares an MCP server: fluid's own bridge (ADR-0055).
-            let servers = bridge.iter().map(mcp_server).collect();
+            // fluid's bridge for a team lead (ADR-0055) and the project's own servers (ADR-0057).
+            let servers = servers.iter().map(mcp_server).collect();
             let session = cx
                 .send_request(NewSessionRequest::new(main.root.clone()).mcp_servers(servers))
                 .block_task()
@@ -197,16 +197,16 @@ pub(super) async fn converse(
         .await
 }
 
-/// fluid's MCP bridge as a stdio server; the token travels in the environment, never in argv.
-fn mcp_server(bridge: &BridgeSpec) -> McpServer {
-    let env = bridge
+/// One stdio server; secrets (the bridge token) travel in the environment, never in argv.
+fn mcp_server(server: &McpServerSpec) -> McpServer {
+    let env = server
         .env
         .iter()
         .map(|(name, value)| EnvVariable::new(name, value))
         .collect();
     McpServer::Stdio(
-        McpServerStdio::new(fluid_core::MCP_SERVER_NAME, &bridge.command)
-            .args(bridge.args.clone())
+        McpServerStdio::new(&server.name, &server.command)
+            .args(server.args.clone())
             .env(env),
     )
 }

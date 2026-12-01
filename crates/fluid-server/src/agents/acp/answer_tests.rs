@@ -29,6 +29,7 @@ fn config(command: &str) -> AcpConfig {
         telemetry: RunTelemetry::disabled(),
         run_key: None,
         team_lead: None,
+        tool_servers: Vec::new(),
     }
 }
 

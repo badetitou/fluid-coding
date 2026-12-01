@@ -30,9 +30,9 @@ mod tests;
 pub(crate) use correlate::delegate_args;
 pub(crate) use delegate::{DelegateError, delegate};
 pub(crate) use lead::run_lead;
-pub(crate) use registry::{BridgeSpec, TeamRun, lookup, stop_children};
 #[cfg(test)]
 pub(crate) use registry::{NewTeamRun, RunGuard, credentials_for, register};
+pub(crate) use registry::{TeamRun, lookup, stop_children};
 
 /// The lead's handle on its team run, carried in `AcpConfig`: the adapter declares the bridge from it
 /// and reports the lead's tool calls to it.
