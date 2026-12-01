@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { impactedCellSchema } from './code-graph';
 import { taskStatusSchema } from './tasks';
+import { trustModeSchema } from './trust';
 
 // `GET /api/now`: the Home aggregate. The wire shape is owned by Rust
 // (`crates/fluid-server/src/routes/now.rs`); fixtures/contracts/now.json is shared with its tests.
@@ -19,7 +20,7 @@ export const nowAgentSchema = z.object({
   taskKey: z.string(),
   status: nowAgentStatusSchema,
   turnCount: z.number().int().nonnegative(),
-  trust: z.enum(['propose', 'edit', 'auto']),
+  trust: trustModeSchema,
   startedAt: z.string(),
   updatedAt: z.string(),
 });

@@ -170,7 +170,7 @@ pub(crate) fn guided(root: &Path, plugins: &[&str]) -> Value {
             "repos": [],
             "languages": [],
             "plugins": plugins,
-            "trust": "propose",
+            "trust": "task",
             "taskProvider": "local"
         }
     })
@@ -189,7 +189,7 @@ pub(crate) fn pharo_chat(remote_url: &str) -> Value {
             "repos": [],
             "languages": [],
             "plugins": [],
-            "trust": "propose",
+            "trust": "task",
             "taskProvider": "github"
         }
     })

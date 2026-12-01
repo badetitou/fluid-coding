@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { repoKeySchema } from './project';
+import { trustModeSchema } from './trust';
 
 // Wire shapes mirror `fluid_core::plugins::edit` and `plugins::agent::TrustMode`.
 // Rust owns the domain; zod validates the untrusted web/agent boundary.
 
-export const trustModeSchema = z.enum(['propose', 'edit', 'auto']);
-export type TrustMode = z.infer<typeof trustModeSchema>;
+export { trustModeSchema, type TrustMode } from './trust';
 
 export const patchHunkSchema = z.object({
   oldStart: z.number().int().positive(),
@@ -39,7 +39,7 @@ export const editListSchema = z.array(patchProposalSchema);
 export type EditList = z.infer<typeof editListSchema>;
 
 export const applyEditRequestSchema = z.object({
-  trust: trustModeSchema.default('propose'),
+  trust: trustModeSchema.default('task'),
 });
 export type ApplyEditRequest = z.infer<typeof applyEditRequestSchema>;
 

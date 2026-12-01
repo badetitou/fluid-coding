@@ -212,7 +212,7 @@ async fn a_member_runs_under_the_leads_call_and_its_events_nest_there() {
     if !python_available() {
         return;
     }
-    let (harness, lead) = harness("nest", &["task-one"], TrustMode::Propose);
+    let (harness, lead) = harness("nest", &["task-one"], TrustMode::Task);
     let credentials = lead_ready(&harness, 1).await;
     let call = bridge_call(&harness, &credentials, "task-one");
     until("the member to start", || harness.log() == ["start"]).await;
@@ -272,7 +272,7 @@ async fn a_second_delegate_waits_for_the_first_member_to_finish() {
     if !python_available() {
         return;
     }
-    let (harness, lead) = harness("serial", &["task-one", "task-two"], TrustMode::Propose);
+    let (harness, lead) = harness("serial", &["task-one", "task-two"], TrustMode::Task);
     let credentials = lead_ready(&harness, 2).await;
     let first = bridge_call(&harness, &credentials, "task-one");
     until("the first member to start", || harness.log() == ["start"]).await;
@@ -304,7 +304,7 @@ async fn stopping_the_run_cancels_the_member_and_then_the_lead() {
     if !python_available() {
         return;
     }
-    let (harness, lead) = harness("stop", &["task-one"], TrustMode::Propose);
+    let (harness, lead) = harness("stop", &["task-one"], TrustMode::Task);
     let credentials = lead_ready(&harness, 1).await;
     let call = bridge_call(&harness, &credentials, "task-one");
     until("the member to start", || harness.log() == ["start"]).await;
@@ -342,7 +342,7 @@ async fn a_delegation_with_no_matching_call_nests_under_a_synthetic_one() {
     if !python_available() {
         return;
     }
-    let (harness, lead) = harness("synthetic", &["task-one"], TrustMode::Propose);
+    let (harness, lead) = harness("synthetic", &["task-one"], TrustMode::Task);
     let credentials = lead_ready(&harness, 1).await;
     touch(&harness.file("gate"));
     // The lead announced `task-one`; the bridge forwards another task, so nothing matches.
@@ -378,7 +378,7 @@ async fn the_lead_declares_the_bridge_in_session_new_and_a_plain_run_declares_no
     let command = format!("python3 {FAKE} mcp");
     let harness = setup("declare", command.clone(), command);
     let workdir = Workdir::Project(harness.dir.clone());
-    let led = start_lead(&harness, workdir.clone(), TrustMode::Propose)
+    let led = start_lead(&harness, workdir.clone(), TrustMode::Task)
         .await
         .expect("join")
         .expect("the lead answers");
@@ -409,7 +409,7 @@ async fn the_lead_declares_the_bridge_in_session_new_and_a_plain_run_declares_no
     );
     // Without a team, the same agent is told about no MCP server.
     let agent = FluidAgent::new(&harness.state.inner.settings_path, Some(workdir));
-    let mut plain = request_for(&harness, TrustMode::Propose);
+    let mut plain = request_for(&harness, TrustMode::Task);
     plain.team = None;
     let answer = agent.run(&plain).await.expect("the plain run answers");
     assert_eq!(answer.messages, ["[]"]);

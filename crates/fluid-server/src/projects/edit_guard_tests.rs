@@ -7,7 +7,7 @@ use axum::{
 use serde_json::json;
 
 #[tokio::test]
-async fn rejects_unsafe_paths_and_propose_trust() {
+async fn rejects_unsafe_paths_task_trust_and_legacy_trust() {
     let workspace = Sandbox::new("reject");
     let state = AppState::try_new_in(workspace.0.clone()).expect("state");
     let router = Router::new().nest("/api", crate::routes::api(state));
@@ -34,10 +34,23 @@ async fn rejects_unsafe_paths_and_propose_trust() {
         &router,
         Method::POST,
         &format!("/api/edits/{id}/apply"),
-        json!({ "trust": "propose" }),
+        json!({ "trust": "task" }),
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    for legacy in ["propose", "edit"] {
+        let (status, body) = call(
+            &router,
+            Method::POST,
+            &format!("/api/edits/{id}/apply"),
+            json!({ "trust": legacy }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let text = body.to_string();
+        assert!(text.contains(&format!("`{legacy}`")), "{text}");
+        assert!(text.contains("task, ask, auto"), "{text}");
+    }
 }
 
 #[tokio::test]

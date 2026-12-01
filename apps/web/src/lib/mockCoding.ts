@@ -126,8 +126,8 @@ export function mockDeleteChatSession(id: string): string {
 
 export function mockApplyEdit(id: string, trust: AgentTrustMode) {
   const parsed = applyEditRequestSchema.parse({ trust });
-  if (parsed.trust === 'propose') {
-    throw new Error('trust `propose` cannot apply edits; choose `edit` or `auto`');
+  if (parsed.trust === 'task') {
+    throw new Error('trust `task` cannot apply edits; choose `ask` or `auto`');
   }
   return applyEditResultSchema.parse({
     checkpointId: stableId('cp', id),

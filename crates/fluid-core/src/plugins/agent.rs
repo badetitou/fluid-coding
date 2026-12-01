@@ -1,16 +1,7 @@
-use super::{PluginError, PluginManifest, edit::PatchProposal};
+use super::{PluginError, PluginManifest, edit::PatchProposal, trust::TrustMode};
 use crate::sessions::{AgentQuestion, AgentTranscript, ToolActivity, ToolStatus};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, future::Future, pin::Pin, sync::Arc};
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum TrustMode {
-    #[default]
-    Propose,
-    Edit,
-    Auto,
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

@@ -2,7 +2,7 @@
 //!
 //! Every agent run is one Agent Client Protocol session over a local agent command (ADR-0054).
 //! In the main checkout an agent never writes repository files: it returns patch proposals, and the
-//! edit plugin applies patches and creates checkpoints. Only in a task worktree, in `edit` or
+//! edit plugin applies patches and creates checkpoints. Only in a task worktree, in `ask` or
 //! `auto` trust, may the agent edit files and run checks there (ADR-0040).
 
 mod access;

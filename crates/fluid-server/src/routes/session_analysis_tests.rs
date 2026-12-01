@@ -68,7 +68,7 @@ pub(super) fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &s
         updated_at: "2026-01-01T00:01:00Z".into(),
         task_key: task_key.into(),
         agent: "fake".into(),
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         back_to_now: None,
         turns: vec![ChatTurn {
             prompt: "Fix the parser".into(),

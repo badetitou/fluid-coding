@@ -44,7 +44,7 @@ pub(super) fn new_run(conversation: &str, progress: Option<Arc<dyn AgentProgress
     NewTeamRun {
         team: team(),
         workdir: None,
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         conversation_id: Some(conversation.into()),
         task_key: "local:1".into(),
         progress,

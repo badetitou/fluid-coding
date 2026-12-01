@@ -7,7 +7,7 @@ interface ReviewBasicsProps {
   onEdit(patch: ProposalPatch): void;
 }
 
-const trustModes = ['propose', 'edit', 'auto'] as const;
+const trustModes = ['task', 'ask', 'auto'] as const;
 const taskProviders = ['local', 'github', 'gitlab'] as const;
 
 export function ReviewBasics({ proposal, onEdit }: ReviewBasicsProps) {

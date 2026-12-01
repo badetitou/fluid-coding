@@ -6,7 +6,7 @@
     "updatedAt": "2026-11-25T10:05:00Z",
     "taskKey": "local:12",
     "agent": "fake",
-    "trust": "propose",
+    "trust": "task",
     "turns": [
       {
         "prompt": "Review the parser changes",

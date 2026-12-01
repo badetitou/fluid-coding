@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn untrusted_trust_default_is_propose() {
-        assert_eq!(TrustMode::default(), TrustMode::Propose);
+        assert_eq!(TrustMode::default(), TrustMode::Task);
     }
 
     #[test]

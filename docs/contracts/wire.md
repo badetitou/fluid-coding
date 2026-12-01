@@ -286,11 +286,12 @@ Routes under `/api`:
 | `POST /edits/propose` | validates and stores a proposal; assigns `edit-N` when `id` is blank |
 | `GET /edits` | lists stored proposals |
 | `GET /edits/{id}` | one proposal |
-| `POST /edits/{id}/apply` | `{ "trust": "edit" | "auto" }`; `propose` is rejected |
+| `POST /edits/{id}/apply` | `{ "trust": "ask" | "auto" }`; `task` is rejected |
 | `GET /checkpoints` | summaries: `id`, `label`, `createdAt`, `files` |
 | `POST /checkpoints/{id}/restore` | `{ "restored": [paths] }` |
 
-`TrustMode` is `propose`, `edit`, `auto` on the wire (snake_case in Rust). Before every write the
+`TrustMode` is `task`, `ask`, `auto` on the wire (ADR-0058); legacy `propose` and `edit` are refused
+with a typed error naming the value and the accepted values. Before every write the
 server creates a checkpoint with the exact prior contents; apply uses a temp sibling plus rename, and
 restore writes checkpoint contents back. Restoring a checkpoint for a previously missing file leaves
 an empty file in this first slice. Checkpoints and proposals are in-memory until persistence lands.
@@ -298,7 +299,7 @@ an empty file in this first slice. Checkpoints and proposals are in-memory until
 ## Agents and narrative
 
 `packages/contracts/src/agents.ts` mirrors the agent, narrative and plugin registry contracts. An
-`AgentRequest` has `taskKey`, `prompt`, `trust` (default `propose`), optional `files` and `brief`. An
+`AgentRequest` has `taskKey`, `prompt`, `trust` (default `task`), optional `files` and `brief`. An
 `AgentResponse` has `agent`, `session`, `patches`, `messages` and optional `narrative`. CLI output is
 validated as untrusted JSON before mapping; process failures become typed plugin errors.
 

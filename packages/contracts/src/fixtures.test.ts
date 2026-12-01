@@ -228,7 +228,7 @@ describe('chat sessions fixture', () => {
   it('parses durable conversation turns', () => {
     const sessions = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
     expect(sessions[0]?.turns[0]?.prompt).toBe('Review the parser changes');
-    expect(sessions[0]?.trust).toBe('propose');
+    expect(sessions[0]?.trust).toBe('task');
   });
 
   it('parses the shared summary list with its running flag', () => {

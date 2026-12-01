@@ -48,7 +48,7 @@ describe('agentWorkbenchReducer', () => {
   it('reopens a persisted conversation at its latest turn', () => {
     const loaded = agentWorkbenchReducer(initialAgentWorkbenchState, { type: 'loadSession', value: {
       id: 'chat-1', title: 'Parser', createdAt: '2026-01-01', updatedAt: '2026-01-02',
-      taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [{ prompt: 'Follow up',
+      taskKey: 'local:12', agent: 'fluid', trust: 'task', turns: [{ prompt: 'Follow up',
         agentSession: 'agent-2', messages: ['done'], patches: response.patches,
         narrative: null, createdAt: '2026-01-02', pending: false, tools: [], attachments: [] }],
     } });
@@ -73,14 +73,14 @@ describe('agentWorkbenchReducer', () => {
   it('keeps the viewer mode when reopening a conversation recorded in another mode', () => {
     const loaded = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'auto' }, { type: 'loadSession', value: {
       id: 'chat-2', title: 'Old', createdAt: '2026-01-01', updatedAt: '2026-01-02',
-      taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [],
+      taskKey: 'local:12', agent: 'fluid', trust: 'task', turns: [],
     } });
     expect(loaded.trust).toBe('auto');
   });
 
   it('keeps the chosen mode when a new conversation starts', () => {
-    const reset = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'edit' }, { type: 'reset' });
-    expect(reset.trust).toBe('edit');
+    const reset = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'ask' }, { type: 'reset' });
+    expect(reset.trust).toBe('ask');
   });
 
   it('starts in auto', () => {
