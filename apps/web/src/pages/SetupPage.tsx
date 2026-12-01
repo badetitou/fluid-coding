@@ -1,6 +1,7 @@
+import { Link } from 'react-router-dom';
+import { setupBackTarget } from '../lib/setupBack';
 import { useEffect, useRef, useState } from 'react';
 import type { PluginManifest, SetupProposal } from '@fluid-coding/contracts';
-import { PageHeader } from '../components/PageHeader';
 import { ApplyBar } from '../components/setup/ApplyBar';
 import { ChatForm } from '../components/setup/ChatForm';
 import { DetailsReview } from '../components/setup/DetailsReview';
@@ -34,6 +35,7 @@ export function SetupPage() {
   const missing = proposal ? missingPermissions(proposal, state.allowedPermissions, plugins) : [];
   const detected = phase.kind === 'detected' && proposal;
   const applied = state.applied;
+  const hasProject = (state.status?.projects.length ?? 0) > 0;
   const launchRoot = state.status?.detectedWorkspace?.root ?? null;
 
   // A proposal becomes the visible card: Create applies it, not the field the user typed into.
@@ -102,9 +104,11 @@ export function SetupPage() {
   const otherError = state.error && state.error !== detectError ? state.error : null;
 
   return (
-    <div className="page">
-      <PageHeader title="Create a project" />
-      <div className="setup-one">
+    <main className="welcome-page">
+      <div className="welcome-card setup-one">
+        <Link className="text-link" to={setupBackTarget(hasProject)}>Back</Link>
+        <div className="welcome-brand" aria-hidden="true">f</div>
+        <h1>Create a project</h1>
         {state.status === null && !state.error ? (
           <p className="panel-note" role="status">Reading the local setup status…</p>
         ) : null}
@@ -154,7 +158,7 @@ export function SetupPage() {
         />
         {applied ? (
           <div className="dock-notice" role="status">
-            Project <strong>{applied.projectId}</strong> is active. Opening the map…
+            Project <strong>{applied.projectId}</strong> is active. Opening it now…
             <button
               type="button"
               className="btn btn-small"
@@ -165,6 +169,6 @@ export function SetupPage() {
           </div>
         ) : null}
       </div>
-    </div>
+    </main>
   );
 }

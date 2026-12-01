@@ -8,6 +8,7 @@ import type { AgentIdentity } from '../../lib/agentIdentity';
 import { useTeamPicker } from '../../hooks/useTeamPicker';
 import { ChatField } from './ChatField';
 import { TeamPicker } from './TeamPicker';
+import { INTENT_HINT_ID } from './intakeModel';
 import { shouldSendOnEnter } from './composerModel';
 
 export interface AgentRunFormState {
@@ -45,7 +46,7 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
     <ChatField
       attach={attach}
       view={{ value: state.prompt, label: 'Message to agent (Enter to send, Shift+Enter for a newline)',
-        placeholder: 'Ask about the codebase, fix an issue, or review your changes…', status: '',
+        placeholder: 'Ask about the codebase, fix an issue, or review your changes…', status: '', describedBy: INTENT_HINT_ID,
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
         onTrust: actions.onTrust, onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}

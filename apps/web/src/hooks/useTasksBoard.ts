@@ -7,7 +7,7 @@ import { creationNotice } from '../lib/tasks';
 import { boardTaskContext } from '../lib/taskDrop';
 import { useTeamChoice } from './useTeamChoice';
 import { useTaskArchive } from './useTaskArchive';
-import { announceTaskWorkStarted } from '../lib/agentEvents';
+import { announceTaskWorkStarted, taskCreatedEvent } from '../lib/agentEvents';
 import { initialTaskRefreshState, reduceTaskRefresh } from '../pages/tasks/model';
 
 export function useTasksBoard() {
@@ -47,6 +47,13 @@ export function useTasksBoard() {
     void refresh();
   }, [refresh]);
 
+  // The agent panel created an issue (Create a task): list it without a manual refresh.
+  useEffect(() => {
+    const onCreated = () => void refresh();
+    window.addEventListener(taskCreatedEvent, onCreated);
+    return () => window.removeEventListener(taskCreatedEvent, onCreated);
+  }, [refresh]);
+
   useEffect(() => {
     if (!selectedKey) {
       setBrief(null);
@@ -81,23 +88,6 @@ export function useTasksBoard() {
       }
     },
     [],
-  );
-
-  const merge = useCallback(
-    async (key: string) => {
-      setError(null);
-      setNotice(null);
-      try {
-        const merged = await api.mergeTask(key);
-        setTasks((current) => current.map((task) => (task.key === key ? merged : task)));
-        setNotice(`Merged ${merged.branch ?? key} into the main checkout and closed ${key}.`);
-        bumpChecks();
-        await reloadWorkspace();
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'failed to merge task');
-      }
-    },
-    [bumpChecks, reloadWorkspace],
   );
 
   const create = useCallback(
@@ -193,7 +183,6 @@ export function useTasksBoard() {
     setSelectedKey,
     setShowForm,
     move,
-    merge,
     create,
     start,
     comment,

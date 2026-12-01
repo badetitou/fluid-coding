@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FileTreeNode } from '../../mock/data';
-import { toggledFolder, treeFocusAfterKey, visibleTreeRows } from './model';
+import {
+  toggledFolder,
+  treeFocusAfterKey,
+  visibleTreeRows,
+} from './model';
 
 const file = (path: string, label = path): FileTreeNode => ({
   path,

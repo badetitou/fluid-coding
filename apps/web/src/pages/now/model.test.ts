@@ -1,3 +1,4 @@
+import type { Now } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import { mockNow } from '../../mock/now';
 import {
@@ -5,17 +6,15 @@ import {
   startDisabledReason,
   agentPill,
   confidencePercent,
-  cycleLabel,
   diffHref,
   elapsedLabel,
   fieldError,
   headerTitle,
-  modelHealthSummary,
-  modelHealthTone,
-  modelHealthWarningCount,
-  queueEmpty,
+  needsYouCount,
+  needsYouEmpty,
   shortWorktree,
   shouldRefetch,
+  workingEmpty,
 } from './model';
 
 const base = Date.parse('2026-11-25T10:00:00Z');
@@ -104,70 +103,33 @@ describe('fieldError', () => {
   });
 });
 
-describe('modelHealth', () => {
-  const health: NonNullable<typeof mockNow.modelHealth> = mockNow.modelHealth!;
-
-  it('summarises the server counts without recomputing anything', () => {
-    expect(modelHealthSummary(health, 1)).toBe(
-      '0 cycles · 2 impacted cells · 1 warning',
-    );
-  });
-
-  it('uses the singular for one of each count', () => {
-    const one: typeof health = {
-      ...health,
-      cycles: { count: 1, items: [{ entities: ['a', 'b'] }] },
-      impactedCells: { count: 1, items: [{ id: 'crates:index', distance: 1 }] },
-    };
-    expect(modelHealthSummary(one, 1)).toBe('1 cycle · 1 impacted cell · 1 warning');
-  });
-
-  it('adds the engine warnings to the index/task warnings', () => {
-    const withWarnings: typeof health = {
-      ...health,
-      warnings: { count: 2, items: ['degree: failed', 'cycles: failed'] },
-    };
-    expect(modelHealthWarningCount(mockNow.warnings, withWarnings)).toBe(3);
-    expect(modelHealthWarningCount(mockNow.warnings, null)).toBe(1);
-  });
-
-  it('is neutral only with no cycle, no warning and an available analysis', () => {
-    expect(modelHealthTone(health, 0)).toBe('neutral');
-    expect(modelHealthTone(health, 1)).toBe('warn');
-    expect(modelHealthTone({ ...health, cycles: { count: 1, items: [] } }, 0)).toBe('warn');
-    expect(modelHealthTone(null, 0)).toBe('warn');
-  });
-
-  it('says so when the analysis source failed', () => {
-    expect(modelHealthSummary(null, 2)).toBe('model analysis unavailable · 2 warnings');
-  });
-
-  it('renders a cycle as readable entity names in engine order', () => {
-    expect(
-      cycleLabel(['app::src/Loop.java#Loop#ping', 'app::src/Loop.java#Loop#pong']),
-    ).toBe('ping → pong');
-  });
-});
-
-describe('queueEmpty', () => {
-  const empty = {
+describe('block emptiness', () => {
+  const empty: Now = {
     ...mockNow,
+    currentAgent: null,
+    currentTask: null,
+    toReview: { ...mockNow.toReview, patches: { count: 0, items: [] } },
     reviewQueue: {
       proposedTags: { count: 0, items: [] },
       inReviewTasks: { count: 0, items: [] },
     },
   };
 
-  it('is true when no tag and no task waits', () => {
-    expect(queueEmpty(empty)).toBe(true);
+  it('folds Working when there is no agent run and no task', () => {
+    expect(workingEmpty(empty)).toBe(true);
+    expect(workingEmpty({ ...empty, currentTask: mockNow.currentTask })).toBe(false);
+    expect(workingEmpty({ ...empty, currentAgent: mockNow.currentAgent })).toBe(false);
   });
 
-  it('is false when a proposed tag waits', () => {
-    expect(queueEmpty({ ...empty, reviewQueue: { ...empty.reviewQueue, proposedTags: { count: 1, items: [] } } })).toBe(false);
-  });
-
-  it('is false when an in-review task waits', () => {
-    expect(queueEmpty({ ...empty, reviewQueue: { ...empty.reviewQueue, inReviewTasks: { count: 1, items: [] } } })).toBe(false);
+  it('folds Needs you only when patches, tags and review tasks are all zero', () => {
+    expect(needsYouEmpty(empty)).toBe(true);
+    expect(needsYouCount(empty)).toBe(0);
+    const tags = { ...empty.reviewQueue, proposedTags: { count: 2, items: [] } };
+    expect(needsYouEmpty({ ...empty, reviewQueue: tags })).toBe(false);
+    const review = { ...empty.reviewQueue, inReviewTasks: { count: 1, items: [] } };
+    expect(needsYouCount({ ...empty, reviewQueue: review })).toBe(1);
+    const patches = { ...empty.toReview, patches: { count: 3, items: [] } };
+    expect(needsYouCount({ ...empty, toReview: patches })).toBe(3);
   });
 });
 
@@ -186,12 +148,12 @@ describe('shortWorktree', () => {
 
 describe('diffHref', () => {
   it('encodes the worktree path in the query', () => {
-    expect(diffHref('/work/a b/x')).toBe('/changes?worktree=%2Fwork%2Fa%20b%2Fx');
+    expect(diffHref('/work/a b/x')).toBe('/review/changes?worktree=%2Fwork%2Fa%20b%2Fx');
   });
 
-  it('falls back to /changes without a worktree', () => {
-    expect(diffHref(null)).toBe('/changes');
-    expect(diffHref('')).toBe('/changes');
+  it('falls back to /review/changes without a worktree', () => {
+    expect(diffHref(null)).toBe('/review/changes');
+    expect(diffHref('')).toBe('/review/changes');
   });
 });
 

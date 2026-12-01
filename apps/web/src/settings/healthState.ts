@@ -42,22 +42,22 @@ export function settingsHealthPill(
       };
     case 'loading':
       return {
-        label: 'checking /api/health…',
+        label: 'checking the server…',
         tone: 'muted',
-        title: 'Waiting for the fluid-server health response.',
+        title: 'Waiting for the server.',
       };
     case 'error':
       return {
         label: 'health unavailable',
         tone: 'danger',
-        title: `Could not read /api/health: ${state.message}`,
+        title: `Could not reach the server: ${state.message}`,
       };
     case 'ready': {
       const source = state.health.dataSource === 'real' ? 'real' : 'demo';
       return {
         label: `${serviceLabel(state.health, mode)} · ${sourceLabel(source, mode)}`,
         tone: source === 'real' ? 'good' : 'warn',
-        title: `from /api/health · dataSource ${state.health.dataSource} · project ${state.health.projectId ?? 'none configured'}`,
+        title: `Reported by the server (${state.health.dataSource})`,
       };
     }
   }

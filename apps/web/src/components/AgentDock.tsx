@@ -1,24 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useAgentWorkbench } from '../hooks/useAgentWorkbench';
-import { useWorkspaceFiles } from '../hooks/useWorkspaceFiles';
 import {
   conversationHandoffEvent,
   takePendingConversationHandoff,
   taskWorkStartedEvent,
   takePendingTaskWork,
+  newTaskEvent,
+  takePendingNewTask,
+  showChangesEvent, takePendingShowChanges,
   type ConversationHandoff,
   type TaskWorkStarted,
 } from '../lib/agentEvents';
-import { agentIdentity, displayAgent } from '../lib/agentIdentity';
+import { agentIdentity } from '../lib/agentIdentity';
+import { useIntake } from './agent/IntakeProvider';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
 import { DockHeader } from './agent/DockHeader';
-import { Icon } from './Icon';
-import { AgentActivity } from './agent/AgentActivity';
-import { AgentRunForm } from './agent/AgentRunForm';
-import { AttachControl } from './agent/AttachControl';
-import { ChatWelcome } from './agent/ChatWelcome';
+import { DockChat } from './agent/DockChat';
+import type { DockIntent } from './agent/intakeModel';
 import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
 import { ChatHistory } from './agent/ChatHistory';
@@ -33,7 +33,10 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
   const [sheet, setSheet] = useState<DockSheet>('peek');
   const workbench = useAgentWorkbench();
-  const workspace = useWorkspaceFiles();
+  const [intent, setIntent] = useState<DockIntent>('ask');
+  const [focusRequest, setFocusRequest] = useState(0);
+  const intakeInput = useRef<HTMLTextAreaElement>(null);
+  const intake = useIntake();
   const dockWidth = useDockWidth();
   const { state } = workbench;
   const patches = state.response?.patches ?? [];
@@ -62,6 +65,19 @@ export function AgentDock({ onClose }: AgentDockProps) {
         showRun(detail.conversationId);
       }
     };
+    // Home and Board "New task": Create a task, selected and focused, the panel as a full sheet on a phone.
+    const showNewTask = () => {
+      takePendingNewTask();
+      setTab('chat');
+      setIntent('create');
+      setSheet('full');
+      setFocusRequest((count) => count + 1);
+    };
+    const showChanges = () => { takePendingShowChanges(); setTab('changes'); setSheet('full'); };
+    if (takePendingNewTask()) showNewTask();
+    else if (takePendingShowChanges()) showChanges();
+    window.addEventListener(showChangesEvent, showChanges);
+    window.addEventListener(newTaskEvent, showNewTask);
     const waitingWork = takePendingTaskWork();
     const waitingConversation = takePendingConversationHandoff();
     if (waitingWork) showRun(waitingWork.conversationId);
@@ -71,8 +87,15 @@ export function AgentDock({ onClose }: AgentDockProps) {
     return () => {
       window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
       window.removeEventListener(conversationHandoffEvent, onConversationHandoff);
+      window.removeEventListener(newTaskEvent, showNewTask);
+      window.removeEventListener(showChangesEvent, showChanges);
     };
   }, [workbench.openSession]);
+
+  // The field exists once the Chat tab shows the Create a task intent: focus it after that render.
+  useEffect(() => {
+    if (focusRequest > 0) intakeInput.current?.focus();
+  }, [focusRequest]);
 
   return (
     <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" data-sheet={sheet} style={dockStyle}>
@@ -96,28 +119,8 @@ export function AgentDock({ onClose }: AgentDockProps) {
       {state.notice ? <p className="dock-notice">{state.notice}</p> : null}
 
       {tab === 'chat' ? (
-        <>
-          <div className="dock-scroll chat-scroll">
-            {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome /> : null}
-            <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
-              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running}
-              conversationId={state.activeConversationId} />
-            {patches.length > 0 ? (
-              <button type="button" className="change-summary" onClick={() => setTab('changes')}>
-                <span className="change-summary-icon"><Icon name="diff" size={18} /></span>
-                <span><strong>{patches.length} proposed change{patches.length === 1 ? '' : 's'}</strong>
-                  <small>Review the diff before applying</small></span><b>Review</b>
-              </button>
-            ) : null}
-          </div>
-          <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,
-            prompt: state.prompt, trust: state.trust, busy: running, files: workspace.files.map((file) => file.path) }}
-            actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
-              onTrust: workbench.setTrust, onProvider: workbench.setProvider,
-              onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
-            attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}
-              onRemove={workbench.removeAttachment} />} />
-        </>
+        <DockChat workbench={workbench} intake={intake} intent={intent} onIntent={setIntent}
+          inputRef={intakeInput} onShowChanges={() => setTab('changes')} />
       ) : null}
 
       {tab === 'changes' ? (

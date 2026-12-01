@@ -19,7 +19,7 @@ export function ApplyBar({ canApply, applying, reason, onApply }: ApplyBarProps)
             {applying ? 'Creating…' : 'Create project'}
           </button>
           <span className="panel-note">
-            {reason ?? 'Writes .fluid-coding/project.json, updates the index and opens the map.'}
+            {reason ?? 'Writes .fluid-coding/project.json, then updates the index.'}
           </span>
         </div>
       </div>

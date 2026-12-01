@@ -8,7 +8,8 @@ export type NavMarkName =
   | 'tags'
   | 'tasks'
   | 'teams'
-  | 'settings';
+  | 'settings'
+  | 'more';
 
 /**
  * Distinct stroke glyphs for the narrow rail: each destination gets a shape that
@@ -64,6 +65,13 @@ const shapes: Record<NavMarkName, ReactNode> = {
       <circle cx="4.5" cy="10.5" r="2" />
       <circle cx="19.5" cy="10.5" r="2" />
       <path d="M1.5 18v-.8a3 3 0 0 1 3-3M22.5 18v-.8a3 3 0 0 0-3-3" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5.5" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="18.5" cy="12" r="1.4" />
     </>
   ),
   settings: (

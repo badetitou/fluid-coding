@@ -4,6 +4,7 @@ import type { SetupProjectSummary, SetupStatus } from '@fluid-coding/contracts';
 import { projectsApi } from '../api/projects';
 import { setupApi } from '../api/setup';
 import { errorMessage } from '../lib/agentWorkbench';
+import { welcomeTitle } from './welcome/model';
 
 export function WelcomePage() {
   const [status, setStatus] = useState<SetupStatus | null>(null);
@@ -30,7 +31,7 @@ export function WelcomePage() {
     <main className="welcome-page">
       <section className="welcome-card" aria-labelledby="welcome-title">
         <div className="welcome-brand" aria-hidden="true">f</div>
-        <h1 id="welcome-title">Welcome back</h1>
+        <h1 id="welcome-title">{welcomeTitle(status?.projects.length ?? null)}</h1>
 
         <div className="welcome-actions">
           <Link className="btn btn-primary" to="/setup">Create a new project</Link>

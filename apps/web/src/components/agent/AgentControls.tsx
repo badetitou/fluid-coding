@@ -8,6 +8,7 @@ import {
 } from '@fluid-coding/contracts';
 import { DEFAULT_MODEL, providerModel } from '../../settings/model';
 import { Icon } from '../Icon';
+import { Disclosure } from '../Disclosure';
 
 export interface AgentControlsState {
   /** Run-level trust for this turn; distinct from the project default stored in the manifest. */
@@ -64,6 +65,9 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
 
   return (
     <div className="composer-meta">
+      <div className="composer-lead">
+        {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
+        <Disclosure className="composer-details">
       <div className="composer-chips">
         <label className="composer-chip composer-chip-select" data-kind="mode">
           <select
@@ -112,7 +116,8 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           onClick={actions.onToggleContext}>
           <span aria-hidden="true"><Icon name="context" size={14} /></span> {files}
         </button>
-        {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
+      </div>
+        </Disclosure>
       </div>
       <div className="composer-meta-actions">
         <button type="button" className="composer-icon" aria-label="Task and agent settings"

@@ -11,7 +11,9 @@ const themeCss = readCss(new URL('./theme.css', import.meta.url));
 const SHELL_STYLESHEETS: Array<[string, URL]> = [
   ['styles.css', new URL('../styles.css', import.meta.url)],
   ['styles/mobile.css', new URL('../styles/mobile.css', import.meta.url)],
+  ['styles/dock-intake.css', new URL('../styles/dock-intake.css', import.meta.url)],
   ['styles/now-chat-cards.css', new URL('../styles/now-chat-cards.css', import.meta.url)],
+  ['styles/stage-nav.css', new URL('../styles/stage-nav.css', import.meta.url)],
   ['styles/pairing.css', new URL('../styles/pairing.css', import.meta.url)],
 ];
 

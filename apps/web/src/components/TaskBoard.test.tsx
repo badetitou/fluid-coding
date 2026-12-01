@@ -32,7 +32,7 @@ describe('TaskBoard', () => {
         selectedKey={null}
         onSelect={noop}
         onDrop={noop}
-        actions={{ onAdvance: noop, onDelete: noop, onArchive: noop, onReview: noop, onMerge: noop }}
+        actions={{ onAdvance: noop, onDelete: noop, onArchive: noop, onReview: noop }}
       />,
     );
     expect(markup).toContain('data-status="todo" data-droppable="false"');
@@ -49,7 +49,7 @@ describe('TaskBoard', () => {
         selectedKey={null}
         onSelect={noop}
         onDrop={noop}
-        actions={{ onAdvance: noop, onDelete: noop, onArchive: noop, onReview: noop, onMerge: noop }}
+        actions={{ onAdvance: noop, onDelete: noop, onArchive: noop, onReview: noop }}
         checks={{ 'github:o/r#1': 'success' }}
       />,
     );

@@ -12,7 +12,7 @@ export type { ModelAnalysisState };
 function makeLoader(): ModelAnalysisLoader {
   return createModelAnalysisLoader(() =>
     apiMode === 'mock'
-      ? Promise.reject(new Error('The analysis needs the server: run with VITE_API_MODE=server.'))
+      ? Promise.reject(new Error('Connect to the fluid-coding server to use this.'))
       : getJson<unknown>(modelAnalysisPath),
   );
 }

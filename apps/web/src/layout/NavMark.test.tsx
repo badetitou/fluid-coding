@@ -6,7 +6,7 @@ describe('navigation marks', () => {
   it('renders one distinct outlined glyph per destination', () => {
     const markup = navMarkNames.map((name) => renderToStaticMarkup(<NavMark name={name} />));
 
-    expect(markup).toHaveLength(8);
+    expect(markup).toHaveLength(9);
     expect(new Set(markup).size).toBe(markup.length);
     for (const html of markup) {
       expect(html).toContain('<svg');

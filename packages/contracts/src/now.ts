@@ -46,6 +46,7 @@ export const nowNextTaskSchema = z.object({
 export const nowPendingPatchSchema = z.object({
   id: z.string(),
   taskKey: z.string(),
+  branch: z.string().nullable(),
   summary: z.string(),
   fileCount: z.number().int().nonnegative(),
 });

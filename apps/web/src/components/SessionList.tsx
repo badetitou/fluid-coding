@@ -60,7 +60,7 @@ export function SessionList({
               className="session-analyse text-link"
               to={analysisHref([session.id])}
             >
-              Analyser
+              Analyze
             </Link>
           ) : null}
           {onDelete ? (

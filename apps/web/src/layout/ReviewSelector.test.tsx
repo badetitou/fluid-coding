@@ -17,8 +17,10 @@ vi.mock('react', async (importOriginal) => {
     },
   };
 });
+const navigate = vi.fn();
 const select = vi.fn<(branch: string | null) => Promise<ReviewState>>();
 vi.mock('../api/review', () => ({ reviewApi: { get: vi.fn(), select: (b: string | null) => select(b) } }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('../app/WorkspaceDataProvider', () => ({
   useWorkspace: () => ({ generation: 1, repo: { branch: 'main' } }),
   useReloadWorkspace: () => () => Promise.resolve(),
@@ -58,11 +60,17 @@ describe('ReviewSelector', () => {
     expect(ReviewSelector()).toBeNull();
   });
 
-  it('shows the reviewed branch and the review badge', () => {
+  it('offers "Review a branch" and no branch label while reviewing nothing', () => {
+    seeded = { active: null, options: [main, feature] };
+    const tree = ReviewSelector();
+    expect(find(tree, (p) => p.className === 'review-label')?.children).toBe('Review a branch');
+    expect(find(tree, (p) => p['data-reviewing'] === false)).not.toBeNull();
+  });
+
+  it('shows the reviewed branch as the scope', () => {
     seeded = { active: { branch: 'feat/x', path: '/w', base: 'main', taskKey: null }, options: [main, feature] };
     const tree = ReviewSelector();
-    expect(find(tree, (p) => p.className === 'review-label')?.children).toBe('feat/x');
-    expect(find(tree, (p) => p.className === 'review-badge')?.children).toBe('review');
+    expect(find(tree, (p) => p.className === 'review-label')?.children).toBe('Reviewing feat/x');
     expect(find(tree, (p) => p['data-reviewing'] === true)).not.toBeNull();
   });
 

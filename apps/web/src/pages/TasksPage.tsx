@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { announceNewTask } from '../lib/agentEvents';
 import type { TaskSource } from '@fluid-coding/contracts';
 import { PageHeader } from '../components/PageHeader';
 import { ArchivedTasks } from '../components/ArchivedTasks';
@@ -49,7 +50,6 @@ export function TasksPage() {
     onDelete: archive.request,
     onArchive: (key) => void archive.archiveNow(key),
     onReview: (task) => void review.review(task),
-    onMerge: (key) => void board.merge(key),
   };
   return (
     <div className="page page-tasks">
@@ -67,8 +67,11 @@ export function TasksPage() {
             >
               {archive.showArchived ? 'Back to board' : 'Archived'}
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => board.setShowForm(true)}>
-              New issue
+            <button type="button" className="btn" onClick={() => board.setShowForm(true)}>
+              Write an issue
+            </button>
+            <button type="button" className="btn btn-primary" onClick={announceNewTask}>
+              New task
             </button>
           </>
         }

@@ -1,7 +1,5 @@
-import { NowGrid } from './NowGrid';
-
-/** Fixed heights per card position, so the first load does not shift the layout when data arrives. */
-const HEIGHTS = [210, 230, 190, 260, 120, 140];
+/** Heights of the three blocks, so the first load does not shift the layout when data arrives. */
+const HEIGHTS = [190, 150, 170];
 
 function SkeletonPanel({ height }: { height: number }) {
   return (
@@ -18,11 +16,13 @@ function SkeletonPanel({ height }: { height: number }) {
   );
 }
 
-/** Placeholder for the first load: six panels in the same grid as the loaded page. */
+/** Placeholder for the first load: three panels in the same stack as the loaded page. */
 export function NowSkeleton() {
   return (
-    <div className="now-loading" aria-busy="true" role="status" aria-label="Loading Home">
-      <NowGrid slots={HEIGHTS.map((height) => <SkeletonPanel key={height} height={height} />)} />
+    <div className="now-loading now-blocks" aria-busy="true" role="status" aria-label="Loading Home">
+      {HEIGHTS.map((height) => (
+        <SkeletonPanel key={height} height={height} />
+      ))}
     </div>
   );
 }

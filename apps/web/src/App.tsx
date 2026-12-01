@@ -1,10 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { FirstRunGate } from './app/FirstRunGate';
 import { WorkspaceDataProvider } from './app/WorkspaceDataProvider';
 import { Shell } from './layout/Shell';
 import { NowPage } from './pages/NowPage';
+import { legacyRedirects } from './layout/navModel';
 import { PairPage } from './pages/PairPage';
+import { ReviewPage } from './pages/ReviewPage';
 
 // Every route except the home page loads on demand, keeping the initial JS within the 150 KiB budget
 // (docs/quality/performance.md). The home page stays eager because it is the first screen.
@@ -18,6 +20,12 @@ const SetupPage = lazy(() => import('./pages/SetupPage').then((module) => ({ def
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })));
 const SessionAnalysisPage = lazy(() => import('./pages/SessionAnalysisPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+
+/** Old routes keep their query (?patch=, ?ids=) so a bookmark still lands on the same review scope. */
+function KeepSearchRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
 
 function WorkspaceDataLayout() {
   return (
@@ -44,20 +52,26 @@ function AppRoutes() {
       <FirstRunGate>
         <Routes>
           <Route path="welcome" element={<Suspense fallback={null}><WelcomePage /></Suspense>} />
+          <Route path="setup" element={<Suspense fallback={null}><SetupPage /></Suspense>} />
           <Route element={<WorkspaceDataLayout />}>
             <Route element={<Shell />}>
               <Route index element={<NowPage />} />
-              <Route path="structure" element={<StructurePage />} />
+              <Route path="review" element={<ReviewPage />}>
+                <Route index element={<KeepSearchRedirect to="changes" />} />
+                <Route path="changes" element={<ChangesPage />} />
+                <Route path="structure" element={<StructurePage />} />
+                <Route path="analysis" element={<SessionAnalysisPage />} />
+              </Route>
+              <Route path="board" element={<TasksPage />} />
               <Route path="code" element={<CodePage />} />
-              <Route path="changes" element={<ChangesPage />} />
               <Route path="tags" element={<TagsPage />} />
-              <Route path="tasks" element={<TasksPage />} />
               <Route path="teams" element={<TeamsPage />} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
-              <Route path="analysis" element={<SessionAnalysisPage />} />
+              {Object.entries(legacyRedirects).map(([from, to]) => (
+                <Route key={from} path={from.slice(1)} element={<KeepSearchRedirect to={to} />} />
+              ))}
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/agents" element={<SettingsPage />} />
-              <Route path="setup" element={<SetupPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>

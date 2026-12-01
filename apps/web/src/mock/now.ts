@@ -33,7 +33,9 @@ export const mockNow: Now = nowSchema.parse({
   toReview: {
     patches: {
       count: 1,
-      items: [{ id: 'edit-1', taskKey: 'local:12', summary: 'Tighten the parser', fileCount: 1 }],
+      items: [
+        { id: 'edit-1', taskKey: 'local:12', branch: '12-add-task-tracking', summary: 'Tighten the parser', fileCount: 1 },
+      ],
     },
   },
   reviewQueue: {
