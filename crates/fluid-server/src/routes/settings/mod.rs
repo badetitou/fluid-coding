@@ -14,6 +14,7 @@ use project::project_get;
 use crate::{
     AppState,
     error::ApiError,
+    process_path::child_path,
     settings::{
         self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, claude_models, opencode,
     },
@@ -28,11 +29,7 @@ pub(crate) fn api() -> Router<AppState> {
 pub(crate) async fn general_get(State(state): State<AppState>) -> Json<GeneralSettingsView> {
     let settings = settings::read(&state.inner.settings_path);
     let catalog = installed_catalog().await;
-    Json(settings::view(
-        &settings,
-        std::env::var_os("PATH").as_deref(),
-        &catalog,
-    ))
+    Json(settings::view(&settings, child_path().as_deref(), &catalog))
 }
 
 pub(crate) async fn general_patch(
@@ -47,7 +44,7 @@ pub(crate) async fn general_patch(
     settings::write(path, &config).map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(Json(settings::view(
         &config,
-        std::env::var_os("PATH").as_deref(),
+        child_path().as_deref(),
         &catalog,
     )))
 }
