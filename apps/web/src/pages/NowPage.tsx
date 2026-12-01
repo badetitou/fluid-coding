@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
+import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { useChatSettings } from '../hooks/useChatSettings';
 import { announceNewTask } from '../lib/agentEvents';
 import { NeedsYouBlock } from '../components/now/NeedsYouBlock';
+import { GetStarted } from '../components/now/GetStarted';
+import { getStartedSteps, showGetStarted } from './now/getStarted';
 import { NextBlock } from '../components/now/NextBlock';
 import { WorkingBlock } from '../components/now/WorkingBlock';
 import { NowChatCardsPanel } from '../components/now/NowChatCardsPanel';
@@ -13,6 +17,8 @@ import { useNowActions } from './now/useNowActions';
 
 /** Home: what an agent is doing, what I am working on, what is next, what waits for review. */
 export function NowPage() {
+  const { sessions } = useWorkspace();
+  const chatSettings = useChatSettings();
   const { now, loading, refreshing, error, refetch } = useNow();
   const actions = useNowActions(now, refetch);
   // Captured once per successful load, so elapsed labels never re-render on a timer.
@@ -40,6 +46,7 @@ export function NowPage() {
   }
 
   const nextTask = now.nextTask;
+  const steps = getStartedSteps(now, chatSettings.settings, sessions.length);
 
   return (
     <div className="now-page">
@@ -59,6 +66,10 @@ export function NowPage() {
           </p>
         ) : null}
         <div className="now-blocks">
+          {showGetStarted(steps) ? (
+            <GetStarted steps={steps} nextKey={nextTask?.key ?? null}
+              starting={actions.startingKey !== null} onStart={actions.startWork} />
+          ) : null}
           <WorkingBlock
             agent={now.currentAgent}
             task={now.currentTask}

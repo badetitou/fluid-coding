@@ -1275,3 +1275,12 @@ button.task-parent-chip:hover { color: var(--teal); }
 .status-facts-details { margin-top: 10px; }
 .status-panel-source { margin: 0; color: var(--ink-3); }
 .task-handoff { margin-top: 14px; }
+
+/* Get started checklist (Home, new project) */
+.get-started-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.get-started-step { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; color: var(--ink-2); }
+.get-started-mark { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; color: var(--teal); font-size: var(--fs-sm); }
+.get-started-step[data-done='true'] .get-started-mark { border-color: var(--teal); background: var(--teal-dim); }
+.get-started-step[data-done='true'] .get-started-label { color: var(--ink-3); text-decoration: line-through; }
+.get-started-label { min-width: 0; overflow-wrap: anywhere; }
+.get-started-action { margin-left: auto; }
