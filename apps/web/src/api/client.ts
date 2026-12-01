@@ -13,17 +13,33 @@ export const apiMode: ApiMode = import.meta.env.PROD
     ? 'server'
     : 'mock';
 
+/** A refused request; `code` and `files` are set when the server typed the refusal (for example `main_dirty`). */
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null = null,
+    readonly files: string[] = [],
+  ) {
+    super(message);
+  }
+}
+
 async function readError(response: Response, path: string): Promise<Error> {
   let detail = `${response.status} ${response.statusText}`;
+  let code: string | null = null;
+  let files: string[] = [];
   try {
-    const body = await response.json();
-    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
-      detail = body.error;
+    const body: unknown = await response.json();
+    if (body && typeof body === 'object') {
+      const fields = body as Record<string, unknown>;
+      if (typeof fields['error'] === 'string') detail = fields['error'];
+      if (typeof fields['code'] === 'string') code = fields['code'];
+      if (Array.isArray(fields['files'])) files = fields['files'].filter((file): file is string => typeof file === 'string');
     }
   } catch {
     // Keep the status text when the body is not JSON.
   }
-  return new Error(`${path} failed: ${detail}`);
+  return new ApiRequestError(`${path} failed: ${detail}`, code, files);
 }
 
 export async function sendJson<T>(

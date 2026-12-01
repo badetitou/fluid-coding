@@ -17,6 +17,7 @@ const idle: Parameters<typeof DecisionBar>[0]['decision'] = {
   busy: null,
   refusal: null,
   notice: null,
+  dirtyFiles: null,
   comment: () => Promise.resolve(),
   merge: () => Promise.resolve(),
   discard: () => Promise.resolve(),
@@ -39,6 +40,18 @@ describe('DecisionBar', () => {
     expect(html).toContain('href="https://x/pull/1"');
     expect(html).toContain('Open pull request');
     expect(html).not.toContain('>Comment<');
+  });
+  it('disables merge and says why when no file changed', () => {
+    const html = render(task, idle, 0);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Merge into main/);
+    expect(html).toContain('Nothing to merge: no file changed');
+  });
+  it('lists the dirty files of main with a retry above the actions', () => {
+    const html = render(task, { ...idle, dirtyFiles: ['src/a.ts', 'README.md'] });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('src/a.ts');
+    expect(html).toContain('Retry');
+    expect(html.indexOf('Retry')).toBeLessThan(html.indexOf('Merge into main'));
   });
   it('shows a refusal inline as an alert', () => {
     const html = render(task, { ...idle, refusal: 'The main checkout has uncommitted changes.' });
