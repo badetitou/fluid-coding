@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-25
-- Amended by: [ADR-0021](./ADR-0021-forge-home-outside-workspace.md) (forge secret store path)
+- Amended by: [ADR-0021](./ADR-0021-forge-home-outside-workspace.md) (forge secret store path), and
+  below (#209, opening a pull request)
 
 ## Context
 
@@ -121,3 +122,19 @@ second notion of "what changed".
 - The zod `pluginKindSchema` / `pluginPermissionSchema` lists in `agents.ts` must include `forge`,
   `forge:read` and `forge:write` for generic manifest validation; `forge.ts` provides
   `forgeManifestSchema` in the meantime.
+
+## Amendment (#209): opening a pull request from a task
+
+The server may now **create** a pull request (GitHub `POST /pulls`) or merge request (GitLab
+`POST /merge_requests`) for a task branch, through the same token-bearing `ForgeService`. This adds
+two boundaries, both outside `fluid-core`:
+
+- `fluid-index::push_branch` pushes the task branch to `origin` (`--set-upstream`, never forced, no
+  credential prompt). git's own message is returned when it refuses.
+- `POST /api/tasks/{key}/pull-request` pushes, then creates the request with the task's title and body
+  (`pull_request_text` in `fluid-core`; only forge tasks write `Closes #N`). The task keeps its status.
+  A local task records the URL in its `pull_requests` link. `GET` on the same path tells the decision
+  bar which forge has a connected account, so it offers Open pull request or Merge into main.
+- Refused writes carry the forge's own message (`message` and `errors` of the response body), never a
+  URL, header or token. Reads and the other writes keep their fixed messages.
+

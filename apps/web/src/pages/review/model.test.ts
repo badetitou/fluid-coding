@@ -39,6 +39,33 @@ describe('decisionPlan', () => {
   });
 });
 
+describe('decisionPlan with a forge account', () => {
+  it('opens a pull request instead of merging', () => {
+    expect(decisionPlan(local, 3, 'github')).toEqual({
+      integration: { kind: 'open', provider: 'github' },
+      canComment: true,
+      blocked: null,
+      pending: false,
+    });
+  });
+  it('still refuses an empty branch or a task not in review', () => {
+    expect(decisionPlan(local, 0, 'gitlab').blocked).toMatch(/nothing to open a pull request/);
+    expect(decisionPlan({ ...local, status: 'in_progress' }, 2, 'github').blocked).toMatch(/not in review/);
+  });
+  it('links the request once it exists, whatever the forge', () => {
+    const linked = { ...local, links: { pullRequests: ['https://x/pull/2'] } };
+    expect(decisionPlan(linked, 3, 'github').integration).toEqual({ kind: 'pull-request', url: 'https://x/pull/2' });
+  });
+  it('lets a forge task without a request open one', () => {
+    expect(decisionPlan({ ...local, source: 'github' }, 1, 'github').integration.kind).toBe('open');
+  });
+  it('shows the forge message of a refused request', () => {
+    const message = '/tasks/x/pull-request failed: A pull request already exists for badetitou:work.';
+    expect(refusalMessage('pull-request', message)).toBe('A pull request already exists for badetitou:work.');
+    expect(refusalMessage('pull-request', '/t failed: could not push w: remote: denied')).toMatch(/could not be pushed. remote: denied/);
+  });
+});
+
 describe('refusalMessage', () => {
   it('strips the request path', () => {
     expect(serverReason('/tasks/local%3A14/merge failed: boom')).toBe('boom');

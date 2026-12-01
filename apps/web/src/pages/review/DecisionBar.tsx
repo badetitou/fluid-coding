@@ -85,6 +85,10 @@ export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
           <button type="button" className="btn btn-primary" disabled={working || plan.pending} onClick={() => void decision.merge(plan.blocked)}>
             {busy === 'merge' ? 'Merging…' : plan.pending ? 'Reading changes…' : 'Merge into main'}
           </button>
+        ) : integration.kind === 'open' ? (
+          <button type="button" className="btn btn-primary" disabled={working || plan.pending} onClick={() => void decision.openRequest(plan.blocked)}>
+            {busy === 'pull-request' ? 'Opening…' : plan.pending ? 'Reading changes…' : 'Open pull request'}
+          </button>
         ) : integration.url ? (
           <a className="btn btn-primary" href={integration.url} target="_blank" rel="noreferrer">
             Open pull request ↗

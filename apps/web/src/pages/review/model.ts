@@ -2,15 +2,24 @@ import type { Task } from '@fluid-coding/contracts';
 import type { DeleteConfirmation } from '../../lib/taskDelete';
 import { takesReviewComment } from '../../lib/taskComment';
 
-export type DecisionAction = 'comment' | 'merge' | 'discard';
+export type DecisionAction = 'comment' | 'merge' | 'pull-request' | 'discard';
 
-/** What the bar offers for a task: merge locally, open the pull request on a forge, or neither. */
-export type Integration = { kind: 'merge' } | { kind: 'pull-request'; url: string | null };
+/** The forge with a connected account for the project, as the server reports it. */
+export type ForgeProvider = 'github' | 'gitlab';
+
+/**
+ * What the bar offers for a task: merge locally, open a pull request on the connected forge, link
+ * the request that exists, or neither.
+ */
+export type Integration =
+  | { kind: 'merge' }
+  | { kind: 'open'; provider: ForgeProvider }
+  | { kind: 'pull-request'; url: string | null };
 
 export interface DecisionPlan {
   integration: Integration;
   canComment: boolean;
-  /** Why a local merge is refused before asking the server; null when it may be tried. */
+  /** Why a merge or a pull request is refused before asking the server; null when it may be tried. */
   blocked: string | null;
   /** The scoped diff is still loading: merge waits instead of judging an empty list. */
   pending: boolean;
@@ -19,20 +28,24 @@ export interface DecisionPlan {
 type PlanTask = Pick<Task, 'source' | 'status' | 'branch'> & { links: Pick<Task['links'], 'pullRequests'> };
 
 /** The decision bar's choices for the task under review; `changedFiles` is the scoped diff size. */
-export function decisionPlan(task: PlanTask, changedFiles: number | null): DecisionPlan {
+export function decisionPlan(task: PlanTask, changedFiles: number | null, forge: ForgeProvider | null = null): DecisionPlan {
   const canComment = takesReviewComment(task);
-  if (task.source !== 'local') {
-    const url = task.links.pullRequests[0] ?? null;
-    return { integration: { kind: 'pull-request', url }, canComment, blocked: null, pending: false };
+  const linked = task.links.pullRequests[0] ?? null;
+  if (linked || (task.source !== 'local' && !forge)) {
+    return { integration: { kind: 'pull-request', url: linked }, canComment, blocked: null, pending: false };
   }
-  const integration: Integration = { kind: 'merge' };
+  const integration: Integration = forge ? { kind: 'open', provider: forge } : { kind: 'merge' };
+  const verb = forge ? 'open a pull request for' : 'merge';
   if (task.status !== 'in_review') {
-    return { integration, canComment, pending: false, blocked: 'Only a task in review can be merged. It is not in review now.' };
+    const done = forge ? 'send it to the forge' : 'be merged';
+    return { integration, canComment, pending: false, blocked: `Only a task in review can ${done}. It is not in review now.` };
   }
-  if (!task.branch) return { integration, canComment, pending: false, blocked: 'This task has no branch to merge.' };
+  if (!task.branch) {
+    return { integration, canComment, pending: false, blocked: `This task has no branch to ${forge ? 'push' : 'merge'}.` };
+  }
   if (changedFiles === null) return { integration, canComment, blocked: null, pending: true };
   if (changedFiles === 0) {
-    return { integration, canComment, pending: false, blocked: 'Nothing changed on this branch, so there is nothing to merge.' };
+    return { integration, canComment, pending: false, blocked: `Nothing changed on this branch, so there is nothing to ${verb}.` };
   }
   return { integration, canComment, blocked: null, pending: false };
 }
@@ -69,6 +82,11 @@ export function refusalMessage(action: DecisionAction, message: string): string 
   if (action === 'merge') {
     const known = mergeRefusal(lower, reason);
     if (known) return known;
+  }
+  if (action === 'pull-request') {
+    if (lower.includes('only tasks in review')) return 'Only a task in review can open a pull request. It is not in review now.';
+    if (lower.includes('no forge account')) return 'No GitHub or GitLab account is connected to this project. Connect one in Settings.';
+    if (lower.startsWith('could not push')) return `The branch could not be pushed. ${reason.replace(/^could not push [^:]*: /i, '')}`;
   }
   if (action === 'comment') {
     if (lower.includes('blank')) return 'Write a comment before sending it.';
