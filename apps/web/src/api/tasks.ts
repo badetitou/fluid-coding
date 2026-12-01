@@ -182,6 +182,13 @@ export const api = {
       taskSchema.parse(value),
     );
   },
+  /** Removes a local task's worktree and branch and archives the task; failures reject. */
+  discardTask(key: string): Promise<Task> {
+    if (apiMode === 'mock') return api.archiveTask(key);
+    return sendJson<Task>(`/tasks/${taskPath(key)}/discard`, 'POST', {}).then((value) =>
+      taskSchema.parse(value),
+    );
+  },
   /** Merges an in-review local task's branch into the main checkout and marks it done; failures reject. */
   mergeTask(key: string): Promise<Task> {
     if (apiMode === 'mock') {

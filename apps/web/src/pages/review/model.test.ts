@@ -13,7 +13,7 @@ describe('decisionPlan', () => {
     expect(decisionPlan(local, 3)).toEqual({ integration: { kind: 'merge' }, canComment: true, blocked: null, pending: false });
   });
   it('refuses to merge when nothing changed', () => {
-    expect(decisionPlan(local, 0).blocked).toMatch(/Nothing changed/);
+    expect(decisionPlan(local, 0).blocked).toBe('Nothing to merge: no file changed');
   });
   it('waits while the scoped diff has not loaded instead of refusing', () => {
     const plan = decisionPlan(local, null);
@@ -77,7 +77,7 @@ describe('refusalMessage', () => {
 describe('discardConfirmation', () => {
   it('archives a local task and closes a forge one', () => {
     const base = { key: 'local:1', title: 'T' };
-    expect(discardConfirmation({ ...base, source: 'local' }).confirmLabel).toBe('Discard task');
+    expect(discardConfirmation({ ...base, source: 'local' }).confirmLabel).toBe('Discard branch');
     expect(discardConfirmation({ ...base, source: 'github' }).confirmLabel).toBe('Close on GitHub');
     expect(discardConfirmation({ ...base, source: 'gitlab' }).message).toMatch(/GitLab/);
   });
