@@ -26,7 +26,8 @@ pub(crate) fn ignore_invalid_trust(manifest: &mut Value, path: &Path) {
     }
 }
 
-fn repair(slot: &mut Value, path: &Path, field: &str) {
+/// Replaces one invalid trust value with `task`, logging a warning that names the file and field.
+pub(crate) fn repair(slot: &mut Value, path: &Path, field: &str) {
     let valid = slot
         .as_str()
         .is_some_and(|value| value.parse::<TrustMode>().is_ok());
