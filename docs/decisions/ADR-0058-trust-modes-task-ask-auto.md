@@ -32,11 +32,16 @@ permission, or change code and run the checks.
    (`defaultTrust`, a repo's `trust`), a setup request, a stored chat session or an API body — fails
    with the typed `UnknownTrustMode { value }`, whose message names the value and the accepted values
    (`unknown trust mode \`edit\`; accepted values: task, ask, auto`). zod reports the same message.
+5. Exception (#210): when `.fluid-coding/project.json` is loaded, an invalid `defaultTrust` or repo
+   `trust` does not stop the app. The loader ignores it with a `tracing` warning naming the file, the
+   field and the value, and uses `task` — the most restrictive mode, never a wider inherited default.
+   Legacy values are still not mapped to their new equivalents.
 
 ## Consequences
 
-- A project or stored session written before this change no longer loads until its trust value is
-  edited by hand; that is deliberate (no silent fallback). Migration tooling is out of scope (#201).
+- A stored session or API body with a legacy value is still refused. A project file with one loads at
+  `task` with a warning (decision 5); the user raises it again by hand. Migration tooling is out of
+  scope (#201).
 - The browser's saved chat-mode preference is not repository state: an unknown stored value still
   falls back to `auto` there.
 - The dock's mode selector shows the new values; its redesign is a separate issue.

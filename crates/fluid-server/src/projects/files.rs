@@ -67,9 +67,11 @@ pub(crate) fn read_project(
     active_repo: Option<&str>,
 ) -> Result<Option<Project>, RegistryError> {
     let path = root.join(PROJECT_CONFIG_PATH);
-    let Some(manifest) = read_json::<ProjectManifest>(&path)? else {
+    let Some(mut raw) = read_json::<serde_json::Value>(&path)? else {
         return Ok(None);
     };
+    super::trust_repair::ignore_invalid_trust(&mut raw, &path);
+    let manifest: ProjectManifest = serde_json::from_value(raw)?;
     let root_string = root.to_string_lossy().to_string();
     match manifest
         .clone()
