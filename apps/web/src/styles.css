@@ -1268,3 +1268,13 @@ button.task-parent-chip:hover { color: var(--teal); }
   .task-child-status { display: none; }
   .task-card-expand, .task-child-more, .task-parent-row, .task-breadcrumb button { min-height: 40px; }
 }
+
+/* Shared Details disclosure inside tighter hosts. */
+.composer-lead { display: flex; flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.composer-details { align-self: stretch; border: 0; background: none; }
+.composer-details .setup-details-summary { justify-content: flex-start; padding: 2px 4px; font-size: var(--fs-sm); color: var(--ink-2); }
+.composer-details .setup-details-body { padding: 6px 0 2px; }
+.composer-meta { flex-wrap: wrap; align-items: flex-start; }
+.status-facts-details { margin-top: 10px; }
+.status-panel-source { margin: 0; color: var(--ink-3); }
+.task-handoff { margin-top: 14px; }

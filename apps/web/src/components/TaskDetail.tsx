@@ -1,6 +1,7 @@
 import type { Task, TaskBrief } from '@fluid-coding/contracts';
 import { acceptanceProgress } from '../lib/tasks';
 import { takesReviewComment } from '../lib/taskComment';
+import { Disclosure } from './Disclosure';
 import { TaskBreadcrumb } from './TaskBreadcrumb';
 import { TaskDetailActions, type TaskDetailHandlers } from './TaskDetailActions';
 import { TaskNestingPanel, type TaskNesting } from './TaskNestingPanel';
@@ -43,7 +44,7 @@ export function TaskDetail({ task, brief, handlers, nesting }: TaskDetailProps) 
                 </li>
               ))}
             </ul>
-            <h3 className="task-detail-subtitle">Agent handoff</h3>
+            <Disclosure className="task-handoff" note="what the agent reads and checks">
             <div className="kv-list">
               <div className="kv">
                 <span>Read</span>
@@ -58,6 +59,7 @@ export function TaskDetail({ task, brief, handlers, nesting }: TaskDetailProps) 
                 <code>{brief.rules.join(' · ') || '—'}</code>
               </div>
             </div>
+            </Disclosure>
           </>
         ) : (
           <p className="muted">Building the brief…</p>
