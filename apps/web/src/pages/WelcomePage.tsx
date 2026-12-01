@@ -30,7 +30,9 @@ export function WelcomePage() {
     <main className="welcome-page">
       <section className="welcome-card" aria-labelledby="welcome-title">
         <div className="welcome-brand" aria-hidden="true">f</div>
-        <h1 id="welcome-title">Welcome back</h1>
+        <h1 id="welcome-title">
+          {status && status.projects.length > 0 ? 'Welcome back' : 'Welcome to fluid-coding'}
+        </h1>
 
         <div className="welcome-actions">
           <Link className="btn btn-primary" to="/setup">Create a new project</Link>

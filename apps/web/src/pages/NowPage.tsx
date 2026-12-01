@@ -3,6 +3,8 @@ import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { useChatSettings } from '../hooks/useChatSettings';
 import { NowChat } from '../components/now/NowChat';
 import { NeedsYouBlock } from '../components/now/NeedsYouBlock';
+import { GetStarted } from '../components/now/GetStarted';
+import { getStartedSteps, showGetStarted } from './now/getStarted';
 import { NextBlock } from '../components/now/NextBlock';
 import { WorkingBlock } from '../components/now/WorkingBlock';
 import { NowChatCardsPanel } from '../components/now/NowChatCardsPanel';
@@ -92,6 +94,7 @@ export function NowPage() {
   }
 
   const nextTask = now.nextTask;
+  const steps = getStartedSteps(now, chatSettings.settings);
 
   return (
     <div className="now-page" ref={page} data-mode={chatMode.mode}>
@@ -114,6 +117,10 @@ export function NowPage() {
             </p>
           ) : null}
           <div className="now-blocks">
+            {showGetStarted(steps) ? (
+              <GetStarted steps={steps} nextKey={nextTask?.key ?? null}
+                starting={actions.startingKey !== null} onStart={actions.startWork} />
+            ) : null}
             <WorkingBlock
               agent={now.currentAgent}
               task={now.currentTask}

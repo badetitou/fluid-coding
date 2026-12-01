@@ -44,6 +44,7 @@ function AppRoutes() {
       <FirstRunGate>
         <Routes>
           <Route path="welcome" element={<Suspense fallback={null}><WelcomePage /></Suspense>} />
+          <Route path="setup" element={<Suspense fallback={null}><SetupPage /></Suspense>} />
           <Route element={<WorkspaceDataLayout />}>
             <Route element={<Shell />}>
               <Route index element={<NowPage />} />
@@ -57,7 +58,6 @@ function AppRoutes() {
               <Route path="analysis" element={<SessionAnalysisPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/agents" element={<SettingsPage />} />
-              <Route path="setup" element={<SetupPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>
