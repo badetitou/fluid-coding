@@ -12,7 +12,7 @@ use super::{
     registry::{CLAIM_WAIT, NewTeamRun, register},
 };
 use crate::{
-    agents::{FLUID_ID, access::Workdir, acp},
+    agents::{FLUID_ID, access::Workdir, acp, tool_servers::McpServerSpec},
     settings,
     telemetry::{RunTelemetry, endpoint_port},
 };
@@ -21,6 +21,7 @@ pub(crate) async fn run_lead(
     settings_path: &Path,
     cwd: Option<Workdir>,
     team: Team,
+    tool_servers: Vec<McpServerSpec>,
     request: &AgentRequest,
     progress: Option<Arc<dyn AgentProgress>>,
 ) -> Result<AgentResponse, PluginError> {
@@ -64,6 +65,7 @@ pub(crate) async fn run_lead(
         ),
         run_key: None,
         team_lead: Some(LeadLink(Arc::clone(&guard.0))),
+        tool_servers,
     };
     let result = acp::run(led, config, progress).await;
     // The entry goes when the run settles, however it ended.

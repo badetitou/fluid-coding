@@ -307,7 +307,9 @@ Updated: 2026-11-30
 - P0 in `../fluid` requires a branch/PR; not started.
 - SymbolLinker (Structure ids ↔ Model SCIP keys) still needs a real-repo spike.
 - GitLab access-token refresh is not persisted; reconnection is needed after expiration.
-- Live Pharo needs the PLexus/MCP adapter; the static Tonel provider is the POC fallback.
+- Live Pharo: runs in a `pharo` project declare the PLexus `pharo` MCP server in ACP `session/new`
+  (ADR-0057); `pharo-live` observed state in `/api/languages/plugins` and the Agents screen, and an
+  opencode dogfood run, are still to do.
 
 ## Decisions
 

@@ -108,6 +108,7 @@ pub(crate) async fn delegate(
         telemetry: RunTelemetry::new(&settings, endpoint_port(), &seed),
         run_key: Some(key),
         team_lead: None,
+        tool_servers: Vec::new(),
     };
     let started = run_span::now_ms();
     let progress = nested

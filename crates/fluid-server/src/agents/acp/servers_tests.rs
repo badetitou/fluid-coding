@@ -1,0 +1,59 @@
+//! The project's MCP servers reach the agent in `session/new` (ADR-0057).
+
+use std::{path::PathBuf, time::Duration};
+
+use fluid_core::TrustMode;
+use serde_json::Value;
+
+use super::run;
+use super::run_tests::{config, python_available, request, scratch, worktree};
+use crate::agents::tool_servers::McpServerSpec;
+
+#[tokio::test]
+async fn a_run_declares_the_project_servers_in_session_new() {
+    if !python_available() {
+        return;
+    }
+    let dir = scratch("servers");
+    let mut config = config("mcp", &[], worktree(&dir));
+    config.tool_servers = vec![McpServerSpec {
+        name: "pharo".into(),
+        command: PathBuf::from("/usr/local/bin/npx"),
+        args: ["--yes", "@evref-bl/plexus@2.1.0", "mcp", "--project", "."]
+            .map(String::from)
+            .to_vec(),
+        env: Vec::new(),
+    }];
+    let response = tokio::time::timeout(
+        Duration::from_secs(30),
+        run(request(TrustMode::Auto, None), config, None),
+    )
+    .await
+    .expect("the run ends")
+    .expect("the agent answers");
+    let servers: Vec<Value> = serde_json::from_str(&response.messages[0]).expect("servers");
+    assert_eq!(servers.len(), 1, "{servers:?}");
+    assert_eq!(servers[0]["name"], "pharo");
+    assert_eq!(servers[0]["command"], "/usr/local/bin/npx");
+    assert_eq!(servers[0]["args"][1], "@evref-bl/plexus@2.1.0");
+}
+
+#[tokio::test]
+async fn a_run_without_project_servers_declares_none() {
+    if !python_available() {
+        return;
+    }
+    let dir = scratch("no-servers");
+    let response = tokio::time::timeout(
+        Duration::from_secs(30),
+        run(
+            request(TrustMode::Auto, None),
+            config("mcp", &[], worktree(&dir)),
+            None,
+        ),
+    )
+    .await
+    .expect("the run ends")
+    .expect("the agent answers");
+    assert_eq!(response.messages, ["[]"]);
+}

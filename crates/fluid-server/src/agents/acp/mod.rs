@@ -25,6 +25,7 @@ use crate::agents::{
     access::{Access, Workdir},
     runs::STOPPED_BY_USER,
     team::LeadLink,
+    tool_servers::McpServerSpec,
 };
 use crate::telemetry::RunTelemetry;
 use answer::{answer_response, text_response};
@@ -52,6 +53,8 @@ mod live_tests;
 mod run_stop_tests;
 #[cfg(test)]
 mod run_tests;
+#[cfg(test)]
+mod servers_tests;
 
 pub(crate) use questions::answer_question;
 
@@ -72,6 +75,8 @@ pub(crate) struct AcpConfig {
     pub(crate) run_key: Option<String>,
     /// Set for the lead of a team run: the adapter declares fluid's MCP server and allows `delegate`.
     pub(crate) team_lead: Option<LeadLink>,
+    /// The project's own MCP servers (a pharo project's PLexus server), declared in `session/new`.
+    pub(crate) tool_servers: Vec<McpServerSpec>,
 }
 
 impl AcpConfig {
@@ -110,10 +115,16 @@ async fn execute(
     let inbox = questions::Inbox::open(request.conversation_id.as_deref());
     let shared = shared::Shared::new(access, root, progress, inbox, cancelled)
         .with_lead(config.team_lead.clone());
-    let bridge = match &config.team_lead {
-        Some(lead) => Some(lead.0.bridge().map_err(&fail)?),
-        None => None,
-    };
+    let mut servers = config.tool_servers.clone();
+    if let Some(lead) = &config.team_lead {
+        let bridge = lead.0.bridge().map_err(&fail)?;
+        servers.push(McpServerSpec {
+            name: fluid_core::MCP_SERVER_NAME.into(),
+            command: bridge.command,
+            args: bridge.args,
+            env: bridge.env,
+        });
+    }
     let model = config
         .model
         .clone()
@@ -124,7 +135,7 @@ async fn execute(
         shared.clone(),
         build_prompt(&request, access),
         model,
-        bridge,
+        servers,
     )
     .await;
     let stopped = spawned.handle.was_stopped();
