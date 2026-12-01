@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { taskStatusLabels, type Now } from '@fluid-coding/contracts';
 import { shortWorktree } from '../../pages/now/model';
+import { changesHref } from '../../pages/changes/model';
 import { EmptyState } from '../EmptyState';
 import { Panel } from '../Panel';
 import { Pill, type PillTone } from '../Pill';
@@ -75,7 +76,7 @@ function TaskFields({ task }: { task: Task }) {
       <p className="now-deferred">changed files: not available yet</p>
       <p className="now-deferred">checkpoint: not available yet</p>
       <div className="now-actions">
-        <Link className="text-link" to="/changes">
+        <Link className="text-link" to={changesHref(task.branch)}>
           Open worktree diff
         </Link>
       </div>

@@ -36,6 +36,7 @@
         {
           "id": "edit-1",
           "taskKey": "local:12",
+          "branch": "12-tighten-parser",
           "summary": "Tighten the parser",
           "fileCount": 1
         }

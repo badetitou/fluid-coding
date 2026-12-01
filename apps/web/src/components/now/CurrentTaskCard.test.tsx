@@ -45,7 +45,7 @@ describe('CurrentTaskCard', () => {
   it('links the worktree diff to the changes page', () => {
     const html = render(mockNow.currentTask, null);
     expect(html).toContain('Open worktree diff');
-    expect(html).toContain('href="/changes"');
+    expect(html).toContain('href="/changes?review=12-add-task-tracking"');
   });
 
   it('shows the in review pill for a task under review', () => {

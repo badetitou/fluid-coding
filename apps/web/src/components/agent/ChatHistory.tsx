@@ -31,7 +31,7 @@ export function ChatHistory({ sessions, activeId, onOpen, onRename, onDelete }: 
           }}><input aria-label="Conversation title" value={title} onChange={(event) => setTitle(event.target.value)} />
             <button type="submit" disabled={!title.trim()}>Save</button></form> : null}
           <div className="history-actions">
-            <Link className="history-analyse" to={analysisHref([session.id])}>Analyser</Link>
+            <Link className="history-analyse" to={analysisHref([session.id])}>Analyze</Link>
             <button type="button" onClick={() => { setEditing(session.id); setTitle(session.title); }}>Rename</button>
             {confirmDelete === session.id ? <><span>Delete?</span>
               <button type="button" className="is-danger" onClick={() => { onDelete(session.id); setConfirmDelete(null); }}>Confirm</button>

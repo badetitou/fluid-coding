@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
 import { groupByTask } from '../../pages/now/reviewGroups';
+import { changesHref } from '../../pages/changes/model';
 
 type Patches = Now['toReview']['patches'];
 type PendingPatch = Patches['items'][number];
@@ -33,7 +34,7 @@ function PatchRow({
       <p className="muted">{plural(patch.fileCount, 'file')}</p>
       <div className="now-actions">
         <Link
-          to="/changes"
+          to={changesHref(patch.branch)}
           className="btn btn-primary btn-small"
         >
           Review
