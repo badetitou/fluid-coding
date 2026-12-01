@@ -1,11 +1,4 @@
-/* Chats parked on Now (Back to now). The beam is a rotating conic gradient showing through a 2px
-   border of the card, so a running chat frames itself without touching its content. */
-
-@property --now-beam-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
+/* Chats parked on Now (Back to now). The frame comes from the shared chat-beam.css sheet. */
 
 .now-chat-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; min-width: 0; }
 .now-chat-cards-heading { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-3); }
@@ -18,14 +11,6 @@
   border-radius: var(--r-lg);
   background: var(--line);
 }
-
-.now-chat-card[data-running='true'] {
-  background: conic-gradient(from var(--now-beam-angle), var(--line) 0 255deg, var(--teal) 320deg, var(--line) 360deg);
-  box-shadow: 0 0 14px -4px var(--teal-dim);
-  animation: now-chat-beam 3.2s linear infinite;
-}
-
-@keyframes now-chat-beam { to { --now-beam-angle: 360deg; } }
 
 .now-chat-card-body {
   display: flex;
@@ -58,7 +43,3 @@
 .now-chat-card-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-sm); color: var(--ink-3); }
 .now-chat-card-meta code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-chat-card-archive { flex: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .now-chat-card[data-running='true'] { animation: none; }
-}

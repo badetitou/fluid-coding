@@ -50,3 +50,23 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* The active conversation borrows the shared beam. Its inner surface keeps the status accent and
+   the text readable while the gradient frames the card; finished cards keep the plain .session. */
+.session-body { display: contents; }
+
+.session-list .session[data-running='true'] {
+  padding: 2px;
+  border-color: transparent;
+  border-left-color: transparent;
+}
+
+.session-list .session[data-running='true'] > .session-body {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink-3);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}

@@ -1,6 +1,7 @@
 import type { NowChatCard } from '@fluid-coding/contracts';
 import { cardsHeading } from '../../pages/now/chatCards';
 import { NowChatCardItem } from './NowChatCard';
+import '../../styles/chat-beam.css';
 import '../../styles/now-chat-cards.css';
 
 interface NowChatCardsProps {
