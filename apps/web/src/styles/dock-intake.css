@@ -1,8 +1,10 @@
-/* Agent panel: the Ask / Create a task intent control and the Create a task conversation. */
-.dock-intent { display: grid; gap: 6px; padding: 8px 12px 0; min-width: 0; }
-.dock-intent-switch { display: flex; width: 100%; }
-.dock-intent-switch .filter-btn { flex: 1; min-width: 0; padding: 6px 10px; }
-.dock-intent-hint { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* Agent panel: the auto · Ask · Create a task mode selector and the Create a task conversation. */
+.dock-mode { display: grid; gap: 6px; padding: 8px 12px 0; min-width: 0; }
+.dock-mode-switch { display: flex; width: 100%; }
+/* Labels wrap rather than clip when the panel is narrow; Create a task takes the room it needs. */
+.dock-mode-switch .filter-btn { flex: 1 1 auto; min-width: 0; padding: 6px 10px; white-space: normal; overflow-wrap: anywhere; }
+.dock-mode-switch .filter-btn[data-mode='task'] { flex-grow: 2; }
+.dock-mode-hint { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 
 .intake-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px 0; }
 .intake-notice { margin: 0; }

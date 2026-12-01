@@ -1,11 +1,10 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
-import type { AgentTrustMode } from '@fluid-coding/contracts';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
 import type { ChatSettingsController } from '../../hooks/useChatSettings';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { canSend, hasProposal, sendLabel, sendTitle, shortcutSends } from '../../pages/now/taskComposer';
 import { ChatField } from './ChatField';
-import { INTENT_HINT_ID } from './intakeModel';
+import { MODE_HINT_ID } from './modeModel';
 
 interface IntakeComposerProps {
   controller: TaskComposerController;
@@ -20,8 +19,7 @@ export function IntakeComposer({ controller, chat, inputRef }: IntakeComposerPro
   const workspace = useWorkspaceFiles();
   const proposed = hasProposal(draft, set);
   const hadDraft = useRef(false);
-  // The intake endpoint always runs in task mode with no attached files; keep those chips honest.
-  const trust: AgentTrustMode = 'task';
+  // The intake endpoint sends no attached files; keep the context chip honest.
 
   // When the proposal leaves (created or discarded) its card unmounts: send focus back to the field.
   useEffect(() => {
@@ -49,11 +47,11 @@ export function IntakeComposer({ controller, chat, inputRef }: IntakeComposerPro
           placeholder: offline ? 'Connect to the fluid-coding server to use this' : 'Describe a task for this project…',
           disabled: offline, busy: phase === 'asking',
           canSend: canSend(controller.input, phase, offline, questions.length),
-          inputRef, describedBy: INTENT_HINT_ID, trustDisabled: true, contextDisabled: true, sendAriaLabel: sendLabel(phase),
+          inputRef, describedBy: MODE_HINT_ID, contextDisabled: true, sendAriaLabel: sendLabel(phase),
           sendTitle: sendTitle(offline, questions.length) }}
         actions={{ onChange: controller.setInput, onSubmit: controller.send, onKeyDown,
-          onTrust: () => undefined, onProvider: chat.setProvider, onModel: chat.setModel }}
-        controls={{ trust, settings: chat.settings, files: workspace.files.map((file) => file.path),
+          onProvider: chat.setProvider, onModel: chat.setModel }}
+        controls={{ settings: chat.settings, files: workspace.files.map((file) => file.path),
           command: chat.settings?.effectiveCommand ?? '' }}
       />
     </>

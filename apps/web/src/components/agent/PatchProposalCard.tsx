@@ -38,7 +38,7 @@ export function PatchProposalCard({ patch, trust, applied, onApply }: PatchPropo
         className="btn btn-small patch-apply"
         disabled={!canApply}
         onClick={onApply}
-        title={trust === 'task' ? 'Switch trust to ask or auto to apply' : undefined}
+        title={trust === 'task' ? 'Switch the mode to Ask or auto to apply' : undefined}
       >
         Apply patch
       </button>

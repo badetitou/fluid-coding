@@ -18,7 +18,7 @@ import { useIntake } from './agent/IntakeProvider';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
 import { DockHeader } from './agent/DockHeader';
 import { DockChat } from './agent/DockChat';
-import type { DockIntent } from './agent/intakeModel';
+import { useDockMode } from './agent/useDockMode';
 import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
 import { ChatHistory } from './agent/ChatHistory';
@@ -33,7 +33,8 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
   const [sheet, setSheet] = useState<DockSheet>('peek');
   const workbench = useAgentWorkbench();
-  const [intent, setIntent] = useState<DockIntent>('ask');
+  const dockMode = useDockMode(workbench.setTrust);
+  const { choose: chooseMode, showConversation } = dockMode;
   const [focusRequest, setFocusRequest] = useState(0);
   const intakeInput = useRef<HTMLTextAreaElement>(null);
   const intake = useIntake();
@@ -49,6 +50,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
   useEffect(() => {
     const showRun = (conversationId: string) => {
       setTab('chat');
+      showConversation();
       void workbench.openSession(conversationId);
     };
     const onTaskWorkStarted = (event: Event) => {
@@ -69,7 +71,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
     const showNewTask = () => {
       takePendingNewTask();
       setTab('chat');
-      setIntent('create');
+      chooseMode('task');
       setSheet('full');
       setFocusRequest((count) => count + 1);
     };
@@ -90,9 +92,9 @@ export function AgentDock({ onClose }: AgentDockProps) {
       window.removeEventListener(newTaskEvent, showNewTask);
       window.removeEventListener(showChangesEvent, showChanges);
     };
-  }, [workbench.openSession]);
+  }, [workbench.openSession, chooseMode, showConversation]);
 
-  // The field exists once the Chat tab shows the Create a task intent: focus it after that render.
+  // The field exists once the Chat tab shows the Create a task mode: focus it after that render.
   useEffect(() => {
     if (focusRequest > 0) intakeInput.current?.focus();
   }, [focusRequest]);
@@ -119,7 +121,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
       {state.notice ? <p className="dock-notice">{state.notice}</p> : null}
 
       {tab === 'chat' ? (
-        <DockChat workbench={workbench} intake={intake} intent={intent} onIntent={setIntent}
+        <DockChat workbench={workbench} intake={intake} mode={dockMode.mode} onMode={chooseMode}
           inputRef={intakeInput} onShowChanges={() => setTab('changes')} />
       ) : null}
 
@@ -136,7 +138,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
 
       {tab === 'history' ? (
         <ChatHistory sessions={state.sessions} activeId={state.activeConversationId} running={running}
-          onOpen={(id) => { void workbench.openSession(id); setTab('chat'); }}
+          onOpen={(id) => { void workbench.openSession(id); setTab('chat'); showConversation(); }}
           onRename={(id, title) => void workbench.renameSession(id, title)}
           onDelete={(id) => void workbench.deleteSession(id)} />
       ) : null}

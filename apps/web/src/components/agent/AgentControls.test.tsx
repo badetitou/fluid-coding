@@ -27,24 +27,21 @@ function findSelect(node: ReactNode, label: string): ReactElement<SelectProps> |
 
 function render(settings: AgentControlsState['settings']) {
   const state: AgentControlsState = {
-    trust: 'task', settings, files: 12, busy: false, canSend: true,
+    settings, files: 12, busy: false, canSend: true,
     contextOpen: false, settingsOpen: false,
   };
   return renderToStaticMarkup(
     <AgentControls state={state}
-      actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+      actions={{ onProvider: () => undefined, onModel: () => undefined,
         onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }} />,
   );
 }
 
 describe('agent controls', () => {
-  it('offers the three implemented trust modes and each provider as compact selects', () => {
+  it('offers each provider as a compact select, and no mode chip (the dock selector owns the mode)', () => {
     const markup = render(mockGeneralView());
-    expect(markup).toContain('class="composer-chip composer-chip-select" data-kind="mode"');
-    expect(markup).toContain('aria-label="Agent mode"');
-    for (const mode of ['task', 'ask', 'auto']) {
-      expect(markup).toContain(`value="${mode}"`);
-    }
+    expect(markup).not.toContain('data-kind="mode"');
+    expect(markup).not.toContain('aria-label="Agent mode"');
     expect(markup).toContain('aria-label="LLM provider"');
     for (const id of ['opencode', 'codex', 'claude', 'copilot', 'dsh']) {
       expect(markup).toContain(`value="${id}"`);
@@ -98,12 +95,12 @@ describe('agent controls', () => {
     const view = mockGeneralView();
     const onModel = vi.fn();
     const state: AgentControlsState = {
-      trust: 'task', settings: view, files: 0, busy: false, canSend: true,
+      settings: view, files: 0, busy: false, canSend: true,
       contextOpen: false, settingsOpen: false,
     };
     const tree = AgentControls({
       state,
-      actions: { onTrust: () => undefined, onProvider: () => undefined, onModel,
+      actions: { onProvider: () => undefined, onModel,
         onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined },
     });
     const select = findSelect(tree, 'Model');
@@ -122,26 +119,25 @@ describe('agent controls', () => {
   it('shows the chips inline with no status chip, and disables the ones the intake cannot use', () => {
     const markup = renderToStaticMarkup(
       <AgentControls
-        state={{ trust: 'task', settings: mockGeneralView(), files: 12, busy: false, canSend: true,
+        state={{ settings: mockGeneralView(), files: 12, busy: false, canSend: true,
           contextOpen: false, settingsOpen: false,
-          trustDisabled: true, contextDisabled: true, sendTitle: 'Send with ⌘ or Ctrl Enter' }}
-        actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+          contextDisabled: true, sendTitle: 'Send with ⌘ or Ctrl Enter' }}
+        actions={{ onProvider: () => undefined, onModel: () => undefined,
           onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }}
       />,
     );
     expect(markup).not.toContain('composer-chip-status');
     expect(markup).not.toContain('<details');
-    expect(markup).toMatch(/aria-label="Agent mode"[^>]*disabled/);
+    expect(markup).not.toContain('aria-label="Agent mode"');
     expect(markup).toMatch(/aria-label="Workspace context"[^>]*disabled/);
-    expect(markup).toContain('title="Intake always proposes a draft for your review"');
     expect(markup).toContain('title="Send with ⌘ or Ctrl Enter"');
   });
   it('replaces Send with a Stop button while a run is busy, and only where stopping is offered', () => {
     const busy = (onStop?: () => void) => renderToStaticMarkup(
       <AgentControls
-        state={{ trust: 'task', settings: mockGeneralView(), files: 0, busy: true, canSend: true,
+        state={{ settings: mockGeneralView(), files: 0, busy: true, canSend: true,
           contextOpen: false, settingsOpen: false }}
-        actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+        actions={{ onProvider: () => undefined, onModel: () => undefined,
           onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined, onStop }} />,
     );
     const stopping = busy(() => undefined);

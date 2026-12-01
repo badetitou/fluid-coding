@@ -9,7 +9,6 @@ import type {
   NarrativeResponse,
 } from '@fluid-coding/contracts';
 import type { ApplicablePatch } from './patches';
-import { DEFAULT_AGENT_TRUST } from './agentTrustPref';
 import { clearSentText } from './chatInput';
 
 export interface AgentWorkbenchState {
@@ -42,7 +41,8 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   activeConversationId: null,
   turns: [],
   sessions: [],
-  trust: DEFAULT_AGENT_TRUST,
+  // Create a task, the dock's opening mode; the dock sets it from its mode selector after that.
+  trust: 'task',
   narrativeId: 'deterministic',
   response: null,
   checkpoints: [],

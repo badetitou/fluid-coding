@@ -10,10 +10,10 @@ const view: ChatFieldView = {
 };
 const actions: ChatFieldActions = {
   onChange: () => undefined, onSubmit: () => undefined, onKeyDown: () => undefined,
-  onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
+  onProvider: () => undefined, onModel: () => undefined,
 };
 const controls: ChatFieldControls = {
-  trust: 'task', settings: mockGeneralView(),
+  settings: mockGeneralView(),
   files: ['apps/web/src/App.tsx', 'apps/web/src/pages/NowPage.tsx', 'crates/fluid-server/src/main.rs'],
   command: 'claude -p --output-format json',
 };
@@ -33,9 +33,10 @@ describe('ChatField', () => {
     expect(markup).toContain('class="composer-input"');
     expect(markup).toContain('composer-prompt-mark');
     expect(markup).toContain('aria-label="Describe a task for this project"');
-    for (const label of ['Agent mode', 'LLM provider', 'Model', 'Workspace context', 'Task and agent settings']) {
+    for (const label of ['LLM provider', 'Model', 'Workspace context', 'Task and agent settings']) {
       expect(markup).toContain(`aria-label="${label}"`);
     }
+    expect(markup).not.toContain('aria-label="Agent mode"');
     expect(markup).toContain('aria-label="Send message"');
     expect(markup).not.toContain('composer-chip-status');
     expect(markup).not.toContain('composer-details');
@@ -43,8 +44,7 @@ describe('ChatField', () => {
   });
 
   it('can keep the intake-only chips visible but disabled', () => {
-    const markup = render({ trustDisabled: true, contextDisabled: true });
-    expect(markup).toMatch(/aria-label="Agent mode"[^>]*disabled/);
+    const markup = render({ contextDisabled: true });
     expect(markup).toMatch(/aria-label="Workspace context"[^>]*disabled/);
     expect(markup).toContain('aria-label="LLM provider"');
   });

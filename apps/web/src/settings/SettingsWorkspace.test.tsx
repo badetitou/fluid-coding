@@ -87,7 +87,9 @@ describe('settings workspace', () => {
     expect(markup).toContain('fluid-coding');
     expect(markup).toContain('>demo<');
     expect(markup).toContain('apps/web');
-    expect(markup).toContain('aria-label="default trust"');
+    expect(markup).toContain('aria-label="default mode"');
+    expect(markup).toMatch(/<option value="task"[^>]*>Create a task</);
+    expect(markup).toMatch(/<option value="ask"[^>]*>Ask</);
     expect(markup).toContain('aria-label="plugins"');
     expect(markup).toContain('value="ts-static, rust-static"');
     expect(markup).toContain('Save project settings');

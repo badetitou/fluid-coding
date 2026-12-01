@@ -83,8 +83,8 @@ describe('agentWorkbenchReducer', () => {
     expect(reset.trust).toBe('ask');
   });
 
-  it('starts in auto', () => {
-    expect(initialAgentWorkbenchState.trust).toBe('auto');
+  it('starts at the trust of Create a task, the dock opening mode, so nothing applies before a mode is set', () => {
+    expect(initialAgentWorkbenchState.trust).toBe('task');
   });
 
   it('starts a clean conversation without losing settings or checkpoints', () => {

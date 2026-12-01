@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mockGeneralView } from '../../lib/settingsMock';
-import { agentLabel, focusAfterClose, INTENTS, intentHint } from './intakeModel';
-
-describe('intents', () => {
-  it('offers Ask and Create a task, in that order', () => {
-    expect(INTENTS.map((intent) => intent.label)).toEqual(['Ask', 'Create a task']);
-  });
-
-  it('says what Send does for each intent', () => {
-    expect(intentHint('create', 'fluid')).toContain('Nothing is created until you confirm');
-    expect(intentHint('ask', 'fluid')).toContain('answers questions');
-  });
-});
+import { agentLabel, focusAfterClose } from './intakeModel';
 
 describe('agentLabel', () => {
   it('names the provider, and falls back to the agent name alone', () => {
