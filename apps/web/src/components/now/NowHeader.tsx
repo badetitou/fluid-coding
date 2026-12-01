@@ -26,9 +26,6 @@ export function NowHeader({ title, refreshing, chat = false, onBack }: NowHeader
             Refreshing
           </span>
         ) : null}
-        <Link className="btn" to="/changes">
-          Open change review
-        </Link>
         <Link className="btn" to="/tasks">
           Tasks board
         </Link>

@@ -1,13 +1,24 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { reviewTabs } from '../layout/navModel';
+import { ReviewScopeBar } from './review/ReviewScopeBar';
+import { useReviewScope } from './review/useReviewScope';
 
-/** One review page: Changes, Structure and Session analysis share the active review scope (ADR-0043). */
+/** One review page: Changes, Structure and Session analysis share the active review scope (ADR-0043, ADR-0056). */
 export function ReviewPage() {
+  const scope = useReviewScope();
   return (
     <div className="review-page">
+      <ReviewScopeBar
+        state={scope.state}
+        title={scope.title}
+        error={scope.error}
+        missing={scope.missing}
+        leaving={scope.leaving}
+        onBack={() => void scope.back()}
+      />
       <nav className="review-tabs" aria-label="Review sections">
         {reviewTabs.map((tab) => (
-          <NavLink key={tab.to} to={tab.to} className="review-tab">
+          <NavLink key={tab.to} to={tab.to} replace className="review-tab">
             {tab.label}
           </NavLink>
         ))}

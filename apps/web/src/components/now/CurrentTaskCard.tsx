@@ -74,11 +74,13 @@ function TaskFields({ task }: { task: Task }) {
       </dl>
       <p className="now-deferred">changed files: not available yet</p>
       <p className="now-deferred">checkpoint: not available yet</p>
-      <div className="now-actions">
-        <Link className="text-link" to={diffHref(task.worktree)}>
-          Open worktree diff
-        </Link>
-      </div>
+      {task.worktree ? (
+        <div className="now-actions">
+          <Link className="btn btn-primary btn-small" to={diffHref(task.worktree)}>
+            Review
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

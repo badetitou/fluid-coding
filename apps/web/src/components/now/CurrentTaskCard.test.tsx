@@ -42,11 +42,11 @@ describe('CurrentTaskCard', () => {
     expect(html).not.toContain('Mark in review');
   });
 
-  it('links the worktree diff to the changes page', () => {
+  it('links Review to the task worktree', () => {
     const html = render(mockNow.currentTask, null);
-    expect(html).toContain('Open worktree diff');
+    expect(html).toContain('Review');
     expect(html).toContain(
-      'href="/changes?worktree=%2Fwork%2F.fluid-coding%2Fworktrees%2Flocal-12-1a2b3c4d"',
+      'href="/review/changes?worktree=%2Fwork%2F.fluid-coding%2Fworktrees%2Flocal-12-1a2b3c4d"',
     );
   });
 

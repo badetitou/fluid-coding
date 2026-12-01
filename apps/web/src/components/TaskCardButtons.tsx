@@ -41,7 +41,7 @@ export function TaskCardButtons({ task, actions }: TaskCardButtonsProps) {
           type="button"
           className="task-advance"
           onClick={() => actions.onReview(task)}
-          title="Inspect this task's worktree in Structure, Changes and session analysis"
+          title="Open Review scoped to this task's worktree"
         >
           Review
         </button>
