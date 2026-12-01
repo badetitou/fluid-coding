@@ -48,6 +48,6 @@
 | [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget raised to 160 KB gzip for UI standardisation | accepted |
 | [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol behind `AgentPort` | accepted |
 | [0055](./ADR-0055-team-runs-orchestrated-by-fluid.md) | Team runs are orchestrated by fluid over ACP and one MCP `delegate` tool | proposed |
-| [0056](./ADR-0056-review-starts-on-the-task.md) | Review starts on the task; the topbar selector becomes the "Review a branch" menu | proposed |
+| [0056](./ADR-0056-review-starts-on-the-task.md) | Review starts on the task; the topbar selector becomes the "Review a branch" menu | accepted |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
