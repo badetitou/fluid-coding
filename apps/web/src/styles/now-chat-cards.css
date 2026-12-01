@@ -1,5 +1,4 @@
-/* Chats parked on Now (Back to now). The beam (styles/chat-beam.css) shows through a 2px
-   border of the card, so a running chat frames itself without touching its content. */
+/* Chats parked on Now (Back to now). The frame comes from the shared chat-beam.css sheet. */
 
 .now-chat-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; min-width: 0; }
 .now-chat-cards-heading { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-3); }
@@ -12,8 +11,6 @@
   border-radius: var(--r-lg);
   background: var(--line);
 }
-
-.now-chat-card[data-running='true'] { background: var(--chat-beam-fill); }
 
 .now-chat-card-body {
   display: flex;

@@ -146,6 +146,7 @@ describe('latestSessionForTask', () => {
     taskKey,
     agent: 'fluid',
     turnCount: 1,
+    running: false,
   });
 
   it('picks the newest conversation of the reviewed task only', () => {

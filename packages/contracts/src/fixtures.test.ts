@@ -10,6 +10,7 @@ import {
   changeBriefSchema,
   changesResponseSchema,
   changeTreeNodeSchema,
+  chatSessionListSchema,
   chatSessionSchema,
   codeMatrixSchema,
   impactSchema,
@@ -228,6 +229,11 @@ describe('chat sessions fixture', () => {
     const sessions = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
     expect(sessions[0]?.turns[0]?.prompt).toBe('Review the parser changes');
     expect(sessions[0]?.trust).toBe('propose');
+  });
+
+  it('parses the shared summary list with its running flag', () => {
+    const summaries = chatSessionListSchema.parse(loadFixture('chat-session-summaries.json'));
+    expect(summaries.map((item) => item.running)).toEqual([true, false, false]);
   });
 });
 
