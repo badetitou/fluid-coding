@@ -1,4 +1,4 @@
-import { INTENTS, intentHint, type DockIntent } from './intakeModel';
+import { INTENTS, INTENT_HINT_ID, intentHint, type DockIntent } from './intakeModel';
 
 interface IntentSwitchProps {
   intent: DockIntent;
@@ -18,7 +18,7 @@ export function IntentSwitch({ intent, projectName, onChange }: IntentSwitchProp
           </button>
         ))}
       </div>
-      <p className="dock-intent-hint" id="dock-intent-hint">{intentHint(intent, projectName)}</p>
+      <p className="dock-intent-hint" id={INTENT_HINT_ID}>{intentHint(intent, projectName)}</p>
     </div>
   );
 }

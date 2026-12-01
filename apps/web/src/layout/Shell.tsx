@@ -4,6 +4,7 @@ import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import {
   conversationHandoffEvent, newTaskEvent, openDockEvent, takeNewTaskOpener, taskWorkStartedEvent,
 } from '../lib/agentEvents';
+import { IntakeProvider } from '../components/agent/IntakeProvider';
 import { focusAfterClose } from '../components/agent/intakeModel';
 import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
@@ -46,6 +47,7 @@ export function Shell() {
 
   return (
     <WorkspaceProvider>
+      <IntakeProvider>
       <div className="app-shell" data-rail-position={railPosition}>
         <a className="skip-link" href="#main">
           Skip to content
@@ -66,6 +68,7 @@ export function Shell() {
           <StatusBar />
         </div>
       </div>
+      </IntakeProvider>
     </WorkspaceProvider>
   );
 }

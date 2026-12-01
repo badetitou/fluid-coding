@@ -5,6 +5,7 @@ import type { ChatSettingsController } from '../../hooks/useChatSettings';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { canSend, composerHint, hasProposal, sendLabel, shortcutSends } from '../../pages/now/taskComposer';
 import { ChatField } from './ChatField';
+import { INTENT_HINT_ID } from './intakeModel';
 
 interface IntakeComposerProps {
   controller: TaskComposerController;
@@ -51,7 +52,7 @@ export function IntakeComposer({ controller, projectName, chat, inputRef }: Inta
             : questions.length > 0 ? 'Answer the questions above' : composerHint(projectName),
           disabled: offline, busy: phase === 'asking',
           canSend: canSend(controller.input, phase, offline, questions.length),
-          inputRef, trustDisabled: true, contextDisabled: true, sendAriaLabel: sendLabel(phase) }}
+          inputRef, describedBy: INTENT_HINT_ID, trustDisabled: true, contextDisabled: true, sendAriaLabel: sendLabel(phase) }}
         actions={{ onChange: controller.setInput, onSubmit: controller.send, onKeyDown,
           onTrust: () => undefined, onProvider: chat.setProvider, onModel: chat.setModel }}
         controls={{ trust, settings: chat.settings, files: workspace.files.map((file) => file.path),
