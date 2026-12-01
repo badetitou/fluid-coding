@@ -10,6 +10,20 @@ use crate::{AppState, agents, routes};
 /// How often the queue is checked. Kept short enough to feel responsive, long enough to stay quiet.
 const POLL_INTERVAL: Duration = Duration::from_secs(120);
 
+/// Settles chat turns that a previous server process left pending. Without this, `has_pending_turn`
+/// would block the queue for good, since nothing else settles those turns after a restart.
+pub(crate) fn settle_interrupted_turns(state: &AppState) {
+    let Ok(store) = state.inner.chat_sessions.try_lock() else {
+        tracing::warn!("could not settle interrupted chat turns: chat store busy at startup");
+        return;
+    };
+    match store.settle_interrupted(&crate::time::now_iso()) {
+        Ok(0) => {}
+        Ok(count) => tracing::info!(count, "settled chat turns interrupted by a restart"),
+        Err(error) => tracing::warn!(error = ?error, "could not settle interrupted chat turns"),
+    }
+}
+
 /// Starts the background polling loop. It runs for the lifetime of the server process.
 pub(crate) fn spawn(state: AppState) {
     tokio::spawn(async move {

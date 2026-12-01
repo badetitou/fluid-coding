@@ -48,6 +48,7 @@ pub(crate) use projects::{CreateProjectRequest, ProjectPatch, ProjectRegistry, R
 /// `port` is the loopback port the listener is bound to; it defines the allowed Host and Origin.
 pub fn demo_app(port: u16) -> Result<Router, serde_json::Error> {
     let state = AppState::try_new()?;
+    autowork::settle_interrupted_turns(&state);
     autowork::spawn(state.clone());
     Ok(secured_app(state, security::Policy::from_env(port)))
 }

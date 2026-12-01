@@ -194,6 +194,29 @@ impl ChatSessionStore {
         Ok(())
     }
 
+    /// Settles every pending turn left on disk by a previous server process. Called once at startup,
+    /// before any run exists, so a turn still pending then was interrupted. Returns how many turns
+    /// were settled.
+    pub(crate) fn settle_interrupted(&self, now: &str) -> Result<usize, ChatSessionError> {
+        let mut settled = 0;
+        for mut session in self.read_all()? {
+            let mut changed = false;
+            for turn in session.turns.iter_mut().filter(|turn| turn.pending) {
+                turn.pending = false;
+                turn.messages = vec![format!(
+                    "{RUN_FAILED_PREFIX}The app stopped before this run finished."
+                )];
+                settled += 1;
+                changed = true;
+            }
+            if changed {
+                session.updated_at = now.to_string();
+                self.write(&session)?;
+            }
+        }
+        Ok(settled)
+    }
+
     /// Settles the pending turn of a background run with its error, so the transcript never stays
     /// pending after the run failed.
     pub(crate) fn fail(&self, id: &str, error: &str, now: &str) -> Result<(), ChatSessionError> {
@@ -511,6 +534,36 @@ mod tests {
         assert_eq!(settled.turns.len(), 1);
         assert_eq!(settled.turns[0].prompt, "Add CSV export");
         assert_eq!(settled.title, "Add CSV export");
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn settle_interrupted_clears_every_orphaned_pending_turn() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .start_run(
+                "chat-9",
+                "fluid",
+                &request("Finish the work"),
+                "2026-11-30T10:50:00Z",
+            )
+            .expect("start");
+        assert!(store.has_pending_turn().expect("pending"));
+        let settled = store
+            .settle_interrupted("2026-12-01T10:00:00Z")
+            .expect("settle");
+        assert_eq!(settled, 1);
+        assert!(!store.has_pending_turn().expect("pending"));
+        let turn = &store.get("chat-9").expect("get").turns[0];
+        assert!(!turn.pending);
+        assert!(turn.messages[0].starts_with(RUN_FAILED_PREFIX));
+        assert_eq!(
+            store
+                .settle_interrupted("2026-12-01T10:01:00Z")
+                .expect("again"),
+            0
+        );
         fs::remove_dir_all(root).expect("cleanup");
     }
 
