@@ -5,6 +5,9 @@ use std::{path::Path, process::Command};
 
 use fluid_core::Project;
 
+/// How many uncommitted paths a refusal lists.
+const DIRTY_LIST_LIMIT: usize = 20;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MergeError {
     NoActiveRepo,
@@ -12,6 +15,8 @@ pub enum MergeError {
     UnknownBranch(String),
     /// A merge is already in progress in the main checkout; nothing was touched.
     MergeInProgress,
+    /// The main checkout has uncommitted changes to tracked files; nothing was touched.
+    DirtyMain(Vec<String>),
     /// git refused the merge (conflicts, dirty files, ...). The merge was aborted.
     Git(String),
 }
@@ -24,6 +29,11 @@ impl std::fmt::Display for MergeError {
             Self::MergeInProgress => write!(
                 formatter,
                 "a merge is already in progress in the main checkout"
+            ),
+            Self::DirtyMain(files) => write!(
+                formatter,
+                "the main checkout has uncommitted changes: {}",
+                files.join(", ")
             ),
             Self::Git(message) => write!(formatter, "git could not merge: {message}"),
         }
@@ -50,6 +60,10 @@ pub fn merge_branch(project: &Project, branch: &str) -> Result<(), MergeError> {
     if merge_in_progress(&dir) {
         return Err(MergeError::MergeInProgress);
     }
+    let dirty = dirty_files(&dir)?;
+    if !dirty.is_empty() {
+        return Err(MergeError::DirtyMain(dirty));
+    }
     let output =
         git(&dir, &["merge", "--no-ff", "--no-edit", &full_ref]).map_err(MergeError::Git)?;
     if output.status.success() {
@@ -66,6 +80,23 @@ pub fn merge_branch(project: &Project, branch: &str) -> Result<(), MergeError> {
         let _ = git(&dir, &["merge", "--abort"]);
     }
     Err(MergeError::Git(message))
+}
+
+/// Tracked files with uncommitted changes, capped so a huge checkout stays a short alert.
+fn dirty_files(dir: &Path) -> Result<Vec<String>, MergeError> {
+    let output =
+        git(dir, &["status", "--porcelain", "--untracked-files=no"]).map_err(MergeError::Git)?;
+    if !output.status.success() {
+        return Err(MergeError::Git(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.get(3..))
+        .take(DIRTY_LIST_LIMIT)
+        .map(str::to_string)
+        .collect())
 }
 
 fn merge_in_progress(dir: &Path) -> bool {

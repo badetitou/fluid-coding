@@ -105,3 +105,16 @@ fn an_unknown_branch_is_refused_before_git_merges_anything() {
     assert_eq!(error, MergeError::UnknownBranch("nope".to_string()));
     assert!(!dir.join("b.txt").exists());
 }
+
+#[test]
+fn uncommitted_changes_on_main_are_listed_and_nothing_is_merged() {
+    let (dir, project) = temp_repo("dirty");
+    fs::write(dir.join("a.txt"), "edited\n").expect("write");
+    let error = merge_branch(&project, "work").expect_err("dirty");
+    assert_eq!(error, MergeError::DirtyMain(vec!["a.txt".to_string()]));
+    assert!(!dir.join("b.txt").exists());
+    assert_eq!(
+        fs::read_to_string(dir.join("a.txt")).expect("read"),
+        "edited\n"
+    );
+}

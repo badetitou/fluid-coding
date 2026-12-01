@@ -54,7 +54,7 @@ pub(crate) async fn merge_local(state: &AppState, key: &str) -> Result<Task, Api
         .map_err(|error| ApiError::internal(format!("merge task stopped: {error}")))?
         .map_err(|error| {
             tracing::warn!(task = %key, %error, "merging task branch failed");
-            ApiError::unprocessable(format!("could not merge {branch}: {error}"))
+            ApiError::from(error)
         })?;
 
     let patch = TaskPatch {
