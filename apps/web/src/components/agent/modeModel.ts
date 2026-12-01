@@ -20,19 +20,18 @@ export const DEFAULT_DOCK_MODE: DockMode = 'task';
 export const MODE_HINT_ID = 'dock-mode-hint';
 
 /*
- * The contract still names the trust values propose / edit / auto (renamed to task / ask / auto by the
- * sibling issue). These two tables are the only places that know the old names: the Record types make
- * the typecheck fail once the contract changes, so the rename cannot leave a stale mapping behind.
+ * The contract names the trust values task / ask / auto (ADR-0058), the same ids as the dock modes.
+ * The Record types make the typecheck fail if either side gains or loses a value.
  */
 const MODE_OF_TRUST: Record<AgentTrustMode & ProjectTrust, DockMode> = {
-  propose: 'task',
-  edit: 'ask',
+  task: 'task',
+  ask: 'ask',
   auto: 'auto',
 };
 
 const TRUST_OF_MODE: Record<DockMode, AgentTrustMode> = {
-  task: 'propose',
-  ask: 'edit',
+  task: 'task',
+  ask: 'ask',
   auto: 'auto',
 };
 

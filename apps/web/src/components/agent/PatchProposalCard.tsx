@@ -10,7 +10,7 @@ interface PatchProposalCardProps {
 }
 
 export function PatchProposalCard({ patch, trust, applied, onApply }: PatchProposalCardProps) {
-  const canApply = trust !== 'propose' && !applied;
+  const canApply = trust !== 'task' && !applied;
   return (
     <article className="patch-card" data-applied={applied}>
       <header className="patch-head">
@@ -38,7 +38,7 @@ export function PatchProposalCard({ patch, trust, applied, onApply }: PatchPropo
         className="btn btn-small patch-apply"
         disabled={!canApply}
         onClick={onApply}
-        title={trust === 'propose' ? 'Switch the mode to Ask or auto to apply' : undefined}
+        title={trust === 'task' ? 'Switch the mode to Ask or auto to apply' : undefined}
       >
         Apply patch
       </button>

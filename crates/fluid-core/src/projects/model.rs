@@ -15,15 +15,8 @@ fn default_true() -> bool {
     true
 }
 
-/// Trust default declared by a project and overridable per repository.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum ProjectTrust {
-    #[default]
-    Propose,
-    Edit,
-    Auto,
-}
+/// Trust default declared by a project and overridable per repository. Same values as an agent run.
+pub type ProjectTrust = crate::TrustMode;
 
 /// One checkout inside a project workspace. `key` is stable across sessions.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

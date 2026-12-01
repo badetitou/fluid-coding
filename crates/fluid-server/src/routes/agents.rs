@@ -123,9 +123,9 @@ fn describe_picked(path: &str) -> Result<AttachmentRef, ApiError> {
     Ok(describe_attachment(path))
 }
 
-/// Where a chat run works (ADR-0040). In `edit` or `auto` the run works in the task's worktree: the
+/// Where a chat run works (ADR-0040). In `ask` or `auto` the run works in the task's worktree: the
 /// existing one, or a new one created on the first message of a task that is in the workspace, as Start
-/// work does. `propose`, and a chat that is not about a task, stay read-only in the active project.
+/// work does. `task`, and a chat that is not about a task, stay read-only in the active project.
 async fn chat_workdir(
     state: &AppState,
     request: &AgentRequest,
@@ -133,7 +133,7 @@ async fn chat_workdir(
     let Some(project) = state.inner.projects.read().await.active() else {
         return Ok(None);
     };
-    if request.trust != TrustMode::Propose {
+    if request.trust != TrustMode::Task {
         if let Some(workdir) = task_worktree(state, &project, &request.task_key).await? {
             return Ok(Some(workdir));
         }
@@ -289,7 +289,11 @@ mod tests {
         let bytes = to_bytes(response.into_body(), 1_000_000)
             .await
             .expect("body");
-        (status, serde_json::from_slice(&bytes).expect("json"))
+        // A rejected body (e.g. an unknown trust) is plain text: keep the status, drop the body.
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     #[tokio::test]
@@ -318,12 +322,32 @@ mod tests {
     async fn runs_the_fake_agent_and_returns_a_patch_proposal() {
         let (status, body) = post_json(
             "/fake/run",
-            json!({ "taskKey": "local:12", "prompt": "fix the parser", "trust": "propose" }),
+            // Not a workspace task: `ask` stays in the project instead of creating a worktree.
+            json!({ "taskKey": "chat:fake", "prompt": "fix the parser", "trust": "ask" }),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["agent"], "fake");
         assert_eq!(body["patches"].as_array().expect("patches").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_task_run_returns_no_patch_and_legacy_trust_is_refused() {
+        let (status, body) = post_json(
+            "/fake/run",
+            json!({ "taskKey": "local:12", "prompt": "fix the parser", "trust": "task" }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(body["patches"].as_array().expect("patches").is_empty());
+        for legacy in ["propose", "edit"] {
+            let (status, _) = post_json(
+                "/fake/run",
+                json!({ "taskKey": "local:12", "prompt": "fix", "trust": legacy }),
+            )
+            .await;
+            assert!(status.is_client_error(), "{legacy} gave {status}");
+        }
     }
 
     #[tokio::test]
@@ -337,7 +361,8 @@ mod tests {
                 Request::post("/fake/start")
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
-                        json!({ "taskKey": "local:12", "prompt": "fix the parser" }).to_string(),
+                        json!({ "taskKey": "chat:fake", "prompt": "fix the parser", "trust": "ask" })
+                            .to_string(),
                     ))
                     .expect("request"),
             )
@@ -428,7 +453,7 @@ mod attachment_tests {
             conversation_id: None,
             task_key: "chat".into(),
             prompt: "Summarise the spec".into(),
-            trust: TrustMode::Propose,
+            trust: TrustMode::Task,
             files: Vec::new(),
             brief: None,
         }

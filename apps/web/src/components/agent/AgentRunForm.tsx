@@ -40,7 +40,7 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
     <ChatField
       attach={attach}
       view={{ value: state.prompt, label: 'Message to agent (Enter to send, Shift+Enter for a newline)',
-        placeholder: 'Ask about the codebase, fix an issue, or review your changes…', status: '', describedBy: MODE_HINT_ID,
+        placeholder: 'Ask about the codebase, fix an issue, or review your changes…', describedBy: MODE_HINT_ID,
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
         onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}

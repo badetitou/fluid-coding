@@ -8,23 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(super) enum TrustView {
-    Propose,
-    Edit,
-    Auto,
-}
-
-impl From<ProjectTrust> for TrustView {
-    fn from(trust: ProjectTrust) -> Self {
-        match trust {
-            ProjectTrust::Propose => Self::Propose,
-            ProjectTrust::Edit => Self::Edit,
-            ProjectTrust::Auto => Self::Auto,
-        }
-    }
-}
+/// The project trust, as the settings view shows it. Same wire values as `ProjectTrust`.
+pub(super) type TrustView = ProjectTrust;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -79,7 +64,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
                     languages: repo.languages,
                 })
                 .collect(),
-            TrustView::from(project.settings.default_trust),
+            project.settings.default_trust,
             project.settings.plugins,
             project.settings.tags,
             project.settings.task_providers,
@@ -89,7 +74,7 @@ pub(super) async fn project_get(State(state): State<AppState>) -> Json<ProjectSe
             String::new(),
             fallback_root(),
             Vec::new(),
-            TrustView::Propose,
+            TrustView::Task,
             Vec::new(),
             Vec::new(),
             Vec::new(),

@@ -6,7 +6,6 @@ import {
 } from '@fluid-coding/contracts';
 import { DEFAULT_MODEL, providerModel } from '../../settings/model';
 import { Icon } from '../Icon';
-import { Disclosure } from '../Disclosure';
 
 export interface AgentControlsState {
   settings: GeneralSettingsView | null;
@@ -15,8 +14,6 @@ export interface AgentControlsState {
   canSend: boolean;
   contextOpen: boolean;
   settingsOpen: boolean;
-  /** Home shows its intake hint here; the dock leaves it empty. */
-  status?: string;
   /** Intake sends no files: keep the context chip visible but honest. */
   contextDisabled?: boolean;
   sendTitle?: string;
@@ -43,7 +40,7 @@ interface AgentControlsProps { state: AgentControlsState; actions: AgentControls
 export function AgentControls({ state, actions }: AgentControlsProps) {
   const {
     settings, files, busy, canSend, contextOpen, settingsOpen,
-    status, contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
+    contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
   } = state;
   const overridden = teamActive ? 'The chosen team runs its lead with the lead\'s own provider and model' : undefined;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
@@ -52,9 +49,6 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
 
   return (
     <div className="composer-meta">
-      <div className="composer-lead">
-        {status ? <span className="composer-chip composer-chip-status">{status}</span> : null}
-        <Disclosure className="composer-details">
       <div className="composer-chips">
         <label className="composer-chip composer-chip-select" data-kind="provider" data-overridden={teamActive || undefined}
           title={overridden}>
@@ -90,8 +84,6 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           onClick={actions.onToggleContext}>
           <span aria-hidden="true"><Icon name="context" size={14} /></span> {files}
         </button>
-      </div>
-        </Disclosure>
       </div>
       <div className="composer-meta-actions">
         <button type="button" className="composer-icon" aria-label="Task and agent settings"

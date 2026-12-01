@@ -48,7 +48,7 @@ describe('agentWorkbenchReducer', () => {
   it('reopens a persisted conversation at its latest turn', () => {
     const loaded = agentWorkbenchReducer(initialAgentWorkbenchState, { type: 'loadSession', value: {
       id: 'chat-1', title: 'Parser', createdAt: '2026-01-01', updatedAt: '2026-01-02',
-      taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [{ prompt: 'Follow up',
+      taskKey: 'local:12', agent: 'fluid', trust: 'task', turns: [{ prompt: 'Follow up',
         agentSession: 'agent-2', messages: ['done'], patches: response.patches,
         narrative: null, createdAt: '2026-01-02', pending: false, tools: [], attachments: [] }],
     } });
@@ -73,18 +73,18 @@ describe('agentWorkbenchReducer', () => {
   it('keeps the viewer mode when reopening a conversation recorded in another mode', () => {
     const loaded = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'auto' }, { type: 'loadSession', value: {
       id: 'chat-2', title: 'Old', createdAt: '2026-01-01', updatedAt: '2026-01-02',
-      taskKey: 'local:12', agent: 'fluid', trust: 'propose', turns: [],
+      taskKey: 'local:12', agent: 'fluid', trust: 'task', turns: [],
     } });
     expect(loaded.trust).toBe('auto');
   });
 
   it('keeps the chosen mode when a new conversation starts', () => {
-    const reset = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'edit' }, { type: 'reset' });
-    expect(reset.trust).toBe('edit');
+    const reset = agentWorkbenchReducer({ ...initialAgentWorkbenchState, trust: 'ask' }, { type: 'reset' });
+    expect(reset.trust).toBe('ask');
   });
 
   it('starts at the trust of Create a task, the dock opening mode, so nothing applies before a mode is set', () => {
-    expect(initialAgentWorkbenchState.trust).toBe('propose');
+    expect(initialAgentWorkbenchState.trust).toBe('task');
   });
 
   it('starts a clean conversation without losing settings or checkpoints', () => {
@@ -99,5 +99,29 @@ describe('agentWorkbenchReducer', () => {
     expect(reset.submittedPrompt).toBeNull();
     expect(reset.settings).toEqual(settings);
     expect(reset.checkpoints).toEqual(configured.checkpoints);
+  });
+});
+
+describe('agent chat input after a send', () => {
+  const typed = agentWorkbenchReducer(initialAgentWorkbenchState, { type: 'prompt', value: 'fix the parser' });
+  const sending = agentWorkbenchReducer(typed, {
+    type: 'submit',
+    value: { prompt: 'fix the parser', conversationId: 'chat-1' },
+  });
+
+  it('keeps the text while sending and clears it once the server accepted it', () => {
+    expect(sending.prompt).toBe('fix the parser');
+    expect(agentWorkbenchReducer(sending, { type: 'sent', value: 'fix the parser' }).prompt).toBe('');
+  });
+
+  it('keeps the text when the send fails', () => {
+    const failed = agentWorkbenchReducer(sending, { type: 'error', value: 'no provider' });
+    expect(failed.prompt).toBe('fix the parser');
+    expect(failed.error).toBe('no provider');
+  });
+
+  it('keeps text typed while the send was in progress', () => {
+    const typing = agentWorkbenchReducer(sending, { type: 'prompt', value: 'and the lexer' });
+    expect(agentWorkbenchReducer(typing, { type: 'sent', value: 'fix the parser' }).prompt).toBe('and the lexer');
   });
 });

@@ -60,7 +60,7 @@ pub(super) async fn run(
         conversation_id: None,
         task_key: SCRIPTED_TASK.into(),
         prompt: prompt(&request, &known),
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         files: Vec::new(),
         brief: None,
     };

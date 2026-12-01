@@ -451,7 +451,7 @@ mod tests {
             conversation_id: Some("chat-1".into()),
             task_key: "local:1".into(),
             prompt: prompt.into(),
-            trust: TrustMode::Propose,
+            trust: TrustMode::Task,
             files: Vec::new(),
             brief: None,
         }
@@ -758,6 +758,38 @@ mod tests {
             [1, 2]
         );
         fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn a_stored_session_with_a_legacy_trust_is_refused_by_name() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        store
+            .record(
+                "chat-1",
+                "fake",
+                &request("p"),
+                &response(),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("record");
+        let path = store.path("chat-1").expect("path");
+        let stored = fs::read_to_string(&path).expect("read");
+        for legacy in ["propose", "edit"] {
+            fs::write(
+                &path,
+                stored.replace("\"trust\": \"task\"", &format!("\"trust\": \"{legacy}\"")),
+            )
+            .expect("write");
+            match store.get("chat-1") {
+                Err(ChatSessionError::Json(message)) => {
+                    assert!(message.contains(&format!("`{legacy}`")), "{message}");
+                    assert!(message.contains("task, ask, auto"), "{message}");
+                }
+                other => panic!("{legacy} was not refused: {other:?}"),
+            }
+        }
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

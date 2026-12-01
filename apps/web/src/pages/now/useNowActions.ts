@@ -6,8 +6,8 @@ import { useWorkspace } from '../../app/WorkspaceDataProvider';
 import { savedTeamChoice } from '../../lib/teamChoiceStore';
 import { announceConversationHandoff, announceOpenDock, announceTaskWorkStarted } from '../../lib/agentEvents';
 
-/** Home applies a patch the user clicked Apply on, so it runs at edit trust (propose never applies). */
-const APPLY_TRUST: AgentTrustMode = 'edit';
+/** Home applies a patch the user clicked Apply on, so it runs at ask trust (task never applies). */
+const APPLY_TRUST: AgentTrustMode = 'ask';
 
 export interface NowActions {
   startingKey: string | null;

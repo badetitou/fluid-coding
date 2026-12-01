@@ -19,6 +19,7 @@ export * from './project';
 export * from './setup';
 export * from './settings';
 export * from './theme';
+export { TRUST_MODE_VALUES } from './trust';
 export {
   agentTrustModeSchema,
   type AgentTrustMode,

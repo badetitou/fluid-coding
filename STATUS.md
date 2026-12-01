@@ -55,7 +55,7 @@ Updated: 2026-11-30
 - `crates/fluid-core/src/plugins`: typed plugin contracts and registry — `AgentPort`, `NarrativePort`,
   `LanguagePlugin`, patch/checkpoint types and pure hunk application.
 - Edit slice: `/api/edits/propose`, list/get/apply plus `/api/checkpoints` and restore; workspace
-  traversal is rejected, `propose` cannot apply, and every write checkpoints prior contents. zod
+  traversal is rejected, `task` cannot apply, and every write checkpoints prior contents. zod
   contracts in `packages/contracts/src/edit.ts`.
 - Agent/narrative plugins wired into the server: `fluid`, `fake`, `opencode`, `claude-code` behind
   `AgentPort`, plus `deterministic` and optional CLI LLM narrative behind `NarrativePort`. Routes are
@@ -217,7 +217,7 @@ Updated: 2026-11-30
   double-click-to-reset included); the width is remembered in browser-local shell state. The top bar
   toggles the dock with a small icon-only button. The composer is a compact terminal-style bar
   (`›` prompt, `Enter` to send, `Shift+Enter` for a newline) with chip selects for trust
-  (`propose`/`edit`/`auto`), provider and discovered model, all backed by the same machine-level
+  (`task`/`ask`/`auto`), provider and discovered model, all backed by the same machine-level
   General settings; the unimplemented `@`/`/` hints are gone.
 - The Home task bar and the dock now share the same chat field
   ([ADR-0038](./docs/decisions/ADR-0038-shared-chat-field.md)): `›` prompt line, textarea,
@@ -346,8 +346,10 @@ Updated: 2026-11-30
 - [ADR-0023](./docs/decisions/ADR-0023-forge-issue-creation.md): Board creation goes to the connected
   forge, otherwise to the local kanban; GitLab device scope becomes `api`.
 - [ADR-0010](./docs/decisions/ADR-0010-rust-core-wasm.md): Rust backend, WASM core, FAF budgets.
-- [ADR-0007](./docs/decisions/ADR-0007-change-brief-trust.md): default trust mode is `propose`;
-  `edit`/`auto` are explicit and always checkpoint.
+- [ADR-0058](./docs/decisions/ADR-0058-trust-modes-task-ask-auto.md): trust modes are `task` (default,
+  issue intake, no patches) · `ask` (former `edit`) · `auto`; legacy `propose`/`edit` are refused by name.
+- [ADR-0007](./docs/decisions/ADR-0007-change-brief-trust.md): default trust mode was `propose`
+  (superseded on names by ADR-0058); `ask`/`auto` are explicit and always checkpoint.
 - Structure workbench; map is home, Miller columns inspect.
 - MCP tools first; opencode and Claude Code adapters are POC plugins behind one `AgentPort`.
 - Tags and views are code in `.fluid/`.

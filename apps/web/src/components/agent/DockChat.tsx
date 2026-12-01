@@ -62,7 +62,7 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef, onShowChan
       </div>
       <ModeSelector mode={mode} projectName={repo.name} onChange={onMode} />
       {intakeShown ? (
-        <IntakeComposer controller={intake} projectName={repo.name} inputRef={inputRef}
+        <IntakeComposer controller={intake} inputRef={inputRef}
           chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />
       ) : (
         <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,

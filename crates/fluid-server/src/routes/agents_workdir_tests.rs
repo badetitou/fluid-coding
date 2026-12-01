@@ -17,17 +17,17 @@ fn chat_request(task_key: &str, trust: TrustMode) -> AgentRequest {
 }
 
 #[tokio::test]
-async fn a_chat_message_creates_the_task_worktree_unless_it_is_propose() {
+async fn a_chat_message_creates_the_task_worktree_unless_it_is_task() {
     let path = start_work_workspace();
     let state = AppState::try_new_in(path.clone()).expect("state");
 
-    // Propose never creates a worktree: the task stays read-only in the project.
-    let proposed = chat_workdir(&state, &chat_request("local:1", TrustMode::Propose))
+    // Task never creates a worktree: the task stays read-only in the project.
+    let proposed = chat_workdir(&state, &chat_request("local:1", TrustMode::Task))
         .await
         .expect("workdir");
     assert!(matches!(proposed, Some(agents::Workdir::Project(_))));
 
-    // The first edit or auto message creates the worktree, as Start work does.
+    // The first ask or auto message creates the worktree, as Start work does.
     let created = chat_workdir(&state, &chat_request("local:1", TrustMode::Auto))
         .await
         .expect("workdir");
@@ -42,7 +42,7 @@ async fn a_chat_message_creates_the_task_worktree_unless_it_is_propose() {
     );
 
     // A later edit message reuses the same worktree.
-    let reused = chat_workdir(&state, &chat_request("local:1", TrustMode::Edit))
+    let reused = chat_workdir(&state, &chat_request("local:1", TrustMode::Ask))
         .await
         .expect("workdir");
     assert_eq!(reused, Some(agents::Workdir::TaskWorktree(worktree)));

@@ -48,10 +48,10 @@ describe('patchProposalSchema', () => {
 });
 
 describe('edit request and response schemas', () => {
-  it('defaults trust to propose and accepts snake_case modes', () => {
-    expect(applyEditRequestSchema.parse({}).trust).toBe('propose');
+  it('defaults trust to task and accepts lowercase modes', () => {
+    expect(applyEditRequestSchema.parse({}).trust).toBe('task');
     expect(trustModeSchema.parse('auto')).toBe('auto');
-    expect(applyEditRequestSchema.parse({ trust: 'edit' }).trust).toBe('edit');
+    expect(applyEditRequestSchema.parse({ trust: 'ask' }).trust).toBe('ask');
     expect(applyEditRequestSchema.safeParse({ trust: 'Edit' }).success).toBe(false);
   });
 

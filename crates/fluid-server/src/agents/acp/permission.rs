@@ -3,7 +3,7 @@
 //! | Access (trust in a task worktree)  | Answer                                              |
 //! |------------------------------------|-----------------------------------------------------|
 //! | `EditAndRun` (`auto`)              | allow once                                          |
-//! | `Edit` (`edit`)                    | allow once for edit, delete and move; reject others |
+//! | `Edit` (`ask`)                     | allow once for edit, delete and move; reject others |
 //! | `ReadOnly` (everything else)       | reject                                              |
 
 use agent_client_protocol::v1::schema::{

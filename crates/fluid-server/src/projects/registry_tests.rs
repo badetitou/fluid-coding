@@ -164,3 +164,20 @@ fn create_patch_and_activate_persist_to_local_files() {
     assert_eq!(reloaded.active_id(), "atlas");
     assert!(reloaded.activate("missing").is_err());
 }
+
+#[test]
+fn a_project_with_a_legacy_trust_is_refused_by_name() {
+    for legacy in ["propose", "edit"] {
+        let sandbox = Sandbox::new(&format!("legacy-{legacy}"));
+        let mut value = serde_json::to_value(manifest("atlas", "Atlas")).expect("manifest json");
+        value["settings"]["defaultTrust"] = serde_json::json!(legacy);
+        let config = sandbox.root.join(PROJECT_CONFIG_PATH);
+        fs::create_dir_all(config.parent().expect("parent")).expect("dir");
+        fs::write(&config, value.to_string()).expect("write");
+        let error = crate::projects::files::read_project(&sandbox.root, None)
+            .expect_err("legacy trust refused")
+            .to_string();
+        assert!(error.contains(&format!("`{legacy}`")), "{error}");
+        assert!(error.contains("task, ask, auto"), "{error}");
+    }
+}

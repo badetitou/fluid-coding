@@ -34,7 +34,7 @@ async fn propose_apply_and_restore_a_patch() {
         &router,
         Method::POST,
         &format!("/api/edits/{id}/apply"),
-        json!({ "trust": "edit" }),
+        json!({ "trust": "ask" }),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -100,7 +100,7 @@ async fn proposes_applies_and_restores_across_repositories() {
         &router,
         Method::POST,
         &format!("/api/edits/{id}/apply"),
-        json!({ "trust": "edit" }),
+        json!({ "trust": "ask" }),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -152,7 +152,7 @@ async fn task_patches_apply_and_restore_in_their_worktree() {
         conversation_id: None,
         task_key: "local:12".into(),
         prompt: "Work in the task worktree".into(),
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         files: Vec::new(),
         brief: None,
     };
@@ -180,7 +180,7 @@ async fn task_patches_apply_and_restore_in_their_worktree() {
         &router,
         Method::POST,
         &format!("/api/edits/{id}/apply"),
-        json!({ "trust": "edit" }),
+        json!({ "trust": "ask" }),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{applied}");

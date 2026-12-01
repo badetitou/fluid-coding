@@ -38,9 +38,9 @@ fn manifest_validates_members_and_defaults_to_the_first_repo() {
         .into_project("/work/fluid", None)
         .expect("project");
     assert_eq!(project.active_repo, "web");
-    assert_eq!(project.trust_for("core"), ProjectTrust::Propose);
+    assert_eq!(project.trust_for("core"), ProjectTrust::Task);
     assert_eq!(project.version, 1);
-    assert_eq!(project.settings.default_trust, ProjectTrust::Propose);
+    assert_eq!(project.settings.default_trust, ProjectTrust::Task);
 }
 
 #[test]

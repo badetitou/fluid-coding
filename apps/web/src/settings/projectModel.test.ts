@@ -15,7 +15,7 @@ const view = projectSettingsViewSchema.parse({
   name: 'Atlas',
   root: '/work/atlas',
   repos: [],
-  defaultTrust: 'propose',
+  defaultTrust: 'task',
   plugins: ['ts-static', 'rust-static'],
   tags: ['core', 'frontend'],
   taskProviders: ['local', 'github'],
@@ -27,7 +27,7 @@ describe('project settings model', () => {
   it('derives a clean draft from the view', () => {
     const draft = draftFromView(view);
     expect(draft).toEqual({
-      defaultTrust: 'propose',
+      defaultTrust: 'task',
       plugins: 'ts-static, rust-static',
       taskProviders: 'local, github',
     });
@@ -43,7 +43,7 @@ describe('project settings model', () => {
     expect(toText([])).toBe('');
     expect(patchFromView(view, draft)).toEqual({
       settings: {
-        defaultTrust: 'propose',
+        defaultTrust: 'task',
         plugins: ['ts-static', 'rust-static'],
         tags: ['core', 'frontend'],
         taskProviders: ['local', 'github'],
@@ -52,14 +52,14 @@ describe('project settings model', () => {
   });
 
   it('tracks edits to trust and task providers as dirty', () => {
-    let draft = changeDraft(draftFromView(view), { kind: 'trust', value: 'edit' });
+    let draft = changeDraft(draftFromView(view), { kind: 'trust', value: 'ask' });
     draft = changeDraft(draft, { kind: 'taskProviders', value: 'local' });
     expect(isDirty(view, draft)).toBe(true);
     expect(patchFromView(view, draft).settings).toMatchObject({
-      defaultTrust: 'edit',
+      defaultTrust: 'ask',
       taskProviders: ['local'],
     });
-    const savedView = { ...view, defaultTrust: 'edit' as const, taskProviders: ['local'] };
+    const savedView = { ...view, defaultTrust: 'ask' as const, taskProviders: ['local'] };
     expect(isDirty(savedView, draftFromView(savedView))).toBe(false);
   });
 });

@@ -9,6 +9,7 @@ import type {
   NarrativeResponse,
 } from '@fluid-coding/contracts';
 import type { ApplicablePatch } from './patches';
+import { clearSentText } from './chatInput';
 
 export interface AgentWorkbenchState {
   /** Stable virtual agent id; the provider behind it comes from General settings. */
@@ -41,7 +42,7 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   turns: [],
   sessions: [],
   // Create a task, the dock's opening mode; the dock sets it from its mode selector after that.
-  trust: 'propose',
+  trust: 'task',
   narrativeId: 'deterministic',
   response: null,
   checkpoints: [],
@@ -57,6 +58,8 @@ export type AgentWorkbenchAction =
   | { type: 'taskKey'; value: string }
   | { type: 'prompt'; value: string }
   | { type: 'submit'; value: { prompt: string; conversationId: string } }
+  /** The server accepted the message: the field is cleared unless the user typed something else. */
+  | { type: 'sent'; value: string }
   | { type: 'trust'; value: AgentTrustMode }
   | { type: 'narrativeId'; value: string }
   | { type: 'busy'; value: boolean }
@@ -81,6 +84,8 @@ export function agentWorkbenchReducer(
       return { ...state, taskKey: action.value };
     case 'prompt':
       return { ...state, prompt: action.value };
+    case 'sent':
+      return { ...state, prompt: clearSentText(state.prompt, action.value) };
     case 'submit':
       return {
         ...state,

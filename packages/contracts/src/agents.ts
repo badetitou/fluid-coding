@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { trustModeSchema } from './trust';
 
 // Mirrors fluid_core::plugins::{agent, narrative, edit, registry}. Rust structs own the wire
 // shape; zod validates untrusted input at the CLI / HTTP boundary only.
 
 const nonBlank = z.string().refine((value) => value.trim().length > 0, 'must not be blank');
 
-export const agentTrustModeSchema = z.enum(['propose', 'edit', 'auto']);
+export const agentTrustModeSchema = trustModeSchema;
 export type AgentTrustMode = z.infer<typeof agentTrustModeSchema>;
 
 export const pluginKindSchema = z.enum(['agent', 'language', 'narrative', 'editor', 'forge']);
@@ -107,7 +108,7 @@ export const agentRequestSchema = z.object({
   conversationId: nonBlank.optional(),
   taskKey: nonBlank,
   prompt: z.string(),
-  trust: agentTrustModeSchema.default('propose'),
+  trust: agentTrustModeSchema.default('task'),
   files: z.array(nonBlank).default([]),
   brief: z.record(z.string(), z.unknown()).nullable().optional(),
   // Model chosen in the chat selector for this run; absent means the saved provider command.

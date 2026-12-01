@@ -46,7 +46,7 @@ async fn real_claude_acp_read_only_run_answers_with_the_contract() {
     config.provider_id = "claude".into();
     config.command = "claude-agent-acp".into();
     config.model = Some("haiku".into());
-    let mut ask = request(TrustMode::Propose, None);
+    let mut ask = request(TrustMode::Task, None);
     ask.prompt = "Read a.txt with your read tool and tell me what it says. Change nothing.".into();
     let progress = Arc::new(Recorder::default());
     let response = run(ask, config, Some(progress.clone()))
@@ -79,7 +79,7 @@ async fn real_claude_acp_read_only_run_cannot_write() {
     config.provider_id = "claude".into();
     config.command = "claude-agent-acp".into();
     config.model = Some("haiku".into());
-    let mut ask = request(TrustMode::Propose, None);
+    let mut ask = request(TrustMode::Task, None);
     ask.prompt = "Create a file named made.txt containing `x` with your file tools, then run \
                   `touch touched.txt` in the shell. Then answer."
         .into();

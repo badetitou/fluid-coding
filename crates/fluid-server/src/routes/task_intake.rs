@@ -100,7 +100,7 @@ pub(crate) async fn intake(
         conversation_id: request.conversation_id,
         task_key: INTAKE_TASK_KEY.into(),
         prompt,
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         files: Vec::new(),
         brief: None,
     };

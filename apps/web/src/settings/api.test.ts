@@ -43,7 +43,7 @@ const project = {
   name: 'Atlas',
   root: '/work/atlas',
   repos: [],
-  defaultTrust: 'propose',
+  defaultTrust: 'task',
   plugins: [],
   tags: ['core'],
   taskProviders: ['local'],

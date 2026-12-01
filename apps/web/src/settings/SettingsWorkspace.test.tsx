@@ -88,8 +88,8 @@ describe('settings workspace', () => {
     expect(markup).toContain('>demo<');
     expect(markup).toContain('apps/web');
     expect(markup).toContain('aria-label="default mode"');
-    expect(markup).toMatch(/<option value="propose"[^>]*>Create a task</);
-    expect(markup).toMatch(/<option value="edit"[^>]*>Ask</);
+    expect(markup).toMatch(/<option value="task"[^>]*>Create a task</);
+    expect(markup).toMatch(/<option value="ask"[^>]*>Ask</);
     expect(markup).toContain('aria-label="plugins"');
     expect(markup).toContain('value="ts-static, rust-static"');
     expect(markup).toContain('Save project settings');

@@ -43,18 +43,24 @@ fn output() -> Value {
 }
 
 #[test]
-fn parses_patches_and_ignores_checkpoint_in_propose_mode() {
-    let response = to_agent_response(&output(), &request(TrustMode::Propose), "opencode")
-        .expect("valid output");
+fn task_mode_drops_patches_and_says_so() {
+    let response =
+        to_agent_response(&output(), &request(TrustMode::Task), "opencode").expect("valid output");
     assert_eq!(response.session, "session-7");
-    assert_eq!(response.patches.len(), 1);
-    assert_eq!(response.messages, vec!["done".to_string()]);
+    assert!(response.patches.is_empty());
+    assert_eq!(
+        response.messages,
+        vec![
+            "done".to_string(),
+            super::answer::TASK_PATCHES_DROPPED.to_string()
+        ]
+    );
 }
 
 #[test]
-fn checkpoint_flag_is_only_an_advisory_message_in_edit_mode() {
+fn checkpoint_flag_is_only_an_advisory_message_in_ask_mode() {
     let response =
-        to_agent_response(&output(), &request(TrustMode::Edit), "opencode").expect("valid");
+        to_agent_response(&output(), &request(TrustMode::Ask), "opencode").expect("valid");
     assert_eq!(response.patches.len(), 1);
     assert!(
         response
@@ -68,7 +74,7 @@ fn checkpoint_flag_is_only_an_advisory_message_in_edit_mode() {
 fn rejects_malformed_patches_and_non_json_output() {
     let mut bad = output();
     bad["patches"] = serde_json::json!({ "unexpected": true });
-    assert!(to_agent_response(&bad, &request(TrustMode::Propose), "opencode").is_err());
+    assert!(to_agent_response(&bad, &request(TrustMode::Task), "opencode").is_err());
     assert!(parse_json("not json at all", "fluid").is_err());
     let noisy = parse_json("starting...\n{\"agent\":\"x\"}", "fluid").expect("json line");
     assert_eq!(noisy["agent"], "x");
@@ -77,7 +83,7 @@ fn rejects_malformed_patches_and_non_json_output() {
 #[test]
 fn an_answer_in_the_contract_shape_unwraps_its_messages() {
     let answer = r#"{"agent":"opencode","session":"ses_1","patches":[],"messages":["{\"reply\": \"Two questions?\", \"draft\": null}"],"narrative":null}"#;
-    let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
+    let response = answer_response(answer, &request(TrustMode::Task), &config("unused"));
     assert_eq!(response.agent, "opencode");
     assert_eq!(response.session, "ses_1");
     assert_eq!(
@@ -90,7 +96,7 @@ fn an_answer_in_the_contract_shape_unwraps_its_messages() {
 fn opencode_plain_text_answer_stays_one_message() {
     let response = answer_response(
         "Which screen is affected?",
-        &request(TrustMode::Propose),
+        &request(TrustMode::Task),
         &config("unused"),
     );
     assert_eq!(
@@ -122,7 +128,7 @@ fn an_unfenced_trailing_answer_parses_and_text_after_it_is_an_error() {
 fn messages_given_as_objects_with_text_are_unwrapped() {
     // Seen in the agent chat: each message was `{"kind", "text"}`, so the raw JSON was shown.
     let answer = r#"{"agent":"opencode","session":"ses_2","patches":[],"messages":[{"kind":"change","text":"Added bye"},{"kind":"check","text":"cargo test: PASS"}],"narrative":"Done."}"#;
-    let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
+    let response = answer_response(answer, &request(TrustMode::Task), &config("unused"));
     assert_eq!(response.messages, ["Added bye", "cargo test: PASS"]);
     assert_eq!(response.narrative.as_deref(), Some("Done."));
 }
@@ -132,20 +138,20 @@ fn an_answer_object_after_narration_on_the_same_line_parses() {
     let answer = r#"I'll commit the change now.{"agent":"opencode","messages":[{"kind":"delivery","text":"Pushed"}],"patches":[]}"#;
     let value = parse_json(answer, "fluid").expect("trailing object");
     assert_eq!(value["messages"][0]["text"], "Pushed");
-    let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
+    let response = answer_response(answer, &request(TrustMode::Task), &config("unused"));
     assert_eq!(response.messages, ["Pushed"]);
 }
 
 #[test]
 fn a_message_without_text_is_an_error_not_a_raw_envelope() {
     let value = serde_json::json!({ "messages": [{ "kind": "check" }] });
-    assert!(to_agent_response(&value, &request(TrustMode::Propose), "opencode").is_err());
+    assert!(to_agent_response(&value, &request(TrustMode::Task), "opencode").is_err());
 }
 
 #[test]
 fn a_single_string_message_is_the_answer() {
     let answer = "{\"agent\": \"fluid\", \"patches\": [], \"messages\": \"Apple and Banana.\"}";
-    let response = answer_response(answer, &request(TrustMode::Propose), &config("unused"));
+    let response = answer_response(answer, &request(TrustMode::Task), &config("unused"));
     assert_eq!(response.messages, ["Apple and Banana."]);
 }
 
@@ -164,7 +170,7 @@ fn a_fenced_answer_followed_by_prose_unwraps_its_messages() {
         }
     }
     assert!(text.starts_with("```json") && !text.trim_end().ends_with("```"));
-    let response = answer_response(&text, &request(TrustMode::Propose), &config("x"));
+    let response = answer_response(&text, &request(TrustMode::Task), &config("x"));
     assert_eq!(response.messages.len(), 2, "{response:?}");
     assert!(response.messages[0].starts_with("Changed nothing."));
     assert!(response.narrative.is_some_and(|text| text.contains("is 3")));

@@ -46,7 +46,7 @@ mod tests {
         assert_eq!(project.active_repo, "web");
         assert_eq!(project.repos.len(), 2);
         assert_eq!(project.repos[1].key, "core");
-        assert_eq!(project.settings.default_trust, ProjectTrust::Edit);
+        assert_eq!(project.settings.default_trust, ProjectTrust::Ask);
         assert_eq!(project.relations.len(), 1);
         assert_eq!(project.relations[0].kind, RepoRelationKind::Dependency);
         assert_eq!(project.relations[0].evidence, "package.json");

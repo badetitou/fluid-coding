@@ -12,7 +12,7 @@ const proposal = mockSetupProposal({
     repos: [{ repoKey: 'fluid', path: '.' }],
     languages: [],
     plugins: [],
-    trust: 'propose',
+    trust: 'task',
     taskProvider: 'local',
   },
 });
@@ -21,8 +21,8 @@ describe('ReviewBasics', () => {
   it('names the default mode with the dock labels, in the dock order', () => {
     const markup = renderToStaticMarkup(<ReviewBasics proposal={proposal} onEdit={() => undefined} />);
     expect(markup).toContain('Default mode');
-    const labels = [...markup.matchAll(/<option value="(propose|edit|auto)"[^>]*>([^<]+)</g)]
+    const labels = [...markup.matchAll(/<option value="(task|ask|auto)"[^>]*>([^<]+)</g)]
       .map((match) => `${match[1]}=${match[2]}`);
-    expect(labels).toEqual(['auto=auto', 'edit=Ask', 'propose=Create a task']);
+    expect(labels).toEqual(['auto=auto', 'ask=Ask', 'task=Create a task']);
   });
 });

@@ -42,7 +42,7 @@ export const setupGuidedInputSchema = z.object({
   repos: z.array(setupRepoInputSchema).default([]),
   languages: z.array(z.string()).default([]),
   plugins: z.array(z.string()).default([]),
-  trust: agentTrustModeSchema.default('propose'),
+  trust: agentTrustModeSchema.default('task'),
   taskProvider: setupTaskProviderSchema.default('local'),
 });
 export type SetupGuidedInput = z.infer<typeof setupGuidedInputSchema>;
@@ -127,7 +127,7 @@ export const setupProposalSchema = z
     repos: z.array(setupRepoProposalSchema).min(1),
     plugins: z.array(setupPluginChoiceSchema).default([]),
     permissions: z.array(setupPermissionSchema).default([]),
-    trust: agentTrustModeSchema.default('propose'),
+    trust: agentTrustModeSchema.default('task'),
     taskProvider: setupTaskProviderSchema.default('local'),
     questions: z.array(z.string()).default([]),
     warnings: z.array(z.string()).default([]),

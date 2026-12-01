@@ -48,7 +48,7 @@ export function remoteGuidedInput(url: string, requestedName = ''): SetupGuidedI
     repos: [{ repoKey: key, remoteUrl: remote }],
     languages: ['pharo'],
     plugins: ['pharo-live'],
-    trust: 'propose',
+    trust: 'task',
     taskProvider: 'github',
   });
 }
