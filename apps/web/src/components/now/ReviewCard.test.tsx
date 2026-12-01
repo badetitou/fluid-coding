@@ -51,12 +51,13 @@ describe('ReviewCard', () => {
     expect(html).toContain('1 file<');
   });
 
-  it('links each patch to its change review with an encoded id', () => {
+  it('links each patch to the changes page, which is the working route for review', () => {
     const html = render({
       count: 1,
       items: [{ id: 'patch/with space', taskKey: 'local:1', summary: 'S', fileCount: 1 }],
     });
-    expect(html).toContain('href="/changes?patch=patch%2Fwith%20space"');
+    expect(html).toContain('href="/changes"');
+    expect(html).not.toContain('patch=');
   });
 
   it('shows the hidden count when more patches exist than items served', () => {

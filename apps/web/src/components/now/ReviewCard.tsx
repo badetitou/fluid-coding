@@ -33,7 +33,7 @@ function PatchRow({
       <p className="muted">{plural(patch.fileCount, 'file')}</p>
       <div className="now-actions">
         <Link
-          to={`/changes?patch=${encodeURIComponent(patch.id)}`}
+          to="/changes"
           className="btn btn-primary btn-small"
         >
           Review

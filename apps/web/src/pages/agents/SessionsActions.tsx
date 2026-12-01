@@ -13,7 +13,7 @@ export function SessionsActions({ selectedIds, canClear, onClear }: SessionsActi
     <div className="sessions-actions">
       {selectedIds.length ? (
         <Link className="text-link" to={analysisHref([...selectedIds])}>
-          Analyser ({selectedIds.length})
+          Analyze ({selectedIds.length})
         </Link>
       ) : null}
       {canClear ? (
