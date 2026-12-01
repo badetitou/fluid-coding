@@ -7,7 +7,7 @@ use fluid_core::{ForgeKind, PluginError};
 use reqwest::{Client, Method, StatusCode};
 use serde_json::Value;
 
-use super::{StoredAccount, forge_error};
+use super::{StoredAccount, failure::write_failure, forge_error};
 
 pub(super) struct ForgeHttp<'a> {
     client: &'a Client,
@@ -73,6 +73,29 @@ impl<'a> ForgeHttp<'a> {
     /// Writes reach the same token-bearing service as reads; no token or URL enters an error.
     pub(super) async fn post(&self, path: &str, payload: &Value) -> Result<Value, PluginError> {
         self.write(Method::POST, path, payload).await
+    }
+
+    /// Like `post`, but a refusal carries the forge's own message so the user sees why.
+    pub(super) async fn post_reporting(
+        &self,
+        path: &str,
+        payload: &Value,
+    ) -> Result<Value, PluginError> {
+        let response = self
+            .client
+            .post(self.url(path))
+            .bearer_auth(&self.account.token)
+            .timeout(Duration::from_secs(20))
+            .json(payload)
+            .send()
+            .await
+            .map_err(|_| forge_error("forge request failed"))?;
+        let status = response.status();
+        let body = response.json::<Value>().await.unwrap_or(Value::Null);
+        if !status.is_success() {
+            return Err(write_failure(status.as_u16(), &body));
+        }
+        Ok(body)
     }
 
     /// GitHub updates an issue with PATCH, GitLab with PUT.

@@ -8,6 +8,7 @@ pub mod local_save;
 pub mod model;
 pub mod nesting;
 pub mod providers;
+pub mod pull_request_open;
 pub mod pull_requests;
 pub mod store;
 
@@ -23,5 +24,6 @@ pub use local_save::*;
 pub use model::*;
 pub use nesting::*;
 pub use providers::*;
+pub use pull_request_open::*;
 pub use pull_requests::*;
 pub use store::*;

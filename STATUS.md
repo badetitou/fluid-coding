@@ -39,6 +39,9 @@ Updated: 2026-11-30
 
 ## Works
 
+- **Open pull request from the Changes decision bar (#209, ADR-0016 amendment)**: with a connected GitHub or GitLab
+  account the main action pushes the task branch and creates the PR/MR (`POST /api/tasks/{key}/pull-request`); the task
+  stays In Review and its panel shows the PR and checks (checks read for GitHub only). Forge errors show above the bar.
 - **Back to now parks a task chat on Home** (`/api/chat/sessions/{id}/back-to-now`): a chat in a task's
   Chats list can be sent back to Now. Each parked, unarchived chat is a card under the task bar with one
   summary sentence (first sentence of its latest message, computed in `fluid-core/back_to_now.rs`), its status

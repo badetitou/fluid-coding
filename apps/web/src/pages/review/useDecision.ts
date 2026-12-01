@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { Task } from '@fluid-coding/contracts';
 import { ApiRequestError } from '../../api/client';
 import { api } from '../../api/tasks';
+import { openPullRequest } from '../../api/taskPullRequests';
 import { useReloadWorkspace } from '../../app/WorkspaceDataProvider';
 import { refusalMessage, type DecisionAction } from './model';
 
@@ -13,7 +14,7 @@ interface DecisionOptions {
   refreshTask: () => void;
 }
 
-/** Runs the three review decisions on the task under review; a refusal stays inline with its reason. */
+/** Runs the review decisions on the task under review; a refusal stays inline with its reason. */
 export function useDecision({ task, leave, refreshTask }: DecisionOptions) {
   const [busy, setBusy] = useState<DecisionAction | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -77,6 +78,25 @@ export function useDecision({ task, leave, refreshTask }: DecisionOptions) {
     [task, run, reload, leave],
   );
 
+  const openRequest = useCallback(
+    (blocked: string | null) => {
+      if (blocked) {
+        setNotice(null);
+        setRefusal(blocked);
+        return Promise.resolve();
+      }
+      return task
+        ? run('pull-request', async () => {
+            const opened = await openPullRequest(task.key);
+            setNotice(`Pull request #${opened.number} opened. The task stays In Review.`);
+            refreshTask();
+            await reload();
+          })
+        : Promise.resolve();
+    },
+    [task, run, reload, refreshTask],
+  );
+
   const discard = useCallback(
     () =>
       task
@@ -88,5 +108,5 @@ export function useDecision({ task, leave, refreshTask }: DecisionOptions) {
     [task, run, leave],
   );
 
-  return { busy, refusal, notice, dirtyFiles, comment, merge, discard };
+  return { busy, refusal, notice, dirtyFiles, comment, merge, openRequest, discard };
 }

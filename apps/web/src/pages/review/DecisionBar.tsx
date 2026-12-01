@@ -100,6 +100,23 @@ export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
               </span>
             ) : null}
           </>
+        ) : integration.kind === 'open' ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={working || plan.pending || plan.blocked !== null}
+              aria-describedby={plan.blocked ? 'decision-merge-why' : undefined}
+              onClick={() => void decision.openRequest(null)}
+            >
+              {busy === 'pull-request' ? 'Opening…' : plan.pending ? 'Reading changes…' : 'Open pull request'}
+            </button>
+            {plan.blocked ? (
+              <span id="decision-merge-why" className="decision-note">
+                {plan.blocked}
+              </span>
+            ) : null}
+          </>
         ) : integration.url ? (
           <a className="btn btn-primary" href={integration.url} target="_blank" rel="noreferrer">
             Open pull request ↗

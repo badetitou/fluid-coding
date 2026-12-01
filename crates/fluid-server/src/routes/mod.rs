@@ -34,6 +34,7 @@ mod task_intake_reply;
 mod task_intake_set;
 mod task_local;
 mod task_merge;
+mod task_pull_request;
 mod task_pull_requests;
 mod task_start;
 mod tasks;
@@ -135,6 +136,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route(
             "/tasks/{key}/pull-requests",
             get(task_pull_requests::linked_pull_requests),
+        )
+        .route(
+            "/tasks/{key}/pull-request",
+            get(task_pull_request::offer).post(task_pull_request::open),
         )
         .route("/tasks/{key}/chats", get(task_chats::task_chats))
         .route("/tasks/{key}/brief", get(tasks::task_brief))

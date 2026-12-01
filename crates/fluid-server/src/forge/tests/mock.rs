@@ -158,10 +158,11 @@ fn serve(
         method: method.clone(),
         path: path.clone(),
         authorization,
-        body,
+        body: body.clone(),
     });
+    let body_json = body;
 
-    let (status, body) = response(kind, &method, &path);
+    let (status, body) = response(kind, &method, &path, &body_json);
     let head = format!(
         "HTTP/1.1 {status} STATUS\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -171,13 +172,33 @@ fn serve(
     let _ = stream.flush();
 }
 
-fn response(kind: ForgeKind, method: &str, path: &str) -> (u16, String) {
+fn review_collection(kind: ForgeKind) -> &'static str {
+    match kind {
+        ForgeKind::GitHub => "/repos/badetitou/fluid/pulls",
+        ForgeKind::GitLab => "/projects/group%2Fproj/merge_requests",
+    }
+}
+
+fn response(kind: ForgeKind, method: &str, path: &str, body: &Value) -> (u16, String) {
     let fixture: Value = serde_json::from_str(match kind {
         ForgeKind::GitHub => GITHUB_JSON,
         ForgeKind::GitLab => GITLAB_JSON,
     })
     .expect("valid fixture");
     let route = path.split('?').next().unwrap_or(path);
+    if method == "POST" && route.ends_with(review_collection(kind)) {
+        // The pushed branch name picks the scenario: `dupe` already has a request, `denied` is refused.
+        let head = body["head"].as_str().or(body["source_branch"].as_str());
+        let (status, key) = match head {
+            Some("dupe") => (
+                if kind == ForgeKind::GitHub { 422 } else { 409 },
+                "reviewExists",
+            ),
+            Some("denied") => (401, "badCredentials"),
+            _ => (201, "createdReview"),
+        };
+        return (status, fixture[key].to_string());
+    }
     let key = match (method, kind, route) {
         ("POST", ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/issues") => "createdIssue",
         ("POST", ForgeKind::GitHub, "/api/v3/repos/badetitou/fluid/issues/135/sub_issues") => {

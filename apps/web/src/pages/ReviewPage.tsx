@@ -5,12 +5,14 @@ import { DecisionBar } from './review/DecisionBar';
 import { decisionPlan } from './review/model';
 import { useDecision } from './review/useDecision';
 import { ReviewScopeBar } from './review/ReviewScopeBar';
+import { useReviewForge } from './review/useReviewForge';
 import { useReviewScope } from './review/useReviewScope';
 
 /** One review page: Changes, Structure and Session analysis share the active review scope (ADR-0043, ADR-0056). */
 export function ReviewPage() {
   const scope = useReviewScope();
   const { fileChanges } = useWorkspace();
+  const forge = useReviewForge(scope.task?.key);
   const decision = useDecision({ task: scope.task, leave: scope.back, refreshTask: scope.refreshTask });
   // The workspace reloads after the scope switches: judge the diff only once the bar and task agree.
   const diffLoaded = !scope.leaving && scope.state?.active?.taskKey === scope.task?.key;
@@ -33,7 +35,7 @@ export function ReviewPage() {
       </nav>
       <Outlet />
       {scope.task ? (
-        <DecisionBar task={scope.task} plan={decisionPlan(scope.task, diffLoaded ? fileChanges.length : null)} decision={decision} />
+        <DecisionBar task={scope.task} plan={decisionPlan(scope.task, diffLoaded ? fileChanges.length : null, forge)} decision={decision} />
       ) : null}
     </div>
   );

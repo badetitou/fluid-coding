@@ -20,11 +20,12 @@ const idle: Parameters<typeof DecisionBar>[0]['decision'] = {
   dirtyFiles: null,
   comment: () => Promise.resolve(),
   merge: () => Promise.resolve(),
+  openRequest: () => Promise.resolve(),
   discard: () => Promise.resolve(),
 };
 
-function render(t: Task, decision = idle, files = 2): string {
-  return renderToStaticMarkup(<DecisionBar task={t} plan={decisionPlan(t, files)} decision={decision} />);
+function render(t: Task, decision = idle, files = 2, forge: 'github' | 'gitlab' | null = null): string {
+  return renderToStaticMarkup(<DecisionBar task={t} plan={decisionPlan(t, files, forge)} decision={decision} />);
 }
 
 describe('DecisionBar', () => {
@@ -40,6 +41,11 @@ describe('DecisionBar', () => {
     expect(html).toContain('href="https://x/pull/1"');
     expect(html).toContain('Open pull request');
     expect(html).not.toContain('>Comment<');
+  });
+  it('offers to open a pull request instead of merging when a forge account is linked', () => {
+    const html = render(task, idle, 2, 'gitlab');
+    expect(html).toContain('Open pull request');
+    expect(html).not.toContain('Merge into main');
   });
   it('disables merge and says why when no file changed', () => {
     const html = render(task, idle, 0);

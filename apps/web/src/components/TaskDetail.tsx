@@ -66,7 +66,7 @@ export function TaskDetail({ task, brief, handlers, nesting }: TaskDetailProps) 
         )}
         <TaskNestingPanel task={task} nesting={nesting} />
         <TaskChats taskKey={task.key} />
-        {task.source === 'github' ? <TaskPullRequests taskKey={task.key} /> : null}
+        {task.source === 'github' || (task.source === 'local' && task.links.pullRequests.length > 0) ? <TaskPullRequests taskKey={task.key} /> : null}
         {takesReviewComment(task) ? <TaskReviewComment onSend={(text) => handlers.onComment(task.key, text)} /> : null}
         {task.links.pullRequests.map((url) => (
           <a key={url} className="brief-link" href={url} target="_blank" rel="noreferrer">

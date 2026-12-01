@@ -1,0 +1,9 @@
+{
+  "offer": { "provider": "github" },
+  "none": { "provider": null },
+  "opened": {
+    "provider": "github",
+    "number": 21,
+    "url": "https://github.com/badetitou/fluid/pull/21"
+  }
+}
