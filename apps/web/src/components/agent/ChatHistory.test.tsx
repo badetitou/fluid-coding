@@ -5,7 +5,7 @@ import { chatSessionSummarySchema, type ChatSessionSummary } from '@fluid-coding
 import { ChatHistory } from './ChatHistory';
 
 const session = (id: string): ChatSessionSummary => chatSessionSummarySchema.parse({
-  id, title: `Chat ${id}`, agent: 'claude', taskKey: 'local:1', turnCount: 1, updatedAt: '2026-01-02T00:00:00Z',
+  id, title: `Chat ${id}`, agent: 'claude', taskKey: 'local:1', turnCount: 1, updatedAt: '2026-01-02T00:00:00Z', running: false,
 });
 
 const noop = () => undefined;
