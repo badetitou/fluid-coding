@@ -59,3 +59,41 @@ export const openDockEvent = 'fluid:open-dock';
 export function announceOpenDock(): void {
   window.dispatchEvent(new Event(openDockEvent));
 }
+
+/**
+ * Home and Board "New task": open the agent panel with Create a task selected and focused. The opener
+ * is remembered so closing the panel can give focus back to it.
+ */
+export const newTaskEvent = 'fluid:new-task';
+
+let pendingNewTask = false;
+let newTaskOpener: HTMLElement | null = null;
+
+export function announceNewTask(): void {
+  const active = document.activeElement;
+  newTaskOpener = active instanceof HTMLElement && active !== document.body ? active : null;
+  // The panel may be closed when the button is pressed; keep the request until it mounts.
+  pendingNewTask = true;
+  window.dispatchEvent(new Event(newTaskEvent));
+}
+
+/** Read and clear a New task request waiting for a panel that was not mounted at announcement time. */
+export function takePendingNewTask(): boolean {
+  const waiting = pendingNewTask;
+  pendingNewTask = false;
+  return waiting;
+}
+
+/** The control that asked for the panel, once; cleared so a later close falls back to the toggle. */
+export function takeNewTaskOpener(): HTMLElement | null {
+  const opener = newTaskOpener;
+  newTaskOpener = null;
+  return opener;
+}
+
+/** Fired when the panel created an issue, so Home and the Board reload what they show. */
+export const taskCreatedEvent = 'fluid:task-created';
+
+export function announceTaskCreated(): void {
+  window.dispatchEvent(new Event(taskCreatedEvent));
+}

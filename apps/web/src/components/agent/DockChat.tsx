@@ -1,0 +1,73 @@
+import type { RefObject } from 'react';
+import type { AgentWorkbenchController } from '../../hooks/useAgentWorkbench';
+import { useWorkspace } from '../../app/WorkspaceDataProvider';
+import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
+import { agentIdentity, displayAgent } from '../../lib/agentIdentity';
+import type { TaskComposerController } from '../../pages/now/useTaskComposer';
+import { Icon } from '../Icon';
+import { AgentActivity } from './AgentActivity';
+import { AgentRunForm } from './AgentRunForm';
+import { AttachControl } from './AttachControl';
+import { ChatWelcome } from './ChatWelcome';
+import { IntakeComposer } from './IntakeComposer';
+import { IntakePane } from './IntakePane';
+import { IntentSwitch } from './IntentSwitch';
+import { agentLabel, type DockIntent } from './intakeModel';
+
+interface DockChatProps {
+  workbench: AgentWorkbenchController;
+  intake: TaskComposerController;
+  intent: DockIntent;
+  onIntent(intent: DockIntent): void;
+  /** The Create a task field; the dock focuses it when Home or the Board ask for a new task. */
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  onShowChanges(): void;
+}
+
+/** The Chat tab: one input with two intents. Both conversations stay alive while the intent changes. */
+export function DockChat({ workbench, intake, intent, onIntent, inputRef, onShowChanges }: DockChatProps) {
+  const { repo } = useWorkspace();
+  const workspace = useWorkspaceFiles();
+  const { state } = workbench;
+  const patches = state.response?.patches ?? [];
+  const identity = agentIdentity(state.settings);
+  // A Start work run keeps its conversation pending after the request returned: that is still work.
+  const running = state.busy || Boolean(state.turns.at(-1)?.pending);
+
+  return (
+    <>
+      <div className="dock-scroll chat-scroll">
+        {intent === 'create' ? (
+          <IntakePane controller={intake} agentLabel={agentLabel(state.settings)} />
+        ) : (
+          <>
+            {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome /> : null}
+            <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
+              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running}
+              conversationId={state.activeConversationId} />
+            {patches.length > 0 ? (
+              <button type="button" className="change-summary" onClick={onShowChanges}>
+                <span className="change-summary-icon"><Icon name="diff" size={18} /></span>
+                <span><strong>{patches.length} proposed change{patches.length === 1 ? '' : 's'}</strong>
+                  <small>Review the diff before applying</small></span><b>Review</b>
+              </button>
+            ) : null}
+          </>
+        )}
+      </div>
+      <IntentSwitch intent={intent} projectName={repo.name} onChange={onIntent} />
+      {intent === 'create' ? (
+        <IntakeComposer controller={intake} projectName={repo.name} inputRef={inputRef}
+          chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />
+      ) : (
+        <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,
+          prompt: state.prompt, trust: state.trust, busy: running, files: workspace.files.map((file) => file.path) }}
+          actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
+            onTrust: workbench.setTrust, onProvider: workbench.setProvider,
+            onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
+          attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}
+            onRemove={workbench.removeAttachment} />} />
+      )}
+    </>
+  );
+}

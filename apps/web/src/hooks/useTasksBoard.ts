@@ -7,7 +7,7 @@ import { creationNotice } from '../lib/tasks';
 import { boardTaskContext } from '../lib/taskDrop';
 import { useTeamChoice } from './useTeamChoice';
 import { useTaskArchive } from './useTaskArchive';
-import { announceTaskWorkStarted } from '../lib/agentEvents';
+import { announceTaskWorkStarted, taskCreatedEvent } from '../lib/agentEvents';
 import { initialTaskRefreshState, reduceTaskRefresh } from '../pages/tasks/model';
 
 export function useTasksBoard() {
@@ -45,6 +45,13 @@ export function useTasksBoard() {
 
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  // The agent panel created an issue (Create a task): list it without a manual refresh.
+  useEffect(() => {
+    const onCreated = () => void refresh();
+    window.addEventListener(taskCreatedEvent, onCreated);
+    return () => window.removeEventListener(taskCreatedEvent, onCreated);
   }, [refresh]);
 
   useEffect(() => {

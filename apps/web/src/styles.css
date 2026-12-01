@@ -1122,22 +1122,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
   .now-kv dt { margin-top: 6px; }
 }
 
-/* Task intake chat (ADR-0035) */
-.task-intake { display: grid; gap: 8px; margin-bottom: 12px; }
-.task-intake-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
-.task-intake-turn p { margin: 2px 0 0; white-space: pre-wrap; }
-.task-intake-role { font-size: var(--fs-sm); opacity: 0.7; }
-.task-subtasks { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-.task-subtasks li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
-/* Home task composer: full width of the Now page, same shell as the dock composer. */
-.home-composer { display: grid; gap: 10px; width: 100%; min-width: 0; }
-.home-composer-loading { min-height: 96px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--r-md); color: var(--ink-3); font: var(--fs-sm) var(--font-ui); }
-.home-composer-bar { margin: 0; }
-.home-composer-bar textarea:disabled { opacity: 0.6; }
-.home-composer-notice { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2); color: var(--ink-2); font-size: var(--fs-md); }
-.home-composer-notice a { color: var(--teal); }
-.home-composer-log { max-height: 180px; }
+/* Proposed task card (shared by the agent panel). */
 .home-draft { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--line)); border-radius: var(--r); background: var(--panel); min-width: 0; }
 .home-draft-title { margin: 0; font-size: var(--fs-lg); color: var(--ink); overflow-wrap: anywhere; }
 .home-draft-body p { margin: 2px 0 0; color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
@@ -1145,7 +1131,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .home-draft-more { color: var(--ink-3); list-style: none; margin-left: -18px; }
 .home-draft-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .home-draft-actions small { color: var(--ink-3); font-size: var(--fs-sm); }
-.home-composer-log:empty { display: none; }
 
 /* One-field project creation — docs/design/project-create-one-field.md. */
 .setup-one { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 560px; min-width: 0; margin: 0 auto; }
@@ -1168,37 +1153,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 @media (max-width: 480px) { .setup-details-summary .panel-note { display: none; } }
 @media (prefers-reduced-motion: reduce) { .setup-found { animation: none; } }
 
-/* Home chat mode (#22): cards give way to a conversation; the composer is pinned under it.
-   Motion is driven from pages/now/chatMotion.ts (transform and opacity); reduced motion is instant there. */
 .now-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.now-composer { min-width: 0; }
-.home-composer-log[hidden], .now-head-side[hidden] { display: none; }
-.now-page[data-mode='chat'], .now-page[data-mode='returning'] { min-height: 100%; }
-.now-composer[data-pinned='true'] { order: 3; position: sticky; bottom: 0; z-index: 5; margin-top: auto; padding: 14px 0 0; background: linear-gradient(to top, var(--bg) 78%, transparent); }
-.now-composer[data-pinned='true'] .home-composer { max-width: 860px; margin: 0 auto; }
-.now-composer[data-pinned='true'] .home-composer-bar { box-shadow: var(--shadow-4); }
-.now-back { align-self: center; white-space: nowrap; }
-.now-chat { order: 2; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 860px; margin: 0 auto; min-width: 0; flex: 1; }
-.now-chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
-.now-chat-empty { margin: 0; color: var(--ink-3); font-size: var(--fs-md); }
-.now-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(78%, 620px); }
-.now-msg-who { color: var(--ink-2); font-size: var(--fs-sm); }
-.now-msg-body { margin: 0; overflow-wrap: anywhere; line-height: 1.55; }
-.now-msg.user { align-self: flex-end; align-items: flex-end; }
-.now-msg.user .now-msg-body { padding: 8px 13px; border-radius: var(--r-lg) var(--r-lg) var(--r-sm) var(--r-lg); border: 1px solid var(--teal); background: var(--teal-dim); color: var(--ink); }
-.now-msg.agent { align-self: flex-start; max-width: min(88%, 680px); }
-.now-typing { margin: 0; display: flex; gap: 4px; padding: 6px 0; }
-.now-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: now-blink 1.2s ease-in-out infinite; }
-.now-typing span:nth-child(2) { animation-delay: 0.15s; }
-.now-typing span:nth-child(3) { animation-delay: 0.3s; }
-@keyframes now-blink { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .now-typing span { animation: none; } }
-.now-chat-draft { max-width: min(92%, 680px); min-width: 0; }
-.now-chat-end { height: 1px; scroll-margin-bottom: 8px; }
-@media (max-width: 720px) {
-  .now-msg, .now-msg.agent { max-width: 92%; }
-  .now-head .now-back { order: 3; }
-}
 
 /* Review target: the topbar switcher of the branch the views compare. */
 .review-trigger { cursor: pointer; list-style: none; }
@@ -1233,8 +1188,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 .intake-question-card { margin: 8px 0; }
 .intake-question + .intake-question { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
-.task-intake .intake-question-card { margin: 0; }
-.now-chat-questions { max-width: min(92%, 680px); min-width: 0; }
 .review-option { display: grid; gap: 2px; }
 .review-option-row { display: flex; align-items: center; gap: 6px; }
 .review-option-row .project-menu-item { flex: 1; min-width: 0; }
@@ -1296,14 +1249,11 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .task-child-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .task-parent-chip { order: -1; max-width: 100%; overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--ink-3); font: var(--fs-sm) var(--font-ui); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 button.task-parent-chip:hover { color: var(--teal); }
-.task-subtasks-panel { display: grid; gap: 6px; }
-.task-subtasks-count { color: var(--ink-3); font: var(--fs-xs) var(--font-ui); }
 .task-parent-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2); color: var(--ink-2); font-size: var(--fs-sm); text-align: left; }
 .task-parent-row:hover { border-color: var(--teal); }
 .task-parent-row-label { color: var(--violet); font-size: var(--fs-sm); }
 .task-skeleton-row { height: 26px; border-radius: var(--r-sm); background: var(--panel-3); animation: task-skeleton 1.2s ease-in-out infinite; }
 @keyframes task-skeleton { 50% { opacity: 0.45; } }
-.task-subtasks-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--red); font-size: var(--fs-sm); }
 .task-breadcrumb { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 14px 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .task-breadcrumb button { padding: 2px 4px; border: 0; background: transparent; color: var(--ink-2); font-size: var(--fs-sm); }
 .task-breadcrumb button:hover { color: var(--teal); }
