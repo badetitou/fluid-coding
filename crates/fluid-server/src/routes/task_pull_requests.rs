@@ -1,4 +1,4 @@
-//! Requests linked to a GitHub task, with their CI checks. Read-only, and the forge is queried only
+//! Requests linked to a GitHub or local task, with their CI checks. Read-only, and the forge is queried only
 //! when the task panel asks, so the board refresh does not pay for it.
 
 use axum::{
@@ -21,9 +21,10 @@ pub(crate) async fn linked_pull_requests(
             .cloned()
             .ok_or_else(|| ApiError::not_found("task not found"))?
     };
-    if task.source != TaskSource::Github {
+    // A local task links by its branch once a pull request was opened from it (#209).
+    if !matches!(task.source, TaskSource::Github | TaskSource::Local) {
         return Err(ApiError::bad_request(
-            "linked pull requests are read for GitHub tasks only",
+            "linked pull requests are read for GitHub and local tasks only",
         ));
     }
     let Some(target) = super::task_forge::resolve(&state, Some(TaskSource::Github)).await? else {

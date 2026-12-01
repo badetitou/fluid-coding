@@ -41,6 +41,7 @@ use tokio::sync::RwLock;
 
 use account_store::{StoredAccount, check_account_id, load_accounts, next_account_id};
 pub(crate) use http::parse_review_id;
+pub(crate) use reviews_write::NewReview;
 
 pub(crate) const UNKNOWN_ACCOUNT: &str = "unknown forge account";
 pub(crate) const UNKNOWN_REVIEW: &str = "unknown review";

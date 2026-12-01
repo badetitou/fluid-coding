@@ -162,6 +162,43 @@ pub(crate) async fn mark_in_review(state: &AppState, key: &str) -> Result<(), Ap
     Ok(())
 }
 
+/// Records the pull request opened for a local task in its file, so the task keeps linking to it.
+pub(super) async fn link_pull_request(
+    state: &AppState,
+    tasks: &mut TaskStore,
+    key: &str,
+    url: &str,
+) -> Result<(), ApiError> {
+    let mut cached = tasks
+        .get(key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found"))?;
+    let link = |task: &mut Task| {
+        if !task.links.pull_requests.iter().any(|known| known == url) {
+            task.links.pull_requests.push(url.to_string());
+        }
+    };
+    let Some(project) = persistent_project(state).await else {
+        link(&mut cached);
+        tasks.upsert(cached);
+        return Ok(());
+    };
+    let number = cached
+        .number
+        .ok_or_else(|| ApiError::bad_request("local task has no number"))?;
+    let owned_url = url.to_string();
+    let written_project = project.clone();
+    blocking(move || {
+        fluid_index::update_local_task(&written_project, number, |task| {
+            if !task.links.pull_requests.contains(&owned_url) {
+                task.links.pull_requests.push(owned_url);
+            }
+        })
+    })
+    .await??;
+    reload(&project, tasks).await
+}
+
 /// `GET /api/tasks/warnings`: problems found reading local issue files. Always empty in demo mode.
 pub(crate) async fn warnings(
     State(state): State<AppState>,

@@ -10,6 +10,7 @@ export * from './tasks';
 export * from './task-chats';
 export * from './now-chat-cards';
 export * from './task-pull-requests';
+export * from './task-pull-request-open';
 export * from './task-checks';
 export * from './teams';
 export * from './tools';
