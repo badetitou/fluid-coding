@@ -72,12 +72,25 @@ describe('canSend / canCreate / canDiscard', () => {
 });
 
 describe('composerReducer', () => {
-  it('sends a message: transcript grows, input clears, phase asking', () => {
+  it('sends a message: transcript grows, the text stays until accepted, phase asking', () => {
     const next = sending(initialComposerState, 'Export CSV');
     expect(next.messages).toEqual([{ role: 'user', content: 'Export CSV' }]);
-    expect(next.input).toBe('');
+    expect(next.input).toBe('Export CSV');
     expect(next.phase).toBe('asking');
     expect(next.request).toBe(1);
+  });
+
+  it('clears the input once the server accepted the message', () => {
+    const asking = sending(initialComposerState, 'Export CSV');
+    const started = composerReducer(asking, { type: 'intake-start', request: asking.request, conversationId: 'c1' });
+    expect(started.input).toBe('');
+  });
+
+  it('keeps text typed while sending when the server accepts the message', () => {
+    const asking = sending(initialComposerState, 'Export CSV');
+    const typing = composerReducer(asking, { type: 'input', value: 'also JSON' });
+    const started = composerReducer(typing, { type: 'intake-start', request: asking.request, conversationId: 'c1' });
+    expect(started.input).toBe('also JSON');
   });
 
   it('refuses a second send while asking (double send)', () => {
@@ -158,7 +171,8 @@ describe('composerReducer', () => {
 
   it('keeps the cards when an answer fails, without typing the formatted answer back', () => {
     const asking = sending(initialComposerState, 'Export');
-    const asked = composerReducer(asking, { type: 'intake-ok', request: asking.request, reply: questionCard });
+    const started = composerReducer(asking, { type: 'intake-start', request: asking.request, conversationId: 'c1' });
+    const asked = composerReducer(started, { type: 'intake-ok', request: asking.request, reply: questionCard });
     const answered = composerReducer(asked, { type: 'answer', content: 'Answers:\nScreen: Task board', offline: false });
     const failed = composerReducer(answered, {
       type: 'intake-fail', request: answered.request, message: 'boom',

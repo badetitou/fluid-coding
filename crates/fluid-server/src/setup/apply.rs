@@ -8,7 +8,7 @@ use std::{
 
 use fluid_core::{
     PluginManifest, Project, ProjectError, ProjectSettings, ProjectTrust, Repo, SetupApplyRequest,
-    SetupApplyResult, SetupError, SetupTaskProvider, TrustMode, missing_permissions,
+    SetupApplyResult, SetupError, SetupTaskProvider, missing_permissions,
     validate_declared_permissions, validate_proposal, validate_root_text,
 };
 
@@ -57,7 +57,7 @@ pub(crate) fn apply(
         validate_repos(&canonical_root, proposal)?;
         (canonical_root, None)
     };
-    let trust = project_trust(proposal.trust);
+    let trust: ProjectTrust = proposal.trust;
     let repos = proposal
         .repos
         .iter()
@@ -224,14 +224,6 @@ fn restore(path: &Path, backup: Option<Vec<u8>>) {
         None => {
             let _ = fs::remove_file(path);
         }
-    }
-}
-
-fn project_trust(trust: TrustMode) -> ProjectTrust {
-    match trust {
-        TrustMode::Propose => ProjectTrust::Propose,
-        TrustMode::Edit => ProjectTrust::Edit,
-        TrustMode::Auto => ProjectTrust::Auto,
     }
 }
 

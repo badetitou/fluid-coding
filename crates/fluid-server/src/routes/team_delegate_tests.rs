@@ -56,7 +56,7 @@ fn register_with_model(conversation: &str, model: Option<&str>) -> team::RunGuar
             lead: None,
         },
         workdir: None,
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         conversation_id: Some(conversation.into()),
         task_key: "local:1".into(),
         progress: None,

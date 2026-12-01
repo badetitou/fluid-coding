@@ -140,7 +140,7 @@ pub(super) fn intake_request(prompt: &str) -> AgentRequest {
         conversation_id: None,
         task_key: "task-intake".into(),
         prompt: prompt.into(),
-        trust: TrustMode::Propose,
+        trust: TrustMode::Task,
         files: Vec::new(),
         brief: None,
     }
@@ -192,7 +192,7 @@ async fn a_background_run_shows_progress_then_settles_with_a_draft() {
     let session = wait_for_settled(&state, &started.conversation_id).await;
     assert_eq!(session.title, "Add CSV export");
     assert_eq!(session.task_key, "task-intake");
-    assert_eq!(session.trust, TrustMode::Propose);
+    assert_eq!(session.trust, TrustMode::Task);
     assert!(!session.turns[0].pending);
     assert_eq!(session.turns[0].tools.len(), 1);
     assert!(session.turns[0].messages.join(" ").contains(DRAFT_JSON));

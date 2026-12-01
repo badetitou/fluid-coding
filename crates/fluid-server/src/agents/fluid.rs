@@ -200,7 +200,7 @@ mod tests {
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),
-            trust: fluid_core::TrustMode::Propose,
+            trust: fluid_core::TrustMode::Task,
             files: Vec::new(),
             brief: None,
         }

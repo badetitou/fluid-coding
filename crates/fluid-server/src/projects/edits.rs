@@ -185,14 +185,16 @@ pub(crate) struct ApplyRequest {
 }
 
 pub(crate) fn parse_trust(request: &ApplyRequest) -> Result<TrustMode, EditError> {
-    match request.trust.as_deref().unwrap_or("propose") {
-        "edit" => Ok(TrustMode::Edit),
-        "auto" => Ok(TrustMode::Auto),
-        "propose" => Err(EditError::bad(
-            "trust `propose` cannot apply edits; choose `edit` or `auto`",
+    let trust = match request.trust.as_deref() {
+        None => TrustMode::default(),
+        Some(value) => value
+            .parse::<TrustMode>()
+            .map_err(|error| EditError::bad(error.to_string()))?,
+    };
+    match trust {
+        TrustMode::Ask | TrustMode::Auto => Ok(trust),
+        TrustMode::Task => Err(EditError::bad(
+            "trust `task` cannot apply edits; choose `ask` or `auto`",
         )),
-        other => Err(EditError::bad(format!(
-            "unknown trust `{other}`; expected `edit` or `auto`"
-        ))),
     }
 }

@@ -56,9 +56,9 @@ describe('setup wire contract', () => {
     expect(setupRequestSchema.safeParse({ mode: 'voice', text: 'hello' }).success).toBe(false);
   });
 
-  it('defaults guided fields to the safe propose mode', () => {
+  it('defaults guided fields to the safe task mode', () => {
     const parsed = setupGuidedInputSchema.parse({});
-    expect(parsed.trust).toBe('propose');
+    expect(parsed.trust).toBe('task');
     expect(parsed.taskProvider).toBe('local');
     expect(parsed.repos).toEqual([]);
     expect(parsed.languages).toEqual([]);

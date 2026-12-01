@@ -22,7 +22,7 @@ const guidedProposal = () =>
       repos: [{ repoKey: 'fluid', path: '.' }],
       languages: [],
       plugins: [],
-      trust: 'propose',
+      trust: 'task',
       taskProvider: 'local',
     },
   });
@@ -105,12 +105,12 @@ describe('proposal edits', () => {
       name: 'renamed',
       root: '/dev/renamed',
       repos,
-      trust: 'edit',
+      trust: 'ask',
       taskProvider: 'gitlab',
     });
     expect(updated.project).toEqual({ name: 'renamed', root: '/dev/renamed' });
     expect(updated.repos).toEqual(repos);
-    expect(updated.trust).toBe('edit');
+    expect(updated.trust).toBe('ask');
     expect(updated.taskProvider).toBe('gitlab');
     expect(updated.warnings).toEqual(base.warnings);
   });
@@ -163,7 +163,7 @@ describe('explicit permissions', () => {
         repos: [{ repoKey: 'model', remoteUrl: 'https://github.com/badetitou/Model.git' }],
         languages: ['pharo'],
         plugins: [],
-        trust: 'propose',
+        trust: 'task',
         taskProvider: 'github',
       },
     });

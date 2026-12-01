@@ -20,8 +20,8 @@ export function IntakeComposer({ controller, chat, inputRef }: IntakeComposerPro
   const workspace = useWorkspaceFiles();
   const proposed = hasProposal(draft, set);
   const hadDraft = useRef(false);
-  // The intake endpoint always runs in propose mode with no attached files; keep those chips honest.
-  const trust: AgentTrustMode = 'propose';
+  // The intake endpoint always runs in task mode with no attached files; keep those chips honest.
+  const trust: AgentTrustMode = 'task';
 
   // When the proposal leaves (created or discarded) its card unmounts: send focus back to the field.
   useEffect(() => {

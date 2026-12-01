@@ -27,4 +27,21 @@ describe('setupReducer', () => {
     expect(next.allowedPermissions).toEqual([]);
     expect(next.applied).toBeNull();
   });
+
+  it('clears the chat text once a chat proposal came back', () => {
+    const typed = setupReducer(initialState, { type: 'chatText', value: 'Set up the parser repo' });
+    expect(setupReducer(typed, { type: 'chatSent', value: 'Set up the parser repo' }).chatText).toBe('');
+  });
+
+  it('keeps the chat text when the proposal fails', () => {
+    const typed = setupReducer(initialState, { type: 'chatText', value: 'Set up the parser repo' });
+    const failed = setupReducer(typed, { type: 'error', value: 'server down' });
+    expect(failed).toMatchObject({ chatText: 'Set up the parser repo', error: 'server down' });
+  });
+
+  it('keeps chat text typed while the proposal was in progress', () => {
+    const typed = setupReducer(initialState, { type: 'chatText', value: 'Set up the parser repo, in Pharo' });
+    expect(setupReducer(typed, { type: 'chatSent', value: 'Set up the parser repo' }).chatText)
+      .toBe('Set up the parser repo, in Pharo');
+  });
 });

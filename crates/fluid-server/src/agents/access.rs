@@ -36,7 +36,7 @@ pub(crate) enum Access {
 impl Access {
     pub(crate) fn resolve(trust: TrustMode, workdir: Option<&Workdir>) -> Self {
         match (trust, workdir) {
-            (TrustMode::Edit, Some(Workdir::TaskWorktree(_))) => Self::Edit,
+            (TrustMode::Ask, Some(Workdir::TaskWorktree(_))) => Self::Edit,
             (TrustMode::Auto, Some(Workdir::TaskWorktree(_))) => Self::EditAndRun,
             _ => Self::ReadOnly,
         }
@@ -54,16 +54,16 @@ mod tests {
     #[test]
     fn only_a_task_worktree_gets_write_access() {
         let project = Workdir::Project(PathBuf::from("/repo"));
-        for trust in [TrustMode::Propose, TrustMode::Edit, TrustMode::Auto] {
+        for trust in [TrustMode::Task, TrustMode::Ask, TrustMode::Auto] {
             assert_eq!(Access::resolve(trust, Some(&project)), Access::ReadOnly);
             assert_eq!(Access::resolve(trust, None), Access::ReadOnly);
         }
         let tree = worktree();
         assert_eq!(
-            Access::resolve(TrustMode::Propose, Some(&tree)),
+            Access::resolve(TrustMode::Task, Some(&tree)),
             Access::ReadOnly
         );
-        assert_eq!(Access::resolve(TrustMode::Edit, Some(&tree)), Access::Edit);
+        assert_eq!(Access::resolve(TrustMode::Ask, Some(&tree)), Access::Edit);
         assert_eq!(
             Access::resolve(TrustMode::Auto, Some(&tree)),
             Access::EditAndRun

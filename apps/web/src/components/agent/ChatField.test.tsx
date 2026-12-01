@@ -13,7 +13,7 @@ const actions: ChatFieldActions = {
   onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
 };
 const controls: ChatFieldControls = {
-  trust: 'propose', settings: mockGeneralView(),
+  trust: 'task', settings: mockGeneralView(),
   files: ['apps/web/src/App.tsx', 'apps/web/src/pages/NowPage.tsx', 'crates/fluid-server/src/main.rs'],
   command: 'claude -p --output-format json',
 };

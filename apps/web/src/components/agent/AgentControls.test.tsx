@@ -27,7 +27,7 @@ function findSelect(node: ReactNode, label: string): ReactElement<SelectProps> |
 
 function render(settings: AgentControlsState['settings']) {
   const state: AgentControlsState = {
-    trust: 'propose', settings, files: 12, busy: false, canSend: true,
+    trust: 'task', settings, files: 12, busy: false, canSend: true,
     contextOpen: false, settingsOpen: false,
   };
   return renderToStaticMarkup(
@@ -42,7 +42,7 @@ describe('agent controls', () => {
     const markup = render(mockGeneralView());
     expect(markup).toContain('class="composer-chip composer-chip-select" data-kind="mode"');
     expect(markup).toContain('aria-label="Agent mode"');
-    for (const mode of ['propose', 'edit', 'auto']) {
+    for (const mode of ['task', 'ask', 'auto']) {
       expect(markup).toContain(`value="${mode}"`);
     }
     expect(markup).toContain('aria-label="LLM provider"');
@@ -98,7 +98,7 @@ describe('agent controls', () => {
     const view = mockGeneralView();
     const onModel = vi.fn();
     const state: AgentControlsState = {
-      trust: 'propose', settings: view, files: 0, busy: false, canSend: true,
+      trust: 'task', settings: view, files: 0, busy: false, canSend: true,
       contextOpen: false, settingsOpen: false,
     };
     const tree = AgentControls({
@@ -122,7 +122,7 @@ describe('agent controls', () => {
   it('shows the chips inline with no status chip, and disables the ones the intake cannot use', () => {
     const markup = renderToStaticMarkup(
       <AgentControls
-        state={{ trust: 'propose', settings: mockGeneralView(), files: 12, busy: false, canSend: true,
+        state={{ trust: 'task', settings: mockGeneralView(), files: 12, busy: false, canSend: true,
           contextOpen: false, settingsOpen: false,
           trustDisabled: true, contextDisabled: true, sendTitle: 'Send with ⌘ or Ctrl Enter' }}
         actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
@@ -139,7 +139,7 @@ describe('agent controls', () => {
   it('replaces Send with a Stop button while a run is busy, and only where stopping is offered', () => {
     const busy = (onStop?: () => void) => renderToStaticMarkup(
       <AgentControls
-        state={{ trust: 'propose', settings: mockGeneralView(), files: 0, busy: true, canSend: true,
+        state={{ trust: 'task', settings: mockGeneralView(), files: 0, busy: true, canSend: true,
           contextOpen: false, settingsOpen: false }}
         actions={{ onTrust: () => undefined, onProvider: () => undefined, onModel: () => undefined,
           onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined, onStop }} />,

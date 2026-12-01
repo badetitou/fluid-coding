@@ -1,5 +1,6 @@
 //! Prompt text and run seed for a configured agent CLI. The instructions follow the resolved
-//! access level (ADR-0040): read-only runs propose patches, worktree runs edit in place.
+//! access level (ADR-0040) and trust (ADR-0058): `task` runs shape the work and return no patches,
+//! `ask`/`auto` outside a worktree propose patches, worktree runs edit in place.
 
 use fluid_core::{AgentRequest, AttachmentRef, TrustMode, prompt_line};
 
@@ -32,7 +33,7 @@ pub(in crate::agents) fn build_prompt(request: &AgentRequest, access: Access) ->
         attachments_section(&request.attachments),
         brief,
         request.prompt,
-        answer_contract(access),
+        answer_contract(request.trust, access),
     )
 }
 
@@ -64,26 +65,30 @@ fn mode_line(trust: TrustMode, access: Access) -> &'static str {
              there directly with your own tools. Do not run commands that change state, do not commit, \
              never touch files outside this directory."
         }
-        (Access::ReadOnly, TrustMode::Propose) => {
-            "Mode: propose. Read the repository with your own read-only tools; return patches only, \
-             do not write files."
+        (Access::ReadOnly, TrustMode::Task) => {
+            "Mode: task. Read the repository with your own read-only tools and help the user shape \
+             the work into issues. Do not write files and do not return patches."
         }
-        (Access::ReadOnly, TrustMode::Edit | TrustMode::Auto) => {
-            "Mode: propose (this directory is not a task worktree). Read the repository with your own \
+        (Access::ReadOnly, TrustMode::Ask | TrustMode::Auto) => {
+            "Mode: ask (this directory is not a task worktree). Read the repository with your own \
              read-only tools; return patches only and you may request a checkpoint. Do not write files."
         }
     }
 }
 
-fn answer_contract(access: Access) -> &'static str {
-    match access {
-        Access::ReadOnly => {
+fn answer_contract(trust: TrustMode, access: Access) -> &'static str {
+    match (access, trust) {
+        (Access::ReadOnly, TrustMode::Task) => {
+            "Return one JSON object with `agent`, `session`, `messages` (plain strings: your answer to \
+             the user) and optional `narrative`. Leave `patches` empty: task mode never proposes code."
+        }
+        (Access::ReadOnly, TrustMode::Ask | TrustMode::Auto) => {
             "Return one JSON object with `agent`, `session`, `patches`, `messages` (plain strings: your \
              answer to the user) and optional `narrative`.\n\
              Each patch has `id`, `taskKey`, `files` (`path`, `hunks` with `oldStart`, `oldLines`, `newLines`), `summary`.\n\
              You may set `checkpoint: true`; the edit plugin enforces checkpoints. Never write files yourself."
         }
-        Access::Edit | Access::EditAndRun => {
+        (Access::Edit | Access::EditAndRun, _) => {
             "When you are done, return one JSON object with `agent`, `session`, `messages` (what you \
              changed, and each check with its result) and optional `narrative`. Leave `patches` empty: \
              your changes are already in the worktree."
@@ -118,8 +123,17 @@ mod tests {
     }
 
     #[test]
-    fn read_only_runs_keep_the_patch_contract() {
-        let prompt = build_prompt(&request(TrustMode::Propose), Access::ReadOnly);
+    fn task_runs_are_read_only_and_never_ask_for_patches() {
+        let prompt = build_prompt(&request(TrustMode::Task), Access::ReadOnly);
+        assert!(prompt.contains("Mode: task"), "{prompt}");
+        assert!(prompt.contains("do not return patches"));
+        assert!(!prompt.contains("return patches only"));
+        assert!(!prompt.contains("`oldStart`"));
+    }
+
+    #[test]
+    fn ask_outside_a_worktree_keeps_the_patch_contract() {
+        let prompt = build_prompt(&request(TrustMode::Ask), Access::ReadOnly);
         assert!(prompt.contains("return patches only"));
         assert!(prompt.contains("Never write files yourself"));
         assert!(prompt.contains("`oldStart`"));
@@ -133,14 +147,14 @@ mod tests {
         assert!(prompt.contains("Push only the task branch"));
         assert!(prompt.contains("never push to another branch"));
         assert!(!prompt.contains("Never write files"));
-        let edit = build_prompt(&request(TrustMode::Edit), Access::Edit);
+        let edit = build_prompt(&request(TrustMode::Ask), Access::Edit);
         assert!(edit.contains("Edit files"));
         assert!(edit.contains("do not commit"));
     }
 
     #[test]
     fn attached_files_are_listed_with_their_status() {
-        let mut request = request(TrustMode::Propose);
+        let mut request = request(TrustMode::Task);
         request.attachments = vec![AttachmentRef {
             id: "a1".into(),
             name: "clip.mp4".into(),
@@ -155,14 +169,14 @@ mod tests {
         assert!(prompt.contains("/Users/me/clip.mp4"));
         assert!(prompt.contains("not supported; say so in your reply"));
         assert!(
-            !build_prompt(&self::request(TrustMode::Propose), Access::ReadOnly)
+            !build_prompt(&self::request(TrustMode::Task), Access::ReadOnly)
                 .contains("Attached files")
         );
     }
 
     #[test]
-    fn edit_outside_a_worktree_falls_back_to_proposals() {
-        let prompt = build_prompt(&request(TrustMode::Edit), Access::ReadOnly);
+    fn ask_outside_a_worktree_falls_back_to_proposals() {
+        let prompt = build_prompt(&request(TrustMode::Ask), Access::ReadOnly);
         assert!(prompt.contains("not a task worktree"));
         assert!(prompt.contains("Do not write files"));
     }

@@ -20,7 +20,7 @@
   ],
   "activeRepo": "model",
   "settings": {
-    "defaultTrust": "propose",
+    "defaultTrust": "task",
     "plugins": [],
     "tags": [],
     "taskProviders": []

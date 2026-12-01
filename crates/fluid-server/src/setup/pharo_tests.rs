@@ -54,7 +54,7 @@ async fn a_guided_remote_url_is_accepted_with_kind_pharo() {
             "repos": [{ "repoKey": "model", "remoteUrl": PHARO_REMOTE }],
             "languages": ["pharo"],
             "plugins": [],
-            "trust": "propose",
+            "trust": "task",
             "taskProvider": "local"
         }
     });

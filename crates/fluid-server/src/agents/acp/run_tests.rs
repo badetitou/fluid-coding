@@ -187,7 +187,7 @@ async fn file_methods_stay_inside_the_workdir_and_respect_access() {
         outside.to_str().expect("utf8"),
     ];
     let (result, _) = run_with(
-        request(TrustMode::Edit, None),
+        request(TrustMode::Ask, None),
         config("fs", &extra, worktree(&dir)),
     )
     .await;
@@ -211,7 +211,7 @@ async fn file_methods_stay_inside_the_workdir_and_respect_access() {
 
     let read_only = Some(Workdir::Project(dir));
     let (result, _) = run_with(
-        request(TrustMode::Edit, None),
+        request(TrustMode::Ask, None),
         config("fs", &extra, read_only),
     )
     .await;

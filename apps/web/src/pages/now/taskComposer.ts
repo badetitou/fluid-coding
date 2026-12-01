@@ -2,6 +2,7 @@ import type {
   ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeQuestion, TaskIntakeReply, TaskIntakeSetItem,
 } from '@fluid-coding/contracts';
 import { appendTurn } from '../../lib/taskIntake';
+import { clearSentText } from '../../lib/chatInput';
 
 /** `idle` → `asking` (intake running) → `proposed` (draft shown) → `creating` → `idle`. */
 export type ComposerPhase = 'idle' | 'asking' | 'proposed' | 'creating';
@@ -117,9 +118,9 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     case 'send': {
       if (!canSend(state.input, state.phase, event.offline, state.questions.length)) return state;
       const content = state.input.trim();
+      // The text stays in the field until the server accepts the message (`intake-start`).
       return {
         ...state,
-        input: '',
         sent: content,
         messages: appendTurn(state.messages, { role: 'user', content }),
         conversationId: null,
@@ -149,7 +150,9 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
     }
     case 'intake-start': {
       if (event.request !== state.request) return state;
-      return { ...state, conversationId: event.conversationId, thread: event.conversationId };
+      // Accepted: clear the field, unless it holds an answer card's text or something typed meanwhile.
+      const input = !state.answering && state.sent !== null ? clearSentText(state.input, state.sent) : state.input;
+      return { ...state, input, conversationId: event.conversationId, thread: event.conversationId };
     }
     case 'intake-progress': {
       if (event.request !== state.request) return state;

@@ -114,7 +114,7 @@ mod tests {
                 remote_url: None,
                 default_branch: None,
                 languages: Vec::new(),
-                trust: Some(ProjectTrust::Edit),
+                trust: Some(ProjectTrust::Ask),
                 trusted: true,
             },
         ]

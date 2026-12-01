@@ -52,9 +52,9 @@ describe('attachments on agent requests', () => {
 });
 
 describe('agentRequestSchema', () => {
-  it('defaults to propose mode with no files or brief', () => {
+  it('defaults to task mode with no files or brief', () => {
     const request = agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'Fix the parser' });
-    expect(request.trust).toBe('propose');
+    expect(request.trust).toBe('task');
     expect(request.files).toEqual([]);
     expect(request.brief).toBeUndefined();
   });
@@ -124,7 +124,7 @@ describe('chat session contracts', () => {
   it('keeps persisted turns and their reviewable patches', () => {
     const session = chatSessionSchema.parse({
       id: 'chat-1', title: 'Fix parser', createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:01:00Z', taskKey: 'local:12', agent: 'fake', trust: 'propose',
+      updatedAt: '2026-01-01T00:01:00Z', taskKey: 'local:12', agent: 'fake', trust: 'task',
       turns: [{ prompt: 'Fix parser', agentSession: 'agent-1', messages: ['done'],
         patches: [patch], narrative: null, createdAt: '2026-01-01T00:01:00Z' }],
     });
