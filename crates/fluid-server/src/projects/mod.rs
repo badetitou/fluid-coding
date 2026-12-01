@@ -3,6 +3,7 @@
 mod edits;
 mod files;
 mod registry;
+mod trust_repair;
 
 #[cfg(test)]
 mod edit_guard_tests;

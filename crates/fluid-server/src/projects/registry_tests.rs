@@ -166,18 +166,26 @@ fn create_patch_and_activate_persist_to_local_files() {
 }
 
 #[test]
-fn a_project_with_a_legacy_trust_is_refused_by_name() {
+fn a_project_with_a_legacy_trust_loads_at_task() {
     for legacy in ["propose", "edit"] {
         let sandbox = Sandbox::new(&format!("legacy-{legacy}"));
         let mut value = serde_json::to_value(manifest("atlas", "Atlas")).expect("manifest json");
-        value["settings"]["defaultTrust"] = serde_json::json!(legacy);
+        value["settings"]["defaultTrust"] = serde_json::json!("auto");
+        value["repos"][0]["trust"] = serde_json::json!(legacy);
         let config = sandbox.root.join(PROJECT_CONFIG_PATH);
         fs::create_dir_all(config.parent().expect("parent")).expect("dir");
         fs::write(&config, value.to_string()).expect("write");
-        let error = crate::projects::files::read_project(&sandbox.root, None)
-            .expect_err("legacy trust refused")
-            .to_string();
-        assert!(error.contains(&format!("`{legacy}`")), "{error}");
-        assert!(error.contains("task, ask, auto"), "{error}");
+        let registry = ProjectRegistry::in_home(&sandbox.root, sandbox.home.clone())
+            .expect("a legacy repo trust does not stop the registry");
+        let project = registry.get("atlas").expect("project loaded");
+        assert_eq!(project.repos[0].trust, Some(fluid_core::TrustMode::Task));
+        assert_eq!(project.settings.default_trust, fluid_core::TrustMode::Auto);
+
+        value["settings"]["defaultTrust"] = serde_json::json!(legacy);
+        fs::write(&config, value.to_string()).expect("write");
+        let project = crate::projects::files::read_project(&sandbox.root, None)
+            .expect("a legacy default trust does not stop loading")
+            .expect("project present");
+        assert_eq!(project.settings.default_trust, fluid_core::TrustMode::Task);
     }
 }
