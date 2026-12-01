@@ -1,0 +1,48 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { Task } from '@fluid-coding/contracts';
+import { describe, expect, it } from 'vitest';
+import { DecisionBar } from './DecisionBar';
+import { decisionPlan } from './model';
+
+const task = {
+  key: 'local:14',
+  title: 'Fix login',
+  source: 'local',
+  status: 'in_review',
+  branch: '14-fix-login',
+  links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+} as unknown as Task;
+
+const idle: Parameters<typeof DecisionBar>[0]['decision'] = {
+  busy: null,
+  refusal: null,
+  notice: null,
+  comment: () => Promise.resolve(),
+  merge: () => Promise.resolve(),
+  discard: () => Promise.resolve(),
+};
+
+function render(t: Task, decision = idle, files = 2): string {
+  return renderToStaticMarkup(<DecisionBar task={t} plan={decisionPlan(t, files)} decision={decision} />);
+}
+
+describe('DecisionBar', () => {
+  it('offers comment, merge and discard for a local task', () => {
+    const html = render(task);
+    expect(html).toContain('Comment');
+    expect(html).toContain('Merge into main');
+    expect(html).toContain('Discard');
+  });
+  it('links the pull request of a forge task and hides comment', () => {
+    const forge = { ...task, source: 'github', links: { ...task.links, pullRequests: ['https://x/pull/1'] } } as Task;
+    const html = render(forge);
+    expect(html).toContain('href="https://x/pull/1"');
+    expect(html).toContain('Open pull request');
+    expect(html).not.toContain('>Comment<');
+  });
+  it('shows a refusal inline as an alert', () => {
+    const html = render(task, { ...idle, refusal: 'The main checkout has uncommitted changes.' });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('uncommitted changes');
+  });
+});

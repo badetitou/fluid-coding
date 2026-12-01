@@ -37,7 +37,6 @@ function render(card: Task, checkState?: ChecksState, expanded = false): string 
         onDelete: () => undefined,
         onArchive: () => undefined,
         onReview: () => undefined,
-        onMerge: () => undefined,
       }}
     />,
   );
@@ -50,14 +49,8 @@ describe('TaskCard', () => {
     expect(render(task({ status: 'todo', branch: '10-inspect' }))).not.toContain('>Review<');
   });
 
-  it('offers an icon-only merge-and-close action only for a local in-review task with a branch', () => {
-    const mergeLabel = 'aria-label="Merge and close"';
-    expect(render(task({ status: 'in_review', branch: '10-inspect' }))).toContain(mergeLabel);
-    expect(render(task({ status: 'in_review' }))).not.toContain(mergeLabel);
-    expect(render(task({ status: 'in_progress', branch: '10-inspect' }))).not.toContain(mergeLabel);
-    expect(
-      render(task({ source: 'github', key: 'github:o/r#10', status: 'in_review', branch: '10-inspect' })),
-    ).not.toContain(mergeLabel);
+  it('keeps merging off the card: the decision lives on the Review page', () => {
+    expect(render(task({ status: 'in_review', branch: '10-inspect' }))).not.toContain('Merge and close');
   });
 
   it('offers archive and trash in the done column, and the usual delete elsewhere', () => {

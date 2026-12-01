@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { ReviewState } from '@fluid-coding/contracts';
+import type { ReviewState, Task } from '@fluid-coding/contracts';
 import { reviewApi } from '../../api/review';
 import { api as tasksApi } from '../../api/tasks';
 import { useReloadWorkspace, useWorkspace } from '../../app/WorkspaceDataProvider';
@@ -21,7 +21,8 @@ export function useReviewScope() {
   const { generation } = useWorkspace();
   const reload = useReloadWorkspace();
   const [state, setState] = useState<ReviewState | null>(null);
-  const [title, setTitle] = useState<string | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
+  const [taskTick, setTaskTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<ReviewIntent | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -59,18 +60,20 @@ export function useReviewScope() {
   const taskKey = state?.active?.taskKey ?? null;
   useEffect(() => {
     if (!taskKey) {
-      setTitle(null);
+      setTask(null);
       return;
     }
     let live = true;
     tasksApi.tasks().then(
-      (tasks) => live && setTitle(tasks.find((task) => task.key === taskKey)?.title ?? null),
-      () => live && setTitle(null),
+      (tasks) => live && setTask(tasks.find((item) => item.key === taskKey) ?? null),
+      () => live && setTask(null),
     );
     return () => {
       live = false;
     };
-  }, [taskKey]);
+  }, [taskKey, taskTick]);
+  const refreshTask = useCallback(() => setTaskTick((tick) => tick + 1), []);
+  const title = task?.title ?? null;
 
   /** Returns the views to the main checkout and goes back to where the review started. */
   const back = useCallback(async () => {
@@ -88,5 +91,5 @@ export function useReviewScope() {
     }
   }, [navigate, reload]);
 
-  return { state, title, error, missing, leaving, back };
+  return { state, title, task, error, missing, leaving, back, refreshTask };
 }

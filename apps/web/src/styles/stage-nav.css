@@ -49,3 +49,15 @@
 @media (max-width: 720px) {
   .review-bar .btn { min-height: 44px; }
 }
+
+.decision-bar { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 -6px 16px color-mix(in srgb, var(--bg) 60%, transparent); }
+.decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.decision-discard { margin-left: auto; }
+.decision-comment { display: grid; gap: 8px; }
+.decision-comment-actions { display: flex; gap: 8px; }
+.decision-note { margin: 0; padding: 0; border: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.decision-ok { color: var(--ink-2); }
+@media (max-width: 720px) {
+  .decision-bar .btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+  .decision-discard { margin-left: 0; }
+}

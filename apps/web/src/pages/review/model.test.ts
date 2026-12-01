@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { decisionPlan, discardConfirmation, refusalMessage, serverReason } from './model';
+
+const local = {
+  source: 'local' as const,
+  status: 'in_review' as const,
+  branch: '14-x',
+  links: { pullRequests: [] as string[] },
+};
+
+describe('decisionPlan', () => {
+  it('merges a local task in review that changed files', () => {
+    expect(decisionPlan(local, 3)).toEqual({ integration: { kind: 'merge' }, canComment: true, blocked: null });
+  });
+  it('refuses to merge when nothing changed', () => {
+    expect(decisionPlan(local, 0).blocked).toMatch(/Nothing changed/);
+  });
+  it('refuses a task that is not in review', () => {
+    const plan = decisionPlan({ ...local, status: 'in_progress' }, 2);
+    expect(plan.blocked).toMatch(/not in review/);
+    expect(plan.canComment).toBe(false);
+  });
+  it('refuses a task without a branch', () => {
+    expect(decisionPlan({ ...local, branch: undefined }, 2).blocked).toMatch(/no branch/);
+  });
+  it('offers the linked pull request for a forge task', () => {
+    const plan = decisionPlan({ ...local, source: 'github', links: { pullRequests: ['https://x/pull/1'] } }, 0);
+    expect(plan.integration).toEqual({ kind: 'pull-request', url: 'https://x/pull/1' });
+    expect(plan.canComment).toBe(false);
+    expect(plan.blocked).toBeNull();
+  });
+  it('has no url when a forge task has no pull request', () => {
+    expect(decisionPlan({ ...local, source: 'gitlab' }, 1).integration).toEqual({ kind: 'pull-request', url: null });
+  });
+});
+
+describe('refusalMessage', () => {
+  it('strips the request path', () => {
+    expect(serverReason('/tasks/local%3A14/merge failed: boom')).toBe('boom');
+    expect(serverReason('plain')).toBe('plain');
+  });
+  it('explains a dirty main checkout', () => {
+    const text = refusalMessage(
+      'merge',
+      '/tasks/x/merge failed: could not merge b: git could not merge: error: Your local changes would be overwritten by merge',
+    );
+    expect(text).toMatch(/uncommitted changes/);
+  });
+  it('explains a merge in progress and a conflict', () => {
+    expect(
+      refusalMessage('merge', 'x failed: could not merge b: a merge is already in progress in the main checkout'),
+    ).toMatch(/middle of a merge/);
+    expect(refusalMessage('merge', 'x failed: could not merge b: git could not merge: CONFLICT (content)')).toMatch(
+      /conflicts with main/,
+    );
+  });
+  it('maps a forge refusal', () => {
+    expect(refusalMessage('merge', 'x failed: no open pull or merge request for b')).toMatch(/No open pull request/);
+    expect(refusalMessage('merge', 'x failed: could not merge https://g/pull/1: 405')).toMatch(/refused/);
+  });
+  it('maps comment refusals and keeps unknown reasons', () => {
+    expect(refusalMessage('comment', 'x failed: comment cannot be blank')).toMatch(/Write a comment/);
+    expect(refusalMessage('comment', 'x failed: only a task in review takes a comment; send')).toMatch(/not in review/);
+    expect(refusalMessage('discard', 'x failed: forge down')).toBe('forge down');
+  });
+});
+
+describe('discardConfirmation', () => {
+  it('archives a local task and closes a forge one', () => {
+    const base = { key: 'local:1', title: 'T' };
+    expect(discardConfirmation({ ...base, source: 'local' }).confirmLabel).toBe('Discard task');
+    expect(discardConfirmation({ ...base, source: 'github' }).confirmLabel).toBe('Close on GitHub');
+    expect(discardConfirmation({ ...base, source: 'gitlab' }).message).toMatch(/GitLab/);
+  });
+});

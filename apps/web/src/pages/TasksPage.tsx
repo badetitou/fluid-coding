@@ -49,7 +49,6 @@ export function TasksPage() {
     onDelete: archive.request,
     onArchive: (key) => void archive.archiveNow(key),
     onReview: (task) => void review.review(task),
-    onMerge: (key) => void board.merge(key),
   };
   return (
     <div className="page page-tasks">
