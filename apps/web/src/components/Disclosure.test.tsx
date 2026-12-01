@@ -9,4 +9,11 @@ describe('Disclosure', () => {
     expect(html).not.toContain(' open');
     expect(html).toContain('>Details');
   });
+
+  it('puts the summary first, so the browser toggles it on click, Enter and Space', () => {
+    // No DOM environment in this package: the native element is the keyboard contract.
+    const html = renderToStaticMarkup(<Disclosure label="More" note="hint"><p>body</p></Disclosure>);
+    expect(html).toMatch(/^<details[^>]*><summary[^>]*>More<span[^>]*>hint<\/span><\/summary>/);
+    expect(html).not.toContain('tabindex');
+  });
 });

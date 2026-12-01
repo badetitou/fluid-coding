@@ -25,7 +25,7 @@ export function serviceLabel(health: HealthSnapshot | null, mode: ApiMode): stri
   if (!health) {
     return apiMode === 'mock' && mode === 'mock'
       ? 'no server · local demo'
-      : 'waiting for fluid-server';
+      : 'waiting for the server';
   }
   return `${health.service} · ${health.status}`;
 }
@@ -50,7 +50,6 @@ export function statusFacts({ health, generation, source, mode }: StatusInput): 
   const facts: StatusFact[] = [
     { label: 'Mode', value: mock ? 'local demo' : 'server' },
     { label: 'Source', value: sourceLabel(source, mode) },
-    { label: 'Generation', value: generation },
   ];
   if (!health) {
     return [
@@ -63,7 +62,6 @@ export function statusFacts({ health, generation, source, mode }: StatusInput): 
     { label: 'Status', value: health.status },
     { label: 'Service', value: `${health.service} v${health.version}` },
     { label: 'Contract', value: String(health.contract) },
-    { label: 'Project', value: health.projectId ?? 'none configured' },
     { label: 'Projects', value: String(health.projectCount) },
     { label: 'Symbols', value: String(health.symbols) },
     { label: 'Cells', value: String(health.cells) },

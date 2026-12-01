@@ -52,7 +52,7 @@ export function WorkspaceDataProvider({ children }: { children: ReactNode }) {
   if (state.status === 'loading') {
     return (
       <div className="workspace-state" role="status">
-        Loading the workspace from fluid-server…
+        Loading the workspace…
       </div>
     );
   }

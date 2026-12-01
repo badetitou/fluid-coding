@@ -47,7 +47,6 @@ describe('status bar model', () => {
     expect(values).toMatchObject({
       Service: 'fluid-server v0.1.0',
       Contract: '1',
-      Project: 'atlas',
       Symbols: '128',
       Cells: '12',
       Tasks: '5',
@@ -63,7 +62,6 @@ describe('status bar model', () => {
     expect(values).toEqual({
       Mode: 'local demo',
       Source: 'local demo',
-      Generation: 'g-0128',
       Data: 'demo fixtures, no server connected',
     });
   });

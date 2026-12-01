@@ -21,7 +21,7 @@ export function PairButton({ mode }: PairButtonProps) {
         className="pair-button"
         disabled={demo}
         onClick={() => setOpen(true)}
-        title={demo ? 'Pairing needs fluid-server (not available in demo mode)' : 'Show a QR code to open this app on your phone'}
+        title={demo ? 'Pairing needs the server (not available in demo mode)' : 'Show a QR code to open this app on your phone'}
       >
         Pair other device
       </button>

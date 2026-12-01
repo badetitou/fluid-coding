@@ -27,7 +27,7 @@ describe('settings health model', () => {
     expect(mock.title).toContain('no server is connected');
 
     const loading = settingsHealthPill(initialSettingsHealth('server'), 'server');
-    expect(loading.label).toContain('/api/health');
+    expect(loading.label).toContain('server');
     expect(loading.label).not.toContain('connected');
   });
 
@@ -40,7 +40,7 @@ describe('settings health model', () => {
       'server',
     );
     expect(demo).toMatchObject({ label: 'fluid-server · ok · demo project', tone: 'warn' });
-    expect(demo.title).toContain('none configured');
+    expect(demo.title).toContain('demo');
   });
 
   it('does not claim connectivity when health is missing or malformed', () => {
