@@ -244,3 +244,18 @@ async fn an_unreadable_session_file_degrades_only_current_agent() {
     assert!(now.next_task.is_some(), "other sections still served");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_pending_patch_carries_the_branch_of_its_task() {
+    let task_row = task(12, Status::InReview, None);
+    let patches = [patch("edit-1", &task_row.key)];
+    let now = aggregate(
+        inputs(std::slice::from_ref(&task_row), None, &patches),
+        |_| None,
+    );
+    let item = &now.to_review.patches.items[0];
+    assert_eq!(
+        item.branch.as_deref(),
+        Some(branch_name(&task_row).as_str())
+    );
+}

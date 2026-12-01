@@ -110,6 +110,11 @@ pub(crate) fn aggregate(
                     .map(|patch| PendingPatch {
                         id: patch.id.clone(),
                         task_key: patch.task_key.clone(),
+                        branch: inputs
+                            .tasks
+                            .iter()
+                            .find(|task| task.key == patch.task_key)
+                            .map(|task| task.branch.clone().unwrap_or_else(|| branch_name(task))),
                         summary: patch.summary.clone(),
                         file_count: patch.files.len(),
                     })

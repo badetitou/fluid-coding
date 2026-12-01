@@ -42,7 +42,7 @@ flowchart TD
 | 4.2 | Set autowork; queue picks next issue when no agent runs | Autowork flag, polling loop, single-agent queue | Done (v1) | `Task.autowork`, `TaskPatch.autowork`, `fluid-server/src/autowork.rs` |
 | 5 | Done agent work goes to Review; inspect the worktree | `in-review` status; inspection with structure, model, diff, sessions | Done: the review card sets the worktree scope used by Structure, Changes and session analysis ([ADR-0043](./decisions/ADR-0043-review-target-branch.md)) | `TaskStatus::InReview`, [ADR-0028](./decisions/ADR-0028-session-analysis-rendering.md), `useReviewTask` |
 | 5.1 | Comment in chat, issue returns to In Progress | Comment on a review task re-runs the agent in the same worktree | Done for local tasks: the comment box on an In Review task re-runs the Fluid Agent in the task worktree (`POST /api/tasks/{key}/comment`); inline diff comments are out of scope | `task_comment.rs`, `TaskReviewComment` |
-| 6 | Validate, integrate into `main` | Merge the task branch into `main`, clean the worktree | Not started (worktrees are never removed automatically, see ADR-0029) | — |
+| 6 | Validate, integrate into `main` | Merge the task branch into `main`, clean the worktree | Done (#98): dropping a card on Done merges a local task branch with `--no-ff` into the main checkout, or merges its PR/MR on GitHub/GitLab; refusals show in a notification. Worktrees are not removed automatically (ADR-0029) | Board drag to Done (`task_merge.rs`, [STATUS](../STATUS.md)) |
 
 ## Issues
 

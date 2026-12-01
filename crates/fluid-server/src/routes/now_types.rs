@@ -72,6 +72,8 @@ pub(crate) struct NextTask {
 pub(crate) struct PendingPatch {
     pub id: String,
     pub task_key: String,
+    /// The task branch the patch was proposed on; the review target that shows it.
+    pub branch: Option<String>,
     pub summary: String,
     pub file_count: usize,
 }

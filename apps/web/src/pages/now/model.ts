@@ -94,10 +94,6 @@ export function shortWorktree(path: string): string {
   return `…/${segments.slice(-3).join('/')}`;
 }
 
-export function diffHref(worktree: string | null): string {
-  return worktree ? `/changes?worktree=${encodeURIComponent(worktree)}` : '/changes';
-}
-
 /** Tag confidence (0..1) as a whole percentage, or null when the server has none. */
 export function confidencePercent(confidence: number | null): number | null {
   if (confidence === null) return null;

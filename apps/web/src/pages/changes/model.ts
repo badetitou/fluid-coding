@@ -83,3 +83,14 @@ export function visibleTreeRows(
   visit(nodes, 0);
   return rows;
 }
+
+/** The review target named in the URL (`?review=<branch>`), or null when the page shows the current target. */
+export function reviewBranchFromSearch(search: string): string | null {
+  const branch = new URLSearchParams(search).get('review')?.trim();
+  return branch ? branch : null;
+}
+
+/** Link to the changes page for a branch; without a branch it opens the current review target. */
+export function changesHref(branch: string | null): string {
+  return branch ? `/changes?review=${encodeURIComponent(branch)}` : '/changes';
+}

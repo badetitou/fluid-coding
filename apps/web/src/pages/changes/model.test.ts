@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FileTreeNode } from '../../mock/data';
-import { toggledFolder, treeFocusAfterKey, visibleTreeRows } from './model';
+import {
+  changesHref,
+  reviewBranchFromSearch,
+  toggledFolder,
+  treeFocusAfterKey,
+  visibleTreeRows,
+} from './model';
 
 const file = (path: string, label = path): FileTreeNode => ({
   path,
@@ -74,5 +80,28 @@ describe('changes view model', () => {
     const rows = visibleTreeRows([folder('repo/apps/web/src/features/deep/nested/very/long', 'repo/apps/web/src/features/deep/nested/very/long/', [file(deep, 'file.ts')])], new Set());
     expect(rows[0]?.node.path.length).toBeGreaterThan(40);
     expect(rows[1]?.node.path).toBe(deep);
+  });
+});
+
+describe('review target in the changes URL', () => {
+  it('reads the branch from the review param, decoded', () => {
+    expect(reviewBranchFromSearch('?review=feat%2Fa%20b')).toBe('feat/a b');
+  });
+
+  it('returns null without a usable review param', () => {
+    expect(reviewBranchFromSearch('')).toBeNull();
+    expect(reviewBranchFromSearch('?review=')).toBeNull();
+    expect(reviewBranchFromSearch('?review=%20%20')).toBeNull();
+    expect(reviewBranchFromSearch('?patch=p-1')).toBeNull();
+  });
+
+  it('builds an encoded link that round-trips through the parser', () => {
+    const href = changesHref('feat/a b');
+    expect(href).toBe('/changes?review=feat%2Fa%20b');
+    expect(reviewBranchFromSearch(href.slice('/changes'.length))).toBe('feat/a b');
+  });
+
+  it('links to the bare changes page without a branch', () => {
+    expect(changesHref(null)).toBe('/changes');
   });
 });

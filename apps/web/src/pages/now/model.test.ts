@@ -6,7 +6,6 @@ import {
   agentPill,
   confidencePercent,
   cycleLabel,
-  diffHref,
   elapsedLabel,
   fieldError,
   headerTitle,
@@ -181,17 +180,6 @@ describe('shortWorktree', () => {
   it('keeps a path of three segments or fewer unchanged', () => {
     expect(shortWorktree('/work/repo')).toBe('/work/repo');
     expect(shortWorktree('a/b/c')).toBe('a/b/c');
-  });
-});
-
-describe('diffHref', () => {
-  it('encodes the worktree path in the query', () => {
-    expect(diffHref('/work/a b/x')).toBe('/changes?worktree=%2Fwork%2Fa%20b%2Fx');
-  });
-
-  it('falls back to /changes without a worktree', () => {
-    expect(diffHref(null)).toBe('/changes');
-    expect(diffHref('')).toBe('/changes');
   });
 });
 

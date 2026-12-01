@@ -7,9 +7,9 @@ import { ReviewCard } from './ReviewCard';
 type Patches = Now['toReview']['patches'];
 
 const items: Patches['items'] = [
-  { id: 'p-1', taskKey: 'local:1', summary: 'Add recording script', fileCount: 2 },
-  { id: 'p-2', taskKey: 'local:2', summary: 'Persist tasks', fileCount: 1 },
-  { id: 'p-3', taskKey: 'local:1', summary: 'Document prerequisites', fileCount: 1 },
+  { id: 'p-1', taskKey: 'local:1', branch: '1-recording', summary: 'Add recording script', fileCount: 2 },
+  { id: 'p-2', taskKey: 'local:2', branch: null, summary: 'Persist tasks', fileCount: 1 },
+  { id: 'p-3', taskKey: 'local:1', branch: '1-recording', summary: 'Document prerequisites', fileCount: 1 },
 ];
 
 function render(patches: Patches, applyingId: string | null = null): string {
@@ -51,12 +51,12 @@ describe('ReviewCard', () => {
     expect(html).toContain('1 file<');
   });
 
-  it('links each patch to its change review with an encoded id', () => {
+  it('links each patch to the changes page for its task branch, encoded', () => {
     const html = render({
       count: 1,
-      items: [{ id: 'patch/with space', taskKey: 'local:1', summary: 'S', fileCount: 1 }],
+      items: [{ id: 'p-1', taskKey: 'local:1', branch: 'feat/a b', summary: 'S', fileCount: 1 }],
     });
-    expect(html).toContain('href="/changes?patch=patch%2Fwith%20space"');
+    expect(html).toContain('href="/changes?review=feat%2Fa%20b"');
   });
 
   it('shows the hidden count when more patches exist than items served', () => {
