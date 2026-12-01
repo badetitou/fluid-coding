@@ -1,6 +1,6 @@
 # ADR-0056 — Review starts on the task; the branch menu is a second path
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Deciders: Benoit (to validate)
 - Amends: ADR-0043 (where the review scope is set and shown)

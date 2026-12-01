@@ -46,7 +46,8 @@ describe('WorkingBlock', () => {
     expect(out).toContain('Open conversation');
     expect(out).toContain('Add task tracking to fluid-coding');
     expect(out).toContain('12-add-task-tracking');
-    expect(out).toContain('Open worktree diff');
+    expect(out).toContain('Review');
+    expect(out).toContain('href="/review/changes?worktree=');
     expect(out).not.toContain('not available yet');
   });
 
@@ -73,7 +74,7 @@ describe('NeedsYouBlock', () => {
       ...emptyNow,
       toReview: {
         ...emptyNow.toReview,
-        patches: { count: 1, items: [{ id: 'p-1', taskKey: 'local:1', summary: 'Add script', fileCount: 2 }] },
+        patches: { count: 1, items: [{ id: 'p-1', taskKey: 'local:1', branch: null, summary: 'Add script', fileCount: 2 }] },
       },
       reviewQueue: {
         proposedTags: { count: 1, items: [{ id: 't1', targetKey: 'layer:index', targetName: '', confidence: 0.5 }] },
@@ -91,8 +92,8 @@ describe('NeedsYouBlock', () => {
     const patches = {
       count: 2,
       items: [
-        { id: 'a', taskKey: 'local:1', summary: 'A', fileCount: 1 },
-        { id: 'b', taskKey: 'local:1', summary: 'B', fileCount: 1 },
+        { id: 'a', taskKey: 'local:1', branch: null, summary: 'A', fileCount: 1 },
+        { id: 'b', taskKey: 'local:1', branch: null, summary: 'B', fileCount: 1 },
       ],
     };
     const out = render({ ...emptyNow, toReview: { ...emptyNow.toReview, patches } }, 'a');

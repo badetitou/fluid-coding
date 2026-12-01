@@ -83,7 +83,7 @@ export function QueueRows({ queue }: QueueRowsProps) {
   return (
     <ul className="now-queue-groups">
       {proposedTags.count > 0 ? (
-        <QueueRow label="Proposed tags" count={proposedTags.count} to="/tags">
+        <QueueRow label="Proposed tags" count={proposedTags.count} to="/tags" linkLabel="Open tags">
           <ul className="now-queue-list">
             {proposedTags.items.map((tag) => (
               <TagRow key={tag.id} tag={tag} />
@@ -93,7 +93,7 @@ export function QueueRows({ queue }: QueueRowsProps) {
         </QueueRow>
       ) : null}
       {inReviewTasks.count > 0 ? (
-        <QueueRow label="Tasks in review" count={inReviewTasks.count} to="/tasks">
+        <QueueRow label="Tasks in review" count={inReviewTasks.count} to="/tasks" linkLabel="Open tasks">
           <ul className="now-queue-list">
             {inReviewTasks.items.map((task) => (
               <TaskRow key={task.key} task={task} />
