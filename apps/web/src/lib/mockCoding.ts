@@ -100,7 +100,10 @@ export function mockChatSessions() {
   return chatSessionListSchema.parse([...chatSessions.values()]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
     .map(({ id, title, updatedAt, taskKey, agent, turns }) =>
-      ({ id, title, updatedAt, taskKey, agent, turnCount: turns.length })));
+      ({
+        id, title, updatedAt, taskKey, agent, turnCount: turns.length,
+        running: turns.at(-1)?.pending === true,
+      })));
 }
 
 export function mockGetChatSession(id: string): ChatSession {

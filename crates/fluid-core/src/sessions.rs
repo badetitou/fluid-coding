@@ -153,6 +153,9 @@ pub struct ChatSessionSummary {
     pub task_key: String,
     pub agent: String,
     pub turn_count: usize,
+    /// True while the last turn of this conversation is still being written. List views read this
+    /// flag instead of loading every session, so no per-card request is needed.
+    pub running: bool,
 }
 
 impl ChatSession {
@@ -164,6 +167,7 @@ impl ChatSession {
             task_key: self.task_key.clone(),
             agent: self.agent.clone(),
             turn_count: self.turns.len(),
+            running: self.turns.last().is_some_and(|turn| turn.pending),
         }
     }
 }
@@ -271,6 +275,52 @@ mod tests {
         let session = session_from_run("opencode", "Explain", &response(&[]));
         assert_eq!(session.status, SessionStatus::Idle);
         assert_eq!(session.files, 0);
+    }
+
+    fn session_with_turns(turns: Vec<ChatTurn>) -> ChatSession {
+        ChatSession {
+            id: "chat-summary".into(),
+            title: "Summary".into(),
+            created_at: "2026-12-01T10:00:00Z".into(),
+            updated_at: "2026-12-01T10:01:00Z".into(),
+            task_key: "local:155".into(),
+            agent: "fluid".into(),
+            trust: TrustMode::Propose,
+            turns,
+            back_to_now: None,
+        }
+    }
+
+    fn turn(pending: bool) -> ChatTurn {
+        ChatTurn {
+            prompt: "Write the patch".into(),
+            agent_session: String::new(),
+            messages: Vec::new(),
+            patches: Vec::new(),
+            narrative: None,
+            created_at: "2026-12-01T10:01:00Z".into(),
+            pending,
+            tools: Vec::new(),
+            attachments: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_summary_is_running_only_when_the_last_turn_is_pending() {
+        assert!(session_with_turns(vec![turn(false), turn(true)]).summary().running);
+        assert!(!session_with_turns(vec![turn(true), turn(false)]).summary().running);
+        assert!(!session_with_turns(Vec::new()).summary().running);
+    }
+
+    #[test]
+    fn shared_summary_fixture_matches_the_rust_contract() {
+        let fixture = include_str!("../../../fixtures/contracts/chat-session-summaries.json");
+        let summaries: Vec<ChatSessionSummary> = serde_json::from_str(fixture).expect("summaries");
+        assert_eq!(summaries.iter().filter(|item| item.running).count(), 1);
+        assert_eq!(
+            summaries.iter().find(|item| item.running).map(|item| item.id.as_str()),
+            Some("chat-running")
+        );
     }
 
     #[test]

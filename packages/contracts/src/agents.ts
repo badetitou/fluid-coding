@@ -247,7 +247,11 @@ export const chatSessionSummarySchema = chatSessionSchema.pick({
   updatedAt: true,
   taskKey: true,
   agent: true,
-}).extend({ turnCount: z.number().int().nonnegative() });
+}).extend({
+  turnCount: z.number().int().nonnegative(),
+  // Derived server-side from the last turn: no per-conversation load needed in a history list.
+  running: z.boolean(),
+});
 export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
 
 export const chatSessionListSchema = z.array(chatSessionSummarySchema);
