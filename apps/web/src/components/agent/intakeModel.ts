@@ -8,6 +8,9 @@ export const INTENTS: ReadonlyArray<{ id: DockIntent; label: string }> = [
   { id: 'create', label: 'Create a task' },
 ];
 
+/** The hint under the intent control; both composers name it as their description. */
+export const INTENT_HINT_ID = 'dock-intent-hint';
+
 export const AGENT_NAME = 'Fluid Agent';
 
 /** "Fluid Agent · Claude": the provider label shown above each reply; just the name before settings load. */

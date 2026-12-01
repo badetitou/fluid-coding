@@ -11,6 +11,8 @@ export interface ChatComposerView {
   canSend?: boolean;
   className?: string;
   inputRef?: Ref<HTMLTextAreaElement>;
+  /** Id of a nearby element that describes the field (the intent hint). */
+  describedBy?: string;
 }
 
 export interface ChatComposerActions {
@@ -35,7 +37,7 @@ export function ChatComposer({ view, actions, meta, attach }: ChatComposerProps)
       onSubmit={(event) => { event.preventDefault(); actions.onSubmit(); }}>
       <div className="composer-input">
         <span className="composer-prompt-mark" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
-        <textarea ref={view.inputRef} aria-label={view.label} rows={2} value={view.value} disabled={view.disabled}
+        <textarea ref={view.inputRef} aria-label={view.label} aria-describedby={view.describedBy} rows={2} value={view.value} disabled={view.disabled}
           placeholder={view.placeholder} onChange={(event) => actions.onChange(event.target.value)}
           onKeyDown={actions.onKeyDown} />
       </div>

@@ -7,14 +7,13 @@ import {
   takePendingConversationHandoff,
   taskWorkStartedEvent,
   takePendingTaskWork,
-  announceTaskCreated,
   newTaskEvent,
   takePendingNewTask,
   type ConversationHandoff,
   type TaskWorkStarted,
 } from '../lib/agentEvents';
 import { agentIdentity } from '../lib/agentIdentity';
-import { useTaskComposer } from '../pages/now/useTaskComposer';
+import { useIntake } from './agent/IntakeProvider';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
 import { DockHeader } from './agent/DockHeader';
 import { DockChat } from './agent/DockChat';
@@ -36,7 +35,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const [intent, setIntent] = useState<DockIntent>('ask');
   const [focusRequest, setFocusRequest] = useState(0);
   const intakeInput = useRef<HTMLTextAreaElement>(null);
-  const intake = useTaskComposer(announceTaskCreated);
+  const intake = useIntake();
   const dockWidth = useDockWidth();
   const { state } = workbench;
   const patches = state.response?.patches ?? [];
