@@ -183,6 +183,17 @@ describe('shortWorktree', () => {
   });
 });
 
+describe('diffHref', () => {
+  it('encodes the worktree path in the query', () => {
+    expect(diffHref('/work/a b/x')).toBe('/review/changes?worktree=%2Fwork%2Fa%20b%2Fx');
+  });
+
+  it('falls back to /review/changes without a worktree', () => {
+    expect(diffHref(null)).toBe('/review/changes');
+    expect(diffHref('')).toBe('/review/changes');
+  });
+});
+
 describe('confidencePercent', () => {
   it('rounds 0..1 to a whole percentage', () => {
     expect(confidencePercent(0.82)).toBe(82);

@@ -1,4 +1,5 @@
 import type { Now } from '@fluid-coding/contracts';
+import { reviewHref } from '../../layout/reviewScope';
 import { entityLabel } from '../../lib/modelAnalysis';
 
 // Pure presentation logic for the Home ("Now") page. No React, no I/O.
@@ -92,6 +93,11 @@ export function shortWorktree(path: string): string {
   const segments = path.split(/[\\/]/).filter((segment) => segment.length > 0);
   if (segments.length <= 3) return path;
   return `…/${segments.slice(-3).join('/')}`;
+}
+
+/** The Review link for a task's worktree; without a worktree there is nothing to scope to. */
+export function diffHref(worktree: string | null): string {
+  return worktree ? reviewHref({ kind: 'worktree', value: worktree }) : '/review/changes';
 }
 
 /** Tag confidence (0..1) as a whole percentage, or null when the server has none. */

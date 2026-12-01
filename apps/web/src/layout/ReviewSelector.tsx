@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { ReviewOption, ReviewState } from '@fluid-coding/contracts';
 import { reviewApi } from '../api/review';
 import { useReloadWorkspace, useWorkspace } from '../app/WorkspaceDataProvider';
@@ -6,12 +7,13 @@ import { BranchDeleteDialog } from './branchDelete/BranchDeleteDialog';
 import { deleteDialogModel } from './branchDelete/model';
 import { useBranchDelete } from './branchDelete/useBranchDelete';
 import { ReviewOptions } from './ReviewOptions';
-import { reviewTrigger } from './reviewModel';
+import { menuTrigger } from './reviewScope';
 
-/** Topbar switcher for the branch the views compare: the main checkout, a task worktree or a branch. */
+/** Topbar menu "Review a branch": opens Review on a worktree or branch; names the scope while one is set. */
 export function ReviewSelector() {
   const workspace = useWorkspace();
   const reloadWorkspace = useReloadWorkspace();
+  const navigate = useNavigate();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const [state, setState] = useState<ReviewState | null>(null);
   const [busyBranch, setBusyBranch] = useState<string | null>(null);
@@ -43,13 +45,13 @@ export function ReviewSelector() {
   if (state === null && error !== null) {
     return (
       <span className="branch-pill review-trigger" role="alert" data-reviewing={false}>
-        review unavailable
+        Review unavailable
       </span>
     );
   }
   if (state === null || (state.options.length === 0 && state.active === null)) return null;
 
-  const trigger = reviewTrigger(state, workspace.repo.branch);
+  const trigger = menuTrigger(state);
   const shownError = deletion.error ?? error;
 
   const choose = async (option: ReviewOption) => {
@@ -61,6 +63,7 @@ export function ReviewSelector() {
       await reloadWorkspace();
       // Close only once the workspace has reloaded, so a failure stays visible in the open menu.
       menuRef.current?.removeAttribute('open');
+      if (option.kind !== 'main') navigate('/review/changes');
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'Could not switch the review.');
     } finally {
@@ -74,15 +77,13 @@ export function ReviewSelector() {
         <summary
           className="branch-pill review-trigger"
           data-reviewing={trigger.reviewing}
-          aria-label={`Review target, currently ${trigger.label ?? 'no branch'}`}
+          aria-label={trigger.reviewing ? `${trigger.label}. Open the menu to review another branch` : trigger.label}
         >
-          <span className="branch-glyph" aria-hidden="true" />
           <span className="review-label">{trigger.label}</span>
-          {trigger.reviewing ? <span className="review-badge">review</span> : null}
           <span className="project-chevron" aria-hidden="true" />
         </summary>
         <div className="project-menu review-menu">
-          <p className="project-menu-label">Compare a branch</p>
+          <p className="project-menu-label">Review a branch</p>
           <ReviewOptions
             options={state.options}
             busyBranch={busyBranch}

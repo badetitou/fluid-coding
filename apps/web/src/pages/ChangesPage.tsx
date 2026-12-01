@@ -124,7 +124,7 @@ export function ChangesPage() {
         <aside className="brief-column" aria-label="Change brief">
           <div className="brief-sticky">
             <Panel title="Change brief" subtitle="facts before narrative" flush>
-              <ChangeBriefPanel showActions />
+              <ChangeBriefPanel />
             </Panel>
           </div>
         </aside>

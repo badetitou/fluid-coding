@@ -4,6 +4,7 @@ import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
 import type { BoardStatus } from '../lib/tasks';
+import { reviewHref } from '../layout/reviewScope';
 import { useTeamChoice } from './useTeamChoice';
 import { boardTaskContext, dropColumnFor, dropNotice } from '../lib/taskDrop';
 
@@ -40,7 +41,7 @@ export function useTaskDrop({ refresh, onNotice }: TaskDropOptions) {
             agent: result.started.agent,
           });
         }
-        if (result.action === 'review') navigate('/changes');
+        if (result.action === 'review') navigate(reviewHref({ kind: 'task', value: key }));
         onNotice(dropNotice(result));
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'The board action failed.');

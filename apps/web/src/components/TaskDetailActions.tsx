@@ -56,9 +56,9 @@ export function TaskDetailActions({ task, brief, handlers }: TaskDetailActionsPr
             type="button"
             className="btn btn-primary btn-small"
             onClick={() => handlers.onReview(task)}
-            title="Scope the views to this worktree and open the changes"
+            title="Open Review scoped to this task's worktree"
           >
-            Review changes
+            Review
           </button>
           <button
             type="button"

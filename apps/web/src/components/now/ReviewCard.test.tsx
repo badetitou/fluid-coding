@@ -51,12 +51,12 @@ describe('ReviewCard', () => {
     expect(html).toContain('1 file<');
   });
 
-  it('links each patch to the changes page for its task branch, encoded', () => {
+  it('links each patch to the review of its task with an encoded key', () => {
     const html = render({
       count: 1,
-      items: [{ id: 'p-1', taskKey: 'local:1', branch: 'feat/a b', summary: 'S', fileCount: 1 }],
+      items: [{ id: 'p1', taskKey: 'github:o/r#1', summary: 'S', fileCount: 1 }],
     });
-    expect(html).toContain('href="/changes?review=feat%2Fa%20b"');
+    expect(html).toContain('href="/review/changes?task=github%3Ao%2Fr%231"');
   });
 
   it('shows the hidden count when more patches exist than items served', () => {
