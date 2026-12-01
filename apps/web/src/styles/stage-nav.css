@@ -11,6 +11,7 @@
 
 .review-tabs { display: flex; gap: 4px; margin: -8px 0 16px; padding-bottom: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .review-tab { position: relative; flex: none; padding: 8px 14px; color: var(--ink-3); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.review-tab:focus-visible { outline-offset: -2px; }
 .review-tab:hover { color: var(--ink); }
 .review-tab.active { color: var(--teal); }
 .review-tab::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--teal); opacity: 0; transform: scaleX(0.4); transition: opacity 160ms ease, transform 160ms ease; }
@@ -35,5 +36,6 @@
   .nav-more-list { min-width: 200px; }
   .nav-more-link { min-height: 44px; }
   .nav-more-phone { display: block; }
+  .nav-more-button.phone-active { background: var(--teal-dim); color: var(--teal); }
   .review-tabs { margin-top: 0; }
 }

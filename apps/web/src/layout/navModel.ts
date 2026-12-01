@@ -39,6 +39,11 @@ export function isMoreRoute(pathname: string): boolean {
   return ['/code', '/tags', '/teams'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
+/** On phones Settings lives inside More, so More must show as current there too. */
+export function isPhoneMoreRoute(pathname: string): boolean {
+  return isMoreRoute(pathname) || pathname === '/settings' || pathname.startsWith('/settings/');
+}
+
 export interface ReviewTab {
   to: string;
   label: string;

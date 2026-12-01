@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMoreRoute, legacyRedirects, moreItems, reviewTabs, settingsItem, stageItems } from './navModel';
+import { isMoreRoute, isPhoneMoreRoute, legacyRedirects, moreItems, reviewTabs, settingsItem, stageItems } from './navModel';
 
 const counts = { changedFiles: 3, proposedTags: 2 };
 
@@ -24,6 +24,13 @@ describe('stage navigation', () => {
     expect(isMoreRoute('/code/src')).toBe(true);
     expect(isMoreRoute('/review/changes')).toBe(false);
     expect(isMoreRoute('/codeless')).toBe(false);
+  });
+
+  it('marks More current on Settings for the phone bar only', () => {
+    expect(isPhoneMoreRoute('/settings/agents')).toBe(true);
+    expect(isPhoneMoreRoute('/tags')).toBe(true);
+    expect(isPhoneMoreRoute('/board')).toBe(false);
+    expect(isMoreRoute('/settings')).toBe(false);
   });
 
   it('keeps three review tabs and redirects every old route', () => {
