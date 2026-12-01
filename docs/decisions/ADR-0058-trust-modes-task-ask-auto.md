@@ -36,10 +36,15 @@ permission, or change code and run the checks.
    `trust` does not stop the app. The loader ignores it with a `tracing` warning naming the file, the
    field and the value, and uses `task` — the most restrictive mode, never a wider inherited default.
    Legacy values are still not mapped to their new equivalents.
+6. Exception (#212): when a stored chat session in `.fluid-coding/sessions/` is read, an invalid
+   `trust` is ignored the same way (warning naming the file and field, loaded at `task`). One old
+   file no longer makes every conversation list, the latest session and the pending-turn check fail
+   with `unknown trust mode`. The file is rewritten with `task` the next time the conversation is saved.
 
 ## Consequences
 
-- A stored session or API body with a legacy value is still refused. A project file with one loads at
+- A stored session with a legacy value loads at `task` with a warning (decision 6). An API body with a
+  legacy value is still refused. A project file with one loads at
   `task` with a warning (decision 5); the user raises it again by hand. Migration tooling is out of
   scope (#201).
 - The browser's saved chat-mode preference is not repository state: an unknown stored value still

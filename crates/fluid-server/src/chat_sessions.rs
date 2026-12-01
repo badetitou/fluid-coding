@@ -375,6 +375,8 @@ impl ChatSessionStore {
         Ok(self.root.join(format!("{id}.json")))
     }
 
+    /// Reads one stored conversation. A legacy trust (`propose`, `edit`) becomes `task` with a
+    /// warning, so one old file cannot make every conversation list fail (see ADR-0058, decision 6).
     fn read_path(&self, path: &Path) -> Result<ChatSession, ChatSessionError> {
         let text = fs::read_to_string(path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
@@ -388,7 +390,12 @@ impl ChatSessionStore {
                 io_error(error)
             }
         })?;
-        serde_json::from_str(&text).map_err(|error| ChatSessionError::Json(error.to_string()))
+        let mut raw: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|error| ChatSessionError::Json(error.to_string()))?;
+        if let Some(slot) = raw.get_mut("trust") {
+            crate::projects::trust_repair::repair(slot, path, "trust");
+        }
+        serde_json::from_value(raw).map_err(|error| ChatSessionError::Json(error.to_string()))
     }
 
     fn write(&self, session: &ChatSession) -> Result<(), ChatSessionError> {
@@ -761,7 +768,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_session_with_a_legacy_trust_is_refused_by_name() {
+    fn a_stored_session_with_a_legacy_trust_loads_at_task_and_does_not_hide_the_others() {
         let root = workspace();
         let store = ChatSessionStore::new(&root);
         store
@@ -773,6 +780,15 @@ mod tests {
                 "2026-01-01T00:00:00Z",
             )
             .expect("record");
+        store
+            .record(
+                "chat-2",
+                "fake",
+                &request("q"),
+                &response(),
+                "2026-01-02T00:00:00Z",
+            )
+            .expect("record");
         let path = store.path("chat-1").expect("path");
         let stored = fs::read_to_string(&path).expect("read");
         for legacy in ["propose", "edit"] {
@@ -781,13 +797,11 @@ mod tests {
                 stored.replace("\"trust\": \"task\"", &format!("\"trust\": \"{legacy}\"")),
             )
             .expect("write");
-            match store.get("chat-1") {
-                Err(ChatSessionError::Json(message)) => {
-                    assert!(message.contains(&format!("`{legacy}`")), "{message}");
-                    assert!(message.contains("task, ask, auto"), "{message}");
-                }
-                other => panic!("{legacy} was not refused: {other:?}"),
-            }
+            let session = store.get("chat-1").expect("loads");
+            assert_eq!(session.trust, TrustMode::Task);
+            let listed = store.list().expect("list still works");
+            assert_eq!(listed.len(), 2);
+            assert_eq!(store.latest().expect("latest").expect("some").id, "chat-2");
         }
         let _ = fs::remove_dir_all(root);
     }
