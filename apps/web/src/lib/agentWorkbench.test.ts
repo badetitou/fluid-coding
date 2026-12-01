@@ -101,3 +101,27 @@ describe('agentWorkbenchReducer', () => {
     expect(reset.checkpoints).toEqual(configured.checkpoints);
   });
 });
+
+describe('agent chat input after a send', () => {
+  const typed = agentWorkbenchReducer(initialAgentWorkbenchState, { type: 'prompt', value: 'fix the parser' });
+  const sending = agentWorkbenchReducer(typed, {
+    type: 'submit',
+    value: { prompt: 'fix the parser', conversationId: 'chat-1' },
+  });
+
+  it('keeps the text while sending and clears it once the server accepted it', () => {
+    expect(sending.prompt).toBe('fix the parser');
+    expect(agentWorkbenchReducer(sending, { type: 'sent', value: 'fix the parser' }).prompt).toBe('');
+  });
+
+  it('keeps the text when the send fails', () => {
+    const failed = agentWorkbenchReducer(sending, { type: 'error', value: 'no provider' });
+    expect(failed.prompt).toBe('fix the parser');
+    expect(failed.error).toBe('no provider');
+  });
+
+  it('keeps text typed while the send was in progress', () => {
+    const typing = agentWorkbenchReducer(sending, { type: 'prompt', value: 'and the lexer' });
+    expect(agentWorkbenchReducer(typing, { type: 'sent', value: 'fix the parser' }).prompt).toBe('and the lexer');
+  });
+});

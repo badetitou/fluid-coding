@@ -115,10 +115,12 @@ export function useSetup(): SetupController {
     [run, state.guided, state.chatText, state.status],
   );
 
-  const describe = useCallback(
-    async () => (await run('chat', state.guided, state.chatText)).proposal,
-    [run, state.guided, state.chatText],
-  );
+  const describe = useCallback(async () => {
+    const sent = state.chatText;
+    const { proposal } = await run('chat', state.guided, sent);
+    if (proposal) dispatch({ type: 'chatSent', value: sent });
+    return proposal;
+  }, [run, state.guided, state.chatText]);
 
   const proposeRemote = useCallback(
     async (url: string) => {

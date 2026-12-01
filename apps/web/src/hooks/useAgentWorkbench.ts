@@ -129,6 +129,8 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   }, [state.settings, changeSettings]);
 
   const run = useCallback(async () => {
+    // Enter while a send is in flight must not send the same message twice.
+    if (state.busy) return;
     const prompt = state.prompt.trim();
     const preflight = runPreflightError(prompt, state.settings);
     if (preflight) {
@@ -152,6 +154,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
       });
       const started = await codingApi.startAgent(state.pluginId, request);
       chips.clear();
+      dispatch({ type: 'sent', value: prompt });
       const session = await codingApi.chatSession(started.conversationId);
       dispatch({ type: 'loadSession', value: session });
       // A pending turn is finished by the shared poll; a settled one (mock mode) is announced now.
@@ -164,7 +167,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips, team]);
+  }, [state.busy, state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips, team]);
 
   // The run keeps going on the server until its process ends; the pending turn then settles as failed
   // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.
