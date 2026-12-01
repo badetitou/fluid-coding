@@ -92,6 +92,14 @@ pub(crate) async fn start_run_with(
             .active()
             .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
     };
+    // A pharo project has no checkout to branch from: its code lives in a live image. Refuse before
+    // any worktree or task state is created; the PLexus image run is a separate slice of #139.
+    if project.kind.is_pharo() {
+        return Err(ApiError::unprocessable(
+            "Start work for a Pharo project needs a live Pharo image, which is not available yet; \
+             no worktree was created",
+        ));
+    }
     let task_key = task.key.clone();
     let worktree_branch = branch.clone();
     let worktree_project = project.clone();
@@ -148,3 +156,7 @@ pub(crate) async fn start_run_with(
         agent: agents::FLUID_ID.to_string(),
     })
 }
+
+#[cfg(test)]
+#[path = "task_start_tests.rs"]
+mod tests;
