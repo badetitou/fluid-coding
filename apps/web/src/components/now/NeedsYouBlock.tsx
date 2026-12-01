@@ -19,7 +19,7 @@ export function NeedsYouBlock({ now, applyingId, onApply }: NeedsYouBlockProps) 
   }
   const count = needsYouCount(now);
   return (
-    <section id={ANCHOR} className="panel now-block" aria-labelledby="now-needs-title">
+    <section id={ANCHOR} className="panel now-block" aria-labelledby="now-needs-title" tabIndex={-1}>
       <header className="panel-head">
         <div className="panel-heading">
           <h2 className="panel-title" id="now-needs-title">Needs you</h2>

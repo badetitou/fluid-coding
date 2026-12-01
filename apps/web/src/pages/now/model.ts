@@ -46,11 +46,6 @@ export function fieldError(now: Now, field: 'currentAgent'): string | null {
   return now.errors.find((error) => error.field === field)?.message ?? null;
 }
 
-/** Working folds to one line when no agent run and no task is current. */
-export function workingEmpty(now: Now): boolean {
-  return now.currentAgent === null && now.currentTask === null;
-}
-
 /** Everything that waits for the user: pending patches, proposed tags, tasks in review. */
 export function needsYouCount(now: Now): number {
   return now.toReview.patches.count + now.reviewQueue.proposedTags.count + now.reviewQueue.inReviewTasks.count;

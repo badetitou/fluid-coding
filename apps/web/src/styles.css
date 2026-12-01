@@ -1048,6 +1048,7 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .now-fold-text { color: var(--ink-3); font-size: var(--fs-md); min-width: 0; overflow-wrap: anywhere; }
 .now-fold-action { margin-left: auto; }
 #now-to-review { scroll-margin-top: 12px; }
+#now-to-review:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .now-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .now-muted { color: var(--ink-3); font-size: var(--fs-sm); }
 .now-more { color: var(--ink-3); font-size: var(--fs-sm); padding-top: 4px; }

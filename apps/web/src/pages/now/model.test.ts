@@ -14,7 +14,6 @@ import {
   needsYouEmpty,
   shortWorktree,
   shouldRefetch,
-  workingEmpty,
 } from './model';
 
 const base = Date.parse('2026-11-25T10:00:00Z');
@@ -114,12 +113,6 @@ describe('block emptiness', () => {
       inReviewTasks: { count: 0, items: [] },
     },
   };
-
-  it('folds Working when there is no agent run and no task', () => {
-    expect(workingEmpty(empty)).toBe(true);
-    expect(workingEmpty({ ...empty, currentTask: mockNow.currentTask })).toBe(false);
-    expect(workingEmpty({ ...empty, currentAgent: mockNow.currentAgent })).toBe(false);
-  });
 
   it('folds Needs you only when patches, tags and review tasks are all zero', () => {
     expect(needsYouEmpty(empty)).toBe(true);
