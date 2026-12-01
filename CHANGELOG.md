@@ -20,6 +20,8 @@ All notable changes to fluid-coding are documented in this file. The format foll
 
 ### Fixed
 
+- A forge issue keeps its branch after a board refresh once its worktree exists, so its card offers
+  Review and the Changes decision bar can push the branch and open the pull request (#206).
 - Clearing a command override no longer writes an empty command: a transient empty text-field state
   stays local until a real value is typed.
 

@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-11-30
+Updated: 2026-12-01
 
 ## Now
 
@@ -39,6 +39,13 @@ Updated: 2026-11-30
 
 ## Works
 
+- **Review and decide from Changes (#206, approach-review option A)**: a task card shows its agent
+  state (Running, Waiting for your answer, Run failed) without opening the dock, and its Review button
+  follows the one task link (`/review/changes?task=…`, ADR-0056) used by a Review drop and the Home
+  entries. Changes therefore opens on the task, with the "Reviewing #N" bar and the sticky decision
+  bar: Comment, Merge into main or Open pull request, and Discard branch (#207–#209). Dogfood: the
+  journey is covered from card state to decision in `apps/web/src/pages/review/journey.test.ts`; the
+  manual installed-app walkthrough remains the release check.
 - **Open pull request from the Changes decision bar (#209, ADR-0016 amendment)**: with a connected GitHub or GitLab
   account the main action pushes the task branch and creates the PR/MR (`POST /api/tasks/{key}/pull-request`); the task
   stays In Review and its panel shows the PR and checks (checks read for GitHub only). Forge errors show above the bar.

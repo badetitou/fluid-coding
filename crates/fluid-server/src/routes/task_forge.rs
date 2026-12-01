@@ -221,6 +221,8 @@ async fn with_delivery(state: &AppState, target: &ForgeTarget, mut tasks: Vec<Ta
         None => Vec::new(),
     };
     for task in &mut tasks {
+        // The issue is the source of truth, but the local checkout knows whether its work started.
+        fluid_core::attach_worktree_branch(task, &branches);
         let branch = task
             .branch
             .clone()

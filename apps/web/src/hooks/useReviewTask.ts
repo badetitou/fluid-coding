@@ -6,6 +6,7 @@ import { reviewApi } from '../api/review';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { analysisHref } from '../lib/analysisUrl';
 import { latestSessionForTask } from '../lib/tasks';
+import { reviewHref } from '../layout/reviewScope';
 
 /** Points the views at a task's worktree, then opens the changes or the run that produced them. */
 export function useReviewTask() {
@@ -26,8 +27,14 @@ export function useReviewTask() {
     }
   };
 
+  /** The one Review action (ADR-0056): the link carries the task, and the page resolves its worktree. */
   const review = async (task: Task) => {
-    if (await focusWorktree(task)) navigate('/changes');
+    if (!task.branch) {
+      setError('This task has no worktree to review yet.');
+      return;
+    }
+    setError(null);
+    navigate(reviewHref({ kind: 'task', value: task.key }));
   };
 
   const analyse = async (task: Task) => {
