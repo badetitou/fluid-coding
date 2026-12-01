@@ -3,10 +3,11 @@ import type { Now } from '@fluid-coding/contracts';
 import { Panel } from '../Panel';
 import { Pill } from '../Pill';
 import { Icon } from '../Icon';
+import { Fold } from './Fold';
 
 type NextTask = NonNullable<Now['nextTask']>;
 
-interface NextTaskCardProps {
+interface NextBlockProps {
   task: NextTask | null;
   /** True when no task is in progress: the start action becomes the primary one. */
   promote: boolean;
@@ -15,41 +16,24 @@ interface NextTaskCardProps {
   onStart: (key: string) => void;
 }
 
-const TITLE = (
-  <>
-    <span className="now-marker">3</span>
-    Next task
-  </>
-);
-
-export function NextTaskCard({
-  task,
-  promote,
-  starting,
-  startDisabledReason,
-  onStart,
-}: NextTaskCardProps) {
+/** Block 3: the next todo task with Start work; folds to a line with New task when todo is empty. */
+export function NextBlock({ task, promote, starting, startDisabledReason, onStart }: NextBlockProps) {
   if (!task) {
     return (
-      <Panel title={TITLE} className="now-next-task now-empty">
-        <p className="now-empty-text">Nothing in todo.</p>
-        <div className="now-actions">
-          <Link to="/tasks" className="btn btn-small">
+      <Fold
+        title="Next"
+        text="Nothing in todo."
+        action={
+          <Link to="/tasks" className="text-link">
             New task
           </Link>
-        </div>
-      </Panel>
+        }
+      />
     );
   }
-
   const disabled = starting || startDisabledReason !== null;
-
   return (
-    <Panel
-      title={TITLE}
-      className="now-next-task"
-      actions={<Pill>todo</Pill>}
-    >
+    <Panel title="Next" className="now-block now-next-task" actions={<Pill>todo</Pill>}>
       <div className="now-task-head">
         <code className="now-task-key">{task.key}</code>
         <p className="now-task-title">{task.title}</p>
@@ -61,9 +45,7 @@ export function NextTaskCard({
         ))}
       </div>
       {task.bodyExcerpt ? <p className="now-excerpt muted">{task.bodyExcerpt}</p> : null}
-      {task.moreTodo > 0 ? (
-        <p className="now-more muted">{task.moreTodo} more todo</p>
-      ) : null}
+      {task.moreTodo > 0 ? <p className="now-more">{task.moreTodo} more todo</p> : null}
       <div className="now-actions">
         <button
           type="button"

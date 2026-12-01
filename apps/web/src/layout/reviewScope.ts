@@ -17,16 +17,19 @@ export function reviewHref(intent: ReviewIntent, tab = 'changes'): string {
 export function parseReviewIntent(search: string): ReviewIntent | null {
   const params = new URLSearchParams(search);
   for (const kind of intentParams) {
-    const value = params.get(kind);
+    const value = params.get(kind)?.trim();
     if (value) return { kind, value };
   }
-  return null;
+  // `?review=<branch>` is the old spelling of `?branch=`; it still opens the same scope.
+  const review = params.get('review')?.trim();
+  return review ? { kind: 'branch', value: review } : null;
 }
 
 /** The query string without the scope request, so a refresh does not re-apply it. */
 export function withoutReviewIntent(search: string): string {
   const params = new URLSearchParams(search);
   for (const kind of intentParams) params.delete(kind);
+  params.delete('review');
   const rest = params.toString();
   return rest ? `?${rest}` : '';
 }

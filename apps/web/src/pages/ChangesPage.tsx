@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import type { ChangesViewMode } from '@fluid-coding/contracts';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
 import { DiffView } from '../components/DiffView';
@@ -10,16 +9,14 @@ import { Pill } from '../components/Pill';
 import { formatSigned } from '../lib/format';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { ChangesTree } from './changes/ChangesTree';
-import { reviewBranchFromSearch, statusLetter, toggledFolder } from './changes/model';
+import { statusLetter, toggledFolder } from './changes/model';
 import { useChangesViewMode } from './changes/useChangesViewMode';
-import { useReviewFromQuery } from './changes/useReviewFromQuery';
 
 const modes: ChangesViewMode[] = ['list', 'tree'];
 
 export function ChangesPage() {
   const { fileChanges, fileTree, repo } = useWorkspace();
   const { mode, error, setMode } = useChangesViewMode();
-  const reviewError = useReviewFromQuery(reviewBranchFromSearch(useLocation().search));
   const [selectedPath, setSelectedPath] = useState(fileChanges[0]?.path ?? '');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const selected = fileChanges.find((file) => file.path === selectedPath) ?? fileChanges[0];
@@ -72,7 +69,6 @@ export function ChangesPage() {
           flush
         >
           {error ? <p className="settings-error" role="alert">{error}</p> : null}
-          {reviewError ? <p className="settings-error" role="alert">{reviewError}</p> : null}
           {empty ? (
             <EmptyState title="No changes" detail="The working tree matches the base ref." />
           ) : mode === 'tree' ? (

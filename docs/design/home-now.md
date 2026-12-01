@@ -1,6 +1,6 @@
 # Home ("Now") — page spec
 
-Status: implemented; the still-deferred fields are listed below. Mockup:
+Status: implemented as three blocks (see "Three blocks"); the still-deferred fields are listed below. Mockup:
 [`home-now-mockup.html`](./home-now-mockup.html) — open it in a browser, resize to 375 px, toggle the
 OS light/dark setting.
 
@@ -34,6 +34,32 @@ Each field is independently nullable. A source that fails to read adds one entry
 `errors: [{ field, message }]` (`field` is an enum of the aggregate's fields; today only `currentAgent`,
 the only source that does I/O that can fail), so one failing source degrades one card, never the page.
 The other sources are in memory and cannot fail.
+
+## Three blocks (issue #180, supersedes the six cards below)
+
+Home shows three blocks in one column, in this order. Spec: `user-workflows.md` §2.1 and §4.1 (choice 1B).
+The aggregate `/api/now` is unchanged: one request, one Rust aggregate; the client only chooses what to show.
+
+| Block | Shows | Fields used | Folds to one line when |
+|---|---|---|---|
+| **Working** | The current agent run (session title, status pill, provider, last activity, **Open conversation**) and the current task (key, title, status, milestone, branch, worktree with Copy, **Open worktree diff**) | `currentAgent`, `currentTask`, `errors[currentAgent]` | no agent and no task: "No agent run and no task in progress." |
+| **Needs you** | Pending patches grouped by task (**Review**, **Apply**), proposed tags and tasks in review as counted, expandable rows linking to `/tags` and `/tasks`. Subtitle "N to review" | `toReview.patches`, `reviewQueue` | all three counts are zero: "Nothing waiting for review." |
+| **Next** | The next todo task, its labels, excerpt, "N more todo", **Start work** (primary when nothing is in progress), **Open in board** | `nextTask` | no todo task: "Nothing in todo." with a **New task** link |
+
+- A folded block is one dashed row (title, sentence, optional action), not a panel. The `#now-to-review`
+  anchor stays on Needs you, folded or not, so the "waiting on you" pill still scrolls to it.
+- The source error for `currentAgent` keeps the Working panel open with the message and **Retry**.
+- No "not available yet" line is rendered. `currentTask.changedFiles`, `currentTask.lastCheckpoint`,
+  `toReview.checks` and orphaned tags stay out of the page until the server serves them.
+- Left out of Home: model health (it stays on Structure, which reads `/api/model/analysis`; the
+  `modelHealth` and `warnings` fields remain in the aggregate for now, unused by Home) and the header links
+  to change review and the Tasks board, which duplicate the rail.
+- Layout: one column, max width 860 px, at every width; the container-query two-column grid is gone.
+  The Home task bar is untouched here (removed by #173).
+- Pure logic: `pages/now/model.ts` (`workingEmpty`, `needsYouEmpty`, `needsYouCount`) with tests.
+
+The six-card description below is kept as the history of the data each block draws on. Sections 1 and 2 are
+merged into Working, 4 and 5 into Needs you, 3 is Next, 6 (Model health) left Home.
 
 ## Section order and cards
 

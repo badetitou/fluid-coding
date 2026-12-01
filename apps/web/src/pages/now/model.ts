@@ -1,6 +1,5 @@
 import type { Now } from '@fluid-coding/contracts';
 import { reviewHref } from '../../layout/reviewScope';
-import { entityLabel } from '../../lib/modelAnalysis';
 
 // Pure presentation logic for the Home ("Now") page. No React, no I/O.
 
@@ -44,48 +43,23 @@ export function agentPill(status: 'running' | 'waiting' | 'done'): AgentPill {
     : { tone: 'good', label: 'done' };
 }
 
-export function fieldError(
-  now: Now,
-  field: 'currentAgent' | 'modelHealth',
-): string | null {
+export function fieldError(now: Now, field: 'currentAgent'): string | null {
   return now.errors.find((error) => error.field === field)?.message ?? null;
 }
 
-type ModelHealth = Now['modelHealth'];
-
-function countLabel(count: number, singular: string): string {
-  return `${count} ${count === 1 ? singular : `${singular}s`}`;
+/** Working folds to one line when no agent run and no task is current. */
+export function workingEmpty(now: Now): boolean {
+  return now.currentAgent === null && now.currentTask === null;
 }
 
-/** Index/task-parse warnings plus the Model engine's own warnings, without double counting. */
-export function modelHealthWarningCount(warnings: Now['warnings'], health: ModelHealth): number {
-  return warnings.count + (health?.warnings.count ?? 0);
+/** Everything that waits for the user: pending patches, proposed tags, tasks in review. */
+export function needsYouCount(now: Now): number {
+  return now.toReview.patches.count + now.reviewQueue.proposedTags.count + now.reviewQueue.inReviewTasks.count;
 }
 
-/** The collapsed card line. Counts come from the server; nothing is derived in the browser. */
-export function modelHealthSummary(health: ModelHealth, warningCount: number): string {
-  if (health === null) {
-    return `model analysis unavailable · ${countLabel(warningCount, 'warning')}`;
-  }
-  return [
-    countLabel(health.cycles.count, 'cycle'),
-    countLabel(health.impactedCells.count, 'impacted cell'),
-    countLabel(warningCount, 'warning'),
-  ].join(' · ');
-}
-
-export function modelHealthTone(health: ModelHealth, warningCount: number): 'warn' | 'neutral' {
-  return health === null || health.cycles.count > 0 || warningCount > 0 ? 'warn' : 'neutral';
-}
-
-/** A cycle as readable entity names, in the engine's order. */
-export function cycleLabel(entities: string[]): string {
-  return entities.map(entityLabel).join(' → ');
-}
-
-/** The review section collapses to "Queue empty" when nothing waits for the user. */
-export function queueEmpty(now: Now): boolean {
-  return now.reviewQueue.proposedTags.count === 0 && now.reviewQueue.inReviewTasks.count === 0;
+/** Needs you folds to one line when nothing waits for the user. */
+export function needsYouEmpty(now: Now): boolean {
+  return needsYouCount(now) === 0;
 }
 
 /** Last three path segments, prefixed with "…/" when the path has more than three. */

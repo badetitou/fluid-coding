@@ -29,6 +29,11 @@ describe('review intent', () => {
     expect(parseReviewIntent('?worktree=/a&branch=b')).toEqual({ kind: 'branch', value: 'b' });
     expect(parseReviewIntent('?worktree=%2Fa')).toEqual({ kind: 'worktree', value: '/a' });
   });
+  it('accepts ?review= as an alias for ?branch=', () => {
+    expect(parseReviewIntent('?review=feat%2Fa%20b')).toEqual({ kind: 'branch', value: 'feat/a b' });
+    expect(parseReviewIntent('?review=%20')).toBeNull();
+    expect(withoutReviewIntent('?review=x&ids=1')).toBe('?ids=1');
+  });
   it('ignores empty values, patch links and no query', () => {
     expect(parseReviewIntent('')).toBeNull();
     expect(parseReviewIntent('?task=')).toBeNull();

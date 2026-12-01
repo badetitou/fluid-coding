@@ -18,7 +18,7 @@ export interface TaskComposerController extends ComposerState {
 export function useTaskComposer(onCreated: () => void, client: TaskApi = api): TaskComposerController {
   const [runner] = useState(() => createComposerRunner(client, onCreated));
   runner.onCreated = onCreated;
-  const state = useSyncExternalStore(runner.subscribe, runner.getState);
+  const state = useSyncExternalStore(runner.subscribe, runner.getState, runner.getState);
 
   // The same timer the dock uses follows this conversation: the turn is shown while it streams,
   // and only the settled turn is parsed into a draft.

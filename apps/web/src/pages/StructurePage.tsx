@@ -107,8 +107,7 @@ export function StructurePage() {
             />
           )}
           <div className="matrix-foot">
-            <span>generation {ws.generation}</span>
-            <span>click a cell to open /code</span>
+            <span>Select a cell to inspect it, open it to see the code</span>
           </div>
         </Panel>
 
