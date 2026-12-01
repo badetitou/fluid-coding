@@ -1,0 +1,21 @@
+/* The chat beam: a rotating conic gradient that frames a chat while its agent works. Shared by the
+   chats parked on Now and the dock History. A card opts in with `.chat-beam` and `data-running`,
+   then paints `--chat-beam-fill` where its border shows (padding ring or border-box layer). */
+
+@property --chat-beam-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.chat-beam[data-running='true'] {
+  --chat-beam-fill: conic-gradient(from var(--chat-beam-angle), var(--line) 0 255deg, var(--teal) 320deg, var(--line) 360deg);
+  box-shadow: 0 0 14px -4px var(--teal-dim);
+  animation: chat-beam 3.2s linear infinite;
+}
+
+@keyframes chat-beam { to { --chat-beam-angle: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-beam[data-running='true'] { animation: none; }
+}

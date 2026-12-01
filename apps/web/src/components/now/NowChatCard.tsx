@@ -11,7 +11,7 @@ interface NowChatCardItemProps {
 /** One chat parked on Now. A running chat turns a beam around its border; archiving hides the card only. */
 export function NowChatCardItem({ card, onOpen, onArchive }: NowChatCardItemProps) {
   return (
-    <div className="now-chat-card" data-running={beamRuns(card)}>
+    <div className="now-chat-card chat-beam" data-running={beamRuns(card)}>
       <div className="now-chat-card-body">
         <button type="button" className="now-chat-card-open" aria-label={cardOpenLabel(card)}
           onClick={() => onOpen(card.id)}>

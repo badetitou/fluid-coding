@@ -1,0 +1,30 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { chatSessionSummarySchema, type ChatSessionSummary } from '@fluid-coding/contracts';
+import { ChatHistory } from './ChatHistory';
+
+const session = (id: string): ChatSessionSummary => chatSessionSummarySchema.parse({
+  id, title: `Chat ${id}`, agent: 'claude', taskKey: 'local:1', turnCount: 1, updatedAt: '2026-01-02T00:00:00Z',
+});
+
+const noop = () => undefined;
+const render = (activeId: string | null, running: boolean) => renderToStaticMarkup(
+  <MemoryRouter>
+    <ChatHistory sessions={[session('a'), session('b'), session('c')]} activeId={activeId} running={running}
+      onOpen={noop} onRename={noop} onDelete={noop} />
+  </MemoryRouter>,
+);
+
+describe('ChatHistory', () => {
+  it('beams exactly the active conversation while its turn runs', () => {
+    const html = render('b', true);
+    expect(html.match(/data-running="true"/g)).toHaveLength(1);
+    expect(html.match(/data-running="false"/g)).toHaveLength(2);
+    expect(html).toMatch(/data-active="true"\s+data-running="true"/);
+  });
+
+  it('beams nothing once the turn settles', () => {
+    expect(render('b', false)).not.toContain('data-running="true"');
+  });
+});
