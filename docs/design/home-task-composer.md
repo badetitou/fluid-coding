@@ -23,16 +23,16 @@ It is not a second agent: it reuses `POST /api/tasks/intake` (ADR-0035) and `POS
 
 ## Look
 
-- **The same chat field as the dock** (`ChatField`): `›` prompt line, two-row textarea, a context chip,
-  a gear popover and chips for trust mode, provider and model, in the same order. No chat shell:
+- **The same chat field as the dock** (`ChatField`): `›` prompt line, two-row textarea, a context chip
+  and chips for trust mode, provider and model, in the same order. No chat shell:
   no header, tabs, history or **New conversation** button on Home.
 - Provider and model chips write the same machine-level General settings as the dock and Settings →
   General. Mode is fixed to `propose` and disabled: the intake endpoint does not accept a trust mode.
   The context chip is disabled too: the endpoint sends no files. Both keep a title explaining why.
-- The gear popover shows the active command and the link to Settings; the dock's copy adds its issue
-  input.
+- The composer has no settings popover and no issue input: chats launch through tasks, so runs use the
+  current task key. Settings stays reachable from the navigation.
 - No status chip and no Details fold (#198): the mode, provider, model and context chips sit on the
-  same row as the gear and Send, and wrap at narrow widths. The send button title gives the shortcut,
+  same row as Send, and wrap at narrow widths. The send button title gives the shortcut,
   or why it is disabled (offline, open questions); offline also shows in the placeholder.
 - Placeholder: "Describe a task for this project…".
 - Phone width (375 px): full width with the page gutter; the draft card stacks its buttons.
@@ -119,9 +119,9 @@ Contract: `taskIntakeSetItemSchema`, `set` on the reply and `currentSet` on the 
 
 | File | Role |
 |---|---|
-| `components/agent/ChatField.tsx` | shared prompt line, popovers, chips and send. Props: `view`, `actions`, `controls`, `details` |
+| `components/agent/ChatField.tsx` | shared prompt line, context popover, chips and send. Props: `view`, `actions`, `controls`, `attach` |
 | `components/agent/ChatComposer.tsx`, `AgentControls.tsx` | lower-level textarea/send and chip row used by `ChatField` |
-| `components/agent/AgentRunForm.tsx` | dock wiring of `ChatField` with issue input and run actions |
+| `components/agent/AgentRunForm.tsx` | dock wiring of `ChatField` with run actions |
 | `components/now/TaskComposer.tsx` | Home wiring: transcript, draft slot, intake field. Props: `controller`, `projectName`, optional `chat` for tests |
 | `components/now/TaskDraftCard.tsx` | draft preview with Discard / Create. Props: `draft`, `busy`, `onCreate`, `onDiscard` |
 | `hooks/useChatSettings.ts` | provider/model selection shared with the dock, backed by General settings |
@@ -139,7 +139,7 @@ Contract: `taskIntakeSetItemSchema`, `set` on the reply and `currentSet` on the 
 - `lib/taskCreation.test.ts`: checklist body, child tasks for local, forge without children, parent
   failure passes through, sub-task failure carries the parent.
 - `components/agent/ChatField.test.tsx`: the shared field renders the prompt line and all chips with no
-  status chip or Details fold, and can disable the mode/context chips for intake.
+  status chip, settings popover or Details fold, and can disable the mode/context chips for intake.
 - `components/now/TaskComposer.test.tsx`: Home has the same field and labels but no chat-shell controls.
 - `components/agent/AgentControls.test.tsx`: no status chip, send title, disabled mode/context chips.
 - Board wiring: covered by the existing `useTasksBoard` consumers and the helper test; no new hook test

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Now } from '@fluid-coding/contracts';
 import { nowApi } from '../../api/now';
-import { agentTurnFinishedEvent, taskCreatedEvent } from '../../lib/agentEvents';
+import { agentTurnFinishedEvent, taskCreatedEvent, taskWorkStartedEvent } from '../../lib/agentEvents';
 import { shouldRefetch } from './model';
 
 interface NowController {
@@ -57,12 +57,15 @@ export function useNow(): NowController {
     const onTurnFinished = () => load(false);
     window.addEventListener('focus', onFocus);
     const onTaskCreated = () => load(true);
+    const onTaskWorkStarted = () => load(true);
     window.addEventListener(agentTurnFinishedEvent, onTurnFinished);
     window.addEventListener(taskCreatedEvent, onTaskCreated);
+    window.addEventListener(taskWorkStartedEvent, onTaskWorkStarted);
     return () => {
       window.removeEventListener('focus', onFocus);
       window.removeEventListener(agentTurnFinishedEvent, onTurnFinished);
       window.removeEventListener(taskCreatedEvent, onTaskCreated);
+      window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
       // Drop in-flight responses after unmount; reset the throttle so a remount (StrictMode) fetches.
       requestId.current++;
       lastFetchMs.current = null;

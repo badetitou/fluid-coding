@@ -13,7 +13,6 @@ export interface AgentControlsState {
   busy: boolean;
   canSend: boolean;
   contextOpen: boolean;
-  settingsOpen: boolean;
   /** Intake sends no files: keep the context chip visible but honest. */
   contextDisabled?: boolean;
   sendTitle?: string;
@@ -28,7 +27,6 @@ interface AgentControlsActions {
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
   onToggleContext(): void;
-  onToggleSettings(): void;
   onRun(): void;
   /** Shown in place of Send while a run is busy; absent where a run cannot be stopped. */
   onStop?(): void;
@@ -39,7 +37,7 @@ interface AgentControlsProps { state: AgentControlsState; actions: AgentControls
 /** Compact terminal-style status row: provider, model, context and send. The dock's mode selector sits above. */
 export function AgentControls({ state, actions }: AgentControlsProps) {
   const {
-    settings, files, busy, canSend, contextOpen, settingsOpen,
+    settings, files, busy, canSend, contextOpen,
     contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
   } = state;
   const overridden = teamActive ? 'The chosen team runs its lead with the lead\'s own provider and model' : undefined;
@@ -86,8 +84,6 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
         </button>
       </div>
       <div className="composer-meta-actions">
-        <button type="button" className="composer-icon" aria-label="Task and agent settings"
-          aria-pressed={settingsOpen} title="Task and agent settings" onClick={actions.onToggleSettings}><Icon name="settings" size={16} /></button>
         {busy && actions.onStop ? (
           <button type="button" className="send-button stop-button" aria-label="Stop the running agent"
             title="Stop the running agent" onClick={actions.onStop}>■</button>

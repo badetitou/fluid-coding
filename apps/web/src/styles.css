@@ -732,19 +732,12 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .agent-composer:focus-within { border-color: color-mix(in srgb, var(--teal) 70%, var(--line)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 10%, transparent), var(--shadow-3); }
 .agent-composer textarea { width: 100%; min-height: 68px; max-height: 180px; padding: 3px 4px; border: 0; outline: 0; background: transparent; color: var(--ink); resize: none; font-size: var(--fs-md); line-height: 1.55; }
 .agent-composer textarea::placeholder { color: var(--ink-3); }
-.composer-icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-3); }
-.composer-icon:hover, .composer-icon[aria-pressed='true'] { background: var(--panel-3); color: var(--teal); }
 .send-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-md); background: var(--teal); color: var(--on-accent); font-size: var(--fs-xl); font-weight: 800; }
 .send-button:hover:not(:disabled) { background: color-mix(in srgb, var(--teal) 82%, white); transform: translateY(-1px); }
 .composer-popover { display: grid; gap: 5px; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); color: var(--ink-3); font-size: var(--fs-sm); }
 .composer-popover strong { color: var(--ink-2); font-size: var(--fs-sm); }
 .context-file-list { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .context-file-list code { max-width: 100%; padding: 2px 5px; border-radius: var(--r-sm); background: var(--panel-2); color: var(--teal); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.composer-agent code { color: var(--teal); font: var(--fs-sm) var(--font-code); }
-.composer-agent small { color: var(--ink-3); font: var(--fs-sm)/1.4 var(--font-ui); overflow-wrap: anywhere; }
-.composer-agent label { display: grid; gap: 4px; color: var(--ink-3); }
-.composer-agent input { min-width: 0; padding: 6px 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--ink-2); font-size: var(--fs-sm); }
-.composer-agent a { color: var(--violet); }
 /* Dock composer: terminal-like prompt line with a compact status row beneath it. */
 .agent-dock-composer { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 9px 10px; border-radius: var(--r-md); }
 .composer-input { display: grid; grid-template-columns: 13px minmax(0, 1fr); align-items: start; gap: 5px; }
@@ -779,7 +772,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 @keyframes chip-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .composer-chip-lead, .composer-chip-warn { animation: none; } .composer-chip[data-overridden] { transition: none; } }
 .composer-meta-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
-.agent-dock-composer .composer-icon { width: 24px; height: 24px; border-radius: var(--r-sm); }
 .agent-dock-composer .send-button { width: 26px; height: 24px; border-radius: var(--r-sm); font: var(--fs-sm)/1 var(--font-ui); }
 .send-button.stop-button { background: var(--red-dim); color: var(--red); }
 .send-button.stop-button:hover { background: color-mix(in srgb, var(--red-dim) 80%, var(--red)); }

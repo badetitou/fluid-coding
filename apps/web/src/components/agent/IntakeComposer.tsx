@@ -51,8 +51,7 @@ export function IntakeComposer({ controller, chat, inputRef }: IntakeComposerPro
           sendTitle: sendTitle(offline, questions.length) }}
         actions={{ onChange: controller.setInput, onSubmit: controller.send, onKeyDown,
           onProvider: chat.setProvider, onModel: chat.setModel }}
-        controls={{ settings: chat.settings, files: workspace.files.map((file) => file.path),
-          command: chat.settings?.effectiveCommand ?? '' }}
+        controls={{ settings: chat.settings, files: workspace.files.map((file) => file.path) }}
       />
     </>
   );
