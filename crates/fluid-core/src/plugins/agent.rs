@@ -68,6 +68,8 @@ pub enum AgentEvent {
     Session(String),
     /// Token usage the provider reported for the run, for agents that export no telemetry (ACP `end_turn` usage).
     Usage(crate::session_graph::TokenUsage),
+    /// How full the agent's context is, as the provider reports it while the run goes on.
+    Context(crate::sessions::ContextUsage),
 }
 
 /// The user's answer to a question an agent asked. `answer` is keyed by the question item's `key`:
@@ -120,6 +122,7 @@ pub struct RunProgress {
     root: AgentTranscript,
     session: Option<String>,
     usage: Option<crate::session_graph::TokenUsage>,
+    context: Option<crate::sessions::ContextUsage>,
 }
 
 impl RunProgress {
@@ -127,6 +130,7 @@ impl RunProgress {
         match event {
             AgentEvent::Session(id) => self.session = Some(id),
             AgentEvent::Usage(usage) => self.usage = Some(usage),
+            AgentEvent::Context(context) => self.context = Some(context),
             event => self.root.apply(event),
         }
     }
@@ -148,6 +152,11 @@ impl RunProgress {
     /// Token usage the run reported, if its provider reports any outside telemetry.
     pub fn usage(&self) -> Option<&crate::session_graph::TokenUsage> {
         self.usage.as_ref()
+    }
+
+    /// The context the run reported last, if the provider reports it.
+    pub fn context(&self) -> Option<crate::sessions::ContextUsage> {
+        self.context
     }
 }
 
@@ -180,7 +189,7 @@ impl AgentTranscript {
                 }
             }
             // A session id belongs to the run, not to a transcript: `RunProgress` keeps it.
-            AgentEvent::Session(_) | AgentEvent::Usage(_) => {}
+            AgentEvent::Session(_) | AgentEvent::Usage(_) | AgentEvent::Context(_) => {}
             AgentEvent::Nested { parent, event } => {
                 match find_tool_mut(&mut self.tools, &parent) {
                     Some(tool) => tool

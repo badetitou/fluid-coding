@@ -78,6 +78,7 @@ mod tests {
             pending,
             tools,
             attachments: Vec::new(),
+            context: None,
         }
     }
 

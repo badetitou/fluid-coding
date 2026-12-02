@@ -28,6 +28,18 @@ pub struct ChatTurn {
     /// shows each chip again after a reload. Only references are kept, never the file's content.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<AttachmentRef>,
+    /// Context the agent reported for this run: tokens in context and the window size. Absent when the
+    /// agent reports none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<ContextUsage>,
+}
+
+/// How full the agent's context is: `used` tokens out of a window of `size` tokens.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextUsage {
+    pub used: u64,
+    pub size: u64,
 }
 
 /// Maximum characters kept from a tool's input or output: the transcript shows a preview, not a dump.
@@ -307,6 +319,7 @@ mod tests {
             pending,
             tools: Vec::new(),
             attachments: Vec::new(),
+            context: None,
         }
     }
 

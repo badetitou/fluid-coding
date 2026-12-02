@@ -69,9 +69,14 @@ fn mode_line(trust: TrustMode, access: Access) -> &'static str {
             "Mode: task. Read the repository with your own read-only tools and help the user shape \
              the work into issues. Do not write files and do not return patches."
         }
-        (Access::ReadOnly, TrustMode::Ask | TrustMode::Auto) => {
+        (Access::ReadOnly, TrustMode::Ask) => {
             "Mode: ask (this directory is not a task worktree). Read the repository with your own \
              read-only tools; return patches only and you may request a checkpoint. Do not write files."
+        }
+        (Access::ReadOnly, TrustMode::Auto) => {
+            "Mode: auto. This chat runs in the project directory, not a task worktree, so file writes \
+             and commands are disabled for this run. Read the repository with your own read-only tools; \
+             return patches only and you may request a checkpoint. Do not write files."
         }
     }
 }
@@ -172,6 +177,15 @@ mod tests {
             !build_prompt(&self::request(TrustMode::Task), Access::ReadOnly)
                 .contains("Attached files")
         );
+    }
+
+    #[test]
+    fn auto_outside_a_worktree_says_it_is_auto_and_stays_read_only() {
+        let prompt = build_prompt(&request(TrustMode::Auto), Access::ReadOnly);
+        assert!(prompt.contains("Mode: auto."), "{prompt}");
+        assert!(!prompt.contains("Mode: ask"), "{prompt}");
+        assert!(prompt.contains("not a task worktree"));
+        assert!(prompt.contains("Do not write files"));
     }
 
     #[test]

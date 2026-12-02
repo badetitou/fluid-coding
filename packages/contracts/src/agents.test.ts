@@ -3,6 +3,7 @@ import {
   agentCliOutputSchema,
   attachmentRefSchema,
   chatTurnSchema,
+  contextUsageSchema,
   agentPluginsSchema,
   agentRequestSchema,
   agentResponseSchema,
@@ -307,5 +308,19 @@ describe('chat turns keep their attachments', () => {
   it('defaults to no attachments for turns recorded before ADR-0049', () => {
     const turn = chatTurnSchema.parse({ prompt: 'hi', agentSession: 's', messages: [], patches: [], narrative: null, createdAt: '2026-11-27T10:00:00Z' });
     expect(turn.attachments).toEqual([]);
+  });
+});
+
+describe('chat turns keep the context the agent reported', () => {
+  const base = { prompt: 'hi', agentSession: 's', messages: [], patches: [], narrative: null, createdAt: '2026-11-27T10:00:00Z' };
+
+  it('reads a reported context and leaves it absent when the agent reports none', () => {
+    expect(chatTurnSchema.parse({ ...base, context: { used: 1200, size: 200000 } }).context).toEqual({ used: 1200, size: 200000 });
+    expect(chatTurnSchema.parse(base).context).toBeUndefined();
+  });
+
+  it('refuses a negative or fractional context', () => {
+    expect(() => contextUsageSchema.parse({ used: -1, size: 10 })).toThrow();
+    expect(() => contextUsageSchema.parse({ used: 1.5, size: 10 })).toThrow();
   });
 });

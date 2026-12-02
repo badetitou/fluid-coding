@@ -9,6 +9,8 @@ import { AgentActivity } from './AgentActivity';
 import { AgentRunForm } from './AgentRunForm';
 import { AttachControl } from './AttachControl';
 import { ChatWelcome } from './ChatWelcome';
+import { ContextRing } from './ContextRing';
+import { contextFill } from './contextModel';
 import { IntakeComposer } from './IntakeComposer';
 import { IntakePane } from './IntakePane';
 import { ModeSelector } from './ModeSelector';
@@ -61,6 +63,11 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef, onShowChan
         )}
       </div>
       <ModeSelector mode={mode} projectName={repo.name} onChange={onMode} />
+      {intakeShown ? null : (
+        <div className="context-meter-row">
+          <ContextRing fill={contextFill(state.turns.at(-1)?.context)} />
+        </div>
+      )}
       {intakeShown ? (
         <IntakeComposer controller={intake} inputRef={inputRef}
           chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />

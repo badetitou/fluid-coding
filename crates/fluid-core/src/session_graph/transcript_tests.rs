@@ -28,6 +28,7 @@ fn turn(prompt: &str, tools: Vec<ToolActivity>) -> ChatTurn {
         pending: false,
         tools,
         attachments: Vec::new(),
+        context: None,
     }
 }
 

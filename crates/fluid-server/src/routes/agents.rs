@@ -9,7 +9,7 @@ use axum::{
 };
 use fluid_core::{
     AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
-    TrustMode, is_absolute_attachment_path,
+    TaskDraft, TaskDraftSource, TrustMode, is_absolute_attachment_path,
 };
 use fluid_index::{check_attachments, describe_attachment};
 use serde::{Deserialize, Serialize};
@@ -125,10 +125,12 @@ fn describe_picked(path: &str) -> Result<AttachmentRef, ApiError> {
 
 /// Where a chat run works (ADR-0040). In `ask` or `auto` the run works in the task's worktree: the
 /// existing one, or a new one created on the first message of a task that is in the workspace, as Start
-/// work does. `task`, and a chat that is not about a task, stay read-only in the active project.
+/// work does. An `auto` chat that is not about a task gets its own local task on the board, titled
+/// from its first message, and every later message of that conversation works in the same task.
+/// `task`, and an `ask` chat that is not about a task, stay read-only in the active project.
 async fn chat_workdir(
     state: &AppState,
-    request: &AgentRequest,
+    request: &mut AgentRequest,
 ) -> Result<Option<agents::Workdir>, ApiError> {
     let Some(project) = state.inner.projects.read().await.active() else {
         return Ok(None);
@@ -137,10 +139,87 @@ async fn chat_workdir(
         if let Some(workdir) = task_worktree(state, &project, &request.task_key).await? {
             return Ok(Some(workdir));
         }
+        if request.trust == TrustMode::Auto {
+            let key = match conversation_task(state, request).await {
+                Some(key) => key,
+                None => create_chat_task(state, request).await?,
+            };
+            request.task_key = key.clone();
+            if let Some(workdir) = task_worktree(state, &project, &key).await? {
+                return Ok(Some(workdir));
+            }
+        }
     }
     Ok(Some(agents::Workdir::Project(PathBuf::from(
         project.workspace_root,
     ))))
+}
+
+/// Puts the conversation's earlier turns in front of the message the agent receives: a run starts a
+/// fresh agent session, so it would not see them. Returns the message the user typed, which is what the
+/// chat shows as the turn's prompt.
+async fn add_history(state: &AppState, request: &mut AgentRequest) -> String {
+    let shown = request.prompt.clone();
+    let Some(conversation) = request.conversation_id.clone() else {
+        return shown;
+    };
+    let history = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .history(&conversation);
+    if let Some(history) = history {
+        request.prompt = format!("{history}\n\nCurrent message:\n{shown}");
+    }
+    shown
+}
+
+/// The local task an earlier message of this conversation was bound to, while it is still on the board.
+async fn conversation_task(state: &AppState, request: &AgentRequest) -> Option<String> {
+    let conversation = request.conversation_id.as_deref()?;
+    let bound = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .get(conversation)
+        .ok()?
+        .task_key;
+    let workspace = state.workspace().await;
+    let known = workspace.tasks.read().await.get(&bound).is_some();
+    known.then_some(bound)
+}
+
+/// Creates the local task that owns an `auto` chat's worktree and returns its key.
+async fn create_chat_task(state: &AppState, request: &AgentRequest) -> Result<String, ApiError> {
+    let workspace = state.workspace().await;
+    let mut tasks = workspace.tasks.write().await;
+    let draft = TaskDraft {
+        title: chat_task_title(&request.prompt),
+        body: request.prompt.clone(),
+        source: TaskDraftSource::Local,
+        parent: None,
+        labels: Vec::new(),
+        milestone: None,
+    };
+    let created = super::task_local::create_local(state, &mut tasks, draft).await?;
+    Ok(created.key)
+}
+
+/// The board title of a chat task: the first non-empty line of the message, shortened.
+fn chat_task_title(prompt: &str) -> String {
+    const MAX: usize = 80;
+    let line = prompt
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("Chat task");
+    if line.chars().count() <= MAX {
+        return line.to_string();
+    }
+    let shortened: String = line.chars().take(MAX - 1).collect();
+    format!("{shortened}…")
 }
 
 /// The task's worktree, created when missing. `None` when the key is not a task of the workspace.
@@ -207,7 +286,10 @@ pub(crate) async fn run(
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
     prepare_attachments(&mut request)?;
-    let workdir = chat_workdir(&state, &request).await?;
+    let workdir = chat_workdir(&state, &mut request).await?;
+    let shown = add_history(&state, &mut request).await;
+    let mut recorded = request.clone();
+    recorded.prompt = shown;
     let root = patch_root(workdir.as_ref());
     let team = requested_team(&state, &id, &request).await?;
     let tools = agents::tool_servers::for_active_project(&state).await?;
@@ -215,7 +297,7 @@ pub(crate) async fn run(
         .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
     let provider = response.agent.clone();
-    agents::record_run(&state, &provider, &request, &mut response, root).await?;
+    agents::record_run(&state, &provider, &recorded, &mut response, root).await?;
     Ok(Json(response))
 }
 
@@ -230,7 +312,7 @@ pub(crate) async fn start(
         return Err(ApiError::bad_request("taskKey must not be empty"));
     }
     prepare_attachments(&mut request)?;
-    let workdir = chat_workdir(&state, &request).await?;
+    let workdir = chat_workdir(&state, &mut request).await?;
     let root = patch_root(workdir.as_ref());
     let team = requested_team(&state, &id, &request).await?;
     let tools = agents::tool_servers::for_active_project(&state).await?;
@@ -241,13 +323,21 @@ pub(crate) async fn start(
         .clone()
         .unwrap_or_else(agents::new_conversation_id);
     request.conversation_id = Some(conversation_id.clone());
+    let shown = add_history(&state, &mut request).await;
     // The conversation exists before the run, so the client can open it and follow the progress.
-    state.inner.chat_sessions.lock().await.start_run(
-        &conversation_id,
-        &id,
-        &request,
-        &crate::time::now_iso(),
-    )?;
+    state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .start_run_with_title(
+            &conversation_id,
+            &id,
+            &request,
+            &shown,
+            &crate::time::now_iso(),
+            None,
+        )?;
     tokio::spawn(agents::settle_background_run(
         state.clone(),
         agent,
@@ -514,3 +604,21 @@ mod attachment_tests {
 #[cfg(test)]
 #[path = "agents_workdir_tests.rs"]
 mod workdir_tests;
+
+#[cfg(test)]
+mod chat_task_title_tests {
+    use super::chat_task_title;
+
+    #[test]
+    fn the_title_is_the_first_non_empty_line_shortened() {
+        assert_eq!(
+            chat_task_title("\n  Fix the login  \nmore detail"),
+            "Fix the login"
+        );
+        assert_eq!(chat_task_title("   \n"), "Chat task");
+        let long = "x".repeat(200);
+        let title = chat_task_title(&long);
+        assert_eq!(title.chars().count(), 80);
+        assert!(title.ends_with('…'));
+    }
+}
