@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 export type NavMarkName =
   | 'now'
   | 'structure'
-  | 'code'
   | 'changes'
   | 'tags'
   | 'tasks'
@@ -29,12 +28,6 @@ const shapes: Record<NavMarkName, ReactNode> = {
       <rect x="3" y="17" width="6" height="4" rx="1" />
       <rect x="15" y="17" width="6" height="4" rx="1" />
       <path d="M12 7v5M6 17v-5h12v5" />
-    </>
-  ),
-  code: (
-    <>
-      <path d="m8.5 7-4 5 4 5M15.5 7l4 5-4 5" />
-      <path d="m13.5 5-3 14" />
     </>
   ),
   changes: (

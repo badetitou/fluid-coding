@@ -28,12 +28,12 @@ function findSelect(node: ReactNode, label: string): ReactElement<SelectProps> |
 function render(settings: AgentControlsState['settings']) {
   const state: AgentControlsState = {
     settings, files: 12, busy: false, canSend: true,
-    contextOpen: false, settingsOpen: false,
+    contextOpen: false,
   };
   return renderToStaticMarkup(
     <AgentControls state={state}
       actions={{ onProvider: () => undefined, onModel: () => undefined,
-        onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }} />,
+        onToggleContext: () => undefined, onRun: () => undefined }} />,
   );
 }
 
@@ -47,6 +47,8 @@ describe('agent controls', () => {
       expect(markup).toContain(`value="${id}"`);
     }
     expect(markup).not.toContain('role="tablist"');
+    expect(markup).not.toContain('aria-label="Task and agent settings"');
+    expect(markup).not.toContain('composer-icon');
   });
 
   it('lists the Claude models next to default, which stays the initial choice', () => {
@@ -96,12 +98,12 @@ describe('agent controls', () => {
     const onModel = vi.fn();
     const state: AgentControlsState = {
       settings: view, files: 0, busy: false, canSend: true,
-      contextOpen: false, settingsOpen: false,
+      contextOpen: false,
     };
     const tree = AgentControls({
       state,
       actions: { onProvider: () => undefined, onModel,
-        onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined },
+        onToggleContext: () => undefined, onRun: () => undefined },
     });
     const select = findSelect(tree, 'Model');
     expect(select).not.toBeNull();
@@ -120,10 +122,10 @@ describe('agent controls', () => {
     const markup = renderToStaticMarkup(
       <AgentControls
         state={{ settings: mockGeneralView(), files: 12, busy: false, canSend: true,
-          contextOpen: false, settingsOpen: false,
+          contextOpen: false,
           contextDisabled: true, sendTitle: 'Send with ⌘ or Ctrl Enter' }}
         actions={{ onProvider: () => undefined, onModel: () => undefined,
-          onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined }}
+          onToggleContext: () => undefined, onRun: () => undefined }}
       />,
     );
     expect(markup).not.toContain('composer-chip-status');
@@ -136,9 +138,9 @@ describe('agent controls', () => {
     const busy = (onStop?: () => void) => renderToStaticMarkup(
       <AgentControls
         state={{ settings: mockGeneralView(), files: 0, busy: true, canSend: true,
-          contextOpen: false, settingsOpen: false }}
+          contextOpen: false }}
         actions={{ onProvider: () => undefined, onModel: () => undefined,
-          onToggleContext: () => undefined, onToggleSettings: () => undefined, onRun: () => undefined, onStop }} />,
+          onToggleContext: () => undefined, onRun: () => undefined, onStop }} />,
     );
     const stopping = busy(() => undefined);
     expect(stopping).toContain('aria-label="Stop the running agent"');

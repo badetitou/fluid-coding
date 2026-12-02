@@ -20,6 +20,7 @@ import {
   errorMessage,
   initialAgentWorkbenchState,
   patchesFromResponse,
+  runTaskKey,
 } from '../lib/agentWorkbench';
 import type { ApplicablePatch } from '../lib/patches';
 import { newConversationId, runPreflightError } from '../lib/agentRun';
@@ -31,13 +32,13 @@ import { usePendingTurnPolling } from './usePendingTurnPolling';
 import { useTeamChoice } from './useTeamChoice';
 import { teamQuery } from '../lib/teamChoiceStore';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
+import { useNow } from '../pages/now/useNow';
 
 export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
   attachments: Pick<AttachmentsController, 'attachments' | 'busy' | 'error'>;
   attach(path: string): Promise<boolean>;
   removeAttachment(id: string): void;
-  setTaskKey(value: string): void;
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
   setProvider(id: LlmProviderId): void;
@@ -70,6 +71,9 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   const workspace = useWorkspaceFiles();
   const chips = useAttachments();
   const { choice: team } = useTeamChoice();
+  const { now } = useNow();
+  // A run belongs to the task Home is on; a chat with no active task keeps the generic key.
+  const taskKey = runTaskKey(now);
 
   const { reloadSessions, openSession, renameSession, deleteSession } = useChatSessions(
     dispatch,
@@ -140,7 +144,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     try {
       const request = agentRequestSchema.parse({
         conversationId,
-        taskKey: state.taskKey,
+        taskKey,
         prompt,
         trust: state.trust,
         files: workspace.files.map((file) => file.path),
@@ -163,7 +167,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.busy, state.taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips, team]);
+  }, [state.busy, taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips, team]);
 
   // The run keeps going on the server until its process ends; the pending turn then settles as failed
   // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.
@@ -191,7 +195,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     try {
       const request = narrativeRequestSchema.parse({
         facts: {
-          task: state.taskKey,
+          task: taskKey,
           agent: state.response?.agent ?? 'none',
           patches: patchesFromResponse(state.response).length,
           trust: state.trust,
@@ -205,14 +209,13 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.taskKey, state.response, state.trust, state.narrativeId]);
+  }, [taskKey, state.response, state.trust, state.narrativeId]);
 
   return {
     state,
     attachments: { attachments: chips.attachments, busy: chips.busy, error: chips.error },
     attach: chips.attach,
     removeAttachment: chips.remove,
-    setTaskKey: (value) => dispatch({ type: 'taskKey', value }),
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => dispatch({ type: 'trust', value }),
     setProvider,

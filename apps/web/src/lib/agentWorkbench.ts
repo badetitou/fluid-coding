@@ -7,6 +7,7 @@ import type {
   CheckpointList,
   GeneralSettingsView,
   NarrativeResponse,
+  Now,
 } from '@fluid-coding/contracts';
 import type { ApplicablePatch } from './patches';
 import { clearSentText } from './chatInput';
@@ -15,7 +16,6 @@ interface AgentWorkbenchState {
   /** Stable virtual agent id; the provider behind it comes from General settings. */
   pluginId: string;
   settings: GeneralSettingsView | null;
-  taskKey: string;
   prompt: string;
   submittedPrompt: string | null;
   activeConversationId: string | null;
@@ -35,7 +35,6 @@ interface AgentWorkbenchState {
 export const initialAgentWorkbenchState: AgentWorkbenchState = {
   pluginId: 'fluid',
   settings: null,
-  taskKey: 'local:12',
   prompt: '',
   submittedPrompt: null,
   activeConversationId: null,
@@ -53,9 +52,16 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   notice: null,
 };
 
+/** The generic key of a chat that is not about a task. */
+export const CHAT_TASK_KEY = 'chat';
+
+/** The task a dock run belongs to: the task Home is on, else the generic chat key. */
+export function runTaskKey(now: Pick<Now, 'currentTask'> | null): string {
+  return now?.currentTask?.key ?? CHAT_TASK_KEY;
+}
+
 export type AgentWorkbenchAction =
   | { type: 'settings'; value: GeneralSettingsView }
-  | { type: 'taskKey'; value: string }
   | { type: 'prompt'; value: string }
   | { type: 'submit'; value: { prompt: string; conversationId: string } }
   /** The server accepted the message: the field is cleared unless the user typed something else. */
@@ -80,8 +86,6 @@ export function agentWorkbenchReducer(
   switch (action.type) {
     case 'settings':
       return { ...state, settings: action.value };
-    case 'taskKey':
-      return { ...state, taskKey: action.value };
     case 'prompt':
       return { ...state, prompt: action.value };
     case 'sent':
@@ -110,7 +114,6 @@ export function agentWorkbenchReducer(
       return {
         ...state,
         activeConversationId: action.value.id,
-        taskKey: action.value.taskKey,
         // The mode and the draft in the input are the viewer's: reloading a chat (including the
         // poll while a background run is pending) must not overwrite what they are typing.
         submittedPrompt: turn?.prompt ?? null,

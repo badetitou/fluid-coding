@@ -14,10 +14,9 @@ interface StructureTableProps {
   cells: Cell[];
   activeId?: string;
   onActivate: (cell: Cell) => void;
-  onOpen: (cell: Cell) => void;
 }
 
-export function StructureTable({ cells, activeId, onActivate, onOpen }: StructureTableProps) {
+export function StructureTable({ cells, activeId, onActivate }: StructureTableProps) {
   return (
     <div className="table-scroll">
       <table className="data-table structure-table">
@@ -31,9 +30,6 @@ export function StructureTable({ cells, activeId, onActivate, onOpen }: Structur
             </th>
             <th scope="col">State</th>
             <th scope="col">Impact</th>
-            <th scope="col">
-              <span className="sr-only">Open</span>
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -57,11 +53,6 @@ export function StructureTable({ cells, activeId, onActivate, onOpen }: Structur
                   <Pill tone={stateTone[state]}>{stateLabel(state)}</Pill>
                 </td>
                 <td>{cell.distance === undefined ? '—' : `d${cell.distance}`}</td>
-                <td className="row-action">
-                  <button type="button" className="btn btn-small" onClick={() => onOpen(cell)}>
-                    Open code
-                  </button>
-                </td>
               </tr>
             );
           })}

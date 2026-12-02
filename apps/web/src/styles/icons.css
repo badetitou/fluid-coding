@@ -1,6 +1,6 @@
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.15em; }
 .icon-dots { stroke-width: 2.6; }
-.icon-btn .icon, .composer-icon .icon, .send-button .icon, .action-notice-close .icon { display: block; }
+.icon-btn .icon, .send-button .icon, .action-notice-close .icon { display: block; }
 .send-button .icon { stroke-width: 1.8; }
 .change-summary-icon .icon, .history-icon .icon, .assistant-mark .icon, .welcome-orb .icon, .chat-avatar .icon { display: block; }
 .composer-chip-context .icon { vertical-align: -0.2em; }

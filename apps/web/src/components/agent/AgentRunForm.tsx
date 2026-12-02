@@ -1,6 +1,5 @@
 import { type KeyboardEvent, type ReactNode } from 'react';
 import type { GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
-import type { AgentIdentity } from '../../lib/agentIdentity';
 import { useTeamPicker } from '../../hooks/useTeamPicker';
 import { ChatField } from './ChatField';
 import { TeamPicker } from './TeamPicker';
@@ -8,16 +7,13 @@ import { MODE_HINT_ID } from './modeModel';
 import { shouldSendOnEnter } from './composerModel';
 
 interface AgentRunFormState {
-  identity: AgentIdentity;
   settings: GeneralSettingsView | null;
-  taskKey: string;
   prompt: string;
   busy: boolean;
   files: string[];
 }
 
 interface AgentRunFormActions {
-  onTaskKey(value: string): void;
   onPrompt(value: string): void;
   onProvider(id: LlmProviderId): void;
   onModel(model: string): void;
@@ -45,9 +41,7 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
         onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}
       controls={{ settings: state.settings, files: state.files,
-        command: state.identity.command,
         teamChips: <TeamPicker picker={team} />, teamActive: team.team !== null }}
-      details={<label>Issue<input value={state.taskKey} onChange={(event) => actions.onTaskKey(event.target.value)} /></label>}
     />
   );
 }
