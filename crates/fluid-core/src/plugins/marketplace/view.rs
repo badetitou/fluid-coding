@@ -19,6 +19,14 @@ pub struct MarketplacePlugin {
     pub enabled: bool,
 }
 
+/// `POST /api/plugins/{id}/enable|disable`: the plugin and its new state.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginToggle {
+    pub id: String,
+    pub enabled: bool,
+}
+
 /// `GET /api/plugins/marketplace`: the catalog in its own order, merged with the project's state.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -52,7 +60,16 @@ fn plugin_row(
     settings: &PluginSettings,
     installed: &BTreeMap<String, String>,
 ) -> MarketplacePlugin {
-    let installed_version = installed.get(&entry.id).cloned();
+    marketplace_plugin(entry, settings, installed.get(&entry.id).cloned())
+}
+
+/// One catalog entry with the installed version it has here (`None` when not installed). Install
+/// uses it to answer with the row it just made.
+pub fn marketplace_plugin(
+    entry: &CatalogEntry,
+    settings: &PluginSettings,
+    installed_version: Option<String>,
+) -> MarketplacePlugin {
     MarketplacePlugin {
         id: entry.id.clone(),
         version: entry.version.clone(),

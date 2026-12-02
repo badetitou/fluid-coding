@@ -22,6 +22,7 @@ mod demo;
 mod error;
 mod forge;
 mod llm;
+mod marketplace;
 mod pairing;
 mod process_path;
 mod projects;

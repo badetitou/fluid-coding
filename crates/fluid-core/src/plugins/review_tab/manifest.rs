@@ -106,6 +106,12 @@ pub(crate) fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// Whether `id` may name a plugin directory under `.fluid/plugins/`. It is the same rule the manifest
+/// uses, and it keeps path separators and dots out of the directory name.
+pub fn is_valid_plugin_id(id: &str) -> bool {
+    valid_id(id)
+}
+
 /// `MAJOR.MINOR.PATCH`, digits only.
 pub(crate) fn valid_version(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();

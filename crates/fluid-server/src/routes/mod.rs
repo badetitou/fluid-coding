@@ -13,6 +13,7 @@ mod now;
 mod now_chat_cards;
 mod now_health;
 mod now_types;
+mod plugins;
 mod projects;
 mod repo;
 mod review;
@@ -81,6 +82,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/worktrees", get(worktrees::list))
         .route("/review", get(review::get).post(review::select))
         .route("/review/tabs", get(review_tabs::list))
+        .route("/plugins/marketplace", get(plugins::view))
+        .route("/plugins/{id}/install", post(plugins::install))
+        .route("/plugins/{id}/enable", post(plugins::enable))
+        .route("/plugins/{id}/disable", post(plugins::disable))
         .route("/branches/delete-preview", get(branches::preview))
         .route("/branches/delete", post(branches::delete))
         .route("/changes", get(changes::changes))
