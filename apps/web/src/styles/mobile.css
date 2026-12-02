@@ -38,9 +38,9 @@ html, body { overflow-x: hidden; overscroll-behavior-y: none; }
 @media (max-width: 720px) {
   input, select, textarea, .search-input, .task-body-input, .field-select, .question-custom,
   /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- 16px stops iOS input zoom */
-  .agent-composer textarea, .composer-chip select, .composer-agent input, .history-edit input { font-size: 16px; }
-  .btn, .icon-btn, .filter-btn, .project-menu-item, .composer-icon, .send-button, .question-option, .question-submit { min-height: 44px; }
-  .icon-btn, .composer-icon, .send-button { min-width: 44px; }
+  .agent-composer textarea, .composer-chip select, .history-edit input { font-size: 16px; }
+  .btn, .icon-btn, .filter-btn, .project-menu-item, .send-button, .question-option, .question-submit { min-height: 44px; }
+  .icon-btn, .send-button { min-width: 44px; }
   .composer-chip { min-height: 36px; }
   .data-table th, .data-table td { padding: 12px; }
 }

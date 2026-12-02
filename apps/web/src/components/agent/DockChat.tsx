@@ -65,9 +65,9 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef, onShowChan
         <IntakeComposer controller={intake} inputRef={inputRef}
           chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />
       ) : (
-        <AgentRunForm state={{ identity, settings: state.settings, taskKey: state.taskKey,
+        <AgentRunForm state={{ settings: state.settings,
           prompt: state.prompt, busy: running, files: workspace.files.map((file) => file.path) }}
-          actions={{ onTaskKey: workbench.setTaskKey, onPrompt: workbench.setPrompt,
+          actions={{ onPrompt: workbench.setPrompt,
             onProvider: workbench.setProvider,
             onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
           attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}

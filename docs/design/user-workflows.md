@@ -209,8 +209,8 @@ Blocks: **4** (topbar, rail, dock, status bar). About **40 controls** on first v
 | D1 | Dock header: "Fluid Agent" + "Ready · <label>", New conversation, Expand, Close (`DockHeader.tsx:16-33`) | W2, W3 | keep |
 | D2 | Dock tabs Chat / Changes (count) / History (count) (`AgentDock.tsx:85-93`) | W3, W4 | keep Chat and History; merge dock "Changes" into the Changes page |
 | D3 | Welcome "What are we building?" (`ChatWelcome.tsx`) | W2.8 | keep, make it the "ask a question" home |
-| D4 | Dock composer: textarea, attach input + button, mode, provider, model, context chip, gear, send (`AgentRunForm.tsx`, `AttachControl.tsx:33-45`) | W2.8 | keep textarea + send; hide attach and chips behind the gear |
-| D5 | Dock footer "Context stays in this workspace" + "Configure" (links to `/agents`, which redirects to `/settings/agents`, `App.tsx:56`, `AgentDock.tsx:141`) | rare | remove (duplicates the gear's "More settings") |
+| D4 | Dock composer: textarea, attach input + button, mode, provider, model, context chip, send (`AgentRunForm.tsx`, `AttachControl.tsx:33-45`) | W2.8 | keep textarea + send; hide attach and chips behind a control |
+| D5 | Dock footer "Context stays in this workspace" + "Configure" (links to `/agents`, which redirects to `/settings/agents`, `App.tsx:56`, `AgentDock.tsx:141`) | rare | remove (Settings stays in the navigation) |
 | St1 | Status dot "service" + facts popover (Mode, Source, Generation, Status, Service, Contract, Project, Projects, Symbols, Cells, Layers, Domains, Tags, Tasks, Index warnings, "Reconfigure this project") (`StatusBarView.tsx:40-82`, `layout/statusModel.ts:51-73`) | W1.7 | hide the 12 internal facts; keep a dot and a warnings count |
 | St2 | "Pair other device" (`PairButton.tsx:26`) | rare | move to Settings |
 
