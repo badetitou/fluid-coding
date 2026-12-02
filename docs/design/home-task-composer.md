@@ -156,7 +156,7 @@ Contract: `taskIntakeSetItemSchema`, `set` on the reply and `currentSet` on the 
 
 ## Out of scope (v1)
 
-- Inline editing of the draft; use the Board form.
+- Inline editing of the draft; revise it by sending again before creating.
 - Choosing a target on Home (`auto` only).
 - Retrying only the failed sub-tasks.
 - Any conversation selection on Home: no tabs, no history, no **New conversation**; the dock owns

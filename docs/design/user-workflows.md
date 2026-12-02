@@ -52,7 +52,7 @@ flowchart TD
 flowchart TD
     A([I have a goal]) --> B{Where do I type?}
     B -->|Home task bar| C[Intake run, streamed]
-    B -->|Board: New issue > Explain with the agent| C
+    B -->|Board: New task| C
     B -->|Dock composer| D[Coding run: Ask / Edit / Review]
     C -->|agent asks| Q[Question card] --> C
     C --> E[Draft card or set: Create task / Discard]
@@ -62,13 +62,13 @@ flowchart TD
 
 | # | Step | Intent | Where today | What the user sees | Decision | ADR | Friction |
 |---|---|---|---|---|---|---|---|
-| 2.1 | Find the place to type | "Tell it what I want" | Home task bar `components/now/TaskComposer.tsx:59-98`; dock composer `components/agent/AgentRunForm.tsx:41-52`; Board form `components/TaskCreateForm.tsx:23-107` | Home: "Describe a task for this project…". Dock: "Ask about the codebase, fix an issue, or review your changes…". Board: "New issue" panel with "Outcome", "Target", "Body" and a button "Explain with the agent" | Choose which of three inputs to use | 0035, 0038 | DUP + WRONG PLACE: three chat entries; Home and dock are visually the same field (`ChatField`, ADR-0038) but do different things (intake proposes an issue, dock runs an agent). Both are visible at once on Home at >900 px because the dock starts open (`layout/Shell.tsx:15`, `layout/dockSheet.ts:15-17`). |
+| 2.1 | Find the place to type | "Tell it what I want" | Home task bar `components/now/TaskComposer.tsx:59-98`; dock composer `components/agent/AgentRunForm.tsx:41-52` | Home: "Describe a task for this project…". Dock: "Ask about the codebase, fix an issue, or review your changes…" | Choose which of two inputs to use | 0035, 0038 | DUP + WRONG PLACE: two chat entries; Home and dock are visually the same field (`ChatField`, ADR-0038) but do different things (intake proposes an issue, dock runs an agent). Both are visible at once on Home at >900 px because the dock starts open (`layout/Shell.tsx:15`, `layout/dockSheet.ts:15-17`). |
 | 2.2 | Chat controls | "Just send it" | `components/agent/AgentControls.tsx:59-122`; `ChatField.tsx:45-81` | Per field: textarea, mode select (propose/edit/auto), provider select, model select, context chip with a file count, gear popover, send. Dock adds an attach path input and "Attach" button (`AttachControl.tsx:33-45`) | None needed, but 6 to 9 controls are shown | 0038, 0007 | CHOICES + JARGON: on Home the mode select and context chip are disabled with a title as the only explanation (`AgentControls.tsx:65-67`, `:101-102`); "propose/edit/auto" is unexplained; the context chip shows a bare number. |
 | 2.3 | Send; agent works | "Wait for a proposal" | Home: `pages/now/useTaskComposer`, `NowPage.tsx:38-51`, `components/now/NowChat.tsx:31-65` | The cards fade out, the page becomes a chat titled "New task chat", bubbles "You" / "Fluid Agent · <provider>", live activity | Wait or stop | 0045 | The whole Home layout changes on first send and a "← Back to Now" button appears (`NowHeader.tsx:17-21`). Context swap is large for a one-line question. |
 | 2.4 | Agent asks questions | "Answer briefly" | `components/agent/IntakeQuestionCard.tsx`; `NowChat.tsx:50-55`; `TaskComposer.tsx:78-81` | Graphical question card; the composer status says "Answer the questions below" (`TaskComposer.tsx:88`) | Answer | 0051 | Same questions render in two places (bar and chat), depending on the mode. |
 | 2.5 | Review the proposal | "Is this the issue I meant?" | `components/now/ProposalCard.tsx`, `TaskDraftCard.tsx:22-50`, `TaskSetCard` | Title, body lines, sub-tasks, "Target: connected forge, else local board", "Discard", "Create task" (set: "Create issues") | Create or discard | 0035, 0023, #99 | JARGON: the user does not choose "Target"; it is a sentence that only says where it will go. Button says "Create task" while the board says "issue" (2.7). |
 | 2.6 | Created | "See it on the board" | Notice with link, `TaskComposer.tsx:60-64` | "Created local:14 in the local board." + "Open the board" | Follow the link | 0023 | Key "local:14" vs card "#14" on the board (`TaskCard.tsx:68`); the source mark is a glyph with a `title` only. |
-| 2.7 | Board path (manual) | "I know exactly what I want" | `/tasks` header button "New issue" `pages/TasksPage.tsx:70-72` | Form (above) and its own agent chat "Explain with the agent" | Fill or delegate | 0035 | DUP: second implementation of intake, a smaller chat (`TaskIntakeChat.tsx`) that fills the form; a set is refused and sends the user to Home (`docs/design/home-task-composer.md`, "The Board takes one issue"). |
+| 2.7 | Board path (agent-driven) | "I know exactly what I want" | `/tasks` header button "New task" `pages/TasksPage.tsx:71-73` | Opens the dock's "Create a task" intake mode, focused | Describe the task | 0035 | None after #225: the Board's manual form is gone and creation stays agent-driven. |
 | 2.8 | Ask a plain question (no issue) | "How does X work?" | Dock composer; welcome copy "What are we building?" (`components/agent/ChatWelcome.tsx:7`) | Answer streams in the Chat tab | None | 0041, 0024 | HIDDEN/WRONG PLACE: nothing on Home says that questions belong in the dock; Home's bar only proposes issues (`TaskComposer.tsx:96`). A user who types a question into Home gets an issue proposal. |
 | 2.9 | Attach context | "Look at this file" | `AttachControl.tsx:34-45` | Input "Attach: paste an absolute file path" | Paste a path | 0049-attachments | CHOICES: always shown under the prompt; browsers hide paths, so the user must know one. |
 
@@ -155,8 +155,8 @@ C2/C3 conditional, merged review). Hide/move: C1 empty state, C6, B1 chips. Remo
 
 ### 2.2 Board / Tasks (`/tasks`, `pages/TasksPage.tsx`)
 
-Blocks on first view: **8** (header, toolbar, forge connect row, 4 columns, detail panel), up to 6 more when
-conditional (refresh status, CI error, warnings, action notice, create form, review error: `TasksPage.tsx:103-128`).
+Blocks on first view: **8** (header, toolbar, forge connect row, 4 columns, detail panel), up to 5 more when
+conditional (refresh status, CI error, warnings, action notice, review error: `TasksPage.tsx:103-128`).
 About **15 controls above the columns** (header 4, search + 4 source filters, 2 Connect buttons, refresh) and up
 to 7 per card.
 
@@ -166,7 +166,7 @@ to 7 per card.
 | T2 | Pill "N open" (`:60`) | none | remove: the column counts carry it |
 | T3 | Refresh button + status (`:61`, `TaskRefresh.tsx`) | W3 | hide until a forge is connected |
 | T4 | "Archived" toggle (`:62-69`) | rare | move into a column or filter menu |
-| T5 | "New issue" (primary) (`:70-72`) | W2.7 | keep, but see problem 2 (duplicate of Home bar) |
+| T5 | "New task" (primary) (`:71-73`) | W2.7 | keep: opens the dock's agent-driven "Create a task" mode |
 | T6 | Search input (`:77-84`) | W2/W3 | keep |
 | T7 | Source filter All / Local / GitHub / GitLab (`:85-97`) | rare | hide when only one source has tasks |
 | T8 | "Connect GitHub" + "Connect GitLab" buttons, always visible (`:99-102`, `GitHubConnect.tsx:90-100`) | one-time setup | move to Settings > Project, or show only when a repo has a matching remote |
@@ -219,7 +219,7 @@ Blocks: **4** (topbar, rail, dock, status bar). About **40 controls** on first v
 | Concept | Terms the UI uses today (file:line) | Proposed single term |
 |---|---|---|
 | The landing page | "Now" in rail (`NavRail.tsx:21`), "Home" in docs and code comments, titles "Pick the next task" / current task (`NowPage.tsx:59`), "Back to Now" (`NowHeader.tsx:19`) | Home (route `/`, label "Home"); "Back" in chat |
-| A unit of work | "Task" (rail "Tasks", "Create task", `TaskDraftCard.tsx:46`), "issue" ("New issue", `TasksPage.tsx:71`; "Create issues"), "card", "brief" ("Task brief", `TaskDetail.tsx:24`), "Outcome" (form field, `TaskCreateForm.tsx:48`), "local:14" vs "#14" | Task, everywhere in the UI; "issue" only for text that names the forge's object ("Open issue on github", `TaskCard.tsx:29`) |
+| A unit of work | "Task" (rail "Tasks", "Create task", `TaskDraftCard.tsx:46`), "issue" ("Open issue on github", `TaskCard.tsx:29`; "Create issues"), "card", "brief" ("Task brief", `TaskDetail.tsx:24`), "New task" (`TasksPage.tsx:71`), "local:14" vs "#14" | Task, everywhere in the UI; "issue" only for text that names the forge's object ("Open issue on github", `TaskCard.tsx:29`) |
 | The task screen | Rail "Tasks", page title "Board" (`TasksPage.tsx:57`), Home "Tasks board" and "Open in board" | Board (rail and title) |
 | Status names | "Todo / In Progress / In Review / Done / Archived" (`packages/contracts/src/tasks.ts:14-20`), "doing" in the drop model (`lib/taskDrop.ts:19`), "Review" as a column verb | Todo, In progress, In review, Done |
 | Isolated copy of the code for a task | "worktree" (Current task, Start work notice), "branch" ("Copy branch", `TaskDetailActions.tsx:34`), "task branch", "checkout" ("Main checkout") | Workspace copy only if user testing shows "worktree" is opaque; otherwise "worktree" in details and "branch" in headlines; never both in one sentence |
@@ -229,7 +229,7 @@ Blocks: **4** (topbar, rail, dock, status bar). About **40 controls** on first v
 | The matrix page | Rail "Structure", title "The shape of the change", "Structure matrix", setup copy "the map" (`ApplyBar.tsx:22`) | Structure; never "map" |
 | The agent | "Fluid Agent" (dock, chat labels), "AI coding assistant" (aria, `AgentDock.tsx:78`), "AI chat panel" (`DockToggle.tsx:8`), "Agents are guests" page, "agent" vs provider names | Agent (UI), "Fluid Agent" only in the dock header |
 | The side panel | "dock" (code, docs), "AI chat panel" (toggle), "assistant" (aria) | Agent panel |
-| Where I type a goal | "task bar" (docs), "composer", "intake", "New task chat", "Describe a task…", "Explain with the agent" | Ask the agent (one label per surface: "Describe a task" on Home, "Ask a question" in the panel) |
+| Where I type a goal | "task bar" (docs), "composer", "intake", "New task chat", "Describe a task…" | Ask the agent (one label per surface: "Describe a task" on Home, "Ask a question" in the panel) |
 | Chat history | "Chats" (task detail), "History" (dock tab), "parked chats" / "Back to now" (`TaskChats.tsx:62`, `NowChatCard.tsx`), "Archive" | Conversations |
 | Permission level | "trust", "mode", "propose / edit / auto" (`AgentControls.tsx:43-47`) | Access: "Suggest only / Edit files / Auto" (needs confirmation, not decided here) |
 | Parts of the project | "project", "workspace", "repo" (`ProjectSwitcher.tsx:44`), "checkout" | Project (switcher, setup); Repository for each folder |
@@ -253,18 +253,18 @@ review inbox and a health report. Header links "Tasks board" and "Open change re
 
 ### 2. Where "ask a question" lives
 
-Evidence: W2.1 (three inputs: `TaskComposer.tsx:59`, `AgentRunForm.tsx:41`, `TaskCreateForm.tsx:23`); Home and
+Evidence: W2.1 (two inputs: `TaskComposer.tsx:59`, `AgentRunForm.tsx:41`); Home and
 dock are visible together and use the same `ChatField` for different jobs (ADR-0038; `Shell.tsx:15`); Home bar
-only proposes issues (`TaskComposer.tsx:96`); Board "New issue" re-implements intake (`TasksPage.tsx:70`).
+only proposes issues (`TaskComposer.tsx:96`); Board "New task" opens the dock's intake mode (`TasksPage.tsx:71`).
 
-- **A. One input in the dock, with a mode.** Remove the Home bar and the Board chat; the dock composer gets two
+- **A. One input in the dock, with a mode.** Remove the Home bar; the dock composer gets two
   explicit intents, "Ask" and "Create a task", and Home/Board "New task" simply focus it. Trade-off: one
   mental model and one field; the dock must stay open (it already opens by default), and intake's streamed card
   moves into a narrow panel.
 - **B. Two surfaces with different names and looks.** Home keeps a prominent "Describe a task" bar (creates
-  issues only); the dock is renamed and restyled "Ask the agent" (questions and coding). The Board form loses its
-  chat. Trade-off: the primary action stays on the landing page, but two fields remain and the visual
-  distinction must be strong to stop users mixing them.
+  issues only); the dock is renamed and restyled "Ask the agent" (questions and coding). The Board has no input
+  of its own; its "New task" opens the dock. Trade-off: the primary action stays on the landing page, but two
+  fields remain and the visual distinction must be strong to stop users mixing them.
 
 ### 3. Where review starts
 

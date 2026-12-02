@@ -578,8 +578,6 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .archived-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .archived-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
 .archived-title { flex: 1; min-width: 0; color: var(--ink-2); }
-.task-create { max-width: 640px; }
-.task-create .task-body-input { min-height: 120px; }
 .task-comment { display: grid; gap: 8px; margin-top: 12px; }
 .task-comment .btn { justify-self: start; }
 .merge-fix { display: grid; gap: 6px; justify-items: start; }

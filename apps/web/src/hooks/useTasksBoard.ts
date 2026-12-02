@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import type { Task, TaskBrief, TaskDraft, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
+import type { Task, TaskBrief, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
-import { createTaskWithSubtasks, SubtaskCreationError } from '../lib/taskCreation';
-import { creationNotice } from '../lib/tasks';
 import { boardTaskContext } from '../lib/taskDrop';
 import { useTeamChoice } from './useTeamChoice';
 import { useTaskArchive } from './useTaskArchive';
@@ -17,7 +15,6 @@ export function useTasksBoard() {
   const [brief, setBrief] = useState<TaskBrief | null>(null);
   const [search, setSearch] = useState('');
   const [source, setSource] = useState<TaskSource | 'all'>('all');
-  const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [checksRevision, setChecksRevision] = useState(0);
@@ -90,26 +87,6 @@ export function useTasksBoard() {
     [],
   );
 
-  const create = useCallback(
-    async (draft: TaskDraft, subtasks: string[] = []) => {
-      try {
-        const created = await createTaskWithSubtasks(api, draft, subtasks);
-        await refresh();
-        setSelectedKey(created.key);
-        setNotice(creationNotice(created));
-        setShowForm(false);
-      } catch (cause) {
-        // A failed sub-task still leaves the parent issue behind: list it before reporting the error.
-        if (cause instanceof SubtaskCreationError) {
-          await refresh();
-          setSelectedKey(cause.parent.key);
-        }
-        setError(cause instanceof Error ? cause.message : 'failed to create task');
-      }
-    },
-    [refresh],
-  );
-
   const start = useCallback(
     async (key: string) => {
       setError(null);
@@ -170,7 +147,6 @@ export function useTasksBoard() {
     warnings,
     search,
     source,
-    showForm,
     error,
     notice,
     refresh,
@@ -181,9 +157,7 @@ export function useTasksBoard() {
     setSearch,
     setSource,
     setSelectedKey,
-    setShowForm,
     move,
-    create,
     start,
     comment,
   };

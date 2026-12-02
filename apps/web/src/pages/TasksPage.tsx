@@ -7,7 +7,6 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ActionNotice } from '../components/ActionNotice';
 import { TaskBoard } from '../components/TaskBoard';
 import type { TaskCardActions } from '../components/TaskCard';
-import { TaskCreateForm } from '../components/TaskCreateForm';
 import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { TaskRefreshButton, TaskRefreshStatus } from '../components/TaskRefresh';
@@ -69,9 +68,6 @@ export function TasksPage() {
             >
               {archive.showArchived ? 'Back to board' : 'Archived'}
             </button>
-            <button type="button" className="btn" onClick={() => board.setShowForm(true)}>
-              Write an issue
-            </button>
             <button type="button" className="btn btn-primary" onClick={announceNewTask}>
               New task
             </button>
@@ -125,9 +121,6 @@ export function TasksPage() {
         }}
       />
       {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
-      {board.showForm ? (
-        <TaskCreateForm onSubmit={board.create} onCancel={() => board.setShowForm(false)} />
-      ) : null}
       {archive.pending ? (
         <ConfirmDialog
           confirmation={deleteConfirmation(archive.pending)}
