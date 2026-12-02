@@ -12,6 +12,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 model-detect.workspace = true
+# Pure SHA-256 for plugin checksums; no I/O, compiles to wasm32.
+sha2 = "0.10"
 
 [dev-dependencies]
 criterion = "0.5"

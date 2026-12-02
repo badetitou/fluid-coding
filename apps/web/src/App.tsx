@@ -14,6 +14,9 @@ import { ReviewTabRoute } from './pages/review/ReviewTabRoute';
 const TagsPage = lazy(() => import('./pages/TagsPage').then((module) => ({ default: module.TagsPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((module) => ({ default: module.TasksPage })));
 const TeamsPage = lazy(() => import('./pages/TeamsPage').then((module) => ({ default: module.TeamsPage })));
+const MarketplacePage = lazy(() =>
+  import('./pages/marketplace/MarketplacePage').then((module) => ({ default: module.MarketplacePage })),
+);
 const SetupPage = lazy(() => import('./pages/SetupPage').then((module) => ({ default: module.SetupPage })));
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -60,6 +63,7 @@ function AppRoutes() {
               <Route path="board" element={<TasksPage />} />
               <Route path="tags" element={<TagsPage />} />
               <Route path="teams" element={<TeamsPage />} />
+              <Route path="plugins" element={<MarketplacePage />} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
               {Object.entries(legacyRedirects).map(([from, to]) => (
                 <Route key={from} path={from.slice(1)} element={<KeepSearchRedirect to={to} />} />

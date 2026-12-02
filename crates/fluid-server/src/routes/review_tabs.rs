@@ -10,7 +10,7 @@ use fluid_core::{ReviewTabCatalog, builtin_review_tabs};
 use crate::{AppState, error::ApiError};
 
 /// The active project's root, or `None` before setup: then only the built-in tabs show.
-async fn project_root(state: &AppState) -> Option<PathBuf> {
+pub(super) async fn project_root(state: &AppState) -> Option<PathBuf> {
     let registry = state.inner.projects.read().await;
     match registry.active() {
         Some(project) if registry.is_configured() => Some(PathBuf::from(project.workspace_root)),
@@ -23,11 +23,20 @@ pub(super) async fn list(
 ) -> Result<Json<ReviewTabCatalog>, ApiError> {
     let root = project_root(&state).await;
     let files = match root {
-        Some(root) => {
-            tokio::task::spawn_blocking(move || fluid_index::read_review_tab_plugins(&root))
-                .await
-                .map_err(|error| ApiError::internal(format!("plugin discovery stopped: {error}")))?
-        }
+        Some(root) => tokio::task::spawn_blocking(move || {
+            // A plugin the user switched off is not read. Unreadable settings do not hide the
+            // other tabs: they are logged, and every plugin is read as if enabled.
+            let disabled = match fluid_index::read_plugin_settings(&root) {
+                Ok(settings) => settings.disabled,
+                Err(error) => {
+                    tracing::warn!("plugin settings not applied: {}", error.message);
+                    Default::default()
+                }
+            };
+            fluid_index::read_review_tab_plugins_except(&root, &disabled)
+        })
+        .await
+        .map_err(|error| ApiError::internal(format!("plugin discovery stopped: {error}")))?,
         None => Vec::new(),
     };
     let catalog = ReviewTabCatalog::build(&builtin_review_tabs(), files);

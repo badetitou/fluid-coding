@@ -97,7 +97,7 @@ impl fmt::Display for ReviewTabManifestError {
 
 impl std::error::Error for ReviewTabManifestError {}
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     let mut chars = id.chars();
     matches!(chars.next(), Some(first) if first.is_ascii_lowercase() || first.is_ascii_digit())
         && id.len() <= MAX_REVIEW_TAB_ID
@@ -106,8 +106,14 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// Whether `id` may name a plugin directory under `.fluid/plugins/`. It is the same rule the manifest
+/// uses, and it keeps path separators and dots out of the directory name.
+pub fn is_valid_plugin_id(id: &str) -> bool {
+    valid_id(id)
+}
+
 /// `MAJOR.MINOR.PATCH`, digits only.
-fn valid_version(version: &str) -> bool {
+pub(crate) fn valid_version(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();
     parts.len() == 3
         && parts

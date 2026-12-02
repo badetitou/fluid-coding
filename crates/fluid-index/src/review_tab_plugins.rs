@@ -2,6 +2,7 @@
 //! validation are pure and live in `fluid-core`; this module only touches the filesystem.
 
 use std::{
+    collections::BTreeSet,
     fs,
     io::Read,
     path::{Path, PathBuf},
@@ -33,6 +34,15 @@ fn read_manifest(path: &Path) -> Result<String, String> {
 /// Every `plugin.json` directly under a `.fluid/plugins/` subdirectory, sorted by path so the tab
 /// order is stable. A missing plugins directory is not an error: the project has no plugins.
 pub fn read_review_tab_plugins(workspace_root: &Path) -> Vec<ReviewTabPluginFile> {
+    read_review_tab_plugins_except(workspace_root, &BTreeSet::new())
+}
+
+/// As [`read_review_tab_plugins`], but skips the plugin directories named in `disabled`: a plugin the
+/// user switched off is not read at all, so it cannot add a tab or an error.
+pub fn read_review_tab_plugins_except(
+    workspace_root: &Path,
+    disabled: &BTreeSet<String>,
+) -> Vec<ReviewTabPluginFile> {
     let dir = plugins_dir(workspace_root);
     let shown = |path: &Path| {
         path.strip_prefix(workspace_root)
@@ -53,6 +63,12 @@ pub fn read_review_tab_plugins(workspace_root: &Path) -> Vec<ReviewTabPluginFile
     let mut manifests: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_none_or(|name| !disabled.contains(name))
+        })
         .map(|entry| entry.path().join("plugin.json"))
         .filter(|path| path.is_file())
         .collect();

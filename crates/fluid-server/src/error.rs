@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use fluid_core::{PluginError, SetupError, TagError};
+use fluid_core::{MarketplaceError, MarketplaceErrorCode, PluginError, SetupError, TagError};
 
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
@@ -120,6 +120,12 @@ impl ApiError {
         }
     }
 
+    /// Attaches the machine-readable `code` the client matches on.
+    pub(crate) fn with_code(mut self, code: &'static str) -> Self {
+        self.code = Some(code);
+        self
+    }
+
     pub(crate) fn payload_too_large(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::PAYLOAD_TOO_LARGE,
@@ -127,6 +133,29 @@ impl ApiError {
             code: None,
             files: Vec::new(),
         }
+    }
+}
+
+impl From<MarketplaceError> for ApiError {
+    /// Each marketplace refusal keeps its wire `code`, so the page can explain it. The status says who
+    /// is at fault: a missing catalog is a conflict, an unreachable one is a bad gateway, a file that
+    /// fails its checks is unprocessable, and a local write failure is ours.
+    fn from(error: MarketplaceError) -> Self {
+        use MarketplaceErrorCode as Code;
+        let code = error.code.as_str();
+        let message = error.message;
+        let api = match error.code {
+            Code::NotConfigured => Self::conflict(message),
+            Code::CatalogUnavailable | Code::DownloadFailed => Self::bad_gateway(message),
+            Code::NotInCatalog | Code::NotInstalled => Self::not_found(message),
+            Code::InvalidCatalog
+            | Code::InvalidManifest
+            | Code::ChecksumMismatch
+            | Code::ManifestMismatch
+            | Code::InvalidSettings => Self::unprocessable(message),
+            Code::Io => Self::internal(message),
+        };
+        api.with_code(code)
     }
 }
 

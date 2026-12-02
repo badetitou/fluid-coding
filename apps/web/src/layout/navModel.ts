@@ -30,12 +30,13 @@ export function moreItems({ proposedTags }: NavCounts): NavItem[] {
   return [
     { to: '/tags', label: 'Tags', mark: 'tags', badge: proposedTags, badgeTone: 'violet' },
     { to: '/teams', label: 'Teams', mark: 'teams' },
+    { to: '/plugins', label: 'Plugins', mark: 'plugins' },
   ];
 }
 
 /** True when the route belongs to a More destination, so the More item shows as current. */
 export function isMoreRoute(pathname: string): boolean {
-  return ['/tags', '/teams'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  return ['/tags', '/teams', '/plugins'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 /** Old object-type routes and where they now live; the query string is kept so scopes survive. */

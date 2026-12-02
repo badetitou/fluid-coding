@@ -39,6 +39,11 @@ Updated: 2026-12-02
 
 ## Works
 
+- **Plugin marketplace (#228, [ADR-0060](./docs/decisions/ADR-0060-plugin-marketplace.md))**: the project's
+  `.fluid/plugins.json` names a plain-file JSON catalog (`id`, `version`, `description`, `source`, SHA-256
+  `checksum`). `fluid-server` fetches it, installs a manifest into `.fluid/plugins/<id>/` only after the checksum
+  and id/version checks pass, and enables or disables it. `/plugins` lists, installs and toggles plugins with
+  typed errors. Not done: the installed-app walkthrough, uninstall, auto-updates and publishing.
 - **Review tabs are plugins (#227, [ADR-0059](./docs/decisions/ADR-0059-review-tab-plugins.md))**: `fluid-core`
   `plugins/review_tab/` defines the `ReviewTab` port and manifest; Changes, Structure (model analysis) and
   Session analysis are built-in tabs through it, and `.fluid/plugins/<dir>/plugin.json` adds project tabs that
