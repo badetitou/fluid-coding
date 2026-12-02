@@ -8,6 +8,7 @@ pub mod language;
 pub mod language_providers;
 pub mod narrative;
 pub mod registry;
+pub mod review_tab;
 pub mod trust;
 
 pub use agent::*;
@@ -17,4 +18,5 @@ pub use language::*;
 pub use language_providers::*;
 pub use narrative::*;
 pub use registry::*;
+pub use review_tab::*;
 pub use trust::*;

@@ -16,6 +16,7 @@ mod now_types;
 mod projects;
 mod repo;
 mod review;
+mod review_tabs;
 mod session_analysis;
 mod sessions;
 mod settings;
@@ -79,6 +80,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/repo", get(repo::get))
         .route("/worktrees", get(worktrees::list))
         .route("/review", get(review::get).post(review::select))
+        .route("/review/tabs", get(review_tabs::list))
         .route("/branches/delete-preview", get(branches::preview))
         .route("/branches/delete", post(branches::delete))
         .route("/changes", get(changes::changes))

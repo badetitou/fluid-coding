@@ -39,17 +39,6 @@ export function isMoreRoute(pathname: string): boolean {
   return ['/code', '/tags', '/teams'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
-interface ReviewTab {
-  to: string;
-  label: string;
-}
-
-export const reviewTabs: ReviewTab[] = [
-  { to: 'changes', label: 'Changes' },
-  { to: 'structure', label: 'Structure' },
-  { to: 'analysis', label: 'Session analysis' },
-];
-
 /** Old object-type routes and where they now live; the query string is kept so scopes survive. */
 export const legacyRedirects: Record<string, string> = {
   '/changes': '/review/changes',
