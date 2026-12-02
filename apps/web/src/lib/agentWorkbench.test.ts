@@ -5,13 +5,27 @@ import {
   errorMessage,
   initialAgentWorkbenchState,
   patchesFromResponse,
+  runTaskKey,
 } from './agentWorkbench';
 import { mockAgentResponse } from './mockCoding';
+import { mockNow } from '../mock/now';
 import { mockGeneralView } from './settingsMock';
 
 const response = mockAgentResponse(
   agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'fix the parser' }),
 );
+
+describe('runTaskKey', () => {
+  it('runs on the current task', () => {
+    expect(runTaskKey(mockNow)).toBe('local:12');
+    expect(runTaskKey({ currentTask: { ...mockNow.currentTask!, key: 'github:x/y#7' } })).toBe('github:x/y#7');
+  });
+
+  it('falls back to chat when no task is active', () => {
+    expect(runTaskKey({ currentTask: null })).toBe('chat');
+    expect(runTaskKey(null)).toBe('chat');
+  });
+});
 
 describe('agentWorkbenchReducer', () => {
   it('stores an agent run and tracks applied patches', () => {
@@ -53,7 +67,6 @@ describe('agentWorkbenchReducer', () => {
         narrative: null, createdAt: '2026-01-02', pending: false, tools: [], attachments: [] }],
     } });
     expect(loaded.activeConversationId).toBe('chat-1');
-    expect(loaded.taskKey).toBe('local:12');
     expect(loaded.submittedPrompt).toBe('Follow up');
     expect(loaded.response?.session).toBe('agent-2');
   });

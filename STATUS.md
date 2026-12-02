@@ -237,7 +237,8 @@ Updated: 2026-12-01
 - The Home task bar and the dock now share the same chat field
   ([ADR-0038](./docs/decisions/ADR-0038-shared-chat-field.md)): `›` prompt line, textarea,
   context popover and mode/provider/model chips from one `ChatField` component. Provider and
-  model edits go to the same machine-level General settings from either field. Home keeps its own
+  model edits go to the same machine-level General settings from either field. The gear and its issue
+  field are gone: a run targets `now.currentTask.key`, or `chat` when no task is active. Home keeps its own
   intake reducer, short transcript, ⌘ Enter shortcut and draft card; it has no tabs, history or
   **New conversation** control. Mode and context chips stay visible but disabled there because the
   intake endpoint always proposes a draft with no attached files.
