@@ -95,23 +95,32 @@ fn build(state: AppState, surface: Surface) -> Router {
         Router::new()
     };
 
-    let dist = std::env::var("FLUID_WEB_DIST").unwrap_or_else(|_| "apps/web/dist".into());
-    let index = PathBuf::from(&dist).join("index.html");
     let mut app = Router::new()
         .nest("/api", api)
         .merge(telemetry)
         .layer(TraceLayer::new_for_http());
-    if index.exists() {
-        app = app.fallback_service(static_files(&dist, &index));
-        info!(dist, "serving web assets");
+    if let Some(dist) = web_dist() {
+        info!(dist = %dist.display(), "serving web assets");
+        app = app.fallback_service(static_files(&dist));
     }
     app
 }
 
-fn static_files(dist: &str, index: &Path) -> Router {
+/// The built web bundle served next to the API, when one exists. Unit tests run without a
+/// bundle so routing results never depend on whether `apps/web` was built.
+fn web_dist() -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    let dist =
+        PathBuf::from(std::env::var("FLUID_WEB_DIST").unwrap_or_else(|_| "apps/web/dist".into()));
+    dist.join("index.html").exists().then_some(dist)
+}
+
+fn static_files(dist: &Path) -> Router {
     // WKWebView caches the SPA shell too eagerly: a stale index.html means a stale JS bundle
     // and stale UI code until the native cache is cleared. Always revalidate the HTML shell.
-    let serve = ServeDir::new(dist).fallback(ServeFile::new(index));
+    let serve = ServeDir::new(dist).fallback(ServeFile::new(dist.join("index.html")));
     Router::new()
         .fallback_service(serve)
         .layer(middleware::from_fn(no_cache_html))
@@ -143,11 +152,10 @@ mod tests {
     async fn spa_fallback_is_never_cached() {
         let dist =
             std::env::temp_dir().join(format!("fluid-server-no-cache-{}", std::process::id()));
-        let index = dist.join("index.html");
         fs::create_dir_all(&dist).expect("create temp dist");
-        fs::write(&index, "shell").expect("write temp index");
+        fs::write(dist.join("index.html"), "shell").expect("write temp index");
 
-        let response = static_files(dist.to_str().expect("utf8 dist"), &index)
+        let response = static_files(&dist)
             .oneshot(
                 Request::get("/structure")
                     .body(Body::empty())
