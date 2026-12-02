@@ -46,6 +46,25 @@ pub(super) async fn create_local(
     tasks: &mut TaskStore,
     draft: TaskDraft,
 ) -> Result<Task, ApiError> {
+    create_in(state, tasks, draft, false).await
+}
+
+/// Creates the task of an agent chat. Unlike `create_local` it works when local tasks are off: the task
+/// is kept in `.fluid/tasks`, so the chat keeps its worktree and request on the board.
+pub(super) async fn create_chat(
+    state: &AppState,
+    tasks: &mut TaskStore,
+    draft: TaskDraft,
+) -> Result<Task, ApiError> {
+    create_in(state, tasks, draft, true).await
+}
+
+async fn create_in(
+    state: &AppState,
+    tasks: &mut TaskStore,
+    draft: TaskDraft,
+    chat: bool,
+) -> Result<Task, ApiError> {
     if let Some(parent) = &draft.parent {
         if tasks.get(parent).is_none() {
             return Err(ApiError::bad_request(format!(
@@ -71,8 +90,14 @@ pub(super) async fn create_local(
         return Ok(task);
     };
     let written_project = project.clone();
-    let created =
-        blocking(move || fluid_index::create_local_task(&written_project, build)).await??;
+    let created = blocking(move || {
+        if chat {
+            fluid_index::create_chat_task(&written_project, build)
+        } else {
+            fluid_index::create_local_task(&written_project, build)
+        }
+    })
+    .await??;
     reload(&project, tasks).await?;
     Ok(tasks.get(&created.key).cloned().unwrap_or(created))
 }
