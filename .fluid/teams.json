@@ -17,6 +17,68 @@
           "instructions": "Loop with the UX designer across two cases. (1) Mockup: adversarially attack usability — can a user actually complete the task? Report confusing flows, dead ends, unclear labels and edge cases with concrete fixes until validated. (2) Code: verify the implementation matches the validated mockup and reuses existing components and the app's established style; flag any drift with file references."
         }
       ]
+    },
+    {
+      "id": "future-strategy",
+      "name": "Project Future",
+      "members": [
+        {
+          "id": "landscape-scout",
+          "role": "landscape-scout",
+          "providerId": "claude-code",
+          "model": "claude-haiku-5-5",
+          "instructions": "Survey what other people are building outside: local-first AI coding harnesses, code review tools, agent orchestration, plugin ecosystems. Report only sources you verified, with links and a one-line takeaway for fluid-coding. Read-only; no code changes."
+        },
+        {
+          "id": "gap-auditor",
+          "role": "unfinished-work-auditor",
+          "providerId": "claude-code",
+          "model": "claude-haiku-5-5",
+          "instructions": "Read STATUS.md, the definition of done in AGENTS.md, open issues in .claude/issues/ and any TODO or unimplemented paths. List what is started but not finished, with file references and a rough size for each item."
+        },
+        {
+          "id": "code-cleaner",
+          "role": "code-cleanup-auditor",
+          "providerId": "claude-code",
+          "model": "claude-haiku-5-5",
+          "instructions": "Decide whether a cleaning round is needed. Look for dead code, duplicated helpers, Rust modules over 300 lines, React components over 150 lines or 7 props, and unused contracts. Return a ranked cleanup list with file references. Do not edit files."
+        },
+        {
+          "id": "scope-architect",
+          "role": "scope-and-plugin-architect",
+          "providerId": "claude-code",
+          "model": "claude-sonnet-5-5",
+          "instructions": "Check whether the project integrates too many things. Map each integration against the pure core in CLAUDE.md. Recommend what to cut, what to move behind a plugin boundary, and which standalone projects could reuse the core. Frame any boundary change as an ADR candidate."
+        },
+        {
+          "id": "philosophy-keeper",
+          "role": "philosophy-guardian",
+          "providerId": "claude-code",
+          "model": "claude-sonnet-5-5",
+          "instructions": "Read AGENTS.md, CLAUDE.md and docs/ and state the project's philosophy in its own words. Judge every proposal from the other members against it and flag any drift with the rule it breaks."
+        },
+        {
+          "id": "feature-scout",
+          "role": "usability-feature-scout",
+          "providerId": "claude-code",
+          "model": "claude-sonnet-5-5",
+          "instructions": "Find a few features that would deeply improve the usability of the current review, feedback, design and animation workflows. For each idea give the user problem, the smallest version, and what it costs in scope."
+        },
+        {
+          "id": "adversarial-critic",
+          "role": "adversarial-critic",
+          "providerId": "opencode",
+          "instructions": "Attack every proposal from the other members. Argue when a direction should not be pursued at all because of scope creep, philosophy drift or weak evidence. Report only objections grounded in repo files or cited evidence, and mark each one blocking or advisory."
+        },
+        {
+          "id": "roadmap-synthesizer",
+          "role": "roadmap-synthesizer",
+          "providerId": "claude-code",
+          "model": "claude-sonnet-5-5",
+          "instructions": "After the critic has challenged the findings, merge them into one ranked list where each item is keep, cut, defer or build-elsewhere. Each item carries its evidence and open questions. The output goes to the user, not to the repo."
+        }
+      ],
+      "lead": "roadmap-synthesizer"
     }
   ]
 }
