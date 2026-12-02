@@ -28,7 +28,6 @@ export const settingsItem: NavItem = { to: '/settings', label: 'Settings', mark:
 /** Rarely used destinations, grouped under the More item. */
 export function moreItems({ proposedTags }: NavCounts): NavItem[] {
   return [
-    { to: '/code', label: 'Code', mark: 'code' },
     { to: '/tags', label: 'Tags', mark: 'tags', badge: proposedTags, badgeTone: 'violet' },
     { to: '/teams', label: 'Teams', mark: 'teams' },
   ];
@@ -36,7 +35,7 @@ export function moreItems({ proposedTags }: NavCounts): NavItem[] {
 
 /** True when the route belongs to a More destination, so the More item shows as current. */
 export function isMoreRoute(pathname: string): boolean {
-  return ['/code', '/tags', '/teams'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  return ['/tags', '/teams'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 interface ReviewTab {

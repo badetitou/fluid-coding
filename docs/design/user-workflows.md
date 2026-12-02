@@ -116,7 +116,7 @@ flowchart TD
 | 4.1 | Start the review | "Look at what the agent did" | (a) Board card "Review" `TaskCardButtons.tsx:39-47`; (b) detail "Review changes" `TaskDetailActions.tsx:53-62`; (c) topbar selector `layout/ReviewSelector.tsx:73-95`; (d) Home "Review" per patch `components/now/ReviewCard.tsx:35-40`; (e) Home "Open worktree diff" `components/now/CurrentTaskCard.tsx:78`; (f) Home "Review queue > Review" (`ReviewQueueCard.tsx:45`); (g) drop on the Review column (`docs/workflow.md`, STATUS #98); (h) Settings > Agents session title link `components/SessionList.tsx:55` | Seven to eight ways in | Which one | 0043, #98 | DUP, DEAD and JARGON. (d) and (e) append `?patch=` / `?worktree=` (`pages/now/model.ts:97-99`) but no page reads them: `ChangesPage` has no search-param code and only `SessionAnalysisPage` calls `useSearchParams` (grep, not run). (f) goes to `/tasks`, not to a review. Four verbs for one act: "Review", "Review changes", "Open change review" (`NowHeader.tsx:29`), "Open full review" (`ChangeBriefPanel.tsx:77`). |
 | 4.2 | Set the scope | "Show me that branch, not main" | `ReviewSelector.tsx:73-95`, `ReviewOptions.tsx:23-28`; `layout/reviewModel.ts:21-28` | A branch pill with the current branch, a "review" badge when scoped; menu title "Compare a branch", groups "Main checkout", "Task worktrees", "Worktrees", "Branches", each with "+N ahead" and a "Delete" button | Pick; later switch back | 0043, 0049 | HIDDEN + JARGON: the pill looks like a branch label, not a mode switch; the only whole-app state change ("every page now shows a different checkout") is a small badge. Hidden entirely when there are no options (`:50`). Delete branch sits in the same menu as the selection (CHOICES, risk). The design asked for a teal bar when scoped (`docs/design/workflow-board.md` section 3); not verified in code. |
 | 4.3 | Read the change | "What changed?" | `/changes`, `pages/ChangesPage.tsx:32-127` | Header pills ("N files", "+a", "-d"); Files panel with List/Tree toggle, base/head footer; diff; "Change brief" column with intent, risk, changed/impacted cells, tag counts, checks | Select files, read | 0007, 0049-changes-tree | CHOICES: three columns and a header strip repeat counts (file count appears 3 times). DEAD: `showActions` renders "Apply patch", "Revert" and "Ask agent", all permanently disabled with "Read-only prototype" titles (`ChangesPage.tsx:123`, `components/brief/BriefActions.tsx:4-27`). The page has no comment box, merge or PR control. |
-| 4.4 | Understand the shape | "What does this touch?" | `/structure`, `pages/StructurePage.tsx:36-125`; `components/AnalysisSection.tsx:9-46` | Title "The shape of the change", Matrix/Table toggle, "Structure matrix" with 2 pills, legend, cell inspector, collapsed "Analysis" panel | Select a cell; open Analysis | 0002, 0033, 0039 | JARGON: "cells", "symbols", "d1/d2", "generation" (`:110`) and a footer "click a cell to open /code" (a route path as UI text, `:111`). Analysis (signed delta, cycles) is collapsed under the matrix; Home's "Model health" card shows similar counts (DUP). |
+| 4.4 | Understand the shape | "What does this touch?" | `/structure`, `pages/StructurePage.tsx:36-125`; `components/AnalysisSection.tsx:9-46` | Title "The shape of the change", Matrix/Table toggle, "Structure matrix" with 2 pills, legend, cell inspector, collapsed "Analysis" panel | Select a cell; open Analysis | 0002, 0033, 0039 | JARGON: "cells", "symbols", "d1/d2", "generation" (`:110`) . Analysis (signed delta, cycles) is collapsed under the matrix; Home's "Model health" card shows similar counts (DUP). |
 | 4.5 | Inspect the run | "How did the agent get there?" | Board "Analyse run" `TaskDetailActions.tsx:63-70`; `SessionList` "Analyser" `SessionList.tsx:59-64`; `/analysis` `pages/SessionAnalysisPage.tsx` | Canvas "Where the run went": tree of turns, tool batches, sub-agents, inspector | Select a node | 0027, 0028, 0046, 0048 | HIDDEN: not in the rail (ADR-0028). JARGON: "Analyser" is French inside an English UI (`SessionList.tsx:63`); "Analyse run" vs "Where the run went". |
 | 4.6 | Send feedback | "Change this" | See 3.8 | Review comment in the Board detail | Write | `docs/workflow.md` 5.1 | WRONG PLACE (diff and comment are on different pages). Inline diff comments are out of scope per `docs/workflow.md`. |
 | 4.7 | Integrate | "Ship it" | Local: card icon button "Merge and close" `TaskCardButtons.tsx:49-66`, or drop on Done (STATUS #98). Forge: link "Open pull request" `components/TaskDetail.tsx:69-73`, PR list `TaskPullRequests` | Local: an icon-only button with a branch-merge glyph. Forge: a link to the forge | Merge or open PR | 0016, 0050 | HIDDEN + DEAD END: merge is icon-only and only on the card; the Changes page, where the decision is made, offers nothing. `docs/workflow.md` step 6 says merge "Not started" while STATUS lists it as done (#98): the two documents disagree. After merging, whether the review scope returns to main is not determined. |
@@ -204,7 +204,7 @@ Blocks: **4** (topbar, rail, dock, status bar). About **40 controls** on first v
 | Sh2 | Forge logo link (`ForgeLink.tsx`) | none | hide (move to Settings > Project) |
 | Sh3 | Review selector: branch pill, "review" badge, menu with 4 groups and per-row Delete (`ReviewSelector.tsx:71-95`, `ReviewOptions.tsx`) | W4.2 | keep, but make scope visible and move Delete out of this menu |
 | Sh4 | Dock toggle, icon only (`DockToggle.tsx`) | W2, W3 | keep, label it |
-| R1 | Rail Now / Structure / Code / Changes (red count) / Tags (violet count) / Tasks (`NavRail.tsx:19-34`) | nav | keep Now, Tasks, Changes, Structure; hide Code and Tags until used (Tags only matters with proposals) |
+| R1 | Rail Now / Structure / Changes (red count) / Tags (violet count) / Tasks (`NavRail.tsx:19-34`) | nav | keep Now, Tasks, Changes, Structure; hide Tags until used (Tags only matters with proposals) |
 | R2 | Rail bottom Teams, Settings, and text "v0 · local" (`NavRail.tsx:37-40,71-73`) | rare | hide Teams (no workflow uses it); keep Settings; remove "v0 · local" |
 | D1 | Dock header: "Fluid Agent" + "Ready · <label>", New conversation, Expand, Close (`DockHeader.tsx:16-33`) | W2, W3 | keep |
 | D2 | Dock tabs Chat / Changes (count) / History (count) (`AgentDock.tsx:85-93`) | W3, W4 | keep Chat and History; merge dock "Changes" into the Changes page |
@@ -284,12 +284,12 @@ is disabled stubs).
 
 ### 4. Navigation rail versus workflow stages
 
-Evidence: rail items Now, Structure, Code, Changes, Tags, Tasks, Teams, Settings (`NavRail.tsx:19-40`) are
+Evidence: rail items Now, Structure, Changes, Tags, Tasks, Teams, Settings (`NavRail.tsx:19-40`) are
 object types, while the workflows are Describe, Work, Review, Merge; session analysis is outside the rail
 (ADR-0028); Tags and Teams have no step in W1 to W4 (Tags only through "proposed" counts, ADR-0004).
 
 - **A. Stage rail.** Rail = Home, Board, Review (Changes + Structure + analysis as tabs of one page), Settings;
-  Code, Tags and Teams move under Settings or a "More" item. Trade-off: the rail now tells the story and has four
+  Tags and Teams move under Settings or a "More" item. Trade-off: the rail now tells the story and has four
   entries; Structure and Code lose one-click access and tabs must carry the scoped state.
 - **B. Keep the object rail, mark the path.** Keep all pages, but group them ("Work": Home, Board; "Inspect":
   Changes, Structure, Code; "Manage": Tags, Teams, Settings), show only counters that need action, and hide
@@ -331,7 +331,7 @@ has four homes.
 
 Evidence: status popover with 12 internal facts (`layout/statusModel.ts:51-73`); 8 chat controls per field
 (`AgentControls.tsx:59-122`); "Task brief" with Read/Check/Rules (`TaskDetail.tsx:46-60`); route path in UI text
-("click a cell to open /code", `StructurePage.tsx:111`); ids such as "local:14", `generation`.
+(removed with the Code page); ids such as "local:14", `generation`.
 
 - **A. Progressive disclosure by default.** Every surface shows the minimum (textarea and send; dot and
   warnings; brief and actions) and one "Details" disclosure reveals the rest, as `/setup` already does
@@ -360,7 +360,7 @@ Chosen by the user from the mockups `approach-home-mockup.html`, `approach-revie
 | 1 | Home does too many jobs | **B**: three blocks, Working, Needs you, Next | Model health and "not available yet" lines leave Home |
 | 2 | Where "ask a question" lives | **A**: one input in the agent panel with Ask / Create a task | Home and Board "New task" focus it; the Home bar and Board chat go |
 | 3 | Where review starts | **A**: one "Review" button on the task, "Reviewing #N" bar | Needs an ADR-0043 amendment: the topbar selector becomes "Review a branch" in a menu |
-| 4 | Rail versus workflow stages | **A**: stage rail Home, Board, Review, Settings; Code, Tags, Teams under More | Review = Changes, Structure, analysis as tabs; covers #158 wave 2 "page hierarchy" |
+| 4 | Rail versus workflow stages | **A**: stage rail Home, Board, Review, Settings; Tags, Teams under More | Review = Changes, Structure, analysis as tabs; covers #158 wave 2 "page hierarchy" |
 | 5 | First run versus empty project | **A**: standalone setup, then a "Get started" checklist on Home | Keeps ADR-0015 (nothing written before Apply) |
 | 6 | Review decisions are spread | **A**: one decision bar on Changes (Comment, Merge or Open PR, Discard) | Goes with 3A and 4A; the disabled stubs go |
 | 7 | Chrome that exposes internals | **A**: progressive "Details" disclosure on every surface | No Easy / Expert switch |
