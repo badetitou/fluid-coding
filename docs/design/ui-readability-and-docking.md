@@ -31,7 +31,7 @@ Ranked by impact. Numbers are counts in `apps/web/src/styles.css` (1324 lines).
 6. **Mixed icon vocabulary.** The rail uses SVG (`NavMark.tsx`); elsewhere text glyphs stand in for icons
    (`×`, `＋`, `↵`, `→`, `›`, `⌃`, `✦`, `◇`), at system-font weights and baselines. `.task-advance` ("→") has
    a title but no `aria-label`.
-7. **Copy.** "Supprimer" and "Archivées" next to "Trash", "Refresh", "New issue". `text-transform:
+7. **Copy.** "Supprimer" and "Archivées" next to "Trash", "Refresh", "New task". `text-transform:
    capitalize` on `.filter-btn` renders "Github", "Gitlab".
 8. **Contrast** (WCAG ratio from token values). fluid-dark passes, but its `--ink-3` (~4.4:1) carries most
    9–11px text. Failures: badetitou-light teal 3.52, amber 2.06, green 2.18, red 3.60, on-accent/teal 3.68;
