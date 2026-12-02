@@ -1,5 +1,4 @@
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { CellInspector } from '../components/CellInspector';
 import { EmptyState } from '../components/EmptyState';
@@ -17,7 +16,6 @@ const AnalysisSection = lazy(() => import('../components/AnalysisSection'));
 type Lens = 'matrix' | 'table';
 
 export function StructurePage() {
-  const navigate = useNavigate();
   const ws = useWorkspace();
   const stats = matrixStats(ws);
   const initialCell = ws.cells.find((cell) => cell.changed) ?? ws.cells[0];
@@ -28,9 +26,6 @@ export function StructurePage() {
 
   const activate = (cell: Cell) => {
     setActiveId((current) => (current === cell.id ? current : cell.id));
-  };
-  const openCell = () => {
-    navigate('/code');
   };
 
   return (
@@ -96,14 +91,12 @@ export function StructurePage() {
               variant="full"
               activeId={activeCell?.id}
               onActivate={activate}
-              onOpen={openCell}
             />
           ) : (
             <StructureTable
               cells={ws.cells}
               activeId={activeCell?.id}
               onActivate={activate}
-              onOpen={openCell}
             />
           )}
           <div className="matrix-foot">

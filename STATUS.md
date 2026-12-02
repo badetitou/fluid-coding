@@ -175,7 +175,7 @@ Updated: 2026-12-01
 - **Real projects**: `crates/fluid-index` scans configured repos with the built-in language plugins,
   reads `.claude/issues/*.md`, `.fluid/tags/*.json` and `git status`, and `AppState` uses it instead of
   fixtures whenever a project is configured. `GET /api/health` exposes `dataSource`, counts and indexer
-  warnings; the status bar expands those server facts, links to Changes/Tags/Tasks/Code/setup and can
+  warnings; the status bar expands those server facts, links to Changes/Tags/Tasks/setup and can
   reload the workspace. Demo mode says there is no server instead of printing invented stats.
 - **Home model health is resolved from the server**: `/api/now` now carries a compact projection of
   the cached Model analysis (cycles, impacted cells, engine warnings) next to the index/task-parse
@@ -197,7 +197,7 @@ Updated: 2026-12-01
   `VITE_API_MODE=server` proxies `/api` to the Rust server.
 - The navigation rail keeps Settings as a bottom gear action and can be persisted on the left or
   right from General settings. Its destinations use distinct semantic SVG glyphs (home, structure
-  tree, code brackets, diff file, tag, checklist, gear) instead of abstract shapes, while the rail
+  tree, diff file, tag, checklist, gear) instead of abstract shapes, while the rail
   stays 36px wide with tooltips and accessible labels. General settings persist under the user's
   fluid home (`~/.fluid-coding/general-settings.json`), so saving works in the installed macOS app
   launched from Finder ([ADR-0022](./docs/decisions/ADR-0022-general-settings-home.md)).
@@ -216,9 +216,9 @@ Updated: 2026-12-01
   recent local projects and a create-project action; `fluid .` still opens the requested checkout
   directly. The recent-project index lives at `~/.fluid-coding/projects.json` as designed.
 - Full editing UI: persistent agent dock, patch review/apply, checkpoint restore, and a separate
-  narrative panel. The Code page lazy-loads Monaco from the local package with bundled workers,
-  static hover/go-to-definition, provider queries and a `vscode://file/...` escape hatch. Initial JS
-  is 147.7 KiB gzip; Monaco, both chat fields and the analysis canvas are non-initial chunks.
+  narrative panel. The web app no longer has a Code page (removed in #229); the Monaco editor components and
+  the `/api` file and provider endpoints remain but are not routed. Initial JS
+  is 147.7 KiB gzip; both chat fields and the analysis canvas are non-initial chunks.
 - **Changes has a List/Tree toggle** (#102, [ADR-0049](./docs/decisions/ADR-0049-changes-tree-view.md)):
   the tree is shaped in pure `fluid-core` (folders with changes only, collapsed single-child chains)
   and returned with the flat diffs in one `/api/changes` response. The choice is a machine-level
@@ -227,8 +227,7 @@ Updated: 2026-12-01
 - The agent dock now behaves like an IDE chat: Ask/Edit/Review modes, repository context, issue and
   agent controls, prompt starters, conversation history, keyboard submit, and a dedicated Changes
   tab for patch review and reversible checkpoints. The unified diff scrolls as one block (no
-  per-line scrollbars) with a Scroll/Wrap layout toggle; the Code page keeps the bundled Monaco
-  editor. The panel is resizable by dragging its left divider (320–720 px, arrows and
+  per-line scrollbars) with a Scroll/Wrap layout toggle. The panel is resizable by dragging its left divider (320–720 px, arrows and
   double-click-to-reset included); the width is remembered in browser-local shell state. The top bar
   toggles the dock with a small icon-only button. The composer is a compact terminal-style bar
   (`›` prompt, `Enter` to send, `Shift+Enter` for a newline) with chip selects for trust
@@ -365,7 +364,7 @@ Updated: 2026-12-01
   issue intake, no patches) · `ask` (former `edit`) · `auto`; legacy `propose`/`edit` are refused by name.
 - [ADR-0007](./docs/decisions/ADR-0007-change-brief-trust.md): default trust mode was `propose`
   (superseded on names by ADR-0058); `ask`/`auto` are explicit and always checkpoint.
-- Structure workbench; map is home, Miller columns inspect.
+- Structure workbench; map is home, the cell inspector shows its symbols and tags.
 - MCP tools first; opencode and Claude Code adapters are POC plugins behind one `AgentPort`.
 - Tags and views are code in `.fluid/`.
 - fluid-coding is a second shell on the extracted `@badetitou/fluid-*` platform.

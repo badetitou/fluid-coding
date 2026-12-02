@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import type { Cell } from '../mock/data';
 import {
@@ -100,10 +99,6 @@ export function CellInspector({ cell }: { cell: Cell }) {
             <p className="muted">No tags on the symbols of this cell.</p>
           )}
         </section>
-
-        <Link className="btn btn-primary inspector-open" to="/code">
-          Open in Code
-        </Link>
       </div>
     </aside>
   );

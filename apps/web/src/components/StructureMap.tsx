@@ -7,14 +7,12 @@ interface StructureMapProps {
   variant?: 'mini' | 'full';
   activeId?: string;
   onActivate?: (cell: Cell) => void;
-  onOpen?: (cell: Cell) => void;
 }
 
 export function StructureMap({
   variant = 'mini',
   activeId,
   onActivate,
-  onOpen,
 }: StructureMapProps) {
   const ws = useWorkspace();
   const { cells, domains, layers } = ws;
@@ -82,7 +80,7 @@ export function StructureMap({
                   aria-label={`${layer.label} / ${domain}: ${cell.size} symbols, ${stateLabel(state)}`}
                   onMouseEnter={() => onActivate?.(cell)}
                   onFocus={() => onActivate?.(cell)}
-                  onClick={() => onOpen?.(cell)}
+                  onClick={() => onActivate?.(cell)}
                 >
                   <span className="cell-size">{cell.size}</span>
                   <span className="cell-state">

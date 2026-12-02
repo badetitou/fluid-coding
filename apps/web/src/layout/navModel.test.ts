@@ -9,9 +9,9 @@ describe('stage navigation', () => {
     expect(settingsItem.to).toBe('/settings');
   });
 
-  it('puts Code, Tags and Teams under More and badges proposed tags', () => {
+  it('puts Tags and Teams under More and badges proposed tags', () => {
     const items = moreItems(counts);
-    expect(items.map((item) => item.label)).toEqual(['Code', 'Tags', 'Teams']);
+    expect(items.map((item) => item.label)).toEqual(['Tags', 'Teams']);
     expect(items.find((item) => item.label === 'Tags')?.badge).toBe(2);
   });
 
@@ -21,9 +21,9 @@ describe('stage navigation', () => {
 
   it('marks More current only on its own routes', () => {
     expect(isMoreRoute('/tags')).toBe(true);
-    expect(isMoreRoute('/code/src')).toBe(true);
+    expect(isMoreRoute('/tags/x')).toBe(true);
     expect(isMoreRoute('/review/changes')).toBe(false);
-    expect(isMoreRoute('/codeless')).toBe(false);
+    expect(isMoreRoute('/tagsless')).toBe(false);
   });
 
   it('keeps three review tabs and redirects every old route', () => {

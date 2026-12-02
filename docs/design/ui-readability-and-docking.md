@@ -13,7 +13,7 @@ Ranked by impact. Numbers are counts in `apps/web/src/styles.css` (1324 lines).
 
 1. **Small text with no type scale.** 171 `font-size` declarations: 52× 12px, 38× 11px, 29× 10px, 6× 9px,
    1× 8px, plus one-offs (13.5, 15, 17, 21, 26). Every route has text under 12px in primary paths: the dock
-   footer and tab counts (9px), task card actions, column counts, Miller counts, diff numbers, brief labels
+   footer and tab counts (9px), task card actions, column counts, diff numbers, brief labels
    (10px), nav badges (8px), mobile nav labels (9px). Only the page `h1` carries weight; everything else is
    11–14px, so nothing leads the eye.
 2. **Monospace is the default voice.** `var(--mono)` is used 116 times, for chrome that is not code: pills,
@@ -55,8 +55,8 @@ Bugs reproduced:
   dock 1244 px, `#main` 60 px, persisted across reloads. Store 900 px then shrink the window to 950: main is
   40 px and the dock overflows the viewport, its close button off-screen. There is no window-resize re-clamp
   in `useDockWidth`. The spec in `workflow-board.md` §1 says 320–720 px; the code drifted from it.
-- **No middle layout between 901 and ~1100 px.** At 901 px the default dock (410) leaves 455 px; Miller
-  columns truncate (`TagSt…`, `findOrphan…`) with no tooltip.
+- **No middle layout between 901 and ~1100 px.** At 901 px the default dock (410) leaves 455 px; long
+  names truncate with no tooltip.
 - **Focus and Escape.** Closing the dock sends focus to `body`; Escape does nothing (`layout/Shell.tsx:36`).
 - **Mobile sheet squashes.** Fixed `44dvh`: at 320×568 the page keeps 149 px; at 812×375 landscape the full
   sheet leaves ~0–30 px for messages, peek leaves 128 px for the page. No drag handle. Touch targets stay
@@ -146,7 +146,7 @@ side menu, collapse, close) first. `Shell.tsx` reads `useDockLayout()` and sets 
 - **Sheet as overlay**, not push: `translateY`, three snap points (closed, peek 50 %, full minus 56 px so the
   top bar stays), a grab handle, `snapSheet(height, velocity)` in the model with tests. Peek and full keep a
   minimum message area (≥ 160 px) or skip to full. Landscape phones open straight to full.
-- **Bottom nav:** 8 tabs at 9 px today. Keep 4 primary (Now, Tasks, Changes, Code) + "More" (Structure, Tags,
+- **Bottom nav:** 8 tabs at 9 px today. Keep 4 primary (Now, Tasks, Changes, Structure) + "More" (Tags,
   Teams, Settings), labels at 11 px, badges at 11 px.
 - **Top bar at 320 px:** project name truncates with ellipsis on one line; the forge icon stays on the row.
 - Dock side menu hidden under 900 px: bottom is the only mode.
