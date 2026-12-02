@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { marketplaceErrorCodeSchema, marketplaceViewSchema, pluginCatalogSchema } from './index';
+import {
+  marketplaceErrorCodeSchema,
+  marketplacePluginSchema,
+  marketplaceViewSchema,
+  pluginCatalogSchema,
+  pluginToggleSchema,
+} from './index';
 
 // Shared with the Rust tests in `fluid-core` (`plugins/marketplace/tests.rs`).
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
@@ -38,6 +44,21 @@ describe('plugin marketplace contract', () => {
   it('accepts an empty catalog and a project with no catalog URL', () => {
     expect(pluginCatalogSchema.parse({ version: 1, plugins: [] }).plugins).toEqual([]);
     expect(marketplaceViewSchema.parse({ catalogUrl: null, plugins: [] }).catalogUrl).toBeNull();
+  });
+
+  it('accepts an installed plugin and refuses a version that is not MAJOR.MINOR.PATCH', () => {
+    const view = marketplaceViewSchema.parse(loadFixture('plugin-marketplace.json'));
+    const installed = view.plugins[0];
+    expect(marketplacePluginSchema.safeParse(installed).success).toBe(true);
+    expect(marketplacePluginSchema.safeParse({ ...installed, installedVersion: 'latest' }).success).toBe(false);
+  });
+
+  it('parses the toggle response the server sends for enable and disable', () => {
+    expect(pluginToggleSchema.parse({ id: 'core-structure', enabled: false })).toEqual({
+      id: 'core-structure',
+      enabled: false,
+    });
+    expect(pluginToggleSchema.safeParse({ id: 'Bad Id', enabled: true }).success).toBe(false);
   });
 
   it('knows every typed error code the server can send', () => {

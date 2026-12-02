@@ -52,3 +52,10 @@ export const marketplaceErrorCodeSchema = z.enum([
   'io',
 ]);
 export type MarketplaceErrorCode = z.infer<typeof marketplaceErrorCodeSchema>;
+
+/** `POST /api/plugins/{id}/enable|disable`: the plugin and its new state. */
+export const pluginToggleSchema = z.object({
+  id: pluginIdSchema,
+  enabled: z.boolean(),
+});
+export type PluginToggle = z.infer<typeof pluginToggleSchema>;

@@ -1,0 +1,126 @@
+.marketplace-page .plugin-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.marketplace-page .plugin-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.marketplace-page .plugin-main {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.marketplace-page .plugin-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.marketplace-page .plugin-version,
+.marketplace-page .plugin-checksum,
+.marketplace-page .marketplace-catalog {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+.marketplace-page .plugin-status.is-on {
+  color: var(--teal);
+}
+
+.marketplace-page .plugin-status.is-off,
+.marketplace-page .plugin-status.is-none {
+  color: var(--ink-3);
+}
+
+.marketplace-page .plugin-description {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.marketplace-page .plugin-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.marketplace-page .plugin-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.marketplace-page .plugin-switch-track {
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--line);
+  position: relative;
+}
+
+.marketplace-page .plugin-switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  transition: transform 120ms ease;
+}
+
+.marketplace-page .plugin-switch[aria-checked='true'] .plugin-switch-track {
+  background: var(--teal-dim);
+}
+
+.marketplace-page .plugin-switch[aria-checked='true'] .plugin-switch-track::after {
+  transform: translateX(12px);
+  background: var(--teal);
+}
+
+.marketplace-page .plugin-switch:disabled,
+.marketplace-page .plugin-actions .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.marketplace-page .plugin-switch:focus-visible,
+.marketplace-page .plugin-actions .btn:focus-visible,
+.marketplace-page .marketplace-state .btn:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.marketplace-page .marketplace-state {
+  margin: 12px 0 0;
+}
+
+.marketplace-page .marketplace-state.is-error {
+  color: var(--red);
+}
+
+@media (max-width: 640px) {
+  .marketplace-page .plugin-row {
+    flex-direction: column;
+  }
+}
