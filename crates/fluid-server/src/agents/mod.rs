@@ -263,6 +263,8 @@ pub(crate) async fn settle_background_run(
                 let moved = crate::routes::mark_in_review(&state, &request.task_key).await;
                 if moved.is_err() {
                     tracing::warn!(%conversation_id, "could not move the task to review");
+                } else if request.trust == fluid_core::TrustMode::Auto {
+                    open_auto_request(&state, &conversation_id, &request.task_key).await;
                 }
             }
         }
@@ -302,6 +304,7 @@ async fn show_progress(
             &conversation_id,
             progress.messages(),
             progress.tools().to_vec(),
+            progress.context(),
         );
         if let Err(error) = written {
             tracing::warn!(%conversation_id, %error, "could not show run progress");
@@ -362,6 +365,19 @@ pub(crate) fn new_conversation_id() -> String {
         .unwrap_or_default()
         .as_nanos();
     format!("chat-{nanos:x}")
+}
+
+/// An `auto` run that reached review ends with its pull request when a forge account is connected.
+/// Without one the task stays in review with its branch; that is logged, never a failed run.
+async fn open_auto_request(state: &crate::AppState, conversation_id: &str, task_key: &str) {
+    match crate::routes::open_request(state, task_key).await {
+        Ok(opened) => {
+            tracing::info!(%conversation_id, url = %opened.url, "opened the pull request of an auto run");
+        }
+        Err(error) => {
+            tracing::info!(%conversation_id, ?error, "no pull request opened for an auto run");
+        }
+    }
 }
 
 #[cfg(test)]

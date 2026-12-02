@@ -55,6 +55,7 @@ use crate::AppState;
 
 pub(crate) use task_forge::refresh_for_queue;
 pub(crate) use task_local::mark_in_review;
+pub(crate) use task_pull_request::open_request;
 pub(crate) use task_start::start_task_by_key;
 
 #[cfg(test)]

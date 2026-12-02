@@ -208,6 +208,12 @@ export const agentTranscriptSchema: z.ZodType<AgentTranscript> = z.lazy(() => z.
   tools: z.array(toolActivitySchema).default([]),
 }));
 
+export const contextUsageSchema = z.object({
+  used: z.number().int().nonnegative(),
+  size: z.number().int().nonnegative(),
+});
+export type ContextUsage = z.infer<typeof contextUsageSchema>;
+
 export const chatTurnSchema = z.object({
   prompt: z.string(),
   // Blank only while `pending`: a background run has no agent session until it settles.
@@ -220,6 +226,8 @@ export const chatTurnSchema = z.object({
   tools: z.array(toolActivitySchema).default([]),
   // External files the message referred to, with the status the run saw (ADR-0049).
   attachments: z.array(attachmentRefSchema).default([]),
+  // How full the agent's context was when the run ended; absent when the agent reports none.
+  context: contextUsageSchema.optional(),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 

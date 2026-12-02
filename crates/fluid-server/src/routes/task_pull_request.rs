@@ -51,7 +51,15 @@ pub(crate) async fn open(
     State(state): State<AppState>,
     Path(key): Path<String>,
 ) -> Result<Json<OpenedPullRequest>, ApiError> {
-    let task = load(&state, &key).await?;
+    open_request(&state, &key).await.map(Json)
+}
+
+/// Pushes a task branch and opens its request. Shared by the route and by an auto run that ends in review.
+pub(crate) async fn open_request(
+    state: &AppState,
+    key: &str,
+) -> Result<OpenedPullRequest, ApiError> {
+    let task = load(state, key).await?;
     if task.status != TaskStatus::InReview {
         return Err(ApiError::bad_request(
             "only tasks in review can open a pull request",
@@ -61,7 +69,7 @@ pub(crate) async fn open(
         .branch
         .clone()
         .ok_or_else(|| ApiError::bad_request("task has no branch to push"))?;
-    let target = connected_target(&state, &task)
+    let target = connected_target(state, &task)
         .await?
         .ok_or_else(|| ApiError::bad_request("no forge account is connected to this project"))?;
     let project = {
@@ -108,13 +116,13 @@ pub(crate) async fn open(
             ApiError::bad_gateway(error.message)
         })?;
     if task.source == TaskSource::Local {
-        record_link(&state, &key, &created.url).await;
+        record_link(state, key, &created.url).await;
     }
-    Ok(Json(OpenedPullRequest {
+    Ok(OpenedPullRequest {
         provider: target.kind,
         number: created.number,
         url: created.url,
-    }))
+    })
 }
 
 /// The request exists on the forge either way: a failed note on the task is logged, not an error.

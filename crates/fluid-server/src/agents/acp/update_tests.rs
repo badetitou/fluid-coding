@@ -187,9 +187,20 @@ fn an_other_kind_keeps_the_agents_own_tool_name() {
 
 #[test]
 fn thoughts_plans_and_context_usage_are_skipped() {
-    for name in ["thought", "plan", "usage"] {
+    for name in ["thought", "plan"] {
         assert!(events(name).is_empty(), "{name}");
     }
+}
+
+#[test]
+fn a_usage_update_is_the_context_the_agent_reports() {
+    assert_eq!(
+        events("usage"),
+        vec![AgentEvent::Context(fluid_core::ContextUsage {
+            used: 10,
+            size: 100
+        })]
+    );
 }
 
 #[test]

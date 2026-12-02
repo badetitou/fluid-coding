@@ -70,6 +70,8 @@ export {
   type AttachmentStatus,
   agentQuestionOptionSchema,
   agentQuestionSchema,
+  type ContextUsage,
+  contextUsageSchema,
   answerQuestionResponseSchema,
   type AgentQuestion,
   type AgentQuestionItem,

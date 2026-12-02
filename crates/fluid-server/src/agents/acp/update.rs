@@ -14,7 +14,7 @@ use agent_client_protocol::v1::schema::{
     ContentBlock, SessionNotification, SessionUpdate, ToolCall, ToolCallContent, ToolCallStatus,
     ToolCallUpdate, ToolCallUpdateFields, ToolKind, Usage,
 };
-use fluid_core::{AgentEvent, ToolActivity, ToolStatus};
+use fluid_core::{AgentEvent, ContextUsage, ToolActivity, ToolStatus};
 use serde_json::Value;
 
 #[derive(Default)]
@@ -54,6 +54,10 @@ impl Mapper {
             },
             SessionUpdate::ToolCall(call) => self.call(call.clone()),
             SessionUpdate::ToolCallUpdate(update) => self.updated(update),
+            SessionUpdate::UsageUpdate(usage) => vec![AgentEvent::Context(ContextUsage {
+                used: usage.used,
+                size: usage.size,
+            })],
             SessionUpdate::AgentThoughtChunk(_)
             | SessionUpdate::UserMessageChunk(_)
             | SessionUpdate::Plan(_)
@@ -62,8 +66,7 @@ impl Mapper {
             | SessionUpdate::AvailableCommandsUpdate(_)
             | SessionUpdate::CurrentModeUpdate(_)
             | SessionUpdate::ConfigOptionUpdate(_)
-            | SessionUpdate::SessionInfoUpdate(_)
-            | SessionUpdate::UsageUpdate(_) => {
+            | SessionUpdate::SessionInfoUpdate(_) => {
                 tracing::trace!("ACP session update not shown in the dock");
                 Vec::new()
             }

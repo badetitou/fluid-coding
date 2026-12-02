@@ -22,13 +22,13 @@ async fn a_chat_message_creates_the_task_worktree_unless_it_is_task() {
     let state = AppState::try_new_in(path.clone()).expect("state");
 
     // Task never creates a worktree: the task stays read-only in the project.
-    let proposed = chat_workdir(&state, &chat_request("local:1", TrustMode::Task))
+    let proposed = chat_workdir(&state, &mut chat_request("local:1", TrustMode::Task))
         .await
         .expect("workdir");
     assert!(matches!(proposed, Some(agents::Workdir::Project(_))));
 
     // The first ask or auto message creates the worktree, as Start work does.
-    let created = chat_workdir(&state, &chat_request("local:1", TrustMode::Auto))
+    let created = chat_workdir(&state, &mut chat_request("local:1", TrustMode::Auto))
         .await
         .expect("workdir");
     let worktree = match created {
@@ -42,15 +42,34 @@ async fn a_chat_message_creates_the_task_worktree_unless_it_is_task() {
     );
 
     // A later edit message reuses the same worktree.
-    let reused = chat_workdir(&state, &chat_request("local:1", TrustMode::Ask))
+    let reused = chat_workdir(&state, &mut chat_request("local:1", TrustMode::Ask))
         .await
         .expect("workdir");
     assert_eq!(reused, Some(agents::Workdir::TaskWorktree(worktree)));
 
-    // A chat that is not about a task of the workspace stays read-only in the project.
-    let unknown = chat_workdir(&state, &chat_request("local:99", TrustMode::Auto))
+    // An auto chat that is not about a task gets its own local task and worktree.
+    let mut own = chat_request("chat", TrustMode::Auto);
+    let owned = chat_workdir(&state, &mut own).await.expect("workdir");
+    assert!(
+        matches!(owned, Some(agents::Workdir::TaskWorktree(_))),
+        "{owned:?}"
+    );
+    assert_ne!(own.task_key, "chat");
+    assert!(
+        state
+            .workspace()
+            .await
+            .tasks
+            .read()
+            .await
+            .get(&own.task_key)
+            .is_some()
+    );
+
+    // An ask chat that is not about a task stays read-only in the project.
+    let asked = chat_workdir(&state, &mut chat_request("chat", TrustMode::Ask))
         .await
         .expect("workdir");
-    assert!(matches!(unknown, Some(agents::Workdir::Project(_))));
+    assert!(matches!(asked, Some(agents::Workdir::Project(_))));
     fs::remove_dir_all(path).expect("cleanup");
 }

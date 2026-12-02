@@ -712,6 +712,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .change-summary strong { font-size: var(--fs-sm); }
 .change-summary small { color: var(--ink-3); font-size: var(--fs-sm); }
 .change-summary > b { color: var(--violet); font-size: var(--fs-sm); }
+.context-meter-row { display: flex; justify-content: flex-end; margin: 0 16px 4px; }
+.context-ring { display: inline-flex; color: var(--ink-2); }
 .agent-composer { position: relative; display: grid; gap: 8px; margin: 0 12px 12px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-3); }
 .agent-composer:focus-within { border-color: color-mix(in srgb, var(--teal) 70%, var(--line)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 10%, transparent), var(--shadow-3); }
 .agent-composer textarea { width: 100%; min-height: 68px; max-height: 180px; padding: 3px 4px; border: 0; outline: 0; background: transparent; color: var(--ink); resize: none; font-size: var(--fs-md); line-height: 1.55; }

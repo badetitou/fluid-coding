@@ -94,6 +94,11 @@ impl ChatSessionStore {
         self.read_path(&self.path(id)?)
     }
 
+    /// The finished turns of a conversation as text for the next run; `None` when it has none yet.
+    pub(crate) fn history(&self, id: &str) -> Option<String> {
+        crate::chat_history::render_history(&self.get(id).ok()?.turns)
+    }
+
     /// Writes a conversation whose run has not finished yet, so Start work can open it at once. The
     /// turn stays `pending` until `record` settles it with the response, or `fail` with an error.
     pub(crate) fn start_run(
@@ -129,6 +134,7 @@ impl ChatSessionStore {
             pending: true,
             tools: Vec::new(),
             attachments: request.attachments.clone(),
+            context: None,
         };
         // A follow-up message continues the stored conversation: its earlier turns stay on disk.
         let session = if path.exists() {
@@ -165,12 +171,14 @@ impl ChatSessionStore {
         id: &str,
         messages: Vec<String>,
         tools: Vec<fluid_core::ToolActivity>,
+        context: Option<fluid_core::ContextUsage>,
     ) -> Result<(), ChatSessionError> {
         let path = self.path(id)?;
         let mut session = self.read_path(&path)?;
         if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
             turn.messages = messages;
             turn.tools = tools;
+            turn.context = context.or(turn.context);
             self.write(&session)?;
         }
         Ok(())
@@ -241,7 +249,7 @@ impl ChatSessionStore {
         // The text and tool calls a background run reported while it ran belong to the turn that settles
         // now. The text written before the last tool call stays, so the calls keep their place in it.
         // The turn keeps the prompt it was started with, so the user's words stay the shown prompt.
-        let (narration, tools, reported_session, shown_prompt) = if path.exists() {
+        let (narration, tools, reported_session, shown_prompt, context) = if path.exists() {
             self.read_path(&path)?
                 .turns
                 .last()
@@ -252,11 +260,12 @@ impl ChatSessionStore {
                         turn.tools.clone(),
                         turn.agent_session.clone(),
                         Some(turn.prompt.clone()),
+                        turn.context,
                     )
                 })
                 .unwrap_or_default()
         } else {
-            (Vec::new(), Vec::new(), String::new(), None)
+            (Vec::new(), Vec::new(), String::new(), None, None)
         };
         let messages = narration_before_tools(&narration, &tools)
             .into_iter()
@@ -277,6 +286,7 @@ impl ChatSessionStore {
             pending: false,
             tools,
             attachments: request.attachments.clone(),
+            context,
         };
         let mut session = if path.exists() {
             self.read_path(&path)?
@@ -511,6 +521,34 @@ mod tests {
     }
 
     #[test]
+    fn a_second_message_sees_the_finished_turns_before_it() {
+        let root = workspace();
+        let store = ChatSessionStore::new(&root);
+        assert_eq!(store.history("chat-4"), None);
+        store
+            .start_run(
+                "chat-4",
+                "fluid",
+                &request("What is the plan?"),
+                "2026-01-01T00:00:00Z",
+            )
+            .expect("start");
+        store
+            .record(
+                "chat-4",
+                "fluid",
+                &request("What is the plan?"),
+                &response(),
+                "2026-01-01T00:00:01Z",
+            )
+            .expect("record");
+        let history = store.history("chat-4").expect("history");
+        assert!(history.contains("User: What is the plan?"), "{history}");
+        assert!(history.contains("Assistant: "), "{history}");
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
     fn a_shown_prompt_survives_the_run_and_its_settlement() {
         let root = workspace();
         let store = ChatSessionStore::new(&root);
@@ -596,6 +634,7 @@ mod tests {
                 "2026-01-01T00:01:00Z",
             )
             .expect("settle");
+
         let settled = store.get("chat-2").expect("get");
         assert_eq!(settled.turns.len(), 1);
         assert!(!settled.turns[0].pending);
@@ -739,6 +778,10 @@ mod tests {
                     "Draft answer".into(),
                 ],
                 vec![tool("t1", 1), tool("t2", 2)],
+                Some(fluid_core::ContextUsage {
+                    used: 1200,
+                    size: 200_000,
+                }),
             )
             .expect("progress");
         store
@@ -750,6 +793,13 @@ mod tests {
                 "2026-01-01T00:01:00Z",
             )
             .expect("settle");
+        assert_eq!(
+            store.get("chat-4").expect("get").turns[0].context,
+            Some(fluid_core::ContextUsage {
+                used: 1200,
+                size: 200_000
+            })
+        );
         let settled = &store.get("chat-4").expect("get").turns[0];
         // The narration before the last call stays; the streamed answer is replaced by the response.
         assert_eq!(
