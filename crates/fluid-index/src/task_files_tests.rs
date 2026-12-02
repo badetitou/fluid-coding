@@ -176,3 +176,45 @@ fn warnings_carry_the_repo_path_for_non_root_repos() {
     );
     fs::remove_dir_all(root).ok();
 }
+
+#[test]
+fn a_chat_task_is_kept_in_fluid_tasks_when_local_tasks_are_off() {
+    let (mut project, root) = temp_project();
+    project.settings.task_providers = vec!["github".into()];
+    let refused = create_local_task(&project, |n| {
+        Task::local(n, "Local", "2026-11-26T00:00:00Z")
+    });
+    assert!(matches!(refused, Err(TaskWriteError::Disabled)));
+
+    let task = create_chat_task(&project, |n| {
+        Task::local(n, "Chat work", "2026-11-26T00:00:00Z")
+    })
+    .expect("chat task");
+    assert_eq!(task.key, "local:1");
+    assert!(root.join(".fluid/tasks/1-chat-work.md").is_file());
+    assert!(!root.join(".claude").exists());
+
+    let (tasks, warnings) = load_local_tasks(&project);
+    assert_eq!(
+        tasks.iter().map(|t| t.key.as_str()).collect::<Vec<_>>(),
+        ["local:1"]
+    );
+    assert!(warnings.is_empty());
+
+    let updated =
+        update_local_task(&project, 1, |task| task.title = "Renamed".into()).expect("update");
+    assert_eq!(updated.title, "Renamed");
+    fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn chat_tasks_and_local_issues_share_one_number_sequence() {
+    let (project, root) = temp_project();
+    create_chat_task(&project, |n| Task::local(n, "Chat", "2026-11-26T00:00:00Z")).expect("chat");
+    let issue = create_local_task(&project, |n| {
+        Task::local(n, "Issue", "2026-11-26T00:00:00Z")
+    })
+    .expect("issue");
+    assert_eq!(issue.key, "local:2");
+    fs::remove_dir_all(root).ok();
+}

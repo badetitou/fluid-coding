@@ -203,7 +203,7 @@ async fn create_chat_task(state: &AppState, request: &AgentRequest) -> Result<St
         labels: Vec::new(),
         milestone: None,
     };
-    let created = super::task_local::create_local(state, &mut tasks, draft).await?;
+    let created = super::task_local::create_chat(state, &mut tasks, draft).await?;
     Ok(created.key)
 }
 

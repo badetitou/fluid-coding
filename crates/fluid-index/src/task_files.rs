@@ -11,6 +11,8 @@ use std::{
 
 use fluid_core::{Project, Repo, Task, branch_name, parse_local_issue, serialize_local_preserving};
 
+use super::tasks::{CHAT_FOLDER, ISSUES_FOLDER};
+
 #[derive(Debug, thiserror::Error)]
 pub enum TaskWriteError {
     #[error("local tasks are disabled for this project")]
@@ -45,11 +47,11 @@ fn sorted_repos(project: &Project) -> Vec<&Repo> {
     repos
 }
 
-fn issues_dir(project: &Project, repo: &Repo) -> PathBuf {
+/// A task folder of a repo: local issues or the chat tasks.
+fn repo_folder(project: &Project, repo: &Repo, folder: &str) -> PathBuf {
     Path::new(&project.workspace_root)
         .join(repo.local_path().unwrap_or("."))
-        .join(".claude")
-        .join("issues")
+        .join(folder)
 }
 
 fn md_files(dir: &Path) -> Result<Vec<PathBuf>, TaskWriteError> {
@@ -104,8 +106,10 @@ fn id_of(text: &str) -> Option<u64> {
 pub fn next_local_number(project: &Project) -> Result<u64, TaskWriteError> {
     let mut max = 0;
     for repo in sorted_repos(project) {
-        for file in md_files(&issues_dir(project, repo))? {
-            max = max.max(claimed_number(&file));
+        for folder in [ISSUES_FOLDER, CHAT_FOLDER] {
+            for file in md_files(&repo_folder(project, repo, folder))? {
+                max = max.max(claimed_number(&file));
+            }
         }
     }
     max.checked_add(1).ok_or(TaskWriteError::NumberOverflow)
@@ -125,7 +129,23 @@ pub fn create_local_task(
         .ok_or(TaskWriteError::NoRepo)?;
     let task = make(next_local_number(project)?);
     let name = format!("{}.md", branch_name(&task));
-    let target = scoped(project, repo, &name)?;
+    let target = scoped(project, repo, ISSUES_FOLDER, &name)?;
+    atomic_write(&target, &serialize_local_preserving(&task, None))?;
+    Ok(task)
+}
+
+/// Creates the task of an agent chat in the primary repo's `.fluid/tasks`. Unlike a local issue it is
+/// allowed when local tasks are off: the chat still needs a task to own its worktree and its request.
+pub fn create_chat_task(
+    project: &Project,
+    make: impl FnOnce(u64) -> Task,
+) -> Result<Task, TaskWriteError> {
+    let repo = *sorted_repos(project)
+        .first()
+        .ok_or(TaskWriteError::NoRepo)?;
+    let task = make(next_local_number(project)?);
+    let name = format!("{}.md", branch_name(&task));
+    let target = scoped(project, repo, CHAT_FOLDER, &name)?;
     atomic_write(&target, &serialize_local_preserving(&task, None))?;
     Ok(task)
 }
@@ -140,7 +160,10 @@ pub fn update_local_task(
     change: impl FnOnce(&mut Task),
 ) -> Result<Task, TaskWriteError> {
     for repo in sorted_repos(project) {
-        for file in md_files(&issues_dir(project, repo))? {
+        for file in md_files(&repo_folder(project, repo, ISSUES_FOLDER))?
+            .into_iter()
+            .chain(md_files(&repo_folder(project, repo, CHAT_FOLDER))?)
+        {
             let Ok(existing) = fs::read_to_string(&file) else {
                 continue;
             };
@@ -159,9 +182,14 @@ pub fn update_local_task(
     Err(TaskWriteError::NotFound(fluid_core::local_key(number)))
 }
 
-fn scoped(project: &Project, repo: &Repo, name: &str) -> Result<PathBuf, TaskWriteError> {
+fn scoped(
+    project: &Project,
+    repo: &Repo,
+    folder: &str,
+    name: &str,
+) -> Result<PathBuf, TaskWriteError> {
     project
-        .scope_path(&repo.key, &format!(".claude/issues/{name}"))
+        .scope_path(&repo.key, &format!("{folder}/{name}"))
         .map(|scoped| scoped.absolute_path)
         .map_err(|error| TaskWriteError::InvalidPath(error.to_string()))
 }

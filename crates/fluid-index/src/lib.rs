@@ -74,7 +74,9 @@ pub use plugin_store::{
 pub use review_tab_plugins::{
     MAX_PLUGIN_MANIFEST_BYTES, plugins_dir, read_review_tab_plugins, read_review_tab_plugins_except,
 };
-pub use task_files::{TaskWriteError, create_local_task, next_local_number, update_local_task};
+pub use task_files::{
+    TaskWriteError, create_chat_task, create_local_task, next_local_number, update_local_task,
+};
 pub use tasks::load_local_tasks;
 pub use teams_file::{TeamsFileError, load_teams, save_teams, teams_path};
 
