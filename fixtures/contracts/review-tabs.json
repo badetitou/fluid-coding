@@ -1,0 +1,43 @@
+{
+  "tabs": [
+    {
+      "id": "changes",
+      "version": "0.0.0",
+      "title": "Changes",
+      "kind": "changes",
+      "capabilities": ["diff:read"],
+      "source": "builtin"
+    },
+    {
+      "id": "structure",
+      "version": "0.0.0",
+      "title": "Structure",
+      "kind": "structure",
+      "capabilities": ["model:analysis", "diff:read"],
+      "source": "builtin"
+    },
+    {
+      "id": "analysis",
+      "version": "0.0.0",
+      "title": "Session analysis",
+      "kind": "session-analysis",
+      "capabilities": ["sessions:read"],
+      "source": "builtin"
+    },
+    {
+      "id": "core-structure",
+      "version": "1.2.0",
+      "title": "Core structure",
+      "kind": "structure",
+      "capabilities": ["model:analysis"],
+      "source": "project"
+    }
+  ],
+  "errors": [
+    {
+      "path": ".fluid/plugins/broken/plugin.json",
+      "code": "missingCapability",
+      "message": "this kind of tab reads `model:analysis`; declare it in capabilities"
+    }
+  ]
+}

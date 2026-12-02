@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMoreRoute, legacyRedirects, moreItems, reviewTabs, settingsItem, stageItems } from './navModel';
+import { isMoreRoute, legacyRedirects, moreItems, settingsItem, stageItems } from './navModel';
 
 const counts = { changedFiles: 3, proposedTags: 2 };
 
@@ -26,8 +26,7 @@ describe('stage navigation', () => {
     expect(isMoreRoute('/tagsless')).toBe(false);
   });
 
-  it('keeps three review tabs and redirects every old route', () => {
-    expect(reviewTabs.map((tab) => tab.label)).toEqual(['Changes', 'Structure', 'Session analysis']);
+  it('redirects every old route; review tabs come from the plugin catalog', () => {
     expect(legacyRedirects['/changes']).toBe('/review/changes');
     expect(legacyRedirects['/tasks']).toBe('/board');
   });

@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-01
+Updated: 2026-12-02
 
 ## Now
 
@@ -39,6 +39,12 @@ Updated: 2026-12-01
 
 ## Works
 
+- **Review tabs are plugins (#227, [ADR-0059](./docs/decisions/ADR-0059-review-tab-plugins.md))**: `fluid-core`
+  `plugins/review_tab/` defines the `ReviewTab` port and manifest; Changes, Structure (model analysis) and
+  Session analysis are built-in tabs through it, and `.fluid/plugins/<dir>/plugin.json` adds project tabs that
+  reuse a renderer kind. `GET /api/review/tabs` lists them with typed errors for refused manifests, and the
+  review page renders its tab bar and `/review/:tab` from that list. Dogfood: the route test discovers a
+  project plugin and a broken manifest; the installed-app walkthrough is still to do.
 - **Review and decide from Changes (#206, approach-review option A)**: a task card shows its agent
   state (Running, Waiting for your answer, Run failed) without opening the dock, and its Review button
   follows the one task link (`/review/changes?task=…`, ADR-0056) used by a Review drop and the Home
