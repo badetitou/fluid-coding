@@ -97,7 +97,7 @@ impl fmt::Display for ReviewTabManifestError {
 
 impl std::error::Error for ReviewTabManifestError {}
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     let mut chars = id.chars();
     matches!(chars.next(), Some(first) if first.is_ascii_lowercase() || first.is_ascii_digit())
         && id.len() <= MAX_REVIEW_TAB_ID
@@ -107,7 +107,7 @@ fn valid_id(id: &str) -> bool {
 }
 
 /// `MAJOR.MINOR.PATCH`, digits only.
-fn valid_version(version: &str) -> bool {
+pub(crate) fn valid_version(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();
     parts.len() == 3
         && parts

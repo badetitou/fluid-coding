@@ -1,0 +1,88 @@
+//! `.fluid/plugins.json`: the project's plugin settings. It names the catalog and lists the plugins
+//! the user turned off. A plugin is enabled unless it is listed in `disabled`, so an installed
+//! plugin works without an entry here.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+use super::{MarketplaceError, MarketplaceErrorCode};
+use crate::plugins::review_tab::valid_id;
+
+pub const PLUGIN_SETTINGS_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginSettings {
+    #[serde(default = "settings_version")]
+    pub version: u32,
+    /// Catalog location: an `http(s)` URL. Absent means the project has no marketplace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_url: Option<String>,
+    /// Ids of installed plugins the user switched off. Sorted, so the file diffs cleanly.
+    #[serde(default)]
+    pub disabled: BTreeSet<String>,
+}
+
+fn settings_version() -> u32 {
+    PLUGIN_SETTINGS_VERSION
+}
+
+impl Default for PluginSettings {
+    fn default() -> Self {
+        Self {
+            version: PLUGIN_SETTINGS_VERSION,
+            catalog_url: None,
+            disabled: BTreeSet::new(),
+        }
+    }
+}
+
+impl PluginSettings {
+    pub fn is_enabled(&self, id: &str) -> bool {
+        !self.disabled.contains(id)
+    }
+
+    /// Records the switch. The caller has checked that the plugin is installed and the id valid.
+    pub fn set_enabled(&mut self, id: &str, enabled: bool) {
+        if enabled {
+            self.disabled.remove(id);
+        } else {
+            self.disabled.insert(id.to_string());
+        }
+    }
+}
+
+fn invalid(message: impl Into<String>) -> MarketplaceError {
+    MarketplaceError::new(MarketplaceErrorCode::InvalidSettings, message)
+}
+
+/// Parse and validate `.fluid/plugins.json`. Never panics on hostile input.
+pub fn parse_plugin_settings(text: &str) -> Result<PluginSettings, MarketplaceError> {
+    let settings: PluginSettings = serde_json::from_str(text)
+        .map_err(|error| invalid(format!("plugins.json is not valid JSON: {error}")))?;
+    if settings.version != PLUGIN_SETTINGS_VERSION {
+        return Err(invalid(format!(
+            "plugins.json version {} is not supported; expected {PLUGIN_SETTINGS_VERSION}",
+            settings.version
+        )));
+    }
+    if let Some(url) = &settings.catalog_url {
+        let url_ok = (url.starts_with("https://") || url.starts_with("http://"))
+            && !url.chars().any(char::is_whitespace);
+        if !url_ok {
+            return Err(invalid("catalogUrl must be an http(s) URL without spaces"));
+        }
+    }
+    if let Some(id) = settings.disabled.iter().find(|id| !valid_id(id)) {
+        return Err(invalid(format!("disabled plugin id `{id}` is not valid")));
+    }
+    Ok(settings)
+}
+
+/// The file text: pretty JSON with a trailing newline.
+pub fn serialize_plugin_settings(settings: &PluginSettings) -> Result<String, MarketplaceError> {
+    let mut text = serde_json::to_string_pretty(settings)
+        .map_err(|error| invalid(format!("plugins.json cannot be written: {error}")))?;
+    text.push('\n');
+    Ok(text)
+}
