@@ -266,6 +266,12 @@ Updated: 2026-12-03
   pinned minimum version `0.3.5`, validates the serde matrix and exposes typed `structure_*` errors for a
   missing binary, an old version, a non-zero exit, invalid JSON and a timeout. It is not wired to HTTP yet;
   tests use scripted fake binaries.
+- **Structure matrix contract (#235)**: the canonical serde types now live in `fluid-core`
+  (`StructureMatrix`, `StructureCell`, `StructureMatrixStats`), validate cell identity `layer:domain`,
+  stable layer/domain/cell order, non-empty cells and file totals, and read both `symbols` and
+  Structure's raw `size`. A shared fixture under `fixtures/contracts/` is tested by Rust and TypeScript;
+  `pnpm contracts:gen` generates `packages/contracts/src/generated/` with `ts-rs`, and CI rejects drift.
+  The HTTP route and UI consumption remain in #237.
 - **Structure Analysis shows a signed delta** ([ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md)):
   `/api/model/analysis` now compares cycles, self-calls, isolated entities, entities and relations
   with the target branch of the current branch's open PR/MR, falling back to `HEAD` and to an

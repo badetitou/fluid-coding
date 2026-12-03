@@ -31,6 +31,8 @@ wasm-bindgen = "0.2"
 model-detect = "0.8"
 model-core = "0.8"
 model-analysis = "0.8"
+# Serde -> TypeScript declarations for wire contracts (ADR-0034).
+ts-rs = "12"
 
 [profile.release]
 lto = "thin"

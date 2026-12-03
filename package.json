@@ -13,6 +13,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
+    "contracts:gen": "node scripts/contracts-gen.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "check": "pnpm -r typecheck && pnpm test && if [ -d apps/web/dist ]; then pnpm check:bundle; else echo \"check:bundle skipped: apps/web/dist not built\"; fi"
   },

@@ -57,7 +57,6 @@ mod model_rows;
 mod plugin_store;
 mod review_tab_plugins;
 mod structure_bridge;
-mod structure_matrix;
 mod structure_process;
 mod tags;
 mod task_files;
@@ -81,10 +80,6 @@ pub use structure_bridge::{
     MINIMUM_STRUCTURE_VERSION, STRUCTURE_ANALYZE_TIMEOUT, STRUCTURE_INSTALL_COMMAND,
     StructureBridge, StructureBridgeError, StructureVersion, analyze_worktree,
 };
-pub use structure_matrix::{
-    StructureCell, StructureDomainNode, StructureEdgeGroup, StructureLayer, StructureMatrix,
-    StructureProject, StructureStats,
-};
 pub use task_files::{
     TaskWriteError, create_chat_task, create_local_task, next_local_number, update_local_task,
 };
@@ -92,6 +87,10 @@ pub use tasks::load_local_tasks;
 pub use teams_file::{TeamsFileError, load_teams, save_teams, teams_path};
 
 use fluid_core::{CodeGraph, MatrixSpec, Project, TagAssignment, Task, builtin_language_plugins};
+pub use fluid_core::{
+    StructureCell, StructureDomainNode, StructureEdgeGroup, StructureLayer, StructureMatrix,
+    StructureMatrixStats, StructureProject,
+};
 
 /// Everything the server needs to render one configured project. All vectors are sorted so two
 /// loads of an unchanged checkout produce identical data.

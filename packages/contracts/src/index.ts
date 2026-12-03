@@ -1,4 +1,6 @@
 export * from './code-graph';
+export * from './generated';
+export * from './structure-matrix';
 export * from './now';
 export * from './tags';
 export * from './model-analysis';

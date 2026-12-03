@@ -69,6 +69,29 @@ jobs:
       - name: WASM target
         run: cargo check -p fluid-core --target wasm32-unknown-unknown
 
+  contracts:
+    name: Generated contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: contracts
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Regenerate TypeScript contracts
+        run: pnpm contracts:gen
+      - name: Check for drift
+        run: git diff --exit-code -- packages/contracts/src/generated
+
   web:
     name: Web
     runs-on: ubuntu-latest
