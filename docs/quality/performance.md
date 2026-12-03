@@ -39,6 +39,23 @@ and a hard cap of 50 ms main-thread work per interaction.
 
 ## Current baseline
 
+### Project Model (ADR-0063 R2, `badetitou/model` 0.10.1)
+
+Measured on this repository (about 800 files: 496 TS, 308 Rust, 5 JS, 2 Python) on an Apple-silicon Mac,
+release build, SCIP off (tree-sitter only, relations by name), with
+`cargo test -p fluid-index --release measure_on_this_repository -- --ignored --nocapture`:
+
+| Step | Result |
+| --- | --- |
+| Full build | 0.56-0.86 s (1.9 s in a debug `fluid-server`) |
+| Entities / relations | 3,114 / 1,550 (TypeScript and Python only: Rust needs SCIP) |
+| Update, nothing changed | about 70 ms (re-hashes every input) |
+| Update, one file touched | about 150 ms (budget: < 2 s) |
+| Analysis (cycles, degrees, unused) | about 0.2 ms |
+| Peak RSS of the measuring process | about 30 MB |
+
+SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed on the measuring machine.
+
 Not measured yet. The scaffold has no benchmark harness. First task: add criterion benches for
 `build_matrix` and `analyze_impact`, and the bundle check after the first web build.
 

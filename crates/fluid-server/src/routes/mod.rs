@@ -5,6 +5,7 @@ mod chat;
 mod edit;
 mod forge;
 mod general;
+mod model;
 mod now;
 mod now_types;
 mod plugins;
@@ -85,6 +86,9 @@ pub(crate) fn api(state: AppState) -> Router {
             "/chat/sessions/{id}",
             get(chat::get).patch(chat::rename).delete(chat::delete),
         )
+        .route("/model/status", get(model::status))
+        .route("/model/analysis", get(model::analysis))
+        .route("/model/refresh", post(model::refresh))
         .route("/now", get(now::get))
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))

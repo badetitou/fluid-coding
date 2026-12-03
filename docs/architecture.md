@@ -86,24 +86,25 @@ Rules:
 ## 5. Indexing
 
 ```
-files ──► tree-sitter ──► symbols/ranges ─┐
-       ──► SCIP index ──► exact relations ──┼──► CodeGraph
-       ──► git ─────────► diffs/history ────┘        │
-                                                    ├─► matrix (layer × domain)
-                                                    ├─► impact (reverse BFS)
-                                                    ├─► tags / orphans
-                                                    ├─► change briefs
-                                                    └─► MCP tools
+checkout ──► model-factory (detect, tree-sitter, model-lang-*, optional SCIP) ──► model_core::Model
+                                                       │
+                                  fluid-index::ModelIndex (build, update, analyze)
+                                                       │
+                                  fluid-server /api/model/{status,analysis,refresh}
 ```
 
-Model gives fine-grained SCIP-keyed entities. Structure gives the layer × domain quotient, cell symbols
-and impact. `SymbolLinker` joins by SCIP key, then by `file + name + range`, with a confidence badge.
+`fluid-index` owns one adapter, `ModelIndex`, around `model-factory` 0.10 (ADR-0063). Model detects the
+languages and builds the project's `Model`; fluid-coding adds no language knowledge and no graph
+algorithm. `ModelIndex::update` re-reads the checkout and rebuilds only the changed files; `analyze` runs
+`model-analysis` (cycles, degrees, unused) and maps the result to the wire types in
+`fluid-core::model_view`, which stay free of any `model-*` type.
 
-Incremental path: file watcher → debounce → reparse changed files → update graph slice → recompute
-matrix cells and impact → bump generation → SSE `generation` event.
-
-Language support is plugin-based: TypeScript/JavaScript and Java static providers plus a Pharo Tonel
-static provider ship in the POC; live Pharo via PLexus/MCP uses the same `LanguagePlugin` trait.
+`fluid-server` builds the Model on the blocking pool when a project is activated or a review worktree is
+selected, so `/api/health` never waits. Each build or rebuilding update bumps the model generation; the
+analysis is computed once per generation. SCIP indexers are off unless `FLUID_MODEL_SCIP` is set: they are
+external tools and write `index.scip` into the checkout, and Rust has no tree-sitter frontend, so Rust code
+is absent from the Model without them. Model's on-disk caches are disabled by incremental builds, so the
+Model lives in memory for the process.
 
 ## 6. Tags, changes and edits
 

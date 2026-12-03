@@ -101,3 +101,4 @@ export * from './branches';
 export * from './pairing';
 export * from './review-tabs';
 export * from './marketplace';
+export * from './model';

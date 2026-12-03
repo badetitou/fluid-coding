@@ -29,7 +29,14 @@ pub use review_targets::{list_local_branches, review_worktree};
 pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
 pub use worktree_list::{WorktreeEntry, WorktreeListError, linked_task_key, list_worktrees};
 mod error;
+mod model_analysis;
+mod model_index;
+#[cfg(test)]
+mod model_index_tests;
 mod plugin_store;
+
+pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES};
+pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};
 mod review_tab_plugins;
 mod task_files;
 mod tasks;

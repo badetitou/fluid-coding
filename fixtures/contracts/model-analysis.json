@@ -1,0 +1,26 @@
+{
+  "generation": "model:3",
+  "entities": 1200,
+  "relations": 3400,
+  "cycles": {
+    "count": 1,
+    "cyclicEntities": 2,
+    "components": [
+      [
+        { "key": "model rust . . a/A#", "name": "A", "kind": "Struct", "file": "src/a.rs" },
+        { "key": "model rust . . b/B#", "name": "B", "kind": "Struct" }
+      ]
+    ]
+  },
+  "topDegrees": [
+    {
+      "entity": { "key": "model rust . . a/A#", "name": "A", "kind": "Struct", "file": "src/a.rs" },
+      "incoming": 12,
+      "outgoing": 3
+    }
+  ],
+  "unused": {
+    "total": 40,
+    "items": [{ "key": "model rust . . c/c().", "name": "c", "kind": "Function", "file": "src/c.rs" }]
+  }
+}

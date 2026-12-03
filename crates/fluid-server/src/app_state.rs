@@ -46,6 +46,8 @@ pub(crate) struct Inner {
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
     /// Opt-in network listener and paired devices (ADR-0049).
     pub(crate) pairing: Arc<crate::pairing::PairingService>,
+    /// The Model of the checkout the views read (ADR-0063), built in the background.
+    pub(crate) model: Arc<crate::model_service::ModelService>,
 }
 
 impl AppState {
@@ -136,6 +138,7 @@ impl AppState {
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
+                model: Arc::new(crate::model_service::ModelService::default()),
             }),
         })
     }

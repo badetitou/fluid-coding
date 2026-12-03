@@ -40,7 +40,9 @@ pub(crate) async fn install(
     *current = Arc::new(WorkspaceSnapshot::new(fields, "real"));
     drop(tasks);
     drop(current);
+    let model_root = target.path.clone();
     *state.inner.review.write().await = Some(target);
+    state.inner.model.activate(model_root).await;
     Ok(())
 }
 

@@ -12,3 +12,5 @@ fluid-core = { path = "../fluid-core" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
+model-factory.workspace = true

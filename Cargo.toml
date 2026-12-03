@@ -24,7 +24,10 @@ tower-http = { version = "0.6", features = ["cors", "trace", "fs", "compression-
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Canonical language metadata from badetitou/model (setup language detection).
-model-detect = "0.8"
+model-detect = "0.10.1"
+# One call builds and incrementally updates the project Model (detection, tree-sitter, SCIP, language
+# frontends for TS/JS, Java, Pharo, Rust, Python) and re-exports model-core and model-analysis.
+model-factory = "0.10.1"
 # Serde -> TypeScript declarations for wire contracts (ADR-0034).
 ts-rs = "12"
 

@@ -23,6 +23,7 @@ mod demo;
 mod error;
 mod forge;
 mod marketplace;
+mod model_service;
 mod pairing;
 mod process_path;
 mod projects;
@@ -51,7 +52,13 @@ pub fn demo_app(port: u16) -> Result<Router, serde_json::Error> {
     let state = AppState::try_new()?;
     autowork::settle_interrupted_turns(&state);
     autowork::spawn(state.clone());
+    spawn_model(state.clone());
     Ok(secured_app(state, security::Policy::from_env(port)))
+}
+
+/// Builds the Model in the background; the server answers requests while it runs.
+fn spawn_model(state: AppState) {
+    tokio::spawn(async move { model_service::start(&state).await });
 }
 
 fn secured_app(state: AppState, policy: security::Policy) -> Router {

@@ -82,5 +82,8 @@ pub(crate) async fn replace(
     *current = next;
     // Back to the project's own checkout: the review target belonged to the previous project.
     *state.inner.review.write().await = None;
+    drop(_tasks);
+    drop(current);
+    crate::model_service::follow_project(state, project, demo_mode).await;
     Ok(())
 }
