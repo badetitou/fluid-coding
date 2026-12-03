@@ -5,6 +5,7 @@
   "cycles": {
     "count": 1,
     "cyclicEntities": 2,
+    "selfLoopCount": 3,
     "components": [
       [
         { "key": "model rust . . a/A#", "name": "A", "kind": "Struct", "file": "src/a.rs" },

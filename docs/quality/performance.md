@@ -39,20 +39,21 @@ and a hard cap of 50 ms main-thread work per interaction.
 
 ## Current baseline
 
-### Project Model (ADR-0063 R2, `badetitou/model` 0.10.1)
+### Project Model (ADR-0063 R3, `badetitou/model` 0.11.0)
 
-Measured on this repository (about 800 files: 496 TS, 308 Rust, 5 JS, 2 Python) on an Apple-silicon Mac,
+Measured on this repository (about 800 files: Rust, TypeScript, JS, Python) on an Apple-silicon Mac,
 release build, SCIP off (tree-sitter only, relations by name), with
 `cargo test -p fluid-index --release measure_on_this_repository -- --ignored --nocapture`:
 
 | Step | Result |
 | --- | --- |
-| Full build | 0.56-0.86 s (1.9 s in a debug `fluid-server`) |
-| Entities / relations | 3,114 / 1,550 (TypeScript and Python only: Rust needs SCIP) |
-| Update, nothing changed | about 70 ms (re-hashes every input) |
-| Update, one file touched | about 150 ms (budget: < 2 s) |
-| Analysis (cycles, degrees, unused) | about 0.2 ms |
-| Peak RSS of the measuring process | about 30 MB |
+| Full build, empty fragment cache | 1.11 s |
+| Full build, warm fragment cache (`.fluid-coding/cache/model/`) | 0.45 s |
+| Entities / relations | 8,602 / 9,741 (languages: python, rust, typescript; Rust is modelled since 0.11) |
+| Update, nothing changed | about 13 ms (no re-hash of unchanged files) |
+| Update, one file touched, from `git status` paths (`update_paths`) | about 139 ms (budget: < 2 s) |
+| Update, one file touched, full walk (`update`) | about 151 ms |
+| Analysis (cycles, degrees, unused) | about 0.7 ms |
 
 SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed on the measuring machine.
 

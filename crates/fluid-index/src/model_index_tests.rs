@@ -73,34 +73,110 @@ fn a_missing_root_is_a_typed_error() {
     assert_eq!(error.code(), "model_root_missing");
 }
 
+#[test]
+fn rust_is_modelled_and_the_fragment_cache_stays_out_of_the_tracked_tree() {
+    let root = workspace("rust");
+    fs::write(
+        root.join("src/lib.rs"),
+        "pub struct Gamma;\nimpl Gamma { pub fn go(&self) { self.go() } }\n",
+    )
+    .expect("lib.rs");
+    let index = ModelIndex::build(&root).expect("model");
+    let status = index.status("g", None);
+    assert!(status.languages.iter().any(|l| l == "rust"), "{status:?}");
+    assert!(root.join(".fluid-coding/cache/model").is_dir());
+    let analysis = index.analyze("g").expect("analysis");
+    assert!(analysis.cycles.components.is_empty());
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn refresh_outside_git_falls_back_to_a_full_update() {
+    let root = workspace("refresh");
+    let mut index = ModelIndex::build(&root).expect("model");
+    fs::write(root.join("src/b.ts"), "export class Gamma {}\n").expect("b.ts");
+    let update = index.refresh().expect("refresh");
+    assert!(update.rebuilt);
+    assert_eq!(update.files_changed, 1);
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn refresh_in_git_examines_only_the_dirty_paths() {
+    let root = workspace("refresh-git");
+    for args in [
+        &["init", "-q"][..],
+        &["add", "."],
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "init",
+        ],
+    ] {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(args)
+            .status()
+            .expect("git")
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+    let mut index = ModelIndex::build(&root).expect("model");
+    fs::write(root.join("src/b.ts"), "export class Gamma {}\n").expect("b.ts");
+    let update = index.refresh().expect("refresh");
+    assert!(update.rebuilt);
+    assert_eq!(update.files_changed, 1);
+    fs::remove_file(root.join("src/b.ts")).expect("revert");
+    let update = index.refresh().expect("refresh after revert");
+    assert!(update.rebuilt, "a reverted file is still seen");
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
 /// Numbers for `docs/quality/performance.md`: `cargo test -p fluid-index --release measure -- --ignored --nocapture`.
 #[test]
 #[ignore = "measurement on the repository itself, run on demand"]
 fn measure_on_this_repository() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let _ = fs::remove_dir_all(crate::model_index::fragment_cache_dir(&root));
+    let started = Instant::now();
+    let index = ModelIndex::build(&root).expect("model");
+    let cold = started.elapsed();
+    drop(index);
     let started = Instant::now();
     let mut index = ModelIndex::build(&root).expect("model");
-    let build = started.elapsed();
+    let warm = started.elapsed();
     let status = index.status("measure", None);
     let idle = index.update().expect("idle");
     let touched = root.join("crates/fluid-index/src/model_index.rs");
     let original = fs::read_to_string(&touched).expect("read");
     fs::write(&touched, format!("{original}\n// touch\n")).expect("touch");
-    let update = index.update();
-    fs::write(&touched, original).expect("restore");
+    let update = index.refresh();
+    fs::write(&touched, &original).expect("restore");
     let update = update.expect("update");
+    fs::write(&touched, format!("{original}\n// touch2\n")).expect("touch");
+    let full = index.update();
+    fs::write(&touched, original).expect("restore");
+    let full = full.expect("full update");
+    let _ = index.refresh();
     let analysis_started = Instant::now();
     let analysis = index.analyze("measure").expect("analysis");
     println!(
-        "build={build:?} entities={} relations={} languages={:?} idle_update={:?} one_file_update={:?} (files {}) analysis={:?} cycles={} unused={}",
+        "build_cold={cold:?} build_warm_cache={warm:?} entities={} relations={} languages={:?} idle_update={:?} one_file_update_paths={:?} (files {}) one_file_full_update={:?} analysis={:?} cycles={} self_loops={} unused={}",
         status.entities,
         status.relations,
         status.languages,
         idle.elapsed,
         update.elapsed,
         update.files_changed,
+        full.elapsed,
         analysis_started.elapsed(),
         analysis.cycles.count,
+        analysis.cycles.self_loop_count,
         analysis.unused.total,
     );
 }

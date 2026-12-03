@@ -63,6 +63,7 @@ impl ModelIndex {
             cycles: ModelCycles {
                 count: clamp(cycles.components.len()),
                 cyclic_entities: clamp(cycles.cyclic_entities),
+                self_loop_count: clamp(cycles.self_loops.len()),
                 components,
             },
             top_degrees,

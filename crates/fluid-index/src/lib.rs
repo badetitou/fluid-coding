@@ -30,6 +30,7 @@ pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, sta
 pub use worktree_list::{WorktreeEntry, WorktreeListError, linked_task_key, list_worktrees};
 mod error;
 mod model_analysis;
+mod model_git;
 mod model_index;
 #[cfg(test)]
 mod model_index_tests;

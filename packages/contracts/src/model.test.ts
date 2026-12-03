@@ -20,6 +20,7 @@ describe('model fixtures', () => {
     const analysis = modelAnalysisSchema.parse(load('model-analysis.json'));
     expect(analysis.cycles.components[0]).toHaveLength(2);
     expect(analysis.unused.total).toBe(40);
+    expect(analysis.cycles.selfLoopCount).toBe(3);
   });
 
   it('rejects an unknown state', () => {

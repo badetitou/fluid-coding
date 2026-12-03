@@ -149,7 +149,7 @@ impl ModelService {
             let mut index = index.lock().map_err(|_| ModelError::AnalysisFailed {
                 message: "model lock poisoned".into(),
             })?;
-            index.update()
+            index.refresh()
         })
         .await
         .map_err(|error| ApiError::internal(format!("model update stopped: {error}")))?

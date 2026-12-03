@@ -10,6 +10,10 @@ export type ModelCycles = {
  */
 count: number, cyclicEntities: number, 
 /**
+ * Entities that call or reference themselves and belong to no larger cycle.
+ */
+selfLoopCount: number, 
+/**
  * Largest components first, capped; each lists a capped number of members.
  */
 components: Array<Array<ModelEntityRef>>, };

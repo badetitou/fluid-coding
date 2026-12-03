@@ -75,6 +75,8 @@ pub struct ModelCycles {
     /// Number of cyclic components.
     pub count: u32,
     pub cyclic_entities: u32,
+    /// Entities that call or reference themselves and belong to no larger cycle.
+    pub self_loop_count: u32,
     /// Largest components first, capped; each lists a capped number of members.
     pub components: Vec<Vec<ModelEntityRef>>,
 }

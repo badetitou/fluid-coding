@@ -35,6 +35,7 @@ export const modelAnalysisSchema = z.object({
   cycles: z.object({
     count,
     cyclicEntities: count,
+    selfLoopCount: count,
     components: z.array(z.array(modelEntityRefSchema)),
   }),
   topDegrees: z.array(
