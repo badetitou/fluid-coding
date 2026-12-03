@@ -10,7 +10,7 @@ const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType>> = {
   changes: lazy(() => import('../ChangesPage').then((module) => ({ default: module.ChangesPage }))),
   structure: lazy(() => import('../StructurePage').then((module) => ({ default: module.StructurePage }))),
   'structure-graph': lazy(() =>
-    import('./StructureGraphPending').then((module) => ({ default: module.StructureGraphPending })),
+    import('../structure-graph/StructureGraphPage').then((module) => ({ default: module.StructureGraphPage })),
   ),
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
 };

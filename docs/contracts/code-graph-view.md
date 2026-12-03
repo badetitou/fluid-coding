@@ -44,7 +44,7 @@ The full example is the shared fixture.
 ## Fields
 
 - `nodes[i]`: one entity of the `CodeGraph`. `kind` is the entity kind (`class`, `method`, `unknown`, …);
-  `file` and `line` (0-based start line) are `null` when the provider has no location; `cell` is `null` when
+  `file` and `line` (start line, in the unit the provider reports) are `null` when the provider has no location; `cell` is `null` when
   the matrix spec does not assign the entity (external or unclassified symbols).
 - `nodes[i].inDegree` and `outDegree`: the number of resolved edges that end or start at the node. The client
   shows them; it does not count edges.

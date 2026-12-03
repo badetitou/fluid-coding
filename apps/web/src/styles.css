@@ -1213,3 +1213,18 @@ button.task-parent-chip:hover { color: var(--teal); }
 .get-started-step[data-done='true'] .get-started-label { color: var(--ink-3); text-decoration: line-through; }
 .get-started-label { min-width: 0; overflow-wrap: anywhere; }
 .get-started-action { margin-left: auto; }
+
+/* Structure graph tab (#238): a fixed-height virtual window over the ordered nodes. */
+.graph-viewport { position: relative; overflow: auto; border-radius: inherit; }
+.graph-spacer { position: relative; margin: 0; padding: 0; list-style: none; }
+.graph-row { position: absolute; left: 0; right: 0; margin: 0; padding: 0; }
+.graph-row-button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 0 14px; background: none; border: 0; border-bottom: 1px solid var(--line-soft); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.graph-row-button[aria-current='true'] { background: var(--panel-2); }
+.graph-row[data-overlay='changed'] .graph-row-overlay { color: var(--teal); }
+.graph-row-kind, .graph-row-cell, .graph-row-location, .graph-row-overlay { color: var(--ink-3); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-row-cell, .graph-row-location { margin-left: auto; }
+.graph-filter { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.graph-none { padding: 14px; color: var(--ink-3); }
+.graph-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: var(--fs-sm); }
+.graph-facts dt { color: var(--ink-3); }
+.graph-facts dd { margin: 0; overflow-wrap: anywhere; }

@@ -34,7 +34,7 @@ pub struct CodeGraphNode {
     pub name: String,
     pub kind: EntityKind,
     pub file: Option<String>,
-    /// Start line of the entity, 0-based as the provider reports it.
+    /// Start line of the entity, in the unit the provider reports it.
     pub line: Option<u32>,
     /// `<layer>:<domain>` of the matrix cell, or `None` when the spec does not assign the entity.
     pub cell: Option<String>,
