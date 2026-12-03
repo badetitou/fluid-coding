@@ -27,9 +27,7 @@ use std::{
     sync::Arc,
 };
 
-use fluid_core::{
-    AgentEvent, AgentPort, AgentProgress, AgentResponse, PatchProposal, PluginManifest, RunProgress,
-};
+use fluid_core::{AgentEvent, AgentPort, AgentProgress, AgentResponse, PatchProposal, RunProgress};
 
 use crate::telemetry::{RunTelemetry, endpoint_port};
 
@@ -48,13 +46,19 @@ pub(crate) fn scripted_agent_command(mode: &str) -> String {
     )
 }
 
-/// Serializable manifests advertised by `GET /api/agents/plugins`.
-pub(crate) fn registry() -> Vec<PluginManifest> {
+/// The built-in agents the plugin registry binds at startup, in listing order. Each is a
+/// default-configured instance: runs still build their own adapter with `build` until R4b moves
+/// agent construction behind the registry.
+pub(crate) fn builtin_agents() -> Vec<Arc<dyn AgentPort>> {
     vec![
-        fluid::manifest(),
-        FakeAgent.manifest(),
-        configured_manifest(OPENCODE_ID, "opencode", "opencode CLI"),
-        configured_manifest(CLAUDE_CODE_ID, "claude", "Claude Code CLI"),
+        Arc::new(FluidAgent::new(Path::new(""), None)),
+        Arc::new(FakeAgent),
+        Arc::new(configured_default(OPENCODE_ID, "opencode", "opencode CLI")),
+        Arc::new(configured_default(
+            CLAUDE_CODE_ID,
+            "claude",
+            "Claude Code CLI",
+        )),
     ]
 }
 
@@ -116,7 +120,7 @@ fn configured(
     })))
 }
 
-fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManifest {
+fn configured_default(id: &str, provider_id: &str, label: &str) -> ConfiguredAgent {
     ConfiguredAgent::new(acp::AcpConfig {
         plugin_id: id.to_string(),
         provider_id: provider_id.to_string(),
@@ -132,7 +136,6 @@ fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManife
         run_key: None,
         tool_servers: Vec::new(),
     })
-    .manifest()
 }
 
 /// Advisory text in `AgentResponse.messages`; it never grants write permission by itself.
@@ -377,14 +380,21 @@ async fn open_auto_request(state: &crate::AppState, conversation_id: &str, task_
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fluid_core::{PluginHost, PluginKind, PluginPermission, PluginRuntime};
+    use fluid_core::{PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime};
+
+    fn registry() -> Vec<PluginManifest> {
+        builtin_agents()
+            .iter()
+            .map(|agent| agent.manifest())
+            .collect()
+    }
 
     #[test]
-    fn web_editor_manifest_round_trips_with_all_runtime_fields() {
+    fn web_view_manifest_round_trips_with_all_runtime_fields() {
         let manifest = PluginManifest {
             id: "acme-task-badges".into(),
             label: "ACME task badges".into(),
-            kind: PluginKind::Editor,
+            kind: PluginKind::View,
             version: "0.1.0".into(),
             capabilities: vec!["render".into()],
             config: None,

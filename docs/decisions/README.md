@@ -56,5 +56,6 @@
 | [0061](./ADR-0061-structure-binary-bridge.md) | Structure runs behind a pinned-version subprocess bridge in `fluid-index` | proposed |
 | [0062](./ADR-0062-structure-sole-cell-classifier.md) | Structure is the only cell classifier; `.fluid/matrix.json` is demoted (amends 0033) | proposed |
 | [0063](./ADR-0063-reset-foundations.md) | Reset: one Model, Structure as a library plugin, a plugin kernel fed by the marketplace | proposed |
+| [0064](./ADR-0064-kernel-ports.md) | Kernel ports: six ports (Workspace, Analysis, View, Agent, Forge, Tools), one manifest, one registry | proposed |
 
 ADRs are immutable once accepted. A changed decision gets a new ADR that supersedes the old one.

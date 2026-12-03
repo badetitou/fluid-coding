@@ -9,6 +9,7 @@ export * from './task-pull-request-open';
 export * from './task-checks';
 export * from './tools';
 export * from './edit';
+export * from './plugin-registry';
 export * from './forge';
 export * from './project';
 export * from './setup';

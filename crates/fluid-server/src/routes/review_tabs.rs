@@ -23,20 +23,7 @@ pub(super) async fn list(
 ) -> Result<Json<ReviewTabCatalog>, ApiError> {
     let root = project_root(&state).await;
     let files = match root {
-        Some(root) => tokio::task::spawn_blocking(move || {
-            // A plugin the user switched off is not read. Unreadable settings do not hide the
-            // other tabs: they are logged, and every plugin is read as if enabled.
-            let disabled = match fluid_index::read_plugin_settings(&root) {
-                Ok(settings) => settings.disabled,
-                Err(error) => {
-                    tracing::warn!("plugin settings not applied: {}", error.message);
-                    Default::default()
-                }
-            };
-            fluid_index::read_review_tab_plugins_except(&root, &disabled)
-        })
-        .await
-        .map_err(|error| ApiError::internal(format!("plugin discovery stopped: {error}")))?,
+        Some(root) => super::plugins::installed_files(root).await?,
         None => Vec::new(),
     };
     let catalog = ReviewTabCatalog::build(&builtin_review_tabs(), files);

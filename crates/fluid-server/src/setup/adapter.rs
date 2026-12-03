@@ -1,9 +1,7 @@
 //! Deterministic filesystem adapter plus optional, opt-in LLM wording enrichment.
 
-use std::collections::BTreeSet;
-
 use fluid_core::{
-    PluginKind, SetupError, SetupFacts, SetupPluginChoice, SetupPort, SetupProject, SetupProposal,
+    SetupError, SetupFacts, SetupPluginChoice, SetupPort, SetupProject, SetupProposal,
     SetupRepoProposal, SetupRequest, SetupSource, filter_plugins, languages_from_files,
     merge_enrichment, parse_chat, repo_key_from_path, validate_proposal, validate_root_text,
 };
@@ -124,8 +122,9 @@ impl SetupPort for FilesystemSetup {
             .iter()
             .map(|manifest| manifest.id.clone())
             .collect::<Vec<_>>();
+        // Languages come from the Model, not from plugins: nothing is suggested from the scan.
         let requested = if guided.plugins.is_empty() {
-            suggest_plugins(&all_languages, &facts.known_plugins)
+            Vec::new()
         } else {
             guided
                 .plugins
@@ -184,32 +183,6 @@ fn basename(root: &str) -> &str {
         .rsplit('/')
         .next()
         .unwrap_or(root)
-}
-
-/// Suggest language manifests whose id matches a language actually found by the scan.
-fn suggest_plugins(
-    languages: &[String],
-    manifests: &[fluid_core::PluginManifest],
-) -> Vec<SetupPluginChoice> {
-    let mut seen = BTreeSet::new();
-    let mut choices = Vec::new();
-    for manifest in manifests {
-        if manifest.kind != PluginKind::Language || !manifest.permissions.is_empty() {
-            continue;
-        }
-        let matches = languages.iter().any(|language| {
-            manifest.id.starts_with(&format!("{language}-"))
-                || manifest.label.eq_ignore_ascii_case(language)
-        });
-        if matches && seen.insert(manifest.id.clone()) {
-            choices.push(SetupPluginChoice {
-                id: manifest.id.clone(),
-                enabled: true,
-                reason: format!("Detected {} in the local scan", languages.join(", ")),
-            });
-        }
-    }
-    choices
 }
 
 #[cfg(test)]

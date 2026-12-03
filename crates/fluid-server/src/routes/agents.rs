@@ -8,8 +8,8 @@ use axum::{
     routing::post,
 };
 use fluid_core::{
-    AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
-    TaskDraft, TaskDraftSource, TrustMode, is_absolute_attachment_path,
+    AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginKind, PluginManifest,
+    QuestionAnswer, TaskDraft, TaskDraftSource, TrustMode, is_absolute_attachment_path,
 };
 use fluid_index::{check_attachments, describe_attachment};
 use serde::{Deserialize, Serialize};
@@ -67,8 +67,19 @@ pub(crate) struct StartAgentResponse {
     agent: String,
 }
 
-pub(crate) async fn plugins() -> Json<Vec<PluginManifest>> {
-    Json(agents::registry())
+/// The agents the registry can run. An installed agent manifest that is not bound yet (R4b) is
+/// listed by `GET /api/plugins`, not offered here, because a run on it would fail.
+pub(crate) async fn plugins(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<PluginManifest>>, ApiError> {
+    let (registry, _) = super::plugins::load(&state).await?;
+    Ok(Json(
+        registry
+            .manifests(PluginKind::Agent)
+            .filter(|manifest| registry.is_bound(&manifest.id))
+            .cloned()
+            .collect(),
+    ))
 }
 
 /// Checks the attachment references of a message and records each file's status (ADR-0049). A

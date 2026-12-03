@@ -27,9 +27,10 @@ pub(crate) async fn status(State(state): State<AppState>) -> Result<Json<SetupSt
         .active()
         .map(|project| project.id)
         .unwrap_or_default();
+    let (plugins, _) = super::plugins::load(&state).await?;
     let mut status = state
         .setup()
-        .status(&active_id, setup::llm_available())
+        .status(&active_id, setup::llm_available(), plugins.all_manifests())
         .map_err(ApiError::from)?;
     status.projects = registry
         .list()
@@ -57,7 +58,7 @@ pub(crate) async fn propose(
     if let Some(found) = &detected {
         request = pin_detected_root(request, found);
     }
-    let manifests = setup::registry_manifests();
+    let manifests = super::plugins::load(&state).await?.0.all_manifests();
     let enrichment = if setup::llm_available() {
         let guided = request.guided();
         let hints = request.chat_text().map(parse_chat).unwrap_or_default();
@@ -120,7 +121,7 @@ pub(crate) async fn apply(
     State(state): State<AppState>,
     Json(request): Json<SetupApplyRequest>,
 ) -> Result<Json<SetupApplyResult>, ApiError> {
-    let manifests = setup::registry_manifests();
+    let manifests = super::plugins::load(&state).await?.0.all_manifests();
     let (result, project) = {
         let mut registry = state.inner.projects.write().await;
         let result = setup::apply_setup(&mut registry, state.setup(), request, &manifests)?;

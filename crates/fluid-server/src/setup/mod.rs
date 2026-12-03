@@ -27,11 +27,10 @@ use std::{
 };
 
 use fluid_core::{
-    DetectedWorkspace, PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRegistry,
-    PluginRuntime, ProjectIndex, SetupProjectSummary, SetupStatus,
+    DetectedWorkspace, PluginManifest, ProjectIndex, SetupProjectSummary, SetupStatus,
 };
 
-use crate::{RegistryError, agents};
+use crate::RegistryError;
 
 pub(crate) use adapter::FilesystemSetup;
 pub(crate) use apply::{apply as apply_setup, missing_pharo_tool_with};
@@ -160,6 +159,7 @@ impl SetupContext {
         &self,
         active_id: &str,
         llm_available: bool,
+        available_plugins: Vec<PluginManifest>,
     ) -> Result<SetupStatus, RegistryError> {
         let index = self.index()?;
         let projects = index
@@ -181,78 +181,11 @@ impl SetupContext {
             needs_setup,
             requires_project_selection: self.requires_project_selection(),
             projects,
-            available_plugins: registry_manifests(),
+            available_plugins,
             llm_available,
             detected_workspace,
         })
     }
-}
-
-/// The live Pharo manifest has no runtime adapter in this slice. Setup still needs to offer it so a
-/// remote project can request the right capabilities explicitly.
-pub(crate) fn pharo_live_plugin_manifest() -> PluginManifest {
-    PluginManifest {
-        id: "pharo-live".into(),
-        label: "Pharo (live image)".into(),
-        kind: PluginKind::Language,
-        version: "1.0.0".to_string(),
-        capabilities: vec![
-            "tests".to_string(),
-            "eval".to_string(),
-            "images".to_string(),
-            "writes".to_string(),
-        ],
-        config: Some(serde_json::json!({
-            "mode": "plexus",
-            "command": fluid_core::DEFAULT_PHARO_COMMAND,
-            "project": fluid_core::DEFAULT_PHARO_PROJECT,
-        })),
-        runtime: PluginRuntime::Native,
-        host: PluginHost::Server,
-        entry: "@evref-bl/plexus".to_string(),
-        permissions: vec![PluginPermission::NetworkOut, PluginPermission::ProcessSpawn],
-        slots: Vec::new(),
-        contract_version: fluid_core::CURRENT_CONTRACT_VERSION,
-    }
-}
-
-/// Manifest list from the actual agent registries.
-pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
-    let mut registry = PluginRegistry::default();
-    let mut manifests = Vec::new();
-    let mut add = |manifest: PluginManifest| {
-        if registry.try_register(&manifest).is_ok() {
-            manifests.push(manifest);
-        }
-    };
-    for manifest in agents::registry() {
-        add(manifest);
-    }
-    add(pharo_live_plugin_manifest());
-    add(fluid_index::structure_plugin_manifest());
-    for kind in [
-        PluginKind::Agent,
-        PluginKind::Language,
-        PluginKind::Narrative,
-        PluginKind::Editor,
-        PluginKind::Analysis,
-    ] {
-        for id in registry.ids(kind) {
-            if !manifests.iter().any(|manifest| &manifest.id == id) {
-                if let Some(manifest) = registry_manifest_by_id(id) {
-                    manifests.push(manifest);
-                }
-            }
-        }
-    }
-    manifests
-}
-
-fn registry_manifest_by_id(id: &str) -> Option<PluginManifest> {
-    agents::registry()
-        .into_iter()
-        .chain(std::iter::once(pharo_live_plugin_manifest()))
-        .find(|manifest| manifest.id == id)
 }
 
 /// `FLUID_LLM_CMD` or the documented default `claude -p`. Used by status and enrichment.

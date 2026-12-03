@@ -9,13 +9,14 @@ const nonBlank = z.string().refine((value) => value.trim().length > 0, 'must not
 export const agentTrustModeSchema = trustModeSchema;
 export type AgentTrustMode = z.infer<typeof agentTrustModeSchema>;
 
+/** The kernel's six ports (ADR-0064). A plugin's kind is the port it implements. */
 export const pluginKindSchema = z.enum([
-  'agent',
-  'language',
-  'narrative',
-  'editor',
-  'forge',
+  'workspace',
   'analysis',
+  'view',
+  'agent',
+  'forge',
+  'tools',
 ]);
 export type PluginKind = z.infer<typeof pluginKindSchema>;
 

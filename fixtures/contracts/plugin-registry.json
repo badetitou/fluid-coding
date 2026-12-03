@@ -1,0 +1,78 @@
+{
+  "ports": [
+    { "kind": "workspace", "runtimes": ["native"], "plugins": [] },
+    {
+      "kind": "analysis",
+      "runtimes": ["native", "process", "wasm"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "structure",
+            "label": "Structure",
+            "kind": "analysis",
+            "version": "0.6.0",
+            "capabilities": ["matrix", "graph", "impact"],
+            "runtime": "native",
+            "host": "server",
+            "entry": "structure-model",
+            "permissions": ["workspace:read"],
+            "slots": ["review.tab"],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": false
+        },
+        {
+          "manifest": {
+            "id": "lint",
+            "label": "Lint",
+            "kind": "analysis",
+            "version": "1.0.0",
+            "capabilities": [],
+            "runtime": "wasm",
+            "host": "server",
+            "entry": "lint.wasm",
+            "permissions": [],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "installed",
+          "bound": false
+        }
+      ]
+    },
+    { "kind": "view", "runtimes": ["web"], "plugins": [] },
+    {
+      "kind": "agent",
+      "runtimes": ["process"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "opencode",
+            "label": "opencode CLI",
+            "kind": "agent",
+            "version": "0.1.0",
+            "capabilities": ["run", "patch"],
+            "runtime": "process",
+            "host": "server",
+            "entry": "opencode",
+            "permissions": ["process:spawn", "network:out"],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        }
+      ]
+    },
+    { "kind": "forge", "runtimes": ["native", "process"], "plugins": [] },
+    { "kind": "tools", "runtimes": ["process"], "plugins": [] }
+  ],
+  "refused": [
+    {
+      "path": ".fluid/plugins/bad/plugin.json",
+      "code": "runtimeNotAccepted",
+      "message": "bad: the Agent port does not accept the Web runtime"
+    }
+  ]
+}

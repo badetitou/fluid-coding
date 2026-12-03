@@ -25,12 +25,8 @@ async fn a_chat_url_proposes_a_remote_pharo_project_without_a_local_scan() {
     assert!(proposal["repos"][0]["path"].is_null());
     assert_eq!(proposal["repos"][0]["remoteUrl"], PHARO_REMOTE);
     assert_eq!(proposal["repos"][0]["languages"], json!(["pharo"]));
-    assert_eq!(proposal["plugins"][0]["id"], "pharo-live");
-    assert_eq!(proposal["plugins"][0]["enabled"], true);
-    assert_eq!(
-        proposal["permissions"],
-        json!(["network:out", "process:spawn"])
-    );
+    assert_eq!(proposal["plugins"], json!([]));
+    assert!(no_permissions(&proposal));
     assert_eq!(proposal["pharoConfig"]["mode"], "plexus");
     assert_eq!(proposal["pharoConfig"]["command"][2], "@evref-bl/plexus");
     assert!(find_tonel_files(&sandbox.workspace()).is_empty());
@@ -65,11 +61,15 @@ async fn a_guided_remote_url_is_accepted_with_kind_pharo() {
     assert_eq!(proposal["taskProvider"], "github");
     assert_eq!(proposal["repos"][0]["remoteUrl"], PHARO_REMOTE);
     assert!(proposal["repos"][0]["path"].is_null());
-    assert_eq!(
-        proposal["permissions"],
-        json!(["network:out", "process:spawn"])
-    );
+    assert!(no_permissions(&proposal));
     assert!(find_tonel_files(&sandbox.workspace()).is_empty());
+}
+
+/// A proposal with no permissions may omit the field or send an empty list.
+fn no_permissions(proposal: &Value) -> bool {
+    proposal["permissions"]
+        .as_array()
+        .is_none_or(|permissions| permissions.is_empty())
 }
 
 #[tokio::test]
@@ -109,7 +109,7 @@ async fn apply_creates_only_metadata_and_activates_the_remote_project() {
     assert_eq!(manifest["repos"][0]["remoteUrl"], PHARO_REMOTE);
     assert!(manifest["repos"][0]["path"].is_null());
     assert_eq!(manifest["settings"]["taskProviders"], json!(["github"]));
-    assert_eq!(manifest["settings"]["plugins"], json!(["pharo-live"]));
+    assert_eq!(manifest["settings"]["plugins"], json!([]));
     assert!(find_tonel_files(&root).is_empty());
     assert!(find_tonel_files(&sandbox.workspace()).is_empty());
 
@@ -180,14 +180,10 @@ async fn missing_pharo_tools_are_typed_and_leave_the_index_unchanged() {
 async fn refused_permissions_do_not_create_a_metadata_root_or_index_entry() {
     let sandbox = Sandbox::new();
     let router = sandbox.router();
-    let (status, proposal) = call(
-        &router,
-        Method::POST,
-        "/api/setup/propose",
-        pharo_chat(PHARO_REMOTE),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
+    let mut request = pharo_chat(PHARO_REMOTE);
+    request["guided"] = json!({ "kind": "pharo", "plugins": ["opencode"] });
+    let (status, proposal) = call(&router, Method::POST, "/api/setup/propose", request).await;
+    assert_eq!(status, StatusCode::OK, "proposal: {proposal}");
     let (status, error) = call(
         &router,
         Method::POST,

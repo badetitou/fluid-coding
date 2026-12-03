@@ -127,7 +127,9 @@ fn matrix_graph_and_impact_come_from_the_same_model() {
 fn the_plugin_manifest_validates_and_registers_as_an_analysis() {
     let manifest = crate::structure_plugin_manifest();
     let mut registry = fluid_core::PluginRegistry::default();
-    registry.try_register(&manifest).expect("valid manifest");
+    registry
+        .register(manifest.clone(), fluid_core::PluginSource::Builtin)
+        .expect("valid manifest");
     assert_eq!(
         registry.ids(fluid_core::PluginKind::Analysis),
         ["structure"]

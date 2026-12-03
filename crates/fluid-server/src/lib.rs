@@ -25,6 +25,7 @@ mod forge;
 mod marketplace;
 mod model_service;
 mod pairing;
+mod plugin_registry;
 mod process_path;
 mod projects;
 mod review;

@@ -22,7 +22,8 @@ async fn status_reports_no_project_and_the_real_plugin_registry() {
         .filter_map(|plugin| plugin["id"].as_str())
         .collect::<Vec<_>>();
     assert!(ids.contains(&"fake"));
-    assert!(ids.contains(&"pharo-live"));
+    assert!(ids.contains(&"structure"));
+    assert!(!ids.contains(&"pharo-live"));
     assert_eq!(body["llmAvailable"], false);
     let detected = body["detectedWorkspace"]
         .as_object()
