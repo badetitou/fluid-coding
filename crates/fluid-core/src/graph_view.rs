@@ -15,6 +15,7 @@ use crate::model::{CodeGraph, EntityKind, RelationKind};
 /// The graph served to the Structure graph tab for one generation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CodeGraphView {
     pub generation: String,
     pub nodes: Vec<CodeGraphNode>,
@@ -27,6 +28,7 @@ pub struct CodeGraphView {
 /// One entity of the graph, with the cell it belongs to and its degrees over the resolved edges.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CodeGraphNode {
     pub key: String,
     pub name: String,
@@ -44,6 +46,7 @@ pub struct CodeGraphNode {
 /// A relation between two nodes, by their index in `nodes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CodeGraphEdge {
     pub from: u32,
     pub to: u32,
@@ -193,5 +196,23 @@ mod tests {
         assert_eq!(json["unresolvedEdges"], 1);
         let back: CodeGraphView = serde_json::from_value(json).expect("deserialize");
         assert_eq!(back, view);
+    }
+
+    /// The shared wire fixture is read by this test and by `packages/contracts`; both must agree on
+    /// its invariants (`docs/contracts/code-graph-view.md`).
+    #[test]
+    fn the_shared_fixture_parses_and_keeps_its_invariants() {
+        const FIXTURE: &str = include_str!("../../../fixtures/contracts/code-graph-view.json");
+        let view: CodeGraphView = serde_json::from_str(FIXTURE).expect("fixture");
+        let count = view.nodes.len() as u32;
+        assert!(
+            view.edges
+                .iter()
+                .all(|edge| edge.from < count && edge.to < count)
+        );
+        let out_total: u32 = view.nodes.iter().map(|node| node.out_degree).sum();
+        let in_total: u32 = view.nodes.iter().map(|node| node.in_degree).sum();
+        assert_eq!(out_total as usize, view.edges.len());
+        assert_eq!(in_total as usize, view.edges.len());
     }
 }
