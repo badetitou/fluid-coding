@@ -218,6 +218,31 @@ pub fn analyze_worktree(worktree: &Path) -> Result<StructureMatrix, StructureBri
     StructureBridge::new()?.analyze(worktree)
 }
 
+/// The commit a Structure analysis of `worktree` can be cached under: `HEAD`, but only while the
+/// worktree is clean. Uncommitted edits change the analysed files without changing the commit or the
+/// `git status` text, so a dirty checkout has no key and is analysed on every request. `None` when git
+/// cannot answer.
+pub fn clean_head_commit(worktree: &Path) -> Option<String> {
+    let status = git_stdout(worktree, &["status", "--porcelain"])?;
+    if !status.trim().is_empty() {
+        return None;
+    }
+    git_stdout(worktree, &["rev-parse", "HEAD"]).map(|head| head.trim().to_string())
+}
+
+fn git_stdout(worktree: &Path, args: &[&str]) -> Option<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(worktree)
+        .args(args)
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 fn detect_version(binary: &Path) -> Result<StructureVersion, StructureBridgeError> {
     let mut command = Command::new(binary);
     command.arg("--version");

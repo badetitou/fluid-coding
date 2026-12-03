@@ -1,94 +1,57 @@
 import { Fragment } from 'react';
-import { useWorkspace } from '../app/WorkspaceDataProvider';
-import type { Cell } from '../mock/data';
-import { cellState, layerSize, stateLabel } from '../lib/structure';
+import type { StructureMatrix } from '@fluid-coding/contracts';
+import { cellLabel, layerSymbols, matrixGrid } from '../pages/structure/model';
 
 interface StructureMapProps {
-  variant?: 'mini' | 'full';
-  activeId?: string;
-  onActivate?: (cell: Cell) => void;
+  matrix: StructureMatrix;
+  activeIndex?: number;
+  onActivate: (index: number) => void;
 }
 
-export function StructureMap({
-  variant = 'mini',
-  activeId,
-  onActivate,
-}: StructureMapProps) {
-  const ws = useWorkspace();
-  const { cells, domains, layers } = ws;
-  if (variant === 'mini') {
-    return (
-      <div
-        className="structure-mini"
-        role="img"
-        aria-label="Structure map: changed and impacted cells across layers and domains"
-      >
-        {cells.map((cell) => {
-          const state = cellState(cell);
-          return (
-            <div
-              key={cell.id}
-              className="mini-cell"
-              data-state={state}
-              data-size={Math.min(cell.size, 4)}
-              title={`${cell.layer} / ${cell.domain} · ${cell.size} symbols · ${stateLabel(state)}`}
-            />
-          );
-        })}
-      </div>
-    );
-  }
-
+/** The layer × domain grid. Cell size is its symbol count; the cell index is the server's. */
+export function StructureMap({ matrix, activeIndex, onActivate }: StructureMapProps) {
+  const grid = matrixGrid(matrix);
   return (
     <div className="matrix-scroll">
-      <div className="matrix" role="group" aria-label="Structure matrix, layers by domains">
+      <div
+        className="matrix"
+        style={{ gridTemplateColumns: `110px repeat(${grid.domains.length}, minmax(74px, 1fr))` }}
+        role="group" aria-label="Structure matrix, layers by domains">
         <div className="matrix-corner" aria-hidden="true" />
-        {domains.map((domain) => (
+        {grid.domains.map((domain) => (
           <div key={domain} className="matrix-domain">
             {domain}
           </div>
         ))}
-        {layers.map((layer) => (
+        {grid.layers.map((layer) => (
           <Fragment key={layer.id}>
             <div className="matrix-layer">
               <span>{layer.label}</span>
-              <small>{layerSize(ws, layer.id)} sym</small>
+              <small>{layerSymbols(matrix, layer.id)} sym</small>
             </div>
-            {domains.map((domain) => {
-              const cell = cells.find(
-                (candidate) => candidate.layer === layer.id && candidate.domain === domain,
-              );
-              if (!cell) {
-                return (
-                  <div
-                    key={`empty:${layer.id}:${domain}`}
-                    className="cell cell-empty"
-                    aria-hidden="true"
-                  />
-                );
+            {grid.domains.map((domain) => {
+              const index = grid.indexAt(layer.id, domain);
+              if (index === undefined) {
+                return <div key={`empty:${layer.id}:${domain}`} className="cell cell-empty" aria-hidden="true" />;
               }
-              const state = cellState(cell);
+              const cell = matrix.cells[index]!;
               return (
                 <button
                   key={cell.id}
                   type="button"
                   className="cell"
-                  data-state={state}
-                  data-size={Math.min(cell.size, 4)}
-                  data-active={activeId === cell.id ? 'true' : 'false'}
-                  aria-pressed={activeId === cell.id}
-                  aria-label={`${layer.label} / ${domain}: ${cell.size} symbols, ${stateLabel(state)}`}
-                  onMouseEnter={() => onActivate?.(cell)}
-                  onFocus={() => onActivate?.(cell)}
-                  onClick={() => onActivate?.(cell)}
+                  data-size={Math.min(cell.symbols, 4)}
+                  data-active={activeIndex === index ? 'true' : 'false'}
+                  aria-pressed={activeIndex === index}
+                  aria-label={`${cellLabel(cell)}: ${cell.symbols} symbols`}
+                  onMouseEnter={() => onActivate(index)}
+                  onFocus={() => onActivate(index)}
+                  onClick={() => onActivate(index)}
                 >
-                  <span className="cell-size">{cell.size}</span>
-                  <span className="cell-state">
-                    {state === 'stable' ? '' : stateLabel(state)}
-                  </span>
+                  <span className="cell-size">{cell.symbols}</span>
                   <span className="cell-bars" aria-hidden="true">
-                    {Array.from({ length: Math.min(cell.size, 4) }, (_, index) => (
-                      <i key={index} />
+                    {Array.from({ length: Math.min(cell.symbols, 4) }, (_, bar) => (
+                      <i key={bar} />
                     ))}
                   </span>
                 </button>

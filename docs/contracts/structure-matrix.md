@@ -7,9 +7,8 @@ Status: accepted with the Structure binary bridge (ADR-0061). Rust owns the wire
 is consumed by both the Rust and TypeScript tests. The rendered example lives in
 [`structure-matrix.example.json`](./structure-matrix.example.json).
 
-The names stay snake_case because this contract mirrors `structure analyze`'s JSON. It is not the
-fluid REST casing: a future `/api/structure/matrix` route can project it without changing the
-adapter.
+The names stay snake_case because this contract mirrors `structure analyze`'s JSON. The HTTP route
+`GET /api/structure/matrix` serves it unchanged, so the web page reads the same shape the bridge validates.
 
 ## Example
 

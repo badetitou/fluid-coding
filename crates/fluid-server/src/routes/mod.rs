@@ -22,6 +22,7 @@ mod session_analysis;
 mod sessions;
 mod settings;
 mod setup;
+mod structure;
 mod task_archive;
 mod task_autowork;
 mod task_chats;
@@ -112,6 +113,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/now", get(now::get))
         .route("/impact", get(general::impact))
         .route("/model/analysis", get(model::analysis))
+        .route("/structure/matrix", get(structure::matrix))
         .route("/graph", get(general::graph))
         .route("/entity/{key}", get(general::entity))
         .route("/relations/{key}", get(general::relations))

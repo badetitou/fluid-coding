@@ -166,3 +166,32 @@ fn parses_the_version_line_forms() {
     }
     assert_eq!(super::parse_version("structure unknown\n"), None);
 }
+
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args([
+            "-c",
+            "user.name=fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+        ])
+        .args(args)
+        .status()
+        .expect("git runs");
+    assert!(status.success(), "git {args:?} failed");
+}
+
+#[test]
+fn a_clean_checkout_is_keyed_by_its_commit_and_a_dirty_one_is_not() {
+    let fixture = fixture(SUCCESS);
+    git(&fixture.worktree, &["init", "--quiet"]);
+    git(&fixture.worktree, &["add", "marker"]);
+    git(&fixture.worktree, &["commit", "--quiet", "-m", "first"]);
+    let head = crate::clean_head_commit(&fixture.worktree).expect("clean head");
+    assert_eq!(head.len(), 40, "a full commit id: {head}");
+
+    fs::write(fixture.worktree.join("marker"), "edited\n").expect("edit");
+    assert_eq!(crate::clean_head_commit(&fixture.worktree), None);
+}

@@ -39,6 +39,11 @@ Updated: 2026-12-03
 
 ## Works
 
+- **Structure matrix tab (#237)**: `GET /api/structure/matrix` runs the pinned `structure` bridge on the branch under
+  review (or the active project), caches the result under the clean `HEAD` commit (a dirty checkout is analysed on every
+  request), and maps a missing or old Structure to 422 `structure_not_installed` / `structure_unsupported_version`. The
+  Structure tab renders that contract only. Not in the matrix yet: symbol names, changed or impacted cells, and tags, so
+  those views are gone until the contract carries them.
 - **Plugin marketplace (#228, [ADR-0060](./docs/decisions/ADR-0060-plugin-marketplace.md))**: the project's
   `.fluid/plugins.json` names a plain-file JSON catalog (`id`, `version`, `description`, `source`, SHA-256
   `checksum`). `fluid-server` fetches it, installs a manifest into `.fluid/plugins/<id>/` only after the checksum
@@ -271,7 +276,7 @@ Updated: 2026-12-03
   stable layer/domain/cell order, non-empty cells and file totals, and read both `symbols` and
   Structure's raw `size`. A shared fixture under `fixtures/contracts/` is tested by Rust and TypeScript;
   `pnpm contracts:gen` generates `packages/contracts/src/generated/` with `ts-rs`, and CI rejects drift.
-  The HTTP route and UI consumption remain in #237.
+  The HTTP route and UI consumption are in #237 (see Works).
 - **Structure Analysis shows a signed delta** ([ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md)):
   `/api/model/analysis` now compares cycles, self-calls, isolated entities, entities and relations
   with the target branch of the current branch's open PR/MR, falling back to `HEAD` and to an
