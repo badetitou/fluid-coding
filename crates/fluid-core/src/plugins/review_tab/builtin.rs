@@ -47,6 +47,20 @@ impl ReviewTab for StructureTab {
     }
 }
 
+/// The model's dependency graph of the change. It reads the same analysis as the matrix tab.
+pub struct StructureGraphTab;
+
+impl ReviewTab for StructureGraphTab {
+    fn manifest(&self) -> ReviewTabManifest {
+        manifest(
+            "structure-graph",
+            "Structure graph",
+            ReviewTabKind::StructureGraph,
+            &[ReviewTabCapability::ModelAnalysis],
+        )
+    }
+}
+
 /// Agent sessions that produced the change. The id keeps the `/review/analysis` URL.
 pub struct SessionAnalysisTab;
 
@@ -66,6 +80,7 @@ pub fn builtin_review_tabs() -> Vec<Box<dyn ReviewTab>> {
     vec![
         Box::new(ChangesTab),
         Box::new(StructureTab),
+        Box::new(StructureGraphTab),
         Box::new(SessionAnalysisTab),
     ]
 }

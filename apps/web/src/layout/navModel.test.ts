@@ -30,5 +30,6 @@ describe('stage navigation', () => {
   it('redirects every old route; review tabs come from the plugin catalog', () => {
     expect(legacyRedirects['/changes']).toBe('/review/changes');
     expect(legacyRedirects['/tasks']).toBe('/board');
+    expect(legacyRedirects['/structure']).toBe('/review/structure');
   });
 });

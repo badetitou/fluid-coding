@@ -9,6 +9,12 @@ describe('resolveReviewTab', () => {
     const resolution = resolveReviewTab(tabs, 'structure');
     expect(resolution.kind === 'show' && resolution.tab.kind).toBe('structure');
   });
+  it('shows the structure graph tab and keeps the matrix at /review/structure', () => {
+    const graph = resolveReviewTab(tabs, 'structure-graph');
+    expect(graph.kind === 'show' && graph.tab.kind).toBe('structure-graph');
+    const matrix = resolveReviewTab(tabs, 'structure');
+    expect(matrix.kind === 'show' && matrix.tab.kind).toBe('structure');
+  });
   it('sends no segment or an unknown one to the first tab', () => {
     expect(resolveReviewTab(tabs, undefined)).toEqual({ kind: 'redirect', to: 'changes' });
     expect(resolveReviewTab(tabs, 'removed-plugin')).toEqual({ kind: 'redirect', to: 'changes' });

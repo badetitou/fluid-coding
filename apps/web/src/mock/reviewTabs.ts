@@ -13,6 +13,14 @@ export const mockReviewTabs: ReviewTabCatalog = {
       source: 'builtin',
     },
     {
+      id: 'structure-graph',
+      version: '0.0.0',
+      title: 'Structure graph',
+      kind: 'structure-graph',
+      capabilities: ['model:analysis'],
+      source: 'builtin',
+    },
+    {
       id: 'analysis',
       version: '0.0.0',
       title: 'Session analysis',

@@ -12,6 +12,7 @@ pub const MAX_REVIEW_TAB_ID: usize = 40;
 pub enum ReviewTabKind {
     Changes,
     Structure,
+    StructureGraph,
     SessionAnalysis,
 }
 
@@ -20,7 +21,7 @@ impl ReviewTabKind {
     pub fn required_capability(self) -> ReviewTabCapability {
         match self {
             Self::Changes => ReviewTabCapability::DiffRead,
-            Self::Structure => ReviewTabCapability::ModelAnalysis,
+            Self::Structure | Self::StructureGraph => ReviewTabCapability::ModelAnalysis,
             Self::SessionAnalysis => ReviewTabCapability::SessionsRead,
         }
     }
