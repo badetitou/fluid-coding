@@ -28,7 +28,7 @@ fn builtin_tabs_are_valid_and_ordered() {
         .iter()
         .map(|t| t.manifest.id.as_str())
         .collect();
-    assert_eq!(ids, ["changes", "structure", "analysis"]);
+    assert_eq!(ids, ["changes", "structure", "structure-graph", "analysis"]);
     assert!(
         catalog
             .tabs
@@ -48,6 +48,34 @@ fn structure_tab_reads_the_model_analysis() {
             .contains(&ReviewTabCapability::ModelAnalysis)
     );
     manifest.validate().expect("valid");
+}
+
+#[test]
+fn structure_graph_tab_reads_the_model_analysis() {
+    let manifest = StructureGraphTab.manifest();
+    assert_eq!(manifest.id, "structure-graph");
+    assert_eq!(manifest.kind, ReviewTabKind::StructureGraph);
+    assert_eq!(manifest.capabilities, [ReviewTabCapability::ModelAnalysis]);
+    manifest.validate().expect("valid");
+}
+
+#[test]
+fn structure_graph_kind_is_serialized_kebab_case() {
+    assert_eq!(
+        serde_json::to_string(&ReviewTabKind::StructureGraph).expect("serialize"),
+        r#""structure-graph""#
+    );
+    let manifest = parse_review_tab_manifest(
+        r#"{"id":"core-graph","version":"1.0.0","title":"Core graph","kind":"structure-graph","capabilities":["model:analysis"]}"#,
+    )
+    .expect("valid");
+    assert_eq!(manifest.kind, ReviewTabKind::StructureGraph);
+    assert_eq!(
+        error_code(
+            r#"{"id":"core-graph","version":"1.0.0","title":"Core graph","kind":"structure-graph","capabilities":["diff:read"]}"#
+        ),
+        ReviewTabErrorCode::MissingCapability
+    );
 }
 
 #[test]
@@ -123,8 +151,17 @@ fn discovery_keeps_valid_plugins_and_reports_the_rest() {
         .iter()
         .map(|t| t.manifest.id.as_str())
         .collect();
-    assert_eq!(ids, ["changes", "structure", "analysis", "core-structure"]);
-    assert_eq!(catalog.tabs[3].source, ReviewTabSource::Project);
+    assert_eq!(
+        ids,
+        [
+            "changes",
+            "structure",
+            "structure-graph",
+            "analysis",
+            "core-structure"
+        ]
+    );
+    assert_eq!(catalog.tabs[4].source, ReviewTabSource::Project);
     let codes: Vec<(&str, ReviewTabErrorCode)> = catalog
         .errors
         .iter()

@@ -15,8 +15,8 @@ capability is a manifest, an implementation and a test, not a special case in a 
 
 1. `fluid-core` `plugins/review_tab/` defines the pure `ReviewTab` port and `ReviewTabManifest`
    (`id`, `version`, `title`, `kind`, `capabilities`). `kind` names the web renderer
-   (`changes` · `structure` · `session-analysis`); each kind requires one capability
-   (`diff:read` · `model:analysis` · `sessions:read`). Validation returns a typed
+   (`changes` · `structure` · `structure-graph` · `session-analysis`); each kind requires one capability
+   (`diff:read` · `model:analysis` · `sessions:read`; `structure` and `structure-graph` require `model:analysis`). Validation returns a typed
    `ReviewTabErrorCode`, never a panic.
 2. Built-in tabs (Changes, Structure, Session analysis) implement the port. Structure, the model
    analysis, is the first one shipped through it. Ids keep the old URLs (`/review/analysis`).
