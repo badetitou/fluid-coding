@@ -60,5 +60,5 @@ explicit, tested contract: a minimum version, typed failures and a bounded run.
   counts.
 - The bridge requires a `structure` that answers `--version`; a binary that cannot report a version
   fails closed with `structure_version_probe_failed`.
-- Out of scope: installing or downloading Structure, exposing the matrix over HTTP, caching analyses,
-  and replacing the existing `.fluid/matrix.json` path rules.
+- Out of scope: installing or downloading Structure and replacing the existing `.fluid/matrix.json` path rules.
+  The matrix is served by `GET /api/structure/matrix` (issue #237) and cached under the clean `HEAD` commit.

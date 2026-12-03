@@ -1,102 +1,72 @@
-import { useWorkspace } from '../app/WorkspaceDataProvider';
-import type { Cell } from '../mock/data';
-import {
-  cellLinks,
-  cellState,
-  cellSymbols,
-  stateLabel,
-  tagsForCell,
-} from '../lib/structure';
-import type { PillTone } from './Pill';
+import type { StructureMatrix } from '@fluid-coding/contracts';
+import { cellDegrees, cellLabel, cellRelations } from '../pages/structure/model';
 import { Pill } from './Pill';
 import { SymbolSection } from './SymbolSection';
 
-const stateTone: Record<ReturnType<typeof cellState>, PillTone> = {
-  changed: 'danger',
-  'impacted-1': 'warn',
-  'impacted-2': 'accent',
-  stable: 'muted',
-};
-
-export function CellInspector({ cell }: { cell: Cell }) {
-  const ws = useWorkspace();
-  const state = cellState(cell);
-  const symbols = cellSymbols(ws, cell.id);
-  const links = cellLinks(ws, cell.id);
-  const cellTags = tagsForCell(ws, cell.id);
+/** The cell at `index`: its counts and the edges that touch it, read from the matrix. */
+export function CellInspector({ matrix, index }: { matrix: StructureMatrix; index: number }) {
+  const cell = matrix.cells[index];
+  if (!cell) return null;
+  const relations = cellRelations(matrix, index);
+  const label = (other: number) => {
+    const target = matrix.cells[other];
+    return target ? cellLabel(target) : `cell ${other}`;
+  };
 
   return (
     <aside className="inspector panel" aria-label={`Cell detail: ${cell.id}`}>
       <header className="panel-head">
         <div className="panel-heading">
-          <span className="inspector-eyebrow">
-            {cell.layer} / {cell.domain}
-          </span>
-          <h2 className="panel-title">{cell.id}</h2>
+          <span className="inspector-eyebrow">{cell.layer}</span>
+          <h2 className="panel-title">{cell.domain}</h2>
         </div>
-        <Pill tone={stateTone[state]} dot>
-          {stateLabel(state)}
+        <Pill tone="muted" dot>
+          {cell.id}
         </Pill>
       </header>
       <div className="inspector-body">
         <div className="inspector-stats">
           <div>
             <span>symbols</span>
-            <strong>{cell.size}</strong>
+            <strong>{cell.symbols}</strong>
+          </div>
+          <div>
+            <span>files</span>
+            <strong>{cell.files ?? '—'}</strong>
           </div>
           <div>
             <span>edges</span>
-            <strong>{links.incoming.length + links.outgoing.length}</strong>
-          </div>
-          <div>
-            <span>tags</span>
-            <strong>{cellTags.length}</strong>
+            <strong>{cellDegrees(matrix)[index] ?? 0}</strong>
           </div>
           <div>
             <span>weight</span>
-            <strong>{links.weight}</strong>
+            <strong>{relations.weight}</strong>
           </div>
         </div>
 
-        <SymbolSection symbols={symbols} />
+        <SymbolSection cell={cell} />
 
         <section className="inspector-section">
           <h3>Relations</h3>
-          {links.outgoing.length + links.incoming.length > 0 ? (
+          {relations.outgoing.length + relations.incoming.length > 0 ? (
             <ul className="relation-list">
-              {links.outgoing.slice(0, 3).map((edge) => (
-                <li key={`out:${edge.to}`}>
+              {relations.outgoing.slice(0, 3).map((relation) => (
+                <li key={`out:${relation.cell}`}>
                   <span className="relation-dir">out</span>
-                  <code>{edge.to}</code>
-                  <span className="relation-weight">×{edge.weight}</span>
+                  <code>{label(relation.cell)}</code>
+                  <span className="relation-weight">×{relation.weight}</span>
                 </li>
               ))}
-              {links.incoming.slice(0, 3).map((edge) => (
-                <li key={`in:${edge.from}`}>
+              {relations.incoming.slice(0, 3).map((relation) => (
+                <li key={`in:${relation.cell}`}>
                   <span className="relation-dir">in</span>
-                  <code>{edge.from}</code>
-                  <span className="relation-weight">×{edge.weight}</span>
+                  <code>{label(relation.cell)}</code>
+                  <span className="relation-weight">×{relation.weight}</span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="muted">No matrix edges touch this cell.</p>
-          )}
-        </section>
-
-        <section className="inspector-section">
-          <h3>Tags</h3>
-          {cellTags.length > 0 ? (
-            <div className="brief-chips">
-              {cellTags.map((tag) => (
-                <span key={tag.id} className="cell-chip">
-                  {tag.target}
-                  <em>{tag.status}</em>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No tags on the symbols of this cell.</p>
           )}
         </section>
       </div>

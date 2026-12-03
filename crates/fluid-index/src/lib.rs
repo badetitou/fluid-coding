@@ -78,7 +78,7 @@ pub use review_tab_plugins::{
 };
 pub use structure_bridge::{
     MINIMUM_STRUCTURE_VERSION, STRUCTURE_ANALYZE_TIMEOUT, STRUCTURE_INSTALL_COMMAND,
-    StructureBridge, StructureBridgeError, StructureVersion, analyze_worktree,
+    StructureBridge, StructureBridgeError, StructureVersion, analyze_worktree, clean_head_commit,
 };
 pub use task_files::{
     TaskWriteError, create_chat_task, create_local_task, next_local_number, update_local_task,
