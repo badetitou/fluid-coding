@@ -13,7 +13,7 @@ pub use catalog::*;
 pub use manifest::*;
 
 /// One review tab. An implementation describes itself; the data it shows comes from the route its
-/// kind already uses (for Structure, `/api/model/analysis`), so the port stays pure.
+/// kind already uses, so the port stays pure.
 pub trait ReviewTab: Send + Sync {
     fn manifest(&self) -> ReviewTabManifest;
 }

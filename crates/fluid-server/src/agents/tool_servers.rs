@@ -1,4 +1,4 @@
-//! MCP servers a run declares in ACP `session/new`, besides fluid's own team bridge (ADR-0057).
+//! MCP servers a run declares in ACP `session/new` (ADR-0057).
 //!
 //! ACP carries the server list for every provider (opencode, Claude Code, Codex adapters), so this is
 //! the one typed injection point: no user config (`~/.claude.json`, `~/.codex/config.toml`) and no

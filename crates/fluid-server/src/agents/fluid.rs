@@ -10,7 +10,7 @@ use std::{
 
 use fluid_core::{
     AgentPort, AgentProgress, AgentRequest, AgentResponse, CURRENT_CONTRACT_VERSION, PluginError,
-    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime, Team,
+    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
 };
 
 use crate::{
@@ -21,7 +21,6 @@ use crate::{
 use super::FLUID_ID;
 use super::access::Workdir;
 use super::acp::{self, AcpConfig};
-use super::team;
 use super::tool_servers::McpServerSpec;
 
 const NO_PROVIDER: &str = "No LLM provider selected. Choose one in Settings → General, then save.";
@@ -47,8 +46,6 @@ pub(crate) fn manifest() -> PluginManifest {
 pub(crate) struct FluidAgent {
     settings_path: PathBuf,
     cwd: Option<Workdir>,
-    /// The team to run when the request names one (ADR-0055); resolved by the route.
-    team: Option<Team>,
     /// The project's MCP servers, declared in `session/new` (ADR-0057).
     tool_servers: Vec<McpServerSpec>,
 }
@@ -58,15 +55,8 @@ impl FluidAgent {
         Self {
             settings_path: settings_path.to_path_buf(),
             cwd,
-            team: None,
             tool_servers: Vec::new(),
         }
-    }
-
-    /// Runs this team's lead instead of the selected provider.
-    pub(crate) fn with_team(mut self, team: Option<Team>) -> Self {
-        self.team = team;
-        self
     }
 
     /// Declares the project's MCP servers (a pharo project's PLexus server) in every run.
@@ -106,21 +96,8 @@ impl FluidAgent {
     ) -> Pin<Box<dyn Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>> {
         let settings_path = self.settings_path.clone();
         let cwd = self.cwd.clone();
-        let team = self.team.clone();
         let tool_servers = self.tool_servers.clone();
         Box::pin(async move {
-            if let Some(wanted) = &request.team {
-                return match team {
-                    Some(team) if team.id == *wanted => {
-                        team::run_lead(&settings_path, cwd, team, tool_servers, request, progress)
-                            .await
-                    }
-                    _ => Err(PluginError::new(
-                        FLUID_ID,
-                        format!("team `{wanted}` was not resolved for this run"),
-                    )),
-                };
-            }
             let settings = settings::read(&settings_path);
             let (provider_id, command) = selected_command(&settings)
                 .ok_or_else(|| PluginError::new(FLUID_ID, NO_PROVIDER))?;
@@ -145,7 +122,6 @@ impl FluidAgent {
                         .unwrap_or(&request.task_key),
                 ),
                 run_key: None,
-                team_lead: None,
                 tool_servers,
             };
             acp::run(request.clone(), config, progress).await
@@ -196,7 +172,6 @@ mod tests {
         AgentRequest {
             model: None,
             attachments: Vec::new(),
-            team: None,
             conversation_id: None,
             task_key: "local:12".into(),
             prompt: "Fix the parser".into(),

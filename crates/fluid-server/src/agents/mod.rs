@@ -12,7 +12,6 @@ pub(crate) mod fake;
 mod fluid;
 pub(crate) mod run_span;
 mod runs;
-pub(crate) mod team;
 pub(crate) mod tool_servers;
 
 pub(crate) use access::Workdir;
@@ -66,24 +65,21 @@ pub(crate) fn build(
     settings_path: &Path,
     cwd: Option<Workdir>,
 ) -> Option<Box<dyn AgentPort>> {
-    build_with_team(id, settings_path, cwd, None, Vec::new())
+    build_with_tools(id, settings_path, cwd, Vec::new())
 }
 
-/// Like `build`; a `team` makes the Fluid Agent run that team's lead (ADR-0055), and `tools` are
+/// Like `build`; `tools` are
 /// the project's MCP servers the run declares in `session/new` (ADR-0057).
-pub(crate) fn build_with_team(
+pub(crate) fn build_with_tools(
     id: &str,
     settings_path: &Path,
     cwd: Option<Workdir>,
-    team: Option<fluid_core::Team>,
     tools: Vec<tool_servers::McpServerSpec>,
 ) -> Option<Box<dyn AgentPort>> {
     let target = (settings_path, cwd, tools);
     match id {
         FLUID_ID => Some(Box::new(
-            FluidAgent::new(target.0, target.1)
-                .with_team(team)
-                .with_tool_servers(target.2),
+            FluidAgent::new(target.0, target.1).with_tool_servers(target.2),
         )),
         FAKE_ID => Some(Box::new(FakeAgent)),
         OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", target),
@@ -116,7 +112,6 @@ fn configured(
         cwd,
         telemetry: RunTelemetry::new(&settings, endpoint_port(), id),
         run_key: None,
-        team_lead: None,
         tool_servers: tools,
     })))
 }
@@ -135,7 +130,6 @@ fn configured_manifest(id: &str, provider_id: &str, label: &str) -> PluginManife
         cwd: None,
         telemetry: RunTelemetry::disabled(),
         run_key: None,
-        team_lead: None,
         tool_servers: Vec::new(),
     })
     .manifest()

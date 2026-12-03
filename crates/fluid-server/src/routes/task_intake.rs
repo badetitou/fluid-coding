@@ -96,7 +96,6 @@ pub(crate) async fn intake(
     let agent_request = AgentRequest {
         model: None,
         attachments: Vec::new(),
-        team: None,
         conversation_id: request.conversation_id,
         task_key: INTAKE_TASK_KEY.into(),
         prompt,
@@ -237,7 +236,7 @@ pub(crate) fn validate_messages(messages: &[IntakeMessage]) -> Result<(), String
     Ok(())
 }
 
-pub(crate) use super::task_intake_reply::{build_prompt, build_prompt_with, parse_reply};
+pub(crate) use super::task_intake_reply::{build_prompt, parse_reply};
 pub(crate) use super::task_intake_set::{IntakeSetItem, normalize_set};
 
 #[cfg(test)]

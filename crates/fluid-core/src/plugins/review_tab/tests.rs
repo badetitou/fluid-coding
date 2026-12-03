@@ -9,9 +9,9 @@ fn file(path: &str, text: &str) -> ReviewTabPluginFile {
     }
 }
 
-fn structure_json(id: &str) -> String {
+fn digest_json(id: &str) -> String {
     format!(
-        r#"{{"id":"{id}","version":"1.2.0","title":"Core structure","kind":"structure","capabilities":["model:analysis"]}}"#
+        r#"{{"id":"{id}","version":"1.2.0","title":"Session digest","kind":"session-analysis","capabilities":["sessions:read"]}}"#
     )
 }
 
@@ -28,7 +28,7 @@ fn builtin_tabs_are_valid_and_ordered() {
         .iter()
         .map(|t| t.manifest.id.as_str())
         .collect();
-    assert_eq!(ids, ["changes", "structure", "structure-graph", "analysis"]);
+    assert_eq!(ids, ["changes", "analysis"]);
     assert!(
         catalog
             .tabs
@@ -38,65 +38,24 @@ fn builtin_tabs_are_valid_and_ordered() {
 }
 
 #[test]
-fn structure_tab_reads_the_model_analysis() {
-    let manifest = StructureTab.manifest();
-    assert_eq!(manifest.kind, ReviewTabKind::Structure);
-    assert_eq!(manifest.title, "Structure");
-    assert!(
-        manifest
-            .capabilities
-            .contains(&ReviewTabCapability::ModelAnalysis)
-    );
-    manifest.validate().expect("valid");
-}
-
-#[test]
-fn structure_graph_tab_reads_the_model_analysis() {
-    let manifest = StructureGraphTab.manifest();
-    assert_eq!(manifest.id, "structure-graph");
-    assert_eq!(manifest.kind, ReviewTabKind::StructureGraph);
-    assert_eq!(manifest.capabilities, [ReviewTabCapability::ModelAnalysis]);
-    manifest.validate().expect("valid");
-}
-
-#[test]
-fn structure_graph_kind_is_serialized_kebab_case() {
-    assert_eq!(
-        serde_json::to_string(&ReviewTabKind::StructureGraph).expect("serialize"),
-        r#""structure-graph""#
-    );
-    let manifest = parse_review_tab_manifest(
-        r#"{"id":"core-graph","version":"1.0.0","title":"Core graph","kind":"structure-graph","capabilities":["model:analysis"]}"#,
-    )
-    .expect("valid");
-    assert_eq!(manifest.kind, ReviewTabKind::StructureGraph);
-    assert_eq!(
-        error_code(
-            r#"{"id":"core-graph","version":"1.0.0","title":"Core graph","kind":"structure-graph","capabilities":["diff:read"]}"#
-        ),
-        ReviewTabErrorCode::MissingCapability
-    );
-}
-
-#[test]
 fn a_valid_manifest_parses() {
-    let manifest = parse_review_tab_manifest(&structure_json("core-structure")).expect("valid");
-    assert_eq!(manifest.id, "core-structure");
-    assert_eq!(manifest.capabilities, [ReviewTabCapability::ModelAnalysis]);
+    let manifest = parse_review_tab_manifest(&digest_json("session-digest")).expect("valid");
+    assert_eq!(manifest.id, "session-digest");
+    assert_eq!(manifest.capabilities, [ReviewTabCapability::SessionsRead]);
 }
 
 #[test]
 fn invalid_manifests_get_typed_errors() {
     use ReviewTabErrorCode as Code;
-    let base = |field: &str| structure_json("x").replace(r#""id":"x""#, field);
+    let base = |field: &str| digest_json("x").replace(r#""id":"x""#, field);
     assert_eq!(error_code("not json"), Code::InvalidJson);
     assert_eq!(error_code("[]"), Code::InvalidJson);
     assert_eq!(
-        error_code(&structure_json("x").replace("structure\",", "graph\",")),
+        error_code(&digest_json("x").replace("session-analysis\",", "graph\",")),
         Code::InvalidJson
     );
     assert_eq!(
-        error_code(&structure_json("x").replace("}", r#","extra":1}"#)),
+        error_code(&digest_json("x").replace("}", r#","extra":1}"#)),
         Code::InvalidJson
     );
     assert_eq!(error_code(&base(r#""id":"  ""#)), Code::BlankField);
@@ -107,22 +66,22 @@ fn invalid_manifests_get_typed_errors() {
         Code::InvalidId
     );
     assert_eq!(
-        error_code(&structure_json("x").replace("1.2.0", "1.2")),
+        error_code(&digest_json("x").replace("1.2.0", "1.2")),
         Code::InvalidVersion
     );
     assert_eq!(
-        error_code(&structure_json("x").replace("Core structure", &"t".repeat(41))),
+        error_code(&digest_json("x").replace("Session digest", &"t".repeat(41))),
         Code::TitleTooLong
     );
     assert_eq!(
-        error_code(&structure_json("x").replace(
-            r#"["model:analysis"]"#,
-            r#"["model:analysis","model:analysis"]"#
+        error_code(&digest_json("x").replace(
+            r#"["sessions:read"]"#,
+            r#"["sessions:read","sessions:read"]"#
         )),
         Code::DuplicateCapability
     );
     assert_eq!(
-        error_code(&structure_json("x").replace(r#""model:analysis""#, r#""diff:read""#)),
+        error_code(&digest_json("x").replace(r#""sessions:read""#, r#""diff:read""#)),
         Code::MissingCapability
     );
 }
@@ -132,9 +91,9 @@ fn discovery_keeps_valid_plugins_and_reports_the_rest() {
     let files = vec![
         file(
             ".fluid/plugins/a/plugin.json",
-            &structure_json("core-structure"),
+            &digest_json("session-digest"),
         ),
-        file(".fluid/plugins/b/plugin.json", &structure_json("structure")),
+        file(".fluid/plugins/b/plugin.json", &digest_json("analysis")),
         file(".fluid/plugins/c/plugin.json", "{"),
         ReviewTabPluginFile {
             path: ".fluid/plugins/d/plugin.json".into(),
@@ -142,7 +101,7 @@ fn discovery_keeps_valid_plugins_and_reports_the_rest() {
         },
         file(
             ".fluid/plugins/e/plugin.json",
-            &structure_json("core-structure"),
+            &digest_json("session-digest"),
         ),
     ];
     let catalog = ReviewTabCatalog::build(&builtin_review_tabs(), files);
@@ -151,17 +110,8 @@ fn discovery_keeps_valid_plugins_and_reports_the_rest() {
         .iter()
         .map(|t| t.manifest.id.as_str())
         .collect();
-    assert_eq!(
-        ids,
-        [
-            "changes",
-            "structure",
-            "structure-graph",
-            "analysis",
-            "core-structure"
-        ]
-    );
-    assert_eq!(catalog.tabs[4].source, ReviewTabSource::Project);
+    assert_eq!(ids, ["changes", "analysis", "session-digest"]);
+    assert_eq!(catalog.tabs[2].source, ReviewTabSource::Project);
     let codes: Vec<(&str, ReviewTabErrorCode)> = catalog
         .errors
         .iter()

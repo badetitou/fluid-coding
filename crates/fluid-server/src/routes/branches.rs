@@ -69,7 +69,7 @@ pub(crate) async fn preview(
     Query(query): Query<BranchQuery>,
 ) -> Result<Json<DeletePreviewView>, ApiError> {
     let project = review::configured_project(&state).await?;
-    let base = state.workspace().await.impact.base.clone();
+    let base = state.workspace().await.base.clone();
     let preview = tokio::task::spawn_blocking(move || {
         fluid_index::preview_branch_delete(&project, &base, &query.branch)
     })
@@ -98,7 +98,7 @@ pub(crate) async fn remove_branch(
     project: &fluid_core::Project,
     branch: &str,
 ) -> Result<BranchDeleted, ApiError> {
-    let base = state.workspace().await.impact.base.clone();
+    let base = state.workspace().await.base.clone();
     let wanted = branch.to_string();
     let blocking_project = project.clone();
     let deleted = tokio::task::spawn_blocking(move || {

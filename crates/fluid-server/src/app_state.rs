@@ -8,10 +8,7 @@ use fluid_core::{CheckpointStore, PatchProposal};
 use serde::ser::Error as _;
 use tokio::sync::{Mutex, RwLock};
 
-use crate::{
-    RegistryError, demo, forge::ForgeService, structure_cache::MatrixCache,
-    workspace::WorkspaceSnapshot,
-};
+use crate::{RegistryError, demo, forge::ForgeService, workspace::WorkspaceSnapshot};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -49,8 +46,6 @@ pub(crate) struct Inner {
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
     /// Opt-in network listener and paired devices (ADR-0049).
     pub(crate) pairing: Arc<crate::pairing::PairingService>,
-    /// The last Structure matrix, keyed by the analysed directory and its clean commit.
-    pub(crate) structure: Mutex<MatrixCache>,
 }
 
 impl AppState {
@@ -141,7 +136,6 @@ impl AppState {
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
-                structure: Mutex::new(MatrixCache::default()),
             }),
         })
     }
@@ -193,13 +187,6 @@ mod tests {
         let workspace = state.workspace().await;
         assert_eq!(workspace.data_source, "real");
         assert_eq!(workspace.generation, "real:real-one");
-        assert!(
-            workspace
-                .graph
-                .entities
-                .iter()
-                .any(|entity| entity.key.contains("Widget"))
-        );
         assert!(
             workspace
                 .tasks

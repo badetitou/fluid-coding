@@ -46,6 +46,6 @@ mod tests {
             .filter(|tool| tool["access"] == "write")
             .filter_map(|tool| tool["name"].as_str())
             .collect();
-        assert_eq!(write_names, ["upsert_tag", "propose_patch"]);
+        assert_eq!(write_names, ["propose_patch"]);
     }
 }

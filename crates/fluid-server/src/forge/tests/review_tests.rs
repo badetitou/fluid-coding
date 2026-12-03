@@ -274,24 +274,6 @@ async fn change_brief_maps_review_facts_without_body_text() {
         "https://github.com/badetitou/fluid/runs/1"
     );
     assert_eq!(brief["checks"][1]["status"], "warn");
-    assert!(
-        brief["symbols"]["changed"]
-            .as_array()
-            .expect("changed")
-            .is_empty()
-    );
-    assert!(
-        brief["symbols"]["added"]
-            .as_array()
-            .expect("added")
-            .is_empty()
-    );
-    assert!(
-        brief["symbols"]["removed"]
-            .as_array()
-            .expect("removed")
-            .is_empty()
-    );
     assert!(!brief.to_string().contains("Review body from the author."));
 
     mock.stop();

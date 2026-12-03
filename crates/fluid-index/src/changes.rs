@@ -3,15 +3,14 @@
 
 use std::{collections::BTreeSet, path::Path, process::Command};
 
-use fluid_core::{CodeGraph, Project, validate_relative_path};
+use fluid_core::{Project, validate_relative_path};
 
 use crate::Changed;
 
-/// Changed files and symbols. With `base`, committed work since that ref is included too, so a
+/// Changed files. With `base`, committed work since that ref is included too, so a
 /// review of a task branch shows what the agent committed as well as what is still uncommitted.
 pub(crate) fn collect(
     project: &Project,
-    graph: &CodeGraph,
     base: Option<&str>,
     warnings: &mut Vec<String>,
 ) -> Changed {
@@ -64,19 +63,8 @@ pub(crate) fn collect(
         }
     }
 
-    let mut symbols = BTreeSet::new();
-    for file in &files {
-        let entities = graph.entities_in_file(file);
-        if entities.is_empty() {
-            warnings.push(format!("no indexed symbols for `{file}`"));
-        }
-        for entity in entities {
-            symbols.insert(entity.key.clone());
-        }
-    }
     Changed {
         files: files.into_iter().collect(),
-        symbols: symbols.into_iter().collect(),
     }
 }
 

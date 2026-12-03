@@ -5,23 +5,9 @@
       "version": "0.0.0",
       "title": "Changes",
       "kind": "changes",
-      "capabilities": ["diff:read"],
-      "source": "builtin"
-    },
-    {
-      "id": "structure",
-      "version": "0.0.0",
-      "title": "Structure",
-      "kind": "structure",
-      "capabilities": ["model:analysis", "diff:read"],
-      "source": "builtin"
-    },
-    {
-      "id": "structure-graph",
-      "version": "0.0.0",
-      "title": "Structure graph",
-      "kind": "structure-graph",
-      "capabilities": ["model:analysis"],
+      "capabilities": [
+        "diff:read"
+      ],
       "source": "builtin"
     },
     {
@@ -29,15 +15,19 @@
       "version": "0.0.0",
       "title": "Session analysis",
       "kind": "session-analysis",
-      "capabilities": ["sessions:read"],
+      "capabilities": [
+        "sessions:read"
+      ],
       "source": "builtin"
     },
     {
-      "id": "core-structure",
+      "id": "session-digest",
       "version": "1.2.0",
-      "title": "Core structure",
-      "kind": "structure",
-      "capabilities": ["model:analysis"],
+      "title": "Session digest",
+      "kind": "session-analysis",
+      "capabilities": [
+        "sessions:read"
+      ],
       "source": "project"
     }
   ],
@@ -45,7 +35,7 @@
     {
       "path": ".fluid/plugins/broken/plugin.json",
       "code": "missingCapability",
-      "message": "this kind of tab reads `model:analysis`; declare it in capabilities"
+      "message": "this kind of tab reads `sessions:read`; declare it in capabilities"
     }
   ]
 }

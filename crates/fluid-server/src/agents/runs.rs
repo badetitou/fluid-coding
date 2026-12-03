@@ -126,8 +126,6 @@ impl Drop for RunHandle {
 
 /// Stops the run in flight for `conversation_id`. Returns false when no such run is in flight.
 pub(crate) fn stop_run(conversation_id: &str) -> bool {
-    // A team lead's active member goes first (ADR-0055), then the lead.
-    super::team::stop_children(conversation_id);
     let run = registry().get(conversation_id).cloned();
     let Some(run) = run else { return false };
     run.stopped.store(true, Ordering::SeqCst);

@@ -60,7 +60,7 @@ pub fn task_slug(title: &str) -> String {
     if !title.chars().any(|ch| ch.is_ascii_alphanumeric()) {
         return "task".into();
     }
-    let slug = crate::tags::slugify(title);
+    let slug = crate::text::slugify(title);
     let cut = slug.chars().take(40).collect::<String>();
     cut.trim_end_matches('-').to_string()
 }

@@ -41,7 +41,6 @@ fn chat(turns: Vec<ChatTurn>) -> ChatSession {
         task_key: String::new(),
         agent: "claude".into(),
         trust: TrustMode::Auto,
-        back_to_now: None,
         turns,
     }
 }

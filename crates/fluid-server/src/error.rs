@@ -3,14 +3,12 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use fluid_core::{MarketplaceError, MarketplaceErrorCode, PluginError, SetupError, TagError};
+use fluid_core::{MarketplaceError, MarketplaceErrorCode, PluginError, SetupError};
 
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::{
-    BranchDeleteError, MergeError, TaskWriteError, TeamsFileError, WorktreeStartError,
-};
+use fluid_index::{BranchDeleteError, MergeError, TaskWriteError, WorktreeStartError};
 use serde_json::json;
 
 #[derive(Debug)]
@@ -159,12 +157,6 @@ impl From<MarketplaceError> for ApiError {
     }
 }
 
-impl From<TagError> for ApiError {
-    fn from(error: TagError) -> Self {
-        Self::bad_request(error)
-    }
-}
-
 impl From<PluginError> for ApiError {
     fn from(error: PluginError) -> Self {
         Self::bad_request(error)
@@ -203,7 +195,6 @@ impl From<ChatSessionError> for ApiError {
         match &error {
             ChatSessionError::InvalidId => Self::bad_request(message),
             ChatSessionError::NotFound(_) => Self::not_found(message),
-            ChatSessionError::NotOnNow(_) => Self::conflict(message),
             ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
         }
     }
@@ -257,12 +248,6 @@ impl From<TaskWriteError> for ApiError {
             | TaskWriteError::Read { .. }
             | TaskWriteError::Write { .. } => Self::internal(error.to_string()),
         }
-    }
-}
-
-impl From<TeamsFileError> for ApiError {
-    fn from(error: TeamsFileError) -> Self {
-        Self::internal(error.to_string())
     }
 }
 

@@ -63,19 +63,16 @@ pub(super) async fn converse(
             async move |message: UntypedMessage, _cx| {
                 // Typed parsing would fail the connection on an update this crate does not know.
                 if message.method == "session/update" {
-                    let (events, started) = {
+                    let events = {
                         let mut mapper = on_update
                             .mapper
                             .lock()
                             .unwrap_or_else(PoisonError::into_inner);
-                        let events = mapper.params(&message.params);
-                        (events, mapper.drain_started())
+                        mapper.params(&message.params)
                     };
                     for event in events {
                         on_update.emit(event);
                     }
-                    // After the events: a delegation that claims a call finds it already shown.
-                    on_update.report_started(started);
                 }
                 Ok(())
             },
@@ -84,17 +81,8 @@ pub(super) async fn converse(
         .on_receive_request(
             async move |request: RequestPermissionRequest, responder, _cx| {
                 let kind = request.tool_call.fields.kind;
-                let fields = &request.tool_call.fields;
-                let delegate = on_permission.lead.is_some()
-                    && permission::is_delegate_call(
-                        fields.name.as_deref(),
-                        fields.title.as_deref(),
-                        fields.raw_input.as_ref(),
-                    );
                 let chosen = if on_permission.is_cancelled() {
                     None
-                } else if delegate {
-                    permission::choose_delegate(&request.options)
                 } else {
                     permission::choose(on_permission.access, kind, &request.options)
                 };
@@ -137,7 +125,7 @@ pub(super) async fn converse(
                 .client_capabilities(capabilities())
                 .client_info(Implementation::new("fluid-coding", env!("CARGO_PKG_VERSION")));
             cx.send_request(init).block_task().await?;
-            // fluid's bridge for a team lead (ADR-0055) and the project's own servers (ADR-0057).
+            // The project's own MCP servers (ADR-0057).
             let servers = servers.iter().map(mcp_server).collect();
             let session = cx
                 .send_request(NewSessionRequest::new(main.root.clone()).mcp_servers(servers))
@@ -181,12 +169,6 @@ pub(super) async fn converse(
             for event in held {
                 main.emit(event);
             }
-            let late = main
-                .mapper
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .drain_started();
-            main.report_started(late);
             if let Some(usage) = &response.usage {
                 main.emit(super::update::usage_event(usage));
             }

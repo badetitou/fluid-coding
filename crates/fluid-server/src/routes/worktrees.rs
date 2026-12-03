@@ -19,7 +19,7 @@ pub(crate) async fn list(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<WorktreeView>>, ApiError> {
     let workspace = state.workspace().await;
-    let base = workspace.impact.base.clone();
+    let base = workspace.base.clone();
     let project = {
         let registry = state.inner.projects.read().await;
         if !registry.is_configured() {

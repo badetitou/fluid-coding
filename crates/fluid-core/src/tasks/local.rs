@@ -87,8 +87,6 @@ pub fn parse_local_issue(text: &str) -> Result<ParsedIssue, TaskError> {
         created_at,
         updated_at,
         links: super::model::TaskLinks {
-            symbols: list(&meta, "symbols"),
-            cells: list(&meta, "cells"),
             changes: list(&meta, "changes"),
             pull_requests: list(&meta, "pull_requests"),
         },
@@ -134,8 +132,6 @@ pub fn serialize_local_markdown(task: &Task) -> String {
         kv("assignees", joined(&task.assignees)),
         kv("milestone", task.milestone.clone()),
         kv("remote_key", task.remote_key.clone()),
-        kv("symbols", joined(&task.links.symbols)),
-        kv("cells", joined(&task.links.cells)),
         kv("changes", joined(&task.links.changes)),
         kv("pull_requests", joined(&task.links.pull_requests)),
         "---".to_string(),

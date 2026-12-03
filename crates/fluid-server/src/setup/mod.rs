@@ -28,11 +28,10 @@ use std::{
 
 use fluid_core::{
     DetectedWorkspace, PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRegistry,
-    PluginRuntime, ProjectIndex, SetupProjectSummary, SetupStatus, builtin_language_plugins,
-    pharo_live_manifest,
+    PluginRuntime, ProjectIndex, SetupProjectSummary, SetupStatus,
 };
 
-use crate::{RegistryError, agents, llm};
+use crate::{RegistryError, agents};
 
 pub(crate) use adapter::FilesystemSetup;
 pub(crate) use apply::{apply as apply_setup, missing_pharo_tool_with};
@@ -189,13 +188,12 @@ impl SetupContext {
     }
 }
 
-/// The live Pharo manifest is declared by the core but has no runtime adapter in this slice. Setup
-/// still needs to offer it so a remote project can request the right capabilities explicitly.
+/// The live Pharo manifest has no runtime adapter in this slice. Setup still needs to offer it so a
+/// remote project can request the right capabilities explicitly.
 pub(crate) fn pharo_live_plugin_manifest() -> PluginManifest {
-    let provider = pharo_live_manifest();
     PluginManifest {
-        id: provider.id,
-        label: provider.label,
+        id: "pharo-live".into(),
+        label: "Pharo (live image)".into(),
         kind: PluginKind::Language,
         version: "1.0.0".to_string(),
         capabilities: vec![
@@ -204,7 +202,11 @@ pub(crate) fn pharo_live_plugin_manifest() -> PluginManifest {
             "images".to_string(),
             "writes".to_string(),
         ],
-        config: provider.config,
+        config: Some(serde_json::json!({
+            "mode": "plexus",
+            "command": fluid_core::DEFAULT_PHARO_COMMAND,
+            "project": fluid_core::DEFAULT_PHARO_PROJECT,
+        })),
         runtime: PluginRuntime::Native,
         host: PluginHost::Server,
         entry: "@evref-bl/plexus".to_string(),
@@ -214,7 +216,7 @@ pub(crate) fn pharo_live_plugin_manifest() -> PluginManifest {
     }
 }
 
-/// Manifest list from the actual agent, language and narrative registries.
+/// Manifest list from the actual agent registries.
 pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
     let mut registry = PluginRegistry::default();
     let mut manifests = Vec::new();
@@ -227,12 +229,6 @@ pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
         add(manifest);
     }
     add(pharo_live_plugin_manifest());
-    for plugin in builtin_language_plugins() {
-        add(plugin.descriptor());
-    }
-    for manifest in llm::registry() {
-        add(manifest);
-    }
     for kind in [
         PluginKind::Agent,
         PluginKind::Language,
@@ -254,12 +250,6 @@ fn registry_manifest_by_id(id: &str) -> Option<PluginManifest> {
     agents::registry()
         .into_iter()
         .chain(std::iter::once(pharo_live_plugin_manifest()))
-        .chain(
-            builtin_language_plugins()
-                .iter()
-                .map(|plugin| plugin.descriptor()),
-        )
-        .chain(llm::registry())
         .find(|manifest| manifest.id == id)
 }
 

@@ -1,5 +1,4 @@
 use super::*;
-use crate::plugins::language_providers::builtin_language_plugins;
 
 fn builtin() -> PluginManifest {
     PluginManifest {
@@ -108,16 +107,4 @@ fn forge_kind_is_registered_without_read_permission_leaking_to_other_kinds() {
             .permissions
             .contains(&PluginPermission::ForgeWrite)
     );
-}
-
-#[test]
-fn static_language_descriptors_declare_native_runtime() {
-    for plugin in builtin_language_plugins() {
-        let manifest = plugin.descriptor();
-        assert_eq!(manifest.runtime, PluginRuntime::Native);
-        assert_eq!(manifest.host, PluginHost::Server);
-        assert_eq!(manifest.contract_version, CURRENT_CONTRACT_VERSION);
-        assert!(manifest.permissions.is_empty());
-        manifest.validate().expect("valid descriptor");
-    }
 }

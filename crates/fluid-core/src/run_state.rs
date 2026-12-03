@@ -63,7 +63,6 @@ mod tests {
             agent: "fluid".into(),
             trust: TrustMode::Task,
             turns,
-            back_to_now: None,
         }
     }
 

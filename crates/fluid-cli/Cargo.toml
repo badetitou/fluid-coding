@@ -14,7 +14,6 @@ path = "src/main.rs"
 
 [dependencies]
 fluid-server = { path = "../fluid-server" }
-fluid-mcp = { path = "../fluid-mcp" }
 axum.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 serde_json.workspace = true

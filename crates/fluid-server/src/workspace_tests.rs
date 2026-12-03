@@ -1,5 +1,5 @@
 //! Project activation replaces the whole derived workspace, not just the task board. A stale
-//! snapshot would show another project's warnings, graph and cached analysis under the new name.
+//! snapshot would show another project's warnings and generation under the new name.
 
 use axum::{
     Router,
@@ -71,28 +71,23 @@ async fn create_project(router: &Router, root: &Path, id: &str, class: &str) {
     assert_eq!(status, StatusCode::OK);
 }
 
-async fn facts(router: &Router) -> (Value, Value, Value) {
-    let (_, health) = call(router, Method::GET, "/api/health", Value::Null).await;
-    let (_, graph) = call(router, Method::GET, "/api/graph", Value::Null).await;
-    let (_, analysis) = call(router, Method::GET, "/api/model/analysis", Value::Null).await;
-    (health, graph, analysis)
+async fn health(router: &Router) -> Value {
+    call(router, Method::GET, "/api/health", Value::Null)
+        .await
+        .1
 }
 
 #[tokio::test]
-async fn activating_a_project_replaces_graph_health_and_analysis() {
+async fn activating_a_project_replaces_the_workspace_snapshot() {
     let root = sandbox();
     let state = AppState::try_new_in(root.clone()).expect("state");
     let router = Router::new().nest("/api", crate::routes::api(state));
     create_project(&router, &root.join("atlas"), "atlas", "AtlasWidget").await;
     create_project(&router, &root.join("model"), "model", "ModelWidget").await;
 
-    let (health, graph, analysis) = facts(&router).await;
-    assert_eq!(health["projectId"], "model");
-    assert_eq!(health["generation"], "real:model");
-    assert!(graph.to_string().contains("ModelWidget"));
-    assert!(!graph.to_string().contains("AtlasWidget"));
-    assert_eq!(analysis["generation"], "real:model");
-    assert!(analysis.to_string().contains("ModelWidget"));
+    let health_now = health(&router).await;
+    assert_eq!(health_now["projectId"], "model");
+    assert_eq!(health_now["generation"], "real:model");
 
     let (status, _) = call(
         &router,
@@ -103,14 +98,9 @@ async fn activating_a_project_replaces_graph_health_and_analysis() {
     .await;
     assert_eq!(status, StatusCode::OK);
 
-    let (health, graph, analysis) = facts(&router).await;
-    assert_eq!(health["projectId"], "atlas");
-    assert_eq!(health["generation"], "real:atlas");
-    assert!(graph.to_string().contains("AtlasWidget"));
-    assert!(!graph.to_string().contains("ModelWidget"));
-    assert_eq!(analysis["generation"], "real:atlas");
-    assert!(analysis.to_string().contains("AtlasWidget"));
-    assert!(!analysis.to_string().contains("ModelWidget"));
+    let health_now = health(&router).await;
+    assert_eq!(health_now["projectId"], "atlas");
+    assert_eq!(health_now["generation"], "real:atlas");
 
     fs::remove_dir_all(root).expect("cleanup");
 }

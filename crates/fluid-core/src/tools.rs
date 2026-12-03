@@ -30,30 +30,6 @@ pub struct ToolDescriptor {
 /// when a route is added or removed; the fixture test in this module pins the exact wire shape.
 pub const TOOL_CATALOG: &[ToolDescriptor] = &[
     ToolDescriptor {
-        name: "get_matrix",
-        summary: "Layer × domain matrix for the active workspace.",
-        access: ToolAccess::Read,
-        params: "",
-    },
-    ToolDescriptor {
-        name: "get_entity",
-        summary: "One entity by stable key, with tags and note.",
-        access: ToolAccess::Read,
-        params: "key",
-    },
-    ToolDescriptor {
-        name: "get_relations",
-        summary: "Relations of one entity, incoming or outgoing.",
-        access: ToolAccess::Read,
-        params: "key, direction?",
-    },
-    ToolDescriptor {
-        name: "get_impact",
-        summary: "Changed and distance-weighted impacted cells.",
-        access: ToolAccess::Read,
-        params: "",
-    },
-    ToolDescriptor {
         name: "get_changes",
         summary: "Working-tree diffs of the active project, per file.",
         access: ToolAccess::Read,
@@ -61,13 +37,7 @@ pub const TOOL_CATALOG: &[ToolDescriptor] = &[
     },
     ToolDescriptor {
         name: "get_checks",
-        summary: "Server-derived index and tag checks.",
-        access: ToolAccess::Read,
-        params: "",
-    },
-    ToolDescriptor {
-        name: "list_tags",
-        summary: "Durable tag assignments with provenance and status.",
+        summary: "Server-derived index checks.",
         access: ToolAccess::Read,
         params: "",
     },
@@ -94,12 +64,6 @@ pub const TOOL_CATALOG: &[ToolDescriptor] = &[
         summary: "Stored patch proposals awaiting review.",
         access: ToolAccess::Read,
         params: "",
-    },
-    ToolDescriptor {
-        name: "upsert_tag",
-        summary: "Upsert a durable tag; the server accepts any status except rejected.",
-        access: ToolAccess::Write,
-        params: "id?, target, tags, provenance, status?",
     },
     ToolDescriptor {
         name: "propose_patch",
@@ -133,6 +97,6 @@ mod tests {
             .filter(|tool| tool.access == ToolAccess::Write)
             .map(|tool| tool.name)
             .collect();
-        assert_eq!(writes, ["upsert_tag", "propose_patch"]);
+        assert_eq!(writes, ["propose_patch"]);
     }
 }

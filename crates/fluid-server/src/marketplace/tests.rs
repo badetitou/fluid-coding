@@ -16,9 +16,9 @@ use crate::{
     routes::test_support::{get_on, write_on},
 };
 
-const GOOD: &str = r#"{"id":"core-structure","version":"1.2.0","title":"Core structure","kind":"structure","capabilities":["model:analysis"]}"#;
-const TAMPERED: &str = r#"{"id":"tampered","version":"1.0.0","title":"Tampered","kind":"structure","capabilities":["model:analysis"]}"#;
-const RENAMED: &str = r#"{"id":"other","version":"1.0.0","title":"Renamed","kind":"structure","capabilities":["model:analysis"]}"#;
+const GOOD: &str = r#"{"id":"core-structure","version":"1.2.0","title":"Core structure","kind":"session-analysis","capabilities":["sessions:read"]}"#;
+const TAMPERED: &str = r#"{"id":"tampered","version":"1.0.0","title":"Tampered","kind":"session-analysis","capabilities":["sessions:read"]}"#;
+const RENAMED: &str = r#"{"id":"other","version":"1.0.0","title":"Renamed","kind":"session-analysis","capabilities":["sessions:read"]}"#;
 
 /// The catalog this server serves. Checksums are computed from the bytes it serves, so the only
 /// failure a test provokes is the one it names: `tampered` promises the GOOD bytes, `renamed` is

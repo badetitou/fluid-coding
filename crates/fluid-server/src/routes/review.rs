@@ -72,7 +72,7 @@ pub(crate) async fn focus(state: &AppState, branch: Option<String>) -> Result<()
         workspace::replace(state, &project, false).await?;
         return Ok(());
     };
-    let base = state.workspace().await.impact.base.clone();
+    let base = state.workspace().await.base.clone();
     let blocking_project = project.clone();
     let install_base = base.clone();
     let wanted = branch.clone();
@@ -151,7 +151,7 @@ async fn current_state(state: &AppState) -> Result<ReviewStateView, ApiError> {
         }
     };
     let workspace = state.workspace().await;
-    let base = workspace.impact.base.clone();
+    let base = workspace.base.clone();
     let keys: Vec<String> = workspace
         .tasks
         .read()

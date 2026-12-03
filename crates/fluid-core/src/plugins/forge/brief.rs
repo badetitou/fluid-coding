@@ -1,10 +1,7 @@
 //! Map a forge review onto the Change Brief vocabulary.
 
 use super::types::*;
-use crate::change::{
-    CellChanges, ChangeBrief, CheckResult, CheckStatus, FileChange, FileStatus, SymbolChanges,
-    TagChanges, assess_risk,
-};
+use crate::change::{ChangeBrief, CheckResult, CheckStatus, FileChange, FileStatus, assess_risk};
 
 /// Map a forge review onto the existing Change Brief vocabulary. Facts only: no body, commit
 /// message or reviewer opinion becomes evidence; checks contribute their URL as evidence.
@@ -50,12 +47,8 @@ pub fn to_change_brief(detail: &ForgeReviewDetail) -> ChangeBrief {
         head: Some(detail.summary.source_branch.clone()),
         created_at: detail.summary.updated_at.clone(),
         files,
-        symbols: SymbolChanges::default(),
-        cells: CellChanges::default(),
-        tags: TagChanges::default(),
         checks,
         risk,
         intent: None,
-        narrative: None,
     }
 }

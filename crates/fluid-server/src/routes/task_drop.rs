@@ -22,9 +22,6 @@ pub(crate) struct DropRequest {
     commands: Vec<String>,
     #[serde(default)]
     rules: Vec<String>,
-    /// Team id for a start (ADR-0055), as the `team` query of `POST /api/tasks/{key}/start`.
-    #[serde(default)]
-    team: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -67,9 +64,7 @@ pub(crate) async fn drop_on_column(
                 commands: request.commands,
                 rules: request.rules,
             };
-            let started =
-                super::task_start::start_run(&state, &key, &context, request.team.as_deref())
-                    .await?;
+            let started = super::task_start::start_run(&state, &key, &context).await?;
             DropResponse {
                 action: "start",
                 task: current_task(&state, &key).await?,

@@ -82,7 +82,6 @@ pub(crate) async fn comment_task(
     let request = AgentRequest {
         model: None,
         attachments: Vec::new(),
-        team: None,
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: review_comment_prompt(&brief, &task, &comment),

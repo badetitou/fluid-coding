@@ -22,7 +22,7 @@ async fn status_reports_no_project_and_the_real_plugin_registry() {
         .filter_map(|plugin| plugin["id"].as_str())
         .collect::<Vec<_>>();
     assert!(ids.contains(&"fake"));
-    assert!(ids.contains(&"typescript-static"));
+    assert!(ids.contains(&"pharo-live"));
     assert_eq!(body["llmAvailable"], false);
     let detected = body["detectedWorkspace"]
         .as_object()
@@ -86,13 +86,8 @@ async fn deterministic_proposal_lists_real_checkouts_and_languages() {
         .collect::<Vec<_>>();
     assert_eq!(paths, ["apps/web", "crates/core"]);
     assert_eq!(repos[0]["languages"][0], "typescript");
-    assert!(
-        proposal["plugins"]
-            .as_array()
-            .expect("plugins")
-            .iter()
-            .any(|plugin| plugin["id"] == "typescript-static")
-    );
+    // No language plugin is proposed: fluid-coding ships no language providers (ADR-0063).
+    assert!(proposal["plugins"].as_array().expect("plugins").is_empty());
 }
 
 #[tokio::test]
