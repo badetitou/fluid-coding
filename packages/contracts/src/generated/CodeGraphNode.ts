@@ -6,7 +6,7 @@ import type { GraphEntityKind } from "./GraphEntityKind";
  */
 export type CodeGraphNode = { key: string, name: string, kind: GraphEntityKind, file: string | null, 
 /**
- * Start line of the entity, 0-based as the provider reports it.
+ * Start line of the entity, in the unit the provider reports it.
  */
 line: number | null, 
 /**
