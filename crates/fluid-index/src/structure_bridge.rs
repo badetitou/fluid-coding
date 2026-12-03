@@ -12,10 +12,9 @@ use std::{
     time::Duration,
 };
 
-use crate::{
-    structure_matrix::StructureMatrix,
-    structure_process::{ProcessError, TempDir, discover_binary, run, truncated},
-};
+use fluid_core::StructureMatrix;
+
+use crate::structure_process::{ProcessError, TempDir, discover_binary, run, truncated};
 
 /// The Structure release whose matrix JSON this bridge was written against.
 pub const MINIMUM_STRUCTURE_VERSION: StructureVersion = StructureVersion::new(0, 3, 5);

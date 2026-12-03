@@ -14,6 +14,11 @@ thiserror.workspace = true
 model-detect.workspace = true
 # Pure SHA-256 for plugin checksums; no I/O, compiles to wasm32.
 sha2 = "0.10"
+# TypeScript declarations are generated from these structs only when the `ts` feature is on.
+ts-rs = { workspace = true, optional = true }
+
+[features]
+ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 criterion = "0.5"

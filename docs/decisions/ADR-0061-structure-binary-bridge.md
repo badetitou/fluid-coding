@@ -39,12 +39,18 @@ explicit, tested contract: a minimum version, typed failures and a bounded run.
    `structure_unsupported_version`. Spawn, probe, non-zero exit, timeout, unreadable matrix, invalid
    JSON and invalid matrix invariants are distinct variants. Non-zero exits and invalid JSON log the
    truncated stderr/reason with `tracing`; no `unwrap`, `anyhow` or `unsafe` is involved.
-6. **Serde matrix, validated before use.** `crates/fluid-index/src/structure_matrix.rs` models the
-   Structure matrix (`project`, `language`, `layers`, `domains`, `cells`, grouped `edges`, `stats`,
-   optional projects/warnings/domain tree). Validation checks unique layer ids and domains, cell
-   ids of the form `layer:domain`, known cell layers/domains, positive sizes, and edge indices that
-   point into `cells`. `serde` ignores unknown fields so a later additive Structure release is not
-   rejected by the reader.
+6. **Serde matrix in the pure core, validated before use.** `crates/fluid-core/src/structure_matrix.rs`
+   models the Structure matrix (`project`, `language`, `layers`, `domains`, `cells`, grouped
+   `edges`, `stats`, optional projects/warnings/domain tree); `fluid-index` re-exports the types for
+   existing bridge callers. A cell exposes `symbols` (Structure's raw `size`, which the reader also
+   accepts) and an optional `files` count for adapters that can attribute files; when every cell has
+   `files`, their sum must equal `stats.files`. Validation checks unique layer ids and domains,
+   sorted layers/domains/cells, cell ids of the form `layer:domain`, known cell layers/domains,
+   positive sizes, every declared domain having a cell, and edge indices that point into `cells`.
+   The top-level matrix ignores unknown fields so a later additive Structure release is not
+   rejected; nested contract objects use `deny_unknown_fields` so a change there is deliberate.
+   TypeScript declarations are generated with `ts-rs` behind the `ts` feature and committed under
+   `packages/contracts/src/generated/` (ADR-0034).
 
 ## Consequences
 
