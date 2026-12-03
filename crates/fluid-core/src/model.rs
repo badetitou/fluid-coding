@@ -96,6 +96,11 @@ impl CodeEntity {
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(export, rename = "GraphEntityKind")
+)]
 pub enum EntityKind {
     Package,
     Namespace,
@@ -159,6 +164,11 @@ impl CodeRelation {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(export, rename = "GraphRelationKind")
+)]
 pub enum RelationKind {
     Calls,
     References,

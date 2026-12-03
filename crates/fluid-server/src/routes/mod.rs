@@ -2,6 +2,7 @@ mod agents;
 mod branches;
 mod changes;
 mod chat;
+mod code_graph;
 mod edit;
 mod forge;
 mod general;
@@ -115,6 +116,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/model/analysis", get(model::analysis))
         .route("/structure/matrix", get(structure::matrix))
         .route("/graph", get(general::graph))
+        .route("/code-graph", get(code_graph::view))
         .route("/entity/{key}", get(general::entity))
         .route("/relations/{key}", get(general::relations))
         .route("/tags", get(general::tags).post(general::upsert_tag))

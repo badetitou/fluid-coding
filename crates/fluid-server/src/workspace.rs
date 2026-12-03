@@ -45,6 +45,8 @@ pub(crate) struct WorkspaceSnapshot {
     /// Analysis is computed on first request and dropped with the snapshot, not reused across
     /// projects with different graphs.
     pub(crate) analysis: OnceLock<ModelAnalysis>,
+    /// The serialized `CodeGraphView` for the Structure graph tab, built on first request.
+    pub(crate) code_graph: OnceLock<axum::body::Bytes>,
     /// Baseline for the signed delta, resolved once per generation (forge + git + index).
     pub(crate) baseline: OnceCell<BaselineSnapshot>,
     pub(crate) tags: RwLock<TagIndex>,
@@ -85,6 +87,7 @@ impl WorkspaceSnapshot {
             changed_files: changed.files,
             changed_symbols: changed.symbols,
             analysis: OnceLock::new(),
+            code_graph: OnceLock::new(),
             baseline: OnceCell::new(),
             tags: RwLock::new(TagIndex::from_tags(tags)),
             tasks: RwLock::new(TaskStore::from_tasks(tasks)),

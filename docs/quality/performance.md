@@ -9,6 +9,7 @@ record the result in the PR.
 | --- | --- | --- |
 | Cached matrix API p95 | < 20 ms | `cargo bench -p fluid-core` + local smoke |
 | Impact, 100k LOC graph p95 | < 100 ms | criterion fixture |
+| Code graph view projection, 20k entities | < 50 ms per generation (measured ~5 ms) | `cargo bench -p fluid-core --bench graph_view` |
 | Incremental re-index, one file | < 2 s | integration test with a temp repo |
 | Cold server start, small repo | < 150 ms | `hyperfine ./target/release/fluid-server --check` |
 | First contentful paint, local | < 300 ms | Playwright trace, throttled CPU 4× |
