@@ -34,7 +34,7 @@ export function GraphNodeList({ nodes, order, overlayOf, activeIndex, onActivate
           const location = locationOf(node);
           return (
             <li
-              key={node.key}
+              key={index}
               className="graph-row"
               data-overlay={overlay.changed ? 'changed' : overlay.distance !== null ? 'impacted' : 'none'}
               style={{ top: (start + offset) * ROW_HEIGHT, height: ROW_HEIGHT }}
