@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-02
+Updated: 2026-12-03
 
 ## Now
 
@@ -261,6 +261,11 @@ Updated: 2026-12-02
   conversation with its recorded `taskKey`. This is a user-triggered handoff, not a shared active state
   between Now and the dock: no work is announced, no status or file changes, and the read errors stay
   visible in the panel and the dock.
+- **Structure CLI bridge (#234, [ADR-0061](./docs/decisions/ADR-0061-structure-binary-bridge.md))**: `fluid-index`
+  runs `structure analyze . -o <tmp>/matrix.json` in the reviewed worktree behind a 30 s timeout, probes a
+  pinned minimum version `0.3.5`, validates the serde matrix and exposes typed `structure_*` errors for a
+  missing binary, an old version, a non-zero exit, invalid JSON and a timeout. It is not wired to HTTP yet;
+  tests use scripted fake binaries.
 - **Structure Analysis shows a signed delta** ([ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md)):
   `/api/model/analysis` now compares cycles, self-calls, isolated entities, entities and relations
   with the target branch of the current branch's open PR/MR, falling back to `HEAD` and to an
@@ -339,6 +344,8 @@ Updated: 2026-12-02
 
 ## Decisions
 
+- [ADR-0061](./docs/decisions/ADR-0061-structure-binary-bridge.md): Structure runs behind a pinned-version
+  subprocess bridge in `fluid-index`, with typed errors and a bounded analysis.
 - [ADR-0051](./docs/decisions/ADR-0051-intake-questions-in-contract.md): task intake asks questions
   in its reply contract, so Now and the Board render the same graphical answers for every provider.
 - [ADR-0039](./docs/decisions/ADR-0039-analysis-delta-baseline.md): the Analysis delta compares the
