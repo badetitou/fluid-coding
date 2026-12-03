@@ -358,8 +358,17 @@ Updated: 2026-12-03
   (ADR-0057); `pharo-live` observed state in `/api/languages/plugins` and the Agents screen, and an
   opencode dogfood run, are still to do.
 
+- **#239 is blocked upstream for its code steps.** Structure's `analyze` output has cell sizes but no
+  symbol membership, so `/api/impact` cannot yet take its cells from Structure, and the installed
+  `structure` binary has no `--version`, so the pinned probe refuses it (`/api/structure/matrix` → 422 here).
+  Until ADR-0062 is accepted and Structure emits membership (M1), `/api/impact` keeps the directory-bucket
+  and `.fluid/matrix.json` classifier, a known double source.
+
 ## Decisions
 
+- [ADR-0062](./docs/decisions/ADR-0062-structure-sole-cell-classifier.md) (proposed, amends ADR-0033): Structure
+  is the only cell classifier; `.fluid/matrix.json` is demoted and then removed; the impact cells follow the
+  migration plan M0–M5.
 - [ADR-0061](./docs/decisions/ADR-0061-structure-binary-bridge.md): Structure runs behind a pinned-version
   subprocess bridge in `fluid-index`, with typed errors and a bounded analysis.
 - [ADR-0051](./docs/decisions/ADR-0051-intake-questions-in-contract.md): task intake asks questions

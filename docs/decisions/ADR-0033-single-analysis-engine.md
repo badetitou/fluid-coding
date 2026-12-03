@@ -1,6 +1,6 @@
 # ADR-0033 — One analysis engine: the Model computes, fluid-core projects
 
-- Status: proposed
+- Status: proposed (decision 6 amended by [ADR-0062](./ADR-0062-structure-sole-cell-classifier.md))
 - Date: 2026-11-26
 - Deciders: Benoit
 
