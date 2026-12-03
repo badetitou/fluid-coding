@@ -2,9 +2,10 @@
 
 use fluid_core::{
     StructureCell, StructureEdge, StructureEdgeGroup, StructureEdgeTarget, StructureGraph,
-    StructureKindEdge, StructureLayer, StructureMatrix, StructureNode,
+    StructureKindEdge, StructureLanguageReport, StructureLayer, StructureMatrix, StructureNode,
+    StructureTier,
 };
-use structure_model::{Matrix, ViewGraph};
+use structure_model::{LanguageTier, Matrix, ViewGraph};
 
 use crate::model_index::clamp;
 
@@ -26,6 +27,18 @@ pub(crate) fn matrix(matrix: &Matrix) -> StructureMatrix {
             .collect(),
     };
     StructureMatrix {
+        languages: matrix
+            .languages
+            .iter()
+            .map(|report| StructureLanguageReport {
+                language: report.language.id().to_string(),
+                tier: match report.tier {
+                    LanguageTier::Dedicated => StructureTier::Dedicated,
+                    LanguageTier::Generic => StructureTier::Generic,
+                },
+                skipped: clamp(report.skipped),
+            })
+            .collect(),
         layers: matrix
             .layers
             .iter()
@@ -70,7 +83,7 @@ pub(crate) fn graph(graph: &ViewGraph) -> StructureGraph {
             .map(|node| StructureNode {
                 key: node.id.clone(),
                 name: node.name.clone(),
-                kind: node.kind.to_string(),
+                kind: node.kind.clone(),
                 cell: node.cell.clone(),
                 file: node.file.clone(),
                 line: node.line,

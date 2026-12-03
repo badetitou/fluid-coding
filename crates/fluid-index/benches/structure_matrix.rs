@@ -1,24 +1,16 @@
-//! Budget for `classify` + `matrix` + `graph` on this repository's TypeScript Model (ADR-0063 R3).
+//! Budget for `classify` + `matrix` + `graph` on this repository's full Model (ADR-0063 R3).
 //!
-//! Structure classifies one language, so the Model is built with TypeScript only (the Rust crates
-//! would make it `unsupported`). Run: `cargo bench -p fluid-index --bench structure_matrix`.
-//! Budget: classify + matrix + graph under 100 ms on this repository (Structure's own figure is about
-//! 5 ms on 3,000 entities).
+//! The Model holds every language of the repository (Rust, TypeScript, Python); Structure classifies
+//! each by its own rules. Run: `cargo bench -p fluid-index --bench structure_matrix`.
+//! Budget: classify + matrix + graph under 150 ms on this repository.
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use fluid_index::{ModelIndex, ModelOptions, StructureAnalysis};
+use fluid_index::{ModelIndex, StructureAnalysis};
 use std::path::PathBuf;
 
 fn structure_matrix(c: &mut Criterion) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let index = ModelIndex::build_with(
-        &root,
-        ModelOptions {
-            languages: Some(vec!["typescript".into()]),
-            ..ModelOptions::default()
-        },
-    )
-    .expect("model");
+    let index = ModelIndex::build(&root).expect("model");
     let status = index.status("bench", None);
     let analysis = StructureAnalysis::compute(&index, "bench");
     let cells = analysis

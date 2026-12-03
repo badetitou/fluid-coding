@@ -15,14 +15,4 @@ generation: string,
 /**
  * Languages of the Model, sorted.
  */
-modelLanguages: Array<string>, 
-/**
- * The Structure language used (`java`, `typescript`, `pharo`), when the analysis ran.
- */
-analysedLanguage?: string, 
-/**
- * Model languages Structure cannot classify. Non-empty only with state `unsupported`: the
- * Model cannot be filtered per language without a second build, so the whole analysis is
- * refused rather than misclassifying those entities.
- */
-skippedLanguages: Array<string>, rulesSource?: StructureRulesSource, problem?: StructureProblem, };
+modelLanguages: Array<string>, rulesSource?: StructureRulesSource, problem?: StructureProblem, };

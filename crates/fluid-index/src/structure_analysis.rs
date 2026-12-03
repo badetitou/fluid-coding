@@ -14,9 +14,8 @@ use fluid_core::{
 use structure_model::{Classification, GraphOptions, Lens, classify, graph, matrix};
 
 use crate::{
-    ModelIndex,
-    structure_impact::impact,
-    structure_rules::{Refusal, Resolved, problem, resolve},
+    ModelIndex, structure_impact,
+    structure_rules::{Resolved, problem, resolve, state_of},
     structure_wire::{self, MAX_GRAPH_EDGES, MAX_GRAPH_NODES},
 };
 
@@ -30,7 +29,7 @@ pub fn structure_plugin_manifest() -> PluginManifest {
         id: STRUCTURE_PLUGIN_ID.into(),
         label: "Structure".into(),
         kind: PluginKind::Analysis,
-        version: "0.4.0".into(),
+        version: "0.6.0".into(),
         capabilities: vec!["matrix".into(), "graph".into(), "impact".into()],
         config: None,
         runtime: PluginRuntime::Native,
@@ -65,8 +64,6 @@ pub fn header(
         state,
         generation: generation.to_string(),
         model_languages,
-        analysed_language: None,
-        skipped_languages: Vec::new(),
         rules_source: None,
         problem,
     }
@@ -83,32 +80,21 @@ impl StructureAnalysis {
             status.languages.clone(),
             None,
         );
-        let failed = |state, problem, skipped| Self {
+        let refused = |problem: StructureProblem| Self {
             header: StructureHeader {
-                state,
+                state: state_of(&problem),
                 problem: Some(problem),
-                skipped_languages: skipped,
                 ..base.clone()
             },
             computed: None,
         };
-        let resolved = match resolve(index.root(), &status.languages) {
+        let resolved = match resolve(index.root(), index.model()) {
             Ok(resolved) => resolved,
-            Err(Refusal::Unsupported { skipped, message }) => {
-                let problem = StructureProblem {
-                    code: crate::structure_rules::LANGUAGE_UNSUPPORTED.into(),
-                    message,
-                };
-                return failed(StructureState::Unsupported, problem, skipped);
-            }
-            Err(Refusal::Failed(problem)) => {
-                return failed(StructureState::Failed, problem, Vec::new());
-            }
+            Err(problem) => return refused(problem),
         };
         match run(index, &resolved) {
             Ok(computed) => Self {
                 header: StructureHeader {
-                    analysed_language: Some(resolved.language_id.to_string()),
                     rules_source: Some(resolved.source),
                     ..base
                 },
@@ -116,7 +102,7 @@ impl StructureAnalysis {
             },
             Err(error) => {
                 tracing::warn!(code = error.code(), %error, "structure analysis failed");
-                failed(StructureState::Failed, problem(&error), Vec::new())
+                refused(problem(&error))
             }
         }
     }
@@ -152,7 +138,9 @@ impl StructureAnalysis {
                 impact: None,
             };
         };
-        match impact(index.model(), index.root(), &computed.classification, base) {
+        let run =
+            structure_impact::run(index.model(), index.root(), &computed.classification, base);
+        match run {
             Ok(impact) => StructureImpactResponse {
                 header: self.header.clone(),
                 impact: Some(impact),
@@ -186,7 +174,7 @@ fn run(
     };
     let graph_view = graph(model, &classification, &options)?;
     tracing::info!(
-        language = resolved.language_id,
+        languages = matrix_view.languages.len(),
         cells = matrix_view.cells.len(),
         nodes = graph_view.total_nodes,
         ms = started.elapsed().as_millis() as u64,

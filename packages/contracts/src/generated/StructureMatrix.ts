@@ -2,12 +2,17 @@
 import type { StructureCell } from "./StructureCell";
 import type { StructureEdgeGroup } from "./StructureEdgeGroup";
 import type { StructureKindEdge } from "./StructureKindEdge";
+import type { StructureLanguageReport } from "./StructureLanguageReport";
 import type { StructureLayer } from "./StructureLayer";
 
 /**
  * The layer x domain matrix.
  */
-export type StructureMatrix = { layers: Array<StructureLayer>, domains: Array<string>, cells: Array<StructureCell>, edges: Array<StructureEdgeGroup>, kindEdges: Array<StructureKindEdge>, 
+export type StructureMatrix = { 
+/**
+ * Each language of the Model and how Structure classified it.
+ */
+languages: Array<StructureLanguageReport>, layers: Array<StructureLayer>, domains: Array<string>, cells: Array<StructureCell>, edges: Array<StructureEdgeGroup>, kindEdges: Array<StructureKindEdge>, 
 /**
  * Classified top-level entities.
  */

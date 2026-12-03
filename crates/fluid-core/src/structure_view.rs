@@ -16,7 +16,7 @@ pub enum StructureState {
     /// The Model is still being built; ask again.
     Indexing,
     Ready,
-    /// The Model holds a language Structure cannot classify; see `problem`.
+    /// Structure itself refused the Model (it holds no language at all); see `problem`.
     Unsupported,
     /// The Model failed, the rules are invalid, or the analysis failed; see `problem`.
     Failed,
@@ -38,7 +38,7 @@ pub struct StructureProblem {
 pub enum StructureRulesSource {
     /// `.structure/rules.toml` of the analysed root.
     File,
-    /// The built-in rules of the language.
+    /// The built-in rules of every language of the Model.
     Builtin,
 }
 
@@ -52,20 +52,35 @@ pub struct StructureHeader {
     pub generation: String,
     /// Languages of the Model, sorted.
     pub model_languages: Vec<String>,
-    /// The Structure language used (`java`, `typescript`, `pharo`), when the analysis ran.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub analysed_language: Option<String>,
-    /// Model languages Structure cannot classify. Non-empty only with state `unsupported`: the
-    /// Model cannot be filtered per language without a second build, so the whole analysis is
-    /// refused rather than misclassifying those entities.
-    pub skipped_languages: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub rules_source: Option<StructureRulesSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub problem: Option<StructureProblem>,
+}
+
+/// How thoroughly Structure knows a language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum StructureTier {
+    /// Rules written for the language (Rust, Java, TypeScript, Pharo).
+    Dedicated,
+    /// Model containers as units, module domains, path-based layers.
+    Generic,
+}
+
+/// One language of the Model and how it was classified.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct StructureLanguageReport {
+    /// Model language id (`rust`, `typescript`, `python`, ...).
+    pub language: String,
+    pub tier: StructureTier,
+    /// Entities of this language Structure could not place.
+    pub skipped: u32,
 }
 
 /// A row of the matrix, top to bottom by `order`.
@@ -125,6 +140,8 @@ pub struct StructureKindEdge {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct StructureMatrix {
+    /// Each language of the Model and how Structure classified it.
+    pub languages: Vec<StructureLanguageReport>,
     pub layers: Vec<StructureLayer>,
     pub domains: Vec<String>,
     pub cells: Vec<StructureCell>,
@@ -210,21 +227,16 @@ pub struct StructureReached {
     pub distance: u32,
 }
 
-/// How a change set lands on one cell.
+/// A cell reached by an impact, with the smallest distance of its entities.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct StructureImpactCell {
-    pub cell: String,
-    /// Changed entities in the cell.
-    pub changed: u32,
-    /// Entities of the cell reached by propagation (changed ones excluded).
-    pub reached: u32,
-    /// Smallest distance of a reached entity; `0` when only changed entities are in the cell.
-    pub min_distance: u32,
+pub struct StructureImpactedCell {
+    pub id: String,
+    pub distance: u32,
 }
 
-/// Impact of a change set: which entities changed, and which cells and entities they reach.
+/// Impact of a change set, as Structure's `impact` computes it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -232,10 +244,15 @@ pub struct StructureImpact {
     /// The ref the change set is measured against; `HEAD` for the working tree.
     pub base: String,
     pub changed_files: u32,
-    /// Model keys of the changed top-level entities.
-    pub changed: Vec<String>,
+    /// Placed top-level entities the changed lines stand for (Model keys), sorted.
+    pub changed_entities: Vec<String>,
+    pub changed_cells: Vec<String>,
+    /// Cells holding reached entities and not changed themselves.
+    pub impacted_cells: Vec<StructureImpactedCell>,
+    /// Entities reached (changed ones excluded), nearest first, capped.
     pub reached: Vec<StructureReached>,
-    pub cells: Vec<StructureImpactCell>,
+    /// Changed keys that name no placed entity; data, not an error.
+    pub unplaced_keys: Vec<String>,
 }
 
 /// `GET /api/structure/impact`. Without a change set `impact` is present and empty.
@@ -284,14 +301,20 @@ mod tests {
     #[test]
     fn impact_fixture_round_trips() {
         let response: StructureImpactResponse = round_trip(IMPACT);
-        assert_eq!(response.impact.expect("impact").cells[1].reached, 1);
+        assert_eq!(
+            response.impact.expect("impact").impacted_cells[0].distance,
+            1
+        );
     }
 
     #[test]
     fn unsupported_fixture_round_trips() {
         let response: StructureMatrixResponse = round_trip(UNSUPPORTED);
         assert_eq!(response.header.state, StructureState::Unsupported);
-        assert_eq!(response.header.skipped_languages, ["rust"]);
+        assert_eq!(
+            response.header.problem.expect("problem").code,
+            "structure_language_unsupported"
+        );
         assert!(response.matrix.is_none());
     }
 }

@@ -15,7 +15,6 @@ thiserror.workspace = true
 tracing.workspace = true
 model-factory.workspace = true
 structure-model.workspace = true
-structure-ir.workspace = true
 
 [dev-dependencies]
 criterion = "0.5"

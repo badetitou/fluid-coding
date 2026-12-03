@@ -2,24 +2,21 @@
   "state": "ready",
   "generation": "model:3",
   "modelLanguages": ["typescript"],
-  "analysedLanguage": "typescript",
-  "skippedLanguages": [],
   "rulesSource": "builtin",
   "impact": {
     "base": "main",
     "changedFiles": 1,
-    "changed": ["model typescript . . src/account/account.service/AccountService#"],
+    "changedEntities": ["model typescript . . src/account/`account.service.ts`/AccountService#"],
+    "changedCells": ["business:account"],
+    "impactedCells": [{ "id": "ui:account", "distance": 1 }],
     "reached": [
       {
-        "key": "model typescript . . src/account/account.component/AccountComponent#",
+        "key": "model typescript . . src/account/`account.component.ts`/AccountComponent#",
         "name": "AccountComponent",
-        "cell": "presentation:account",
+        "cell": "ui:account",
         "distance": 1
       }
     ],
-    "cells": [
-      { "cell": "business:account", "changed": 1, "reached": 0, "minDistance": 0 },
-      { "cell": "presentation:account", "changed": 0, "reached": 1, "minDistance": 1 }
-    ]
+    "unplacedKeys": []
   }
 }

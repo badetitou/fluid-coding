@@ -10,7 +10,6 @@
 //! cache is off (`cache: None`).
 
 use std::{
-    fs,
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -263,29 +262,6 @@ pub fn fragment_cache_dir(root: &Path) -> PathBuf {
     root.join(".fluid-coding").join("cache").join("model")
 }
 
-/// Creates the cache directory with a `.gitignore` of `*`. Model's scan honours `.gitignore`, so
-/// without it the cache files written during a build would count as changed inputs
-/// (`factory.input_changed`) in a project that does not ignore `.fluid-coding`; the same file keeps
-/// the cache out of `git status`.
-fn prepare_cache_dir(root: &Path) -> Option<PathBuf> {
-    let dir = fragment_cache_dir(root);
-    let prepared = fs::create_dir_all(&dir).and_then(|()| {
-        let ignore = dir.join(".gitignore");
-        if ignore.exists() {
-            Ok(())
-        } else {
-            fs::write(ignore, "*\n")
-        }
-    });
-    match prepared {
-        Ok(()) => Some(dir),
-        Err(error) => {
-            tracing::warn!(dir = %dir.display(), %error, "model fragment cache disabled");
-            None
-        }
-    }
-}
-
 fn build_options(root: &Path, options: ModelOptions) -> BuildOptions {
     BuildOptions {
         scip: options.scip,
@@ -295,7 +271,7 @@ fn build_options(root: &Path, options: ModelOptions) -> BuildOptions {
             ..IndexOptions::default()
         },
         cache: None,
-        fragment_cache_dir: prepare_cache_dir(root),
+        fragment_cache_dir: Some(fragment_cache_dir(root)),
         ..BuildOptions::default()
     }
 }

@@ -17,13 +17,18 @@ const headerShape = {
   state: structureStateSchema,
   generation: z.string(),
   modelLanguages: z.array(z.string()),
-  analysedLanguage: z.string().optional(),
-  skippedLanguages: z.array(z.string()),
   rulesSource: z.enum(['file', 'builtin']).optional(),
   problem: z.object({ code: z.string().min(1), message: z.string() }).optional(),
 };
 
 const matrixSchema = z.object({
+  languages: z.array(
+    z.object({
+      language: z.string().min(1),
+      tier: z.enum(['dedicated', 'generic']),
+      skipped: count,
+    }),
+  ),
   layers: z.array(z.object({ id: z.string(), label: z.string(), order: count })),
   domains: z.array(z.string()),
   cells: z.array(
@@ -61,13 +66,13 @@ const graphSchema = z.object({
 const impactSchema = z.object({
   base: z.string(),
   changedFiles: count,
-  changed: z.array(z.string()),
+  changedEntities: z.array(z.string()),
+  changedCells: z.array(z.string()),
+  impactedCells: z.array(z.object({ id: z.string(), distance: count })),
   reached: z.array(
     z.object({ key: z.string(), name: z.string(), cell: z.string(), distance: count }),
   ),
-  cells: z.array(
-    z.object({ cell: z.string(), changed: count, reached: count, minDistance: count }),
-  ),
+  unplacedKeys: z.array(z.string()),
 });
 
 export const structureMatrixResponseSchema = z.object({

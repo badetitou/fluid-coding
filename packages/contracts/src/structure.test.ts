@@ -18,7 +18,7 @@ describe('structure fixtures', () => {
     const response = structureMatrixResponseSchema.parse(load('structure-matrix.json'));
     expect(response.state).toBe('ready');
     expect(response.matrix?.cells[0]?.members).toHaveLength(2);
-    expect(response.matrix?.kindEdges[0]?.kind).toBe('call');
+    expect(response.matrix?.kindEdges[0]?.kind).toBe('uses');
   });
 
   it('parses the graph', () => {
@@ -29,13 +29,22 @@ describe('structure fixtures', () => {
 
   it('parses the impact', () => {
     const response = structureImpactResponseSchema.parse(load('structure-impact.json'));
-    expect(response.impact?.cells[1]?.reached).toBe(1);
+    expect(response.impact?.impactedCells[0]).toEqual({ id: 'ui:account', distance: 1 });
+    expect(response.impact?.unplacedKeys).toEqual([]);
   });
 
-  it('parses the typed unsupported state with the skipped languages', () => {
+  it('reports each language with its tier', () => {
+    const response = structureMatrixResponseSchema.parse(load('structure-matrix.json'));
+    expect(response.matrix?.languages.map((l) => [l.language, l.tier])).toEqual([
+      ['python', 'generic'],
+      ['rust', 'dedicated'],
+      ['typescript', 'dedicated'],
+    ]);
+  });
+
+  it('parses the typed unsupported state Structure itself returns', () => {
     const response = structureMatrixResponseSchema.parse(load('structure-unsupported.json'));
     expect(response.state).toBe('unsupported');
-    expect(response.skippedLanguages).toEqual(['rust']);
     expect(response.problem?.code).toBe('structure_language_unsupported');
     expect(response.matrix).toBeUndefined();
   });

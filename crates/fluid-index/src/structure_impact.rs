@@ -1,32 +1,27 @@
-//! Impact of a change set on the Structure classification (ADR-0063 R3).
+//! Impact of a change set on the Structure classification (ADR-0063 R3, v0.6).
 //!
 //! The change set is `git diff <base>` of the analysed root (the review worktree against its base, or
-//! the working tree against `HEAD`). A changed entity is a placed top-level entity whose source range
-//! holds an added line, or, in a file with only deletions, any placed entity of that file. Propagation
-//! is `structure_model::reach` over the same Model: what depends on the change, by relation hops.
+//! the working tree against `HEAD`). Entities of the Model that hold an added line (every entity of a
+//! file that only lost lines) are the changed keys; `structure_model::impact` maps each to its placed
+//! owner, propagates to the callers and projects onto cells. This module only turns a diff into keys
+//! and the result into the wire type.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    path::Path,
-    process::Command,
-};
+use std::{collections::HashMap, path::Path, process::Command};
 
-use fluid_core::{DiffLineKind, StructureImpact, StructureImpactCell, StructureReached};
-use structure_ir::highlight::{Direction, Propagation};
-use structure_model::{Classification, Model, Project, reach};
+use fluid_core::{DiffLineKind, StructureImpact, StructureImpactedCell, StructureReached};
+use structure_model::{Classification, Direction, Model, Propagation, impact};
 
 use crate::model_index::clamp;
 
-/// Reached entities listed; the per-cell counts always cover all of them.
+/// Reached entities listed; `impactedCells` always covers all of them.
 pub const MAX_REACHED: usize = 1_000;
+/// Hops an impact follows. Structure reads `None` as unbounded, which on a large repository reaches
+/// most of the code; three hops keep the answer about the neighbourhood of the change.
+pub const MAX_IMPACT_DEPTH: u32 = 3;
 
-/// Lines added in one changed file, or the whole file when nothing was added.
-struct ChangedFile {
-    added: Vec<u32>,
-}
-
-/// `git diff <base>` of `root`: changed files by path relative to `root`.
-fn changed_files(root: &Path, base: &str) -> Result<HashMap<String, ChangedFile>, String> {
+/// `git diff <base>` of `root`: for each changed file (path relative to `root`) the lines added,
+/// empty when the file only lost lines.
+fn changed_files(root: &Path, base: &str) -> Result<HashMap<String, Vec<u32>>, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -46,49 +41,39 @@ fn changed_files(root: &Path, base: &str) -> Result<HashMap<String, ChangedFile>
                 .filter(|line| line.kind == DiffLineKind::Add)
                 .filter_map(|line| line.new)
                 .collect();
-            let path = file.path.trim_start_matches('/').to_string();
-            (path, ChangedFile { added })
+            (file.path.trim_start_matches('/').to_string(), added)
         })
         .collect())
 }
 
-/// Placed top-level entities touched by `files`, sorted by key.
-fn changed_entities(
+/// Keys of the entities the diff touches that sit in, or under, a placed entity.
+fn changed_keys(
     model: &Model,
     cls: &Classification,
-    files: &HashMap<String, ChangedFile>,
+    files: &HashMap<String, Vec<u32>>,
 ) -> Vec<String> {
-    let mut keys = Vec::new();
-    for key in cls.placements.keys() {
-        let Some(entity) = model.by_key(key) else {
-            continue;
-        };
-        let Some(changed) = entity.file().and_then(|file| files.get(file)) else {
-            continue;
-        };
-        let touched = changed.added.is_empty()
-            || entity.range().is_some_and(|range| {
-                changed
-                    .added
-                    .iter()
-                    .any(|line| (range.start_line + 1..=range.end_line + 1).contains(line))
-            });
-        if touched {
-            keys.push(key.clone());
-        }
-    }
+    let placed = |key: &str| cls.placements.contains_key(key);
+    let mut keys: Vec<String> = model
+        .entities()
+        .filter_map(|entity| {
+            let added = files.get(entity.file()?)?;
+            let touched = added.is_empty()
+                || entity.range().is_some_and(|range| {
+                    added
+                        .iter()
+                        .any(|line| (range.start_line + 1..=range.end_line + 1).contains(line))
+                });
+            let owned = placed(entity.key()) || entity.ancestors().any(|a| placed(a.key()));
+            (touched && owned).then(|| entity.key().to_string())
+        })
+        .collect();
+    keys.sort();
     keys
-}
-
-fn cell_of(cls: &Classification, key: &str) -> Option<String> {
-    cls.placements
-        .get(key)
-        .map(|placement| structure_model::Cell::id_for(&placement.layer, &placement.domain))
 }
 
 /// The impact of `base` (or `HEAD`) on the classification. A diff that cannot be read is logged and
 /// answers as an empty change set.
-pub(crate) fn impact(
+pub(crate) fn run(
     model: &Model,
     root: &Path,
     cls: &Classification,
@@ -99,71 +84,39 @@ pub(crate) fn impact(
         tracing::warn!(root = %root.display(), base, %error, "structure impact: no change set");
         HashMap::new()
     });
-    let changed = changed_entities(model, cls, &files);
-    let reached = if changed.is_empty() {
-        BTreeMap::new()
-    } else {
-        let propagation = Propagation {
-            direction: Direction::Callers,
-            max_depth: None,
-        };
-        reach(
-            &[Project { prefix: "", model }],
-            &[],
-            cls,
-            &changed,
-            &propagation,
-        )?
+    let keys = changed_keys(model, cls, &files);
+    let propagation = Propagation {
+        direction: Direction::Callers,
+        max_depth: Some(MAX_IMPACT_DEPTH),
     };
-
-    let mut cells: BTreeMap<String, StructureImpactCell> = BTreeMap::new();
-    fn slot(
-        cells: &mut BTreeMap<String, StructureImpactCell>,
-        cell: String,
-    ) -> &mut StructureImpactCell {
-        cells
-            .entry(cell.clone())
-            .or_insert_with(|| StructureImpactCell {
-                cell,
-                changed: 0,
-                reached: 0,
-                min_distance: 0,
-            })
-    }
-    for key in &changed {
-        if let Some(cell) = cell_of(cls, key) {
-            slot(&mut cells, cell).changed += 1;
-        }
-    }
-    let mut listed: Vec<StructureReached> = Vec::new();
-    for (key, distance) in &reached {
-        let Some(cell) = cell_of(cls, key) else {
-            continue;
-        };
-        let entry = slot(&mut cells, cell.clone());
-        entry.min_distance = if entry.reached == 0 {
-            *distance
-        } else {
-            entry.min_distance.min(*distance)
-        };
-        entry.reached += 1;
-        listed.push(StructureReached {
-            key: key.clone(),
-            name: model
-                .by_key(key)
-                .map(|entity| entity.name().to_string())
-                .unwrap_or_default(),
-            cell,
-            distance: *distance,
-        });
-    }
-    listed.sort_by(|a, b| a.distance.cmp(&b.distance).then_with(|| a.key.cmp(&b.key)));
-    listed.truncate(MAX_REACHED);
+    let result = impact(model, cls, &keys, &propagation)?;
     Ok(StructureImpact {
         base: base.to_string(),
         changed_files: clamp(files.len()),
-        changed,
-        reached: listed,
-        cells: cells.into_values().collect(),
+        changed_entities: result.changed_entities,
+        changed_cells: result.changed_cells,
+        impacted_cells: result
+            .impacted_cells
+            .into_iter()
+            .map(|cell| StructureImpactedCell {
+                id: cell.id,
+                distance: cell.distance,
+            })
+            .collect(),
+        reached: result
+            .reached
+            .into_iter()
+            .take(MAX_REACHED)
+            .map(|entity| StructureReached {
+                name: model
+                    .by_key(&entity.key)
+                    .map(|found| found.name().to_string())
+                    .unwrap_or_default(),
+                key: entity.key,
+                cell: entity.cell,
+                distance: entity.distance,
+            })
+            .collect(),
+        unplaced_keys: result.unplaced_keys,
     })
 }

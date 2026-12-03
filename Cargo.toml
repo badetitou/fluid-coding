@@ -24,15 +24,13 @@ tower-http = { version = "0.6", features = ["cors", "trace", "fs", "compression-
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Canonical language metadata from badetitou/model (setup language detection).
-model-detect = "0.11.0"
+model-detect = "0.12.0"
 # One call builds and incrementally updates the project Model (detection, tree-sitter, SCIP, language
 # frontends for TS/JS, Java, Pharo, Rust, Python) and re-exports model-core and model-analysis.
-model-factory = "0.11.0"
-# Structure as a library over the same Model (classify, matrix, graph, reach). Not on crates.io (the
-# name there is an unrelated crate): pinned by git tag. `structure-ir` carries the `Propagation` type
-# that `structure_model::reach` takes and `structure-model` does not re-export.
-structure-model = { git = "https://github.com/badetitou/Structure", tag = "v0.4.0" }
-structure-ir = { git = "https://github.com/badetitou/Structure", tag = "v0.4.0" }
+model-factory = "0.12.0"
+# Structure as a library over the same Model (classify, matrix, graph, impact). Not on crates.io (the
+# name there is an unrelated crate): pinned by git tag.
+structure-model = { git = "https://github.com/badetitou/Structure", tag = "v0.6.0" }
 # Serde -> TypeScript declarations for wire contracts (ADR-0034).
 ts-rs = "12"
 

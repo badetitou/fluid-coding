@@ -8,7 +8,6 @@ import { structureApi } from './structure';
 const header = {
   generation: 'model:1',
   modelLanguages: [],
-  skippedLanguages: [],
 };
 
 describe('structure API seam', () => {
@@ -24,7 +23,15 @@ describe('structure API seam', () => {
     transport.getJson.mockResolvedValue({
       ...header,
       state: 'ready',
-      impact: { base: 'HEAD', changedFiles: 0, changed: [], reached: [], cells: [] },
+      impact: {
+        base: 'HEAD',
+        changedFiles: 0,
+        changedEntities: [],
+        changedCells: [],
+        impactedCells: [],
+        reached: [],
+        unplacedKeys: [],
+      },
     });
     await expect(structureApi.impact()).resolves.toMatchObject({ state: 'ready' });
     expect(transport.getJson).toHaveBeenCalledWith('/structure/impact');
