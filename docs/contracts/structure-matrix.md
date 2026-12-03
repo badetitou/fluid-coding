@@ -58,7 +58,11 @@ contract change.
 ## Cell identity
 
 - A cell id is exactly `<layer>:<domain>`. It is not derived from `MatrixSpec`, a file path or row
-  order; the Structure classifier is the only source of layer and domain.
+  order; the Structure classifier is the only source of layer and domain (ADR-0062). Today
+  `/api/impact` still classifies from `MatrixSpec` until the migration in ADR-0062 lands.
+- Membership (which symbol is in which cell) is not in the raw matrix. `analyze` gives only `size`
+  per cell and no symbol keys, so the join that fills `CodeMatrix.symbolKeys` and the impact cells
+  needs an upstream Structure output (ADR-0062 decision 4, step M1).
 - `StructureCell.symbols` is the number of top-level symbols in the cell; it deserializes Structure's
   raw `size` field. Structure's `cell_symbols` command paginates that list. It is not
   `stats.symbols`, which counts every member (methods, fields and so on).

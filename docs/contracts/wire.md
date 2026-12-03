@@ -81,6 +81,9 @@ It is never stored. Rejected tags are ignored by orphan detection. `list_tags` r
 
 `size` equals `symbolKeys.length`. Edges are cell-level and directed `from` depends on `to`.
 
+Cell identity source: `layer:domain` ids come from the directory buckets or `.fluid/matrix.json` today.
+ADR-0062 makes Structure the only source; the wire shape does not change in that migration.
+
 ## Impact
 
 ```json

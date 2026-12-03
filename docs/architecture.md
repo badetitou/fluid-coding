@@ -220,7 +220,7 @@ off by default; no native opencode or Claude Code database is read in v1
   views/<slug>.json
   checks/<slug>.json
   config.json
-.structure/rules.toml         # baseline classifier
+.structure/rules.toml         # the cell classifier (ADR-0062); absent → Structure's built-in default
 .fluid-coding/cache/          # gitignored: graph, matrix, SQLite
 .fluid-coding/sessions/       # gitignored: chat history, audit
 .fluid-coding/traces/         # gitignored: append-only OTLP spans, atomic JSONL
