@@ -2,11 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
 import { reviewHref } from '../../layout/reviewScope';
-import { confidencePercent } from '../../pages/now/model';
 import { Icon } from '../Icon';
 
 type Queue = Now['reviewQueue'];
-type TagItem = Queue['proposedTags']['items'][number];
 type TaskItem = Queue['inReviewTasks']['items'][number];
 
 interface QueueRowsProps {
@@ -47,23 +45,6 @@ function QueueRow({
   );
 }
 
-function TagRow({ tag }: { tag: TagItem }) {
-  const percent = confidencePercent(tag.confidence);
-  return (
-    <li className="now-queue-item">
-      <span className="now-queue-target">{tag.targetName || tag.targetKey}</span>
-      {percent === null ? null : (
-        <span className="now-confidence">
-          {percent}%
-          <span className="now-bar" aria-hidden="true">
-            <i style={{ width: `${percent}%` }} />
-          </span>
-        </span>
-      )}
-    </li>
-  );
-}
-
 function TaskRow({ task }: { task: TaskItem }) {
   return (
     <li className="now-queue-item">
@@ -76,22 +57,12 @@ function TaskRow({ task }: { task: TaskItem }) {
   );
 }
 
-/** Proposed tags and tasks in review as counted, expandable rows. Zero-count rows are left out. */
+/** Tasks in review as counted, expandable rows. Zero-count rows are left out. */
 export function QueueRows({ queue }: QueueRowsProps) {
-  const { proposedTags, inReviewTasks } = queue;
-  if (proposedTags.count === 0 && inReviewTasks.count === 0) return null;
+  const { inReviewTasks } = queue;
+  if (inReviewTasks.count === 0) return null;
   return (
     <ul className="now-queue-groups">
-      {proposedTags.count > 0 ? (
-        <QueueRow label="Proposed tags" count={proposedTags.count} to="/tags" linkLabel="Open tags">
-          <ul className="now-queue-list">
-            {proposedTags.items.map((tag) => (
-              <TagRow key={tag.id} tag={tag} />
-            ))}
-            <MoreLine count={proposedTags.count} shown={proposedTags.items.length} />
-          </ul>
-        </QueueRow>
-      ) : null}
       {inReviewTasks.count > 0 ? (
         <QueueRow label="Tasks in review" count={inReviewTasks.count} to="/tasks" linkLabel="Open tasks">
           <ul className="now-queue-list">

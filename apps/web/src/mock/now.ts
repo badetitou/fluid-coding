@@ -39,17 +39,6 @@ export const mockNow: Now = nowSchema.parse({
     },
   },
   reviewQueue: {
-    proposedTags: {
-      count: 1,
-      items: [
-        {
-          id: 'hashkey-6f1a4c8e2b7d9a05',
-          targetKey: 'src/util/hashKey.ts#hashKey',
-          targetName: 'hashKey',
-          confidence: 0.74,
-        },
-      ],
-    },
     inReviewTasks: { count: 0, items: [] },
   },
   warnings: { count: 1, items: ['unknown task status `parked` in .claude/issues/1-demo.md'] },

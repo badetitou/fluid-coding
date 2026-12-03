@@ -45,15 +45,6 @@ describe('agentWorkbenchReducer', () => {
     ).toHaveLength(1);
   });
 
-  it('clears narrative when a new run arrives', () => {
-    const withNarrative = agentWorkbenchReducer(initialAgentWorkbenchState, {
-      type: 'narrative',
-      value: { text: 'extra', provider: 'deterministic', model: 'local', deterministic: true },
-    });
-    const rerun = agentWorkbenchReducer(withNarrative, { type: 'run', value: response });
-    expect(rerun.narrative).toBeNull();
-  });
-
   it('normalizes errors', () => {
     expect(errorMessage(new Error('boom'))).toBe('boom');
     expect(errorMessage('plain')).toBe('plain');

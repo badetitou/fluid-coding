@@ -6,14 +6,8 @@ const tabs = mockReviewTabs.tabs;
 
 describe('resolveReviewTab', () => {
   it('shows the tab whose id is the URL segment', () => {
-    const resolution = resolveReviewTab(tabs, 'structure');
-    expect(resolution.kind === 'show' && resolution.tab.kind).toBe('structure');
-  });
-  it('shows the structure graph tab and keeps the matrix at /review/structure', () => {
-    const graph = resolveReviewTab(tabs, 'structure-graph');
-    expect(graph.kind === 'show' && graph.tab.kind).toBe('structure-graph');
-    const matrix = resolveReviewTab(tabs, 'structure');
-    expect(matrix.kind === 'show' && matrix.tab.kind).toBe('structure');
+    const resolution = resolveReviewTab(tabs, 'analysis');
+    expect(resolution.kind === 'show' && resolution.tab.kind).toBe('session-analysis');
   });
   it('sends no segment or an unknown one to the first tab', () => {
     expect(resolveReviewTab(tabs, undefined)).toEqual({ kind: 'redirect', to: 'changes' });

@@ -2,8 +2,6 @@ import { useCallback, useState } from 'react';
 import type { AgentTrustMode } from '@fluid-coding/contracts';
 import { codingApi } from '../../api/coding';
 import { api } from '../../api/tasks';
-import { useWorkspace } from '../../app/WorkspaceDataProvider';
-import { savedTeamChoice } from '../../lib/teamChoiceStore';
 import { announceConversationHandoff, announceOpenDock, announceTaskWorkStarted } from '../../lib/agentEvents';
 
 /** Home applies a patch the user clicked Apply on, so it runs at ask trust (task never applies). */
@@ -28,14 +26,13 @@ export function useNowActions(refetch: (force?: boolean) => void): NowActions {
   const [startingKey, setStartingKey] = useState<string | null>(null);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const { projectId } = useWorkspace();
 
   const startWork = useCallback(
     (key: string) => {
       setActionError(null);
       setStartingKey(key);
       api
-        .startTask(key, undefined, savedTeamChoice(projectId))
+        .startTask(key)
         .then((started) => {
           announceTaskWorkStarted({
             taskKey: key,
@@ -51,7 +48,7 @@ export function useNowActions(refetch: (force?: boolean) => void): NowActions {
           refetch(true);
         });
     },
-    [refetch, projectId],
+    [refetch],
   );
 
   const applyPatch = useCallback(

@@ -16,7 +16,7 @@ describe('ReviewTabsNav', () => {
   it('renders one tab per catalog entry, a project plugin included', () => {
     const plugin = { ...mockReviewTabs.tabs[1]!, id: 'core-structure', title: 'Core structure', source: 'project' as const };
     const html = render({ catalog: { tabs: [...mockReviewTabs.tabs, plugin], errors: [] }, error: null });
-    for (const title of ['Changes', 'Structure', 'Structure graph', 'Session analysis', 'Core structure'])
+    for (const title of ['Changes', 'Session analysis', 'Core structure'])
       expect(html).toContain(title);
     // Links are relative to the review route: the tab id is the URL segment.
     expect(html).toMatch(/href="[^"]*\/core-structure"/);

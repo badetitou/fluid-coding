@@ -12,7 +12,7 @@ const task = {
   source: 'local',
   status: 'in_review',
   branch: '14-fix-login-redirect',
-  links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+  links: { changes: [], pullRequests: [] },
 } as unknown as Task;
 
 const summary = (runState: ChatRunState): ChatSessionSummary => ({

@@ -17,10 +17,6 @@ export interface AgentControlsState {
   contextDisabled?: boolean;
   sendTitle?: string;
   sendAriaLabel?: string;
-  /** The dock's team picker chips; Home intake has none. */
-  teamChips?: ReactNode;
-  /** A team is chosen: the lead's own provider and model run, so those two selects do not apply. */
-  teamActive?: boolean;
 }
 
 interface AgentControlsActions {
@@ -38,9 +34,8 @@ interface AgentControlsProps { state: AgentControlsState; actions: AgentControls
 export function AgentControls({ state, actions }: AgentControlsProps) {
   const {
     settings, files, busy, canSend, contextOpen,
-    contextDisabled, sendTitle, sendAriaLabel, teamChips, teamActive,
+    contextDisabled, sendTitle, sendAriaLabel,
   } = state;
-  const overridden = teamActive ? 'The chosen team runs its lead with the lead\'s own provider and model' : undefined;
   const provider = settings?.providers.find((item) => item.id === settings.selected);
   const models = provider?.models ?? [];
   const model = provider ? providerModel(provider) : null;
@@ -48,12 +43,11 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
   return (
     <div className="composer-meta">
       <div className="composer-chips">
-        <label className="composer-chip composer-chip-select" data-kind="provider" data-overridden={teamActive || undefined}
-          title={overridden}>
+        <label className="composer-chip composer-chip-select" data-kind="provider">
           <select
             aria-label="LLM provider"
             value={settings?.selected ?? ''}
-            disabled={!settings || teamActive}
+            disabled={!settings}
             onChange={(event) => actions.onProvider(llmProviderIdSchema.parse(event.target.value))}
           >
             {!settings ? <option value="">loading…</option> : null}
@@ -63,19 +57,17 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
             ))}
           </select>
         </label>
-        <label className="composer-chip composer-chip-select" data-kind="model" data-overridden={teamActive || undefined}
-          title={overridden}>
+        <label className="composer-chip composer-chip-select" data-kind="model">
           <select
             aria-label="Model"
             value={model ?? DEFAULT_MODEL}
-            disabled={models.length === 0 || teamActive}
+            disabled={models.length === 0}
             onChange={(event) => actions.onModel(event.target.value)}
           >
             <option value={DEFAULT_MODEL}>default</option>
             {models.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
-        {teamChips}
         <button type="button" className="composer-chip composer-chip-context" data-active={contextOpen}
           aria-label="Workspace context" aria-pressed={contextOpen} disabled={contextDisabled}
           title={contextDisabled ? 'Intake sends no files; context applies to coding runs' : undefined}

@@ -12,11 +12,6 @@ const health: HealthSnapshot = {
   projectId: 'atlas',
   projectCount: 3,
   warnings: ['git not found'],
-  symbols: 128,
-  cells: 12,
-  layers: 4,
-  domains: 3,
-  tags: 17,
   tasks: 5,
   changedFileCount: 2,
 };
@@ -47,8 +42,6 @@ describe('status bar model', () => {
     expect(values).toMatchObject({
       Service: 'fluid-server v0.1.0',
       Contract: '1',
-      Symbols: '128',
-      Cells: '12',
       Tasks: '5',
       'Changed files': '2',
     });

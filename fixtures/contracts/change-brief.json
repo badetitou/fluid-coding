@@ -13,31 +13,6 @@
       "binary": false
     }
   ],
-  "symbols": {
-    "changed": [
-      {
-        "key": "src/codegraph/SymbolLinker.ts#SymbolLinker",
-        "name": "SymbolLinker",
-        "kind": "class",
-        "file": "src/codegraph/SymbolLinker.ts"
-      }
-    ],
-    "added": [],
-    "removed": []
-  },
-  "cells": {
-    "changed": ["business:codegraph"],
-    "impacted": [
-      { "id": "business:review", "distance": 1 },
-      { "id": "entry:review", "distance": 2 },
-      { "id": "entry:workspace", "distance": 1 }
-    ]
-  },
-  "tags": {
-    "touched": ["symbollinker-4b2c8d1e6f7a9b3c"],
-    "proposed": ["hashkey-6f1a4c8e2b7d9a05"],
-    "orphaned": ["cartstore-2c9d5e8f3a4b6c0d"]
-  },
   "checks": [
     {
       "id": "layer/business-codegraph",
@@ -45,13 +20,6 @@
       "status": "pass",
       "message": "business/codegraph does not depend on entry",
       "evidence": []
-    },
-    {
-      "id": "tags/orphans",
-      "label": "Orphaned tags",
-      "status": "warn",
-      "message": "1 tag no longer resolves",
-      "evidence": ["CartStore (cartstore-2c9d5e8f3a4b6c0d)"]
     },
     {
       "id": "typecheck",
@@ -76,18 +44,11 @@
         "label": "Cross-layer edge",
         "weight": 0.6,
         "detail": "business/codegraph is consumed by entry/workspace and business/review."
-      },
-      {
-        "id": "orphaned-tag",
-        "label": "Orphaned tag",
-        "weight": 0.4,
-        "detail": "CartStore target key no longer resolves."
       }
     ]
   },
   "intent": {
     "source": "agent",
     "text": "Harden SymbolLinker fallback when the SCIP key is missing."
-  },
-  "narrative": "SymbolLinker now resolves the SCIP key first and falls back to file + name, with the fallback surfaced as lower confidence. The change stays inside business/codegraph; entry/workspace and the review surface are impacted through existing edges."
+  }
 }

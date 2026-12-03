@@ -18,9 +18,6 @@ export interface ChatFieldActions extends ChatComposerActions {
 export interface ChatFieldControls {
   settings: GeneralSettingsView | null;
   files: string[];
-  /** Team picker chips and whether a team is chosen (dock only). */
-  teamChips?: ReactNode;
-  teamActive?: boolean;
 }
 
 interface ChatFieldProps {
@@ -57,7 +54,6 @@ export function ChatField({ view, actions, controls, attach }: ChatFieldProps) {
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext,
             contextDisabled,
-            teamChips: controls.teamChips, teamActive: controls.teamActive,
             sendTitle, sendAriaLabel }}
           actions={{ onProvider: actions.onProvider, onModel: actions.onModel,
             onToggleContext: () => setShowContext((open) => !open), onRun: actions.onSubmit,

@@ -52,9 +52,9 @@ export function workingEmpty(now: Now): boolean {
   return now.currentAgent === null && now.currentTask === null;
 }
 
-/** Everything that waits for the user: pending patches, proposed tags, tasks in review. */
+/** Everything that waits for the user: pending patches and tasks in review. */
 export function needsYouCount(now: Now): number {
-  return now.toReview.patches.count + now.reviewQueue.proposedTags.count + now.reviewQueue.inReviewTasks.count;
+  return now.toReview.patches.count + now.reviewQueue.inReviewTasks.count;
 }
 
 /** Needs you folds to one line when nothing waits for the user. */
@@ -72,12 +72,6 @@ export function shortWorktree(path: string): string {
 /** The Review link for a task's worktree; without a worktree there is nothing to scope to. */
 export function diffHref(worktree: string | null): string {
   return worktree ? reviewHref({ kind: 'worktree', value: worktree }) : '/review/changes';
-}
-
-/** Tag confidence (0..1) as a whole percentage, or null when the server has none. */
-export function confidencePercent(confidence: number | null): number | null {
-  if (confidence === null) return null;
-  return Math.min(100, Math.max(0, Math.round(confidence * 100)));
 }
 
 type NextTaskSource = NonNullable<Now['nextTask']>['source'];

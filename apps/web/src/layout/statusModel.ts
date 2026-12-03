@@ -62,11 +62,6 @@ export function statusFacts({ health, source, mode }: StatusInput): StatusFact[]
     { label: 'Service', value: `${health.service} v${health.version}` },
     { label: 'Contract', value: String(health.contract) },
     { label: 'Projects', value: String(health.projectCount) },
-    { label: 'Symbols', value: String(health.symbols) },
-    { label: 'Cells', value: String(health.cells) },
-    { label: 'Layers', value: String(health.layers) },
-    { label: 'Domains', value: String(health.domains) },
-    { label: 'Tags', value: String(health.tags) },
     { label: 'Tasks', value: String(health.tasks) },
     { label: 'Changed files', value: String(health.changedFileCount) },
   ];

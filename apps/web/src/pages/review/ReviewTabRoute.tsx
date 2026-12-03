@@ -8,10 +8,6 @@ import { resolveReviewTab } from './tabsModel';
 // demand so the initial bundle stays within budget (docs/quality/performance.md).
 const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType>> = {
   changes: lazy(() => import('../ChangesPage').then((module) => ({ default: module.ChangesPage }))),
-  structure: lazy(() => import('../StructurePage').then((module) => ({ default: module.StructurePage }))),
-  'structure-graph': lazy(() =>
-    import('../structure-graph/StructureGraphPage').then((module) => ({ default: module.StructureGraphPage })),
-  ),
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
 };
 

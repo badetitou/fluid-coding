@@ -36,17 +36,6 @@ vi.mock('./agents/useAgentFacts', () => ({
         selected: false,
       },
     ],
-    languages: [
-      {
-        id: 'pharo-static',
-        label: 'Pharo (Tonel)',
-        kind: 'language',
-        group: 'languages',
-        detail: 'static Tonel provider',
-        meta: ['languages: pharo'],
-        selected: false,
-      },
-    ],
     llms: [
       {
         id: 'claude',
@@ -80,7 +69,6 @@ describe('agents tab', () => {
     expect(html).toContain('Fluid Agent (selected provider)');
     expect(html).toContain('process/server');
     expect(html).toContain('process:spawn, network:out');
-    expect(html).toContain('static Tonel provider');
     expect(html).toContain('/usr/local/bin/claude');
     expect(html).toContain('Connect GitHub');
     expect(html).toContain('Connect GitLab');

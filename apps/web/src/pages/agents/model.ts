@@ -2,9 +2,7 @@ import type {
   ForgeAccountResponse,
   ForgeKind,
   GeneralSettingsView,
-  LanguageProvider,
   PluginManifest,
-  ProviderCapabilities,
 } from '@fluid-coding/contracts';
 import type { Session } from '../../mock/data';
 
@@ -12,7 +10,7 @@ import type { Session } from '../../mock/data';
  * Pure presentation facts derived from validated server responses. Nothing here probes a CLI, an
  * image or a network host: a fact is only what the server manifest or settings view asserted.
  */
-export type ProviderGroup = 'agents' | 'languages' | 'llm';
+export type ProviderGroup = 'agents' | 'llm';
 
 export interface ProviderFact {
   id: string;
@@ -33,14 +31,6 @@ export interface ForgeFact {
 
 const joinOr = (values: readonly string[], empty: string): string =>
   values.length ? values.join(', ') : empty;
-
-const enabledCapabilities = (capabilities: ProviderCapabilities): string =>
-  joinOr(
-    Object.entries(capabilities)
-      .filter(([, enabled]) => enabled === true)
-      .map(([name]) => name),
-    'none declared',
-  );
 
 /** Agent manifests from GET /api/agents/plugins. */
 export function agentFacts(manifests: readonly PluginManifest[]): ProviderFact[] {
@@ -64,29 +54,6 @@ export function agentFacts(manifests: readonly PluginManifest[]): ProviderFact[]
     ],
     selected: false,
   }));
-}
-
-/** Language manifests from GET /api/languages/plugins; `static` is a manifest mode, not a probe. */
-export function languageFacts(providers: readonly LanguageProvider[]): ProviderFact[] {
-  return providers.map((provider) => {
-    const staticPharo = provider.mode === 'static' && provider.languages.includes('pharo');
-    return {
-      id: provider.id,
-      label: provider.label,
-      kind: 'language',
-      group: 'languages',
-      detail: staticPharo ? 'static Tonel provider' : `${provider.mode} provider`,
-      meta: [
-        `languages: ${joinOr(provider.languages, 'none')}`,
-        `capabilities: ${enabledCapabilities(provider.capabilities)}`,
-        `${provider.runtime}/${provider.host} · contract v${provider.contractVersion}`,
-        ...(provider.permissions.length
-          ? [`permissions: ${joinOr(provider.permissions, 'none declared')}`]
-          : []),
-      ],
-      selected: false,
-    };
-  });
 }
 
 /** Machine-level LLM providers from GET /api/settings/general; no model names are invented. */

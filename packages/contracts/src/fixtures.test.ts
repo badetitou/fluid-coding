@@ -12,13 +12,8 @@ import {
   changeTreeNodeSchema,
   chatSessionListSchema,
   chatSessionSchema,
-  codeMatrixSchema,
-  impactSchema,
-  modelAnalysisResponseSchema,
-  modelAnalysisSchema,
   nowSchema,
   sessionTraceSchema,
-  tagAssignmentSchema,
   taskDropRequestSchema,
   taskDropResponseSchema,
   taskIntakeReplySchema,
@@ -30,63 +25,12 @@ import {
   taskWarningSchema,
 } from './index';
 
-// Shared with the Rust tests. One coherent workspace: same cells, symbols and
-// tag ids across all four files. Update them together with the Rust structs.
+// Shared with the Rust tests. Update the fixtures together with the Rust structs.
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
 
 function loadFixture(name: string): unknown {
   return JSON.parse(readFileSync(resolve(fixtureDir, name), 'utf8')) as unknown;
 }
-
-describe('matrix fixture', () => {
-  it('parses and keeps cells, symbols and edges coherent', () => {
-    const matrix = codeMatrixSchema.parse(loadFixture('matrix.json'));
-    const cellIds = new Set(matrix.cells.map((cell) => cell.id));
-
-    expect(matrix.generation).toBe('7f3c1a9e-42');
-    expect(matrix.cells).toHaveLength(matrix.layers.length * matrix.domains.length);
-    expect(cellIds.size).toBe(matrix.cells.length);
-
-    for (const cell of matrix.cells) {
-      expect(cell.id).toBe(`${cell.layer}:${cell.domain}`);
-      expect(cell.symbolKeys).toHaveLength(cell.size);
-    }
-    for (const edge of matrix.edges) {
-      expect(cellIds.has(edge.from)).toBe(true);
-      expect(cellIds.has(edge.to)).toBe(true);
-    }
-    expect(matrix.stats?.symbols).toBe(15);
-    expect(matrix.warnings).toEqual([]);
-  });
-});
-
-describe('impact fixture', () => {
-  it('parses a working tree with a null head', () => {
-    const impact = impactSchema.parse(loadFixture('impact.json'));
-
-    expect(impact.head).toBeNull();
-    expect(impact.changedCells).toEqual(['business:codegraph']);
-    expect(impact.impactedCells.every((cell) => cell.distance > 0)).toBe(true);
-  });
-
-  it('treats a missing head as a working tree', () => {
-    const impact = impactSchema.parse({ base: 'main', changedCells: [] });
-    expect(impact.head).toBeNull();
-  });
-});
-
-describe('tags fixture', () => {
-  it('parses accepted and proposed assignments', () => {
-    const tags = tagAssignmentSchema.array().parse(loadFixture('tags.json'));
-
-    expect(tags.some((tag) => tag.status === 'accepted')).toBe(true);
-    expect(tags.some((tag) => tag.status === 'proposed')).toBe(true);
-    for (const tag of tags) {
-      expect(tag.version).toBe(1);
-      expect(tag.target.key.length).toBeGreaterThan(0);
-    }
-  });
-});
 
 describe('change brief fixture', () => {
   it('parses the deterministic facts', () => {
@@ -94,35 +38,9 @@ describe('change brief fixture', () => {
 
     expect(brief.head).toBeNull();
     expect(brief.files[0]?.path).toBe('src/codegraph/SymbolLinker.ts');
-    expect(brief.symbols.changed[0]?.key).toBe('src/codegraph/SymbolLinker.ts#SymbolLinker');
-    expect(brief.checks.some((check) => check.status === 'warn')).toBe(true);
+    expect(brief.checks.some((check) => check.status === 'pass')).toBe(true);
     expect(brief.risk.level).toBe('medium');
     expect(brief.risk.factors.length).toBeGreaterThan(0);
-  });
-
-  it('stays consistent with the matrix, impact and tags fixtures', () => {
-    const matrix = codeMatrixSchema.parse(loadFixture('matrix.json'));
-    const impact = impactSchema.parse(loadFixture('impact.json'));
-    const tags = tagAssignmentSchema.array().parse(loadFixture('tags.json'));
-    const brief = changeBriefSchema.parse(loadFixture('change-brief.json'));
-
-    const cellIds = new Set(matrix.cells.map((cell) => cell.id));
-    const symbolKeys = new Set(matrix.cells.flatMap((cell) => cell.symbolKeys));
-    const tagIds = new Set(tags.map((tag) => tag.id));
-
-    expect(impact.changedCells).toEqual(brief.cells.changed);
-    expect(impact.impactedCells).toEqual(brief.cells.impacted);
-    expect(new Set(impact.changedFiles)).toEqual(new Set(brief.files.map((file) => file.path)));
-
-    for (const cell of [...brief.cells.changed, ...brief.cells.impacted.map((entry) => entry.id)]) {
-      expect(cellIds.has(cell)).toBe(true);
-    }
-    for (const symbol of brief.symbols.changed) {
-      expect(symbolKeys.has(symbol.key)).toBe(true);
-    }
-    for (const id of [...brief.tags.touched, ...brief.tags.proposed, ...brief.tags.orphaned]) {
-      expect(tagIds.has(id)).toBe(true);
-    }
   });
 });
 
@@ -252,46 +170,6 @@ describe('session graph fixture', () => {
   });
 });
 
-describe('model analysis fixture', () => {
-  it('parses and stays internally coherent', () => {
-    const analysis = modelAnalysisSchema.parse(loadFixture('model-analysis.json'));
-    const ranked = analysis.degrees.map((row) => row.total);
-
-    expect(analysis.cycles).toHaveLength(1);
-    expect(analysis.cyclicEntities).toBe(analysis.cycles.flat().length);
-    expect(analysis.selfCallCount).toBe(analysis.selfCalls.length);
-    expect(ranked).toEqual([...ranked].sort((a, b) => b - a));
-    for (const row of analysis.degrees) expect(row.total).toBe(row.incoming + row.outgoing);
-    expect(analysis.unusedCount).toBeGreaterThanOrEqual(analysis.unused.length);
-  });
-
-  it('carries a baseline and signed deltas on the response', () => {
-    const response = modelAnalysisResponseSchema.parse(loadFixture('model-analysis.json'));
-
-    expect(response.baseline).toEqual({ source: 'head', ref: 'HEAD', note: null });
-    expect(response.delta).toEqual({
-      cycles: 1,
-      cyclicEntities: 2,
-      selfCalls: 1,
-      isolated: 1,
-      entities: 1,
-      relations: 1,
-    });
-    expect(
-      modelAnalysisResponseSchema.safeParse({
-        ...(loadFixture('model-analysis.json') as Record<string, unknown>),
-        delta: { ...response.delta, cycles: 1.5 },
-      }).success,
-    ).toBe(false);
-  });
-
-  it('rejects a one-entity cycle and a negative count', () => {
-    const base = loadFixture('model-analysis.json') as Record<string, unknown>;
-    expect(modelAnalysisSchema.safeParse({ ...base, cycles: [['a']] }).success).toBe(false);
-    expect(modelAnalysisSchema.safeParse({ ...base, unusedCount: -1 }).success).toBe(false);
-  });
-});
-
 describe('now fixture', () => {
   it('parses and links the agent, its task and the pending patch', () => {
     const now = nowSchema.parse(loadFixture('now.json'));
@@ -300,10 +178,6 @@ describe('now fixture', () => {
     expect(now.currentAgent?.status).toBe('waiting');
     expect(now.toReview.patches.items[0]?.taskKey).toBe(now.currentTask?.key);
     expect(now.nextTask?.key).not.toBe(now.currentTask?.key);
-    expect(now.reviewQueue.proposedTags.count).toBe(now.reviewQueue.proposedTags.items.length);
-    expect(now.modelHealth?.generation).toBe('real:model-fixture');
-    expect(now.modelHealth?.impactedCells.items).toHaveLength(2);
-    expect(now.modelHealth?.cycles.count).toBe(0);
     expect(now.errors).toEqual([]);
   });
 });

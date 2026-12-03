@@ -56,7 +56,6 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
       <div className="metric-strip">
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />
         <Metric label="agents" value={facts.agents.length} detail="manifests from the server" />
-        <Metric label="languages" value={facts.languages.length} detail="static providers" />
         <Metric
           label="detected CLIs"
           value={detectedProviderCount(facts.general)}
@@ -119,13 +118,6 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             loading={facts.loading}
             facts={facts.agents}
             empty={emptyText('agent manifests')}
-          />
-          <ProviderList
-            title="Language plugins"
-            subtitle="GET /api/languages/plugins"
-            loading={facts.loading}
-            facts={facts.languages}
-            empty={emptyText('language manifests')}
           />
         </div>
 

@@ -9,11 +9,6 @@ export interface HealthSnapshot {
   projectId: string | null;
   projectCount: number;
   warnings: string[];
-  symbols: number;
-  cells: number;
-  layers: number;
-  domains: number;
-  tags: number;
   tasks: number;
   /** Counted from the server's `changedFiles` path list. */
   changedFileCount: number;
@@ -39,11 +34,6 @@ export function parseHealth(value: unknown): HealthSnapshot | null {
     projectId,
     projectCount,
     warnings,
-    symbols,
-    cells,
-    layers,
-    domains,
-    tags,
     tasks,
     changedFiles: changedFilePaths,
   } = value;
@@ -51,11 +41,6 @@ export function parseHealth(value: unknown): HealthSnapshot | null {
   if (
     !isCount(contract) ||
     !isCount(projectCount) ||
-    !isCount(symbols) ||
-    !isCount(cells) ||
-    !isCount(layers) ||
-    !isCount(domains) ||
-    !isCount(tags) ||
     !isCount(tasks)
   ) {
     return null;
@@ -80,11 +65,6 @@ export function parseHealth(value: unknown): HealthSnapshot | null {
     projectId,
     projectCount,
     warnings,
-    symbols,
-    cells,
-    layers,
-    domains,
-    tags,
     tasks,
     changedFileCount: changedFilePaths.length,
   };

@@ -20,15 +20,12 @@ function NavItemLink({ item, className }: { item: NavItem; className?: string })
 
 export function NavRail() {
   const ws = useWorkspace();
-  const counts = {
-    changedFiles: ws.fileChanges.length,
-    proposedTags: ws.tags.filter((tag) => tag.status === 'proposed').length,
-  };
+  const counts = { changedFiles: ws.fileChanges.length };
   return (
     <nav className="nav-rail" aria-label="Primary">
       <ul className="nav-list">
         {stageItems(counts).map((item) => <NavItemLink key={item.to} item={item} />)}
-        <MoreMenu counts={counts} />
+        <MoreMenu />
       </ul>
       <div className="rail-spacer" />
       <ul className="nav-list nav-list-bottom">

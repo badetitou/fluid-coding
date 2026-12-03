@@ -1,7 +1,6 @@
 import { useCallback, useReducer } from 'react';
 import {
   agentRequestSchema,
-  narrativeRequestSchema,
   type AgentTrustMode,
   type ChatSession,
   type ChatTurn,
@@ -29,8 +28,6 @@ import { useAttachments, type AttachmentsController } from './useAttachments';
 import { useCheckpointActions } from './useCheckpointActions';
 import { useChatSessions } from './useChatSessions';
 import { usePendingTurnPolling } from './usePendingTurnPolling';
-import { useTeamChoice } from './useTeamChoice';
-import { teamQuery } from '../lib/teamChoiceStore';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
 import { useNow } from '../pages/now/useNow';
 
@@ -43,7 +40,6 @@ export interface AgentWorkbenchController {
   setTrust(value: AgentTrustMode): void;
   setProvider(id: LlmProviderId): void;
   setModel(model: string): void;
-  setNarrativeId(value: string): void;
   reset(): void;
   openSession(id: string): Promise<void>;
   renameSession(id: string, title: string): Promise<void>;
@@ -52,7 +48,6 @@ export interface AgentWorkbenchController {
   stop(): Promise<void>;
   apply(patch: ApplicablePatch): Promise<void>;
   restore(checkpoint: CheckpointSummary): Promise<void>;
-  narrate(): Promise<void>;
 }
 
 /** Tells the user a run ended: the notice names the patch count, and the page's live region hears it. */
@@ -70,7 +65,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   const [state, dispatch] = useReducer(agentWorkbenchReducer, initialAgentWorkbenchState);
   const workspace = useWorkspaceFiles();
   const chips = useAttachments();
-  const { choice: team } = useTeamChoice();
   const { now } = useNow();
   // A run belongs to the task Home is on; a chat with no active task keeps the generic key.
   const taskKey = runTaskKey(now);
@@ -150,7 +144,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
         files: workspace.files.map((file) => file.path),
         model: selectedModel(state.settings),
         attachments: chips.attachments,
-        team: teamQuery(team),
       });
       const started = await codingApi.startAgent(state.pluginId, request);
       chips.clear();
@@ -167,7 +160,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.busy, taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips, team]);
+  }, [state.busy, taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips]);
 
   // The run keeps going on the server until its process ends; the pending turn then settles as failed
   // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.
@@ -190,27 +183,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     reloadCheckpoints,
   );
 
-  const narrate = useCallback(async () => {
-    dispatch({ type: 'busy', value: true });
-    try {
-      const request = narrativeRequestSchema.parse({
-        facts: {
-          task: taskKey,
-          agent: state.response?.agent ?? 'none',
-          patches: patchesFromResponse(state.response).length,
-          trust: state.trust,
-        },
-        tone: 'concise',
-        maxWords: 60,
-      });
-      dispatch({ type: 'narrative', value: await codingApi.narrative(state.narrativeId, request) });
-    } catch (error) {
-      dispatch({ type: 'error', value: errorMessage(error) });
-    } finally {
-      dispatch({ type: 'busy', value: false });
-    }
-  }, [taskKey, state.response, state.trust, state.narrativeId]);
-
   return {
     state,
     attachments: { attachments: chips.attachments, busy: chips.busy, error: chips.error },
@@ -220,7 +192,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     setTrust: (value) => dispatch({ type: 'trust', value }),
     setProvider,
     setModel,
-    setNarrativeId: (value) => dispatch({ type: 'narrativeId', value }),
     reset: () => dispatch({ type: 'reset' }),
     openSession,
     renameSession,
@@ -229,6 +200,5 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     stop,
     apply,
     restore,
-    narrate,
   };
 }

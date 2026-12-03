@@ -1,21 +1,12 @@
-export * from './code-graph';
-export * from './code-graph-view';
-export * from './generated';
-export * from './structure-matrix';
 export * from './now';
-export * from './tags';
-export * from './model-analysis';
 export * from './workspace';
 export * from './change-brief';
-export * from './language-provider';
 export * from './mcp-tools';
 export * from './tasks';
 export * from './task-chats';
-export * from './now-chat-cards';
 export * from './task-pull-requests';
 export * from './task-pull-request-open';
 export * from './task-checks';
-export * from './teams';
 export * from './tools';
 export * from './edit';
 export * from './forge';
@@ -57,12 +48,7 @@ export {
   clearChatSessionsResultSchema,
   agentCliOutputSchema,
   type AgentCliOutput,
-  narrativeRequestSchema,
-  type NarrativeRequest,
-  narrativeResponseSchema,
-  type NarrativeResponse,
   agentPluginsSchema,
-  narrativePluginsSchema,
   agentRunStopSchema,
   type AgentRunStop,
   agentQuestionItemSchema,

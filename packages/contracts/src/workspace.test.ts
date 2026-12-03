@@ -3,7 +3,6 @@ import {
   agentSessionSchema,
   changedFileSchema,
   changesResponseSchema,
-  millerSchema,
   repoViewSchema,
   reviewCheckSchema,
 } from './workspace';
@@ -76,19 +75,6 @@ describe('workspace wire contracts', () => {
 
   it('parses a check and defaults missing evidence', () => {
     expect(reviewCheckSchema.parse({ id: 'index', label: 'index', status: 'pass' }).evidence).toEqual([]);
-  });
-
-  it('parses a miller listing with a selected class and its source', () => {
-    const miller = millerSchema.parse({
-      packages: [{ name: 'model/src', count: 4 }],
-      selectedPackage: 'model/src',
-      classes: [{ key: 'k:A', name: 'A', file: 'model/src/a.rs', tags: ['core'] }],
-      selectedClass: 'k:A',
-      methods: [],
-      file: 'model/src/a.rs',
-      code: [{ n: 1, text: 'fn main() {}' }],
-    });
-    expect(miller.selectedClass).toBe('k:A');
   });
 });
 

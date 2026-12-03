@@ -6,7 +6,6 @@ import type {
   ChatTurn,
   CheckpointList,
   GeneralSettingsView,
-  NarrativeResponse,
   Now,
 } from '@fluid-coding/contracts';
 import type { ApplicablePatch } from './patches';
@@ -22,10 +21,8 @@ interface AgentWorkbenchState {
   turns: ChatTurn[];
   sessions: ChatSessionSummary[];
   trust: AgentTrustMode;
-  narrativeId: string;
   response: AgentResponse | null;
   checkpoints: CheckpointList;
-  narrative: NarrativeResponse | null;
   applied: string[];
   busy: boolean;
   error: string | null;
@@ -42,10 +39,8 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   sessions: [],
   // Create a task, the dock's opening mode; the dock sets it from its mode selector after that.
   trust: 'task',
-  narrativeId: 'deterministic',
   response: null,
   checkpoints: [],
-  narrative: null,
   applied: [],
   busy: false,
   error: null,
@@ -67,7 +62,6 @@ export type AgentWorkbenchAction =
   /** The server accepted the message: the field is cleared unless the user typed something else. */
   | { type: 'sent'; value: string }
   | { type: 'trust'; value: AgentTrustMode }
-  | { type: 'narrativeId'; value: string }
   | { type: 'busy'; value: boolean }
   | { type: 'error'; value: string | null }
   | { type: 'notice'; value: string | null }
@@ -75,7 +69,6 @@ export type AgentWorkbenchAction =
   | { type: 'loadSession'; value: ChatSession }
   | { type: 'sessions'; value: ChatSessionSummary[] }
   | { type: 'checkpoints'; value: CheckpointList }
-  | { type: 'narrative'; value: NarrativeResponse }
   | { type: 'applied'; value: string }
   | { type: 'reset' };
 
@@ -96,7 +89,6 @@ export function agentWorkbenchReducer(
         submittedPrompt: action.value.prompt,
         activeConversationId: action.value.conversationId,
         response: null,
-        narrative: null,
         applied: [],
         notice: null,
       };
@@ -126,8 +118,6 @@ export function agentWorkbenchReducer(
     }
     case 'trust':
       return { ...state, trust: action.value };
-    case 'narrativeId':
-      return { ...state, narrativeId: action.value };
     case 'busy':
       return { ...state, busy: action.value };
     case 'error':
@@ -138,15 +128,12 @@ export function agentWorkbenchReducer(
       return {
         ...state,
         response: action.value,
-        narrative: null,
         applied: [],
         error: null,
         notice: `${action.value.agent} returned ${action.value.patches.length} patch(es).`,
       };
     case 'checkpoints':
       return { ...state, checkpoints: action.value };
-    case 'narrative':
-      return { ...state, narrative: action.value };
     case 'applied':
       return {
         ...state,

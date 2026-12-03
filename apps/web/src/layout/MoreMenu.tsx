@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { NavMark } from './NavMark';
-import { isMoreRoute, moreItems, settingsItem, type NavCounts } from './navModel';
+import { isMoreRoute, moreItems, settingsItem } from './navModel';
 
-/** Disclosure item in the rail: Code, Tags and Teams (plus Settings on phones, where the bar has four slots). */
-export function MoreMenu({ counts }: { counts: NavCounts }) {
+/** Disclosure item in the rail: Plugins (plus Settings on phones, where the bar has four slots). */
+export function MoreMenu() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLLIElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -30,7 +30,7 @@ export function MoreMenu({ counts }: { counts: NavCounts }) {
     };
   }, [open]);
 
-  const items = moreItems(counts);
+  const items = moreItems();
   const entries = [...items.map((item) => ({ item, phoneOnly: false })), { item: settingsItem, phoneOnly: true }];
   return (
     <li className="nav-more" ref={root}>
@@ -45,7 +45,6 @@ export function MoreMenu({ counts }: { counts: NavCounts }) {
       >
         <NavMark name="more" />
         <span className="nav-label">More</span>
-        {counts.proposedTags ? <span className="nav-badge is-violet">{counts.proposedTags}</span> : null}
       </button>
       {open ? (
         <ul id="nav-more-list" className="nav-more-list">

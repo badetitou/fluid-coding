@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { trustModeSchema } from './trust';
 
-// Mirrors fluid_core::plugins::{agent, narrative, edit, registry}. Rust structs own the wire
+// Mirrors fluid_core::plugins::{agent, edit, registry}. Rust structs own the wire
 // shape; zod validates untrusted input at the CLI / HTTP boundary only.
 
 const nonBlank = z.string().refine((value) => value.trim().length > 0, 'must not be blank');
@@ -108,8 +108,6 @@ export const agentRequestSchema = z.object({
   model: nonBlank.optional(),
   // External files the message refers to by path; absent or empty for a plain message.
   attachments: z.array(attachmentRefSchema).max(10).default([]),
-  // Team id from `.fluid/teams.json`: the Fluid Agent runs the team's lead (ADR-0055); absent means one agent.
-  team: nonBlank.optional(),
 });
 export type AgentRequest = z.infer<typeof agentRequestSchema>;
 
@@ -273,21 +271,6 @@ export const agentCliOutputSchema = agentResponseSchema.extend({
 });
 export type AgentCliOutput = z.infer<typeof agentCliOutputSchema>;
 
-export const narrativeRequestSchema = z.object({
-  facts: z.record(z.string(), z.unknown()),
-  tone: z.string().default(''),
-  maxWords: z.number().int().nonnegative().default(0),
-});
-export type NarrativeRequest = z.infer<typeof narrativeRequestSchema>;
-
-export const narrativeResponseSchema = z.object({
-  text: z.string().min(1),
-  provider: nonBlank,
-  model: nonBlank,
-  deterministic: z.boolean().default(false),
-});
-export type NarrativeResponse = z.infer<typeof narrativeResponseSchema>;
-
 /** Answer of `POST /api/agents/{id}/start`: the conversation the run writes into, at once. */
 export const agentStartResponseSchema = z.object({
   conversationId: nonBlank,
@@ -296,4 +279,3 @@ export const agentStartResponseSchema = z.object({
 export type AgentStartResponse = z.infer<typeof agentStartResponseSchema>;
 
 export const agentPluginsSchema = z.array(pluginManifestSchema);
-export const narrativePluginsSchema = z.array(pluginManifestSchema);

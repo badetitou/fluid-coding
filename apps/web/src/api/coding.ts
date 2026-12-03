@@ -17,12 +17,6 @@ import {
   deleteAgentSessionResultSchema,
   clearChatSessionsResultSchema,
   deleteChatSessionResultSchema,
-  languageProviderManifestsSchema,
-  languageQueryResultSchema,
-  languageQuerySchema,
-  narrativePluginsSchema,
-  narrativeRequestSchema,
-  narrativeResponseSchema,
   restoreCheckpointResultSchema,
   renameChatSessionSchema,
   sessionGraphSchema,
@@ -37,11 +31,6 @@ import {
   type CheckpointList,
   type ChatSession,
   type ChatSessionSummary,
-  type LanguageProviderManifests,
-  type LanguageQuery,
-  type LanguageQueryResult,
-  type NarrativeRequest,
-  type NarrativeResponse,
   type PluginManifest,
   type RestoreCheckpointResult,
   type SessionGraph,
@@ -54,10 +43,6 @@ import {
   mockAgentResponse,
   mockApplyEdit,
   mockCheckpoints,
-  mockLanguageProviders,
-  mockLanguageQuery,
-  mockNarrative,
-  mockNarrativePlugins,
   mockRestoreCheckpoint,
   mockChatSessions,
   mockDeleteChatSession,
@@ -102,7 +87,7 @@ export function fetchSessionAnalysis(
   );
 }
 
-/** Validated seam for the chat-editing, language-provider and narrative routes. */
+/** Validated seam for the chat-editing routes. */
 export const codingApi = {
   agentPlugins(): Promise<PluginManifest[]> {
     if (apiMode === 'mock') return Promise.resolve(mockAgentPlugins());
@@ -231,37 +216,9 @@ export const codingApi = {
     );
   },
 
-  languageProviders(): Promise<LanguageProviderManifests> {
-    if (apiMode === 'mock') return Promise.resolve(mockLanguageProviders());
-    return getJson<unknown>('/languages/plugins').then((value) =>
-      languageProviderManifestsSchema.parse(value),
-    );
-  },
-
-  languageQuery(query: LanguageQuery): Promise<LanguageQueryResult> {
-    const body = languageQuerySchema.parse(query);
-    if (apiMode === 'mock') return Promise.resolve(mockLanguageQuery(body));
-    return sendJson<unknown>('/languages/query', 'POST', body).then((value) =>
-      languageQueryResultSchema.parse(value),
-    );
-  },
-
-  narrativePlugins(): Promise<PluginManifest[]> {
-    if (apiMode === 'mock') return Promise.resolve(mockNarrativePlugins());
-    return getJson<unknown>('/narrative/plugins').then((value) => narrativePluginsSchema.parse(value));
-  },
-
   /** Server-owned tool catalogue; mock mode has no server, so it exposes no tools. */
   tools(): Promise<ToolDescriptor[]> {
     if (apiMode === 'mock') return Promise.resolve([]);
     return getJson<unknown>('/tools').then((value) => toolCatalogSchema.parse(value));
-  },
-
-  narrative(id: string, request: NarrativeRequest): Promise<NarrativeResponse> {
-    const body = narrativeRequestSchema.parse(request);
-    if (apiMode === 'mock') return Promise.resolve(mockNarrative(body));
-    return sendJson<unknown>(`/narrative/${segment(id)}`, 'POST', body).then((value) =>
-      narrativeResponseSchema.parse(value),
-    );
   },
 };

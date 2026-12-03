@@ -6,12 +6,11 @@ export interface NavItem {
   mark: NavMarkName;
   end?: boolean;
   badge?: number;
-  badgeTone?: 'danger' | 'violet';
+  badgeTone?: 'danger';
 }
 
 export interface NavCounts {
   changedFiles: number;
-  proposedTags: number;
 }
 
 /** Stage rail: describe (Home), work (Board), review. Settings sits at the bottom of the rail. */
@@ -26,23 +25,18 @@ export function stageItems({ changedFiles }: NavCounts): NavItem[] {
 export const settingsItem: NavItem = { to: '/settings', label: 'Settings', mark: 'settings' };
 
 /** Rarely used destinations, grouped under the More item. */
-export function moreItems({ proposedTags }: NavCounts): NavItem[] {
-  return [
-    { to: '/tags', label: 'Tags', mark: 'tags', badge: proposedTags, badgeTone: 'violet' },
-    { to: '/teams', label: 'Teams', mark: 'teams' },
-    { to: '/plugins', label: 'Plugins', mark: 'plugins' },
-  ];
+export function moreItems(): NavItem[] {
+  return [{ to: '/plugins', label: 'Plugins', mark: 'plugins' }];
 }
 
 /** True when the route belongs to a More destination, so the More item shows as current. */
 export function isMoreRoute(pathname: string): boolean {
-  return ['/tags', '/teams', '/plugins'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  return ['/plugins'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 /** Old object-type routes and where they now live; the query string is kept so scopes survive. */
 export const legacyRedirects: Record<string, string> = {
   '/changes': '/review/changes',
-  '/structure': '/review/structure',
   '/analysis': '/review/analysis',
   '/tasks': '/board',
 };

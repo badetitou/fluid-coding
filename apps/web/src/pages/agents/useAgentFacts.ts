@@ -7,7 +7,6 @@ import { errorMessage } from '../../lib/agentWorkbench';
 import {
   agentFacts,
   forgeFacts,
-  languageFacts,
   llmFacts,
   type ForgeFact,
   type ProviderFact,
@@ -17,7 +16,6 @@ interface AgentFactsState {
   loading: boolean;
   error: string | null;
   agents: ProviderFact[];
-  languages: ProviderFact[];
   llms: ProviderFact[];
   general: GeneralSettingsView | null;
   accounts: ForgeFact[];
@@ -31,7 +29,6 @@ export function useAgentFacts(): AgentFactsState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [agents, setAgents] = useState<ProviderFact[]>([]);
-  const [languages, setLanguages] = useState<ProviderFact[]>([]);
   const [llms, setLlms] = useState<ProviderFact[]>([]);
   const [general, setGeneral] = useState<GeneralSettingsView | null>(null);
   const [accounts, setAccounts] = useState<ForgeFact[]>([]);
@@ -42,11 +39,10 @@ export function useAgentFacts(): AgentFactsState {
 
   useEffect(() => {
     let active = true;
-    Promise.all([codingApi.agentPlugins(), codingApi.languageProviders(), settingsApi.general()])
-      .then(([plugins, providers, general]) => {
+    Promise.all([codingApi.agentPlugins(), settingsApi.general()])
+      .then(([plugins, general]) => {
         if (!active) return;
         setAgents(agentFacts(plugins));
-        setLanguages(languageFacts(providers));
         setLlms(llmFacts(general));
         setGeneral(general);
         setError(null);
@@ -87,7 +83,6 @@ export function useAgentFacts(): AgentFactsState {
     loading,
     error,
     agents,
-    languages,
     llms,
     general,
     accounts,

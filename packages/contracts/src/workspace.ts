@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Wire shapes for the server's review and code-page endpoints: /api/changes, /api/checks,
-// /api/sessions and /api/miller. Rust structs serialize to these names (camelCase).
+// and /api/sessions. Rust structs serialize to these names (camelCase).
 
 const count = z.number().int().nonnegative();
 
@@ -87,25 +87,6 @@ export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const deleteAgentSessionResultSchema = z.object({ deleted: z.string().min(1) });
 /** Answer of `DELETE /api/sessions`: how many recorded sessions were forgotten. */
 export const clearAgentSessionsResultSchema = z.object({ cleared: z.number().int().nonnegative() });
-
-export const millerEntrySchema = z.object({
-  key: z.string().min(1),
-  name: z.string().min(1),
-  file: z.string(),
-  tags: z.array(z.string()),
-});
-export type MillerEntry = z.infer<typeof millerEntrySchema>;
-
-export const millerSchema = z.object({
-  packages: z.array(z.object({ name: z.string().min(1), count })),
-  selectedPackage: z.string().nullable(),
-  classes: z.array(millerEntrySchema),
-  selectedClass: z.string().nullable(),
-  methods: z.array(millerEntrySchema),
-  file: z.string().nullable(),
-  code: z.array(z.object({ n: count, text: z.string() })),
-});
-export type Miller = z.infer<typeof millerSchema>;
 
 /** `/api/repo`: the active repo's name, root, remote, branch and distance from the base. Null when unknown. */
 export const repoViewSchema = z.object({

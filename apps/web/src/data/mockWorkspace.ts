@@ -1,16 +1,4 @@
-import {
-  cells,
-  checks,
-  domains,
-  edges,
-  fileChanges,
-  fileTree,
-  glyphs,
-  layers,
-  repo,
-  sessions,
-  tags,
-} from '../mock/data';
+import { checks, fileChanges, fileTree, repo, sessions } from '../mock/data';
 import type { WorkspaceData } from './workspace';
 
 /** Demo workspace for `pnpm dev` without VITE_API_MODE=server. Loaded as its own chunk. */
@@ -30,12 +18,6 @@ export const mockWorkspace: WorkspaceData = {
     base: repo.base,
     root: repo.root,
   },
-  layers,
-  domains,
-  cells,
-  edges,
-  glyphs,
-  tags,
   fileChanges,
   fileTree,
   checks,

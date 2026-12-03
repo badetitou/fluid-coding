@@ -1,8 +1,6 @@
 import { type KeyboardEvent, type ReactNode } from 'react';
 import type { GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
-import { useTeamPicker } from '../../hooks/useTeamPicker';
 import { ChatField } from './ChatField';
-import { TeamPicker } from './TeamPicker';
 import { MODE_HINT_ID } from './modeModel';
 import { shouldSendOnEnter } from './composerModel';
 
@@ -24,7 +22,6 @@ interface AgentRunFormActions {
 interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attach?: ReactNode; }
 
 export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
-  const team = useTeamPicker();
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (shouldSendOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
@@ -40,8 +37,7 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
         onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}
-      controls={{ settings: state.settings, files: state.files,
-        teamChips: <TeamPicker picker={team} />, teamActive: team.team !== null }}
+      controls={{ settings: state.settings, files: state.files }}
     />
   );
 }

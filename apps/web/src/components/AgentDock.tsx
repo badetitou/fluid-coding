@@ -23,7 +23,6 @@ import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
 import { ChatHistory } from './agent/ChatHistory';
 import { CheckpointPanel } from './agent/CheckpointPanel';
-import { NarrativePanel } from './agent/NarrativePanel';
 import { PatchList } from './agent/PatchList';
 
 interface AgentDockProps { onClose(): void; }
@@ -131,8 +130,6 @@ export function AgentDock({ onClose }: AgentDockProps) {
             onApply={(patch) => void workbench.apply(patch)} />
           <CheckpointPanel checkpoints={state.checkpoints}
             onRestore={(checkpoint) => void workbench.restore(checkpoint)} />
-          <NarrativePanel pluginId={state.narrativeId} response={state.narrative} busy={state.busy}
-            onPlugin={workbench.setNarrativeId} onNarrate={() => void workbench.narrate()} />
         </div>
       ) : null}
 

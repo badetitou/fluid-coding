@@ -4,8 +4,6 @@ import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { buildBriefFacts, type RiskLevel } from '../lib/brief';
 import { BriefChecks } from './brief/BriefChecks';
 import { Icon } from './Icon';
-import { BriefChips } from './brief/BriefChips';
-import { BriefTagCounts } from './brief/BriefTagCounts';
 import type { PillTone } from './Pill';
 import { Pill } from './Pill';
 
@@ -22,8 +20,6 @@ interface ChangeBriefPanelProps {
 export function ChangeBriefPanel({ compact = false }: ChangeBriefPanelProps) {
   const ws = useWorkspace();
   const facts = useMemo(() => buildBriefFacts(ws), [ws]);
-  const visibleChanged = compact ? facts.changedCells.slice(0, 3) : facts.changedCells;
-  const visibleImpacted = compact ? facts.impactedCells.slice(0, 4) : facts.impactedCells;
 
   return (
     <div className={`brief${compact ? ' is-compact' : ''}`}>
@@ -53,21 +49,6 @@ export function ChangeBriefPanel({ compact = false }: ChangeBriefPanelProps) {
         </ul>
       </div>
 
-      <BriefChips
-        title="changed cells"
-        kind="changed"
-        total={facts.changedCells.length}
-        cells={visibleChanged}
-        hidden={compact ? facts.changedCells.length - visibleChanged.length : 0}
-      />
-      <BriefChips
-        title="impacted cells"
-        kind="impacted"
-        total={facts.impactedCells.length}
-        cells={visibleImpacted}
-        hidden={compact ? facts.impactedCells.length - visibleImpacted.length : 0}
-      />
-      <BriefTagCounts facts={facts} />
       <BriefChecks facts={facts} compact={compact} />
 
       {compact ? (

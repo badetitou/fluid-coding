@@ -37,9 +37,8 @@ import { apiMode, getJson, sendJson } from './client';
 
 const mockTasks: Task[] = [...seedTasks];
 
-function briefQuery(context: TaskContext, team?: string): string {
+function briefQuery(context: TaskContext): string {
   const params = new URLSearchParams();
-  if (team) params.set('team', team);
   if (context.filesToRead.length) params.set('files', context.filesToRead.join(','));
   if (context.commands.length) params.set('commands', context.commands.join(','));
   if (context.rules.length) params.set('rules', context.rules.join(','));
@@ -52,12 +51,11 @@ export const api = {
   startTask(
     key: string,
     context: TaskContext = { filesToRead: [], commands: [], rules: [] },
-    team?: string | null,
   ): Promise<StartTaskResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Starting work needs the server: run with VITE_API_MODE=server.'));
     }
-    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context, team ?? undefined)}`, 'POST', {}).then(
+    return sendJson<unknown>(`/tasks/${taskPath(key)}/start${briefQuery(context)}`, 'POST', {}).then(
       (value) => startTaskResponseSchema.parse(value),
     );
   },
@@ -87,7 +85,6 @@ export const api = {
     key: string,
     column: TaskDropColumn,
     context: TaskContext,
-    team?: string | null,
   ): Promise<TaskDropResponse> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('Board actions need the server: run with VITE_API_MODE=server.'));
@@ -97,7 +94,6 @@ export const api = {
       files: context.filesToRead,
       commands: context.commands,
       rules: context.rules,
-      team: team ?? undefined,
     });
     return sendJson<unknown>(`/tasks/${taskPath(key)}/drop`, 'POST', body).then((value) =>
       taskDropResponseSchema.parse(value),

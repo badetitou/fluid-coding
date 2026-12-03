@@ -11,8 +11,6 @@ export const taskChatSchema = z.object({
   updatedAt: z.string(),
   agent: z.string(),
   turnCount: z.number().int().nonnegative(),
-  /** True while the chat is a Now card that is not archived (Back to now). Mirrors `on_now` in Rust. */
-  onNow: z.boolean().default(false),
 });
 export type TaskChat = z.infer<typeof taskChatSchema>;
 

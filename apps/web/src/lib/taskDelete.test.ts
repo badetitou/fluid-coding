@@ -17,7 +17,7 @@ function task(overrides: Partial<Task>): Task {
     autowork: false,
     createdAt: '2026-11-26T10:00:00Z',
     updatedAt: '2026-11-26T10:00:00Z',
-    links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+    links: { changes: [], pullRequests: [] },
     ...overrides,
   };
 }

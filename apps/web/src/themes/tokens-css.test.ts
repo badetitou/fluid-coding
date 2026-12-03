@@ -13,7 +13,6 @@ const SHELL_STYLESHEETS: Array<[string, URL]> = [
   ['styles/mobile.css', new URL('../styles/mobile.css', import.meta.url)],
   ['styles/dock-intake.css', new URL('../styles/dock-intake.css', import.meta.url)],
   ['styles/chat-beam.css', new URL('../styles/chat-beam.css', import.meta.url)],
-  ['styles/now-chat-cards.css', new URL('../styles/now-chat-cards.css', import.meta.url)],
   ['styles/stage-nav.css', new URL('../styles/stage-nav.css', import.meta.url)],
   ['styles/pairing.css', new URL('../styles/pairing.css', import.meta.url)],
 ];

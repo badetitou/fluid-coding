@@ -3,10 +3,10 @@ import { z } from 'zod';
 // Wire shape owned by `fluid-core` (`plugins/review_tab/`); validated at the web boundary.
 
 /** The renderer a review tab uses; the web keeps one renderer per kind. */
-export const reviewTabKindSchema = z.enum(['changes', 'structure', 'structure-graph', 'session-analysis']);
+export const reviewTabKindSchema = z.enum(['changes', 'session-analysis']);
 export type ReviewTabKind = z.infer<typeof reviewTabKindSchema>;
 
-export const reviewTabCapabilitySchema = z.enum(['diff:read', 'model:analysis', 'sessions:read']);
+export const reviewTabCapabilitySchema = z.enum(['diff:read', 'sessions:read']);
 export type ReviewTabCapability = z.infer<typeof reviewTabCapabilitySchema>;
 
 export const reviewTabSchema = z.object({

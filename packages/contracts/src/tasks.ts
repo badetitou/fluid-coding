@@ -20,8 +20,6 @@ export const taskStatusLabels: Record<TaskStatus, string> = {
 };
 
 export const taskLinksSchema = z.object({
-  symbols: z.array(z.string()).default([]),
-  cells: z.array(z.string()).default([]),
   changes: z.array(z.string()).default([]),
   pullRequests: z.array(z.string()).default([]),
 });
@@ -64,7 +62,7 @@ export const taskSchema = z.object({
   autowork: z.boolean().default(false),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
-  links: taskLinksSchema.default({ symbols: [], cells: [], changes: [], pullRequests: [] }),
+  links: taskLinksSchema.default({ changes: [], pullRequests: [] }),
   /** Derived by Rust in API responses (#150): sub-tasks by number, capped; see `childCounts.total`. */
   childItems: z.array(taskChildSchema).optional(),
   childCounts: childCountsSchema.optional(),
@@ -212,8 +210,6 @@ export const taskDropRequestSchema = z.object({
   files: z.array(z.string()).default([]),
   commands: z.array(z.string()).default([]),
   rules: z.array(z.string()).default([]),
-  // Team id for a start, as the `team` query of `POST /api/tasks/{key}/start` (ADR-0055).
-  team: z.string().optional(),
 });
 export type TaskDropRequest = z.infer<typeof taskDropRequestSchema>;
 

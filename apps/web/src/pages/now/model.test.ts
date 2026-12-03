@@ -5,7 +5,6 @@ import {
   NOW_MIN_REFETCH_MS,
   startDisabledReason,
   agentPill,
-  confidencePercent,
   diffHref,
   elapsedLabel,
   fieldError,
@@ -110,7 +109,6 @@ describe('block emptiness', () => {
     currentTask: null,
     toReview: { ...mockNow.toReview, patches: { count: 0, items: [] } },
     reviewQueue: {
-      proposedTags: { count: 0, items: [] },
       inReviewTasks: { count: 0, items: [] },
     },
   };
@@ -121,11 +119,9 @@ describe('block emptiness', () => {
     expect(workingEmpty({ ...empty, currentAgent: mockNow.currentAgent })).toBe(false);
   });
 
-  it('folds Needs you only when patches, tags and review tasks are all zero', () => {
+  it('folds Needs you only when patches and review tasks are all zero', () => {
     expect(needsYouEmpty(empty)).toBe(true);
     expect(needsYouCount(empty)).toBe(0);
-    const tags = { ...empty.reviewQueue, proposedTags: { count: 2, items: [] } };
-    expect(needsYouEmpty({ ...empty, reviewQueue: tags })).toBe(false);
     const review = { ...empty.reviewQueue, inReviewTasks: { count: 1, items: [] } };
     expect(needsYouCount({ ...empty, reviewQueue: review })).toBe(1);
     const patches = { ...empty.toReview, patches: { count: 3, items: [] } };
@@ -154,24 +150,6 @@ describe('diffHref', () => {
   it('falls back to /review/changes without a worktree', () => {
     expect(diffHref(null)).toBe('/review/changes');
     expect(diffHref('')).toBe('/review/changes');
-  });
-});
-
-describe('confidencePercent', () => {
-  it('rounds 0..1 to a whole percentage', () => {
-    expect(confidencePercent(0.82)).toBe(82);
-    expect(confidencePercent(0.745)).toBe(75);
-    expect(confidencePercent(0)).toBe(0);
-    expect(confidencePercent(1)).toBe(100);
-  });
-
-  it('returns null without a confidence', () => {
-    expect(confidencePercent(null)).toBeNull();
-  });
-
-  it('clamps out-of-range values', () => {
-    expect(confidencePercent(1.4)).toBe(100);
-    expect(confidencePercent(-0.2)).toBe(0);
   });
 });
 
