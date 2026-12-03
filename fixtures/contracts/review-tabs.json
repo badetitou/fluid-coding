@@ -21,6 +21,26 @@
       "source": "builtin"
     },
     {
+      "id": "structure",
+      "version": "0.0.0",
+      "title": "Structure",
+      "kind": "structure-matrix",
+      "capabilities": [
+        "structure:read"
+      ],
+      "source": "builtin"
+    },
+    {
+      "id": "graph",
+      "version": "0.0.0",
+      "title": "Graph",
+      "kind": "structure-graph",
+      "capabilities": [
+        "structure:read"
+      ],
+      "source": "builtin"
+    },
+    {
       "id": "session-digest",
       "version": "1.2.0",
       "title": "Session digest",

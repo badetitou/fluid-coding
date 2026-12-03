@@ -28,7 +28,7 @@ fn builtin_tabs_are_valid_and_ordered() {
         .iter()
         .map(|t| t.manifest.id.as_str())
         .collect();
-    assert_eq!(ids, ["changes", "analysis"]);
+    assert_eq!(ids, ["changes", "analysis", "structure", "graph"]);
     assert!(
         catalog
             .tabs
@@ -110,8 +110,17 @@ fn discovery_keeps_valid_plugins_and_reports_the_rest() {
         .iter()
         .map(|t| t.manifest.id.as_str())
         .collect();
-    assert_eq!(ids, ["changes", "analysis", "session-digest"]);
-    assert_eq!(catalog.tabs[2].source, ReviewTabSource::Project);
+    assert_eq!(
+        ids,
+        [
+            "changes",
+            "analysis",
+            "structure",
+            "graph",
+            "session-digest"
+        ]
+    );
+    assert_eq!(catalog.tabs[4].source, ReviewTabSource::Project);
     let codes: Vec<(&str, ReviewTabErrorCode)> = catalog
         .errors
         .iter()

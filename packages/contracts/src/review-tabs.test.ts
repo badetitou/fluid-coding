@@ -14,7 +14,7 @@ function loadFixture(): unknown {
 describe('review tabs contract', () => {
   it('parses the shared fixture: built-ins first, then project plugins and errors', () => {
     const parsed = reviewTabCatalogSchema.parse(loadFixture());
-    expect(parsed.tabs.map((tab) => tab.id)).toEqual(['changes', 'analysis', 'session-digest']);
+    expect(parsed.tabs.map((tab) => tab.id)).toEqual(['changes', 'analysis', 'structure', 'graph', 'session-digest']);
     expect(parsed.tabs[1]).toMatchObject({ kind: 'session-analysis', source: 'builtin' });
     expect(parsed.tabs[1]?.capabilities).toContain('sessions:read');
     expect(parsed.errors[0]?.code).toBe('missingCapability');

@@ -9,6 +9,8 @@ import { resolveReviewTab } from './tabsModel';
 const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType>> = {
   changes: lazy(() => import('../ChangesPage').then((module) => ({ default: module.ChangesPage }))),
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
+  'structure-matrix': lazy(() => import('../structure/MatrixPage')),
+  'structure-graph': lazy(() => import('../structure/GraphPage')),
 };
 
 /** `/review/:tab`: renders the tab from the plugin catalog the review page loaded. */

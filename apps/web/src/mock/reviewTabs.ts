@@ -12,6 +12,22 @@ export const mockReviewTabs: ReviewTabCatalog = {
       capabilities: ['sessions:read'],
       source: 'builtin',
     },
+    {
+      id: 'structure',
+      version: '0.0.0',
+      title: 'Structure',
+      kind: 'structure-matrix',
+      capabilities: ['structure:read'],
+      source: 'builtin',
+    },
+    {
+      id: 'graph',
+      version: '0.0.0',
+      title: 'Graph',
+      kind: 'structure-graph',
+      capabilities: ['structure:read'],
+      source: 'builtin',
+    },
   ],
   errors: [],
 };

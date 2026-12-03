@@ -43,7 +43,40 @@ impl ReviewTab for SessionAnalysisTab {
     }
 }
 
+/// The Structure analysis plugin's matrix view (ADR-0063): layers by domains, with the impact overlay.
+pub struct StructureMatrixTab;
+
+impl ReviewTab for StructureMatrixTab {
+    fn manifest(&self) -> ReviewTabManifest {
+        manifest(
+            "structure",
+            "Structure",
+            ReviewTabKind::StructureMatrix,
+            &[ReviewTabCapability::StructureRead],
+        )
+    }
+}
+
+/// The Structure analysis plugin's graph view: placed entities and their edges, grouped by cell.
+pub struct StructureGraphTab;
+
+impl ReviewTab for StructureGraphTab {
+    fn manifest(&self) -> ReviewTabManifest {
+        manifest(
+            "graph",
+            "Graph",
+            ReviewTabKind::StructureGraph,
+            &[ReviewTabCapability::StructureRead],
+        )
+    }
+}
+
 /// Built-in tabs, in review order. They go through the same validation as project plugins.
 pub fn builtin_review_tabs() -> Vec<Box<dyn ReviewTab>> {
-    vec![Box::new(ChangesTab), Box::new(SessionAnalysisTab)]
+    vec![
+        Box::new(ChangesTab),
+        Box::new(SessionAnalysisTab),
+        Box::new(StructureMatrixTab),
+        Box::new(StructureGraphTab),
+    ]
 }

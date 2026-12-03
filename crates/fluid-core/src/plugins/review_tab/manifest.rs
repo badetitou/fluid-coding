@@ -12,6 +12,8 @@ pub const MAX_REVIEW_TAB_ID: usize = 40;
 pub enum ReviewTabKind {
     Changes,
     SessionAnalysis,
+    StructureMatrix,
+    StructureGraph,
 }
 
 impl ReviewTabKind {
@@ -20,6 +22,7 @@ impl ReviewTabKind {
         match self {
             Self::Changes => ReviewTabCapability::DiffRead,
             Self::SessionAnalysis => ReviewTabCapability::SessionsRead,
+            Self::StructureMatrix | Self::StructureGraph => ReviewTabCapability::StructureRead,
         }
     }
 }
@@ -31,6 +34,8 @@ pub enum ReviewTabCapability {
     DiffRead,
     #[serde(rename = "sessions:read")]
     SessionsRead,
+    #[serde(rename = "structure:read")]
+    StructureRead,
 }
 
 impl fmt::Display for ReviewTabCapability {
@@ -38,6 +43,7 @@ impl fmt::Display for ReviewTabCapability {
         formatter.write_str(match self {
             Self::DiffRead => "diff:read",
             Self::SessionsRead => "sessions:read",
+            Self::StructureRead => "structure:read",
         })
     }
 }

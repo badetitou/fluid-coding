@@ -91,9 +91,18 @@ mod tests {
             .iter()
             .filter_map(|tab| tab["id"].as_str())
             .collect();
-        assert_eq!(ids, ["changes", "analysis", "core-structure"]);
+        assert_eq!(
+            ids,
+            [
+                "changes",
+                "analysis",
+                "structure",
+                "graph",
+                "core-structure"
+            ]
+        );
         assert_eq!(body["tabs"][1]["kind"], "session-analysis");
-        assert_eq!(body["tabs"][2]["source"], "project");
+        assert_eq!(body["tabs"][4]["source"], "project");
         assert_eq!(
             body["errors"][0]["path"],
             ".fluid/plugins/broken/plugin.json"
@@ -108,7 +117,7 @@ mod tests {
         let app = crate::app(AppState::try_new_in(root.clone()).expect("state"));
         let (status, body) = get_on(&app, "/api/review/tabs").await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(2));
+        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(4));
         assert_eq!(body["errors"], serde_json::json!([]));
         let _ = fs::remove_dir_all(root);
     }
