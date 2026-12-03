@@ -57,6 +57,17 @@ release build, SCIP off (tree-sitter only, relations by name), with
 
 SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed on the measuring machine.
 
+### Structure on the Model (ADR-0063 R3, `structure-model` 0.4.0)
+
+`cargo bench -p fluid-index --bench structure_matrix`. Structure classifies one language, so the bench
+builds this repository's Model with TypeScript only (3,222 entities, 1,520 relations; the full Model
+mixes Rust and Python and is answered `unsupported`).
+
+| Step | Result | Budget |
+| --- | --- | --- |
+| classify + matrix (members, kind edges) + graph | about 6.5 ms, 50 cells | < 100 ms |
+| Impact of a change set (`reach`) | not benchmarked; one diff plus one propagation | < 50 ms on a 20-file change |
+
 Not measured yet. The scaffold has no benchmark harness. First task: add criterion benches for
 `build_matrix` and `analyze_impact`, and the bundle check after the first web build.
 

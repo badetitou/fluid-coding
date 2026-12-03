@@ -14,3 +14,12 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 model-factory.workspace = true
+structure-model.workspace = true
+structure-ir.workspace = true
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "structure_matrix"
+harness = false

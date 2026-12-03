@@ -17,6 +17,7 @@ pub mod run_state;
 pub mod session_graph;
 pub mod sessions;
 pub mod setup;
+pub mod structure_view;
 pub mod tasks;
 pub mod text;
 pub mod tools;
@@ -41,6 +42,7 @@ pub use run_state::*;
 pub use session_graph::*;
 pub use sessions::*;
 pub use setup::*;
+pub use structure_view::*;
 pub use tasks::*;
 pub use tools::*;
 

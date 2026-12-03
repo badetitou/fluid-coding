@@ -33,6 +33,7 @@ mod security;
 mod session_traces;
 mod settings;
 mod setup;
+mod structure_service;
 mod telemetry;
 mod time;
 mod workspace;

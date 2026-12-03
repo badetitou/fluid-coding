@@ -12,6 +12,8 @@ pub enum PluginKind {
     Narrative,
     Editor,
     Forge,
+    /// Takes the project's `Model` (and a change set) and returns typed data: Structure, impact.
+    Analysis,
 }
 
 /// Where the plugin code runs. `process` is the native tier's external-executable shape.

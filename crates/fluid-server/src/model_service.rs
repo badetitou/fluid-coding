@@ -15,7 +15,14 @@ use tokio::sync::Mutex;
 
 use crate::{AppState, error::ApiError};
 
-type Shared = Arc<StdMutex<ModelIndex>>;
+pub(crate) type Shared = Arc<StdMutex<ModelIndex>>;
+
+/// What an analysis plugin finds when it asks for the Model.
+pub(crate) enum Snapshot {
+    Indexing { generation: String },
+    Failed(ModelStatus),
+    Ready { generation: String, index: Shared },
+}
 
 #[derive(Default)]
 pub(crate) struct ModelService {
@@ -46,6 +53,7 @@ pub(crate) fn project_root(project: &Project) -> PathBuf {
 
 fn options() -> ModelOptions {
     ModelOptions {
+        languages: None,
         scip: std::env::var_os("FLUID_MODEL_SCIP").is_some(),
     }
 }
@@ -126,6 +134,25 @@ impl ModelService {
             "no project is configured".into(),
             slot.generation,
         ));
+    }
+
+    /// The ready Model with its generation, or why there is none yet.
+    pub(crate) async fn snapshot(&self) -> Snapshot {
+        let slot = self.slot.lock().await;
+        let status = slot
+            .status
+            .clone()
+            .unwrap_or_else(|| failed("no_project", "no project is configured".into(), 0));
+        match (status.state, &slot.index) {
+            (ModelState::Ready, Some(index)) => Snapshot::Ready {
+                generation: status.generation,
+                index: index.clone(),
+            },
+            (ModelState::Failed, _) => Snapshot::Failed(status),
+            _ => Snapshot::Indexing {
+                generation: status.generation,
+            },
+        }
     }
 
     pub(crate) async fn status(&self) -> ModelStatus {

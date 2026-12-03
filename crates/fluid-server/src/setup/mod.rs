@@ -229,11 +229,13 @@ pub(crate) fn registry_manifests() -> Vec<PluginManifest> {
         add(manifest);
     }
     add(pharo_live_plugin_manifest());
+    add(fluid_index::structure_plugin_manifest());
     for kind in [
         PluginKind::Agent,
         PluginKind::Language,
         PluginKind::Narrative,
         PluginKind::Editor,
+        PluginKind::Analysis,
     ] {
         for id in registry.ids(kind) {
             if !manifests.iter().any(|manifest| &manifest.id == id) {

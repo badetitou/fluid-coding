@@ -5,12 +5,9 @@
 //! updates the result incrementally. This module is the one adapter around that API, so a breaking
 //! change in Model is absorbed here.
 //!
-//! Where state goes (AGENTS.md rule 4: the checkout stays clean):
-//! - the per-file fragment cache lives in `<root>/.fluid-coding/cache/model/` (gitignored cache dir),
-//!   so a restart re-parses only the files that changed;
-//! - SCIP indexes (opt-in, `ModelOptions::scip`) are written to Model's default output directory,
-//!   `<git-common-dir>/model/indexes`, outside the working tree. No `index.scip` lands in the root;
-//! - Model's own `<git-common-dir>/model` document cache is switched off (`cache: None`).
+//! State stays out of the checkout: the fragment cache is `<root>/.fluid-coding/cache/model/`, SCIP
+//! indexes (opt-in) go to Model's default `<git-common-dir>/model/indexes`, and Model's own document
+//! cache is off (`cache: None`).
 
 use std::{
     fs,
@@ -93,8 +90,11 @@ impl ModelError {
 }
 
 /// How the Model is built.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModelOptions {
+    /// Only these `model-detect` language ids; `None` (the server) = everything detected. Benchmarks
+    /// and tests use it to isolate one language.
+    pub languages: Option<Vec<String>>,
     /// Run the SCIP indexers (rust-analyzer, scip-typescript, ...) for compiler-grade relations.
     /// Off by default: the indexers are external tools and slow; tree-sitter already models Rust,
     /// TypeScript, Java, Python and Pharo, with relations resolved by name.
@@ -289,6 +289,7 @@ fn prepare_cache_dir(root: &Path) -> Option<PathBuf> {
 fn build_options(root: &Path, options: ModelOptions) -> BuildOptions {
     BuildOptions {
         scip: options.scip,
+        languages: options.languages,
         index: IndexOptions {
             output_dir: model_factory::index::default_output_dir(root, "model"),
             ..IndexOptions::default()

@@ -48,6 +48,8 @@ pub(crate) struct Inner {
     pub(crate) pairing: Arc<crate::pairing::PairingService>,
     /// The Model of the checkout the views read (ADR-0063), built in the background.
     pub(crate) model: Arc<crate::model_service::ModelService>,
+    /// Structure over that Model: matrix, graph and impact per generation (ADR-0063 R3).
+    pub(crate) structure: Arc<crate::structure_service::StructureService>,
 }
 
 impl AppState {
@@ -139,6 +141,7 @@ impl AppState {
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
                 model: Arc::new(crate::model_service::ModelService::default()),
+                structure: Arc::new(crate::structure_service::StructureService::default()),
             }),
         })
     }

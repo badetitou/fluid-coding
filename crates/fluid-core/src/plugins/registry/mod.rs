@@ -13,6 +13,7 @@ pub struct PluginRegistry {
     narratives: Vec<String>,
     editors: Vec<String>,
     forges: Vec<String>,
+    analyses: Vec<String>,
 }
 
 impl PluginRegistry {
@@ -30,6 +31,7 @@ impl PluginRegistry {
             PluginKind::Narrative => &mut self.narratives,
             PluginKind::Editor => &mut self.editors,
             PluginKind::Forge => &mut self.forges,
+            PluginKind::Analysis => &mut self.analyses,
         };
         if !list.contains(&manifest.id) {
             list.push(manifest.id.clone());
@@ -43,6 +45,7 @@ impl PluginRegistry {
             PluginKind::Narrative => &self.narratives,
             PluginKind::Editor => &self.editors,
             PluginKind::Forge => &self.forges,
+            PluginKind::Analysis => &self.analyses,
         }
     }
 }

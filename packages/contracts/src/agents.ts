@@ -9,7 +9,14 @@ const nonBlank = z.string().refine((value) => value.trim().length > 0, 'must not
 export const agentTrustModeSchema = trustModeSchema;
 export type AgentTrustMode = z.infer<typeof agentTrustModeSchema>;
 
-export const pluginKindSchema = z.enum(['agent', 'language', 'narrative', 'editor', 'forge']);
+export const pluginKindSchema = z.enum([
+  'agent',
+  'language',
+  'narrative',
+  'editor',
+  'forge',
+  'analysis',
+]);
 export type PluginKind = z.infer<typeof pluginKindSchema>;
 
 /** Mirrors fluid_core::plugins::registry::{PluginRuntime, PluginHost, PluginPermission}. */

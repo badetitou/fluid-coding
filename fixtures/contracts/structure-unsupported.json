@@ -1,0 +1,10 @@
+{
+  "state": "unsupported",
+  "generation": "model:2",
+  "modelLanguages": ["python", "rust", "typescript"],
+  "skippedLanguages": ["rust"],
+  "problem": {
+    "code": "structure_language_unsupported",
+    "message": "Structure cannot classify rust; the Model mixes it with typescript and cannot be filtered per language."
+  }
+}

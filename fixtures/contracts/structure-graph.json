@@ -1,0 +1,38 @@
+{
+  "state": "ready",
+  "generation": "model:3",
+  "modelLanguages": ["typescript"],
+  "analysedLanguage": "typescript",
+  "skippedLanguages": [],
+  "rulesSource": "file",
+  "graph": {
+    "nodes": [
+      {
+        "key": "model typescript . . src/account/account.component/AccountComponent#",
+        "name": "AccountComponent",
+        "kind": "class",
+        "cell": "presentation:account",
+        "file": "src/account/account.component.ts",
+        "line": 4
+      },
+      {
+        "key": "model typescript . . src/account/account.service/AccountService#",
+        "name": "AccountService",
+        "kind": "class",
+        "cell": "business:account",
+        "file": "src/account/account.service.ts",
+        "line": 1
+      }
+    ],
+    "edges": [
+      {
+        "from": "model typescript . . src/account/account.component/AccountComponent#",
+        "to": "model typescript . . src/account/account.service/AccountService#",
+        "kind": "call",
+        "weight": 3
+      }
+    ],
+    "totalNodes": 2,
+    "totalEdges": 1
+  }
+}

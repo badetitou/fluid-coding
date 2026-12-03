@@ -35,6 +35,19 @@ mod model_index;
 #[cfg(test)]
 mod model_index_tests;
 mod plugin_store;
+mod structure_analysis;
+mod structure_impact;
+mod structure_rules;
+#[cfg(test)]
+mod structure_tests;
+mod structure_wire;
+
+pub use structure_analysis::{
+    STRUCTURE_PLUGIN_ID, StructureAnalysis, header as structure_header, structure_plugin_manifest,
+};
+pub use structure_impact::MAX_REACHED;
+pub use structure_rules::{LANGUAGE_UNSUPPORTED, RULES_FILE};
+pub use structure_wire::{MAX_GRAPH_EDGES, MAX_GRAPH_NODES};
 
 pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES};
 pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};

@@ -1,0 +1,37 @@
+{
+  "state": "ready",
+  "generation": "model:3",
+  "modelLanguages": ["typescript"],
+  "analysedLanguage": "typescript",
+  "skippedLanguages": [],
+  "rulesSource": "builtin",
+  "matrix": {
+    "layers": [
+      { "id": "presentation", "label": "Presentation", "order": 0 },
+      { "id": "business", "label": "Business", "order": 1 }
+    ],
+    "domains": ["account"],
+    "cells": [
+      {
+        "id": "presentation:account",
+        "layer": "presentation",
+        "domain": "account",
+        "size": 2,
+        "members": [
+          "model typescript . . src/account/account.component/AccountComponent#",
+          "model typescript . . src/account/account.component/AccountPage#"
+        ]
+      },
+      {
+        "id": "business:account",
+        "layer": "business",
+        "domain": "account",
+        "size": 1,
+        "members": ["model typescript . . src/account/account.service/AccountService#"]
+      }
+    ],
+    "edges": [{ "from": 0, "targets": [{ "to": 1, "weight": 3 }] }],
+    "kindEdges": [{ "from": 0, "to": 1, "kind": "call", "weight": 3 }],
+    "placed": 3
+  }
+}
