@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { drawGraph, readPalette, type Scene } from './graphDraw';
+import { createEaser, type Easer } from './ease';
 import { boxAt, fitRect, nodeAt, toWorld, zoomAt, type View } from './graphModel';
 
 export interface CanvasHandlers {
@@ -41,29 +42,35 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
     if (frame.current === 0) frame.current = requestAnimationFrame(draw);
   }, [draw]);
 
+  // One ease at a time: any user input, a refit or an unmount cancels the one in flight.
+  const easer = useRef<Easer | null>(null);
+  if (easer.current === null) {
+    easer.current = createEaser(
+      { request: (callback) => requestAnimationFrame(callback), cancel: (id) => cancelAnimationFrame(id), now: () => performance.now() },
+      (next) => {
+        view.current = next;
+        draw();
+      },
+    );
+  }
+  const stopEase = useCallback(() => easer.current?.cancel(), []);
+
   const fitAll = useCallback(() => {
+    stopEase();
     const { layout } = sceneRef.current;
     view.current = fitRect({ x: 0, y: 0, w: layout.width, h: layout.height }, size.current.width, size.current.height);
     schedule();
-  }, [schedule]);
+  }, [schedule, stopEase]);
 
   const easeTo = useCallback((target: View) => {
     if (reducedMotion()) {
+      stopEase();
       view.current = target;
       schedule();
       return;
     }
-    const from = view.current;
-    const start = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 240);
-      const e = 1 - (1 - t) ** 3;
-      view.current = { x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, k: from.k + (target.k - from.k) * e };
-      draw();
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, [draw, schedule]);
+    easer.current?.to(view.current, target);
+  }, [schedule, stopEase]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -80,6 +87,7 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
     };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
+      stopEase();
       const rect = element.getBoundingClientRect();
       view.current = zoomAt(view.current, Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
       schedule();
@@ -94,12 +102,13 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
       observer?.disconnect();
       theme.disconnect();
       element.removeEventListener('wheel', wheel);
+      stopEase();
       cancelAnimationFrame(frame.current);
       // A cancelled frame must not block the next `schedule` (React StrictMode mounts effects twice).
       frame.current = 0;
       size.current = { width: 0, height: 0 };
     };
-  }, [canvas, fitAll, schedule]);
+  }, [canvas, fitAll, schedule, stopEase]);
 
   useEffect(() => {
     schedule();
@@ -118,6 +127,7 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
 
   return {
     onPointerDown: (event: PointerEvent) => {
+      stopEase();
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       drag.current = { x: event.clientX, y: event.clientY, moved: false };
     },
@@ -153,6 +163,7 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
     onKeyDown: (event: KeyboardEvent) => {
       const pan: Record<string, [number, number]> = { ArrowLeft: [PAN_STEP, 0], ArrowRight: [-PAN_STEP, 0], ArrowUp: [0, PAN_STEP], ArrowDown: [0, -PAN_STEP] };
       const move = pan[event.key];
+      if (move || ['+', '=', '-'].includes(event.key)) stopEase();
       const centre = [size.current.width / 2, size.current.height / 2] as const;
       if (move) view.current = { ...view.current, x: view.current.x + move[0], y: view.current.y + move[1] };
       else if (event.key === '+' || event.key === '=') view.current = zoomAt(view.current, 1.3, ...centre);

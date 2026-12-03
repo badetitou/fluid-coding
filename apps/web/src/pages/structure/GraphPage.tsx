@@ -11,7 +11,7 @@ const loadImpact = () => structureApi.impact();
 /** Lazy `structure-graph` review tab, in its own chunk. Matrix and impact only add layers and overlay. */
 function GraphPage() {
   const [graph, reload] = useStructureResource(loadGraph);
-  const [matrix] = useStructureResource(loadMatrix);
+  const [matrix, reloadMatrix] = useStructureResource(loadMatrix);
   const [impact] = useStructureResource(loadImpact);
   const ready = graph.phase === 'ready' ? graph.data : null;
   if (!ready?.graph) {
@@ -25,7 +25,7 @@ function GraphPage() {
   if (matrix.phase === 'loading' || matrix.phase === 'indexing') {
     return (
       <section className="page structure-page">
-        <StructureStatus resource={matrix} onRetry={reload} subject="graph" />
+        <StructureStatus resource={matrix} onRetry={reloadMatrix} subject="graph layers" />
       </section>
     );
   }

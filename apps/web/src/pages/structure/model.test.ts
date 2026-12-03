@@ -5,7 +5,11 @@ import {
   backoffDelay,
   buildGrid,
   cellLinks,
+  cursorOf,
   domainGroup,
+  escapeAction,
+  keyAction,
+  resolveCursor,
   filterCells,
   firstPosition,
   heat,
@@ -222,6 +226,70 @@ describe('impact join', () => {
     expect(impactSummary(null)).toBe('Impact overlay unavailable');
     expect(impactSummary({ ...impact, changedFiles: 0 })).toBe('No working-tree changes against HEAD');
     expect(impactSummary(impact)).toBe('2 changed files in 1 cell, reaching 3 more (base HEAD)');
+  });
+});
+
+describe('cursor identity across folding', () => {
+  const folded = buildGrid(matrix, none, new Set());
+  const open = buildGrid(matrix, none, new Set(['routes']));
+
+  it('keeps the focused cell when columns before it appear', () => {
+    // core sits at column 1 when folded and column 2 when routes is open.
+    const cursor = cursorOf(folded, { column: 1, row: 1 });
+    expect(resolveCursor(open, cursor)).toEqual({ column: 2, row: 1 });
+  });
+
+  it('moves focus to the group column when the focused domain folds', () => {
+    const cursor = cursorOf(open, { column: 1, row: 0 }); // routes.tasks, web
+    expect(resolveCursor(folded, cursor)).toEqual({ column: 0, row: 0 });
+  });
+
+  it('moves focus to the first domain of the row when the group unfolds', () => {
+    const cursor = cursorOf(folded, { column: 0, row: 1 }); // routes group, domain row
+    // routes.tasks has no domain-layer cell, routes.agents does.
+    expect(resolveCursor(open, cursor)).toEqual({ column: 0, row: 1 });
+    const web = cursorOf(folded, { column: 0, row: 0 });
+    expect(resolveCursor(open, web)).toEqual({ column: 0, row: 0 });
+  });
+
+  it('falls back to the nearest cell of the group when the row has none', () => {
+    const only = buildGrid({ ...matrix, cells: matrix.cells.filter((c) => c.id !== 'domain:routes.agents') }, none, new Set(['routes']));
+    const cursor = { key: 'group:routes', group: 'routes', layer: 'domain' };
+    expect(resolveCursor(only, cursor)).toEqual({ column: 0, row: 0 });
+  });
+
+  it('is null when the identity is gone for good', () => {
+    const cursor = { key: 'domain:core', group: 'core', layer: 'domain' };
+    expect(resolveCursor(buildGrid(matrix, { text: 'tasks', language: null }, new Set()), cursor)).toBeNull();
+  });
+});
+
+describe('dropped cells and keys', () => {
+  it('counts only cells on known layers and reports the rest as dropped', () => {
+    const orphan = { ...matrix, cells: [...matrix.cells, cell('ghost', 'lost', [rust('z')])] };
+    const grid = buildGrid(orphan, none, new Set());
+    expect(grid.visibleCells).toBe(5);
+    expect(grid.dropped).toBe(1);
+    expect(grid.columns.map((column) => column.label)).not.toContain('lost');
+  });
+
+  it('maps keys to actions and ignores g with a modifier', () => {
+    const plain = { ctrl: false, meta: false, alt: false };
+    expect(keyAction('g', plain)).toBe('fold');
+    expect(keyAction('G', plain)).toBe('fold');
+    expect(keyAction('g', { ...plain, ctrl: true })).toBeNull();
+    expect(keyAction('g', { ...plain, meta: true })).toBeNull();
+    expect(keyAction('g', { ...plain, alt: true })).toBeNull();
+    expect(keyAction('ArrowLeft', plain)).toBe('left');
+    expect(keyAction('Enter', plain)).toBe('activate');
+    expect(keyAction('x', plain)).toBeNull();
+  });
+
+  it('lets Escape in a text field clear or blur it instead of closing the inspector', () => {
+    expect(escapeAction('INPUT', 'abc')).toBe('clear');
+    expect(escapeAction('INPUT', '')).toBe('blur');
+    expect(escapeAction('SELECT', '')).toBe('blur');
+    expect(escapeAction('DIV', '')).toBe('close');
   });
 });
 

@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import { EmptyState } from '../../components/EmptyState';
 import { CellInspector } from './CellInspector';
 import { MatrixGrid } from './MatrixGrid';
 import { MatrixToolbar } from './MatrixToolbar';
 import { StructureHeader } from './StructureHeader';
-import { buildGrid, domainGroup, impactSummary, joinImpact, slotImpact, type Filters, type Impact, type Matrix } from './model';
+import { buildGrid, domainGroup, escapeAction, impactSummary, joinImpact, slotImpact, type Filters, type Impact, type Matrix } from './model';
 
 interface ViewProps {
   matrix: Matrix;
@@ -35,10 +35,19 @@ export function MatrixView({ matrix, generation, rulesSource, impact }: ViewProp
     if (cell) setExpanded((current) => new Set(current).add(domainGroup(cell.domain)));
     setSelected(cellId);
   };
-  const shown = `${grid.visibleCells} of ${matrix.cells.length} cells, ${grid.columns.length} columns`;
+  const orphans = grid.dropped > 0 ? `; ${grid.dropped} on layers the matrix does not list, not shown` : '';
+  const shown = `${grid.visibleCells} of ${matrix.cells.length} cells, ${grid.columns.length} columns${orphans}`;
+  const onEscape = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape') return;
+    const target = event.target as HTMLElement;
+    const action = escapeAction(target.tagName, target instanceof HTMLInputElement ? target.value : '');
+    if (action === 'clear') setFilters((current) => ({ ...current, text: '' }));
+    else if (action === 'blur') target.blur();
+    else setSelected(null);
+  };
 
   return (
-    <div className="structure" onKeyDown={(event) => (event.key === 'Escape' ? setSelected(null) : undefined)}>
+    <div className="structure" onKeyDown={onEscape}>
       <StructureHeader
         title="Structure matrix"
         generation={generation}

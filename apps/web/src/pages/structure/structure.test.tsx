@@ -91,6 +91,13 @@ describe('MatrixView', () => {
     expect(view(matrix, null)).toContain('title="a.very.long.domain.name.that.must.wrap.instead.of.overflowing/and/more"');
   });
 
+  it('counts only drawn cells and says how many sit on an unlisted layer', () => {
+    const orphan: Matrix = { ...matrix, cells: [...matrix.cells, { id: 'ghost:x', layer: 'ghost', domain: 'x', size: 1, members: [] }] };
+    const html = view(orphan, null);
+    expect(html).toContain('3 of 4 cells');
+    expect(html).toContain('1 on layers the matrix does not list, not shown');
+  });
+
   it('says so when the matrix is empty', () => {
     const html = view({ ...matrix, cells: [], domains: [] }, null);
     expect(html).toContain('The matrix is empty');

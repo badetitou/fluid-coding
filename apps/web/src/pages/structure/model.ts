@@ -60,8 +60,10 @@ export interface Column {
 export interface GridModel {
   rows: Matrix['layers'];
   columns: Column[];
-  /** Cells that survive the filters, counted in matrix cells. */
+  /** Cells that survive the filters and sit on a listed layer: the cells the grid can draw. */
   visibleCells: number;
+  /** Cells that passed the filters but sit on a layer the matrix does not list, so they are not drawn. */
+  dropped: number;
   groups: string[];
 }
 
@@ -88,11 +90,17 @@ export function filterCells(cells: Cell[], filters: Filters): Slot[] {
 
 /** Layers as rows, domains as columns, grouped by path prefix; collapsed groups are one summed column. */
 export function buildGrid(matrix: Matrix, filters: Filters, expanded: ReadonlySet<string>): GridModel {
-  const slots = filterCells(matrix.cells, filters);
+  // A cell on a layer the matrix does not list has no row to sit in: drop it everywhere and count it.
+  const known = new Set(matrix.layers.map((layer) => layer.id));
+  const filtered = filterCells(matrix.cells, filters);
+  const slots = filtered.filter((slot) => known.has(slot.cell.layer));
+  const dropped = filtered.length - slots.length;
   const rank = new Map(matrix.domains.map((domain, index) => [domain, index]));
   const byDomain = new Map<string, Slot[]>();
   for (const slot of slots) {
-    byDomain.set(slot.cell.domain, [...(byDomain.get(slot.cell.domain) ?? []), slot]);
+    const list = byDomain.get(slot.cell.domain);
+    if (list) list.push(slot);
+    else byDomain.set(slot.cell.domain, [slot]);
   }
   const domains = [...byDomain.keys()].sort(
     (a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || a.localeCompare(b),
@@ -100,7 +108,9 @@ export function buildGrid(matrix: Matrix, filters: Filters, expanded: ReadonlySe
   const byGroup = new Map<string, string[]>();
   for (const domain of domains) {
     const group = domainGroup(domain);
-    byGroup.set(group, [...(byGroup.get(group) ?? []), domain]);
+    const list = byGroup.get(group);
+    if (list) list.push(domain);
+    else byGroup.set(group, [domain]);
   }
   const columns: Column[] = [];
   for (const [group, members] of byGroup) {
@@ -115,7 +125,7 @@ export function buildGrid(matrix: Matrix, filters: Filters, expanded: ReadonlySe
   }
   const used = new Set(slots.map((slot) => slot.cell.layer));
   const rows = [...matrix.layers].filter((layer) => used.has(layer.id)).sort((a, b) => a.order - b.order);
-  return { rows, columns, visibleCells: slots.length, groups: [...byGroup].filter(([, d]) => d.length > 1).map(([g]) => g) };
+  return { rows, columns, visibleCells: slots.length, dropped, groups: [...byGroup].filter(([, d]) => d.length > 1).map(([g]) => g) };
 }
 
 function domainColumn(domain: string, group: string, slots: Slot[], groupStart: boolean, collapsible: boolean): Column {
@@ -227,10 +237,65 @@ export function locate(grid: GridModel, cellId: string): Position | null {
   return null;
 }
 
-/** The position when it still holds a slot in this grid, else null. */
-export function validPosition(grid: GridModel, position: Position | null): Position | null {
+/** The keyboard cursor by identity, so it survives folds and filters that renumber the columns. */
+export interface Cursor {
+  /** Column key (`domain:<name>` or `group:<name>`). */
+  key: string;
+  /** The group the column belongs to; the way back after a fold or unfold. */
+  group: string;
+  layer: string;
+}
+
+export function cursorOf(grid: GridModel, position: Position | null): Cursor | null {
+  const column = position ? grid.columns[position.column] : undefined;
   const layer = position ? grid.rows[position.row]?.id : undefined;
-  return position && layer !== undefined && grid.columns[position.column]?.cells[layer] ? position : null;
+  return column && layer !== undefined && column.cells[layer] ? { key: column.key, group: column.group, layer } : null;
+}
+
+/**
+ * Where the cursor is in this grid. The same column when it still exists; otherwise its group: a folded
+ * domain lands on the group column, an unfolded group on its first domain in the row, or on the first
+ * cell of the group when that row is empty. Null when nothing of it is left.
+ */
+export function resolveCursor(grid: GridModel, cursor: Cursor | null): Position | null {
+  if (!cursor) return null;
+  const row = grid.rows.findIndex((candidate) => candidate.id === cursor.layer);
+  if (row < 0) return null;
+  const exact = grid.columns.findIndex((column) => column.key === cursor.key && column.cells[cursor.layer] !== undefined);
+  if (exact >= 0) return { column: exact, row };
+  const inGroup = grid.columns.flatMap((column, index) => (column.group === cursor.group ? [index] : []));
+  const sameRow = inGroup.find((index) => grid.columns[index]?.cells[cursor.layer] !== undefined);
+  if (sameRow !== undefined) return { column: sameRow, row };
+  for (const index of inGroup) {
+    const nearest = grid.rows.findIndex((candidate) => grid.columns[index]?.cells[candidate.id] !== undefined);
+    if (nearest >= 0) return { column: index, row: nearest };
+  }
+  return null;
+}
+
+export type KeyAction = Direction | 'activate' | 'fold';
+const KEY_DIRECTIONS: Record<string, Direction> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  Home: 'home',
+  End: 'end',
+};
+
+/** What a key does in the matrix. `g` folds only when pressed alone: Ctrl, Cmd and Alt belong to the browser. */
+export function keyAction(key: string, modifiers: { ctrl: boolean; meta: boolean; alt: boolean }): KeyAction | null {
+  const direction = KEY_DIRECTIONS[key];
+  if (direction) return direction;
+  if (key === 'Enter' || key === ' ') return 'activate';
+  if (key.toLowerCase() === 'g' && !modifiers.ctrl && !modifiers.meta && !modifiers.alt) return 'fold';
+  return null;
+}
+
+/** Escape in a text field edits that field (clear, then leave it); anywhere else it closes the inspector. */
+export function escapeAction(tag: string, text: string): 'clear' | 'blur' | 'close' {
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return text === '' ? 'blur' : 'clear';
+  return 'close';
 }
 
 // ---------------------------------------------------------------- impact
