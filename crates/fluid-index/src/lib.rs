@@ -56,6 +56,9 @@ mod model_bridge;
 mod model_rows;
 mod plugin_store;
 mod review_tab_plugins;
+mod structure_bridge;
+mod structure_matrix;
+mod structure_process;
 mod tags;
 mod task_files;
 mod tasks;
@@ -73,6 +76,14 @@ pub use plugin_store::{
 };
 pub use review_tab_plugins::{
     MAX_PLUGIN_MANIFEST_BYTES, plugins_dir, read_review_tab_plugins, read_review_tab_plugins_except,
+};
+pub use structure_bridge::{
+    MINIMUM_STRUCTURE_VERSION, STRUCTURE_ANALYZE_TIMEOUT, STRUCTURE_INSTALL_COMMAND,
+    StructureBridge, StructureBridgeError, StructureVersion, analyze_worktree,
+};
+pub use structure_matrix::{
+    StructureCell, StructureDomainNode, StructureEdgeGroup, StructureLayer, StructureMatrix,
+    StructureProject, StructureStats,
 };
 pub use task_files::{
     TaskWriteError, create_chat_task, create_local_task, next_local_number, update_local_task,
