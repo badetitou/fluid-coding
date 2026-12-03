@@ -13,7 +13,10 @@ export function StructureMap({ matrix, activeIndex, onActivate }: StructureMapPr
   const grid = matrixGrid(matrix);
   return (
     <div className="matrix-scroll">
-      <div className="matrix" role="group" aria-label="Structure matrix, layers by domains">
+      <div
+        className="matrix"
+        style={{ gridTemplateColumns: `110px repeat(${grid.domains.length}, minmax(74px, 1fr))` }}
+        role="group" aria-label="Structure matrix, layers by domains">
         <div className="matrix-corner" aria-hidden="true" />
         {grid.domains.map((domain) => (
           <div key={domain} className="matrix-domain">

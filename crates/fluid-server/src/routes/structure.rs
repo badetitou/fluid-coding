@@ -22,16 +22,20 @@ async fn analysed_root(state: &AppState) -> Result<PathBuf, ApiError> {
     })
 }
 
+/// `<dir>@<commit>` while the directory is clean, `None` when it has no clean commit to key on.
+async fn cache_key(root: PathBuf) -> Result<Option<String>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        clean_head_commit(&root).map(|head| format!("{}@{head}", root.display()))
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("structure cache check stopped: {error}")))
+}
+
 pub(super) async fn matrix(
     State(state): State<AppState>,
 ) -> Result<Json<StructureMatrix>, ApiError> {
     let root = analysed_root(&state).await?;
-    let probe = root.clone();
-    let key = tokio::task::spawn_blocking(move || {
-        clean_head_commit(&probe).map(|head| format!("{}@{head}", probe.display()))
-    })
-    .await
-    .map_err(|error| ApiError::internal(format!("structure cache check stopped: {error}")))?;
+    let key = cache_key(root.clone()).await?;
 
     if let Some(key) = &key
         && let Some(cached) = state.inner.structure.lock().await.get(key)
@@ -45,7 +49,11 @@ pub(super) async fn matrix(
         .map_err(|error| ApiError::internal(format!("structure analysis stopped: {error}")))?
         .map_err(structure_error)?;
     let matrix = Arc::new(matrix);
-    if let Some(key) = key {
+    // Store only if the checkout is still clean at the same commit: an edit made during the analysis
+    // would otherwise leave a dirty-state matrix under the clean key.
+    if let Some(key) = key
+        && cache_key(root).await? == Some(key.clone())
+    {
         state
             .inner
             .structure

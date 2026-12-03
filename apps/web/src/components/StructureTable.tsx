@@ -1,5 +1,5 @@
 import type { StructureMatrix } from '@fluid-coding/contracts';
-import { cellDegrees, cellLabel } from '../pages/structure/model';
+import { cellDegrees } from '../pages/structure/model';
 
 interface StructureTableProps {
   matrix: StructureMatrix;
@@ -33,11 +33,18 @@ export function StructureTable({ matrix, activeIndex, onActivate }: StructureTab
             <tr
               key={cell.id}
               data-active={activeIndex === index ? 'true' : 'false'}
+              aria-current={activeIndex === index ? 'true' : undefined}
               onMouseEnter={() => onActivate(index)}
-              onFocus={() => onActivate(index)}
             >
               <td>
-                <code>{cell.layer}</code>
+                <button
+                  type="button"
+                  className="cell-select"
+                  onClick={() => onActivate(index)}
+                  onFocus={() => onActivate(index)}
+                >
+                  <code>{cell.layer}</code>
+                </button>
               </td>
               <td>
                 <code>{cell.domain}</code>

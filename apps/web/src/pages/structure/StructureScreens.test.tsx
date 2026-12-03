@@ -4,6 +4,8 @@ import { mockStructureMatrix } from '../../mock/structureMatrix';
 import { ApiRequestError } from '../../api/client';
 import { StructureFailureState, StructureLoading } from './StructureStates';
 import { StructureView } from './StructureView';
+import { StructureTable } from '../../components/StructureTable';
+import { StructureMap } from '../../components/StructureMap';
 import { STRUCTURE_INSTALL_COMMAND, failureOf } from './model';
 
 describe('Structure screens', () => {
@@ -39,5 +41,20 @@ describe('Structure screens', () => {
 
   it('renders a loading state while the matrix is read', () => {
     expect(renderToStaticMarkup(<StructureLoading />)).toContain('Reading the Structure matrix');
+  });
+
+  it('sizes the grid columns from the domain count, not a fixed eight', () => {
+    const html = renderToStaticMarkup(
+      <StructureMap matrix={mockStructureMatrix} activeIndex={0} onActivate={() => undefined} />,
+    );
+    expect(html).toContain('grid-template-columns:110px repeat(2, minmax(74px, 1fr))');
+  });
+
+  it('lets a keyboard user select a table row through a button', () => {
+    const html = renderToStaticMarkup(
+      <StructureTable matrix={mockStructureMatrix} activeIndex={0} onActivate={() => undefined} />,
+    );
+    expect(html).toContain('<button type="button" class="cell-select"');
+    expect(html).toContain('aria-current="true"');
   });
 });

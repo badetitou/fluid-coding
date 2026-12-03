@@ -2,7 +2,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { STRUCTURE_INSTALL_COMMAND, STRUCTURE_REPO_URL, isStructureAbsent, type StructureFailure } from './model';
 
 export function StructureLoading() {
-  return <EmptyState title="Reading the Structure matrix" detail="Structure analyses the checkout once per commit." />;
+  return <EmptyState role="status" title="Reading the Structure matrix" detail="Structure analyses the checkout; the first read can take a little while." />;
 }
 
 /** A missing Structure is a setup step with its install command; any other failure shows its code. */
@@ -25,9 +25,10 @@ export function StructureFailureState({ failure }: { failure: StructureFailure }
   }
   return (
     <EmptyState
+      role="alert"
       title="The Structure matrix could not load"
       detail={failure.message}
-      action={failure.code ? <code>{failure.code}</code> : undefined}
+      action={failure.code ? <span>Code: <code>{failure.code}</code></span> : undefined}
     />
   );
 }
