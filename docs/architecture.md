@@ -92,7 +92,7 @@ app state. It is rebuilt as a whole when the active project changes or a marketp
 enabled or disabled. A manifest edited by hand shows up at the next rebuild or restart, not on the next
 request. Rebuilds keep the Model and Structure caches because the services are shared with app state. At
 build time the registry asks each installed process or wasm Analysis plugin for its result names, in
-parallel and under a 5 s deadline.
+parallel, each under the smaller of its own `timeoutMs` and 5 s.
 
 ### Installing a plugin
 
@@ -207,8 +207,8 @@ The server activates one at a time; `~/.fluid-coding/projects.json` lets the she
 - React 19 and Vite, no antd, one tokenized stylesheet and themes; no hardcoded colors in components.
 - Route-level code splitting; initial JS budget 160 KB gzip ([ADR-0053](./decisions/ADR-0053-bundle-budget-ui-standardisation.md)).
 - The review bar renders `GET /api/review/tabs` as given. A View is bound to an analysis result and drawn by
-  one of five renderers: `changes`, `session-analysis`, `structure-matrix`, `structure-graph` and
-  `plugin-result` (metrics, table or tree for any plugin result).
+  one of four renderers: `changes`, `session-analysis`, `structure-matrix` and `structure-graph`. A fifth,
+  `plugin-result` (metrics, table or tree for any plugin result), comes with #277.
 - Lists over 100 rows are virtualized; the matrix and graph draw only what is in view.
 - State: the URL for selection, a small store for server cache. No graph semantics in the client.
 - The agent dock is persistent across routes; its width is a browser-local preference.

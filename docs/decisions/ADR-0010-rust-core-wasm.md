@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-25
+- Reset note: `fluid-wasm` and the graph, matrix, impact and tags parts of `fluid-core` were removed by [ADR-0063](./ADR-0063-reset-foundations.md); the rule that survives is a pure `fluid-core` that compiles to wasm32.
 - Deciders: Benoit, fluid-coding team
 
 ## Context

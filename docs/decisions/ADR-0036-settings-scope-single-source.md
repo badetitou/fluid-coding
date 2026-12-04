@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-26
+- Reset note: ADR-0007, which it cites, is archived; the trust default now comes from ADR-0058.
 - Relates to: [ADR-0007](./archive/ADR-0007-change-brief-trust.md),
   [ADR-0011](./ADR-0011-task-tracking.md), [ADR-0021](./ADR-0021-forge-home-outside-workspace.md),
   [ADR-0022](./ADR-0022-general-settings-home.md), [ADR-0034](./ADR-0034-generated-contracts.md)

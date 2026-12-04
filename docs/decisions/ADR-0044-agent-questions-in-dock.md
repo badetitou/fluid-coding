@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-27
+- Reset note: ADR-0041 and ADR-0042 are archived; agents run through ACP (ADR-0054), not `opencode serve`.
 - Deciders: Benoit (to validate)
 - Extends: ADR-0042 (opencode runs through `opencode serve`) and ADR-0041 (streamed runs). `AgentPort`
   is unchanged; `AgentEvent` gains one variant.

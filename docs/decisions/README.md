@@ -1,8 +1,10 @@
 # Decision records
 
 ADRs in force. Start with 0063 (the reset) and 0064 (the kernel ports); the others describe features the
-reset kept. [`archive/`](./archive/) holds every earlier ADR that no kept part relies on: they are history,
-not rules, and come back only when a new ADR cites them.
+reset kept. [`archive/`](./archive/) holds the earlier ADRs whose decisions no longer govern the code: they are
+history, not rules, and a decision in them comes back only through a new ADR. A kept ADR may still cite an
+archived one as background; that citation is history too, and the kept ADR's own note says which of its
+parts the reset removed.
 
 An ADR is immutable once accepted. A changed decision gets a new ADR that supersedes the old one.
 

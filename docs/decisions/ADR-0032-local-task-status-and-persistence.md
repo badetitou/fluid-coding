@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-26
+- Reset note: ADR-0006, which it cites, is archived.
 - Deciders: Benoit (to validate)
 - Amends: [ADR-0011](./ADR-0011-task-tracking.md) (status set, local writes)
 

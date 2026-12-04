@@ -28,8 +28,8 @@ Read [STATUS.md](./STATUS.md) first, then this file. The design is in
    rules (`.structure/rules.toml`) are plain files. Caches go in gitignored `.fluid-coding/`.
 10. **Agents are guests.** They connect through the Agent port (ACP) and MCP tool servers. Never build a
     second, private tool loop.
-11. **Contracts before prose.** Wire types are Rust structs with serde; TypeScript types are generated or
-    mirrored by zod; shared fixtures are tested on both sides.
+11. **Contracts before prose.** Wire types are Rust structs with serde; TypeScript types are generated; zod
+    validates only untrusted input. Shared fixtures are tested on both sides.
 12. **No `any`, no silent failure, no panics in request paths.** Use `Result`, typed errors, tracing.
 13. **Small units.** React components ≤150 lines and ≤7 props, pure logic in `model.ts` with tests; Rust
     modules ≤300 lines.

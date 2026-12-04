@@ -2,7 +2,7 @@
 
 Updated: 2026-12-04. The reset ([ADR-0063](./docs/decisions/ADR-0063-reset-foundations.md),
 [ADR-0064](./docs/decisions/ADR-0064-kernel-ports.md)) is built through R4h; this docs step is R0. The
-steps are stacked pull requests (#247 to #273) that are still open, plus two parallel follow-ups (#276,
+steps are stacked pull requests (#247 to #273; open as of 2026-12-04), plus two parallel follow-ups (#276,
 #277). The design is in [docs/architecture.md](./docs/architecture.md).
 
 ## What works
@@ -71,8 +71,8 @@ Known gaps and follow-ups from the R1 to R4h pull requests.
 - **Flaky tests, history**: `task_fix_conflict` raced the background run's cleanup (fixed in #264, no retry);
   `task_local` and `tool_servers` flaked once in a parallel run (R4d). Runs since then (`cargo test -p
   fluid-server` three or four times in a row, R4f to R4h) passed. Watch for a new flake.
-- **Docs**: the design specs for Home, the Board and the workflow audit describe the pre-reset UI; they are
-  banner-marked or archived under `docs/archive/`.
+- **Docs**: the design specs for Home, the Board and the workflow audit describe the pre-reset UI; they carry a
+  "Historical" banner.
 - **Not verified by hand**: the R1 to R4h pull requests were checked by tests, the build and scripted curl
   runs against a built server. The installed `.app` walkthrough, pairing on a physical phone and a real
   Claude or Codex run are still to do.

@@ -3,6 +3,7 @@
 - Status: accepted; the `wasm` tier is superseded by ADR-0064 R4h (a server-hosted wasmtime module on the
   Analysis messages, no worker host, no "validated JSON" shape; see `docs/contracts/wasm-plugins.md`)
 - Date: 2026-11-25
+- Reset note: static language providers and deterministic narrative were removed by [ADR-0063](./ADR-0063-reset-foundations.md); the consent rules still apply.
 
 ## Context
 
