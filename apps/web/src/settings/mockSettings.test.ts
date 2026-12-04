@@ -7,7 +7,7 @@ describe('settings mock seam', () => {
     expect(before.selected).toBe('claude');
 
     const saved = await settingsApi.patchGeneral({
-      selected: 'codex',
+      defaultAgent: 'codex',
       commands: { opencode: 'opencode --print' },
     });
     expect(saved.selected).toBe('codex');

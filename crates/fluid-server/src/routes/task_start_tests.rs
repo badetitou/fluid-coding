@@ -36,6 +36,12 @@ fn pharo_workspace() -> std::path::PathBuf {
 async fn start_work_on_a_pharo_project_creates_no_worktree_and_says_why() {
     let path = pharo_workspace();
     let state = AppState::try_new_in(path.clone()).expect("state");
+    // The default agent is checked first; here it is usable, so the Pharo refusal is what answers.
+    let settings = crate::settings::GeneralSettings {
+        default_agent: Some("opencode".into()),
+        ..Default::default()
+    };
+    crate::settings::write(&state.inner.settings_path, &settings).expect("settings");
     let workspace = state.workspace().await;
     workspace
         .tasks

@@ -1,5 +1,5 @@
 //! `POST /api/tasks/{key}/comment` (step 5.1): a reviewer's comment on an in-review local task runs
-//! the Fluid Agent again in the task's existing worktree, and the task goes back to In Progress. When
+//! the default agent again in the task's existing worktree, and the task goes back to In Progress. When
 //! the run settles with an answer the task returns to In Review (see `agents::settle_background_run`).
 
 use axum::{
@@ -31,6 +31,7 @@ pub(crate) async fn comment_task(
     if comment.is_empty() {
         return Err(ApiError::bad_request("comment cannot be blank"));
     }
+    agents::check_default(&state).await?;
     let workspace = state.workspace().await;
     let task = workspace
         .tasks
@@ -90,15 +91,17 @@ pub(crate) async fn comment_task(
         files: context.files_to_read.clone(),
         brief: serde_json::to_value(&brief).ok(),
     };
-    let agent = agents::build(
-        agents::FLUID_ID,
-        &state.inner.settings_path,
-        Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
-    )
-    .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
+    let context = agents::RunContext {
+        cwd: Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
+        tools: Vec::new(),
+        telemetry_key: &conversation_id,
+        model: None,
+    };
+    let agent = agents::for_run(&state, None, context).await?;
+    let agent_id = agent.manifest().id;
     state.inner.chat_sessions.lock().await.start_run(
         &conversation_id,
-        agents::FLUID_ID,
+        &agent_id,
         &request,
         &crate::time::now_iso(),
     )?;
@@ -116,7 +119,7 @@ pub(crate) async fn comment_task(
         reused: worktree.reused,
         worktree: worktree.path.to_string_lossy().to_string(),
         conversation_id,
-        agent: agents::FLUID_ID.to_string(),
+        agent: agent_id,
     }))
 }
 

@@ -62,6 +62,12 @@ const initialGeneral = generalSettingsViewSchema.parse({
       source: 'default',
     },
   ],
+  agents: [
+    { id: 'opencode', label: 'opencode CLI', provider: 'opencode' },
+    { id: 'claude-code', label: 'Claude Code CLI', provider: 'claude' },
+    { id: 'codex', label: 'Codex CLI', provider: 'codex' },
+  ],
+  defaultAgent: 'claude-code',
   selected: 'claude',
   effectiveCommand: 'claude-agent-acp',
   railPosition: 'left',

@@ -184,7 +184,7 @@ pub(crate) fn start_work_workspace() -> PathBuf {
         crate::agents::scripted_agent_command("full"),
     );
     let settings = crate::settings::GeneralSettings {
-        selected: Some("opencode".into()),
+        default_agent: Some("opencode".into()),
         commands,
         ..Default::default()
     };
@@ -210,7 +210,7 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
     .await;
     assert_eq!(status, StatusCode::OK, "{started}");
     assert_eq!(started["branch"], "1-first-task");
-    assert_eq!(started["agent"], "fluid");
+    assert_eq!(started["agent"], "opencode");
     let worktree = PathBuf::from(started["worktree"].as_str().expect("worktree"));
     assert!(worktree.join("a.txt").exists());
     assert_eq!(

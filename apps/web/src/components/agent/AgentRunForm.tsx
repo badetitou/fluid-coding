@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode } from 'react';
-import type { GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
+import type { GeneralSettingsView } from '@fluid-coding/contracts';
 import { ChatField } from './ChatField';
 import { MODE_HINT_ID } from './modeModel';
 import { shouldSendOnEnter } from './composerModel';
@@ -13,7 +13,7 @@ interface AgentRunFormState {
 
 interface AgentRunFormActions {
   onPrompt(value: string): void;
-  onProvider(id: LlmProviderId): void;
+  onAgent(agentId: string): void;
   onModel(model: string): void;
   onRun(): void;
   onStop(): void;
@@ -36,7 +36,7 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
         placeholder: 'Ask about the codebase, fix an issue, or review your changes…', describedBy: MODE_HINT_ID,
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
-        onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}
+        onAgent: actions.onAgent, onModel: actions.onModel, onStop: actions.onStop }}
       controls={{ settings: state.settings, files: state.files }}
     />
   );

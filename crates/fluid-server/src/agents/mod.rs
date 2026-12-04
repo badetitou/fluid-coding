@@ -7,34 +7,29 @@
 
 mod access;
 mod acp;
+mod builtin;
 mod configured;
 pub(crate) mod fake;
-mod fluid;
+mod resolve;
+#[cfg(test)]
+mod resolve_tests;
 pub(crate) mod run_span;
 mod runs;
 pub(crate) mod tool_servers;
 
 pub(crate) use access::Workdir;
 pub(crate) use acp::answer_question;
+pub(crate) use builtin::builtin_agents;
 pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
-pub(crate) use fluid::FluidAgent;
+pub(crate) use resolve::{RunContext, check_default, for_run};
 pub(crate) use runs::{has_active_runs, stop_run};
 
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use fluid_core::{AgentEvent, AgentPort, AgentProgress, AgentResponse, PatchProposal, RunProgress};
 
-use crate::telemetry::{RunTelemetry, endpoint_port};
-
-pub(crate) const FLUID_ID: &str = "fluid";
 pub(crate) const FAKE_ID: &str = "fake";
-pub(crate) const OPENCODE_ID: &str = "opencode";
-pub(crate) const CLAUDE_CODE_ID: &str = "claude-code";
 
 /// A command that runs the scripted ACP test agent (`fixtures/acp/fake_agent.py`) in `mode`, for
 /// tests that need a real run through the adapter. Needs `python3`.
@@ -44,98 +39,6 @@ pub(crate) fn scripted_agent_command(mode: &str) -> String {
         "python3 {}/fixtures/acp/fake_agent.py {mode}",
         env!("CARGO_MANIFEST_DIR")
     )
-}
-
-/// The built-in agents the plugin registry binds at startup, in listing order. Each is a
-/// default-configured instance: runs still build their own adapter with `build` until R4b moves
-/// agent construction behind the registry.
-pub(crate) fn builtin_agents() -> Vec<Arc<dyn AgentPort>> {
-    vec![
-        Arc::new(FluidAgent::new(Path::new(""), None)),
-        Arc::new(FakeAgent),
-        Arc::new(configured_default(OPENCODE_ID, "opencode", "opencode CLI")),
-        Arc::new(configured_default(
-            CLAUDE_CODE_ID,
-            "claude",
-            "Claude Code CLI",
-        )),
-    ]
-}
-
-/// Resolves a plugin id to an adapter. `fluid` follows General settings; direct CLI ids keep their
-/// documented defaults so older callers and setup fixtures still work.
-pub(crate) fn build(
-    id: &str,
-    settings_path: &Path,
-    cwd: Option<Workdir>,
-) -> Option<Box<dyn AgentPort>> {
-    build_with_tools(id, settings_path, cwd, Vec::new())
-}
-
-/// Like `build`; `tools` are
-/// the project's MCP servers the run declares in `session/new` (ADR-0057).
-pub(crate) fn build_with_tools(
-    id: &str,
-    settings_path: &Path,
-    cwd: Option<Workdir>,
-    tools: Vec<tool_servers::McpServerSpec>,
-) -> Option<Box<dyn AgentPort>> {
-    let target = (settings_path, cwd, tools);
-    match id {
-        FLUID_ID => Some(Box::new(
-            FluidAgent::new(target.0, target.1).with_tool_servers(target.2),
-        )),
-        FAKE_ID => Some(Box::new(FakeAgent)),
-        OPENCODE_ID => configured(OPENCODE_ID, "opencode", "opencode CLI", target),
-        CLAUDE_CODE_ID => configured(CLAUDE_CODE_ID, "claude", "Claude Code CLI", target),
-        _ => None,
-    }
-}
-
-fn configured(
-    id: &str,
-    provider_id: &str,
-    label: &str,
-    (settings_path, cwd, tools): (&Path, Option<Workdir>, Vec<tool_servers::McpServerSpec>),
-) -> Option<Box<dyn AgentPort>> {
-    let settings = crate::settings::read(settings_path);
-    let default = crate::settings::model::PROVIDERS
-        .iter()
-        .find(|provider| provider.id == provider_id)?
-        .default_command;
-    let command = match settings.commands.get(provider_id) {
-        Some(saved) if !saved.trim().is_empty() => saved.clone(),
-        _ => default.to_string(),
-    };
-    Some(Box::new(ConfiguredAgent::new(acp::AcpConfig {
-        plugin_id: id.to_string(),
-        provider_id: provider_id.to_string(),
-        label: label.to_string(),
-        command,
-        model: settings.model_choices.get(provider_id).cloned(),
-        cwd,
-        telemetry: RunTelemetry::new(&settings, endpoint_port(), id),
-        run_key: None,
-        tool_servers: tools,
-    })))
-}
-
-fn configured_default(id: &str, provider_id: &str, label: &str) -> ConfiguredAgent {
-    ConfiguredAgent::new(acp::AcpConfig {
-        plugin_id: id.to_string(),
-        provider_id: provider_id.to_string(),
-        label: label.to_string(),
-        command: crate::settings::model::PROVIDERS
-            .iter()
-            .find(|provider| provider.id == provider_id)
-            .map(|provider| provider.default_command.to_string())
-            .unwrap_or_default(),
-        model: None,
-        cwd: None,
-        telemetry: RunTelemetry::disabled(),
-        run_key: None,
-        tool_servers: Vec::new(),
-    })
 }
 
 /// Advisory text in `AgentResponse.messages`; it never grants write permission by itself.
@@ -197,7 +100,7 @@ impl AgentProgress for ChannelProgress {
 /// checkpoint restore target a task worktree; `None` is the active project.
 pub(crate) async fn settle_background_run(
     state: crate::AppState,
-    agent: Box<dyn AgentPort>,
+    agent: Arc<dyn AgentPort>,
     request: fluid_core::AgentRequest,
     root: Option<PathBuf>,
 ) {
@@ -230,9 +133,6 @@ pub(crate) async fn settle_background_run(
             .as_ref()
             .ok()
             .map(|response| response.agent.as_str()),
-        crate::settings::read(&state.inner.settings_path)
-            .selected
-            .as_deref(),
     );
     let record = run_span::RunRecord {
         conversation: &conversation_id,
@@ -382,13 +282,6 @@ mod tests {
     use super::*;
     use fluid_core::{PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime};
 
-    fn registry() -> Vec<PluginManifest> {
-        builtin_agents()
-            .iter()
-            .map(|agent| agent.manifest())
-            .collect()
-    }
-
     #[test]
     fn web_view_manifest_round_trips_with_all_runtime_fields() {
         let manifest = PluginManifest {
@@ -423,7 +316,10 @@ mod tests {
 
     #[test]
     fn advertised_manifests_round_trip_with_runtime_metadata() {
-        let manifests = registry();
+        let manifests: Vec<PluginManifest> = builtin_agents()
+            .iter()
+            .map(|agent| agent.manifest())
+            .collect();
         assert_eq!(manifests.len(), 4);
         for manifest in &manifests {
             manifest.validate().expect("valid manifest");
@@ -435,11 +331,10 @@ mod tests {
             let decoded: PluginManifest = serde_json::from_str(&json).expect("deserialize");
             assert_eq!(&decoded, manifest);
         }
-        assert_eq!(manifests[0].id, FLUID_ID);
-        assert_eq!(manifests[1].id, FAKE_ID);
-        assert_eq!(manifests[1].runtime, PluginRuntime::Native);
-        assert!(manifests[1].permissions.is_empty());
-        for manifest in [&manifests[0], &manifests[2], &manifests[3]] {
+        assert_eq!(manifests[0].id, FAKE_ID);
+        assert_eq!(manifests[0].runtime, PluginRuntime::Native);
+        assert!(manifests[0].permissions.is_empty());
+        for manifest in &manifests[1..] {
             assert_eq!(
                 (manifest.runtime, manifest.host),
                 (PluginRuntime::Process, PluginHost::Server)
@@ -450,18 +345,5 @@ mod tests {
             );
             assert!(!manifest.entry.trim().is_empty() && manifest.slots.is_empty());
         }
-    }
-
-    #[test]
-    fn build_resolves_every_advertised_id() {
-        let path = Path::new("/tmp/fluid-agent-build-settings.json");
-        let ids = registry()
-            .into_iter()
-            .map(|manifest| manifest.id)
-            .collect::<Vec<_>>();
-        for id in ids {
-            assert!(build(&id, path, None).is_some(), "missing adapter for {id}");
-        }
-        assert!(build("unknown", path, None).is_none());
     }
 }

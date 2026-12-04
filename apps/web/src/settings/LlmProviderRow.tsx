@@ -4,28 +4,13 @@ import { Pill } from '../components/Pill';
 interface LlmProviderRowProps {
   provider: LlmProvider;
   command: string;
-  selected: boolean;
-  onSelect(): void;
   onCommand(value: string): void;
 }
 
-export function LlmProviderRow({
-  provider,
-  command,
-  selected,
-  onSelect,
-  onCommand,
-}: LlmProviderRowProps) {
+export function LlmProviderRow({ provider, command, onCommand }: LlmProviderRowProps) {
   return (
     <li className="llm-provider-row" data-provider={provider.id}>
       <label className="llm-provider-choice">
-        <input
-          type="radio"
-          name="llm-provider"
-          value={provider.id}
-          checked={selected}
-          onChange={onSelect}
-        />
         <strong>{provider.label}</strong>
       </label>
       <Pill tone={provider.detected ? 'good' : 'muted'} dot mono={false}>

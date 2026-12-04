@@ -65,13 +65,26 @@ Each step is its own PR.
 - R4g: process runtime contract for Analysis and Forge.
 - R4h: wasm runtime for Analysis.
 
+## Agent port (R4b)
+
+An agent is an ACP command in a manifest, not code. opencode, Claude Code and Codex are built-in `process`
+manifests (`config.provider`, `config.command`); an installed `process` agent carries its command in
+`config.command` (else `entry`) and is bound to the same `ConfiguredAgent` adapter. `fake` stays the native
+double. A run resolves its agent through `PortRegistry::agent(id)` and adds what only the run knows: the
+command saved in General settings (it overrides the manifest's), the chat's model, the cwd, the project's
+tool servers and the telemetry key. The registry holds the manifest, never the run context. General settings
+store `defaultAgent` (an agent id) in place of `selected`; a stored provider id migrates to its built-in agent,
+and a provider without one (Copilot, DeepSeek Harness) reads as no default. A run that names no agent uses the
+default; an unset, unregistered or unbound default is a typed refusal (`noDefaultAgent`,
+`unknownDefaultAgent`, `unboundDefaultAgent`), checked before a task start creates its worktree.
+
 ## Consequences
 
 - One listing answers "what is installed and what can run": `GET /api/plugins`.
 - Installed manifests written in the older review-tab shape (`kind: changes`, ...) load as `view` plugins on the
   `web` runtime until R4e replaces that shape.
-- The registry is rebuilt per request from the built-ins and the project's `.fluid/plugins/`; caching
-  waits until bound handles carry state (R4b).
-- Built-in agents are bound as default-configured instances; runs still build their adapter per request until
-  R4b.
+- The registry is built once at startup from the built-ins and the project's `.fluid/plugins/`, and kept in
+  app state. It is rebuilt as a whole when the active project changes or a marketplace plugin is installed,
+  enabled or disabled; a manifest edited by hand is picked up at the next of those events or restart.
+- Built-in agents are bound as default-configured instances (R4b, below).
 - Structure is listed unbound until the Analysis trait exists.

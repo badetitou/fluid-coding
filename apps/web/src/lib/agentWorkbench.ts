@@ -12,8 +12,7 @@ import type { ApplicablePatch } from './patches';
 import { clearSentText } from './chatInput';
 
 interface AgentWorkbenchState {
-  /** Stable virtual agent id; the provider behind it comes from General settings. */
-  pluginId: string;
+  /** The default agent (`settings.defaultAgent`) runs every message; the dock never names another. */
   settings: GeneralSettingsView | null;
   prompt: string;
   submittedPrompt: string | null;
@@ -30,7 +29,6 @@ interface AgentWorkbenchState {
 }
 
 export const initialAgentWorkbenchState: AgentWorkbenchState = {
-  pluginId: 'fluid',
   settings: null,
   prompt: '',
   submittedPrompt: null,
@@ -144,7 +142,6 @@ export function agentWorkbenchReducer(
     case 'reset':
       return {
         ...initialAgentWorkbenchState,
-        pluginId: state.pluginId,
         trust: state.trust,
         settings: state.settings,
         checkpoints: state.checkpoints,

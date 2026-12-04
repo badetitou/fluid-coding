@@ -19,7 +19,7 @@ fn request(trust: TrustMode) -> AgentRequest {
 
 fn config(command: &str) -> AcpConfig {
     AcpConfig {
-        plugin_id: "fluid".into(),
+        plugin_id: "claude-code".into(),
         provider_id: "claude".into(),
         label: "Claude".into(),
         command: command.into(),

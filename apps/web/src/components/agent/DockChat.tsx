@@ -50,7 +50,7 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef, onShowChan
           <>
             {state.turns.length === 0 && !state.submittedPrompt ? <ChatWelcome /> : null}
             <AgentActivity turns={state.turns} pendingPrompt={state.submittedPrompt}
-              agent={displayAgent(state.response?.agent ?? state.pluginId, identity)} busy={running}
+              agent={displayAgent(state.response?.agent ?? state.settings?.defaultAgent ?? undefined, identity)} busy={running}
               conversationId={state.activeConversationId} />
             {patches.length > 0 ? (
               <button type="button" className="change-summary" onClick={onShowChanges}>
@@ -70,12 +70,12 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef, onShowChan
       )}
       {intakeShown ? (
         <IntakeComposer controller={intake} inputRef={inputRef}
-          chat={{ settings: state.settings, error: null, setProvider: workbench.setProvider, setModel: workbench.setModel }} />
+          chat={{ settings: state.settings, error: null, setAgent: workbench.setAgent, setModel: workbench.setModel }} />
       ) : (
         <AgentRunForm state={{ settings: state.settings,
           prompt: state.prompt, busy: running, files: workspace.files.map((file) => file.path) }}
           actions={{ onPrompt: workbench.setPrompt,
-            onProvider: workbench.setProvider,
+            onAgent: workbench.setAgent,
             onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
           attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach}
             onRemove={workbench.removeAttachment} />} />

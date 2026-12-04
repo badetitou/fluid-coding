@@ -1,14 +1,17 @@
 //! Builds the kernel's plugin registry (ADR-0064): the built-in plugins and the manifests installed
 //! in the active project register through the same `PluginRegistry::register` path.
 
-use std::sync::Arc;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use fluid_core::{
-    ForgeKind, ForgePort, PluginRefusal, PluginRegistry, PluginSource, PortHandle,
+    ForgeKind, ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginSource, PortHandle,
     ReviewTabPluginFile, forge_manifest,
 };
 
-use crate::agents;
+use crate::{AppState, agents};
 
 /// Built-in plugins. `forge` is the service that backs both forge manifests; `None` lists them
 /// unbound (callers that only need manifests). A built-in the registry refuses is a programming
@@ -55,6 +58,26 @@ pub(crate) fn builtin_registry(
     (registry, refused)
 }
 
+/// Binds every installed agent that declares an ACP command to the same adapter the built-ins use.
+/// One without a command stays listed, unbound.
+fn bind_installed_agents(registry: &mut PluginRegistry) {
+    let unbound: Vec<_> = registry
+        .manifests(PluginKind::Agent)
+        .filter(|manifest| !registry.is_bound(&manifest.id))
+        .cloned()
+        .collect();
+    for manifest in unbound {
+        let id = manifest.id.clone();
+        let Some(agent) = agents::ConfiguredAgent::from_manifest(manifest) else {
+            tracing::warn!(plugin = %id, "installed agent declares no ACP command; left unbound");
+            continue;
+        };
+        if let Err(error) = registry.bind(&id, PortHandle::Agent(Arc::new(agent))) {
+            tracing::error!(plugin = %id, %error, "installed agent could not be bound");
+        }
+    }
+}
+
 /// Built-ins first, then the installed manifests. Every refusal is returned for the listing.
 pub(crate) fn build(
     forge: Option<Arc<dyn ForgePort>>,
@@ -62,13 +85,57 @@ pub(crate) fn build(
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
     let (mut registry, mut refused) = builtin_registry(forge);
     refused.extend(registry.load_installed(installed));
+    bind_installed_agents(&mut registry);
     (registry, refused)
+}
+
+/// The registry and what it refused, built once and kept in app state (ADR-0064). It is replaced as
+/// a whole when the active project or its installed plugins change.
+pub(crate) struct PluginSnapshot {
+    pub(crate) registry: PluginRegistry,
+    pub(crate) refused: Vec<PluginRefusal>,
+}
+
+/// The installed manifests of a project, minus the plugins the user switched off (those are not
+/// read at all). Unreadable settings are logged and every plugin is read as if enabled.
+pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
+    let disabled = match fluid_index::read_plugin_settings(root) {
+        Ok(settings) => settings.disabled,
+        Err(error) => {
+            tracing::warn!("plugin settings not applied: {}", error.message);
+            Default::default()
+        }
+    };
+    fluid_index::read_review_tab_plugins_except(root, &disabled)
+}
+
+/// Builds the registry for a project root (`None` before setup: built-ins only).
+pub(crate) fn snapshot(forge: Arc<dyn ForgePort>, root: Option<&Path>) -> PluginSnapshot {
+    let files = root.map(read_installed).unwrap_or_default();
+    let (registry, refused) = build(Some(forge), &files);
+    for refusal in &refused {
+        tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
+    }
+    PluginSnapshot { registry, refused }
+}
+
+/// Rebuilds the registry for `root` and swaps it into app state. Runs on a blocking thread: it reads
+/// the project's plugin files.
+pub(crate) async fn refresh(state: &AppState, root: Option<PathBuf>) {
+    let forge: Arc<dyn ForgePort> = state.inner.forge.clone();
+    let built = tokio::task::spawn_blocking(move || snapshot(forge, root.as_deref())).await;
+    match built {
+        Ok(next) => *state.inner.plugins.write().await = Arc::new(next),
+        Err(error) => {
+            tracing::error!(%error, "plugin registry rebuild stopped; keeping the old one")
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fluid_core::{PluginKind, PluginRefusalCode};
+    use fluid_core::PluginRefusalCode;
 
     fn file(path: &str, text: &str) -> ReviewTabPluginFile {
         ReviewTabPluginFile {
@@ -83,8 +150,9 @@ mod tests {
         assert!(refused.is_empty(), "{refused:?}");
         assert_eq!(
             registry.ids(PluginKind::Agent),
-            ["fluid", "fake", "opencode", "claude-code"]
+            ["fake", "opencode", "claude-code", "codex"]
         );
+        assert!(registry.agent("codex").is_some());
         assert_eq!(
             registry.ids(PluginKind::Forge),
             ["forge:github", "forge:gitlab"]
@@ -93,6 +161,32 @@ mod tests {
         assert!(registry.agent("fake").is_some());
         assert!(registry.forge("forge:github").is_none(), "no service given");
         assert!(!registry.is_bound("structure"));
+    }
+
+    #[test]
+    fn an_installed_agent_with_a_command_is_bound_and_one_without_is_listed_unbound() {
+        let (registry, refused) = build(
+            None,
+            &[
+                file(
+                    ".fluid/plugins/extra/plugin.json",
+                    r#"{"id":"extra-agent","label":"Extra","kind":"agent","version":"1.0.0","runtime":"process","entry":"extra-acp","config":{"command":"extra-acp --stdio"}}"#,
+                ),
+                file(
+                    ".fluid/plugins/empty/plugin.json",
+                    r#"{"id":"empty-agent","label":"Empty","kind":"agent","version":"1.0.0","runtime":"process"}"#,
+                ),
+            ],
+        );
+        assert!(refused.is_empty(), "{refused:?}");
+        assert!(registry.agent("extra-agent").is_some());
+        assert!(registry.manifest("empty-agent").is_some());
+        assert!(!registry.is_bound("empty-agent"));
+        assert_eq!(
+            registry.manifest("extra-agent").map(|m| m.label.as_str()),
+            Some("Extra"),
+            "the bound agent keeps the installed manifest"
+        );
     }
 
     #[test]

@@ -74,12 +74,6 @@ pub(crate) struct AcpConfig {
     pub(crate) tool_servers: Vec<McpServerSpec>,
 }
 
-impl AcpConfig {
-    pub(crate) fn program(&self) -> &str {
-        self.command.split_whitespace().next().unwrap_or_default()
-    }
-}
-
 /// Runs the agent command as one ACP session and returns its final answer. Progress, when given,
 /// receives text and tool calls as the agent streams them.
 pub(crate) fn run(

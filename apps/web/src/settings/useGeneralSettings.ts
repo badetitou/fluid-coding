@@ -122,7 +122,7 @@ export function useGeneralSettings(): GeneralSettingsController {
   }, [accept]);
 
   const select = useCallback(
-    (id: LlmProviderId) => applyChange({ kind: 'select', id }),
+    (id: string) => applyChange({ kind: 'select', id }),
     [applyChange],
   );
   const setTheme = useCallback((id: ThemeId) => applyChange({ kind: 'theme', id }), [applyChange]);

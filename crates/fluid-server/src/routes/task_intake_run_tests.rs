@@ -152,14 +152,14 @@ async fn a_background_run_shows_progress_then_settles_with_a_draft() {
     let prompt = build_prompt(&[user("Add CSV export")], &[]);
     let started = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         intake_request(&prompt),
         "Add CSV export",
     )
     .await
     .expect("start");
     assert!(started.conversation_id.starts_with("chat-"));
-    assert_eq!(started.agent, agents::FLUID_ID);
+    assert_eq!(started.agent, "intake-probe");
 
     let mut saw_progress = false;
     for _ in 0..100 {
@@ -216,7 +216,7 @@ async fn a_failed_run_settles_as_an_error_and_has_no_draft() {
     let state = test_support::state();
     let started = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: true }),
+        Arc::new(StreamingIntake { fail: true }),
         intake_request("Add export"),
         "Add export",
     )
@@ -240,7 +240,7 @@ async fn an_unfinished_run_has_no_result_yet() {
     let state = test_support::state();
     let started = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         intake_request("Add export"),
         "Add export",
     )
@@ -257,7 +257,7 @@ async fn a_question_answer_reaches_the_follow_up_in_the_same_conversation() {
     let state = test_support::state();
     let started = start_intake(
         &state,
-        Box::new(QuestionThenDraft),
+        Arc::new(QuestionThenDraft),
         intake_request("Add export"),
         "Add export",
     )
@@ -288,7 +288,7 @@ async fn a_question_answer_reaches_the_follow_up_in_the_same_conversation() {
     );
     let mut follow_up = intake_request(&follow_prompt);
     follow_up.conversation_id = Some(started.conversation_id.clone());
-    let next = start_intake(&state, Box::new(QuestionThenDraft), follow_up, answer)
+    let next = start_intake(&state, Arc::new(QuestionThenDraft), follow_up, answer)
         .await
         .expect("follow-up run");
     assert_eq!(next.conversation_id, started.conversation_id);
@@ -330,7 +330,7 @@ async fn the_turn_shows_the_users_words_not_the_transcript_prompt() {
     let prompt = build_prompt(&[user("Add CSV export")], &[]);
     let started = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         intake_request(&prompt),
         "Add CSV export",
     )

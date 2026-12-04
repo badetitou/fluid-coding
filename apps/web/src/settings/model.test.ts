@@ -23,15 +23,16 @@ describe('settings workspace model', () => {
 
   it('builds a minimal patch with only explicit changes', () => {
     const view = mockGeneralView();
-    expect(buildGeneralPatch(view, view.selected, {})).toEqual({});
+    expect(buildGeneralPatch(view, view.defaultAgent, {})).toEqual({});
     expect(buildGeneralPatch(view, 'codex', { claude: 'claude-agent-acp' })).toEqual({
-      selected: 'codex',
+      defaultAgent: 'codex',
     });
-    expect(buildGeneralPatch(view, view.selected, { codex: 'codex --full-access' })).toEqual({
+    expect(buildGeneralPatch(view, 'extra-agent', {})).toEqual({ defaultAgent: 'extra-agent' });
+    expect(buildGeneralPatch(view, view.defaultAgent, { codex: 'codex --full-access' })).toEqual({
       commands: { codex: 'codex --full-access' },
     });
-    expect(buildGeneralPatch(view, view.selected, { codex: '  ' })).toEqual({});
-    expect(buildGeneralPatch(view, view.selected, {}, view.theme, 'right')).toEqual({
+    expect(buildGeneralPatch(view, view.defaultAgent, { codex: '  ' })).toEqual({});
+    expect(buildGeneralPatch(view, view.defaultAgent, {}, view.theme, 'right')).toEqual({
       railPosition: 'right',
     });
   });
@@ -39,10 +40,10 @@ describe('settings workspace model', () => {
   it('builds and applies the machine-level Changes view mode patch', () => {
     const view = mockGeneralView();
     expect(
-      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, undefined, undefined, 'tree'),
+      buildGeneralPatch(view, view.defaultAgent, {}, view.theme, view.railPosition, undefined, undefined, 'tree'),
     ).toEqual({ changesViewMode: 'tree' });
     expect(
-      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, undefined, undefined, 'list'),
+      buildGeneralPatch(view, view.defaultAgent, {}, view.theme, view.railPosition, undefined, undefined, 'list'),
     ).toEqual({});
     const next = generalSettingsViewSchema.parse(
       applyPatchToView(view, { changesViewMode: 'tree' }),
@@ -54,13 +55,13 @@ describe('settings workspace model', () => {
   it('builds and applies the local trace settings patch', () => {
     const view = mockGeneralView();
     expect(
-      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, {
+      buildGeneralPatch(view, view.defaultAgent, {}, view.theme, view.railPosition, {
         sessionTracing: view.sessionTracing,
         captureGenAiContent: view.captureGenAiContent,
       }),
     ).toEqual({});
     expect(
-      buildGeneralPatch(view, view.selected, {}, view.theme, view.railPosition, {
+      buildGeneralPatch(view, view.defaultAgent, {}, view.theme, view.railPosition, {
         sessionTracing: false,
         captureGenAiContent: true,
       }),
@@ -92,11 +93,16 @@ describe('settings workspace model', () => {
     const view = mockGeneralView();
     const patch = buildGeneralPatch(view, 'opencode', { opencode: 'opencode --print' });
     const next = generalSettingsViewSchema.parse(applyPatchToView(view, patch));
+    expect(next.defaultAgent).toBe('opencode');
     expect(next.selected).toBe('opencode');
+    const installed = applyPatchToView(view, { defaultAgent: 'extra-agent' });
+    expect(installed.defaultAgent).toBe('extra-agent');
+    expect(installed.selected).toBeNull();
     expect(next.effectiveCommand).toBe('opencode --print');
     expect(next.providers.find((provider) => provider.id === 'opencode')?.source).toBe('override');
     expect(next.providers.find((provider) => provider.id === 'claude')?.source).toBe('default');
     expect(view.selected).toBe('claude');
+    expect(view.defaultAgent).toBe('claude-code');
   });
 });
 

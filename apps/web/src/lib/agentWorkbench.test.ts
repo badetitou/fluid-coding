@@ -33,7 +33,7 @@ describe('agentWorkbenchReducer', () => {
       type: 'run',
       value: response,
     });
-    expect(running.response?.agent).toBe('fluid');
+    expect(running.response?.agent).toBe('claude-code');
     expect(running.applied).toEqual([]);
 
     const patch = patchesFromResponse(running.response)[0];

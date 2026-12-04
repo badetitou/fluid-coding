@@ -30,9 +30,9 @@ function stableId(prefix: string, input: string): string {
 
 export function mockAgentPlugins() {
   return agentPluginsSchema.parse([
-    { id: 'fluid', label: 'Fluid Agent (demo)', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'local'] },
     { id: 'opencode', label: 'opencode', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
     { id: 'claude-code', label: 'Claude Code', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
+    { id: 'codex', label: 'Codex', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
   ]);
 }
 
@@ -60,7 +60,7 @@ export function mockAgentResponse(input: AgentRequest): AgentResponse {
     baseCheckpoint: 'cp-demo',
   });
   return agentResponseSchema.parse({
-    agent: 'fluid',
+    agent: 'claude-code',
     session: stableId('session', request.taskKey),
     patches: [patch],
     messages: [

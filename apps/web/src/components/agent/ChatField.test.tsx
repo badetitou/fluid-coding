@@ -9,7 +9,7 @@ const view: ChatFieldView = {
 };
 const actions: ChatFieldActions = {
   onChange: () => undefined, onSubmit: () => undefined, onKeyDown: () => undefined,
-  onProvider: () => undefined, onModel: () => undefined,
+  onAgent: () => undefined, onModel: () => undefined,
 };
 const controls: ChatFieldControls = {
   settings: mockGeneralView(),
@@ -28,7 +28,7 @@ describe('ChatField', () => {
     expect(markup).toContain('class="composer-input"');
     expect(markup).toContain('composer-prompt-mark');
     expect(markup).toContain('aria-label="Describe a task for this project"');
-    for (const label of ['LLM provider', 'Model', 'Workspace context']) {
+    for (const label of ['Agent', 'Model', 'Workspace context']) {
       expect(markup).toContain(`aria-label="${label}"`);
     }
     expect(markup).not.toContain('aria-label="Task and agent settings"');
@@ -46,6 +46,6 @@ describe('ChatField', () => {
   it('can keep the intake-only chips visible but disabled', () => {
     const markup = render({ contextDisabled: true });
     expect(markup).toMatch(/aria-label="Workspace context"[^>]*disabled/);
-    expect(markup).toContain('aria-label="LLM provider"');
+    expect(markup).toContain('aria-label="Agent"');
   });
 });

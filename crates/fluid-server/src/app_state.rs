@@ -33,6 +33,9 @@ pub(crate) struct Inner {
     pub(crate) setup: crate::setup::SetupContext,
     /// Constructed once; owns forge accounts and their server-side tokens.
     pub(crate) forge: Arc<ForgeService>,
+    /// The plugin registry (ADR-0064), built at startup and replaced when the active project or its
+    /// installed plugins change. Routes read it; none rebuilds it per request.
+    pub(crate) plugins: RwLock<Arc<crate::plugin_registry::PluginSnapshot>>,
     /// Machine-level settings path, resolved once so requests never depend on the working directory.
     pub(crate) settings_path: PathBuf,
     /// Serializes the read-modify-write of that file: concurrent patches from fields, dock or page
@@ -74,6 +77,11 @@ impl AppState {
 
     pub(crate) fn forge(&self) -> &ForgeService {
         &self.inner.forge
+    }
+
+    /// The plugin registry for one request; a rebuild during the request does not change it.
+    pub(crate) async fn plugins(&self) -> Arc<crate::plugin_registry::PluginSnapshot> {
+        self.inner.plugins.read().await.clone()
     }
 
     /// A stable view of the active project's derived facts for one request.
@@ -120,6 +128,15 @@ impl AppState {
             (demo::load()?.into(), "demo")
         };
         let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source));
+        let plugin_root = configured
+            .then(|| registry.active())
+            .flatten()
+            .map(|project| PathBuf::from(project.workspace_root));
+        let forge_port: Arc<dyn fluid_core::ForgePort> = forge.clone();
+        let plugins = Arc::new(crate::plugin_registry::snapshot(
+            forge_port,
+            plugin_root.as_deref(),
+        ));
         Ok(Self {
             inner: Arc::new(Inner {
                 workspace: RwLock::new(workspace),
@@ -132,6 +149,7 @@ impl AppState {
                 review: RwLock::new(None),
                 setup,
                 forge,
+                plugins: RwLock::new(plugins),
                 settings_path,
                 settings_write: Mutex::new(()),
                 sessions: RwLock::new(Vec::new()),

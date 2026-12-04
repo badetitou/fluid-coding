@@ -2,6 +2,7 @@ import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { DEFAULT_THEME_ID } from '../themes/applyTheme';
 import { ThemeSelect } from '../themes/ThemeSelect';
+import { DefaultAgentPicker } from './DefaultAgentPicker';
 import { LlmProviderRow } from './LlmProviderRow';
 import type { GeneralSettingsController } from './useGeneralSettings';
 
@@ -13,7 +14,7 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
   const {
     view,
     drafts,
-    selected,
+    defaultAgent,
     theme,
     setTheme = () => undefined,
     railPosition = 'left',
@@ -114,26 +115,25 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
           permanently. The remote branch is never touched.
         </p>
       </Panel>
-      <Panel
-        title="LLM providers"
-        subtitle="machine-level · detected from PATH"
-        actions={<Pill tone="accent">{view.effectiveCommand}</Pill>}
-      >
+      <DefaultAgentPicker
+        agents={view.agents}
+        value={defaultAgent}
+        command={view.effectiveCommand}
+        onChange={select}
+      />
+      <Panel title="LLM providers" subtitle="machine-level · detected from PATH">
         <ul className="llm-provider-list">
           {view.providers.map((provider) => (
             <LlmProviderRow
               key={provider.id}
               provider={provider}
               command={drafts[provider.id] ?? provider.command}
-              selected={selected === provider.id}
-              onSelect={() => select(provider.id)}
               onCommand={(value) => setCommand(provider.id, value)}
             />
           ))}
         </ul>
         <p className="settings-note">
-          Selection and overrides are stored outside the project. They never change deterministic
-          facts and never write to the repository.
+          Overrides are stored outside the project and never write to the repository.
         </p>
       </Panel>
 

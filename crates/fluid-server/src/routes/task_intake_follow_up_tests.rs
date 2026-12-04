@@ -6,7 +6,7 @@ use axum::{http::StatusCode, response::IntoResponse};
 
 use super::run_tests::{StreamingIntake, intake_request};
 use super::*;
-use crate::{agents, routes::test_support};
+use crate::routes::test_support;
 
 async fn wait_for_turns(
     state: &crate::AppState,
@@ -34,7 +34,7 @@ async fn a_follow_up_continues_the_same_conversation() {
     let state = test_support::state();
     let first = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         intake_request("Add export"),
         "Add export",
     )
@@ -46,7 +46,7 @@ async fn a_follow_up_continues_the_same_conversation() {
     follow_up.conversation_id = Some(first.conversation_id.clone());
     let second = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         follow_up,
         "Add export, board only",
     )
@@ -69,7 +69,7 @@ async fn a_follow_up_to_an_unknown_conversation_is_not_found() {
     request.conversation_id = Some("chat-missing".into());
     let error = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         request,
         "Add export",
     )
@@ -89,7 +89,7 @@ async fn a_follow_up_is_refused_while_the_previous_run_is_pending() {
         .await
         .start_run(
             "chat-pending-intake",
-            agents::FLUID_ID,
+            "fake",
             &request,
             "2026-11-27T10:00:00Z",
         )
@@ -98,7 +98,7 @@ async fn a_follow_up_is_refused_while_the_previous_run_is_pending() {
     follow_up.conversation_id = Some("chat-pending-intake".into());
     let error = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         follow_up,
         "And the board?",
     )
@@ -117,18 +117,13 @@ async fn a_follow_up_cannot_extend_another_conversation() {
         .chat_sessions
         .lock()
         .await
-        .start_run(
-            "chat-other-agent",
-            agents::FLUID_ID,
-            &other,
-            "2026-11-27T10:00:00Z",
-        )
+        .start_run("chat-other-agent", "fake", &other, "2026-11-27T10:00:00Z")
         .expect("other session");
     let mut follow_up = intake_request("And the board?");
     follow_up.conversation_id = Some("chat-other-agent".into());
     let error = start_intake(
         &state,
-        Box::new(StreamingIntake { fail: false }),
+        Arc::new(StreamingIntake { fail: false }),
         follow_up,
         "And the board?",
     )

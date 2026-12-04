@@ -5,56 +5,34 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use std::{path::PathBuf, sync::Arc};
+use std::path::PathBuf;
 
 use fluid_core::{
-    ForgePort, MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView,
-    PluginRefusal, PluginRegistry, PluginRegistryView, PluginToggle, ReviewTabPluginFile,
+    MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PluginRegistryView,
+    PluginToggle, ReviewTabPluginFile,
 };
 
 use super::review_tabs::project_root;
 use crate::{AppState, error::ApiError, marketplace, plugin_registry};
 
-/// The installed manifests of a project, minus the plugins the user switched off (those are not
-/// read at all). Unreadable settings are logged and every plugin is read as if enabled.
+/// The installed manifests of a project, for the review tabs (see `plugin_registry::read_installed`).
 pub(super) async fn installed_files(root: PathBuf) -> Result<Vec<ReviewTabPluginFile>, ApiError> {
-    tokio::task::spawn_blocking(move || {
-        let disabled = match fluid_index::read_plugin_settings(&root) {
-            Ok(settings) => settings.disabled,
-            Err(error) => {
-                tracing::warn!("plugin settings not applied: {}", error.message);
-                Default::default()
-            }
-        };
-        fluid_index::read_review_tab_plugins_except(&root, &disabled)
-    })
-    .await
-    .map_err(|error| ApiError::internal(format!("plugin discovery stopped: {error}")))
+    tokio::task::spawn_blocking(move || plugin_registry::read_installed(&root))
+        .await
+        .map_err(|error| ApiError::internal(format!("plugin discovery stopped: {error}")))
 }
 
-/// The kernel registry for the active project: built-ins plus its installed manifests. This is the
-/// one place routes look plugins up. Refusals are logged here and returned for the listing.
-pub(super) async fn load(
-    state: &AppState,
-) -> Result<(PluginRegistry, Vec<PluginRefusal>), ApiError> {
-    let files = match project_root(state).await {
-        Some(root) => installed_files(root).await?,
-        None => Vec::new(),
-    };
-    let forge: Arc<dyn ForgePort> = state.inner.forge.clone();
-    let (registry, refused) = plugin_registry::build(Some(forge), &files);
-    for refusal in &refused {
-        tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
-    }
-    Ok((registry, refused))
+/// `GET /api/plugins`: the six ports and what is registered on each, read from the registry kept in
+/// app state.
+pub(super) async fn list(State(state): State<AppState>) -> Json<PluginRegistryView> {
+    let plugins = state.plugins().await;
+    Json(plugins.registry.view(plugins.refused.clone()))
 }
 
-/// `GET /api/plugins`: the six ports and what is registered on each.
-pub(super) async fn list(
-    State(state): State<AppState>,
-) -> Result<Json<PluginRegistryView>, ApiError> {
-    let (registry, refused) = load(&state).await?;
-    Ok(Json(registry.view(refused)))
+/// Installing, enabling or disabling a plugin changes what the project has installed.
+async fn reload(state: &AppState) {
+    let root = project_root(state).await;
+    plugin_registry::refresh(state, root).await;
 }
 
 async fn active_root(state: &AppState) -> Result<std::path::PathBuf, ApiError> {
@@ -79,7 +57,9 @@ pub(super) async fn install(
     Path(id): Path<String>,
 ) -> Result<Json<MarketplacePlugin>, ApiError> {
     let root = active_root(&state).await?;
-    Ok(Json(marketplace::install(root, id).await?))
+    let installed = marketplace::install(root, id).await?;
+    reload(&state).await;
+    Ok(Json(installed))
 }
 
 /// `POST /api/plugins/{id}/enable`.
@@ -104,7 +84,9 @@ async fn set_enabled(
     enabled: bool,
 ) -> Result<Json<PluginToggle>, ApiError> {
     let root = active_root(state).await?;
-    Ok(Json(marketplace::set_enabled(root, id, enabled).await?))
+    let toggle = marketplace::set_enabled(root, id, enabled).await?;
+    reload(state).await;
+    Ok(Json(toggle))
 }
 
 #[cfg(test)]
@@ -162,7 +144,11 @@ mod tests {
                 .iter()
                 .all(|a| a["bound"] == true && a["source"] == "builtin")
         );
-        assert!(agents.iter().any(|a| a["manifest"]["id"] == "fake"));
+        let agent_ids: Vec<&str> = agents
+            .iter()
+            .filter_map(|a| a["manifest"]["id"].as_str())
+            .collect();
+        assert_eq!(agent_ids, ["fake", "opencode", "claude-code", "codex"]);
         let forges = ports[4]["plugins"].as_array().expect("forges");
         assert!(forges.iter().all(|f| f["bound"] == true));
         let analyses = ports[1]["plugins"].as_array().expect("analyses");
@@ -196,7 +182,20 @@ mod tests {
             .iter()
             .filter_map(|a| a["id"].as_str())
             .collect();
-        assert_eq!(ids, ["fluid", "fake", "opencode", "claude-code"]);
+        assert_eq!(
+            ids,
+            ["fake", "opencode", "claude-code", "codex", "extra-agent"]
+        );
+        let (_, listing) = get_on(&app, "/api/plugins").await;
+        let extra = listing["ports"][3]["plugins"]
+            .as_array()
+            .and_then(|agents| agents.iter().find(|a| a["manifest"]["id"] == "extra-agent"))
+            .expect("extra agent listed")
+            .clone();
+        assert_eq!(
+            (extra["bound"].clone(), extra["source"].clone()),
+            (true.into(), "installed".into())
+        );
         let _ = fs::remove_dir_all(root);
     }
 }

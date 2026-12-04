@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
-import {
-  llmProviderIdSchema,
-  type GeneralSettingsView,
-  type LlmProviderId,
-} from '@fluid-coding/contracts';
+import type { GeneralSettingsView } from '@fluid-coding/contracts';
+import { agentOptions } from '../../settings/agentOptions';
 import { DEFAULT_MODEL, providerModel } from '../../settings/model';
 import { Icon } from '../Icon';
 
@@ -20,7 +17,7 @@ export interface AgentControlsState {
 }
 
 interface AgentControlsActions {
-  onProvider(id: LlmProviderId): void;
+  onAgent(agentId: string): void;
   onModel(model: string): void;
   onToggleContext(): void;
   onRun(): void;
@@ -45,16 +42,17 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
       <div className="composer-chips">
         <label className="composer-chip composer-chip-select" data-kind="provider">
           <select
-            aria-label="LLM provider"
-            value={settings?.selected ?? ''}
+            aria-label="Agent"
+            value={settings?.defaultAgent ?? ''}
             disabled={!settings}
-            onChange={(event) => actions.onProvider(llmProviderIdSchema.parse(event.target.value))}
+            onChange={(event) => actions.onAgent(event.target.value)}
           >
             {!settings ? <option value="">loading…</option> : null}
-            {settings && !settings.selected ? <option value="">choose provider</option> : null}
-            {settings?.providers.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}</option>
-            ))}
+            {settings
+              ? agentOptions(settings.agents, settings.defaultAgent).map((item) => (
+                  <option key={item.id} value={item.id} disabled={item.id === ''}>{item.label}</option>
+                ))
+              : null}
           </select>
         </label>
         <label className="composer-chip composer-chip-select" data-kind="model">

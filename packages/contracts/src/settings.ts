@@ -37,9 +37,23 @@ export type RailPosition = z.infer<typeof railPositionSchema>;
 export const changesViewModeSchema = z.enum(['list', 'tree']);
 export type ChangesViewMode = z.infer<typeof changesViewModeSchema>;
 
+/** An agent the plugin registry can run (ADR-0064), offered by the default-agent picker. */
+export const agentChoiceSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  // The provider whose command and model a built-in ACP agent uses; null for an installed agent.
+  provider: llmProviderIdSchema.nullable().default(null),
+});
+export type AgentChoice = z.infer<typeof agentChoiceSchema>;
+
 export const generalSettingsViewSchema = z.object({
   version: z.literal(1),
   providers: z.array(llmProviderSchema),
+  // Bound agents of the registry; the picker lists these.
+  agents: z.array(agentChoiceSchema).default([]),
+  // The agent that runs when none is named; null until the user picks one.
+  defaultAgent: z.string().nullable().default(null),
+  // The provider behind the default agent when it is a built-in ACP agent; derived by the server.
   selected: llmProviderIdSchema.nullable(),
   effectiveCommand: z.string(),
   // Older servers omit it; the machine-level default matches the server model.
@@ -57,7 +71,8 @@ export const generalSettingsViewSchema = z.object({
 export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 
 export const generalSettingsPatchSchema = z.object({
-  selected: llmProviderIdSchema.nullable().optional(),
+  // An agent id from the registry; null clears the default.
+  defaultAgent: z.string().nullable().optional(),
   commands: z.partialRecord(llmProviderIdSchema, z.string()).optional(),
   // Drops these providers' command overrides, so their ACP default applies again.
   clearCommands: z.array(llmProviderIdSchema).optional(),

@@ -13,7 +13,7 @@ function controller(): GeneralSettingsController {
   return {
     view: mockGeneralView(),
     drafts: {},
-    selected: 'claude',
+    defaultAgent: 'claude-code',
     saving: false,
     saved: false,
     error: null,

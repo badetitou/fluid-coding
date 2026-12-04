@@ -6,7 +6,6 @@ import {
   type ChatTurn,
   type CheckpointSummary,
   type GeneralSettingsPatch,
-  type LlmProviderId,
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
 import { settingsApi } from '../api/settings';
@@ -38,7 +37,7 @@ export interface AgentWorkbenchController {
   removeAttachment(id: string): void;
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
-  setProvider(id: LlmProviderId): void;
+  setAgent(agentId: string): void;
   setModel(model: string): void;
   reset(): void;
   openSession(id: string): Promise<void>;
@@ -109,8 +108,8 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     }
   }, []);
 
-  const setProvider = useCallback(
-    (id: LlmProviderId) => { void changeSettings({ selected: id }); },
+  const setAgent = useCallback(
+    (id: string) => { void changeSettings({ defaultAgent: id }); },
     [changeSettings],
   );
 
@@ -145,7 +144,9 @@ export function useAgentWorkbench(): AgentWorkbenchController {
         model: selectedModel(state.settings),
         attachments: chips.attachments,
       });
-      const started = await codingApi.startAgent(state.pluginId, request);
+      const agentId = state.settings?.defaultAgent;
+      if (!agentId) throw new Error('Choose an agent above before sending a message.');
+      const started = await codingApi.startAgent(agentId, request);
       chips.clear();
       dispatch({ type: 'sent', value: prompt });
       const session = await codingApi.chatSession(started.conversationId);
@@ -160,7 +161,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     } finally {
       dispatch({ type: 'busy', value: false });
     }
-  }, [state.busy, taskKey, state.prompt, state.trust, state.pluginId, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips]);
+  }, [state.busy, taskKey, state.prompt, state.trust, state.settings, state.activeConversationId, workspace.files, reloadSessions, chips]);
 
   // The run keeps going on the server until its process ends; the pending turn then settles as failed
   // ("stopped by the user") and the poll above shows it, so this only reports whether a run was in flight.
@@ -190,7 +191,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     removeAttachment: chips.remove,
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => dispatch({ type: 'trust', value }),
-    setProvider,
+    setAgent,
     setModel,
     reset: () => dispatch({ type: 'reset' }),
     openSession,

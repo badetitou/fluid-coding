@@ -1,9 +1,9 @@
-//! Task intake: a chat with the Fluid Agent that turns an idea into an issue draft.
+//! Task intake: a chat with the default agent that turns an idea into an issue draft.
 //!
 //! The agent only proposes. Nothing is created here; the web client posts the accepted draft to
 //! `POST /api/tasks`, which keeps forge routing and validation in one place (ADR-0035).
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use axum::{
     Json,
@@ -80,12 +80,16 @@ pub(crate) async fn intake(
 ) -> Result<Json<IntakeStart>, ApiError> {
     validate_messages(&request.messages).map_err(ApiError::bad_request)?;
     normalize_set(&mut request.current_set).map_err(ApiError::bad_request)?;
-    let agent = agents::build(
-        agents::FLUID_ID,
-        &state.inner.settings_path,
-        active_workspace(&state).await.map(agents::Workdir::Project),
-    )
-    .ok_or_else(|| ApiError::internal("the Fluid Agent is not available"))?;
+    let context = agents::RunContext {
+        cwd: active_workspace(&state).await.map(agents::Workdir::Project),
+        tools: Vec::new(),
+        telemetry_key: request
+            .conversation_id
+            .as_deref()
+            .unwrap_or(INTAKE_TASK_KEY),
+        model: None,
+    };
+    let agent = agents::for_run(&state, None, context).await?;
     let prompt = build_prompt(&request.messages, &request.current_set);
     // validate_messages guarantees the last message is the user's, so its words are what the user typed.
     let words = request
@@ -114,10 +118,11 @@ pub(crate) async fn intake(
 /// `root` stays `None`: an intake run never moves a task to review.
 pub(crate) async fn start_intake(
     state: &AppState,
-    agent: Box<dyn AgentPort>,
+    agent: Arc<dyn AgentPort>,
     mut request: AgentRequest,
     words: &str,
 ) -> Result<IntakeStart, ApiError> {
+    let agent_id = agent.manifest().id;
     let conversation_id = match request.conversation_id.take() {
         Some(id) => {
             check_follow_up(state, &id).await?;
@@ -133,7 +138,7 @@ pub(crate) async fn start_intake(
         .await
         .start_run_with_title(
             &conversation_id,
-            agents::FLUID_ID,
+            &agent_id,
             &request,
             words,
             &crate::time::now_iso(),
@@ -141,7 +146,7 @@ pub(crate) async fn start_intake(
         )?;
     let started = IntakeStart {
         conversation_id: conversation_id.clone(),
-        agent: agents::FLUID_ID.to_string(),
+        agent: agent_id,
     };
     tokio::spawn(agents::settle_background_run(
         state.clone(),

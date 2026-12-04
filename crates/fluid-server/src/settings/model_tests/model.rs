@@ -5,7 +5,7 @@ use crate::settings::model::{claude_models, is_valid_model_name};
 fn defaults_have_five_known_providers_and_no_selection() {
     let settings = GeneralSettings::default();
     assert_eq!(settings.version, 1);
-    assert_eq!(settings.selected, None);
+    assert_eq!(settings.default_agent, None);
     assert!(settings.commands.is_empty());
     assert_eq!(settings.theme, DEFAULT_THEME);
     assert_eq!(settings.rail_position, RailPosition::Left);
@@ -52,13 +52,15 @@ fn theme_ids_are_stable_and_validated() {
 #[test]
 fn patch_distinguishes_absent_from_null_and_ignores_unknown_keys() {
     let empty: GeneralSettingsPatch = serde_json::from_str(r#"{"unrelated":true}"#).expect("patch");
-    assert_eq!(empty.selected, None);
+    assert_eq!(empty.default_agent, None);
     assert_eq!(empty.theme, None);
     assert_eq!(empty.rail_position, None);
-    let clear: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":null}"#).expect("patch");
-    assert_eq!(clear.selected, Some(None));
-    let set: GeneralSettingsPatch = serde_json::from_str(r#"{"selected":"codex"}"#).expect("patch");
-    assert_eq!(set.selected, Some(Some("codex".into())));
+    let clear: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"defaultAgent":null}"#).expect("patch");
+    assert_eq!(clear.default_agent, Some(None));
+    let set: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"defaultAgent":"codex"}"#).expect("patch");
+    assert_eq!(set.default_agent, Some(Some("codex".into())));
     let themed: GeneralSettingsPatch =
         serde_json::from_str(r#"{"theme":"high-contrast"}"#).expect("patch");
     assert_eq!(themed.theme.as_deref(), Some("high-contrast"));
@@ -71,7 +73,7 @@ fn patch_distinguishes_absent_from_null_and_ignores_unknown_keys() {
 fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     let mut settings = GeneralSettings::default();
     let patch = GeneralSettingsPatch {
-        selected: Some(Some("opencode".into())),
+        default_agent: Some(Some("opencode".into())),
         commands: BTreeMap::from([("codex".into(), " codex --full-access ".into())]),
         clear_commands: Vec::new(),
         model_choices: BTreeMap::new(),
@@ -83,7 +85,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         changes_view_mode: None,
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
-    assert_eq!(settings.selected.as_deref(), Some("opencode"));
+    assert_eq!(settings.default_agent.as_deref(), Some("opencode"));
     assert_eq!(settings.theme, "badetitou-dark");
     assert_eq!(settings.rail_position, RailPosition::Right);
     assert!(!settings.session_tracing, "tracing can be disabled");
@@ -97,7 +99,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     );
 
     let unknown = GeneralSettingsPatch {
-        selected: Some(Some("gemini".into())),
+        default_agent: Some(Some("not an id!".into())),
         commands: BTreeMap::new(),
         clear_commands: Vec::new(),
         model_choices: BTreeMap::new(),
@@ -109,10 +111,10 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         changes_view_mode: None,
     };
     assert!(apply_patch(&mut settings, &unknown).is_err());
-    assert_eq!(settings.selected.as_deref(), Some("opencode"));
+    assert_eq!(settings.default_agent.as_deref(), Some("opencode"));
 
     let unknown_theme = GeneralSettingsPatch {
-        selected: None,
+        default_agent: None,
         commands: BTreeMap::new(),
         clear_commands: Vec::new(),
         model_choices: BTreeMap::new(),
@@ -127,7 +129,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     assert_eq!(settings.theme, "badetitou-dark");
 
     let unknown_command_id = GeneralSettingsPatch {
-        selected: None,
+        default_agent: None,
         commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
         clear_commands: Vec::new(),
         model_choices: BTreeMap::new(),
@@ -150,7 +152,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         "claude \"x\"",
     ] {
         let patch = GeneralSettingsPatch {
-            selected: None,
+            default_agent: None,
             commands: BTreeMap::from([("claude".into(), command.into())]),
             clear_commands: Vec::new(),
             model_choices: BTreeMap::new(),
@@ -166,7 +168,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     assert!(!settings.commands.contains_key("claude"));
 
     let clear = GeneralSettingsPatch {
-        selected: Some(None),
+        default_agent: Some(None),
         commands: BTreeMap::new(),
         clear_commands: Vec::new(),
         model_choices: BTreeMap::new(),
@@ -178,7 +180,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         changes_view_mode: None,
     };
     apply_patch(&mut settings, &clear).expect("clear");
-    assert_eq!(settings.selected, None);
+    assert_eq!(settings.default_agent, None);
 }
 
 #[test]
@@ -188,7 +190,7 @@ fn selection_resolves_to_an_overridable_command() {
     assert_eq!(provider_label("unknown"), None);
 
     let mut settings = GeneralSettings {
-        selected: Some("claude".into()),
+        default_agent: Some("claude-code".into()),
         ..GeneralSettings::default()
     };
     assert_eq!(
@@ -293,7 +295,7 @@ fn changes_view_mode_defaults_to_list_and_survives_a_round_trip() {
 fn claude_lists_known_models_and_keeps_the_acp_command() {
     assert_eq!(claude_models(), ["opus", "sonnet", "haiku"]);
     let initial = GeneralSettings {
-        selected: Some("claude".into()),
+        default_agent: Some("claude-code".into()),
         ..GeneralSettings::default()
     };
     assert_eq!(
@@ -368,13 +370,39 @@ fn a_saved_ollama_selection_reads_as_no_selection() {
     )
     .expect("settings");
     let settings = sanitize(value).expect("an old file still loads");
-    assert_eq!(settings.selected, None);
+    assert_eq!(settings.default_agent, None);
     assert!(settings.commands.is_empty());
     assert_eq!(settings.theme, "solarized-dark", "other settings survive");
     assert_eq!(selected_command(&settings), None);
     let patch: GeneralSettingsPatch =
-        serde_json::from_str(r#"{"selected":"ollama"}"#).expect("patch");
+        serde_json::from_str(r#"{"defaultAgent":"ollama run"}"#).expect("patch");
     assert!(apply_patch(&mut GeneralSettings::default(), &patch).is_err());
+}
+
+#[test]
+fn a_saved_provider_selection_migrates_to_the_matching_agent() {
+    let read = |text: &str| {
+        let value: GeneralSettings = serde_json::from_str(text).expect("settings");
+        sanitize(value).expect("an old file still loads")
+    };
+    for (stored, agent) in [
+        ("claude", Some("claude-code")),
+        ("opencode", Some("opencode")),
+        ("codex", Some("codex")),
+        ("copilot", None),
+        ("dsh", None),
+    ] {
+        let settings = read(&format!(r#"{{"version":1,"selected":"{stored}"}}"#));
+        assert_eq!(settings.default_agent.as_deref(), agent, "{stored}");
+    }
+    let current = read(r#"{"version":1,"defaultAgent":"extra-agent"}"#);
+    assert_eq!(current.default_agent.as_deref(), Some("extra-agent"));
+    let written = serde_json::to_string(&current).expect("serialize");
+    assert!(
+        written.contains(r#""defaultAgent":"extra-agent""#),
+        "{written}"
+    );
+    assert!(!written.contains("selected"), "{written}");
 }
 
 #[test]

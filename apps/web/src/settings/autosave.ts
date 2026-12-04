@@ -11,7 +11,8 @@ import { applyPatchToView, buildGeneralPatch, type CommandDrafts, type TracingDr
 /** Local state: a confirmed server view plus the edits already shown to the user. */
 export interface GeneralSettingsState {
   view: GeneralSettingsView;
-  selected: LlmProviderId | null;
+  /** The default agent id from the registry. */
+  defaultAgent: string | null;
   drafts: CommandDrafts;
   theme: ThemeId;
   railPosition: RailPosition;
@@ -21,7 +22,7 @@ export interface GeneralSettingsState {
 }
 
 export type GeneralSettingsChange =
-  | { kind: 'select'; id: LlmProviderId }
+  | { kind: 'select'; id: string }
   | { kind: 'theme'; id: ThemeId }
   | { kind: 'rail'; position: RailPosition }
   | { kind: 'tracing'; patch: Partial<TracingDraft> }
@@ -39,7 +40,7 @@ interface GeneralSettingsTransition {
 export function initialGeneralState(view: GeneralSettingsView): GeneralSettingsState {
   return {
     view,
-    selected: view.selected,
+    defaultAgent: view.defaultAgent,
     drafts: {},
     theme: view.theme,
     railPosition: view.railPosition,
@@ -55,7 +56,7 @@ export function initialGeneralState(view: GeneralSettingsView): GeneralSettingsS
 function reduce(state: GeneralSettingsState, change: GeneralSettingsChange): GeneralSettingsState {
   switch (change.kind) {
     case 'select':
-      return { ...state, selected: change.id };
+      return { ...state, defaultAgent: change.id };
     case 'theme':
       return { ...state, theme: change.id };
     case 'rail':
@@ -74,7 +75,7 @@ function reduce(state: GeneralSettingsState, change: GeneralSettingsChange): Gen
 function patchFor(state: GeneralSettingsState): GeneralSettingsPatch {
   return buildGeneralPatch(
     state.view,
-    state.selected,
+    state.defaultAgent,
     state.drafts,
     state.theme,
     state.railPosition,

@@ -68,19 +68,19 @@ describe('settings API seam in server mode', () => {
   });
 
   it('sends an explicit patch on save and parses the response', async () => {
-    transport.sendJson.mockResolvedValueOnce({ ...general, selected: 'codex', effectiveCommand: 'codex' });
-    const next = await settingsApi.patchGeneral({ selected: 'codex', commands: { claude: 'claude -p' } });
-    expect(generalSettingsViewSchema.parse(next).selected).toBe('codex');
+    transport.sendJson.mockResolvedValueOnce({ ...general, defaultAgent: 'codex', effectiveCommand: 'codex' });
+    const next = await settingsApi.patchGeneral({ defaultAgent: 'codex', commands: { claude: 'claude -p' } });
+    expect(generalSettingsViewSchema.parse(next).defaultAgent).toBe('codex');
     expect(transport.sendJson).toHaveBeenCalledWith(
       '/settings/general',
       'PATCH',
-      { selected: 'codex', commands: { claude: 'claude -p' } },
+      { defaultAgent: 'codex', commands: { claude: 'claude -p' } },
     );
   });
 
   it('rejects invalid server payloads before they reach the UI', async () => {
     transport.getJson.mockResolvedValueOnce({ ...general, version: 2 });
     await expect(settingsApi.general()).rejects.toThrow();
-    expect(() => settingsApi.patchGeneral({ selected: 'gemini' as never })).toThrow();
+    expect(() => settingsApi.patchGeneral({ defaultAgent: 7 as never })).toThrow();
   });
 });

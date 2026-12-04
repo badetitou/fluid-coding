@@ -78,7 +78,7 @@ async fn a_comment_reruns_the_agent_in_the_same_worktree_and_returns_to_review()
     .await;
     assert_eq!(status, StatusCode::OK, "{sent}");
     assert_eq!(sent["branch"], "1-first-task");
-    assert_eq!(sent["agent"], "fluid");
+    assert_eq!(sent["agent"], "opencode");
     assert_eq!(sent["reused"], true);
     assert_eq!(sent["worktree"], started["worktree"]);
 
