@@ -9,11 +9,11 @@ use std::{
 
 use fluid_core::{
     AnalysisPort, ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry,
-    PluginRuntime, PortHandle, ReviewTabPluginFile, WorkspacePort, escapes_plugin_dir,
-    parse_installed_manifest,
+    PortHandle, ReviewTabPluginFile, WorkspacePort, escapes_plugin_dir, parse_installed_manifest,
 };
 
 use super::{
+    bind::{leave_unbound, waiting_processes},
     builtin_registry_with,
     process::{bind_installed_analyses, bind_installed_forges},
 };
@@ -25,19 +25,19 @@ pub(super) fn bind_installed_agents(
     registry: &mut PluginRegistry,
     plugin_dirs: &BTreeMap<String, PathBuf>,
 ) {
-    let unbound: Vec<_> = registry
-        .manifests(PluginKind::Agent)
-        .filter(|manifest| {
-            manifest.runtime == PluginRuntime::Process && !registry.is_bound(&manifest.id)
-        })
-        .cloned()
-        .collect();
-    for manifest in unbound {
+    for manifest in waiting_processes(registry, PluginKind::Agent) {
         let id = manifest.id.clone();
         let dir = plugin_dirs.get(&id).map(PathBuf::as_path);
-        if agents::manifest_command(&manifest).is_some_and(|command| escapes_plugin_dir(&command)) {
-            tracing::warn!(plugin = %id, "installed agent command leaves its directory; left unbound");
-            registry.note_unbound(&id, ESCAPES_PLUGIN_DIR);
+        let command = agents::manifest_command(&manifest);
+        if command.as_deref().is_some_and(escapes_plugin_dir) {
+            leave_unbound(registry, &id, ESCAPES_PLUGIN_DIR);
+            continue;
+        }
+        if command
+            .as_deref()
+            .is_some_and(|command| agents::escapes_through_link(command, dir))
+        {
+            leave_unbound(registry, &id, agents::LINK_ESCAPES_PLUGIN_DIR);
             continue;
         }
         let Some(agent) = agents::ConfiguredAgent::from_manifest(manifest, dir) else {
@@ -53,14 +53,7 @@ pub(super) fn bind_installed_agents(
 /// Binds every installed `process` Tools plugin whose config carries a command. One without a
 /// command stays listed, unbound, with the reason.
 fn bind_installed_tools(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<String, PathBuf>) {
-    let unbound: Vec<_> = registry
-        .manifests(PluginKind::Tools)
-        .filter(|manifest| {
-            manifest.runtime == PluginRuntime::Process && !registry.is_bound(&manifest.id)
-        })
-        .cloned()
-        .collect();
-    for manifest in unbound {
+    for manifest in waiting_processes(registry, PluginKind::Tools) {
         let id = manifest.id.clone();
         let dir = plugin_dirs.get(&id).map(PathBuf::as_path);
         match agents::ConfiguredTools::from_manifest(manifest, dir) {
@@ -69,10 +62,7 @@ fn bind_installed_tools(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<St
                     tracing::error!(plugin = %id, %error, "installed tool server could not be bound");
                 }
             }
-            Err(reason) => {
-                tracing::warn!(plugin = %id, reason, "installed tool server left unbound");
-                registry.note_unbound(&id, reason);
-            }
+            Err(reason) => leave_unbound(registry, &id, reason),
         }
     }
 }

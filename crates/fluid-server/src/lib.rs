@@ -31,6 +31,7 @@ mod pairing;
 mod plugin_registry;
 mod process_path;
 mod process_plugin;
+mod process_spawn;
 mod projects;
 mod review;
 mod routes;

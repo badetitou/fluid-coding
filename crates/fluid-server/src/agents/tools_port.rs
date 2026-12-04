@@ -10,7 +10,7 @@ use fluid_core::{
     ToolsPort,
 };
 
-use super::configured::in_plugin_dir;
+use super::configured::{LINK_ESCAPES_PLUGIN_DIR, escapes_through_link, in_plugin_dir};
 
 /// Id of the built-in PLexus plugin; also the server name, so tools show as `mcp__pharo__*`.
 pub(crate) const PHARO_ID: &str = "pharo";
@@ -29,6 +29,9 @@ impl ConfiguredTools {
         plugin_dir: Option<&Path>,
     ) -> Result<Self, &'static str> {
         let mut config = ToolServerConfig::from_manifest(&manifest)?;
+        if escapes_through_link(&config.decl.program, plugin_dir) {
+            return Err(LINK_ESCAPES_PLUGIN_DIR);
+        }
         config.decl.program = in_plugin_dir(&config.decl.program, plugin_dir);
         Ok(Self { manifest, config })
     }

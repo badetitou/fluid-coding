@@ -81,17 +81,24 @@ impl ModelIndex {
     /// (no `base`), or the files of `git diff <base>`. Sorted. A root outside git has none.
     pub fn changed_paths(&self, base: Option<&str>) -> Result<Vec<String>, String> {
         let mut paths: Vec<String> = match base {
-            None => self
-                .workspace()
-                .checkout_state(self.root())
-                .map(|state| {
-                    state
-                        .dirty
-                        .iter()
-                        .map(|path| path.to_string_lossy().into_owned())
-                        .collect()
-                })
-                .unwrap_or_default(),
+            None => match self.workspace().checkout_state(self.root()) {
+                Some(state) => state
+                    .dirty
+                    .iter()
+                    .map(|path| path.to_string_lossy().into_owned())
+                    .collect(),
+                // A root outside git has no change set; a checkout whose status cannot be read is
+                // a failure, not an empty change set.
+                None if !self.root().join(".git").exists() => Vec::new(),
+                None => {
+                    let message = format!(
+                        "git could not report the changes of `{}`",
+                        self.root().display()
+                    );
+                    tracing::warn!("{message}");
+                    return Err(message);
+                }
+            },
             Some(base) => {
                 let patch = self
                     .workspace()
@@ -247,6 +254,10 @@ mod tests {
         let (root, index) = index("paths");
         assert_eq!(index.changed_paths(None), Ok(Vec::new()));
         assert!(index.changed_paths(Some("main")).is_err());
+        // A checkout whose git state cannot be read fails; it does not answer "nothing changed".
+        fs::create_dir(root.join(".git")).expect("fake git dir");
+        let error = index.changed_paths(None).expect_err("git cannot read it");
+        assert!(error.contains("could not report"), "{error}");
         let _ = fs::remove_dir_all(root);
     }
 }

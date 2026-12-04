@@ -21,7 +21,9 @@ mod tools_port;
 pub(crate) use access::Workdir;
 pub(crate) use acp::answer_question;
 pub(crate) use builtin::builtin_agents;
-pub(crate) use configured::{ConfiguredAgent, manifest_command};
+pub(crate) use configured::{
+    ConfiguredAgent, LINK_ESCAPES_PLUGIN_DIR, escapes_through_link, in_plugin_dir, manifest_command,
+};
 pub(crate) use fake::FakeAgent;
 pub(crate) use resolve::{RunContext, check_default, for_run};
 pub(crate) use runs::{has_active_runs, stop_run};

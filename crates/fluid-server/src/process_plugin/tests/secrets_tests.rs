@@ -4,7 +4,7 @@
 use fluid_core::{ForgeError, ForgePort};
 use serde_json::Value;
 
-use crate::process_plugin::running::allowed_env;
+use crate::process_spawn::allowed_env;
 
 use super::{
     capture,
@@ -71,6 +71,41 @@ async fn a_protocol_error_line_that_holds_the_token_is_redacted() {
         .expect_err("not JSON");
     assert_clean(&error, &logs.text());
     assert!(error.to_string().contains("token=***"), "{error}");
+}
+
+#[tokio::test]
+async fn a_token_across_the_stderr_cut_does_not_leak_as_a_prefix() {
+    let (logs, _guard) = capture();
+    let error = forge(&["leakcut"], ALL)
+        .list_reviews(&credentials(), None)
+        .await
+        .expect_err("the plugin dies");
+    for text in [error.to_string(), logs.text()] {
+        // No whole token and no prefix of it (`fixt...`): stderr is redacted before it is cut.
+        assert!(
+            !text.contains("fixt"),
+            "a prefix of the token leaked: {text}"
+        );
+        assert!(text.contains("***"), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn a_token_across_the_snippet_cut_does_not_leak_as_a_prefix() {
+    let error = forge(&["leaklinecut"], ALL)
+        .list_reviews(&credentials(), None)
+        .await
+        .expect_err("not JSON");
+    let text = error.to_string();
+    assert!(
+        text.contains("process") || text.contains("protocol"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("fixt"),
+        "a prefix of the token leaked: {text}"
+    );
+    assert!(text.contains("***"), "{text}");
 }
 
 #[test]

@@ -31,28 +31,88 @@ pub(super) async fn ready_model(name: &str) -> (PathBuf, Arc<ModelService>) {
     )
     .expect("source");
     let model = Arc::new(ModelService::default());
+    activate_ready(&model, &root).await;
+    (root, model)
+}
+
+/// Points `model` at `root` and waits until it is ready.
+pub(super) async fn activate_ready(model: &Arc<ModelService>, root: &std::path::Path) {
     model
-        .activate(root.clone(), Arc::new(fluid_index::GitWorkspace))
+        .activate(root.to_path_buf(), Arc::new(fluid_index::GitWorkspace))
         .await;
     let deadline = Instant::now() + Duration::from_secs(60);
     while model.status().await.state != ModelState::Ready {
         assert!(Instant::now() < deadline, "the model never became ready");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    (root, model)
 }
 
 pub(super) fn plugin(mode: &str, model: &Arc<ModelService>) -> ProcessAnalysis {
-    let manifest = manifest(
-        "refstats",
-        "analysis",
-        "ref_analysis.py",
-        &[mode],
-        json!({}),
-        &[],
-    );
+    plugin_with(&[mode], json!({}), model)
+}
+
+/// A reference plugin run as `ref_analysis.py <args...>`, with extra manifest `config`.
+pub(super) fn plugin_with(
+    args: &[&str],
+    config: serde_json::Value,
+    model: &Arc<ModelService>,
+) -> ProcessAnalysis {
+    let manifest = manifest("refstats", "analysis", "ref_analysis.py", args, config, &[]);
     let spec = spec_of(&manifest);
     ProcessAnalysis::discover(manifest, spec, model.clone()).expect("discovered")
+}
+
+#[tokio::test]
+async fn the_process_runs_in_the_plugin_directory_with_its_env_and_args_as_given() {
+    let (root, model) = ready_model("echo").await;
+    let analysis = plugin_with(
+        &["echo", "a b", "--flag=1"],
+        json!({ "env": { "REF_EXTRA": "from-manifest" } }),
+        &model,
+    );
+    let data = data(
+        analysis
+            .run(AnalysisRequest::new("refstats.report"))
+            .await
+            .expect("answer"),
+    );
+    let cwd = PathBuf::from(data["cwd"].as_str().expect("cwd"));
+    assert_eq!(
+        cwd.canonicalize().expect("cwd exists"),
+        super::fixture_dir().canonicalize().expect("plugin dir"),
+        "cwd is the plugin directory, not the project or the server's"
+    );
+    assert_eq!(data["argv"], json!(["echo", "a b", "--flag=1"]));
+    assert_eq!(data["refExtra"], "from-manifest");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn every_failure_of_the_process_is_a_typed_analysis_error_with_its_code() {
+    let (root, model) = ready_model("modes").await;
+    let cases = [
+        ("slow", json!({ "timeoutMs": 1500 }), "process_timeout"),
+        (
+            "huge",
+            json!({ "maxOutputBytes": 2048 }),
+            "process_output_too_large",
+        ),
+        ("garbage", json!({}), "process_protocol_error"),
+        ("wrongid", json!({}), "process_protocol_error"),
+        ("crash", json!({}), "process_crashed"),
+    ];
+    for (mode, config, code) in cases {
+        let result = plugin_with(&[mode], config, &model)
+            .run(AnalysisRequest::new("refstats.report"))
+            .await;
+        match result {
+            Err(AnalysisError::Internal {
+                code: Some(got), ..
+            }) => assert_eq!(got, code, "{mode}"),
+            other => panic!("{mode}: expected {code}, got {other:?}"),
+        }
+    }
+    let _ = fs::remove_dir_all(root);
 }
 
 fn data(output: AnalysisOutput) -> serde_json::Value {

@@ -9,6 +9,8 @@ It is the plugin id `refforge`, kind `forge`, serving one repository `acme/app`.
   dump      like ok, and writes what it saw to FILE: its argv, its environment and the token it
             received in the params, so a test can check the token reached the params only
   leak      writes the token to stderr and answers an error whose message holds it
+  leakcut   writes the token across byte 4096 of stderr and exits 3
+  leaklinecut  answers a non-JSON line with the token across its 120th character
   leakline  writes a line with the token that is not JSON, in place of the answer
   pid       like ok, and writes the process id to FILE
 
@@ -64,6 +66,16 @@ def handle(request):
         sys.stderr.write("rejecting token " + token + "\n")
         sys.stderr.flush()
         send({"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32000, "message": "bad token " + token}})
+        return
+    if MODE == "leakcut" and token is not None:
+        # The token straddles the 4096-byte mark of stderr, then the process dies.
+        sys.stderr.write("x" * 4090 + token + "\n")
+        sys.stderr.flush()
+        sys.exit(3)
+    if MODE == "leaklinecut" and token is not None:
+        # The token straddles the 120th character of a line that is not JSON.
+        sys.stdout.write("y" * 115 + token + "\n")
+        sys.stdout.flush()
         return
     if MODE == "leakline" and token is not None:
         sys.stdout.write("token=" + token + "\n")

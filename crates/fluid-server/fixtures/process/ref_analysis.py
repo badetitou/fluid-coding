@@ -16,6 +16,8 @@ kernel's limits can be tested:
   badversion  answers the handshake with another protocolVersion
   badid       answers the handshake with another id
   badkind     answers the handshake with another kind
+  echo        answers the run with its cwd, its argv (MODE onwards) and REF_EXTRA from its env
+  flaky-handshake  answers the handshake with another id once the file named by REF_FLAG exists
   hangresults answers the handshake, then never lists its results
   unknown     answers `analysis/run` with "method not found"
 
@@ -28,7 +30,7 @@ import sys
 import time
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else "ok"
-if len(sys.argv) > 2:
+if len(sys.argv) > 2 and MODE != "echo":
     with open(sys.argv[2], "w") as pid_file:
         pid_file.write(str(os.getpid()))
 
@@ -54,6 +56,8 @@ def initialize(request):
         hello["id"] = "someone-else"
     elif MODE == "badkind":
         hello["kind"] = "forge"
+    elif MODE == "flaky-handshake" and os.path.exists(os.environ.get("REF_FLAG", "")):
+        hello["id"] = "someone-else"
     reply(request, hello)
 
 
@@ -75,7 +79,15 @@ def report(params):
 
 
 def run(request):
-    if MODE == "slow":
+    if MODE == "echo":
+        # What the process saw: its working directory, its args as given, a manifest env value.
+        reply(request, {"state": "ready", "data": {
+            "cwd": os.getcwd(),
+            "argv": sys.argv[1:],
+            "refExtra": os.environ.get("REF_EXTRA"),
+            "hasGithubToken": "GITHUB_TOKEN" in os.environ,
+        }})
+    elif MODE == "slow":
         time.sleep(60)
     elif MODE == "huge":
         sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": "x" * 200000}) + "\n")

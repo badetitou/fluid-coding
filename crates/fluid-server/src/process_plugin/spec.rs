@@ -9,7 +9,10 @@ use std::{
 
 use fluid_core::{PluginKind, PluginManifest, ToolServerConfig};
 
-use crate::process_path::resolve_program;
+use crate::{
+    agents::{LINK_ESCAPES_PLUGIN_DIR, escapes_through_link, in_plugin_dir},
+    process_path::resolve_program,
+};
 
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const MIN_TIMEOUT_MS: u64 = 50;
@@ -58,12 +61,14 @@ impl ProcessSpec {
         let server = ToolServerConfig::from_manifest(manifest).map_err(str::to_string)?;
         let config = manifest.config.clone().unwrap_or_default();
         let command = server.decl.program;
-        let program = match plugin_dir {
-            Some(dir) if command.contains('/') && !Path::new(&command).is_absolute() => {
-                dir.join(&command)
-            }
-            _ if command.contains('/') => PathBuf::from(&command),
-            _ => resolve_program(&command),
+        if escapes_through_link(&command, plugin_dir) {
+            return Err(LINK_ESCAPES_PLUGIN_DIR.to_string());
+        }
+        // The rule agents and tools use: a relative program resolves in the plugin directory.
+        let program = if command.contains('/') {
+            PathBuf::from(in_plugin_dir(&command, plugin_dir))
+        } else {
+            resolve_program(&command)
         };
         let timeout = limit(&config, "timeoutMs")
             .unwrap_or(DEFAULT_TIMEOUT_MS)
@@ -136,6 +141,40 @@ mod tests {
         )
         .expect_err("refused");
         assert_eq!(refused, ESCAPES_PLUGIN_DIR);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_out_of_the_plugin_directory_is_refused_for_every_port() {
+        let base = std::env::temp_dir().join(format!("fluid-link-{}", std::process::id()));
+        let dir = base.join("plugin");
+        let outside = base.join("outside.sh");
+        std::fs::create_dir_all(&dir).expect("dir");
+        std::fs::write(&outside, "#!/bin/sh\n").expect("outside");
+        std::os::unix::fs::symlink(&outside, dir.join("run.sh")).expect("link");
+        std::fs::write(dir.join("real.sh"), "#!/bin/sh\n").expect("real");
+        let config = |program: &str| serde_json::json!({ "command": program });
+        let refused = ProcessSpec::from_manifest(
+            &manifest(PluginKind::Analysis, config("./run.sh")),
+            Some(&dir),
+        )
+        .expect_err("a link out is refused");
+        assert_eq!(refused, LINK_ESCAPES_PLUGIN_DIR);
+        // The same rule, as agents and tools call it.
+        assert!(escapes_through_link("./run.sh --acp", Some(&dir)));
+        assert!(!escapes_through_link("./real.sh", Some(&dir)));
+        assert!(!escapes_through_link("./missing.sh", Some(&dir)));
+        let tools = manifest(PluginKind::Tools, config("./run.sh"));
+        let tools = crate::agents::ConfiguredTools::from_manifest(tools, Some(&dir));
+        assert_eq!(tools.err(), Some(LINK_ESCAPES_PLUGIN_DIR));
+        assert!(
+            ProcessSpec::from_manifest(
+                &manifest(PluginKind::Forge, config("./real.sh")),
+                Some(&dir)
+            )
+            .is_ok()
+        );
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

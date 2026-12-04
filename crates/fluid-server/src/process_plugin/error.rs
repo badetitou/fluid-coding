@@ -12,6 +12,8 @@ const SNIPPET_CHARS: usize = 120;
 pub(crate) enum ProcessError {
     /// The program could not be started.
     Spawn { message: String },
+    /// Too many plugin processes are running; this call waited and gave up.
+    Busy { limit: usize },
     /// The plugin answered `initialize` with another protocol version, id or kind than expected.
     Handshake {
         field: &'static str,
@@ -41,6 +43,7 @@ impl ProcessError {
     pub(crate) fn code(&self) -> &'static str {
         match self {
             Self::Spawn { .. } => "process_spawn_failed",
+            Self::Busy { .. } => "process_busy",
             Self::Handshake { .. } => "process_handshake_mismatch",
             Self::Timeout { .. } => "process_timeout",
             Self::OutputTooLarge { .. } => "process_output_too_large",
@@ -57,10 +60,11 @@ impl ProcessError {
     }
 
     pub(crate) fn protocol(redactor: &Redactor, reason: &str, line: &[u8]) -> Self {
-        let text = String::from_utf8_lossy(line);
+        // Redact the whole line, then cut: a secret that straddles the cut must not leak as a prefix.
+        let text = redactor.apply(&String::from_utf8_lossy(line));
         let snippet: String = text.trim().chars().take(SNIPPET_CHARS).collect();
         Self::Protocol {
-            reason: redactor.apply(&format!("{reason}: `{snippet}`")),
+            reason: format!("{reason}: `{snippet}`"),
         }
     }
 }
@@ -69,6 +73,10 @@ impl fmt::Display for ProcessError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Spawn { message } => write!(f, "cannot start the plugin process: {message}"),
+            Self::Busy { limit } => write!(
+                f,
+                "{limit} plugin processes are already running; try again in a moment"
+            ),
             Self::Handshake {
                 field,
                 expected,
@@ -149,6 +157,7 @@ mod tests {
             }
             .code(),
             ProcessError::Timeout { millis: 1 }.code(),
+            ProcessError::Busy { limit: 1 }.code(),
             ProcessError::OutputTooLarge { limit: 1 }.code(),
             ProcessError::Protocol { reason: "x".into() }.code(),
             ProcessError::Crashed {

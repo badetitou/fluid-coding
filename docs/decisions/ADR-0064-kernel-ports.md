@@ -212,12 +212,15 @@ token is in the params only and redacted, raw and JSON-escaped, from stderr, err
 lines before they reach a log or an error body; tests assert it is absent from argv, env, logs and errors.
 
 An Analysis plugin reads the Model through a **snapshot**: `ModelIndex::ensure_snapshot` writes the Model with
-`model-core`'s own serialization to `.fluid-coding/cache/model/snapshot-<run>-<generation>.json`, atomically
-(temp file, rename), once per Model generation and reused by every call on it; a new generation replaces it.
-The run's start time is in the name because the generation counter restarts at zero with the server. The call
-also carries the root, the review base and the change set (`changedPaths`). The registry asks a new plugin for
-its result names (`analysis/results`) once, when it builds, on its own thread; a plugin that does not answer
-stays unbound. Open points: a View bound to a process result is listed in the review bar but unbound ("no
+`model-core`'s own serialization to `.fluid-coding/cache/model/snapshot-<run>-r<revision>.json`, atomically
+(temp file, rename), once per Model revision and reused by every call on it. The revision is a process-unique
+counter read under the index lock; the newest 2 files of the run are kept for calls still reading the previous
+one, and files of earlier runs go once older than 60 s. The process runs without the server's environment
+(an allowlist plus the manifest's `env`), at most 8 run at once (`process_busy` otherwise), a symlink out of
+the plugin directory is refused, and on non-unix only the direct child is killed. A checkout whose git status
+cannot be read fails the call instead of sending an empty change set. The call also carries the root, the review base and the change set (`changedPaths`). The registry asks a new plugin for
+its result names (`analysis/results`) once, when it builds, in parallel on their own threads and each under
+at most 5 s; a plugin that does not answer stays unbound with the reason. Open points: a View bound to a process result is listed in the review bar but unbound ("no
 renderer draws it"), as the web ships renderers for its four kinds only; `repository_slug` is matched on
 `config.host`, `issue_task` is not offered, and the routes still pick a Forge by `forge:<provider>`, so an
 installed process Forge is bound and callable through the registry but not yet chosen for an account.

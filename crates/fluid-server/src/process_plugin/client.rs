@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::{ChildStdin, ChildStdout},
-    time::timeout,
+    sync::Semaphore,
+    time::{Duration, timeout},
 };
 
 use super::{
@@ -47,7 +48,34 @@ pub(crate) async fn call(
     params: Value,
     secrets: &[String],
 ) -> Result<Value, ProcessError> {
+    call_limited(&SPAWNS, SPAWN_WAIT, spec, method, params, secrets).await
+}
+
+/// Plugin processes running at once, across every plugin and every call.
+pub(crate) const MAX_PROCESSES: usize = 8;
+/// How long a call waits for a free slot before it answers `process_busy`.
+const SPAWN_WAIT: Duration = Duration::from_secs(5);
+static SPAWNS: Semaphore = Semaphore::const_new(MAX_PROCESSES);
+
+/// Like `call`, with the slots to take one from and how long to wait for it.
+pub(super) async fn call_limited(
+    slots: &Semaphore,
+    wait: Duration,
+    spec: &ProcessSpec,
+    method: &str,
+    params: Value,
+    secrets: &[String],
+) -> Result<Value, ProcessError> {
     let redactor = Redactor::new(secrets);
+    // The permit is held until the process is gone: it is dropped when this function returns.
+    let _slot = match timeout(wait, slots.acquire()).await {
+        Ok(Ok(permit)) => permit,
+        _ => {
+            return Err(ProcessError::Busy {
+                limit: MAX_PROCESSES,
+            });
+        }
+    };
     let (running, stdin, stdout) = Running::spawn(spec)?;
     let outcome = timeout(
         spec.timeout,
@@ -69,6 +97,34 @@ pub(crate) async fn call(
     };
     log_outcome(spec, method, &stderr, result.as_ref().err());
     result
+}
+
+/// One call from synchronous code (the registry build asks a new plugin for its results). It runs
+/// on its own thread with its own runtime, so it is safe inside or outside the server's runtime.
+pub(crate) fn call_blocking(
+    spec: &ProcessSpec,
+    method: &str,
+    params: Value,
+    secrets: &[String],
+) -> Result<Value, ProcessError> {
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|error| ProcessError::Io {
+                        message: error.to_string(),
+                    })?;
+                runtime.block_on(call(spec, method, params, secrets))
+            })
+            .join()
+            .unwrap_or_else(|_| {
+                Err(ProcessError::Io {
+                    message: "the call thread stopped".into(),
+                })
+            })
+    })
 }
 
 fn log_outcome(spec: &ProcessSpec, method: &str, stderr: &str, error: Option<&ProcessError>) {

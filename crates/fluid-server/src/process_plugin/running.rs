@@ -1,20 +1,22 @@
 //! One spawned plugin process. Whatever happens, its process group is gone when `Running` is:
-//! `finish` ends it and reaps it, and a dropped call (the future cancelled) still kills it.
-
-use std::process::{ExitStatus, Stdio};
+//! `finish` ends it and reaps it, and a dropped call (the future cancelled) still kills it. The
+//! setup and the group kill are shared with agent runs (`process_spawn`); on a target without
+//! process groups only the direct child is killed.
 
 use tokio::{
     io::AsyncReadExt,
-    process::{Child, ChildStderr, ChildStdin, ChildStdout, Command},
+    process::{Child, ChildStderr, ChildStdin, ChildStdout},
     task::JoinHandle,
     time::{Duration, timeout},
 };
 
 use super::{error::ProcessError, spec::ProcessSpec};
-use crate::process_path::child_path;
+use crate::process_spawn::{Env, kill_group, piped_command};
 
-/// Stderr kept per call; the rest is read and dropped so a chatty plugin never blocks on the pipe.
-const STDERR_KEEP: usize = 4096;
+/// Raw stderr kept per call; the rest is read and dropped so a chatty plugin never blocks on the
+/// pipe. It is redacted whole before anything is cut from it, so a secret that straddles a cut
+/// never leaks as a partial prefix.
+const STDERR_KEEP: usize = 64 * 1024;
 const DRAIN_GRACE: Duration = Duration::from_millis(300);
 
 pub(super) struct Running {
@@ -28,27 +30,18 @@ impl Running {
     pub(super) fn spawn(
         spec: &ProcessSpec,
     ) -> Result<(Self, ChildStdin, ChildStdout), ProcessError> {
-        let mut command = Command::new(&spec.program);
         // A third-party plugin gets an allowlist, not the server's environment (which may hold
         // GITHUB_TOKEN, LLM keys, ...), then what its own manifest declares.
+        let program = spec.program.to_string_lossy();
+        let mut command = tokio::process::Command::from(piped_command(
+            &program,
+            &spec.args,
+            spec.dir.as_deref(),
+            Env::Allowlist,
+        ));
         command
-            .args(&spec.args)
-            .env_clear()
-            .envs(allowed_env(std::env::vars()))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
+            .envs(spec.env.iter().map(|(key, value)| (key, value)))
             .kill_on_drop(true);
-        if let Some(path) = child_path() {
-            command.env("PATH", path);
-        }
-        command.envs(spec.env.iter().map(|(key, value)| (key, value)));
-        if let Some(dir) = &spec.dir {
-            command.current_dir(dir);
-        }
-        // Its own group, so the end of the call also ends what the plugin started.
-        #[cfg(unix)]
-        command.process_group(0);
         let mut child = command.spawn().map_err(|error| ProcessError::Spawn {
             message: format!("`{}`: {error}", spec.program.display()),
         })?;
@@ -70,11 +63,11 @@ impl Running {
         }
     }
 
-    /// Kills the group, reaps the process and returns its exit and what it wrote to stderr.
-    pub(super) async fn finish(mut self) -> (Option<ExitStatus>, Vec<u8>) {
+    /// Kills the group, reaps the process and returns its exit and what it wrote to stderr (raw).
+    pub(super) async fn finish(mut self) -> (Option<std::process::ExitStatus>, Vec<u8>) {
         self.finished = true;
         if let Some(pid) = self.pid {
-            kill_group(pid).await;
+            kill_group(pid);
         }
         let _ = self.child.start_kill();
         let status = self.child.wait().await.ok();
@@ -98,17 +91,9 @@ impl Drop for Running {
             handle.abort();
         }
         if let Some(pid) = self.pid {
-            kill_group_now(pid);
+            kill_group(pid);
         }
     }
-}
-
-/// The variables a plugin inherits: its home, locale and temp directory. `PATH` is set separately.
-pub(super) fn allowed_env(vars: impl Iterator<Item = (String, String)>) -> Vec<(String, String)> {
-    vars.filter(|(name, _)| {
-        matches!(name.as_str(), "HOME" | "LANG" | "TMPDIR") || name.starts_with("LC_")
-    })
-    .collect()
 }
 
 async fn drain(mut pipe: ChildStderr) -> Vec<u8> {
@@ -124,27 +109,3 @@ async fn drain(mut pipe: ChildStderr) -> Vec<u8> {
         }
     }
 }
-
-#[cfg(unix)]
-async fn kill_group(pid: u32) {
-    // An empty group (the process already ended) is not worth a line on stderr.
-    let _ = Command::new("kill")
-        .args(["-KILL", "--", &format!("-{pid}")])
-        .stderr(Stdio::null())
-        .status()
-        .await;
-}
-
-#[cfg(not(unix))]
-async fn kill_group(_pid: u32) {}
-
-#[cfg(unix)]
-fn kill_group_now(pid: u32) {
-    let _ = std::process::Command::new("kill")
-        .args(["-KILL", "--", &format!("-{pid}")])
-        .stderr(Stdio::null())
-        .status();
-}
-
-#[cfg(not(unix))]
-fn kill_group_now(_pid: u32) {}

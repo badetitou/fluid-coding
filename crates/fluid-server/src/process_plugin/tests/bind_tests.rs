@@ -10,8 +10,17 @@ use std::{
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::{analysis_tests::ready_model, fixture_dir, temp_path};
-use crate::{AppState, model_service::ModelService, plugin_registry, routes::test_support::get_on};
+use super::{
+    analysis_tests::{activate_ready, ready_model},
+    fixture_dir, temp_path,
+};
+use crate::{
+    AppState,
+    model_service::ModelService,
+    plugin_registry,
+    process_plugin::export::{Exported, export},
+    routes::test_support::get_on,
+};
 
 /// Writes `.fluid/plugins/<id>/plugin.json` and copies the reference `scripts` next to it.
 fn install(root: &Path, id: &str, manifest: &Value, scripts: &[&str]) {
@@ -61,7 +70,7 @@ fn registry_of(root: &Path, model: Option<&Arc<ModelService>>) -> plugin_registr
 
 #[tokio::test]
 async fn an_installed_process_analysis_serves_its_result_over_the_api() {
-    let (root, model) = ready_model("api").await;
+    let (root, _unused) = ready_model("api").await;
     install(
         &root,
         "refstats",
@@ -75,17 +84,15 @@ async fn an_installed_process_analysis_serves_its_result_over_the_api() {
     });
     install(&root, "refview", &view, &[]);
     let state = AppState::try_new_in(root.clone()).expect("state");
-    // The state builds its own Model service; point the registry at the ready one.
-    let analyses = crate::analysis_plugins::builtin_analyses(&model, &state.inner.structure);
-    let snapshot = plugin_registry::snapshot_with_model(
-        Vec::new(),
-        analyses,
-        plugin_registry::builtin_workspaces(),
-        Some(&root),
-        Some(&model),
+    // The real path: the state's own Model service, the normal registry builder.
+    activate_ready(&state.inner.model, &root).await;
+    plugin_registry::refresh(&state, Some(root.clone())).await;
+    assert!(
+        state.plugins().await.refused.is_empty(),
+        "{:?}",
+        state.plugins().await.refused
     );
-    assert!(snapshot.refused.is_empty(), "{:?}", snapshot.refused);
-    *state.inner.plugins.write().await = Arc::new(snapshot);
+    let model = state.inner.model.clone();
     let app = crate::app(state);
 
     let (status, listing) = get_on(&app, "/api/plugins").await;
@@ -113,16 +120,18 @@ async fn an_installed_process_analysis_serves_its_result_over_the_api() {
     );
     let snapshot_file = PathBuf::from(body["data"]["modelSnapshot"].as_str().expect("path"));
     assert!(snapshot_file.is_file());
-    let stamp = fs::metadata(&snapshot_file).and_then(|m| m.modified()).ok();
     let (_, again) = get_on(&app, "/api/analysis/refstats/report").await;
     assert_eq!(
         again["data"]["modelSnapshot"],
         body["data"]["modelSnapshot"]
     );
-    assert_eq!(
-        fs::metadata(&snapshot_file).and_then(|m| m.modified()).ok(),
-        stamp
-    );
+    match export(&model, None).await.expect("export") {
+        Exported::Ready(export) => {
+            assert!(!export.written, "the second call reused the file");
+            assert_eq!(export.snapshot, snapshot_file);
+        }
+        Exported::NotReady(_) => panic!("the model is ready"),
+    }
 
     let (status, _) = get_on(&app, "/api/analysis/refstats/nope").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -144,6 +153,44 @@ async fn an_installed_process_analysis_serves_its_result_over_the_api() {
             .as_str()
             .is_some_and(|r| r.contains("refstats.report"))
     );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_misbehaving_process_answers_the_route_with_a_status_and_a_process_code() {
+    let (root, _unused) = ready_model("route-errors").await;
+    let flag = root.join("flag");
+    let cases = [
+        ("slow", json!({ "timeoutMs": 1500 }), "process_timeout"),
+        (
+            "huge",
+            json!({ "maxOutputBytes": 2048 }),
+            "process_output_too_large",
+        ),
+        ("garbage", json!({}), "process_protocol_error"),
+        ("flaky-handshake", json!({}), "process_handshake_mismatch"),
+        ("crash", json!({}), "process_crashed"),
+    ];
+    for (mode, extra, _) in &cases {
+        let id = format!("ref-{mode}");
+        let mut manifest = analysis_manifest(&id, mode);
+        manifest["config"]["env"] = json!({ "REF_ID": id, "REF_FLAG": flag.to_string_lossy() });
+        for (key, value) in extra.as_object().into_iter().flatten() {
+            manifest["config"][key] = value.clone();
+        }
+        install(&root, &id, &manifest, &["ref_analysis.py"]);
+    }
+    let state = AppState::try_new_in(root.clone()).expect("state");
+    activate_ready(&state.inner.model, &root).await;
+    plugin_registry::refresh(&state, Some(root.clone())).await;
+    // The handshake was fine at discovery; now it changes its answer.
+    fs::write(&flag, "x").expect("flag");
+    let app = crate::app(state);
+    for (mode, _, code) in &cases {
+        let (status, body) = get_on(&app, &format!("/api/analysis/ref-{mode}/report")).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{mode}: {body}");
+        assert_eq!(body["code"], *code, "{mode}: {body}");
+    }
     let _ = fs::remove_dir_all(root);
 }
 

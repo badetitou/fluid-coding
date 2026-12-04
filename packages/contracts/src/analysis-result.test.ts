@@ -19,6 +19,28 @@ describe('process plugin analysis result', () => {
     expect(fixture.protocolVersion).toBe(1);
   });
 
+  it('parses the failed shape the kernel serves when the Model is not usable', () => {
+    const result = pluginResultSchema.parse({
+      state: 'failed',
+      data: { code: 'no_project', message: 'no project is open' },
+    });
+    expect(result.state).toBe('failed');
+    expect(result.data).toEqual({ code: 'no_project', message: 'no project is open' });
+  });
+
+  it('parses the not-ready shape: indexing with no data', () => {
+    expect(pluginResultSchema.parse({ state: 'indexing', data: null })).toEqual({
+      state: 'indexing',
+      data: null,
+    });
+  });
+
+  it('expects data on the wire: the server turns a plugin answer without data into null', () => {
+    // The Rust side reads a missing `data` as null (fluid-core test), so the route always sends it.
+    expect(pluginResultSchema.safeParse({ state: 'unsupported' }).success).toBe(false);
+    expect(pluginResultSchema.parse({ state: 'unsupported', data: null }).data).toBeNull();
+  });
+
   it('refuses a state the kernel does not know', () => {
     expect(pluginResultSchema.safeParse({ state: 'done', data: null }).success).toBe(false);
   });

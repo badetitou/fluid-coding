@@ -160,3 +160,26 @@ pub trait AnalysisPort: Send + Sync {
         Box::pin(async move { Err(error) })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plugin_result_without_data_reads_as_null() {
+        let result: PluginResult =
+            serde_json::from_str(r#"{"state":"indexing"}"#).expect("data is optional");
+        assert_eq!(result.state, AnalysisState::Indexing);
+        assert!(result.data.is_null());
+    }
+
+    #[test]
+    fn a_failed_result_keeps_its_code_and_message() {
+        let result: PluginResult = serde_json::from_str(
+            r#"{"state":"failed","data":{"code":"no_project","message":"none"}}"#,
+        )
+        .expect("failed shape");
+        assert_eq!(result.state, AnalysisState::Failed);
+        assert_eq!(result.data["code"], "no_project");
+    }
+}

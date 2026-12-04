@@ -5,7 +5,11 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{assert_gone, manifest, pid_of, spec_of, temp_path};
-use crate::process_plugin::{client::call, error::ProcessError, spec::ProcessSpec};
+use crate::process_plugin::{
+    client::{call, call_blocking, call_limited},
+    error::ProcessError,
+    spec::ProcessSpec,
+};
 
 fn analysis_spec(mode: &str, pid_file: &std::path::Path, extra: Value) -> ProcessSpec {
     let pid_file = pid_file.to_string_lossy().into_owned();
@@ -153,19 +157,53 @@ async fn dropping_the_call_kills_the_process() {
     let _ = std::fs::remove_file(&pid_file);
 }
 
+#[tokio::test]
+async fn a_call_that_finds_no_free_slot_answers_busy_without_starting_a_process() {
+    let slots = tokio::sync::Semaphore::new(1);
+    let pid_file = temp_path("pid");
+    let spec = analysis_spec("slow", &pid_file, json!({ "timeoutMs": 2500 }));
+    let blocked_marker = temp_path("pid");
+    let waiting = analysis_spec("ok", &blocked_marker, json!({}));
+    let first = call_limited(
+        &slots,
+        Duration::from_secs(1),
+        &spec,
+        "analysis/run",
+        snapshot_params(),
+        &[],
+    );
+    let second = async {
+        wait_for(&pid_file).await;
+        call_limited(
+            &slots,
+            Duration::from_millis(200),
+            &waiting,
+            "analysis/results",
+            json!({}),
+            &[],
+        )
+        .await
+    };
+    let (first, second) = tokio::join!(first, second);
+    assert_eq!(first, Err(ProcessError::Timeout { millis: 2500 }));
+    let busy = second.expect_err("busy");
+    assert_eq!(busy.code(), "process_busy");
+    assert!(!blocked_marker.exists(), "the busy call started nothing");
+    assert_gone(pid_of(&pid_file));
+}
+
 #[test]
 fn the_blocking_call_works_outside_and_inside_a_runtime() {
     let pid_file = temp_path("pid");
     let spec = analysis_spec("ok", &pid_file, json!({}));
-    let outside = crate::process_plugin::call_blocking(&spec, "analysis/results", json!({}), &[]);
+    let outside = call_blocking(&spec, "analysis/results", json!({}), &[]);
     assert_eq!(outside, Ok(json!(["refstats.report"])));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("runtime");
-    let inside = runtime.block_on(async {
-        crate::process_plugin::call_blocking(&spec, "analysis/results", json!({}), &[])
-    });
+    let inside =
+        runtime.block_on(async { call_blocking(&spec, "analysis/results", json!({}), &[]) });
     assert_eq!(inside, Ok(json!(["refstats.report"])));
     assert_gone(pid_of(&pid_file));
     let _ = std::fs::remove_file(&pid_file);

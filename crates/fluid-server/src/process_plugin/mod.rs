@@ -24,38 +24,6 @@ mod spec;
 #[cfg(test)]
 mod tests;
 
-use serde_json::Value;
-
 pub(crate) use analysis::ProcessAnalysis;
 pub(crate) use forge::ProcessForge;
 pub(crate) use spec::ProcessSpec;
-
-use error::ProcessError;
-
-/// One call from synchronous code (the registry build asks a new plugin for its results). It runs
-/// on its own thread with its own runtime, so it is safe inside or outside the server's runtime.
-pub(crate) fn call_blocking(
-    spec: &ProcessSpec,
-    method: &str,
-    params: Value,
-    secrets: &[String],
-) -> Result<Value, ProcessError> {
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| ProcessError::Io {
-                        message: error.to_string(),
-                    })?;
-                runtime.block_on(client::call(spec, method, params, secrets))
-            })
-            .join()
-            .unwrap_or_else(|_| {
-                Err(ProcessError::Io {
-                    message: "the call thread stopped".into(),
-                })
-            })
-    })
-}

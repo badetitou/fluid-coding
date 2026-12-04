@@ -50,6 +50,27 @@ pub(crate) fn in_plugin_dir(command: &str, plugin_dir: Option<&Path>) -> String 
         .join(" ")
 }
 
+/// Why a plugin stays unbound when its relative program is a symlink out of its directory.
+pub(crate) const LINK_ESCAPES_PLUGIN_DIR: &str =
+    "its command is a relative path that resolves, through a symlink, outside the plugin directory";
+
+/// Whether the relative program of `command` (first word, with a `/`) resolves, once symlinks are
+/// followed, outside `plugin_dir`. The lexical rule (`escapes_plugin_dir`, no `..`) does not see a
+/// link; this one does. A program that does not exist yet is not a link: the spawn reports it.
+/// One rule for agents, tools and process plugins.
+pub(crate) fn escapes_through_link(command: &str, plugin_dir: Option<&Path>) -> bool {
+    let (Some(program), Some(dir)) = (command.split_whitespace().next(), plugin_dir) else {
+        return false;
+    };
+    if !program.contains('/') || Path::new(program).is_absolute() {
+        return false;
+    }
+    match (dir.join(program).canonicalize(), dir.canonicalize()) {
+        (Ok(real), Ok(base)) => !real.starts_with(base),
+        _ => false,
+    }
+}
+
 /// The provider whose saved command and model choice apply: `config.provider`, else the plugin id.
 pub(crate) fn manifest_provider(manifest: &PluginManifest) -> String {
     manifest

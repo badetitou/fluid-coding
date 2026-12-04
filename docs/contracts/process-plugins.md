@@ -122,11 +122,29 @@ JSON) is redacted of the call's secrets, raw and JSON-escaped, before it reaches
 | `process_rpc_error` | the plugin answered a JSON-RPC `error` (code and redacted message) |
 | `process_bad_result` | the answer does not have the shape the port expects |
 | `process_io_error` | talking to the process failed |
+| `process_busy` | 8 plugin processes already run and none freed within 5 s; nothing was started |
 
 On every outcome, and when the call is dropped, the kernel kills the plugin's process group and reaps
-it: no child is left. Stderr is drained, kept up to 4 KiB per call and logged through `tracing`
-(truncated, redacted): at `warn` when the call failed, at `debug` otherwise. An Analysis failure is a
-500 with the code above; a Forge failure is a `ForgeError::Failed` carrying the redacted message.
+it: no child is left. On non-unix systems only the direct child is killed, not its descendants. Stderr
+is drained, kept up to 64 KiB per call, redacted as a whole and only then cut (1000 characters in logs,
+400 in errors), so a secret that straddles the cut never leaks as a prefix. It is logged through
+`tracing`: at `warn` when the call failed, at `debug` otherwise. An Analysis failure is a 500 with the
+code above; a Forge failure is a `ForgeError::Failed` carrying the redacted message.
+
+## Environment, location and discovery
+
+- **Environment.** The process does not inherit the server's environment: it gets `PATH`, `HOME`,
+  `LANG`, `LC_*` and `TMPDIR`, plus what the manifest's `config.env` declares.
+- **Location.** A relative program or argument path is resolved against the plugin directory and
+  canonicalized; a symlink that leaves the directory is refused and the plugin is listed unbound with
+  the reason.
+- **Discovery.** `analysis/results` is asked once per registry build, in parallel, each under the
+  smaller of `timeoutMs` and 5 s; a plugin that misses it is listed unbound with the reason.
+- **Snapshot.** The Model file is named for a process-unique revision, read under the index lock. The
+  newest 2 of the run are kept (a call on the previous revision may still read it); files of earlier
+  runs go once older than 60 s.
+- **Change set.** When git cannot report the status of a checkout, the call fails; it does not send an
+  empty `changedPaths`.
 
 ## Writing a plugin
 

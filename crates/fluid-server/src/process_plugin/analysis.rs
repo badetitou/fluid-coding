@@ -11,8 +11,7 @@ use fluid_core::{
 use serde_json::{Value, json};
 
 use super::{
-    call_blocking,
-    client::call,
+    client::{call, call_blocking},
     error::ProcessError,
     export::{Exported, export},
     spec::ProcessSpec,

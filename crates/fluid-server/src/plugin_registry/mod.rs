@@ -1,6 +1,7 @@
 //! Builds the kernel's plugin registry (ADR-0064): the built-in plugins and the manifests installed
 //! in the active project register through the same `PluginRegistry::register` path.
 
+mod bind;
 mod installed;
 mod process;
 #[cfg(test)]

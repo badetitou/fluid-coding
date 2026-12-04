@@ -3,26 +3,13 @@
 
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
-use fluid_core::{PluginKind, PluginManifest, PluginRegistry, PluginRuntime, PortHandle};
+use fluid_core::{PluginKind, PluginRegistry, PluginRuntime, PortHandle};
 
+use super::bind::{leave_unbound, waiting};
 use crate::{
     model_service::ModelService,
     process_plugin::{ProcessAnalysis, ProcessForge, ProcessSpec},
 };
-
-/// Installed manifests of `kind` that are not bound yet, with their `process` runtime or not.
-fn waiting(registry: &PluginRegistry, kind: PluginKind) -> Vec<PluginManifest> {
-    registry
-        .manifests(kind)
-        .filter(|manifest| !registry.is_bound(&manifest.id))
-        .cloned()
-        .collect()
-}
-
-fn leave_unbound(registry: &mut PluginRegistry, id: &str, reason: String) {
-    tracing::warn!(plugin = id, reason, "installed plugin left unbound");
-    registry.note_unbound(id, reason);
-}
 
 /// Installed Analysis plugins: a `process` one is bound when it starts and lists its results
 /// (this runs it once); a `wasm` one waits for R4h.
@@ -43,7 +30,7 @@ pub(super) fn bind_installed_analyses(
             continue;
         }
         let Some(model) = model else {
-            leave_unbound(registry, &id, "no Model is available to feed it".into());
+            leave_unbound(registry, &id, "no Model is available to feed it");
             continue;
         };
         let dir = dirs.get(&id).map(PathBuf::as_path);
