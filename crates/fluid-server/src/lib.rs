@@ -30,6 +30,7 @@ mod model_service;
 mod pairing;
 mod plugin_registry;
 mod process_path;
+mod process_plugin;
 mod projects;
 mod review;
 mod routes;

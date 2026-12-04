@@ -1,0 +1,136 @@
+# Process plugins: JSON-RPC over stdio (Analysis and Forge)
+
+ADR-0064 R4g. An installed plugin of the **Analysis** or **Forge** port can be a `process`: an
+executable the kernel starts, talks to over stdio and ends. Agent and Tools processes are not covered
+here; they speak ACP and MCP. Wire fixture: `fixtures/contracts/process-plugin.json`. Reference
+plugins (Python, standard library only): `crates/fluid-server/fixtures/process/ref_analysis.py` and
+`ref_forge.py`. Both sides are tested against the fixture.
+
+## Manifest
+
+An installed `.fluid/plugins/<id>/plugin.json` with `"runtime": "process"` and `kind` `analysis` or
+`forge`. `config`:
+
+| Key | Meaning |
+| --- | --- |
+| `command` | One program. A relative path (`./run.sh`) resolves in the plugin directory and must not contain a `..` component; a bare name is looked up on PATH. |
+| `args` | Arguments, strings. |
+| `env` | Extra environment, string values. Never a credential: the kernel passes none through env. |
+| `timeoutMs` | Per-call limit, default 30000, clamped to 50..600000. |
+| `maxOutputBytes` | Cap on all stdout of one call, default 8 MiB, clamped to 1 KiB..64 MiB. |
+| `provider` | Forge only, required: `github` or `gitlab`, the accounts the plugin serves. |
+| `host` | Forge only, optional: the host whose git remotes the plugin claims (`repository_slug`). |
+
+The working directory of every call is the plugin directory. A manifest the kernel cannot run stays
+listed with `bound: false` and an `unboundReason` in `GET /api/plugins` (no command, command leaves the
+directory, Forge without `provider`, handshake refused, the plugin did not list its results, `wasm`
+runtime). `process:spawn` needs the user's consent as for any process plugin (ADR-0013).
+
+## Transport
+
+JSON-RPC 2.0, one JSON object per line, UTF-8, newline-terminated, on stdin (kernel to plugin) and
+stdout (plugin to kernel). Stderr is free text for diagnostics. The plugin is **stateless**: the kernel
+starts a process per call, sends two requests, reads two responses, closes stdin and kills the process
+group. A plugin answers each request in order and may exit after the second answer; it must not rely
+on running after it. Ids are numbers: `1` for `initialize`, `2` for the call.
+
+## Handshake
+
+The first request is always `initialize`; nothing else is sent until it is answered correctly.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"id":"refstats","kind":"analysis"}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"id":"refstats","kind":"analysis"}}
+```
+
+The plugin echoes its own `protocolVersion` (1), its manifest `id` and its port `kind`. A mismatch in
+any of the three refuses the call with `process_handshake_mismatch`, naming the field. The call's
+params, and so the credentials of a Forge call, are sent only after a matching handshake.
+
+## Analysis
+
+`analysis/results`, params `{}`, answers an array of the result names the plugin offers, each
+`<id>.<result>` (`refstats.report`). The kernel asks once when it builds the plugin registry (this runs
+the process once); a plugin that does not answer stays unbound. These are the names a View binds to.
+
+`analysis/run`:
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"analysis/run","params":{
+  "result":"refstats.report","root":"/work/repo","base":"main",
+  "changedPaths":["src/a.rs"],"modelSnapshot":"/work/repo/.fluid-coding/cache/model/snapshot-...json"}}
+{"jsonrpc":"2.0","id":2,"result":{"state":"ready","data":{}}}
+```
+
+- `result`: the full name asked for. `root`: the checkout the Model describes. `base`: the review base,
+  absent for the working tree against `HEAD`. `changedPaths`: paths relative to `root` the change set
+  touches (dirty paths, or the files of `git diff <base>`), sorted.
+- `modelSnapshot`: path of a file in `model-core`'s own JSON serialization (`{ entities, relations }`,
+  see `model-core` `serial.rs`), under `.fluid-coding/cache/model/`. It is written once per Model
+  version (atomically: temp file, then rename) and reused by every call on that version; a new version
+  writes a new file and removes the old. The plugin only reads it.
+- The answer is `{ state, data }`: `state` is `indexing`, `ready`, `unsupported` or `failed`; `data` is
+  the plugin's own JSON. While the Model is indexing or failed, the kernel answers the state itself
+  (`data` null, or `{ code, message }` when failed) and does not start the plugin.
+
+The kernel serves it at `GET /api/analysis/{id}/{result}` as that `{ state, data }` object.
+
+## Forge
+
+One method per `ForgePort` operation, params carrying `credentials` (`{ accountId, kind, token,
+baseUrl? }`) where the operation needs an account, and the `fluid-core` types otherwise
+(`ForgeReviewSummary`, `ForgeReviewDetail`, `LinkedPullRequest`, `Task`, camelCase).
+
+| Method | Params (besides `credentials`) | Result |
+| --- | --- | --- |
+| `forge/listReviews` | `state?` (`open`, `merged`, `closed`) | `ForgeReviewSummary[]` |
+| `forge/getReview` | `id` | `ForgeReviewDetail` |
+| `forge/openReviews` | `slug` | `ForgeReviewSummary[]` |
+| `forge/createReview` | `slug`, `review { title, body, head, base }` | `{ number, url }` |
+| `forge/mergeReview` | `slug`, `number` | anything (ignored) |
+| `forge/linkedPullRequests` | `slug`, `task` | `LinkedPullRequest[]` |
+| `forge/linkedCheckStates` | `slug`, `tasks` | `{ [taskKey]: ChecksState }` |
+| `forge/listIssues` | `slug` | the forge's issues, JSON array |
+| `forge/createIssue` | `slug`, `issue { title, body, labels }` | the created issue, JSON |
+| `forge/linkSubIssue` | `slug`, `parentNumber`, `childId` | ignored |
+| `forge/closeIssue` | `slug`, `number` | ignored |
+| `forge/deviceStart` | none, no credentials | `{ deviceCode, userCode, verificationUri, expiresIn, interval }` |
+| `forge/devicePoll` | `deviceCode`, no credentials | `{ step: pending }`, `{ step: slowDown, interval? }`, `{ step: denied }`, `{ step: expired }` or `{ step: authorized, identity { label, baseUrl?, username, scopes, token } }` |
+
+`supports(operation)` reads the manifest's `capabilities`: `forge/listReviews`, `forge/getReview`,
+`forge/openReviews`, `forge/createReview`, `forge/mergeReview`, `forge/linkedReviews` (both linked
+methods), `forge/listIssues`, `forge/createIssue`, `forge/linkSubIssue`, `forge/closeIssue`,
+`forge/deviceSignIn` (both device methods). An operation not listed is refused as `Unsupported` before
+any process starts; a listed one that the plugin answers with JSON-RPC error `-32601` (method not
+found) is refused the same way. `repository_slug` is pure: it matches remotes on `config.host`.
+`issue_task` is not offered: a process forge hands issues over as the forge's JSON.
+
+**Credentials** travel in the params of the one call, after the handshake. They are never in argv, in
+the environment or in a log. Every string a plugin wrote (stderr, an error message, a line that is not
+JSON) is redacted of the call's secrets, raw and JSON-escaped, before it reaches a log or an error.
+
+## Limits and errors
+
+| Code | Cause |
+| --- | --- |
+| `process_spawn_failed` | the program cannot be started |
+| `process_handshake_mismatch` | `protocolVersion`, `id` or `kind` differs |
+| `process_timeout` | the whole call exceeded `timeoutMs`; the process is killed |
+| `process_output_too_large` | stdout exceeded `maxOutputBytes`; the process is killed |
+| `process_protocol_error` | a line that is not JSON, not JSON-RPC 2.0, or a response to another id |
+| `process_crashed` | the process ended before it answered (exit status and the tail of stderr) |
+| `process_rpc_error` | the plugin answered a JSON-RPC `error` (code and redacted message) |
+| `process_bad_result` | the answer does not have the shape the port expects |
+| `process_io_error` | talking to the process failed |
+
+On every outcome, and when the call is dropped, the kernel kills the plugin's process group and reaps
+it: no child is left. Stderr is drained, kept up to 4 KiB per call and logged through `tracing`
+(truncated, redacted): at `warn` when the call failed, at `debug` otherwise. An Analysis failure is a
+500 with the code above; a Forge failure is a `ForgeError::Failed` carrying the redacted message.
+
+## Writing a plugin
+
+Read lines from stdin; for each, answer on stdout and flush. Answer `initialize` first, then the one
+method. Unknown methods get `{"error":{"code":-32601,"message":"..."}}`. Keep stdout for protocol
+lines only (diagnostics go to stderr). See `ref_analysis.py` and `ref_forge.py`: each is under 130
+lines and also scripts the misbehaviours the kernel's tests use.

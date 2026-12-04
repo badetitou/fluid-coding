@@ -1,0 +1,204 @@
+//! `ProcessAnalysis` over a real Model and the scripted reference plugin.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use fluid_core::{
+    AnalysisError, AnalysisOutput, AnalysisPort, AnalysisRequest, AnalysisState, ModelState,
+};
+use serde_json::json;
+
+use super::{manifest, spec_of, temp_path};
+use crate::{
+    model_service::ModelService,
+    process_plugin::{
+        ProcessAnalysis,
+        export::{Exported, export},
+    },
+};
+
+/// A small Rust project, indexed and ready.
+pub(super) async fn ready_model(name: &str) -> (PathBuf, Arc<ModelService>) {
+    let root = temp_path(name);
+    fs::create_dir_all(root.join("src")).expect("root");
+    fs::write(
+        root.join("src/lib.rs"),
+        "pub fn a() { b() }\npub fn b() {}\n",
+    )
+    .expect("source");
+    let model = Arc::new(ModelService::default());
+    model
+        .activate(root.clone(), Arc::new(fluid_index::GitWorkspace))
+        .await;
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while model.status().await.state != ModelState::Ready {
+        assert!(Instant::now() < deadline, "the model never became ready");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    (root, model)
+}
+
+pub(super) fn plugin(mode: &str, model: &Arc<ModelService>) -> ProcessAnalysis {
+    let manifest = manifest(
+        "refstats",
+        "analysis",
+        "ref_analysis.py",
+        &[mode],
+        json!({}),
+        &[],
+    );
+    let spec = spec_of(&manifest);
+    ProcessAnalysis::discover(manifest, spec, model.clone()).expect("discovered")
+}
+
+fn data(output: AnalysisOutput) -> serde_json::Value {
+    match output {
+        AnalysisOutput::Plugin(result) => {
+            assert_eq!(result.state, AnalysisState::Ready);
+            result.data
+        }
+        other => panic!("expected a plugin result, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn the_plugin_lists_its_results_and_answers_one_over_the_model_snapshot() {
+    let (root, model) = ready_model("analysis").await;
+    let analysis = plugin("ok", &model);
+    assert_eq!(analysis.results(), ["refstats.report"]);
+    let data = data(
+        analysis
+            .run(AnalysisRequest::new("refstats.report"))
+            .await
+            .expect("answer"),
+    );
+    assert!(data["entities"].as_u64().is_some_and(|count| count >= 2));
+    assert_eq!(Path::new(data["root"].as_str().expect("root")), root);
+    assert_eq!(data["changedPaths"], json!([]));
+    assert!(data["base"].is_null());
+    let snapshot = PathBuf::from(data["modelSnapshot"].as_str().expect("snapshot"));
+    assert!(snapshot.starts_with(root.join(".fluid-coding/cache/model")));
+    assert!(snapshot.is_file());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn the_snapshot_is_written_once_per_model_version_and_reused() {
+    let (root, model) = ready_model("once").await;
+    let first = match export(&model, None).await.expect("export") {
+        Exported::Ready(export) => export,
+        Exported::NotReady(_) => panic!("the model is ready"),
+    };
+    assert!(first.written);
+    let stamp = fs::metadata(&first.snapshot)
+        .and_then(|m| m.modified())
+        .ok();
+    // Calls through the adapter reuse the file: same path, same bytes written once.
+    let analysis = plugin("ok", &model);
+    for _ in 0..2 {
+        let data = data(
+            analysis
+                .run(AnalysisRequest::new("refstats.report"))
+                .await
+                .expect("answer"),
+        );
+        assert_eq!(
+            data["modelSnapshot"].as_str(),
+            first.snapshot.to_str(),
+            "one file per version"
+        );
+    }
+    let again = match export(&model, None).await.expect("export") {
+        Exported::Ready(export) => export,
+        Exported::NotReady(_) => panic!("the model is ready"),
+    };
+    assert!(!again.written);
+    assert_eq!(again.generation, first.generation);
+    assert_eq!(
+        fs::metadata(&again.snapshot)
+            .and_then(|m| m.modified())
+            .ok(),
+        stamp
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_new_model_version_gets_a_new_snapshot() {
+    let (root, model) = ready_model("version").await;
+    let first = match export(&model, None).await.expect("export") {
+        Exported::Ready(export) => export,
+        Exported::NotReady(_) => panic!("ready"),
+    };
+    fs::write(root.join("src/lib.rs"), "pub fn a() {}\npub fn c() {}\n").expect("edit");
+    model.refresh().await.expect("refresh");
+    let second = match export(&model, None).await.expect("export") {
+        Exported::Ready(export) => export,
+        Exported::NotReady(_) => panic!("ready"),
+    };
+    assert_ne!(first.generation, second.generation);
+    assert!(second.written);
+    assert_ne!(first.snapshot, second.snapshot);
+    assert!(
+        second.changed_paths.is_empty(),
+        "a root outside git has no change set"
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_model_that_is_not_ready_is_a_state_not_an_error() {
+    let (root, model) = ready_model("state").await;
+    let analysis = plugin("ok", &model);
+    let waiting = plugin("ok", &Arc::new(ModelService::default()));
+    match waiting
+        .run(AnalysisRequest::new("refstats.report"))
+        .await
+        .expect("a state")
+    {
+        AnalysisOutput::Plugin(result) => {
+            assert_eq!(result.state, AnalysisState::Failed);
+            assert_eq!(result.data["code"], "no_project");
+        }
+        other => panic!("expected a plugin result, got {other:?}"),
+    }
+    drop(analysis);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn refused_questions_and_plugin_failures_are_typed() {
+    let (root, model) = ready_model("errors").await;
+    let analysis = plugin("ok", &model);
+    let unknown = analysis.run(AnalysisRequest::new("refstats.nope")).await;
+    assert!(matches!(unknown, Err(AnalysisError::UnknownResult { .. })));
+    // A base the checkout cannot diff against: the export fails with its own code.
+    let against = analysis
+        .run(AnalysisRequest::new("refstats.report").against(Some("main".into())))
+        .await;
+    assert!(
+        matches!(
+            &against,
+            Err(AnalysisError::Internal {
+                code: Some("model_export_failed"),
+                ..
+            })
+        ),
+        "{against:?}"
+    );
+    let crashed = plugin("crash", &model)
+        .run(AnalysisRequest::new("refstats.report"))
+        .await;
+    match crashed {
+        Err(AnalysisError::Internal {
+            code: Some("process_crashed"),
+            message,
+        }) => assert!(message.contains("crashed on purpose"), "{message}"),
+        other => panic!("expected a crash, got {other:?}"),
+    }
+    let _ = fs::remove_dir_all(root);
+}

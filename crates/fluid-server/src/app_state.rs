@@ -133,11 +133,12 @@ impl AppState {
             .map(|project| crate::plugin_registry::plugin_root(&project));
         let model = Arc::new(crate::model_service::ModelService::default());
         let structure = Arc::new(crate::structure_service::StructureService::default());
-        let plugins = Arc::new(crate::plugin_registry::snapshot(
+        let plugins = Arc::new(crate::plugin_registry::snapshot_with_model(
             forge.plugins(),
             crate::analysis_plugins::builtin_analyses(&model, &structure),
             crate::plugin_registry::builtin_workspaces(),
             plugin_root.as_deref(),
+            Some(&model),
         ));
         let (fields, data_source) = if configured {
             let project = registry

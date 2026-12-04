@@ -5,7 +5,7 @@
 
 use std::{fmt, future::Future, pin::Pin};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     ModelAnalysis, ModelState, ModelStatus, PluginManifest, StructureGraphResponse,
@@ -22,7 +22,7 @@ pub mod analysis_result {
 }
 
 /// Where a result stands. Every analysis reports the same four states.
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisState {
     Indexing,
@@ -53,10 +53,22 @@ impl AnalysisRequest {
     }
 }
 
+/// What a process plugin returns (ADR-0064 R4g): a state and data the kernel does not interpret.
+/// This is also its wire shape: `{ "state": "ready", "data": ... }`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginResult {
+    pub state: AnalysisState,
+    #[serde(default)]
+    pub data: serde_json::Value,
+}
+
 /// A result, serialized exactly as its wire type (the variant name is not on the wire).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(untagged)]
 pub enum AnalysisOutput {
+    /// The answer of an installed process plugin.
+    Plugin(Box<PluginResult>),
     ModelStatus(Box<ModelStatus>),
     ModelAnalysis(Box<ModelAnalysis>),
     StructureMatrix(Box<StructureMatrixResponse>),
@@ -74,6 +86,7 @@ impl AnalysisOutput {
             StructureState::Failed => AnalysisState::Failed,
         };
         match self {
+            Self::Plugin(result) => result.state,
             Self::ModelStatus(status) => match status.state {
                 ModelState::Indexing => AnalysisState::Indexing,
                 ModelState::Ready => AnalysisState::Ready,

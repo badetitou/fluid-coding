@@ -30,8 +30,8 @@ different places, and `ForgePort` has no caller.
    | Agent | process (ACP command) |
    | Tools | process (MCP stdio server) |
    | View | web (a renderer bound to an analysis id) |
-   | Analysis | native, process (JSON-RPC over stdio, contract to define), wasm (contract to define) |
-   | Forge | native, process |
+   | Analysis | native, process (JSON-RPC over stdio, R4g), wasm (contract to define, R4h) |
+   | Forge | native, process (JSON-RPC over stdio, R4g) |
    | Workspace | native |
 
    **Built-in exception**: a built-in Agent may also be `native`, for in-process test doubles (`fake`). No other
@@ -118,7 +118,7 @@ registry snapshot (`bind`), and a remote matched by asking each plugin in board 
 Routes call `forge::bind(state, kind)` and the `BoundForge` it returns; none matches a `ForgeKind`
 (`git grep 'ForgeKind::' crates/fluid-server/src/routes` is empty). The device routes take the provider as a
 path segment (`/api/forge/{provider}/device`), so web paths are unchanged. A test registers a fake Forge
-plugin and drives `/api/forge` through it. Still out: process Forge plugins and their wire protocol (R4g).
+plugin and drives `/api/forge` through it. Process Forge plugins and their wire protocol came in R4g.
 
 ## Analysis and View ports (R4e)
 
@@ -137,7 +137,7 @@ cache and the I/O stay in `fluid-server` (`ModelService`, `StructureService`); `
 so a registry rebuild keeps the caches. `PortHandle::Analysis` holds the trait object; routes call
 `analysis_plugins::answer(state, id, request)`, which resolves `registry.analysis(id)` (an unbound id is a typed
 503 `analysis_unbound`). A test registers a fake Structure plugin and drives `/api/structure/matrix` through it.
-An installed Analysis plugin with runtime `wasm` or `process` stays listed unbound, with a reason (R4g, R4h).
+An installed Analysis plugin with runtime `wasm` stays listed unbound, with a reason (R4h); `process` binds in R4g.
 
 A View is a `web` manifest and carries no code. Its `config` is `{ renderer?, binding? }`: `binding` is
 `{ analysis, result }` (the result `<analysis>.<result>`) or `{ source: diff | sessions }` for the two kernel
@@ -186,6 +186,41 @@ update and Structure's impact use the same port. Routes, wire contracts and beha
 registry listing now shows `workspace:git` as bound. A test registers a fake Workspace plugin in a directory
 that is not a repository and drives `/api/changes`, `/api/worktrees` and `/api/repo` through it. Still out:
 non-git and remote workspaces, project registry storage.
+
+## Process runtime (R4g)
+
+An installed `process` Analysis or Forge plugin speaks one documented contract, JSON-RPC 2.0 over stdio
+(`docs/contracts/process-plugins.md`, fixture `fixtures/contracts/process-plugin.json`), and needs no
+per-plugin code. `fluid-server/src/process_plugin/` holds one client (`client.rs`) and two adapters over
+it: `ProcessAnalysis` implements `AnalysisPort`, `ProcessForge` implements `ForgePort`; the registry binds
+every installed manifest whose `config` carries a runnable command (the Tools rules: one program, relative
+paths contained in the plugin directory, `env` keys checked) and leaves the others listed unbound with the
+reason. `fluid-core` stays pure: it gains only `PluginResult { state, data }`, the `AnalysisOutput::Plugin`
+variant and `Deserialize` on `AnalysisState`; the process, the I/O and the snapshot are in `fluid-server` and
+`fluid-index`.
+
+A plugin is **stateless**: a process per call, started from `config.command` with the plugin directory as cwd.
+The kernel sends `initialize` first and checks the answer (`protocolVersion`, `id`, `kind`); only then does it
+send the call, so credentials never reach a process that is not the plugin the manifest names. A call has a
+timeout, a cap on stdout, stderr drained to `tracing` (truncated), and ends by killing the process group, on
+every outcome and when the future is dropped. Failures are typed (`ProcessError`: spawn, handshake, timeout,
+output too large, protocol, crashed, rpc, bad result, io), each with a stable code. Analysis results are
+`{ state, data }` with the four existing states, served at `GET /api/analysis/{id}/{result}`. Forge has one
+`forge/<operation>` method per `ForgePort` operation over the `fluid-core` types; `supports()` reads the
+manifest's `forge/<operation>` capabilities, and "method not found" reads as `Unsupported`. The account's
+token is in the params only and redacted, raw and JSON-escaped, from stderr, error messages and malformed
+lines before they reach a log or an error body; tests assert it is absent from argv, env, logs and errors.
+
+An Analysis plugin reads the Model through a **snapshot**: `ModelIndex::ensure_snapshot` writes the Model with
+`model-core`'s own serialization to `.fluid-coding/cache/model/snapshot-<run>-<generation>.json`, atomically
+(temp file, rename), once per Model generation and reused by every call on it; a new generation replaces it.
+The run's start time is in the name because the generation counter restarts at zero with the server. The call
+also carries the root, the review base and the change set (`changedPaths`). The registry asks a new plugin for
+its result names (`analysis/results`) once, when it builds, on its own thread; a plugin that does not answer
+stays unbound. Open points: a View bound to a process result is listed in the review bar but unbound ("no
+renderer draws it"), as the web ships renderers for its four kinds only; `repository_slug` is matched on
+`config.host`, `issue_task` is not offered, and the routes still pick a Forge by `forge:<provider>`, so an
+installed process Forge is bound and callable through the registry but not yet chosen for an account.
 
 ## Consequences
 

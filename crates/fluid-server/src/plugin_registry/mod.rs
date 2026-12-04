@@ -2,6 +2,7 @@
 //! in the active project register through the same `PluginRegistry::register` path.
 
 mod installed;
+mod process;
 #[cfg(test)]
 mod tests;
 
@@ -29,7 +30,7 @@ pub(crate) fn plugin_root(project: &Project) -> PathBuf {
 #[cfg(test)]
 use fluid_core::{PluginKind, PluginRuntime};
 
-use crate::{AppState, agents, analysis_plugins::model_manifest};
+use crate::{AppState, agents, analysis_plugins::model_manifest, model_service::ModelService};
 
 /// Built-in plugins. `forges` are the Forge plugins to bind (one per provider, each registered
 /// under its own manifest); `None` lists the two forge manifests unbound (callers that only need
@@ -162,16 +163,36 @@ pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
     fluid_index::read_review_tab_plugins_except(root, &disabled)
 }
 
-/// Builds the registry for a project root (`None` before setup: built-ins only).
+/// Builds the registry for a project root (`None` before setup: built-ins only), without a Model
+/// service: tests that do not run installed process analyses.
+#[cfg(test)]
 pub(crate) fn snapshot(
     forges: Vec<Arc<dyn ForgePort>>,
     analyses: Vec<Arc<dyn AnalysisPort>>,
     workspaces: Vec<Arc<dyn WorkspacePort>>,
     root: Option<&Path>,
 ) -> PluginSnapshot {
+    snapshot_with_model(forges, analyses, workspaces, root, None)
+}
+
+/// Like `snapshot`, with the Model service the installed process analyses read; without it they
+/// stay unbound.
+pub(crate) fn snapshot_with_model(
+    forges: Vec<Arc<dyn ForgePort>>,
+    analyses: Vec<Arc<dyn AnalysisPort>>,
+    workspaces: Vec<Arc<dyn WorkspacePort>>,
+    root: Option<&Path>,
+    model: Option<&Arc<ModelService>>,
+) -> PluginSnapshot {
     let files = root.map(read_installed).unwrap_or_default();
-    let (registry, refused, plugin_dirs) =
-        build_in(Some(forges), Some(analyses), workspaces, &files, root);
+    let (registry, refused, plugin_dirs) = build_in(
+        Some(forges),
+        Some(analyses),
+        workspaces,
+        &files,
+        root,
+        model,
+    );
     for refusal in &refused {
         tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
     }
@@ -209,8 +230,9 @@ async fn swap(state: &AppState, root: Option<PathBuf>) {
     let analyses =
         crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
     let workspaces = builtin_workspaces();
+    let model = state.inner.model.clone();
     let built = tokio::task::spawn_blocking(move || {
-        snapshot(forges, analyses, workspaces, root.as_deref())
+        snapshot_with_model(forges, analyses, workspaces, root.as_deref(), Some(&model))
     })
     .await;
     match built {

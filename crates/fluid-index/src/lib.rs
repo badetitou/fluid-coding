@@ -28,6 +28,7 @@ mod model_git;
 mod model_index;
 #[cfg(test)]
 mod model_index_tests;
+mod model_snapshot;
 mod plugin_store;
 mod structure_analysis;
 mod structure_impact;
@@ -45,6 +46,7 @@ pub use structure_wire::{MAX_GRAPH_EDGES, MAX_GRAPH_NODES};
 
 pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES};
 pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};
+pub use model_snapshot::ModelSnapshotFile;
 mod review_tab_plugins;
 mod task_files;
 mod tasks;

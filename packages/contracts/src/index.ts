@@ -10,6 +10,7 @@ export * from './task-checks';
 export * from './tools';
 export * from './edit';
 export * from './plugin-registry';
+export * from './analysis-result';
 export * from './forge';
 export * from './project';
 export * from './setup';

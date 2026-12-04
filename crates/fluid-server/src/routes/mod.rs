@@ -1,4 +1,5 @@
 mod agents;
+mod analysis;
 mod branches;
 mod changes;
 mod chat;
@@ -100,6 +101,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/model/status", get(model::status))
         .route("/model/analysis", get(model::analysis))
         .route("/model/refresh", post(model::refresh))
+        .route("/analysis/{id}/{result}", get(analysis::result))
         .route("/structure/matrix", get(structure::matrix))
         .route("/structure/graph", get(structure::graph))
         .route("/structure/impact", get(structure::impact))

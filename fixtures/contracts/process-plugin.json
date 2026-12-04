@@ -1,0 +1,140 @@
+{
+  "note": "Wire examples of docs/contracts/process-plugins.md. The kernel's tests build each request and compare; the Python reference plugins answer each request and are compared; the web contract parses the analysis answer. $SNAPSHOT and $ROOT stand for paths the test fills in.",
+  "protocolVersion": 1,
+  "handshake": {
+    "analysis": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": { "protocolVersion": 1, "id": "refstats", "kind": "analysis" }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": { "protocolVersion": 1, "id": "refstats", "kind": "analysis" }
+      }
+    },
+    "forge": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": { "protocolVersion": 1, "id": "refforge", "kind": "forge" }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": { "protocolVersion": 1, "id": "refforge", "kind": "forge" }
+      }
+    }
+  },
+  "analysis": {
+    "results": {
+      "request": { "jsonrpc": "2.0", "id": 2, "method": "analysis/results", "params": {} },
+      "response": { "jsonrpc": "2.0", "id": 2, "result": ["refstats.report"] }
+    },
+    "run": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "analysis/run",
+        "params": {
+          "result": "refstats.report",
+          "root": "$ROOT",
+          "base": "main",
+          "changedPaths": ["src/a.rs", "src/b.rs"],
+          "modelSnapshot": "$SNAPSHOT"
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "state": "ready",
+          "data": {
+            "result": "refstats.report",
+            "entities": 2,
+            "relations": 1,
+            "root": "$ROOT",
+            "base": "main",
+            "changedPaths": ["src/a.rs", "src/b.rs"],
+            "modelSnapshot": "$SNAPSHOT"
+          }
+        }
+      }
+    }
+  },
+  "forge": {
+    "listReviews": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "forge/listReviews",
+        "params": {
+          "state": "open",
+          "credentials": {
+            "accountId": "acct-gh-1",
+            "kind": "github",
+            "token": "fixture-token-value",
+            "baseUrl": "https://ghe.example.com"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": [
+          {
+            "id": "github:acme/app#7",
+            "accountId": "acct-gh-1",
+            "kind": "github",
+            "title": "Reference review 7",
+            "author": "ref-bot",
+            "state": "open",
+            "sourceBranch": "feature",
+            "targetBranch": "main",
+            "draft": false,
+            "url": "https://forge.example/acme/app/pull/7",
+            "updatedAt": "2026-12-01T00:00:00Z"
+          }
+        ]
+      }
+    },
+    "createReview": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "forge/createReview",
+        "params": {
+          "slug": "acme/app",
+          "review": { "title": "T", "body": "B", "head": "feature", "base": "main" },
+          "credentials": { "accountId": "acct-gh-1", "kind": "github", "token": "fixture-token-value" }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": { "number": 9, "url": "https://forge.example/acme/app/pull/9" }
+      }
+    },
+    "notOffered": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "forge/linkSubIssue",
+        "params": {
+          "slug": "acme/app",
+          "parentNumber": 1,
+          "childId": 2,
+          "credentials": { "accountId": "acct-gh-1", "kind": "github", "token": "fixture-token-value" }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": { "code": -32601, "message": "unknown method forge/linkSubIssue" }
+      }
+    }
+  }
+}

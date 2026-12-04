@@ -13,8 +13,11 @@ use fluid_core::{
     parse_installed_manifest,
 };
 
-use super::builtin_registry_with;
-use crate::agents;
+use super::{
+    builtin_registry_with,
+    process::{bind_installed_analyses, bind_installed_forges},
+};
+use crate::{agents, model_service::ModelService};
 
 /// Binds every installed agent that declares an ACP command to the same adapter the built-ins use.
 /// One without a command stays listed, unbound.
@@ -74,21 +77,6 @@ fn bind_installed_tools(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<St
     }
 }
 
-/// Installed Analysis plugins run as a `process` or a `wasm` module; both runtimes come later
-/// (R4g, R4h), so they stay listed, unbound, with the reason.
-fn note_unrunnable_analyses(registry: &mut PluginRegistry) {
-    let waiting: Vec<_> = registry
-        .manifests(PluginKind::Analysis)
-        .filter(|manifest| !registry.is_bound(&manifest.id))
-        .map(|manifest| (manifest.id.clone(), manifest.runtime))
-        .collect();
-    for (id, runtime) in waiting {
-        let reason = format!("the {runtime:?} runtime for analysis plugins is not available yet");
-        tracing::warn!(plugin = %id, reason, "installed analysis left unbound");
-        registry.note_unbound(&id, reason);
-    }
-}
-
 /// Built-ins first, then the installed manifests, without plugin directories (tests). The built-in
 /// analyses are bound to standalone services.
 #[cfg(test)]
@@ -103,18 +91,21 @@ pub(crate) fn build(
         super::builtin_workspaces(),
         installed,
         None,
+        None,
     );
     (registry, refused)
 }
 
 /// Like `build`, for a project at `root`: also returns each installed plugin's directory by id, so
-/// an agent's relative program resolves there.
+/// an agent's relative program resolves there. `model` feeds the installed process analyses; without
+/// it they stay unbound.
 pub(super) fn build_in(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
     analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
     workspaces: Vec<Arc<dyn WorkspacePort>>,
     installed: &[ReviewTabPluginFile],
     root: Option<&Path>,
+    model: Option<&Arc<ModelService>>,
 ) -> (
     PluginRegistry,
     Vec<PluginRefusal>,
@@ -131,7 +122,8 @@ pub(super) fn build_in(
     }
     bind_installed_agents(&mut registry, &dirs);
     bind_installed_tools(&mut registry, &dirs);
-    note_unrunnable_analyses(&mut registry);
+    bind_installed_analyses(&mut registry, &dirs, model);
+    bind_installed_forges(&mut registry, &dirs);
     registry.bind_views();
     (registry, refused, dirs)
 }
