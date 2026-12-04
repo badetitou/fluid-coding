@@ -153,6 +153,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn errors_carry_refusals_of_any_port() {
+        let root = project("refusals");
+        // An analysis manifest that reuses a built-in id is refused, whatever its port.
+        plugin(
+            &root,
+            "dup",
+            r#"{"id":"structure","label":"Dup","kind":"analysis","version":"1.0.0","runtime":"wasm"}"#,
+        );
+        let body = tabs(&root).await;
+        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(4));
+        assert_eq!(body["errors"][0]["path"], ".fluid/plugins/dup/plugin.json");
+        assert_eq!(body["errors"][0]["code"], "duplicateId");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn a_project_without_plugins_gets_the_four_builtin_tabs() {
         let root = project("none");
         let body = tabs(&root).await;

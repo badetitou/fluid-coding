@@ -22,6 +22,15 @@ describe('resolveReviewTab', () => {
     expect(resolveReviewTab(tabs, undefined)).toEqual({ kind: 'redirect', to: 'changes' });
     expect(resolveReviewTab(tabs, 'removed-plugin')).toEqual({ kind: 'redirect', to: 'changes' });
   });
+  it('keeps the old built-in URLs working', () => {
+    expect(resolveReviewTab(tabs, 'structure')).toEqual({ kind: 'redirect', to: 'structure-matrix' });
+    expect(resolveReviewTab(tabs, 'graph')).toEqual({ kind: 'redirect', to: 'structure-graph' });
+  });
+  it('lets an installed view named like an old URL win, and ignores an alias whose target is gone', () => {
+    const graph: ReviewTabEntry = { ...tabs[3]!, id: 'graph', source: 'installed' };
+    expect(resolveReviewTab([...tabs, graph], 'graph')).toMatchObject({ kind: 'show', tab: graph });
+    expect(resolveReviewTab([tabs[0]!], 'structure')).toEqual({ kind: 'redirect', to: 'changes' });
+  });
   it('never redirects to a tab that cannot render', () => {
     expect(resolveReviewTab([unbound, ...tabs], undefined)).toEqual({ kind: 'redirect', to: 'changes' });
     expect(resolveReviewTab([unbound], undefined)).toEqual({ kind: 'empty' });

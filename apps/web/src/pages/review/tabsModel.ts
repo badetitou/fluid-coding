@@ -17,6 +17,12 @@ export function unboundReason(tab: ReviewTabEntry): string {
   return tab.unboundReason ?? 'its view is not bound to an analysis result';
 }
 
+/** URLs the built-in tabs had before R4e; they keep working when the new id exists. */
+const LEGACY_TAB_IDS: Record<string, string> = {
+  structure: 'structure-matrix',
+  graph: 'structure-graph',
+};
+
 /**
  * No segment or an unknown one (a removed plugin, an old bookmark) lands on the first tab that can
  * render. An unbound tab named in the URL explains itself instead of redirecting.
@@ -26,6 +32,8 @@ export function resolveReviewTab(tabs: ReviewTabEntry[], id: string | undefined)
   const renderer = tab ? tabRenderer(tab) : null;
   if (tab && renderer) return { kind: 'show', tab, renderer };
   if (tab) return { kind: 'unbound', tab, reason: unboundReason(tab) };
+  const legacy = id ? LEGACY_TAB_IDS[id] : undefined;
+  if (legacy && tabs.some((candidate) => candidate.id === legacy)) return { kind: 'redirect', to: legacy };
   const first = tabs.find((candidate) => tabRenderer(candidate) !== null);
   return first ? { kind: 'redirect', to: first.id } : { kind: 'empty' };
 }

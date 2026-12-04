@@ -28,10 +28,19 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
     assert!(registry.agent("fake").is_some());
     assert!(registry.forge("forge:github").is_none(), "no service given");
     assert!(!registry.is_bound("structure"), "no analysis given");
-    assert!(
-        registry.ids(PluginKind::View).len() == 4 && !registry.is_bound("structure-graph"),
-        "views bound to an unbound analysis stay listed unbound"
+    assert_eq!(
+        registry.ids(PluginKind::View),
+        ["changes", "analysis", "structure-matrix", "structure-graph"]
     );
+    for id in ["structure-matrix", "structure-graph"] {
+        assert!(!registry.is_bound(id), "{id} reads an unbound analysis");
+        assert_eq!(
+            registry.unbound_reason_of(id).as_deref(),
+            Some("analysis `structure` is registered but not bound"),
+            "{id}"
+        );
+    }
+    assert!(registry.is_bound("analysis"), "sessions need no analysis");
     assert!(
         registry.is_bound("changes"),
         "a kernel source needs no analysis"
