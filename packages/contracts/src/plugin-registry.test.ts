@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { pluginKindSchema, pluginRegistryViewSchema } from './index';
+import { pluginKindSchema, pluginRegistryViewSchema, toolServersViewSchema } from './index';
 
 // Shared with the Rust test in `fluid-core` (`plugins/registry/tests.rs`).
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
@@ -19,6 +19,21 @@ describe('plugin registry contract', () => {
     ]);
     expect(view.ports.find((port) => port.kind === 'agent')?.plugins[0]?.bound).toBe(true);
     expect(view.refused[0]?.code).toBe('runtimeNotAccepted');
+  });
+
+  it('carries the unbound reason of a Tools plugin and parses the tool servers view', () => {
+    const view = pluginRegistryViewSchema.parse(fixture);
+    const tools = view.ports.find((port) => port.kind === 'tools');
+    expect(tools?.plugins.map((plugin) => [plugin.manifest.id, plugin.bound])).toEqual([
+      ['pharo', true],
+      ['bare', false],
+    ]);
+    expect(tools?.plugins[1]?.unboundReason).toContain('command');
+    const servers = toolServersViewSchema.parse(
+      JSON.parse(readFileSync(resolve(fixtureDir, 'tool-servers.json'), 'utf8')),
+    );
+    expect(servers.servers[0]?.pluginId).toBe('pharo');
+    expect(servers.refusal).toContain('not on PATH');
   });
 
   it('knows exactly the six ports and refuses the removed kinds', () => {

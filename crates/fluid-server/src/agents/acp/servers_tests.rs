@@ -57,3 +57,41 @@ async fn a_run_without_project_servers_declares_none() {
     .expect("the agent answers");
     assert_eq!(response.messages, ["[]"]);
 }
+
+#[tokio::test]
+async fn an_installed_tools_plugin_is_declared_in_session_new() {
+    if !python_available() {
+        return;
+    }
+    let manifest = r#"{"id":"docs","label":"Docs","kind":"tools","version":"1.0.0","runtime":"process",
+        "config":{"name":"docs-server","command":"docs-mcp","args":["--stdio"]}}"#;
+    let (registry, refused) = crate::plugin_registry::build(
+        None,
+        &[fluid_core::ReviewTabPluginFile {
+            path: ".fluid/plugins/docs/plugin.json".into(),
+            contents: Ok(manifest.into()),
+        }],
+    );
+    assert!(refused.is_empty(), "{refused:?}");
+    let project: fluid_core::Project = serde_json::from_str(
+        r#"{"id":"p","name":"P","workspaceRoot":"/w","activeRepo":"a","repos":[{"key":"a","path":"."}]}"#,
+    )
+    .expect("project");
+    let dir = scratch("installed-servers");
+    let mut config = config("mcp", &[], worktree(&dir));
+    config.tool_servers = crate::agents::tool_servers::resolve(&registry, &project, |program| {
+        Some(PathBuf::from(format!("/opt/{program}")))
+    })
+    .expect("declared");
+    let response = tokio::time::timeout(
+        Duration::from_secs(30),
+        run(request(TrustMode::Auto, None), config, None),
+    )
+    .await
+    .expect("the run ends")
+    .expect("the agent answers");
+    let servers: Vec<Value> = serde_json::from_str(&response.messages[0]).expect("servers");
+    assert_eq!(servers.len(), 1, "{servers:?}");
+    assert_eq!(servers[0]["name"], "docs-server");
+    assert_eq!(servers[0]["command"], "/opt/docs-mcp");
+}

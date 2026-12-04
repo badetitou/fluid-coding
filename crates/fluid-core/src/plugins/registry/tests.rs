@@ -339,6 +339,58 @@ fn the_shared_registry_fixture_matches_the_rust_wire_types() {
 }
 
 #[test]
+fn the_shared_tool_servers_fixture_matches_the_rust_wire_types() {
+    let text = include_str!("../../../../../fixtures/contracts/tool-servers.json");
+    let value: serde_json::Value = serde_json::from_str(text).expect("fixture json");
+    let view: crate::ToolServersView = serde_json::from_value(value.clone()).expect("view");
+    assert_eq!(view.servers[0].plugin_id, "pharo");
+    assert!(view.refusal.is_some());
+    assert_eq!(serde_json::to_value(&view).expect("serialize"), value);
+}
+
+#[test]
+fn a_tools_handle_binds_only_to_a_tools_manifest_and_unbound_reasons_clear_on_bind() {
+    struct Stub;
+    impl crate::ToolsPort for Stub {
+        fn manifest(&self) -> PluginManifest {
+            of("t", PluginKind::Tools, PluginRuntime::Process)
+        }
+        fn declare(
+            &self,
+            _: &crate::Project,
+        ) -> Result<Option<crate::ToolServerDecl>, crate::ToolsError> {
+            Ok(None)
+        }
+    }
+    let mut registry = PluginRegistry::default();
+    let manifest = of("t", PluginKind::Tools, PluginRuntime::Process);
+    registry
+        .register(manifest, PluginSource::Installed)
+        .expect("register");
+    registry.note_unbound("t", "no command");
+    let reason = |registry: &PluginRegistry| {
+        registry.view(Vec::new()).ports[5].plugins[0]
+            .unbound_reason
+            .clone()
+    };
+    assert_eq!(reason(&registry).as_deref(), Some("no command"));
+    registry
+        .bind("t", PortHandle::Tools(Arc::new(Stub)))
+        .expect("bind");
+    assert_eq!(reason(&registry), None);
+    assert_eq!(registry.tool_servers().len(), 1);
+    let agent = of("a", PluginKind::Agent, PluginRuntime::Process);
+    registry
+        .register(agent, PluginSource::Installed)
+        .expect("register");
+    assert!(
+        registry
+            .bind("a", PortHandle::Tools(Arc::new(Stub)))
+            .is_err()
+    );
+}
+
+#[test]
 fn older_manifests_default_to_native_builtin_metadata() {
     let manifest: PluginManifest =
         serde_json::from_str(r#"{"id":"fake","label":"Fake","kind":"agent","version":"0.1.0"}"#)

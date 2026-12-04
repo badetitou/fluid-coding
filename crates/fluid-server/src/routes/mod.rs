@@ -72,6 +72,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/review", get(review::get).post(review::select))
         .route("/review/tabs", get(review_tabs::list))
         .route("/plugins", get(plugins::list))
+        .route("/tool-servers", get(plugins::tool_servers))
         .route("/plugins/marketplace", get(plugins::view))
         .route("/plugins/{id}/install", post(plugins::install))
         .route("/plugins/{id}/enable", post(plugins::enable))

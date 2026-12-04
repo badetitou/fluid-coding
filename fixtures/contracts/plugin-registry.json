@@ -66,7 +66,48 @@
       ]
     },
     { "kind": "forge", "runtimes": ["native", "process"], "plugins": [] },
-    { "kind": "tools", "runtimes": ["process"], "plugins": [] }
+    {
+      "kind": "tools",
+      "runtimes": ["process"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "pharo",
+            "label": "Pharo (PLexus)",
+            "kind": "tools",
+            "version": "0.1.0",
+            "capabilities": ["mcp", "project-command"],
+            "config": { "name": "pharo", "enabledFor": ["pharo"] },
+            "runtime": "process",
+            "host": "server",
+            "entry": "",
+            "permissions": ["process:spawn"],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
+            "id": "bare",
+            "label": "Bare",
+            "kind": "tools",
+            "version": "1.0.0",
+            "capabilities": [],
+            "runtime": "process",
+            "host": "server",
+            "entry": "",
+            "permissions": [],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "installed",
+          "bound": false,
+          "unboundReason": "its config has no `command` (one program; put its arguments in `args`)"
+        }
+      ]
+    }
   ],
   "refused": [
     {

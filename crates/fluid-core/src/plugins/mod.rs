@@ -7,6 +7,7 @@ pub mod forge;
 pub mod marketplace;
 pub mod registry;
 pub mod review_tab;
+pub mod tool_servers;
 pub mod trust;
 
 pub use agent::*;
@@ -15,4 +16,5 @@ pub use forge::*;
 pub use marketplace::*;
 pub use registry::*;
 pub use review_tab::*;
+pub use tool_servers::*;
 pub use trust::*;

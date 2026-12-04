@@ -18,6 +18,10 @@ pub struct PluginEntry {
     pub manifest: PluginManifest,
     pub source: PluginSource,
     pub bound: bool,
+    /// Why an unbound plugin could not be bound, when known (for example a Tools manifest without
+    /// a command).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unbound_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

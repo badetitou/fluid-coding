@@ -16,6 +16,7 @@ mod resolve_tests;
 pub(crate) mod run_span;
 mod runs;
 pub(crate) mod tool_servers;
+mod tools_port;
 
 pub(crate) use access::Workdir;
 pub(crate) use acp::answer_question;
@@ -24,6 +25,7 @@ pub(crate) use configured::ConfiguredAgent;
 pub(crate) use fake::FakeAgent;
 pub(crate) use resolve::{RunContext, check_default, for_run};
 pub(crate) use runs::{has_active_runs, stop_run};
+pub(crate) use tools_port::{ConfiguredTools, builtin_tools};
 
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 

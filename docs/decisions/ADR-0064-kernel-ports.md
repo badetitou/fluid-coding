@@ -78,6 +78,22 @@ and a provider without one (Copilot, DeepSeek Harness) reads as no default. A ru
 default; an unset, unregistered or unbound default is a typed refusal (`noDefaultAgent`,
 `unknownDefaultAgent`, `unboundDefaultAgent`), checked before a task start creates its worktree.
 
+## Tools port (R4c)
+
+A tool server is an MCP stdio command in a manifest, not code. `PortHandle::Tools` holds a `ToolsPort`
+(`declare(project)` returns the server a run declares, or none when the plugin is not enabled there). A
+`process` manifest whose `config` is `{ name?, command, args?, env?, enabledFor? }` is bound to
+`ConfiguredTools`; `command` is one program (relative to the plugin directory when it has a `/`), and
+`enabledFor` lists project kinds (absent: every project). One without a `command` stays listed, unbound, with
+`unboundReason` in `GET /api/plugins`; a non-`process` Tools manifest is refused by the registry like any
+runtime the port does not accept. PLexus is the built-in `pharo` manifest, enabled for pharo-kind projects, and
+takes its command from `pharoConfig.command`. `agents/tool_servers.rs` no longer looks at the project kind: every
+run (task start, chat, `/api/agents/{id}/run`) declares the servers of the bound plugins that are enabled for
+the active project, resolved on PATH. An empty command or a program missing at run time refuses the run with a
+typed message; there is no run without the declared tools. `GET /api/tool-servers` and the Project settings
+tab show what the next run declares. Still out: a fluid MCP server over Model and analysis (needs R4e),
+per-agent tool filtering.
+
 ## Consequences
 
 - One listing answers "what is installed and what can run": `GET /api/plugins`.

@@ -12,15 +12,16 @@ pub use installed::parse_installed_manifest;
 pub use manifest::*;
 pub use view::*;
 
-use crate::plugins::{AgentPort, ForgePort, review_tab::ReviewTabPluginFile};
+use crate::plugins::{AgentPort, ForgePort, ToolsPort, review_tab::ReviewTabPluginFile};
 
-/// The implementation a plugin is bound to, one variant per port that has a trait. Analysis, View,
-/// Tools and Workspace gain a variant when their trait lands (R4b-R4e); until then their plugins are
+/// The implementation a plugin is bound to, one variant per port that has a trait. Analysis, View
+/// and Workspace gain a variant when their trait lands (R4e); until then their plugins are
 /// listed unbound. `bind` refuses a handle whose port differs from the manifest's kind.
 #[derive(Clone)]
 pub enum PortHandle {
     Agent(Arc<dyn AgentPort>),
     Forge(Arc<dyn ForgePort>),
+    Tools(Arc<dyn ToolsPort>),
 }
 
 impl PortHandle {
@@ -28,6 +29,7 @@ impl PortHandle {
         match self {
             Self::Agent(_) => PluginKind::Agent,
             Self::Forge(_) => PluginKind::Forge,
+            Self::Tools(_) => PluginKind::Tools,
         }
     }
 }
@@ -36,6 +38,8 @@ struct Entry {
     manifest: PluginManifest,
     source: PluginSource,
     handle: Option<PortHandle>,
+    /// Why a listed plugin has no implementation, when the caller that tried to bind it knows.
+    unbound_reason: Option<String>,
 }
 
 /// The kernel's one plugin registry (ADR-0064). Built-in and installed plugins register through the
@@ -72,8 +76,20 @@ impl PluginRegistry {
             manifest,
             source,
             handle: None,
+            unbound_reason: None,
         });
         Ok(())
+    }
+
+    /// Records why a registered plugin could not be bound; listings show it. No-op for an unknown id.
+    pub fn note_unbound(&mut self, id: &str, reason: impl Into<String>) {
+        if let Some(entry) = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.manifest.id == id && entry.handle.is_none())
+        {
+            entry.unbound_reason = Some(reason.into());
+        }
     }
 
     /// Registers a manifest together with the implementation of its port.
@@ -111,6 +127,7 @@ impl PluginRegistry {
             });
         }
         entry.handle = Some(handle);
+        entry.unbound_reason = None;
         Ok(())
     }
 
@@ -172,7 +189,7 @@ impl PluginRegistry {
     pub fn agent(&self, id: &str) -> Option<Arc<dyn AgentPort>> {
         match self.handle(id)? {
             PortHandle::Agent(agent) => Some(agent.clone()),
-            PortHandle::Forge(_) => None,
+            _ => None,
         }
     }
 
@@ -180,8 +197,19 @@ impl PluginRegistry {
     pub fn forge(&self, id: &str) -> Option<Arc<dyn ForgePort>> {
         match self.handle(id)? {
             PortHandle::Forge(forge) => Some(forge.clone()),
-            PortHandle::Agent(_) => None,
+            _ => None,
         }
+    }
+
+    /// Every bound Tools plugin, in registration order.
+    pub fn tool_servers(&self) -> Vec<Arc<dyn ToolsPort>> {
+        self.entries
+            .iter()
+            .filter_map(|entry| match &entry.handle {
+                Some(PortHandle::Tools(tools)) => Some(tools.clone()),
+                _ => None,
+            })
+            .collect()
     }
 
     pub fn is_bound(&self, id: &str) -> bool {
@@ -205,6 +233,7 @@ impl PluginRegistry {
                         manifest: entry.manifest.clone(),
                         source: entry.source,
                         bound: entry.handle.is_some(),
+                        unbound_reason: entry.unbound_reason.clone(),
                     })
                     .collect(),
             })

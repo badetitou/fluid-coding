@@ -22,6 +22,8 @@ export const registryPluginSchema = z.object({
   manifest: pluginManifestSchema,
   source: pluginSourceSchema,
   bound: z.boolean(),
+  /** Why an unbound plugin could not be bound, when the server knows. */
+  unboundReason: z.string().optional(),
 });
 export type RegistryPlugin = z.infer<typeof registryPluginSchema>;
 
@@ -38,6 +40,21 @@ export const pluginRefusalSchema = z.object({
   message: z.string(),
 });
 export type PluginRefusal = z.infer<typeof pluginRefusalSchema>;
+
+// Mirrors fluid_core::{ToolServersView, ToolServerEntry}.
+export const toolServerEntrySchema = z.object({
+  pluginId: z.string(),
+  name: z.string(),
+  /** The program and its arguments as declared, not resolved on PATH. */
+  command: z.string(),
+});
+
+/** `GET /api/tool-servers`: what a run in the active project declares, and the refusal it would get. */
+export const toolServersViewSchema = z.object({
+  servers: z.array(toolServerEntrySchema),
+  refusal: z.string().optional(),
+});
+export type ToolServersView = z.infer<typeof toolServersViewSchema>;
 
 /** `GET /api/plugins`. */
 export const pluginRegistryViewSchema = z.object({

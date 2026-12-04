@@ -45,6 +45,13 @@ pub(crate) fn builtin_registry(
             registry.register_bound(manifest, PluginSource::Builtin, PortHandle::Agent(agent));
         note(&id, result);
     }
+    for tools in agents::builtin_tools() {
+        let manifest = tools.manifest();
+        let id = manifest.id.clone();
+        let result =
+            registry.register_bound(manifest, PluginSource::Builtin, PortHandle::Tools(tools));
+        note(&id, result);
+    }
     for kind in [ForgeKind::GitHub, ForgeKind::GitLab] {
         let manifest = forge_manifest(kind);
         let id = manifest.id.clone();
@@ -88,6 +95,33 @@ fn bind_installed_agents(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<S
     }
 }
 
+/// Binds every installed `process` Tools plugin whose config carries a command. One without a
+/// command stays listed, unbound, with the reason.
+fn bind_installed_tools(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<String, PathBuf>) {
+    let unbound: Vec<_> = registry
+        .manifests(PluginKind::Tools)
+        .filter(|manifest| {
+            manifest.runtime == PluginRuntime::Process && !registry.is_bound(&manifest.id)
+        })
+        .cloned()
+        .collect();
+    for manifest in unbound {
+        let id = manifest.id.clone();
+        let dir = plugin_dirs.get(&id).map(PathBuf::as_path);
+        match agents::ConfiguredTools::from_manifest(manifest, dir) {
+            Ok(tools) => {
+                if let Err(error) = registry.bind(&id, PortHandle::Tools(Arc::new(tools))) {
+                    tracing::error!(plugin = %id, %error, "installed tool server could not be bound");
+                }
+            }
+            Err(reason) => {
+                tracing::warn!(plugin = %id, reason, "installed tool server left unbound");
+                registry.note_unbound(&id, reason);
+            }
+        }
+    }
+}
+
 /// Built-ins first, then the installed manifests, without plugin directories (tests).
 #[cfg(test)]
 pub(crate) fn build(
@@ -119,6 +153,7 @@ fn build_in(
         }
     }
     bind_installed_agents(&mut registry, &dirs);
+    bind_installed_tools(&mut registry, &dirs);
     (registry, refused, dirs)
 }
 
@@ -217,6 +252,8 @@ mod tests {
             ["forge:github", "forge:gitlab"]
         );
         assert_eq!(registry.ids(PluginKind::Analysis), ["structure"]);
+        assert_eq!(registry.ids(PluginKind::Tools), ["pharo"]);
+        assert_eq!(registry.tool_servers().len(), 1, "pharo is bound");
         assert!(registry.agent("fake").is_some());
         assert!(registry.forge("forge:github").is_none(), "no service given");
         assert!(!registry.is_bound("structure"));

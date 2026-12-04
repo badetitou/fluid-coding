@@ -35,6 +35,7 @@ pub use plugins::forge::*;
 pub use plugins::marketplace::*;
 pub use plugins::registry::*;
 pub use plugins::review_tab::*;
+pub use plugins::tool_servers::*;
 pub use plugins::trust::*;
 pub use projects::*;
 pub use role::*;

@@ -29,6 +29,13 @@ pub(super) async fn list(State(state): State<AppState>) -> Json<PluginRegistryVi
     Json(plugins.registry.view(plugins.refused.clone()))
 }
 
+/// `GET /api/tool-servers`: the MCP servers a run in the active project will declare.
+pub(super) async fn tool_servers(
+    State(state): State<AppState>,
+) -> Json<fluid_core::ToolServersView> {
+    Json(crate::agents::tool_servers::view_for_active_project(&state).await)
+}
+
 /// Installing, enabling or disabling a plugin changes what the project has installed.
 async fn reload(state: &AppState) {
     plugin_registry::reload_active(state).await;
