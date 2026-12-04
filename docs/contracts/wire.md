@@ -1,6 +1,10 @@
 # Wire contracts
 
-Status: accepted, 2026-11-25. Companion to [architecture.md](../architecture.md) §3.
+Status: accepted, 2026-11-25; updated for the reset, 2026-12-04. Companion to
+[architecture.md](../architecture.md) §5. Contracts that have their own page:
+[structure.md](./structure.md) (matrix, graph, impact), [process-plugins.md](./process-plugins.md),
+[wasm-plugins.md](./wasm-plugins.md), [session-graph.md](./session-graph.md) and
+[chat-sessions.md](./chat-sessions.md).
 
 ## Ownership
 
@@ -9,8 +13,8 @@ Status: accepted, 2026-11-25. Companion to [architecture.md](../architecture.md)
 - TypeScript types are generated with `ts-rs` into `packages/contracts/src/generated/` and
   re-exported from `packages/contracts/src/index.ts`; run `pnpm contracts:gen` after changing a
   struct. See [ADR-0034](../decisions/ADR-0034-generated-contracts.md). Other modules still mirror
-  their structs by hand until they migrate.
-- zod is only for **untrusted boundaries**: MCP input, agent output, URL state, plugin manifests,
+  their structs by hand with zod.
+- zod is only for **untrusted boundaries**: agent output, URL state, plugin manifests and plugin results,
   and fixture tests. Do not re-validate a response Rust just produced; that hides drift instead of
   catching it. The fixture tests are the drift alarm.
 - A contract change requires, in one PR: a Rust test, a fixture update, regenerated TypeScript, and
@@ -18,110 +22,26 @@ Status: accepted, 2026-11-25. Companion to [architecture.md](../architecture.md)
 
 ## Casing and nullability
 
-Every wire field is camelCase, except the Structure matrix contract. Enums are lower-camel strings:
+Every wire field is camelCase. Enums are lower-camel strings:
 
 | Enum | Values |
 | --- | --- |
-| `EntityKind` | `package`, `namespace`, `class`, `interface`, `trait`, `method`, `field`, `file`, `unknown` |
-| `RelationKind` | `calls`, `references`, `inherits`, `implements`, `imports`, `contains`, `remote`, `extends` |
-| `RelationProvenance` | `scip`, `tree-sitter`, `live`, `manual` |
-| `TagStatus` | `accepted`, `proposed`, `rejected` |
-| `TagAuthor` | `human`, `agent`, `rule`, `import` |
 | `FileStatus` | `added`, `modified`, `deleted`, `renamed` |
 | `CheckStatus` | `pass`, `warn`, `fail`, `skip` |
 | `RiskLevel` | `low`, `medium`, `high` |
 | `IntentSource` | `agent`, `commit`, `user` |
+| `AnalysisState` | `indexing`, `ready`, `unsupported`, `failed` |
 
-`head` is `null` for a working tree. `ChangeBrief` always emits it. `Impact` and `get_diff` serialize
-it only when it is `Some`, so parsers must treat a missing `head` as `null`.
+`head` is `null` for a working tree. `ChangeBrief` always emits it.
 
 ## Stable keys
 
-- **Entity key**: a provider-stable key (SCIP, Pharo `<package>/<Class>#<selector>`, or a file key).
-  Never derive it from row order or a display name alone.
-- **Cell id**: `<layer>:<domain>`, e.g. `business:codegraph`.
-- **Tag id**: `<slug>-<16 hex FNV-1a>`, computed from `target.key`; the file is
-  `.fluid/tags/<id>.json`. `target.key` is the only join to the graph.
-- **Generation**: an opaque string that changes on any index mutation. Cache entries are keyed by
-  `(generation, query)`; never reuse a matrix across generations.
-
-## Tag status vs computed orphan
-
-`status` is durable and stored in `.fluid/`: `accepted`, `proposed`, or `rejected`.
-
-`orphaned` is **computed** at read time: the tag's `target.key` does not resolve in the current graph.
-It is never stored. Rejected tags are ignored by orphan detection. `list_tags` returns
-`{ "tag": ..., "orphaned": true | false }` so the two concepts never get conflated in the UI.
-
-## Matrix
-
-```json
-{
-  "generation": "7f3c1a9e-42",
-  "lens": "layer-domain",
-  "layers": [{ "id": "business", "label": "business", "order": 1 }],
-  "domains": ["codegraph"],
-  "cells": [
-    {
-      "id": "business:codegraph",
-      "layer": "business",
-      "domain": "codegraph",
-      "size": 1,
-      "symbolKeys": ["src/codegraph/SymbolLinker.ts#SymbolLinker"]
-    }
-  ],
-  "edges": [{ "from": "entry:workspace", "to": "business:codegraph", "weight": 2 }],
-  "stats": { "files": 1, "symbols": 1, "edges": 1, "elapsedMs": 3.8 },
-  "warnings": []
-}
-```
-
-`size` equals `symbolKeys.length`. Edges are cell-level and directed `from` depends on `to`.
-
-Cell identity source: `layer:domain` ids come from the directory buckets or `.fluid/matrix.json` today.
-ADR-0062 makes Structure the only source; the wire shape does not change in that migration.
-
-## Impact
-
-```json
-{
-  "base": "main",
-  "head": null,
-  "changedFiles": ["src/codegraph/SymbolLinker.ts"],
-  "changedSymbols": ["src/codegraph/SymbolLinker.ts#SymbolLinker"],
-  "changedCells": ["business:codegraph"],
-  "impactedCells": [
-    { "id": "business:review", "distance": 1 },
-    { "id": "entry:workspace", "distance": 1 }
-  ],
-  "warnings": []
-}
-```
-
-Impact propagates along **incoming** edges: a cell that depends on a changed cell is impacted.
-`distance` is the number of edges from the nearest changed cell and is never `0`.
-
-## Tags
-
-```json
-{
-  "version": 1,
-  "id": "symbollinker-4b2c8d1e6f7a9b3c",
-  "target": {
-    "key": "src/codegraph/SymbolLinker.ts#SymbolLinker",
-    "kind": "class",
-    "name": "SymbolLinker",
-    "file": "src/codegraph/SymbolLinker.ts"
-  },
-  "tags": { "layer": "business", "domain": "codegraph", "concern": ["core"] },
-  "note": "SCIP key first; file + name fallback with a confidence badge.",
-  "provenance": { "by": "human", "author": "benoit", "at": "2026-11-25T09:01:00Z" },
-  "status": "accepted"
-}
-```
-
-Tag values are a string or a string array. `provenance.confidence` is `0..1` and only meaningful for
-agent proposals.
+- **Entity key**: the `badetitou/model` entity key (a SCIP-style symbol string). Matrix members and graph
+  nodes carry it; never derive it from row order or a display name.
+- **Cell id**: `<layer>:<domain>`, produced by Structure.
+- **Generation**: an opaque string that changes on any Model rebuild. Cache entries are keyed by
+  `(generation, query)`; never reuse an answer across generations.
+- **Plugin id**: unique across all six ports (see [ADR-0064](../decisions/ADR-0064-kernel-ports.md)).
 
 ## Change Brief
 
@@ -132,46 +52,31 @@ agent proposals.
   "base": "main",
   "head": null,
   "createdAt": "2026-11-25T11:42:00Z",
-  "files": [
-    { "path": "src/codegraph/SymbolLinker.ts", "status": "modified", "additions": 12, "deletions": 13 }
-  ],
-  "symbols": { "changed": [{ "key": "src/codegraph/SymbolLinker.ts#SymbolLinker", "name": "SymbolLinker", "kind": "class" }] },
-  "cells": { "changed": ["business:codegraph"], "impacted": [{ "id": "business:review", "distance": 1 }] },
-  "tags": { "touched": ["symbollinker-4b2c8d1e6f7a9b3c"], "proposed": [], "orphaned": [] },
+  "files": [{ "path": "src/lib.rs", "status": "modified", "additions": 12, "deletions": 13 }],
   "checks": [{ "id": "typecheck", "label": "Typecheck", "status": "pass", "evidence": [] }],
   "risk": { "level": "medium", "factors": [{ "id": "cross-layer", "label": "Cross-layer edge", "weight": 0.6 }] }
 }
 ```
 
-`tags.touched`, `tags.proposed` and `tags.orphaned` contain **tag file ids**, not target names.
-Facts are deterministic; `intent` and `narrative` are optional enrichments and never replace evidence.
+Facts are deterministic; `intent` is an optional enrichment and never replaces evidence.
 
 ## MCP tools
 
-Every advertised tool is in `packages/contracts/src/mcp-tools.ts` (`mcpTools`). A test asserts that
-`mcpToolNameSchema` and the registry have exactly the same names.
+Every advertised tool is in `packages/contracts/src/mcp-tools.ts` (`mcpTools`). A test asserts that the
+schema names and the registry have exactly the same names.
 
 | Tool | Input | Output |
 | --- | --- | --- |
-| `get_matrix` | `lens?`, `ref?` | matrix projection: generation, layers, domains, cells, edges, warnings |
-| `cell_symbols` | `cells[]`, `limit`, `offset` | `{ total, symbols[] }` with key, name, kind, file |
-| `get_entity` | `key` | `{ entity: { key, kind, name, file?, tags?, note? } }` |
-| `get_relations` | `key`, `direction`, `kind?`, `depth` | `{ relations[] }` with from, to, kind, weight, depth |
-| `get_impact` | `base?`, `head?` | changed files/cells, impacted cells, warnings |
 | `get_diff` | `base?`, `head?`, `path?` | `{ base, head, files[] with hunks, truncated }` |
-| `list_tags` | `status?`, `orphaned?`, `limit`, `offset` | `{ total, tags: [{ tag, orphaned }] }` |
-| `propose_tag` | `target`, `tags`, `note?`, `evidence?`, `confidence?` | `{ proposal, accepted }` |
+| `list_tasks` | filters | the normalized task list |
+| `get_task` | `key` | one normalized task |
+| `task_brief` | `key`, `context?` | the deterministic handoff brief |
 
-`propose_tag` is a write. It requires the configured trust mode and is audited like every mutation.
-`get_diff` and `list_tags` have no Rust struct yet; the Rust track must implement outputs that match
-these schemas (or change both sides together).
+Write tools stay absent from MCP. Exposing Model and analysis results to agents is not built yet.
 
 ## Fixtures
 
-`fixtures/contracts/{matrix,impact,tags,change-brief}.json` describe one coherent workspace: the same
-cells, symbol keys and tag ids everywhere. They are parsed by
-`packages/contracts/src/fixtures.test.ts` today and must also be parsed by `cargo test` once the Rust
-track adds the fixture reader. Run:
+`fixtures/contracts/*.json` are parsed by `packages/contracts` tests and by `cargo test`. Run:
 
 ```bash
 pnpm --filter @fluid-coding/contracts test
@@ -209,12 +114,12 @@ percent-encoded in path segments.
   "branch": "12-add-task-tracking",
   "createdAt": "2026-11-25T10:00:00Z",
   "updatedAt": "2026-11-25T11:30:00Z",
-  "links": { "symbols": [], "cells": [], "changes": [], "pullRequests": [] }
+  "links": { "changes": [], "pullRequests": [] }
 }
 ```
 
-`remoteUrl` and `remoteKey` are optional; `links` holds symbol keys, cell ids, Change Brief ids and
-pull request URLs. A brief is derived, not stored:
+`remoteUrl` and `remoteKey` are optional; `links` holds Change Brief ids and pull request URLs. A brief is
+derived, not stored:
 
 ```json
 {
@@ -255,7 +160,7 @@ Answers are appended to the same transcript on the next `POST /tasks/intake`; th
 endpoint and no provider tool dependency.
 
 Local Markdown uses `board.py` frontmatter (`id`, `title`, `status`, `parent`, `branch`, `remote`,
-`created`, `updated`, `labels`, `assignees`, `milestone`, plus `remote_key` and fluid link keys) and a
+`created`, `updated`, `labels`, `assignees`, `milestone`, plus `remote_key`) and a
 body with `## Context`, `## Acceptance criteria` checkboxes and `## Out of scope`. Parsing tolerates
 unknown keys; serialization emits that shape so the file stays usable by `board.py`.
 
@@ -263,12 +168,8 @@ GitHub/GitLab snapshots are refreshed from the forge on `GET /tasks`; `POST /tas
 account creates a real issue there and normalizes the response into the same `Task` shape
 ([ADR-0023](../decisions/ADR-0023-forge-issue-creation.md)). Tokens never leave the server.
 
-The same types back three read-only MCP tools: `list_tasks` (filtered task list), `get_task` (one
-normalized task) and `task_brief` (deterministic handoff with optional files/commands/rules). Write
-tools stay absent from MCP; agent patches go through the edit routes below under explicit trust.
-
 `POST /tasks/{key}/start?files=…&commands=…&rules=…` builds the brief, creates or reuses a git
-worktree at `.fluid-coding/worktrees/<sanitized-key>-<fingerprint>/`, and runs the Fluid Agent from
+worktree at `.fluid-coding/worktrees/<sanitized-key>-<fingerprint>/`, and runs the default agent from
 General settings with that worktree as its working directory. It returns `{ branch, created, reused, worktree,
 conversationId, agent, messages }`; the conversation is also stored under
 `.fluid-coding/sessions/`, so the dock can reopen it. Patch proposals from that run are registered
@@ -300,40 +201,20 @@ server creates a checkpoint with the exact prior contents; apply uses a temp sib
 restore writes checkpoint contents back. Restoring a checkpoint for a previously missing file leaves
 an empty file in this first slice. Checkpoints and proposals are in-memory until persistence lands.
 
-## Agents and narrative
+## Agents and plugins
 
-`packages/contracts/src/agents.ts` mirrors the agent, narrative and plugin registry contracts. An
-`AgentRequest` has `taskKey`, `prompt`, `trust` (default `task`), optional `files` and `brief`. An
-`AgentResponse` has `agent`, `session`, `patches`, `messages` and optional `narrative`. CLI output is
-validated as untrusted JSON before mapping; process failures become typed plugin errors.
+`packages/contracts/src/agents.ts` mirrors the agent contracts; `plugin-registry.ts` mirrors the registry.
+An `AgentRequest` has `taskKey`, `prompt`, `trust` (default `task`), optional `files` and `brief`. An
+`AgentResponse` has `agent`, `session`, `patches` and `messages`. Agent output is validated as untrusted
+JSON before mapping; process failures become typed plugin errors.
 
 Routes under `/api`:
 
 | Route | Notes |
 | --- | --- |
-| `GET /agents/plugins` | manifests for `fake`, `opencode`, `claude-code` |
+| `GET /plugins` | every manifest by port, with `bound`, `source`, `unboundReason`, plus the refused ones |
+| `GET /agents/plugins` | the bound agents: `fake`, `opencode`, `claude-code`, `codex` and installed ones |
 | `POST /agents/{id}/run` | one agent turn; unknown id is 404, blank `taskKey` is 400 |
-| `GET /narrative/plugins` | manifests for `deterministic`, `cli` |
-| `POST /narrative/{id}` | optional enrichment from deterministic facts only |
-
-`NarrativeRequest` carries `facts`, `tone` and `maxWords`; `NarrativeResponse` carries `text`,
-`provider`, `model` and `deterministic`. Narrative never changes facts, checks, impact or trust
-decisions. The `cli` adapter reads `FLUID_LLM_CMD` (default `claude -p`) and passes argv, never a
-shell string.
-
-## Language providers
-
-`packages/contracts/src/language-provider.ts` exposes provider manifests and a pure `languageQuery`
-helper. Built-in static providers are `typescript-static`, `javascript-static`, `java-static` and
-`pharo-static`; their ids, languages and capabilities come from the Rust manifests, not TypeScript.
-
-Routes under `/api`:
-
-| Route | Notes |
-| --- | --- |
-| `GET /languages/plugins` | built-in manifests from `builtin_language_plugins()` |
-| `POST /languages/query` | `{ path, source?, language?, symbols?, relations? }`; language defaults to `classify(path)` |
-
-The response is `{ providerId, symbols, relations }` with the shared code-graph entity/relation
-schemas. Unknown extensions and unknown languages return 400. Live Pharo via PLexus/MCP is a later
-adapter with the same `LanguagePlugin` trait; the static Tonel provider ships in the POC.
+| `GET /analysis/{id}/{result}` | any bound analysis result; a plugin answers `{ state, data }` |
+| `GET /review/tabs` | the View plugins of slot `review.tab`, each with `bound`, `renderer`, `binding` |
+| `GET /tool-servers` | the MCP servers the next run declares |

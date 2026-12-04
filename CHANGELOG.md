@@ -38,11 +38,11 @@ All notable changes to fluid-coding are documented in this file. The format foll
   `.fluid-coding/traces/*.jsonl`, injects its endpoint into spawned provider CLIs, and serves
   `GET /api/session-analysis` in one batched request. Prompt and tool payload capture is opt-in via
   `captureGenAiContent`.
-- **Ollama provider** ([ADR-0026](./docs/decisions/ADR-0026-ollama-provider.md)): Settings → General
+- **Ollama provider** ([ADR-0026](./docs/decisions/archive/ADR-0026-ollama-provider.md)): Settings → General
   now lists five providers. Installed models are read from Ollama's local `/api/tags`, the first one
   is proposed, and the saved choice is remembered as a command override. No model name is hard-coded
   and a stopped daemon yields an empty list.
-- **Real Fluid Agent** ([ADR-0024](./docs/decisions/ADR-0024-fluid-agent-selected-provider.md)): the
+- **Real Fluid Agent** ([ADR-0024](./docs/decisions/archive/ADR-0024-fluid-agent-selected-provider.md)): the
   dock's `fluid` plugin spawns the provider configured in General settings in the active project root,
   maps JSON or plain text to a validated `AgentResponse`, and surfaces CLI errors. With no provider
   selected the run is refused; `fake` is demo-only.

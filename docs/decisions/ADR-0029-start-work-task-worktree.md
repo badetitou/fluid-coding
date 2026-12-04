@@ -12,7 +12,7 @@ refused to run whenever the main checkout had uncommitted changes — the normal
 the app. The user wants the button to hand the selected task's brief to the configured agent, not to
 return `the working tree has uncommitted changes; commit or stash them before starting a task`.
 
-Agents already run behind one `AgentPort` ([ADR-0024](./ADR-0024-fluid-agent-selected-provider.md)),
+Agents already run behind one `AgentPort` ([ADR-0024](./archive/ADR-0024-fluid-agent-selected-provider.md)),
 and the CLI adapter accepts a working directory. Patch apply/checkpoint restore, however, resolve
 paths against the active project's workspace root.
 

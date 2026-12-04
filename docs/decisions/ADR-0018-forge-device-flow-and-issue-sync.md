@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-11-25
 - Amends: [ADR-0016](./ADR-0016-forge-accounts-and-review.md),
-  [ADR-0017](./ADR-0017-github-device-flow-and-issues.md)
+  [ADR-0017](./archive/ADR-0017-github-device-flow-and-issues.md)
 - Amended by: [ADR-0019](./ADR-0019-bundled-forge-client-ids.md),
   [ADR-0023](./ADR-0023-forge-issue-creation.md)
 

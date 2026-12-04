@@ -2,20 +2,21 @@
 
 **The understanding and review surface for agent-driven coding.**
 
-A first-pilot coding workbench: structure map, durable tags, Change Briefs, chat-driven patches with
-checkpoints, and local Monaco/LSP editing — with the agents you already use plugged in, not replaced.
+A local-first workbench for coding with AI agents: tasks, per-task worktrees, review of what the agents
+changed, and session analysis — with the agents you already use plugged in, not replaced.
 
 ## Features
 
-- Structure map, durable `.fluid/` tags and reviewable Change Briefs.
-- **Editing loop**: agent chat (`fake`, `opencode`, `claude-code`) proposes patches, explicit trust
-  modes gate writes, and every apply has a checkpoint you can restore.
-- **Editor**: lazy-loaded Monaco with local workers, hover/go-to-definition over a static symbol
-  index, and an **Open in VS Code** escape hatch.
-- **Providers**: TypeScript, JavaScript, Java and Pharo Tonel; optional LLM narrative is shown as
-  enrichment, never as evidence.
-- **Tasks**: one normalized board for local Markdown issues, GitHub issues and GitLab work items,
-  with filters, local writes and short agent handoff briefs. Forge adapters are not wired yet.
+- **Task workflow**: describe a goal in chat, validate the proposed issue, start work in an isolated
+  worktree, review the result, then merge, open a pull request or discard. One board for local Markdown
+  issues, GitHub issues and GitLab work items.
+- **Agents over ACP**: `opencode`, Claude Code and Codex are built-in; any ACP command is an agent. Explicit
+  trust modes gate writes, and every apply has a checkpoint you can restore.
+- **Review**: Changes, session analysis, and the Structure matrix and graph, computed in Rust from one
+  [`badetitou/model`](https://github.com/badetitou/model) Model. Review tabs are plugins.
+- **Plugins**: a kernel with six ports (Workspace, Analysis, View, Agent, Forge, Tools). Add an agent, an
+  analysis (process or WASM), a forge or an MCP tool server from the marketplace. See
+  [docs/architecture.md](./docs/architecture.md).
 
 ```bash
 pnpm install
@@ -95,10 +96,10 @@ and writes the tag version into `Info.plist`. Intel builds are not shipped.
 ```
 apps/web/          React shell (TypeScript, no business logic)
 crates/fluid-cli/  Installable app shell with embedded web assets
-crates/fluid-core/ Pure Rust domain: graph, matrix, impact, tags, briefs
-crates/fluid-server/ Axum HTTP/SSE workspace server
-crates/fluid-wasm/ wasm-bindgen facade over fluid-core
-docs/              architecture, ADRs, contracts, milestones
+crates/fluid-core/ Pure Rust domain: port traits, manifests, registry, tasks, sessions
+crates/fluid-index/ Git runner, Model index, Structure analysis (I/O)
+crates/fluid-server/ Axum HTTP/SSE server, plugin runtimes (process, wasm)
+docs/              architecture, ADRs in force, contracts, design
 packages/contracts/ generated TS types + boundary schemas
 ```
 
