@@ -18,6 +18,15 @@ pub(crate) struct BoundForge<'a> {
     pub(super) plugin: Arc<dyn ForgePort>,
 }
 
+impl std::fmt::Debug for BoundForge<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BoundForge")
+            .field("plugin", &self.plugin.manifest().id)
+            .finish()
+    }
+}
+
 impl<'a> BoundForge<'a> {
     pub(crate) fn new(service: &'a ForgeService, plugin: Arc<dyn ForgePort>) -> Self {
         Self { service, plugin }

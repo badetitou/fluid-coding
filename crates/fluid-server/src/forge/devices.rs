@@ -4,7 +4,6 @@
 
 use std::{
     collections::HashMap,
-    io::Read,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -17,6 +16,8 @@ use super::{BoundForge, forge_error};
 const DEFAULT_INTERVAL: u64 = 5;
 /// A device code never lives longer than an hour here, whatever the forge claims.
 const MAX_EXPIRES_IN: u64 = 3600;
+/// Concurrent sign-ins the kernel keeps; one user needs one, so this is generous.
+const MAX_PENDING: usize = 32;
 
 #[derive(Debug)]
 struct Pending {
@@ -79,13 +80,35 @@ impl DeviceFlows {
         self.lock()?.remove(id);
         Ok(())
     }
+
+    /// Drops flows nobody finished. `keep` is the flow being polled, so its expiry is still reported.
+    fn prune(&self, keep: Option<&str>) -> Result<(), PluginError> {
+        let now = Instant::now();
+        self.lock()?
+            .retain(|id, entry| entry.expires_at > now || Some(id.as_str()) == keep);
+        Ok(())
+    }
+
+    /// Adds a flow after pruning; a full map refuses with a typed error instead of growing.
+    fn insert(&self, id: String, pending: Pending) -> Result<(), PluginError> {
+        self.prune(None)?;
+        let mut flows = self.lock()?;
+        if flows.len() >= MAX_PENDING {
+            return Err(forge_error(
+                "too many sign-ins in progress; finish or wait for one to expire",
+            ));
+        }
+        flows.insert(id, pending);
+        Ok(())
+    }
 }
 
 fn random_hex(bytes: usize) -> Result<String, PluginError> {
     let mut buffer = vec![0u8; bytes];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut buffer))
-        .map_err(|_| forge_error("could not create a sign-in handle"))?;
+    aws_lc_rs::rand::fill(&mut buffer).map_err(|_| {
+        tracing::error!("the system random generator failed while creating a sign-in handle");
+        forge_error("could not create a sign-in handle")
+    })?;
     Ok(buffer.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
@@ -99,7 +122,7 @@ impl BoundForge<'_> {
         let expires_at = Instant::now()
             .checked_add(Duration::from_secs(expires_in))
             .ok_or_else(|| forge_error("invalid sign-in lifetime"))?;
-        self.service.devices.lock()?.insert(
+        self.service.devices.insert(
             id.clone(),
             Pending {
                 kind: self.kind(),
@@ -107,7 +130,7 @@ impl BoundForge<'_> {
                 interval: grant.interval,
                 expires_at,
             },
-        );
+        )?;
         Ok(DeviceStart {
             id,
             user_code: grant.user_code,
@@ -121,6 +144,7 @@ impl BoundForge<'_> {
     /// returned.
     pub(crate) async fn device_poll(&self, id: &str) -> Result<DevicePoll, ForgeError> {
         let flows = &self.service.devices;
+        flows.prune(Some(id))?;
         let (device_code, interval, expired) = {
             let pending = flows.lock()?;
             match pending.get(id).filter(|entry| entry.kind == self.kind()) {
@@ -226,5 +250,55 @@ mod tests {
         assert_eq!(start.expires_in, MAX_EXPIRES_IN);
         let poll = forge.device_poll(&start.id).await;
         assert!(poll.is_err(), "the Forever plugin offers no poll");
+    }
+
+    fn pending(expires_at: Instant) -> Pending {
+        Pending {
+            kind: ForgeKind::GitHub,
+            device_code: "dc".into(),
+            interval: 5,
+            expires_at,
+        }
+    }
+
+    #[test]
+    fn abandoned_flows_are_pruned_and_the_map_is_capped() {
+        let flows = DeviceFlows::default();
+        flows
+            .insert("old".into(), pending(Instant::now()))
+            .expect("insert");
+        let later = Instant::now() + Duration::from_secs(60);
+        flows
+            .insert("fresh".into(), pending(later))
+            .expect("insert");
+        let ids: Vec<String> = flows.lock().expect("lock").keys().cloned().collect();
+        assert_eq!(ids, vec!["fresh".to_string()], "the expired flow is gone");
+
+        for number in 0..MAX_PENDING - 1 {
+            flows
+                .insert(format!("flow-{number}"), pending(later))
+                .expect("room left");
+        }
+        let error = flows
+            .insert("one-too-many".into(), pending(later))
+            .expect_err("full");
+        assert!(error.message.contains("too many sign-ins"));
+    }
+
+    #[test]
+    fn a_polled_flow_survives_pruning_to_report_its_expiry() {
+        let flows = DeviceFlows::default();
+        flows
+            .insert("polled".into(), pending(Instant::now()))
+            .expect("insert");
+        flows.prune(Some("polled")).expect("prune");
+        assert_eq!(flows.lock().expect("lock").len(), 1);
+    }
+
+    #[test]
+    fn handles_are_random_hex() {
+        let first = random_hex(16).expect("handle");
+        assert_eq!(first.len(), 32);
+        assert_ne!(first, random_hex(16).expect("handle"));
     }
 }

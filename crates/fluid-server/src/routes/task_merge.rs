@@ -5,7 +5,9 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus, review_number};
+use fluid_core::{
+    ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus, review_id_is_of, review_number,
+};
 
 use crate::{AppState, error::ApiError};
 
@@ -100,6 +102,16 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
     if open.is_empty() {
         return Err(ApiError::conflict(format!(
             "no open pull or merge request for {branch}"
+        )));
+    }
+    // An id of another forge is refused before anything is merged.
+    if let Some(stray) = open
+        .iter()
+        .find(|review| !review_id_is_of(forge.kind(), &review.id))
+    {
+        return Err(ApiError::bad_request(format!(
+            "review id {} does not belong to this forge",
+            stray.id
         )));
     }
     for review in open {

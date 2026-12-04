@@ -98,7 +98,11 @@ pub(crate) async fn resolve_remote(
         {
             return None;
         }
-        let plugin = snapshot.registry.forge(&plugin_id(kind))?;
+        let id = plugin_id(kind);
+        let Some(plugin) = snapshot.registry.forge(&id) else {
+            tracing::warn!(plugin = %id, "forge plugin is not bound; skipped when resolving the remote");
+            return None;
+        };
         plugin.repository_slug(remote).map(|slug| (kind, slug))
     })
 }

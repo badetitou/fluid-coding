@@ -162,11 +162,31 @@ pub fn review_number(id: &str) -> Option<u64> {
 
 /// Canonical, globally unique review id: `github:owner/repo#8` or `gitlab:group/proj!12`.
 pub fn review_id(kind: ForgeKind, project: &str, number: u64) -> String {
-    let separator = match kind {
+    format!(
+        "{}:{}{}{}",
+        kind_slug(kind),
+        project,
+        review_separator(kind),
+        number
+    )
+}
+
+fn review_separator(kind: ForgeKind) -> char {
+    match kind {
         ForgeKind::GitHub => '#',
         ForgeKind::GitLab => '!',
-    };
-    format!("{}:{}{}{}", kind_slug(kind), project, separator, number)
+    }
+}
+
+/// Whether `id` is a review id of `kind`: its provider prefix and number separator both match.
+/// Pure: the kernel uses it to refuse an id that belongs to another forge before acting on it.
+pub fn review_id_is_of(kind: ForgeKind, id: &str) -> bool {
+    id.strip_prefix(kind_slug(kind))
+        .and_then(|rest| rest.strip_prefix(':'))
+        .and_then(|rest| rest.rsplit_once(review_separator(kind)))
+        .is_some_and(|(project, number)| {
+            !project.is_empty() && !project.contains(['#', '!']) && number.parse::<u64>().is_ok()
+        })
 }
 
 fn forge_error(message: impl Into<String>) -> PluginError {
