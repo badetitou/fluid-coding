@@ -147,24 +147,28 @@ describe('hostile sizes', () => {
   it('builds a tree of a huge object without walking all of it into entries', () => {
     const wide: Record<string, { v: number }> = {};
     for (let index = 0; index < 1_000_000; index += 1) wide[`k${index}`] = { v: index };
+    const { proxy, reads } = countingReads(wide);
     const start = performance.now();
-    const tree = buildTree(wide);
+    const tree = buildTree(proxy);
     const elapsed = performance.now() - start;
     expect(tree.children.length).toBeGreaterThan(0);
     expect(tree.approx).toBe(true);
     expect(tree.text).toBe('1,199+ keys');
-    // Enumerating the keys of a dictionary-mode object is the floor (about 90 ms at 1M keys); the old
-    // Object.entries plus map took about 400 ms and was followed by a render of everything.
-    expect(elapsed).toBeLessThan(250);
+    // The bound that matters: only the drawn entries are read, not the million values.
+    expect(reads()).toBeLessThan(2_000);
+    // A loose wall-clock ceiling catches a cliff without failing on a slow CI runner.
+    expect(elapsed).toBeLessThan(5_000);
   });
 
   it('describes a huge free-data object without running a schema over it', () => {
     const wide: Record<string, number> = {};
     for (let index = 0; index < 1_000_000; index += 1) wide[`k${index}`] = index;
+    const { proxy, reads } = countingReads(wide);
     const start = performance.now();
-    const display = describeData(wide);
+    const display = describeData(proxy);
     expect(display.kind).toBe('tree');
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(reads()).toBeLessThan(2_000);
+    expect(performance.now() - start).toBeLessThan(5_000);
   });
 
   it('draws a huge array from its first entries only', () => {
@@ -245,3 +249,15 @@ describe('binding', () => {
     expect(resultPath({ analysis: 'a b', result: 'r/1' })).toBe('/analysis/a%20b/r%2F1');
   });
 });
+
+/** Wraps an object so a test can count how many of its values were read. */
+function countingReads<T extends object>(target: T): { proxy: T; reads: () => number } {
+  let count = 0;
+  const proxy = new Proxy(target, {
+    get(object, key, receiver) {
+      count += 1;
+      return Reflect.get(object, key, receiver) as unknown;
+    },
+  });
+  return { proxy, reads: () => count };
+}

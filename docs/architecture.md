@@ -207,8 +207,8 @@ The server activates one at a time; `~/.fluid-coding/projects.json` lets the she
 - React 19 and Vite, no antd, one tokenized stylesheet and themes; no hardcoded colors in components.
 - Route-level code splitting; initial JS budget 160 KB gzip ([ADR-0053](./decisions/ADR-0053-bundle-budget-ui-standardisation.md)).
 - The review bar renders `GET /api/review/tabs` as given. A View is bound to an analysis result and drawn by
-  one of four renderers: `changes`, `session-analysis`, `structure-matrix` and `structure-graph`. A fifth,
-  `plugin-result` (metrics, table or tree for any plugin result), comes with #277.
+  one of five renderers: `changes`, `session-analysis`, `structure-matrix`, `structure-graph` and
+  `plugin-result` (metrics, table or tree for any plugin result).
 - Lists over 100 rows are virtualized; the matrix and graph draw only what is in view.
 - State: the URL for selection, a small store for server cache. No graph semantics in the client.
 - The agent dock is persistent across routes; its width is a browser-local preference.

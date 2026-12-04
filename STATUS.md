@@ -1,9 +1,8 @@
 # Status
 
 Updated: 2026-12-04. The reset ([ADR-0063](./docs/decisions/ADR-0063-reset-foundations.md),
-[ADR-0064](./docs/decisions/ADR-0064-kernel-ports.md)) is built through R4h; this docs step is R0. The
-steps are stacked pull requests (#247 to #273; open as of 2026-12-04), plus two parallel follow-ups (#276,
-#277). The design is in [docs/architecture.md](./docs/architecture.md).
+[ADR-0064](./docs/decisions/ADR-0064-kernel-ports.md)) is built and merged on `main`: R1 to R4h
+(#247 to #273), the R0 docs (#279) and two follow-ups (#276, #277). The design is in [docs/architecture.md](./docs/architecture.md).
 
 ## What works
 
@@ -17,8 +16,8 @@ refused.
   plugins (JSON-RPC over stdio) and `wasm` plugins (wasmtime) serve `GET /api/analysis/{id}/{result}`.
   Reference plugins: `crates/fluid-server/fixtures/process/`, `fixtures/wasm/ref-analysis/`.
 - **View**: the review tabs are View plugins bound to an analysis result: `changes`, `analysis`,
-  `structure-matrix`, `structure-graph`. Any other result is drawn by the `plugin-result` renderer once
-  #277 merges (metrics, table, tree).
+  `structure-matrix`, `structure-graph`. Any other result is drawn by the `plugin-result` renderer
+  (metrics, table, tree).
 - **Agent**: ACP only. `opencode`, `claude-code` and `codex` are built-in manifests, `fake` is the test
   double, an installed `process` agent binds to the same adapter. General settings hold a default agent.
 - **Forge**: `forge:github` and `forge:gitlab` implement `ForgePort`; accounts and tokens stay in the
@@ -45,8 +44,8 @@ Known gaps and follow-ups from the R1 to R4h pull requests.
 
 - **Forge**: a process Forge offers no `issue_task`, so it lists no Board cards (#276 out of scope);
   `repository_slug` is matched on `config.host`; GitLab has no linked requests or native sub-issues.
-- **View**: third-party renderer code does not exist; a View bound to a non-built-in result needs
-  `plugin-result` (#277). Mock mode (`pnpm dev` without a server) has no plugin tabs.
+- **View**: third-party renderer code does not exist; a View bound to a non-built-in result is drawn
+  by `plugin-result`. Mock mode (`pnpm dev` without a server) has no plugin tabs.
 - **Analysis**: no MCP exposure of Model or analysis results, and no fluid MCP server (the Tools port only
   declares servers). Structure impact seeds exclude untracked files and stop at three hops. SCIP is off
   unless `FLUID_MODEL_SCIP` is set.
@@ -81,14 +80,13 @@ Known gaps and follow-ups from the R1 to R4h pull requests.
 
 ## Next
 
-1. Merge the stack in order (R1 to R4h), then #276 and #277, and rerun the full gate on `main`.
-2. Walk the installed `.app` through the whole loop: intake, Start Work, review, merge.
-3. Give a process Forge `issue_task`, so an installed forge provider can feed the Board.
-4. Rename the remaining "Fluid Agent" labels and remove the ADR-0055 leftovers.
-5. Split the oversized modules, starting with `chat_sessions.rs` and `routes/agents.rs`.
-6. Decide on exposing Model and analysis results to agents over MCP (a new ADR on the Tools port).
-7. Verify Claude Code and Codex over ACP; add manifests for the agents that have none.
-8. Publish the showcase site from `site/` to the public Pages repo.
+1. Walk the installed `.app` through the whole loop: intake, Start Work, review, merge.
+2. Give a process Forge `issue_task`, so an installed forge provider can feed the Board.
+3. Rename the remaining "Fluid Agent" labels and remove the ADR-0055 leftovers.
+4. Split the oversized modules, starting with `chat_sessions.rs` and `routes/agents.rs`.
+5. Decide on exposing Model and analysis results to agents over MCP (a new ADR on the Tools port).
+6. Verify Claude Code and Codex over ACP; add manifests for the agents that have none.
+7. Publish the showcase site from `site/` to the public Pages repo.
 
 ## Blockers
 
