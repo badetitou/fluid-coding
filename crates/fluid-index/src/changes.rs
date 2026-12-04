@@ -1,17 +1,25 @@
 //! Working-tree changes from real git output. Git is optional: a missing binary or a failed command
 //! yields a warning and an empty `Changed`, never a panic or invented files.
 
-use std::{collections::BTreeSet, path::Path, process::Command};
+use std::{collections::BTreeSet, path::Path};
 
-use fluid_core::{CodeGraph, Project, validate_relative_path};
+use fluid_core::{CurrentBranch, GitError, Project, validate_relative_path};
 
-use crate::Changed;
+use crate::{Changed, git};
 
-/// Changed files and symbols. With `base`, committed work since that ref is included too, so a
+/// A failed git call as a warning: git that never ran is "unavailable", git that refused is `what`
+/// failed, with git's own message.
+fn warn(warnings: &mut Vec<String>, repo_key: &str, what: &str, error: &GitError) {
+    warnings.push(match error {
+        GitError::Spawn(message) => format!("git unavailable for repo `{repo_key}`: {message}"),
+        other => format!("{what} failed for repo `{repo_key}`: {other}"),
+    });
+}
+
+/// Changed files. With `base`, committed work since that ref is included too, so a
 /// review of a task branch shows what the agent committed as well as what is still uncommitted.
 pub(crate) fn collect(
     project: &Project,
-    graph: &CodeGraph,
     base: Option<&str>,
     warnings: &mut Vec<String>,
 ) -> Changed {
@@ -22,29 +30,14 @@ pub(crate) fn collect(
 
     for repo in repos {
         let repo_root = root.join(repo.local_path().unwrap_or("."));
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(&repo_root)
-            .arg("status")
-            .arg("--porcelain")
-            .output();
-        let output = match output {
-            Ok(output) if output.status.success() => output,
-            Ok(output) => {
-                let message = String::from_utf8_lossy(&output.stderr);
-                warnings.push(format!(
-                    "git status failed for repo `{}`: {}",
-                    repo.key,
-                    message.trim()
-                ));
-                continue;
-            }
+        let status = match git::text(&repo_root, &["status", "--porcelain"]) {
+            Ok(status) => status,
             Err(error) => {
-                warnings.push(format!("git unavailable for repo `{}`: {error}", repo.key));
+                warn(warnings, &repo.key, "git status", &error);
                 continue;
             }
         };
-        for line in String::from_utf8_lossy(&output.stdout).lines() {
+        for line in status.lines() {
             let Some(path) = status_path(line) else {
                 continue;
             };
@@ -64,19 +57,8 @@ pub(crate) fn collect(
         }
     }
 
-    let mut symbols = BTreeSet::new();
-    for file in &files {
-        let entities = graph.entities_in_file(file);
-        if entities.is_empty() {
-            warnings.push(format!("no indexed symbols for `{file}`"));
-        }
-        for entity in entities {
-            symbols.insert(entity.key.clone());
-        }
-    }
     Changed {
         files: files.into_iter().collect(),
-        symbols: symbols.into_iter().collect(),
     }
 }
 
@@ -87,27 +69,20 @@ fn committed_paths(
     repo_key: &str,
     warnings: &mut Vec<String>,
 ) -> Vec<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(repo_root)
-        .args(["diff", "--name-only", base])
-        .output();
-    match output {
-        Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout)
+    match git::text(repo_root, &["diff", "--name-only", base]) {
+        Ok(names) => names
             .lines()
             .filter(|path| !path.is_empty())
             .filter(|path| validate_relative_path(path, false, "changed.path").is_ok())
             .map(str::to_string)
             .collect(),
-        Ok(output) => {
-            warnings.push(format!(
-                "git diff against `{base}` failed for repo `{repo_key}`: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-            Vec::new()
-        }
         Err(error) => {
-            warnings.push(format!("git unavailable for repo `{repo_key}`: {error}"));
+            warn(
+                warnings,
+                repo_key,
+                &format!("git diff against `{base}`"),
+                &error,
+            );
             Vec::new()
         }
     }
@@ -128,10 +103,9 @@ fn status_path(line: &str) -> Option<String> {
     }
 }
 
-/// Per-file diffs of the working tree against `HEAD`, one repo at a time. Failures are warnings:
-/// an unreadable repo contributes no files instead of invented ones.
-/// Per-file diffs of the working tree against `base`, or against HEAD when no base is given.
-pub fn collect_diffs(
+/// Per-file diffs of the working tree against `base`, or against HEAD when no base is given, one repo
+/// at a time. Failures are warnings: an unreadable repo contributes no files instead of invented ones.
+pub(crate) fn collect_diffs(
     project: &Project,
     base: Option<&str>,
     warnings: &mut Vec<String>,
@@ -141,30 +115,17 @@ pub fn collect_diffs(
     repos.sort_by(|left, right| left.key.cmp(&right.key));
     let mut files = Vec::new();
     for repo in repos {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root.join(repo.local_path().unwrap_or(".")))
-            .args([
-                "diff",
-                base.unwrap_or("HEAD"),
-                "--no-color",
-                "--no-ext-diff",
-                "-U3",
-            ])
-            .output();
-        match output {
-            Ok(output) if output.status.success() => {
-                let patch = String::from_utf8_lossy(&output.stdout);
-                files.extend(fluid_core::parse_unified_diff(&patch, &repo.key));
-            }
-            Ok(output) => warnings.push(format!(
-                "git diff failed for repo `{}`: {}",
-                repo.key,
-                String::from_utf8_lossy(&output.stderr).trim()
-            )),
-            Err(error) => {
-                warnings.push(format!("git unavailable for repo `{}`: {error}", repo.key))
-            }
+        let dir = root.join(repo.local_path().unwrap_or("."));
+        let args = [
+            "diff",
+            base.unwrap_or("HEAD"),
+            "--no-color",
+            "--no-ext-diff",
+            "-U3",
+        ];
+        match git::text_lossy(&dir, &args) {
+            Ok(patch) => files.extend(fluid_core::parse_unified_diff(&patch, &repo.key)),
+            Err(error) => warn(warnings, &repo.key, "git diff", &error),
         }
     }
     files
@@ -172,50 +133,53 @@ pub fn collect_diffs(
 
 /// Branch of the active repo and how many commits it is ahead of `base`. Missing git or a missing
 /// base ref yields `None` fields plus a warning; nothing is guessed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CurrentBranch {
-    pub branch: Option<String>,
-    pub ahead: Option<u32>,
-}
-
-pub fn current_branch(project: &Project, base: &str, warnings: &mut Vec<String>) -> CurrentBranch {
-    let Some(repo) = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-    else {
+pub(crate) fn current_branch(
+    project: &Project,
+    base: &str,
+    warnings: &mut Vec<String>,
+) -> CurrentBranch {
+    let (Some(repo), Some(dir)) = (
+        project
+            .repos
+            .iter()
+            .find(|repo| repo.key == project.active_repo),
+        git::active_repo_dir(project),
+    ) else {
         return CurrentBranch {
             branch: None,
             ahead: None,
         };
     };
-    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
-    let branch =
-        git_line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]).filter(|name| name != "HEAD");
-    if branch.is_none() {
-        warnings.push(format!("no current branch for repo `{}`", repo.key));
-    }
-    let ahead = git_line(&dir, &["rev-list", "--count", &format!("{base}..HEAD")])
-        .and_then(|count| count.parse::<u32>().ok());
+    let branch = match git::line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]) {
+        Ok(Some(name)) if name != "HEAD" => Some(name),
+        Ok(_) => {
+            warnings.push(format!("no current branch for repo `{}`", repo.key));
+            None
+        }
+        Err(error) => {
+            warnings.push(format!(
+                "no current branch for repo `{}`: {error}",
+                repo.key
+            ));
+            None
+        }
+    };
+    let ahead = match git::line(&dir, &["rev-list", "--count", &format!("{base}..HEAD")]) {
+        Ok(count) => count.and_then(|count| count.parse::<u32>().ok()),
+        Err(error) => {
+            warnings.push(format!(
+                "no commit count against `{base}` for repo `{}`: {error}",
+                repo.key
+            ));
+            None
+        }
+    };
     CurrentBranch { branch, ahead }
 }
 
-fn git_line(dir: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    (!text.is_empty()).then_some(text)
-}
-
-/// URL of `origin` in the active repo. The manifest value is the fallback when git is unavailable.
-pub fn origin_url(project: &Project) -> Option<String> {
+/// URL of `origin` in the active repo. The manifest value is the fallback when git has none or
+/// cannot run; why git gave nothing is logged.
+pub(crate) fn origin_url(project: &Project) -> Option<String> {
     let repo = project
         .repos
         .iter()
@@ -223,10 +187,15 @@ pub fn origin_url(project: &Project) -> Option<String> {
     let local_dir = repo
         .local_path()
         .map(|path| Path::new(&project.workspace_root).join(path));
-    local_dir
-        .as_deref()
-        .and_then(|dir| git_line(dir, &["remote", "get-url", "origin"]))
-        .or_else(|| repo.remote_url.clone())
+    let from_git = local_dir.as_deref().and_then(|dir| {
+        git::line(dir, &["remote", "get-url", "origin"])
+            .inspect_err(
+                |error| tracing::warn!(repo = %repo.key, %error, "origin url: git gave none"),
+            )
+            .ok()
+            .flatten()
+    });
+    from_git.or_else(|| repo.remote_url.clone())
 }
 
 #[cfg(test)]

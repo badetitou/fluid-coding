@@ -23,12 +23,8 @@ pub(crate) fn now_ms() -> i64 {
 }
 
 /// The provider a run used. An answer may name an agent mode instead (opencode reports `explore`),
-/// so only a known provider id is taken from it; the `fluid` agent ran the selected provider.
-pub(crate) fn provider_name(
-    plugin: &str,
-    reported: Option<&str>,
-    selected: Option<&str>,
-) -> String {
+/// so only a known provider id is taken from it; a built-in agent names its own provider.
+pub(crate) fn provider_name(plugin: &str, reported: Option<&str>) -> String {
     let known = |id: &&str| {
         crate::settings::model::PROVIDERS
             .iter()
@@ -37,11 +33,9 @@ pub(crate) fn provider_name(
     if let Some(reported) = reported.filter(known) {
         return reported.to_string();
     }
-    match plugin {
-        crate::agents::FLUID_ID => selected.filter(known).unwrap_or(plugin).to_string(),
-        crate::agents::CLAUDE_CODE_ID => "claude".into(),
-        _ => plugin.to_string(),
-    }
+    crate::settings::model::agent_provider(plugin)
+        .unwrap_or(plugin)
+        .to_string()
 }
 
 /// What one finished run looked like from the server.
@@ -164,18 +158,12 @@ mod tests {
 
     #[test]
     fn the_run_names_the_provider_not_the_agent_mode() {
-        assert_eq!(
-            provider_name("fluid", Some("explore"), Some("opencode")),
-            "opencode"
-        );
-        assert_eq!(
-            provider_name("fluid", Some("claude"), Some("opencode")),
-            "claude"
-        );
-        assert_eq!(provider_name("fluid", None, Some("codex")), "codex");
-        assert_eq!(provider_name("fluid", None, None), "fluid");
-        assert_eq!(provider_name("claude-code", None, None), "claude");
-        assert_eq!(provider_name("opencode", Some("build"), None), "opencode");
+        assert_eq!(provider_name("opencode", Some("explore")), "opencode");
+        assert_eq!(provider_name("claude-code", Some("claude")), "claude");
+        assert_eq!(provider_name("codex", None), "codex");
+        assert_eq!(provider_name("extra-agent", None), "extra-agent");
+        assert_eq!(provider_name("claude-code", None), "claude");
+        assert_eq!(provider_name("opencode", Some("build")), "opencode");
     }
 
     #[test]

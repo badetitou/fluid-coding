@@ -1,0 +1,9 @@
+{
+  "state": "unsupported",
+  "generation": "model:2",
+  "modelLanguages": [],
+  "problem": {
+    "code": "structure_language_unsupported",
+    "message": "no supported language in the model (languages: )"
+  }
+}

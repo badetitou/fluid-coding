@@ -54,8 +54,8 @@ pub(crate) fn build_prompt(messages: &[IntakeMessage], current: &[IntakeSetItem]
     build_prompt_with(&intro, messages)
 }
 
-/// Appends the transcript to `intro`; shared by the intake and the Teams assistant.
-pub(crate) fn build_prompt_with(intro: &str, messages: &[IntakeMessage]) -> String {
+/// Appends the transcript to `intro`; used by the intake.
+fn build_prompt_with(intro: &str, messages: &[IntakeMessage]) -> String {
     let mut prompt = String::from(intro);
     for message in messages {
         let speaker = match message.role {

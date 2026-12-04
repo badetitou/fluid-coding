@@ -10,7 +10,7 @@ const task = {
   source: 'local',
   status: 'in_review',
   branch: '14-fix-login',
-  links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+  links: { changes: [], pullRequests: [] },
 } as unknown as Task;
 
 const idle: Parameters<typeof DecisionBar>[0]['decision'] = {

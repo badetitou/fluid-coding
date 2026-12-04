@@ -105,7 +105,7 @@ mod tests {
         PluginManifest {
             id: id.to_string(),
             label: id.to_string(),
-            kind: PluginKind::Language,
+            kind: PluginKind::Tools,
             version: "1".to_string(),
             capabilities: Vec::new(),
             config: None,

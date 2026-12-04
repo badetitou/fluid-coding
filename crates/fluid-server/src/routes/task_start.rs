@@ -23,7 +23,7 @@ pub(crate) struct StartTaskResponse {
     pub(crate) agent: String,
 }
 
-/// Starts the selected task in an isolated worktree and runs the Fluid Agent on its brief in the
+/// Starts the selected task in an isolated worktree and runs the default agent on its brief in the
 /// background. Returns once the worktree and the pending conversation exist; the run settles the
 /// conversation later. The main checkout and its uncommitted work are never touched.
 pub(crate) async fn start_task(
@@ -32,9 +32,7 @@ pub(crate) async fn start_task(
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
     let context = brief_context(&query);
-    Ok(Json(
-        start_run(&state, &key, &context, query.team().as_deref()).await?,
-    ))
+    Ok(Json(start_run(&state, &key, &context).await?))
 }
 
 /// Starts a task by key using default brief context. Used by the autowork queue.
@@ -42,7 +40,7 @@ pub(crate) async fn start_task_by_key(
     state: AppState,
     key: &str,
 ) -> Result<StartTaskResponse, ApiError> {
-    start_run(&state, key, &TaskContext::default(), None).await
+    start_run(&state, key, &TaskContext::default()).await
 }
 
 /// The start flow itself, shared with a drop on the Doing column.
@@ -50,9 +48,8 @@ pub(crate) async fn start_run(
     state: &AppState,
     key: &str,
     context: &TaskContext,
-    team: Option<&str>,
 ) -> Result<StartTaskResponse, ApiError> {
-    start_run_with(state, key, context, handoff_prompt_for, team).await
+    start_run_with(state, key, context, handoff_prompt_for).await
 }
 
 /// The start flow with the run's prompt chosen by the caller: the handoff for a start, or a fix
@@ -62,15 +59,11 @@ pub(crate) async fn start_run_with(
     key: &str,
     context: &TaskContext,
     build_prompt: fn(&TaskBrief, &Task) -> String,
-    team: Option<&str>,
 ) -> Result<StartTaskResponse, ApiError> {
-    // An unknown team refuses the start before a worktree is created.
-    let team = match team.map(str::trim).filter(|id| !id.is_empty()) {
-        Some(id) => Some(super::teams::resolve_team(state, id).await?),
-        None => None,
-    };
     // A pharo project whose PLexus command cannot start refuses too, before any worktree (ADR-0057).
     let tools = agents::tool_servers::for_active_project(state).await?;
+    // So does a missing or unusable default agent.
+    agents::check_default(state).await?;
     let workspace = state.workspace().await;
     let task = workspace
         .tasks
@@ -105,8 +98,9 @@ pub(crate) async fn start_run_with(
     let task_key = task.key.clone();
     let worktree_branch = branch.clone();
     let worktree_project = project.clone();
+    let repository = state.repository().await?;
     let worktree = tokio::task::spawn_blocking(move || {
-        fluid_index::start_task_worktree(&worktree_project, &task_key, &worktree_branch)
+        repository.start_task_worktree(&worktree_project, &task_key, &worktree_branch)
     })
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
@@ -118,7 +112,6 @@ pub(crate) async fn start_run_with(
     let request = AgentRequest {
         model: None,
         attachments: Vec::new(),
-        team: None,
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: build_prompt(&brief, &task),
@@ -127,18 +120,18 @@ pub(crate) async fn start_run_with(
         files: context.files_to_read.clone(),
         brief: serde_json::to_value(&brief).ok(),
     };
-    let agent = agents::build_with_team(
-        agents::FLUID_ID,
-        &state.inner.settings_path,
-        Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
-        team,
+    let context = agents::RunContext {
+        cwd: Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
         tools,
-    )
-    .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
+        telemetry_key: &conversation_id,
+        model: None,
+    };
+    let agent = agents::for_run(state, None, context).await?;
+    let agent_id = agent.manifest().id;
     // The conversation exists before the run, so the dock can open it while the agent works.
     state.inner.chat_sessions.lock().await.start_run(
         &conversation_id,
-        agents::FLUID_ID,
+        &agent_id,
         &request,
         &crate::time::now_iso(),
     )?;
@@ -156,7 +149,7 @@ pub(crate) async fn start_run_with(
         reused: worktree.reused,
         worktree: worktree.path.to_string_lossy().to_string(),
         conversation_id,
-        agent: agents::FLUID_ID.to_string(),
+        agent: agent_id,
     })
 }
 

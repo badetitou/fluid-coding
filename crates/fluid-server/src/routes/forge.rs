@@ -2,73 +2,54 @@
 //! `ForgeRequest` / `ForgeResponse` wire contract in ADR-0016. Tokens are accepted on add-account
 //! only and never appear in a response or an error body.
 
-use axum::{Json, Router, body::Bytes, extract::State, routing::post};
-use fluid_core::{ForgeAuthMethod, ForgePort, ForgeRequest, ForgeResponse, PluginError};
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{Path, State},
+    routing::post,
+};
+use fluid_core::{ForgeAuthMethod, ForgeError, ForgeKind, ForgeRequest, ForgeResponse};
 use serde_json::Value;
 
 use crate::{
     AppState,
     error::ApiError,
-    forge::{UNKNOWN_ACCOUNT, UNKNOWN_REVIEW, ensure_pat},
+    forge::{self, DevicePoll, DeviceStart, UNKNOWN_ACCOUNT, UNKNOWN_REVIEW, ensure_pat},
 };
 
 pub(crate) fn api() -> Router<AppState> {
     Router::new()
         .route("/", post(handle))
-        .route("/github/device", post(start_github_device))
-        .route("/github/device/{id}", post(poll_github_device))
-        .route("/gitlab/device", post(start_gitlab_device))
-        .route("/gitlab/device/{id}", post(poll_gitlab_device))
+        .route("/{provider}/device", post(start_device))
+        .route("/{provider}/device/{id}", post(poll_device))
 }
 
-/// Starts GitHub's device flow: the response carries the code the user types on GitHub.
-pub(crate) async fn start_github_device(
+/// The provider a path names (`github`, `gitlab`); anything else is not a forge plugin.
+fn provider(slug: &str) -> Result<ForgeKind, ApiError> {
+    slug.parse::<ForgeKind>()
+        .map_err(|()| ApiError::not_found("unknown forge provider"))
+}
+
+/// Starts a device flow: the response carries the code the user types on the forge.
+pub(crate) async fn start_device(
     State(state): State<AppState>,
-) -> Result<Json<crate::forge::github_device::DeviceStart>, ApiError> {
-    let start = state
-        .forge()
-        .start_github_device()
+    Path(slug): Path<String>,
+) -> Result<Json<DeviceStart>, ApiError> {
+    let forge = forge::bind(&state, provider(&slug)?)
         .await
         .map_err(to_api_error)?;
-    Ok(Json(start))
+    Ok(Json(forge.device_start().await.map_err(to_api_error)?))
 }
 
 /// Polls the device flow. The token is stored server-side; only the account (no token) is returned.
-pub(crate) async fn poll_github_device(
+pub(crate) async fn poll_device(
     State(state): State<AppState>,
-    axum::extract::Path(id): axum::extract::Path<String>,
-) -> Result<Json<crate::forge::github_device::DevicePoll>, ApiError> {
-    let poll = state
-        .forge()
-        .poll_github_device(&id)
+    Path((slug, id)): Path<(String, String)>,
+) -> Result<Json<DevicePoll>, ApiError> {
+    let forge = forge::bind(&state, provider(&slug)?)
         .await
         .map_err(to_api_error)?;
-    Ok(Json(poll))
-}
-
-pub(crate) async fn start_gitlab_device(
-    State(state): State<AppState>,
-) -> Result<Json<crate::forge::github_device::DeviceStart>, ApiError> {
-    Ok(Json(
-        state
-            .forge()
-            .start_gitlab_device()
-            .await
-            .map_err(to_api_error)?,
-    ))
-}
-
-pub(crate) async fn poll_gitlab_device(
-    State(state): State<AppState>,
-    axum::extract::Path(id): axum::extract::Path<String>,
-) -> Result<Json<crate::forge::github_device::DevicePoll>, ApiError> {
-    Ok(Json(
-        state
-            .forge()
-            .poll_gitlab_device(&id)
-            .await
-            .map_err(to_api_error)?,
-    ))
+    Ok(Json(forge.device_poll(&id).await.map_err(to_api_error)?))
 }
 
 pub(crate) async fn handle(
@@ -76,7 +57,7 @@ pub(crate) async fn handle(
     body: Bytes,
 ) -> Result<Json<ForgeResponse>, ApiError> {
     let request = parse_request(&body)?;
-    let response = state.forge().fetch(&request).await.map_err(to_api_error)?;
+    let response = forge::fetch(&state, &request).await.map_err(to_api_error)?;
     Ok(Json(response))
 }
 
@@ -98,11 +79,12 @@ fn parse_request(body: &[u8]) -> Result<ForgeRequest, ApiError> {
     serde_json::from_value(value).map_err(|_| ApiError::bad_request("invalid forge request"))
 }
 
-fn to_api_error(error: PluginError) -> ApiError {
-    if error.message == UNKNOWN_ACCOUNT || error.message == UNKNOWN_REVIEW {
+fn to_api_error(error: ForgeError) -> ApiError {
+    let message = error.message();
+    if !error.is_unsupported() && (message == UNKNOWN_ACCOUNT || message == UNKNOWN_REVIEW) {
         ApiError::not_found("forge resource not found")
     } else {
-        ApiError::bad_request(error)
+        ApiError::forge(error, ApiError::bad_request)
     }
 }
 
@@ -120,7 +102,6 @@ mod tests {
         body::{Body, to_bytes},
         http::{Request, StatusCode, header},
     };
-    use fluid_core::ForgeKind;
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
@@ -167,7 +148,7 @@ mod tests {
     #[tokio::test]
     async fn list_accounts_and_list_reviews_go_through_the_api() {
         let workspace = workspace();
-        let mut mock = MockServer::start(ForgeKind::GitLab);
+        let mut mock = MockServer::gitlab();
         let app = app(&workspace);
         let token = "glpat-route-secret-1234";
 

@@ -1,6 +1,11 @@
 use super::*;
 use serde_json::json;
-use std::{fs, path::PathBuf, time::SystemTime};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
 
 /// A repo on `main` with one commit, plus a `work` branch that adds `b.txt`.
 fn temp_repo(tag: &str) -> (PathBuf, Project) {
@@ -104,6 +109,15 @@ fn an_unknown_branch_is_refused_before_git_merges_anything() {
     let error = merge_branch(&project, "nope").expect_err("unknown");
     assert_eq!(error, MergeError::UnknownBranch("nope".to_string()));
     assert!(!dir.join("b.txt").exists());
+}
+
+#[test]
+fn a_git_that_cannot_start_is_an_error_not_no_merge_in_progress() {
+    let (dir, _project) = temp_repo("spawn");
+    assert_eq!(merge_in_progress(None, &dir), Ok(false));
+    let missing = Some(std::ffi::OsStr::new("fluid-no-such-git-binary"));
+    let error = merge_in_progress(missing, &dir).expect_err("git is missing");
+    assert!(error.is_unavailable(), "{error:?}");
 }
 
 #[test]

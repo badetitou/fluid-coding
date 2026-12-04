@@ -36,7 +36,7 @@ fn missing_and_invalid_files_fall_back_to_defaults() {
     fs::write(&path, r#"{"version":2,"selected":"codex"}"#).expect("wrong version");
     assert_eq!(read(&path), GeneralSettings::default());
 
-    fs::write(&path, r#"{"version":1,"selected":"unknown"}"#).expect("unknown id");
+    fs::write(&path, r#"{"version":1,"defaultAgent":"not an id!"}"#).expect("invalid id");
     assert_eq!(read(&path), GeneralSettings::default());
 
     fs::write(&path, r#"{"version":1,"theme":"unknown"}"#).expect("unknown theme");
@@ -55,7 +55,8 @@ fn write_creates_the_home_and_round_trips() {
     let path = settings_path_in(&nested);
     let settings = GeneralSettings {
         version: 1,
-        selected: Some("claude".into()),
+        default_agent: Some("claude-code".into()),
+        legacy_selected: None,
         commands: BTreeMap::from([
             ("opencode".into(), "opencode acp --log-level DEBUG".into()),
             ("claude".into(), "claude-agent-acp".into()),

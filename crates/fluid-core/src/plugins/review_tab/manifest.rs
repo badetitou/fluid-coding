@@ -11,9 +11,9 @@ pub const MAX_REVIEW_TAB_ID: usize = 40;
 #[serde(rename_all = "kebab-case")]
 pub enum ReviewTabKind {
     Changes,
-    Structure,
-    StructureGraph,
     SessionAnalysis,
+    StructureMatrix,
+    StructureGraph,
 }
 
 impl ReviewTabKind {
@@ -21,8 +21,8 @@ impl ReviewTabKind {
     pub fn required_capability(self) -> ReviewTabCapability {
         match self {
             Self::Changes => ReviewTabCapability::DiffRead,
-            Self::Structure | Self::StructureGraph => ReviewTabCapability::ModelAnalysis,
             Self::SessionAnalysis => ReviewTabCapability::SessionsRead,
+            Self::StructureMatrix | Self::StructureGraph => ReviewTabCapability::StructureRead,
         }
     }
 }
@@ -32,18 +32,18 @@ impl ReviewTabKind {
 pub enum ReviewTabCapability {
     #[serde(rename = "diff:read")]
     DiffRead,
-    #[serde(rename = "model:analysis")]
-    ModelAnalysis,
     #[serde(rename = "sessions:read")]
     SessionsRead,
+    #[serde(rename = "structure:read")]
+    StructureRead,
 }
 
 impl fmt::Display for ReviewTabCapability {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::DiffRead => "diff:read",
-            Self::ModelAnalysis => "model:analysis",
             Self::SessionsRead => "sessions:read",
+            Self::StructureRead => "structure:read",
         })
     }
 }
@@ -58,6 +58,13 @@ pub struct ReviewTabManifest {
     pub kind: ReviewTabKind,
     #[serde(default)]
     pub capabilities: Vec<ReviewTabCapability>,
+}
+
+/// One manifest file as the I/O layer read it: its text, or why it could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReviewTabPluginFile {
+    pub path: String,
+    pub contents: Result<String, String>,
 }
 
 /// Why a review-tab plugin was refused. Serialized as the wire `code`.

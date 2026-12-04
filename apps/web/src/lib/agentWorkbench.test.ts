@@ -33,7 +33,7 @@ describe('agentWorkbenchReducer', () => {
       type: 'run',
       value: response,
     });
-    expect(running.response?.agent).toBe('fluid');
+    expect(running.response?.agent).toBe('claude-code');
     expect(running.applied).toEqual([]);
 
     const patch = patchesFromResponse(running.response)[0];
@@ -43,15 +43,6 @@ describe('agentWorkbenchReducer', () => {
     expect(
       agentWorkbenchReducer(applied, { type: 'applied', value: patch.id }).applied,
     ).toHaveLength(1);
-  });
-
-  it('clears narrative when a new run arrives', () => {
-    const withNarrative = agentWorkbenchReducer(initialAgentWorkbenchState, {
-      type: 'narrative',
-      value: { text: 'extra', provider: 'deterministic', model: 'local', deterministic: true },
-    });
-    const rerun = agentWorkbenchReducer(withNarrative, { type: 'run', value: response });
-    expect(rerun.narrative).toBeNull();
   });
 
   it('normalizes errors', () => {

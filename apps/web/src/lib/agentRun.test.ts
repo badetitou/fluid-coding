@@ -6,9 +6,9 @@ describe('runPreflightError', () => {
   it('rejects a blank prompt', () => {
     expect(runPreflightError('  ', null)).toMatch(/Describe/);
   });
-  it('rejects a send when settings are loaded but no provider is selected', () => {
-    const settings = { ...mockGeneralView(), selected: null };
-    expect(runPreflightError('go', settings)).toMatch(/Choose an LLM provider/);
+  it('rejects a send when settings are loaded but no default agent is chosen', () => {
+    const settings = { ...mockGeneralView(), selected: null, defaultAgent: null };
+    expect(runPreflightError('go', settings)).toMatch(/Choose an agent/);
   });
   it('accepts a prompt while settings are still loading', () => {
     expect(runPreflightError('go', null)).toBeNull();

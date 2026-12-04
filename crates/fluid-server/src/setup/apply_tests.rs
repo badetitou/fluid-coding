@@ -23,7 +23,7 @@ async fn apply_writes_project_manifest_index_and_activates_it() {
         &router,
         Method::POST,
         "/api/setup/propose",
-        guided(&root, &["typescript-static"]),
+        guided(&root, &["fake"]),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -45,7 +45,7 @@ async fn apply_writes_project_manifest_index_and_activates_it() {
     assert_eq!(manifest.id, "atlas");
     assert_eq!(manifest.repos[0].path.as_deref(), Some("."));
     assert_eq!(manifest.settings.default_trust, ProjectTrust::Task);
-    assert_eq!(manifest.settings.plugins, ["typescript-static"]);
+    assert_eq!(manifest.settings.plugins, ["fake"]);
     assert_eq!(manifest.settings.task_providers, ["local"]);
 
     let index_text = fs::read_to_string(sandbox.home().join(PROJECTS_INDEX_PATH)).expect("index");

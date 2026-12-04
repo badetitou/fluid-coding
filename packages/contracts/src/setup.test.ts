@@ -74,10 +74,11 @@ describe('setup wire contract', () => {
     const proposal = setupProposalSchema.parse(pharo.proposal);
     expect(proposal.kind).toBe('pharo');
     expect(proposal.taskProvider).toBe('github');
-    expect(proposal.plugins[0]?.id).toBe('pharo-live');
-    expect(proposal.permissions).toEqual(['network:out', 'process:spawn']);
+    expect(proposal.plugins).toEqual([]);
+    expect(proposal.permissions).toEqual([]);
     expect(proposal.repos[0]?.remoteUrl).toBe('https://github.com/badetitou/Model.git');
-    expect(JSON.parse(JSON.stringify(proposal))).toEqual(pharo.proposal);
+    // Rust omits an empty permission list; zod defaults it.
+    expect(JSON.parse(JSON.stringify(proposal))).toEqual({ ...pharo.proposal, permissions: [] });
   });
 
   it('rejects a pharo proposal whose repo has no remote URL', () => {

@@ -1,0 +1,4 @@
+# The build output goes to `build/`, so the checked-in module is the one cargo wrote:
+# build/wasm32-unknown-unknown/release/ref_analysis.wasm (everything else under build/ is ignored).
+[build]
+target-dir = "build"

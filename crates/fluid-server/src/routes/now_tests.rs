@@ -2,12 +2,10 @@ use super::*;
 use crate::routes::test_support::get;
 use TaskStatus as Status;
 use axum::http::StatusCode;
-use fluid_core::ImpactedCell;
 use serde_json::{Value, json};
 
 const TASKS: &str = include_str!("../../../../fixtures/contracts/tasks.json");
 const SESSIONS: &str = include_str!("../../../../fixtures/contracts/chat-sessions.json");
-const TAGS: &str = include_str!("../../../../fixtures/contracts/tags.json");
 const NOW: &str = include_str!("../../../../fixtures/contracts/now.json");
 
 static NO_APPLIED: BTreeSet<String> = BTreeSet::new();
@@ -26,34 +24,8 @@ fn inputs<'a>(
         tasks,
         patches,
         applied: &NO_APPLIED,
-        tags: &[],
         warnings: &[],
-        model_health: None,
         errors: Vec::new(),
-    }
-}
-
-/// The health carried by `fixtures/contracts/now.json`: no cycle, two impacted cells, no warning.
-fn model_health() -> ModelHealth {
-    ModelHealth {
-        generation: "real:model-fixture".to_string(),
-        cycles: Queue::capped(vec![], 5),
-        cyclic_entities: 0,
-        self_calls: 0,
-        impacted_cells: Queue::capped(
-            vec![
-                ImpactedCell {
-                    id: "crates:index".to_string(),
-                    distance: 1,
-                },
-                ImpactedCell {
-                    id: "apps:web".to_string(),
-                    distance: 2,
-                },
-            ],
-            5,
-        ),
-        warnings: Queue::capped(vec![], 5),
     }
 }
 
@@ -89,7 +61,6 @@ fn empty_state_has_no_sections() {
     assert_eq!(now.current_task, None);
     assert_eq!(now.next_task, None);
     assert_eq!(now.to_review.patches.count, 0);
-    assert_eq!(now.review_queue.proposed_tags.count, 0);
     assert!(now.errors.is_empty());
 }
 
@@ -202,14 +173,11 @@ fn queues_cap_items_but_keep_the_count() {
 #[test]
 fn matches_the_shared_fixture() {
     let session = session_with_patch();
-    let tags: Vec<TagAssignment> = serde_json::from_str(TAGS).expect("tags");
     let tasks = tasks();
     let patches = [patch("edit-1", "local:12")];
     let warnings = ["unknown task status `parked` in .claude/issues/1-demo.md".to_string()];
     let mut input = inputs(&tasks, Some(&session), &patches);
-    input.tags = &tags;
     input.warnings = &warnings;
-    input.model_health = Some(model_health());
     let now = aggregate(input, |key| {
         (key == "local:12").then(|| "/work/.fluid-coding/worktrees/local-12-1a2b3c4d".to_string())
     });
@@ -225,8 +193,6 @@ async fn route_serves_the_aggregate_from_one_request() {
     assert!(body["currentAgent"].is_null() || body["currentAgent"]["sessionId"].is_string());
     assert!(body["nextTask"]["key"].is_string());
     assert!(body["toReview"]["patches"]["count"].is_number());
-    assert!(body["modelHealth"]["generation"].is_string());
-    assert!(body["modelHealth"]["impactedCells"]["count"].is_number());
     assert_eq!(body["errors"], json!([]));
 }
 

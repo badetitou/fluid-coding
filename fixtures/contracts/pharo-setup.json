@@ -35,14 +35,7 @@
         "languages": ["pharo"]
       }
     ],
-    "plugins": [
-      {
-        "id": "pharo-live",
-        "enabled": true,
-        "reason": "Remote Pharo project uses the declared PLexus provider"
-      }
-    ],
-    "permissions": ["network:out", "process:spawn"],
+    "plugins": [],
     "trust": "task",
     "taskProvider": "github",
     "questions": [],

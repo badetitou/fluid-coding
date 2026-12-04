@@ -22,9 +22,6 @@ pub(super) struct Mapper {
     /// Calls announced as `pending`, by id, in the order they came.
     held: Vec<ToolCall>,
     shown: HashSet<String>,
-    /// Raw inputs of calls shown since the last `drain_started`, as `(call id, input)`. The team run
-    /// reads the lead's `delegate` inputs here to link a delegation to its call (ADR-0055).
-    started: Vec<(String, Value)>,
 }
 
 impl Mapper {
@@ -77,11 +74,6 @@ impl Mapper {
         }
     }
 
-    /// The inputs of the calls shown since the last call, oldest first.
-    pub(super) fn drain_started(&mut self) -> Vec<(String, Value)> {
-        std::mem::take(&mut self.started)
-    }
-
     /// Starts every call still held, at the end of the turn: a call that never moved is still shown.
     pub(super) fn flush(&mut self) -> Vec<AgentEvent> {
         let held = std::mem::take(&mut self.held);
@@ -113,11 +105,6 @@ impl Mapper {
             self.held.remove(position);
             return self.start(call);
         }
-        // A call already shown can still get its arguments later (Claude streams them): the team run
-        // needs the complete input to match a `delegate` call.
-        if let Some(input) = &fields.raw_input {
-            self.started.push((id.clone(), input.clone()));
-        }
         let Some(status) = fields.status.and_then(settled) else {
             return Vec::new();
         };
@@ -134,9 +121,6 @@ impl Mapper {
         let id = call.tool_call_id.to_string();
         if !self.shown.insert(id.clone()) {
             return Vec::new();
-        }
-        if let Some(input) = &call.raw_input {
-            self.started.push((id.clone(), input.clone()));
         }
         let activity = ToolActivity {
             id: id.clone(),

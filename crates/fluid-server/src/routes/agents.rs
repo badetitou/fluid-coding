@@ -8,8 +8,8 @@ use axum::{
     routing::post,
 };
 use fluid_core::{
-    AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginManifest, QuestionAnswer,
-    TaskDraft, TaskDraftSource, TrustMode, is_absolute_attachment_path,
+    AgentRequest, AgentResponse, AttachmentRef, MAX_ATTACHMENTS, PluginKind, PluginManifest,
+    QuestionAnswer, TaskDraft, TaskDraftSource, TrustMode, is_absolute_attachment_path,
 };
 use fluid_index::{check_attachments, describe_attachment};
 use serde::{Deserialize, Serialize};
@@ -67,8 +67,20 @@ pub(crate) struct StartAgentResponse {
     agent: String,
 }
 
-pub(crate) async fn plugins() -> Json<Vec<PluginManifest>> {
-    Json(agents::registry())
+/// The agents the registry can run. An installed agent manifest that is not bound yet (R4b) is
+/// listed by `GET /api/plugins`, not offered here, because a run on it would fail.
+pub(crate) async fn plugins(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<PluginManifest>>, ApiError> {
+    let plugins = state.plugins().await;
+    let registry = &plugins.registry;
+    Ok(Json(
+        registry
+            .manifests(PluginKind::Agent)
+            .filter(|manifest| registry.is_bound(&manifest.id))
+            .cloned()
+            .collect(),
+    ))
 }
 
 /// Checks the attachment references of a message and records each file's status (ADR-0049). A
@@ -228,7 +240,8 @@ async fn task_worktree(
     project: &fluid_core::Project,
     key: &str,
 ) -> Result<Option<agents::Workdir>, ApiError> {
-    if let Some(path) = fluid_index::existing_task_worktree(project, key) {
+    let repository = state.repository().await?;
+    if let Some(path) = repository.existing_task_worktree(project, key) {
         return Ok(Some(agents::Workdir::TaskWorktree(path)));
     }
     let workspace = state.workspace().await;
@@ -243,7 +256,7 @@ async fn task_worktree(
     let worktree_key = task.key.clone();
     let worktree_branch = branch.clone();
     let worktree = tokio::task::spawn_blocking(move || {
-        fluid_index::start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
+        repository.start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
     })
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
@@ -260,23 +273,6 @@ fn patch_root(workdir: Option<&agents::Workdir>) -> Option<PathBuf> {
     }
 }
 
-/// The team a request names (ADR-0055). Only the Fluid Agent runs a team; any other agent refuses it.
-async fn requested_team(
-    state: &AppState,
-    id: &str,
-    request: &AgentRequest,
-) -> Result<Option<fluid_core::Team>, ApiError> {
-    let Some(team) = request.team.as_deref() else {
-        return Ok(None);
-    };
-    if id != agents::FLUID_ID {
-        return Err(ApiError::bad_request(
-            "a team run uses the Fluid Agent: post to /agents/fluid",
-        ));
-    }
-    super::teams::resolve_team(state, team).await.map(Some)
-}
-
 pub(crate) async fn run(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -291,10 +287,17 @@ pub(crate) async fn run(
     let mut recorded = request.clone();
     recorded.prompt = shown;
     let root = patch_root(workdir.as_ref());
-    let team = requested_team(&state, &id, &request).await?;
     let tools = agents::tool_servers::for_active_project(&state).await?;
-    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team, tools)
-        .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
+    let context = agents::RunContext {
+        cwd: workdir,
+        tools,
+        telemetry_key: request
+            .conversation_id
+            .as_deref()
+            .unwrap_or(&request.task_key),
+        model: request.model.as_deref(),
+    };
+    let agent = agents::for_run(&state, Some(&id), context).await?;
     let mut response = agent.run(&request).await.map_err(ApiError::bad_request)?;
     let provider = response.agent.clone();
     agents::record_run(&state, &provider, &recorded, &mut response, root).await?;
@@ -314,15 +317,19 @@ pub(crate) async fn start(
     prepare_attachments(&mut request)?;
     let workdir = chat_workdir(&state, &mut request).await?;
     let root = patch_root(workdir.as_ref());
-    let team = requested_team(&state, &id, &request).await?;
     let tools = agents::tool_servers::for_active_project(&state).await?;
-    let agent = agents::build_with_team(&id, &state.inner.settings_path, workdir, team, tools)
-        .ok_or_else(|| ApiError::not_found("agent plugin not found"))?;
     let conversation_id = request
         .conversation_id
         .clone()
         .unwrap_or_else(agents::new_conversation_id);
     request.conversation_id = Some(conversation_id.clone());
+    let context = agents::RunContext {
+        cwd: workdir,
+        tools,
+        telemetry_key: &conversation_id,
+        model: request.model.as_deref(),
+    };
+    let agent = agents::for_run(&state, Some(&id), context).await?;
     let shown = add_history(&state, &mut request).await;
     // The conversation exists before the run, so the client can open it and follow the progress.
     state
@@ -405,7 +412,7 @@ mod tests {
             .iter()
             .filter_map(|plugin| plugin["id"].as_str())
             .collect();
-        assert_eq!(ids, ["fluid", "fake", "opencode", "claude-code"]);
+        assert_eq!(ids, ["fake", "opencode", "claude-code", "codex"]);
     }
 
     #[tokio::test]
@@ -503,15 +510,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fluid_agent_asks_for_a_provider_when_general_settings_have_none() {
+    async fn the_fluid_agent_is_gone_from_the_registry() {
         let (status, body) = post_json(
             "/fluid/run",
             json!({ "taskKey": "local:12", "prompt": "fix the parser" }),
         )
         .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST);
-        let message = body["error"].as_str().expect("error message");
-        assert!(message.contains("Settings"), "{message}");
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["code"], "unknownAgent");
     }
 
     #[tokio::test]
@@ -539,7 +545,6 @@ mod attachment_tests {
         AgentRequest {
             model: None,
             attachments,
-            team: None,
             conversation_id: None,
             task_key: "chat".into(),
             prompt: "Summarise the spec".into(),

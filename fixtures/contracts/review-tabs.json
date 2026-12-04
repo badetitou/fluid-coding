@@ -2,50 +2,63 @@
   "tabs": [
     {
       "id": "changes",
-      "version": "0.0.0",
       "title": "Changes",
-      "kind": "changes",
-      "capabilities": ["diff:read"],
-      "source": "builtin"
-    },
-    {
-      "id": "structure",
       "version": "0.0.0",
-      "title": "Structure",
-      "kind": "structure",
-      "capabilities": ["model:analysis", "diff:read"],
-      "source": "builtin"
-    },
-    {
-      "id": "structure-graph",
-      "version": "0.0.0",
-      "title": "Structure graph",
-      "kind": "structure-graph",
-      "capabilities": ["model:analysis"],
-      "source": "builtin"
+      "source": "builtin",
+      "bound": true,
+      "renderer": "changes",
+      "binding": { "source": "diff" }
     },
     {
       "id": "analysis",
-      "version": "0.0.0",
       "title": "Session analysis",
-      "kind": "session-analysis",
-      "capabilities": ["sessions:read"],
-      "source": "builtin"
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "renderer": "session-analysis",
+      "binding": { "source": "sessions" }
     },
     {
-      "id": "core-structure",
-      "version": "1.2.0",
-      "title": "Core structure",
-      "kind": "structure",
-      "capabilities": ["model:analysis"],
-      "source": "project"
+      "id": "structure-matrix",
+      "title": "Structure",
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "renderer": "structure-matrix",
+      "binding": { "analysis": "structure", "result": "matrix" }
+    },
+    {
+      "id": "structure-graph",
+      "title": "Graph",
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "renderer": "structure-graph",
+      "binding": { "analysis": "structure", "result": "graph" }
+    },
+    {
+      "id": "my-graph",
+      "title": "My graph",
+      "version": "1.0.0",
+      "source": "installed",
+      "bound": true,
+      "renderer": "structure-graph",
+      "binding": { "analysis": "structure", "result": "graph" }
+    },
+    {
+      "id": "nope-view",
+      "title": "Nope",
+      "version": "1.0.0",
+      "source": "installed",
+      "bound": false,
+      "unboundReason": "analysis `nope` is not registered"
     }
   ],
   "errors": [
     {
       "path": ".fluid/plugins/broken/plugin.json",
-      "code": "missingCapability",
-      "message": "this kind of tab reads `model:analysis`; declare it in capabilities"
+      "code": "invalidJson",
+      "message": "EOF while parsing an object at line 1 column 27"
     }
   ]
 }

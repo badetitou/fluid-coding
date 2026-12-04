@@ -38,6 +38,14 @@ impl ProjectKind {
     pub fn is_pharo(self) -> bool {
         self == Self::Pharo
     }
+
+    /// The wire name, as a manifest's `enabledFor` lists it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Pharo => "pharo",
+        }
+    }
 }
 
 /// How a pharo project reaches its image. PLexus is deliberately the only declared path.

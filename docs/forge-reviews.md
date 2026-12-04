@@ -57,7 +57,8 @@ and the contract schemas reject any account response that contains one.
 
 ## Server adapter
 
-The server implements `fluid_core::plugins::forge::ForgePort` in `crates/fluid-server/src/forge`.
+The server implements `fluid_core::plugins::forge::ForgePort` as two built-in plugins (`forge:github`,
+`forge:gitlab`) in `crates/fluid-server/src/forge`; accounts and tokens stay in the kernel there (ADR-0064, R4d).
 `POST /api/forge` accepts the tagged `ForgeRequest` shapes from ADR-0016 and returns the tagged
 `ForgeResponse` shapes; request fields and input are validated again on the server. Invalid input,
 invalid ids and unreachable upstream APIs produce 4xx responses with fixed messages. No error or

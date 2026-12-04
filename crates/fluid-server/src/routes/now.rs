@@ -1,17 +1,14 @@
 //! `GET /api/now`: the Home aggregate (docs/design/home-now.md). Each source is read once per
 //! request; the join happens in the pure [`aggregate`] so the client never joins anything itself.
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::collections::BTreeSet;
 
 use axum::{Json, extract::State};
-use fluid_core::{
-    ChatSession, PatchProposal, TagAssignment, TagStatus, Task, TaskStatus, branch_name,
-};
-use fluid_index::{DEFAULT_MAX_DEPTH, analyze_with_seeds};
+use fluid_core::{ChatSession, PatchProposal, Task, TaskStatus, branch_name};
 
-use crate::{AppState, workspace::WorkspaceSnapshot};
+use crate::AppState;
 
-use super::{now_health::model_health, now_types::*};
+use super::now_types::*;
 
 const QUEUE_ITEMS: usize = 5;
 const PATCH_ITEMS: usize = 10;
@@ -26,10 +23,7 @@ pub(crate) struct NowInputs<'a> {
     pub patches: &'a [PatchProposal],
     /// Ids recorded by `apply_patch`; those proposals are no longer pending.
     pub applied: &'a BTreeSet<String>,
-    pub tags: &'a [TagAssignment],
     pub warnings: &'a [String],
-    /// Compact Model analysis, or None when its source failed; the rest of Home still renders.
-    pub model_health: Option<ModelHealth>,
     pub errors: Vec<SectionError>,
 }
 
@@ -123,45 +117,10 @@ pub(crate) fn aggregate(
             ),
         },
         review_queue: ReviewQueue {
-            proposed_tags: Queue::capped(proposed_tags(inputs.tags), QUEUE_ITEMS),
             in_review_tasks: Queue::capped(in_review(inputs.tasks), QUEUE_ITEMS),
         },
         warnings: Queue::capped(inputs.warnings.to_vec(), WARNING_ITEMS),
-        model_health: inputs.model_health,
         errors: inputs.errors,
-    }
-}
-
-/// Reads the same cached analysis as `/api/model/analysis`. Cell impact stays a separate fact:
-/// ADR-0033 forbids mixing entity hops with the cell distances served by `/api/impact`.
-async fn read_model_health(
-    workspace: Arc<WorkspaceSnapshot>,
-    errors: &mut Vec<SectionError>,
-) -> Option<ModelHealth> {
-    match tokio::task::spawn_blocking(move || {
-        let analysis = workspace.analysis.get_or_init(|| {
-            analyze_with_seeds(
-                &workspace.graph,
-                &workspace.changed_symbols,
-                DEFAULT_MAX_DEPTH,
-            )
-        });
-        model_health(
-            &workspace.generation,
-            analysis,
-            &workspace.impact.impacted_cells,
-        )
-    })
-    .await
-    {
-        Ok(health) => Some(health),
-        Err(error) => {
-            errors.push(SectionError {
-                field: NowField::ModelHealth,
-                message: format!("analysis task failed: {error}"),
-            });
-            None
-        }
     }
 }
 
@@ -200,21 +159,6 @@ fn excerpt(body: &str) -> String {
         .unwrap_or_default()
 }
 
-fn proposed_tags(tags: &[TagAssignment]) -> Vec<ProposedTag> {
-    tags.iter()
-        .filter(|tag| tag.status == TagStatus::Proposed)
-        .map(|tag| ProposedTag {
-            id: tag.id.clone(),
-            target_key: tag.target.key.clone(),
-            target_name: tag.target.name.clone(),
-            confidence: tag
-                .provenance
-                .confidence
-                .map(|value| (f64::from(value) * 100.0).round() / 100.0),
-        })
-        .collect()
-}
-
 fn in_review(tasks: &[Task]) -> Vec<ReviewTask> {
     let mut found: Vec<&Task> = tasks
         .iter()
@@ -237,21 +181,20 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let tasks: Vec<Task> = workspace.tasks.read().await.values().cloned().collect();
     let patches: Vec<PatchProposal> = state.inner.patches.read().await.values().cloned().collect();
     let applied: BTreeSet<String> = state.inner.applied_patches.read().await.clone();
-    let tags: Vec<TagAssignment> = workspace.tags.read().await.values().cloned().collect();
     let project = state.inner.projects.read().await.active();
-    let model_health = read_model_health(Arc::clone(&workspace), &mut errors).await;
+    let repository = state.repository().await.ok();
     let inputs = NowInputs {
         latest: latest.as_ref(),
         tasks: &tasks,
         patches: &patches,
         applied: &applied,
-        tags: &tags,
         warnings: &workspace.warnings,
-        model_health,
         errors,
     };
     let now = aggregate(inputs, |key| {
-        let path = fluid_index::existing_task_worktree(project.as_ref()?, key)?;
+        let path = repository
+            .as_ref()?
+            .existing_task_worktree(project.as_ref()?, key)?;
         Some(path.to_string_lossy().to_string())
     });
     Json(now)

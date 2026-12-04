@@ -4,18 +4,16 @@ import { Navigate, useLocation, useOutletContext, useParams } from 'react-router
 import { EmptyState } from '../../components/EmptyState';
 import { resolveReviewTab } from './tabsModel';
 
-// One renderer per kind; a plugin picks its renderer through its manifest `kind`. Each loads on
-// demand so the initial bundle stays within budget (docs/quality/performance.md).
+// One renderer per kind; a View plugin picks its renderer and binding in its manifest and ships no
+// code. Each loads on demand so the initial bundle stays within budget (docs/quality/performance.md).
 const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType>> = {
   changes: lazy(() => import('../ChangesPage').then((module) => ({ default: module.ChangesPage }))),
-  structure: lazy(() => import('../StructurePage').then((module) => ({ default: module.StructurePage }))),
-  'structure-graph': lazy(() =>
-    import('../structure-graph/StructureGraphPage').then((module) => ({ default: module.StructureGraphPage })),
-  ),
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
+  'structure-matrix': lazy(() => import('../structure/MatrixPage')),
+  'structure-graph': lazy(() => import('../structure/GraphPage')),
 };
 
-/** `/review/:tab`: renders the tab from the plugin catalog the review page loaded. */
+/** `/review/:tab`: renders the View from the registry's review-tab catalog the review page loaded. */
 export function ReviewTabRoute() {
   const catalog = useOutletContext<ReviewTabCatalog | null>();
   const { tab: id } = useParams();
@@ -24,9 +22,12 @@ export function ReviewTabRoute() {
   const resolution = resolveReviewTab(catalog.tabs, id);
   if (resolution.kind === 'redirect') return <Navigate to={`/review/${resolution.to}${search}`} replace />;
   if (resolution.kind === 'empty') {
-    return <EmptyState title="No review tab" detail="No review-tab plugin is registered." />;
+    return <EmptyState title="No review tab" detail="No view plugin is registered for the review bar." />;
   }
-  const Renderer = renderers[resolution.tab.kind];
+  if (resolution.kind === 'unbound') {
+    return <EmptyState title={`${resolution.tab.title} is not available`} detail={resolution.reason} />;
+  }
+  const Renderer = renderers[resolution.renderer];
   return (
     <Suspense fallback={null}>
       <Renderer />

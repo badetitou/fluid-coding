@@ -5,7 +5,6 @@ import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { announceTaskWorkStarted } from '../lib/agentEvents';
 import type { BoardStatus } from '../lib/tasks';
 import { reviewHref } from '../layout/reviewScope';
-import { useTeamChoice } from './useTeamChoice';
 import { boardTaskContext, dropColumnFor, dropNotice } from '../lib/taskDrop';
 
 interface TaskDropOptions {
@@ -21,7 +20,6 @@ export function useTaskDrop({ refresh, onNotice }: TaskDropOptions) {
   const navigate = useNavigate();
   const reloadWorkspace = useReloadWorkspace();
   const [error, setError] = useState<string | null>(null);
-  const { choice: team } = useTeamChoice();
 
   const drop = useCallback(
     async (key: string, status: BoardStatus) => {
@@ -30,7 +28,7 @@ export function useTaskDrop({ refresh, onNotice }: TaskDropOptions) {
       setError(null);
       onNotice(null);
       try {
-        const result = await api.dropTask(key, column, boardTaskContext, team);
+        const result = await api.dropTask(key, column, boardTaskContext);
         if (result.action !== 'none') await reloadWorkspace();
         if (result.started) {
           announceTaskWorkStarted({
@@ -49,7 +47,7 @@ export function useTaskDrop({ refresh, onNotice }: TaskDropOptions) {
         await refresh();
       }
     },
-    [navigate, onNotice, refresh, reloadWorkspace, team],
+    [navigate, onNotice, refresh, reloadWorkspace],
   );
 
   return { drop, error, dismiss: () => setError(null) };

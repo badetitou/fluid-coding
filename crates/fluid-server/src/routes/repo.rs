@@ -1,6 +1,9 @@
 //! The repo the shell is looking at: name, root, remote, current branch and distance from the base.
 
+use std::sync::Arc;
+
 use axum::{Json, extract::State};
+use fluid_core::{CurrentBranch, Project, WorkspacePort};
 use serde::Serialize;
 
 use crate::AppState;
@@ -29,8 +32,34 @@ fn public_remote_url(remote: &str) -> String {
     }
 }
 
+/// The branch, its distance from `base` and `origin`, read on the blocking pool. Without a Workspace
+/// plugin, or when the task stops, there are no facts and a warning says so.
+async fn read_git(
+    repository: Option<Arc<dyn WorkspacePort>>,
+    project: Project,
+    base: String,
+) -> (CurrentBranch, Option<String>, Vec<String>) {
+    let none = |why: String| {
+        let current = CurrentBranch {
+            branch: None,
+            ahead: None,
+        };
+        (current, None, vec![why])
+    };
+    let Some(repository) = repository else {
+        return none("no Workspace plugin is bound".into());
+    };
+    let read = tokio::task::spawn_blocking(move || {
+        let mut warnings = Vec::new();
+        let current = repository.current_branch(&project, &base, &mut warnings);
+        (current, repository.origin_url(&project), warnings)
+    })
+    .await;
+    read.unwrap_or_else(|error| none(format!("git read stopped: {error}")))
+}
+
 pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
-    let base = state.workspace().await.impact.base.clone();
+    let base = state.workspace().await.base.clone();
     let registry = state.inner.projects.read().await;
     if !registry.is_configured() {
         return Json(RepoView {
@@ -52,8 +81,10 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
             base,
         });
     };
-    let mut warnings = Vec::new();
-    let current = fluid_index::current_branch(&project, &base, &mut warnings);
+    drop(registry);
+    // `repository()` logs at error when no Workspace plugin is bound; the view then has no git facts.
+    let repository = state.repository().await.ok();
+    let (current, remote, warnings) = read_git(repository, project.clone(), base.clone()).await;
     for warning in warnings {
         tracing::warn!(%warning, "repo: branch unavailable");
     }
@@ -70,7 +101,7 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
                 .to_string_lossy()
                 .into_owned()
         });
-    let remote_url = fluid_index::origin_url(&project).map(|url| public_remote_url(&url));
+    let remote_url = remote.map(|url| public_remote_url(&url));
     Json(RepoView {
         name: Some(project.name.clone()),
         root,

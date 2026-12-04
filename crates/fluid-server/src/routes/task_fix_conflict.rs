@@ -28,14 +28,8 @@ pub(crate) async fn fix_conflict(
             "merge conflict fixes are supported on local and GitHub tasks",
         ));
     }
-    let response = start_run_with(
-        &state,
-        &key,
-        &TaskContext::default(),
-        merge_conflict_prompt,
-        None,
-    )
-    .await?;
+    let response =
+        start_run_with(&state, &key, &TaskContext::default(), merge_conflict_prompt).await?;
     Ok(Json(response))
 }
 

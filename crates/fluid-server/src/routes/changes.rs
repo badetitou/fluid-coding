@@ -2,7 +2,7 @@
 
 use axum::{Json, extract::State};
 use fluid_core::{
-    ChangeTreeNode, CheckFacts, CheckResult, FileDiff, TagStatus, derive_checks, shape_change_tree,
+    ChangeTreeNode, CheckFacts, CheckResult, FileDiff, derive_checks, shape_change_tree,
 };
 use serde::{Deserialize, Serialize};
 
@@ -37,8 +37,14 @@ pub(crate) async fn changes(
         ),
         None => (project, None),
     };
-    let mut warnings = Vec::new();
-    let files = fluid_index::collect_diffs(&project, base.as_deref(), &mut warnings);
+    let repository = state.repository().await?;
+    let (files, warnings) = tokio::task::spawn_blocking(move || {
+        let mut warnings = Vec::new();
+        let files = repository.diffs(&project, base.as_deref(), &mut warnings);
+        (files, warnings)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("diff task stopped: {error}")))?;
     for warning in warnings {
         tracing::warn!(%warning, "changes: diff unavailable");
     }
@@ -48,16 +54,8 @@ pub(crate) async fn changes(
 
 pub(crate) async fn checks(State(state): State<AppState>) -> Json<Vec<CheckResult>> {
     let workspace = state.workspace().await;
-    let proposed_tags = workspace
-        .tags
-        .read()
-        .await
-        .values()
-        .filter(|tag| tag.status == TagStatus::Proposed)
-        .count();
     Json(derive_checks(&CheckFacts {
         index_warnings: &workspace.warnings,
-        proposed_tags,
     }))
 }
 
@@ -89,7 +87,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn checks_name_the_index_and_tag_facts() {
+    async fn checks_name_the_index_fact() {
         let (status, body) = get("/api/checks").await;
         assert_eq!(status, StatusCode::OK);
         let ids: Vec<&str> = body
@@ -98,7 +96,7 @@ mod tests {
             .iter()
             .filter_map(|check| check["id"].as_str())
             .collect();
-        assert_eq!(ids, ["index", "tags"]);
+        assert_eq!(ids, ["index"]);
     }
 
     #[tokio::test]

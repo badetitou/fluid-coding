@@ -9,8 +9,7 @@ use serde::ser::Error as _;
 use tokio::sync::{Mutex, RwLock};
 
 use crate::{
-    RegistryError, demo, forge::ForgeService, structure_cache::MatrixCache,
-    workspace::WorkspaceSnapshot,
+    RegistryError, demo, error::ApiError, forge::ForgeService, workspace::WorkspaceSnapshot,
 };
 
 #[derive(Clone)]
@@ -36,6 +35,11 @@ pub(crate) struct Inner {
     pub(crate) setup: crate::setup::SetupContext,
     /// Constructed once; owns forge accounts and their server-side tokens.
     pub(crate) forge: Arc<ForgeService>,
+    /// The plugin registry (ADR-0064), built at startup and replaced when the active project or its
+    /// installed plugins change. Routes read it; none rebuilds it per request.
+    pub(crate) plugins: RwLock<Arc<crate::plugin_registry::PluginSnapshot>>,
+    /// Serializes registry rebuilds, so an older one cannot overwrite a newer snapshot.
+    pub(crate) plugins_refresh: Mutex<()>,
     /// Machine-level settings path, resolved once so requests never depend on the working directory.
     pub(crate) settings_path: PathBuf,
     /// Serializes the read-modify-write of that file: concurrent patches from fields, dock or page
@@ -49,8 +53,10 @@ pub(crate) struct Inner {
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
     /// Opt-in network listener and paired devices (ADR-0049).
     pub(crate) pairing: Arc<crate::pairing::PairingService>,
-    /// The last Structure matrix, keyed by the analysed directory and its clean commit.
-    pub(crate) structure: Mutex<MatrixCache>,
+    /// The Model of the checkout the views read (ADR-0063), built in the background.
+    pub(crate) model: Arc<crate::model_service::ModelService>,
+    /// Structure over that Model: matrix, graph and impact per generation (ADR-0063 R3).
+    pub(crate) structure: Arc<crate::structure_service::StructureService>,
 }
 
 impl AppState {
@@ -75,6 +81,20 @@ impl AppState {
 
     pub(crate) fn forge(&self) -> &ForgeService {
         &self.inner.forge
+    }
+
+    /// The plugin registry for one request; a rebuild during the request does not change it.
+    pub(crate) async fn plugins(&self) -> Arc<crate::plugin_registry::PluginSnapshot> {
+        self.inner.plugins.read().await.clone()
+    }
+
+    /// The Workspace plugin routes reach the repository through (`registry.workspace()`); a typed
+    /// 503 when none is bound.
+    pub(crate) async fn repository(&self) -> Result<Arc<dyn fluid_core::WorkspacePort>, ApiError> {
+        self.plugins().await.registry.workspace().ok_or_else(|| {
+            tracing::error!("no Workspace plugin is bound");
+            ApiError::unavailable("no Workspace plugin is bound").with_code("workspace_unbound")
+        })
     }
 
     /// A stable view of the active project's derived facts for one request.
@@ -107,12 +127,29 @@ impl AppState {
             .active()
             .map(|project| PathBuf::from(project.workspace_root))
             .unwrap_or_else(|| PathBuf::from("."));
+        let plugin_root = configured
+            .then(|| registry.active())
+            .flatten()
+            .map(|project| crate::plugin_registry::plugin_root(&project));
+        let model = Arc::new(crate::model_service::ModelService::default());
+        let structure = Arc::new(crate::structure_service::StructureService::default());
+        let plugins = Arc::new(crate::plugin_registry::snapshot_with_model(
+            forge.plugins(),
+            crate::analysis_plugins::builtin_analyses(&model, &structure),
+            crate::plugin_registry::builtin_workspaces(),
+            plugin_root.as_deref(),
+            Some(&model),
+        ));
         let (fields, data_source) = if configured {
             let project = registry
                 .active()
                 .ok_or_else(|| serde_json::Error::custom("no active project"))?;
+            let repository = plugins
+                .registry
+                .workspace()
+                .ok_or_else(|| serde_json::Error::custom("no Workspace plugin is bound"))?;
             (
-                fluid_index::load(&project)
+                fluid_index::load(&project, repository.as_ref())
                     .map_err(|error| serde_json::Error::custom(error.to_string()))?
                     .into_demo_fields(),
                 "real",
@@ -133,6 +170,8 @@ impl AppState {
                 review: RwLock::new(None),
                 setup,
                 forge,
+                plugins: RwLock::new(plugins),
+                plugins_refresh: Mutex::new(()),
                 settings_path,
                 settings_write: Mutex::new(()),
                 sessions: RwLock::new(Vec::new()),
@@ -141,7 +180,8 @@ impl AppState {
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
-                structure: Mutex::new(MatrixCache::default()),
+                model,
+                structure,
             }),
         })
     }
@@ -193,13 +233,6 @@ mod tests {
         let workspace = state.workspace().await;
         assert_eq!(workspace.data_source, "real");
         assert_eq!(workspace.generation, "real:real-one");
-        assert!(
-            workspace
-                .graph
-                .entities
-                .iter()
-                .any(|entity| entity.key.contains("Widget"))
-        );
         assert!(
             workspace
                 .tasks

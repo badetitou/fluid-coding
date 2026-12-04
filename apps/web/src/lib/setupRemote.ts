@@ -47,7 +47,7 @@ export function remoteGuidedInput(url: string, requestedName = ''): SetupGuidedI
     pharoConfig: projectPharoConfigSchema.parse({ mode: 'plexus' }),
     repos: [{ repoKey: key, remoteUrl: remote }],
     languages: ['pharo'],
-    plugins: ['pharo-live'],
+    plugins: [],
     trust: 'task',
     taskProvider: 'github',
   });
@@ -66,14 +66,8 @@ export function remoteProposal(url: string, requestedName = ''): SetupProposal {
       remoteUrl: repo.remoteUrl,
       languages: guided.languages,
     })),
-    plugins: [
-      {
-        id: 'pharo-live',
-        enabled: true,
-        reason: 'Remote Pharo project uses the declared PLexus provider',
-      },
-    ],
-    permissions: ['network:out', 'process:spawn'],
+    plugins: [],
+    permissions: [],
     trust: guided.trust,
     taskProvider: 'github',
     questions: [],

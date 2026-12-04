@@ -10,9 +10,6 @@ Status: accepted, 2026-11-25. Companion to [architecture.md](../architecture.md)
   re-exported from `packages/contracts/src/index.ts`; run `pnpm contracts:gen` after changing a
   struct. See [ADR-0034](../decisions/ADR-0034-generated-contracts.md). Other modules still mirror
   their structs by hand until they migrate.
-- The Structure matrix is the documented exception to camelCase: it keeps the snake_case field names
-  of `structure analyze` because it mirrors that binary's JSON. See
-  [structure-matrix.md](./structure-matrix.md).
 - zod is only for **untrusted boundaries**: MCP input, agent output, URL state, plugin manifests,
   and fixture tests. Do not re-validate a response Rust just produced; that hides drift instead of
   catching it. The fixture tests are the drift alarm.

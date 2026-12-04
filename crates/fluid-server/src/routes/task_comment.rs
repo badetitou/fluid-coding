@@ -1,5 +1,5 @@
 //! `POST /api/tasks/{key}/comment` (step 5.1): a reviewer's comment on an in-review local task runs
-//! the Fluid Agent again in the task's existing worktree, and the task goes back to In Progress. When
+//! the default agent again in the task's existing worktree, and the task goes back to In Progress. When
 //! the run settles with an answer the task returns to In Review (see `agents::settle_background_run`).
 
 use axum::{
@@ -31,6 +31,9 @@ pub(crate) async fn comment_task(
     if comment.is_empty() {
         return Err(ApiError::bad_request("comment cannot be blank"));
     }
+    // A tool server that cannot start refuses before any worktree or status change (ADR-0057).
+    let tools = agents::tool_servers::for_active_project(&state).await?;
+    agents::check_default(&state).await?;
     let workspace = state.workspace().await;
     let task = workspace
         .tasks
@@ -68,8 +71,9 @@ pub(crate) async fn comment_task(
     let worktree_project = project.clone();
     let worktree_key = task.key.clone();
     let worktree_branch = branch.clone();
+    let repository = state.repository().await?;
     let worktree = tokio::task::spawn_blocking(move || {
-        fluid_index::start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
+        repository.start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
     })
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
@@ -82,7 +86,6 @@ pub(crate) async fn comment_task(
     let request = AgentRequest {
         model: None,
         attachments: Vec::new(),
-        team: None,
         conversation_id: Some(conversation_id.clone()),
         task_key: task.key.clone(),
         prompt: review_comment_prompt(&brief, &task, &comment),
@@ -91,15 +94,17 @@ pub(crate) async fn comment_task(
         files: context.files_to_read.clone(),
         brief: serde_json::to_value(&brief).ok(),
     };
-    let agent = agents::build(
-        agents::FLUID_ID,
-        &state.inner.settings_path,
-        Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
-    )
-    .ok_or_else(|| ApiError::internal("Fluid Agent is not registered"))?;
+    let context = agents::RunContext {
+        cwd: Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
+        tools,
+        telemetry_key: &conversation_id,
+        model: None,
+    };
+    let agent = agents::for_run(&state, None, context).await?;
+    let agent_id = agent.manifest().id;
     state.inner.chat_sessions.lock().await.start_run(
         &conversation_id,
-        agents::FLUID_ID,
+        &agent_id,
         &request,
         &crate::time::now_iso(),
     )?;
@@ -117,7 +122,7 @@ pub(crate) async fn comment_task(
         reused: worktree.reused,
         worktree: worktree.path.to_string_lossy().to_string(),
         conversation_id,
-        agent: agents::FLUID_ID.to_string(),
+        agent: agent_id,
     }))
 }
 

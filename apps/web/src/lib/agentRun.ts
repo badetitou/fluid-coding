@@ -3,8 +3,8 @@ import { checkpointSummarySchema, type CheckpointSummary, type GeneralSettingsVi
 /** User-facing pre-flight for a run; null means the run may start. */
 export function runPreflightError(prompt: string, settings: GeneralSettingsView | null): string | null {
   if (!prompt.trim()) return 'Describe what you want the agent to do.';
-  if (settings && !settings.selected) {
-    return 'Choose an LLM provider above before sending a message.';
+  if (settings && !settings.defaultAgent) {
+    return 'Choose an agent above before sending a message.';
   }
   return null;
 }

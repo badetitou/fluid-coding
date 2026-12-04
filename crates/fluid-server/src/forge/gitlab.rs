@@ -1,20 +1,20 @@
 //! GitLab REST adapter for cloud and self-hosted instances. Read-only MR list/detail endpoints.
 
 use fluid_core::{
-    ForgeCheck, ForgeCheckStatus, ForgeCommit, ForgeFileChange, ForgeFileStatus, ForgeKind,
-    ForgeReviewDetail, ForgeReviewState, ForgeReviewSummary, PluginError, review_id,
+    ForgeCheck, ForgeCheckStatus, ForgeCommit, ForgeCredentials, ForgeFileChange, ForgeFileStatus,
+    ForgeKind, ForgeReviewDetail, ForgeReviewState, ForgeReviewSummary, PluginError, review_id,
 };
 use reqwest::Client;
 use serde_json::Value;
 
 use super::{
-    StoredAccount, UNKNOWN_REVIEW, forge_error,
+    UNKNOWN_REVIEW, forge_error,
     http::{ForgeHttp, array_field, encode_path, str_field, u64_field, valid_project},
 };
 
 pub(super) async fn list_reviews(
     client: &Client,
-    account: &StoredAccount,
+    account: &ForgeCredentials,
 ) -> Result<Vec<ForgeReviewSummary>, PluginError> {
     let http = ForgeHttp::new(client, account);
     let projects = http.get("/projects?membership=true&per_page=100").await?;
@@ -36,7 +36,7 @@ pub(super) async fn list_reviews(
             continue;
         };
         for mr in array_field(&mrs, "") {
-            if let Some(summary) = summary(&account.public.id, &path, mr) {
+            if let Some(summary) = summary(&account.account_id, &path, mr) {
                 reviews.push(summary);
             }
         }
@@ -47,7 +47,7 @@ pub(super) async fn list_reviews(
 /// Open merge requests of one project, for the board's delivery status.
 pub(super) async fn open_reviews(
     client: &Client,
-    account: &StoredAccount,
+    account: &ForgeCredentials,
     project: &str,
 ) -> Result<Vec<ForgeReviewSummary>, PluginError> {
     let http = ForgeHttp::new(client, account);
@@ -60,13 +60,13 @@ pub(super) async fn open_reviews(
     };
     Ok(array_field(&mrs, "")
         .iter()
-        .filter_map(|mr| summary(&account.public.id, project, mr))
+        .filter_map(|mr| summary(&account.account_id, project, mr))
         .collect())
 }
 
 pub(super) async fn get_review(
     client: &Client,
-    account: &StoredAccount,
+    account: &ForgeCredentials,
     project: &str,
     number: u64,
 ) -> Result<ForgeReviewDetail, PluginError> {
@@ -78,7 +78,7 @@ pub(super) async fn get_review(
         .await?
         .ok_or_else(|| forge_error(UNKNOWN_REVIEW))?;
     let summary =
-        summary(&account.public.id, project, &mr).ok_or_else(|| forge_error(UNKNOWN_REVIEW))?;
+        summary(&account.account_id, project, &mr).ok_or_else(|| forge_error(UNKNOWN_REVIEW))?;
 
     let changes = http.get(&format!("{path}/changes")).await?;
     let commits = http.get(&format!("{path}/commits")).await?;

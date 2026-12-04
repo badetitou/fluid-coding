@@ -1,7 +1,8 @@
 use super::*;
-use crate::start_task_worktree;
+use crate::worktree::start_task_worktree;
+use fluid_core::DeleteRefusal;
 use serde_json::json;
-use std::{fs, time::SystemTime};
+use std::{fs, path::Path, process::Command, time::SystemTime};
 
 fn temp_repo(tag: &str) -> (PathBuf, Project) {
     let nanos = SystemTime::now()

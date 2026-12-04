@@ -1,12 +1,8 @@
 import {
   agentSessionSchema,
   changesResponseSchema,
-  codeGraphSchema,
-  codeMatrixSchema,
-  impactSchema,
   repoViewSchema,
   reviewCheckSchema,
-  tagAssignmentSchema,
 } from '@fluid-coding/contracts';
 import { getJson } from '../api/client';
 import { parseHealth } from '../app/health';
@@ -15,13 +11,9 @@ import type { WorkspaceData } from './workspace';
 
 /** Loads and validates the workspace from the Rust server in parallel. */
 export async function loadServerWorkspace(): Promise<WorkspaceData> {
-  const [healthRaw, matrixRaw, impactRaw, graphRaw, tagsRaw, changesRaw, checksRaw, sessionsRaw, repoRaw] =
+  const [healthRaw, changesRaw, checksRaw, sessionsRaw, repoRaw] =
     await Promise.all([
       getJson<unknown>('/health'),
-      getJson<unknown>('/matrix'),
-      getJson<unknown>('/impact'),
-      getJson<unknown>('/graph'),
-      getJson<unknown>('/tags'),
       getJson<unknown>('/changes'),
       getJson<unknown>('/checks'),
       getJson<unknown>('/sessions'),
@@ -31,10 +23,6 @@ export async function loadServerWorkspace(): Promise<WorkspaceData> {
   if (!health) throw new Error('/health response is not recognized');
   return serverWorkspace({
     health,
-    matrix: codeMatrixSchema.parse(matrixRaw),
-    impact: impactSchema.parse(impactRaw),
-    graph: codeGraphSchema.parse(graphRaw),
-    tags: tagAssignmentSchema.array().parse(tagsRaw),
     changes: changesResponseSchema.parse(changesRaw),
     checks: reviewCheckSchema.array().parse(checksRaw),
     sessions: agentSessionSchema.array().parse(sessionsRaw),

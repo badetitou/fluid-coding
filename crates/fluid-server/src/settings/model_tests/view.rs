@@ -8,7 +8,8 @@ fn config_round_trips_and_rejects_invalid_files() {
 
     let settings = GeneralSettings {
         version: 1,
-        selected: Some("codex".into()),
+        default_agent: Some("codex".into()),
+        legacy_selected: None,
         commands: BTreeMap::from([("opencode".into(), "opencode --cwd .".into())]),
         theme: "badetitou-light".into(),
         rail_position: RailPosition::Right,
@@ -32,7 +33,7 @@ fn config_round_trips_and_rejects_invalid_files() {
     );
     assert_eq!(
         sanitize(GeneralSettings {
-            selected: Some("mystery".into()),
+            default_agent: Some("not an id!".into()),
             ..settings.clone()
         }),
         None
@@ -147,7 +148,8 @@ fn find_executable_uses_the_first_matching_file() {
 fn view_reports_detection_overrides_and_effective_command() {
     let settings = GeneralSettings {
         version: 1,
-        selected: Some("opencode".into()),
+        default_agent: Some("opencode".into()),
+        legacy_selected: None,
         commands: BTreeMap::from([("opencode".into(), "opencode --print".into())]),
         theme: "solarized-light".into(),
         rail_position: RailPosition::Right,
@@ -203,6 +205,7 @@ fn view_reports_detection_overrides_and_effective_command() {
         opencode.path.as_deref(),
         Some(dir.join("opencode").to_string_lossy().as_ref())
     );
+    assert_eq!(rendered.default_agent.as_deref(), Some("opencode"));
     assert_eq!(rendered.selected.as_deref(), Some("opencode"));
     assert_eq!(rendered.effective_command, "opencode --print");
     assert_eq!(rendered.changes_view_mode, ChangesViewMode::Tree);
@@ -210,7 +213,7 @@ fn view_reports_detection_overrides_and_effective_command() {
 
     let selected_default = view(
         &GeneralSettings {
-            selected: Some("claude".into()),
+            default_agent: Some("claude-code".into()),
             theme: DEFAULT_THEME.into(),
             ..GeneralSettings::default()
         },

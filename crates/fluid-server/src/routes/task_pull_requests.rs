@@ -33,13 +33,15 @@ pub(crate) async fn linked_pull_requests(
     if !target.connected {
         return Ok(Json(TaskPullRequests::default()));
     }
-    let pull_requests = state
-        .forge()
+    let forge = crate::forge::bind(&state, target.kind)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    let pull_requests = forge
         .linked_pull_requests(&target.slug, &task)
         .await
         .map_err(|error| {
             tracing::warn!(%error, task = %key, "forge: cannot read linked pull requests");
-            ApiError::bad_gateway(error.to_string())
+            ApiError::forge(error, ApiError::bad_gateway)
         })?;
     Ok(Json(TaskPullRequests { pull_requests }))
 }

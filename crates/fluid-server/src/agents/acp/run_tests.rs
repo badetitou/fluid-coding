@@ -57,7 +57,6 @@ pub(super) fn request(trust: TrustMode, conversation: Option<&str>) -> AgentRequ
     AgentRequest {
         model: None,
         attachments: Vec::new(),
-        team: None,
         conversation_id: conversation.map(str::to_string),
         task_key: "local:12".into(),
         prompt: "Do the thing".into(),
@@ -78,7 +77,6 @@ pub(super) fn config(mode: &str, extra: &[&str], dir: Option<Workdir>) -> AcpCon
         cwd: dir,
         telemetry: RunTelemetry::disabled(),
         run_key: None,
-        team_lead: None,
         tool_servers: Vec::new(),
     }
 }

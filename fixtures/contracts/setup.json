@@ -6,7 +6,7 @@
       {
         "id": "ts-static",
         "label": "TypeScript static provider",
-        "kind": "language",
+        "kind": "analysis",
         "version": "0.1.0",
         "capabilities": ["parse", "symbols"]
       }

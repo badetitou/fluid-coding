@@ -109,7 +109,6 @@ mod tests {
         AgentRequest {
             model: None,
             attachments: Vec::new(),
-            team: None,
             conversation_id: None,
             task_key: "local:1".into(),
             prompt: "Implement task local:1".into(),

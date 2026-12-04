@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GeneralSettingsPatch, GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
+import type { GeneralSettingsPatch, GeneralSettingsView } from '@fluid-coding/contracts';
 import { settingsApi } from '../api/settings';
 import { modelPatch } from '../settings/model';
 import {
@@ -11,7 +11,7 @@ import {
 export interface ChatSettingsController {
   settings: GeneralSettingsView | null;
   error: string | null;
-  setProvider(id: LlmProviderId): void;
+  setAgent(agentId: string): void;
   setModel(model: string): void;
 }
 
@@ -54,8 +54,8 @@ export function useChatSettings(): ChatSettingsController {
     }
   }, []);
 
-  const setProvider = useCallback(
-    (id: LlmProviderId) => { void changeSettings({ selected: id }); },
+  const setAgent = useCallback(
+    (id: string) => { void changeSettings({ defaultAgent: id }); },
     [changeSettings],
   );
 
@@ -66,5 +66,5 @@ export function useChatSettings(): ChatSettingsController {
     if (Object.keys(patch).length) void changeSettings(patch);
   }, [settings, changeSettings]);
 
-  return { settings, error, setProvider, setModel };
+  return { settings, error, setAgent, setModel };
 }

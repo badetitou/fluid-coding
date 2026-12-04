@@ -1,5 +1,5 @@
 import type { WorkspaceData } from '../data/workspace';
-import type { Cell, CheckResult, TagRow } from '../mock/data';
+import type { CheckResult } from '../mock/data';
 
 export type RiskLevel = 'low' | 'medium' | 'high';
 
@@ -10,11 +10,6 @@ export interface CheckCounts {
 }
 
 export interface BriefFacts {
-  changedCells: Cell[];
-  impactedCells: Cell[];
-  touchedTags: TagRow[];
-  proposedTags: TagRow[];
-  orphanedTags: TagRow[];
   checks: CheckResult[];
   checkCounts: CheckCounts;
   risk: RiskLevel;
@@ -38,19 +33,6 @@ function countChecks(rows: CheckResult[]): CheckCounts {
 }
 
 export function buildBriefFacts(ws: WorkspaceData): BriefFacts {
-  const changedCells = ws.cells.filter((cell) => cell.changed === true);
-  const impactedCells = ws.cells.filter(
-    (cell) => cell.changed !== true && cell.distance !== undefined,
-  );
-
-  const changedFiles = new Set(
-    changedCells.flatMap((cell) => (ws.glyphs[cell.id] ?? []).map((glyph) => glyph.file)),
-  );
-  const touchedTags = ws.tags.filter(
-    (tag) => tag.status === 'accepted' && changedFiles.has(tag.file),
-  );
-  const proposedTags = ws.tags.filter((tag) => tag.status === 'proposed');
-  const orphanedTags = ws.tags.filter((tag) => tag.status === 'orphaned');
   const checkCounts = countChecks(ws.checks);
 
   const risk: RiskLevel =
@@ -68,11 +50,6 @@ export function buildBriefFacts(ws: WorkspaceData): BriefFacts {
     ws.sessions.find((session) => session.status === 'review') ?? ws.sessions[0];
 
   return {
-    changedCells,
-    impactedCells,
-    touchedTags,
-    proposedTags,
-    orphanedTags,
     checks: ws.checks,
     checkCounts,
     risk,

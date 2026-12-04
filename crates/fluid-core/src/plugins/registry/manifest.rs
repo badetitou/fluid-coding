@@ -4,18 +4,65 @@ use std::{collections::HashSet, fmt, hash::Hash};
 /// Current manifest contract version. Bump only with a deliberate contract proposal.
 pub const CURRENT_CONTRACT_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+/// The kernel's six ports (ADR-0064). A plugin's `kind` is the port it implements.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub enum PluginKind {
+    /// The checkout and its git history. Built-in only.
+    Workspace,
+    /// Takes the project's `Model` (and a change set) and returns typed data: Structure, impact.
+    Analysis,
+    /// A renderer bound to an analysis id.
+    View,
+    /// Runs a coding agent over ACP.
     Agent,
-    Language,
-    Narrative,
-    Editor,
+    /// Reads reviews and issues from a code host.
     Forge,
+    /// MCP tool servers, declared to every agent session (ADR-0057).
+    Tools,
+}
+
+impl PluginKind {
+    /// Every port, in the order listings show them.
+    pub const ALL: [PluginKind; 6] = [
+        PluginKind::Workspace,
+        PluginKind::Analysis,
+        PluginKind::View,
+        PluginKind::Agent,
+        PluginKind::Forge,
+        PluginKind::Tools,
+    ];
+
+    /// The runtimes this port can load (ADR-0064). A manifest outside this list is refused.
+    pub fn accepted_runtimes(self) -> &'static [PluginRuntime] {
+        use PluginRuntime::{Native, Process, Wasm, Web};
+        match self {
+            Self::Workspace => &[Native],
+            Self::Analysis => &[Native, Process, Wasm],
+            Self::View => &[Web],
+            Self::Agent => &[Process],
+            Self::Forge => &[Native, Process],
+            Self::Tools => &[Process],
+        }
+    }
+
+    /// Whether an installed plugin may use `runtime` on this port.
+    pub fn accepts(self, runtime: PluginRuntime) -> bool {
+        self.accepted_runtimes().contains(&runtime)
+    }
+
+    /// Source-aware acceptance: the table binds installed plugins. A built-in Agent may also be
+    /// `native` (in-process test doubles); no other built-in gets an exception.
+    pub fn accepts_from(self, runtime: PluginRuntime, source: super::PluginSource) -> bool {
+        self.accepts(runtime)
+            || (source == super::PluginSource::Builtin
+                && self == Self::Agent
+                && runtime == PluginRuntime::Native)
+    }
 }
 
 /// Where the plugin code runs. `process` is the native tier's external-executable shape.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, Hash)]
 #[serde(rename_all = "camelCase")]
 pub enum PluginRuntime {
     Web,

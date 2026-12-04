@@ -1,3 +1,4 @@
+mod port;
 mod wire;
 
 use super::*;
@@ -220,9 +221,7 @@ fn change_brief_mapping_uses_existing_vocabulary_and_facts_only() {
     );
     assert_eq!(brief.checks[1].status, crate::change::CheckStatus::Fail);
     assert_eq!(brief.risk.level, crate::change::RiskLevel::High);
-    assert!(brief.symbols.changed.is_empty() && brief.cells.changed.is_empty());
-    assert!(brief.tags.touched.is_empty());
-    assert!(brief.intent.is_none() && brief.narrative.is_none());
+    assert!(brief.intent.is_none());
     let json = brief_value.to_string();
     assert!(!json.contains("brilliant") && !json.contains("wip"));
 }

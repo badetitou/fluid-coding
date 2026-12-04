@@ -1,12 +1,12 @@
-//! Persists a GitHub device-flow token as a public forge account. Kept apart from the device
-//! handshake so response failures can carry the HTTP status without growing either module.
+//! Reads the GitHub user behind a device-flow token. Kept apart from the device handshake so
+//! response failures can carry the HTTP status without growing either module.
 
-use fluid_core::{ForgeAccount, ForgeKind, PluginError};
-use reqwest::header::ACCEPT;
+use fluid_core::{DeviceIdentity, PluginError};
+use reqwest::{Client, header::ACCEPT};
 use serde_json::Value;
 
 use super::{
-    ForgeService, forge_error,
+    forge_error,
     github_device::{DEVICE_SCOPE, GitHubOAuth},
 };
 
@@ -32,44 +32,38 @@ async fn read_error(response: reqwest::Response) -> PluginError {
     ))
 }
 
-impl ForgeService {
-    /// Stores the OAuth token as a GitHub account. A second sign-in as the same user replaces the
-    /// token of that account instead of creating a duplicate.
-    pub(super) async fn store_github_account(
-        &self,
-        oauth: &GitHubOAuth,
-        token: &str,
-    ) -> Result<ForgeAccount, PluginError> {
-        let api = oauth
-            .api_base
-            .clone()
-            .unwrap_or_else(|| "https://api.github.com".into());
-        let response = self
-            .client
-            .get(format!("{api}/user"))
-            .bearer_auth(token)
-            .header(ACCEPT, "application/vnd.github+json")
-            .send()
-            .await
-            .map_err(|error| forge_error(&format!("could not read the GitHub account: {error}")))?;
-        if !response.status().is_success() {
-            return Err(read_error(response).await);
-        }
-        let user: Value = response
-            .json()
-            .await
-            .map_err(|_| forge_error("could not read the GitHub account"))?;
-        let login = field(&user, "login")
-            .ok_or_else(|| forge_error("could not read the GitHub account"))?;
-
-        self.store_oauth_account(
-            ForgeKind::GitHub,
-            "GitHub",
-            oauth.api_base.clone(),
-            login,
-            vec![DEVICE_SCOPE.into()],
-            token,
-        )
+/// Who owns `token`. The kernel stores it as a GitHub account; a second sign-in as the same user
+/// replaces the token of that account instead of creating a duplicate.
+pub(super) async fn identity(
+    client: &Client,
+    oauth: &GitHubOAuth,
+    token: &str,
+) -> Result<DeviceIdentity, PluginError> {
+    let api = oauth
+        .api_base
+        .clone()
+        .unwrap_or_else(|| "https://api.github.com".into());
+    let response = client
+        .get(format!("{api}/user"))
+        .bearer_auth(token)
+        .header(ACCEPT, "application/vnd.github+json")
+        .send()
         .await
+        .map_err(|error| forge_error(&format!("could not read the GitHub account: {error}")))?;
+    if !response.status().is_success() {
+        return Err(read_error(response).await);
     }
+    let user: Value = response
+        .json()
+        .await
+        .map_err(|_| forge_error("could not read the GitHub account"))?;
+    let login =
+        field(&user, "login").ok_or_else(|| forge_error("could not read the GitHub account"))?;
+    Ok(DeviceIdentity {
+        label: "GitHub".into(),
+        base_url: oauth.api_base.clone(),
+        username: login,
+        scopes: vec![DEVICE_SCOPE.into()],
+        token: token.into(),
+    })
 }

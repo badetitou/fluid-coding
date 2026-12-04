@@ -102,7 +102,9 @@ describe('settings wire contract', () => {
     expect(
       llmProviderSchema.parse({ ...dsh, takesModel: true, model: 'opus', installHint: 'npm i -g x' }),
     ).toMatchObject({ takesModel: true, model: 'opus', installHint: 'npm i -g x' });
-    expect(generalSettingsPatchSchema.safeParse({ selected: 'ollama' }).success).toBe(false);
+    expect(
+      generalSettingsPatchSchema.parse({ defaultAgent: 'codex', selected: 'ollama' }),
+    ).toEqual({ defaultAgent: 'codex' });
     expect(
       generalSettingsPatchSchema.parse({ modelChoices: { claude: 'opus', opencode: null } })
         .modelChoices,
@@ -131,15 +133,15 @@ describe('settings wire contract', () => {
 
   it('accepts partial patches and strips unknown keys', () => {
     const patch = generalSettingsPatchSchema.parse({
-      selected: 'codex',
+      defaultAgent: 'codex',
       commands: { claude: 'claude -p --verbose' },
       unrelated: true,
     });
     expect(patch).toEqual({
-      selected: 'codex',
+      defaultAgent: 'codex',
       commands: { claude: 'claude -p --verbose' },
     });
-    expect(generalSettingsPatchSchema.parse({ selected: null }).selected).toBeNull();
+    expect(generalSettingsPatchSchema.parse({ defaultAgent: null }).defaultAgent).toBeNull();
     expect(generalSettingsPatchSchema.parse({ theme: 'badetitou-light' }).theme).toBe(
       'badetitou-light',
     );
@@ -159,7 +161,23 @@ describe('settings wire contract', () => {
     expect(
       generalSettingsPatchSchema.safeParse({ commands: { gemini: 'gemini' } }).success,
     ).toBe(false);
-    expect(generalSettingsPatchSchema.safeParse({ selected: 'gemini' }).success).toBe(false);
+    expect(generalSettingsPatchSchema.safeParse({ defaultAgent: 7 }).success).toBe(false);
+  });
+
+  it('lists the registry agents and the default agent, older servers omit both', () => {
+    const view = generalSettingsViewSchema.parse({
+      ...general,
+      defaultAgent: 'claude-code',
+      agents: [
+        { id: 'claude-code', label: 'Claude Code CLI', provider: 'claude' },
+        { id: 'extra-agent', label: 'Extra' },
+      ],
+    });
+    expect(view.defaultAgent).toBe('claude-code');
+    expect(view.agents.map((agent) => agent.provider)).toEqual(['claude', null]);
+    const older = generalSettingsViewSchema.parse(general);
+    expect(older.agents).toEqual([]);
+    expect(older.defaultAgent).toBeNull();
   });
 });
 

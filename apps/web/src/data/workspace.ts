@@ -1,14 +1,5 @@
 import type { HealthSnapshot } from '../app/health';
-import type {
-  Cell,
-  CheckResult,
-  Edge,
-  FileChange,
-  FileTreeNode,
-  Glyph,
-  Session,
-  TagRow,
-} from '../mock/data';
+import type { CheckResult, FileChange, FileTreeNode, Session } from '../mock/data';
 
 /** Where the workspace data came from. `mock` is demo data for `pnpm dev` only. */
 export type WorkspaceSource = 'mock' | 'real' | 'demo';
@@ -32,12 +23,6 @@ export interface WorkspaceData {
   health: HealthSnapshot | null;
   warnings: string[];
   repo: RepoInfo;
-  layers: { id: string; label: string; order: number }[];
-  domains: string[];
-  cells: Cell[];
-  edges: Edge[];
-  glyphs: Record<string, Glyph[]>;
-  tags: TagRow[];
   fileChanges: FileChange[];
   /** Same files, shaped by `fluid-core`; React only flattens and renders the rows. */
   fileTree: FileTreeNode[];

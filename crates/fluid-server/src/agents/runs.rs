@@ -4,7 +4,7 @@
 
 use std::{
     collections::HashMap,
-    process::{Child, Command},
+    process::Child,
     sync::{
         Arc, LazyLock, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -38,20 +38,7 @@ impl std::fmt::Debug for CancelHook {
     }
 }
 
-/// Kills every process in the group led by `pid`, so a tool the CLI started cannot keep its output
-/// pipe open after the CLI is stopped. Returns false when the group could not be signalled.
-fn kill_group(pid: u32) -> bool {
-    if cfg!(unix) {
-        Command::new("kill")
-            .args(["-KILL", "--", &format!("-{pid}")])
-            // An empty group (the process already exited) is not worth a line on stderr.
-            .stderr(std::process::Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
-    } else {
-        false
-    }
-}
+use crate::process_spawn::kill_group;
 
 static ACTIVE: LazyLock<Mutex<HashMap<String, Arc<ActiveRun>>>> = LazyLock::new(Mutex::default);
 
@@ -126,8 +113,6 @@ impl Drop for RunHandle {
 
 /// Stops the run in flight for `conversation_id`. Returns false when no such run is in flight.
 pub(crate) fn stop_run(conversation_id: &str) -> bool {
-    // A team lead's active member goes first (ADR-0055), then the lead.
-    super::team::stop_children(conversation_id);
     let run = registry().get(conversation_id).cloned();
     let Some(run) = run else { return false };
     run.stopped.store(true, Ordering::SeqCst);

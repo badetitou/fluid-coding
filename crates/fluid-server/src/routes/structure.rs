@@ -1,125 +1,60 @@
-//! `GET /api/structure/matrix`: the layer × domain matrix of the branch under review, or of the active
-//! project. `structure` runs as a bounded subprocess (ADR-0061); the result is cached under the clean
-//! `HEAD` commit, so the tab reads the matrix without recomputing it per request. Failures keep their
-//! bridge code (for example `structure_not_installed`) so the page can explain them.
+//! `/api/structure/*`: Structure's matrix, graph and impact over the project Model (ADR-0063 R3).
+//!
+//! Every answer is 200 with a typed `state`: `indexing` while the Model builds, `unsupported` for a
+//! language Structure cannot classify, `failed` with a `problem.code` otherwise.
 
-use std::{path::PathBuf, sync::Arc};
+use axum::{extract::State, response::Response};
+use fluid_core::{AnalysisRequest, analysis_result as result};
+use fluid_index::STRUCTURE_PLUGIN_ID;
 
-use axum::{Json, extract::State};
-use fluid_core::StructureMatrix;
-use fluid_index::{StructureBridgeError, analyze_worktree, clean_head_commit};
+use crate::{AppState, analysis_plugins, error::ApiError, structure_service::review_base};
 
-use super::review_tabs::project_root;
-use crate::{AppState, error::ApiError};
-
-/// The branch under review wins; otherwise the active project's root.
-async fn analysed_root(state: &AppState) -> Result<PathBuf, ApiError> {
-    if let Some(target) = state.inner.review.read().await.clone() {
-        return Ok(target.path);
-    }
-    project_root(state).await.ok_or_else(|| {
-        ApiError::unprocessable("no project is configured").with_code("structure_no_project")
-    })
+/// `GET /api/structure/matrix`.
+pub(crate) async fn matrix(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let request = AnalysisRequest::new(result::STRUCTURE_MATRIX);
+    analysis_plugins::answer(&state, STRUCTURE_PLUGIN_ID, request).await
 }
 
-/// `<dir>@<commit>` while the directory is clean, `None` when it has no clean commit to key on.
-async fn cache_key(root: PathBuf) -> Result<Option<String>, ApiError> {
-    tokio::task::spawn_blocking(move || {
-        clean_head_commit(&root).map(|head| format!("{}@{head}", root.display()))
-    })
-    .await
-    .map_err(|error| ApiError::internal(format!("structure cache check stopped: {error}")))
+/// `GET /api/structure/graph`.
+pub(crate) async fn graph(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let request = AnalysisRequest::new(result::STRUCTURE_GRAPH);
+    analysis_plugins::answer(&state, STRUCTURE_PLUGIN_ID, request).await
 }
 
-pub(super) async fn matrix(
-    State(state): State<AppState>,
-) -> Result<Json<StructureMatrix>, ApiError> {
-    let root = analysed_root(&state).await?;
-    let key = cache_key(root.clone()).await?;
-
-    if let Some(key) = &key
-        && let Some(cached) = state.inner.structure.lock().await.get(key)
-    {
-        return Ok(Json((*cached).clone()));
-    }
-
-    let analysed = root.clone();
-    let matrix = tokio::task::spawn_blocking(move || analyze_worktree(&analysed))
-        .await
-        .map_err(|error| ApiError::internal(format!("structure analysis stopped: {error}")))?
-        .map_err(structure_error)?;
-    let matrix = Arc::new(matrix);
-    // Store only if the checkout is still clean at the same commit: an edit made during the analysis
-    // would otherwise leave a dirty-state matrix under the clean key.
-    if let Some(key) = key
-        && cache_key(root).await? == Some(key.clone())
-    {
-        state
-            .inner
-            .structure
-            .lock()
-            .await
-            .store(key, Arc::clone(&matrix));
-    }
-    Ok(Json((*matrix).clone()))
-}
-
-/// Missing or unsupported Structure is the user's setup to fix (422); a timed-out, failed or invalid
-/// analysis is an upstream failure (502); a temporary-directory failure is ours (500).
-fn structure_error(error: StructureBridgeError) -> ApiError {
-    let code = error.code();
-    let message = error.to_string();
-    let api = match error {
-        StructureBridgeError::NotInstalled
-        | StructureBridgeError::UnsupportedVersion { .. }
-        | StructureBridgeError::VersionProbe { .. } => ApiError::unprocessable(message),
-        StructureBridgeError::Temporary { .. } => ApiError::internal(message),
-        _ => ApiError::bad_gateway(message),
-    };
-    api.with_code(code)
+/// `GET /api/structure/impact`: the working tree against the review base (or `HEAD`).
+pub(crate) async fn impact(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let request = AnalysisRequest::new(result::STRUCTURE_IMPACT).against(review_base(&state).await);
+    analysis_plugins::answer(&state, STRUCTURE_PLUGIN_ID, request).await
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
-    use axum::{http::StatusCode, response::IntoResponse};
-    use fluid_index::{StructureBridgeError, StructureVersion};
-
-    use super::structure_error;
-    use crate::{AppState, routes::test_support::get_on};
-
-    #[test]
-    fn a_missing_structure_is_a_setup_refusal_with_its_code() {
-        let response = structure_error(StructureBridgeError::NotInstalled).into_response();
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        let old = structure_error(StructureBridgeError::UnsupportedVersion {
-            found: StructureVersion::new(0, 1, 0),
-        })
-        .into_response();
-        assert_eq!(old.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    }
-
-    #[test]
-    fn a_timeout_is_an_upstream_failure() {
-        let response = structure_error(StructureBridgeError::Timeout {
-            operation: "analyze",
-            seconds: 30,
-        })
-        .into_response();
-        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-    }
+    use crate::routes::test_support::get;
+    use axum::http::StatusCode;
+    use fluid_core::{
+        StructureGraphResponse, StructureImpactResponse, StructureMatrixResponse, StructureState,
+    };
 
     #[tokio::test]
-    async fn without_a_configured_project_the_matrix_is_refused_with_a_code() {
-        let root =
-            std::env::temp_dir().join(format!("fluid-structure-route-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).expect("workspace");
-        let app = crate::app(AppState::try_new_in(root.clone()).expect("state"));
-        let (status, body) = get_on(&app, "/api/structure/matrix").await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(body["code"], "structure_no_project");
-        let _ = fs::remove_dir_all(root);
+    async fn without_a_project_every_route_answers_a_typed_failed_state() {
+        for path in ["matrix", "graph", "impact"] {
+            let (status, json) = get(&format!("/api/structure/{path}")).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+            assert_eq!(json["state"], "failed", "{path}");
+            assert_eq!(json["problem"]["code"], "no_project", "{path}");
+        }
+    }
+
+    #[test]
+    fn responses_parse_the_shared_fixtures() {
+        let matrix = include_str!("../../../../fixtures/contracts/structure-matrix.json");
+        let graph = include_str!("../../../../fixtures/contracts/structure-graph.json");
+        let impact = include_str!("../../../../fixtures/contracts/structure-impact.json");
+        let matrix: StructureMatrixResponse = serde_json::from_str(matrix).expect("matrix");
+        let graph: StructureGraphResponse = serde_json::from_str(graph).expect("graph");
+        let impact: StructureImpactResponse = serde_json::from_str(impact).expect("impact");
+        for state in [matrix.header.state, graph.header.state, impact.header.state] {
+            assert_eq!(state, StructureState::Ready);
+        }
     }
 }

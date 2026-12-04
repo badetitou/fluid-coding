@@ -1,0 +1,22 @@
+{
+  "state": "ready",
+  "generation": "model:3",
+  "modelLanguages": ["typescript"],
+  "rulesSource": "builtin",
+  "impact": {
+    "base": "main",
+    "changedFiles": 1,
+    "changedEntities": ["model typescript . . src/account/`account.service.ts`/AccountService#"],
+    "changedCells": ["business:account"],
+    "impactedCells": [{ "id": "ui:account", "distance": 1 }],
+    "reached": [
+      {
+        "key": "model typescript . . src/account/`account.component.ts`/AccountComponent#",
+        "name": "AccountComponent",
+        "cell": "ui:account",
+        "distance": 1
+      }
+    ],
+    "unplacedKeys": []
+  }
+}

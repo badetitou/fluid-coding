@@ -1,33 +1,40 @@
 {
-  "project": "fluid-sample",
-  "language": "java",
-  "layers": [
-    { "id": "entry", "label": "Entry", "order": 0 },
-    { "id": "business", "label": "Business", "order": 1 },
-    { "id": "persistence", "label": "Persistence", "order": 2 },
-    { "id": "model", "label": "Model", "order": 3 }
-  ],
-  "domains": ["account", "billing", "catalog"],
-  "cells": [
-    { "id": "entry:account", "layer": "entry", "domain": "account", "files": 1, "symbols": 1 },
-    { "id": "business:account", "layer": "business", "domain": "account", "files": 1, "symbols": 1 },
-    { "id": "business:billing", "layer": "business", "domain": "billing", "files": 1, "symbols": 1 },
-    { "id": "persistence:account", "layer": "persistence", "domain": "account", "files": 1, "symbols": 1 },
-    { "id": "model:catalog", "layer": "model", "domain": "catalog", "files": 1, "symbols": 1 }
-  ],
-  "edges": [
-    { "from": 0, "targets": [[1, 2]] },
-    { "from": 1, "targets": [[3, 1], [4, 1]] },
-    { "from": 3, "targets": [[4, 1]] }
-  ],
-  "http_edges": [{ "from": 0, "targets": [[3, 1]] }],
-  "rpc_edges": [{ "from": 1, "targets": [[3, 1]] }],
-  "stats": { "files": 5, "symbols": 12, "edges": 4, "elapsed_ms": 18 },
-  "warnings": ["one source file has no package declaration"],
-  "generation": 42,
-  "domain_tree": [
-    { "label": "account", "domain": "account", "size": 3, "children": [] },
-    { "label": "billing", "domain": "billing", "size": 1, "children": [] },
-    { "label": "catalog", "domain": "catalog", "size": 1, "children": [] }
-  ]
+  "state": "ready",
+  "generation": "model:3",
+  "modelLanguages": ["python", "rust", "typescript"],
+  "rulesSource": "builtin",
+  "matrix": {
+    "languages": [
+      { "language": "python", "tier": "generic", "skipped": 2 },
+      { "language": "rust", "tier": "dedicated", "skipped": 0 },
+      { "language": "typescript", "tier": "dedicated", "skipped": 1 }
+    ],
+    "layers": [
+      { "id": "ui", "label": "ui", "order": 0 },
+      { "id": "infrastructure", "label": "infrastructure", "order": 1 }
+    ],
+    "domains": ["fluid-core", "account"],
+    "cells": [
+      {
+        "id": "infrastructure:fluid-core",
+        "layer": "infrastructure",
+        "domain": "fluid-core",
+        "size": 2,
+        "members": [
+          "model rust . . crates/fluid-core/src/`diff.rs`/FileDiff#",
+          "model rust . . crates/fluid-core/src/`diff.rs`/parse_unified_diff()."
+        ]
+      },
+      {
+        "id": "ui:account",
+        "layer": "ui",
+        "domain": "account",
+        "size": 1,
+        "members": ["model typescript . . src/account/`account.component.ts`/AccountComponent#"]
+      }
+    ],
+    "edges": [{ "from": 1, "targets": [{ "to": 0, "weight": 3 }] }],
+    "kindEdges": [{ "from": 1, "to": 0, "kind": "uses", "weight": 3 }],
+    "placed": 3
+  }
 }

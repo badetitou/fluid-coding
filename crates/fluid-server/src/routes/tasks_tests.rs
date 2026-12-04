@@ -1,13 +1,12 @@
 use super::*;
 use crate::{
-    forge::tests::MockServer,
+    forge::tests::{MockServer, github_input},
     routes::test_support::{app, get, write_on},
 };
 use axum::{
     Router,
     http::{Method, StatusCode},
 };
-use fluid_core::{ForgeAccountInput, ForgeKind, ForgePort};
 use std::{
     fs,
     path::PathBuf,
@@ -184,7 +183,7 @@ pub(crate) fn start_work_workspace() -> PathBuf {
         crate::agents::scripted_agent_command("full"),
     );
     let settings = crate::settings::GeneralSettings {
-        selected: Some("opencode".into()),
+        default_agent: Some("opencode".into()),
         commands,
         ..Default::default()
     };
@@ -210,7 +209,7 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
     .await;
     assert_eq!(status, StatusCode::OK, "{started}");
     assert_eq!(started["branch"], "1-first-task");
-    assert_eq!(started["agent"], "fluid");
+    assert_eq!(started["agent"], "opencode");
     let worktree = PathBuf::from(started["worktree"].as_str().expect("worktree"));
     assert!(worktree.join("a.txt").exists());
     assert_eq!(
@@ -244,7 +243,10 @@ async fn starting_work_runs_the_agent_in_a_worktree_and_records_the_session() {
     fs::remove_dir_all(path).expect("cleanup");
 }
 
-/// The background run settles its pending turn; waits until no turn is pending any more.
+/// Waits until the background run is over. Its pending turn settles first, but the run is not done
+/// then: it still moves the task to review and writes the task file. Returning at the settled turn
+/// let a test remove its workspace under that write ("Directory not empty"), so a run in a local
+/// task's worktree is over only once the task has left `in_progress`.
 pub(crate) async fn settled_session(
     state: &AppState,
     conversation: &str,
@@ -257,7 +259,15 @@ pub(crate) async fn settled_session(
             .await
             .get(conversation)
             .expect("session");
-        if session.turns.iter().all(|turn| !turn.pending) {
+        let moved_on = {
+            let workspace = state.workspace().await;
+            let tasks = workspace.tasks.read().await;
+            tasks.get(&session.task_key).is_none_or(|task| {
+                task.source != fluid_core::TaskSource::Local
+                    || task.status != TaskStatus::InProgress
+            })
+        };
+        if moved_on && session.turns.iter().all(|turn| !turn.pending) {
             return session;
         }
         tokio::time::sleep(std::time::Duration::from_millis(25)).await;
@@ -302,20 +312,15 @@ async fn auto_creation_defaults_to_the_origin_forge_when_no_provider_is_listed()
 }
 
 async fn assert_auto_creation_posts_to_github(settings: Value) {
-    let mut mock = MockServer::start(ForgeKind::GitHub);
+    let mut mock = MockServer::github();
     let workspace = forge_workspace(settings);
     let state = AppState::try_new_in(workspace.clone()).expect("forge state");
     let token = "ghp_route_secret_1234";
     state
         .forge()
-        .fetch(&fluid_core::ForgeRequest::AddAccount(ForgeAccountInput {
-            kind: ForgeKind::GitHub,
-            label: "Local".into(),
-            base_url: Some(format!("{}/api/v3", mock.base_url())),
-            username: "alice".into(),
-            token: token.into(),
-            scopes: vec!["repo".into()],
-        }))
+        .fetch(&fluid_core::ForgeRequest::AddAccount(github_input(
+            &mock, token,
+        )))
         .await
         .expect("account");
     let app: Router = crate::app(state);

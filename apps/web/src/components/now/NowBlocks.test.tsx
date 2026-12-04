@@ -14,7 +14,7 @@ const nowMs = Date.parse('2026-11-25T10:08:00Z');
 const emptyNow: Now = {
   ...mockNow,
   toReview: { ...mockNow.toReview, patches: { count: 0, items: [] } },
-  reviewQueue: { proposedTags: { count: 0, items: [] }, inReviewTasks: { count: 0, items: [] } },
+  reviewQueue: { inReviewTasks: { count: 0, items: [] } },
 };
 
 function html(node: React.ReactElement): string {
@@ -69,7 +69,7 @@ describe('NeedsYouBlock', () => {
     expect(out).not.toContain('panel-body');
   });
 
-  it('shows patches, proposed tags and tasks in review under one heading', () => {
+  it('shows patches and tasks in review under one heading', () => {
     const out = render({
       ...emptyNow,
       toReview: {
@@ -77,15 +77,13 @@ describe('NeedsYouBlock', () => {
         patches: { count: 1, items: [{ id: 'p-1', taskKey: 'local:1', branch: null, summary: 'Add script', fileCount: 2 }] },
       },
       reviewQueue: {
-        proposedTags: { count: 1, items: [{ id: 't1', targetKey: 'layer:index', targetName: '', confidence: 0.5 }] },
-        inReviewTasks: { count: 0, items: [] },
+        inReviewTasks: { count: 1, items: [{ key: 'local:2', title: 'Fix it' }] },
       },
     });
     expect(out).toContain('2 to review');
     expect(out).toContain('Add script');
     expect(out).not.toContain('/changes?patch=');
-    expect(out).toContain('Proposed tags');
-    expect(out).not.toContain('Tasks in review');
+    expect(out).toContain('Tasks in review');
   });
 
   it('disables only the patch being applied', () => {

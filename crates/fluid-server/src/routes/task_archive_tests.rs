@@ -1,13 +1,12 @@
 use super::*;
 use crate::{
-    forge::tests::MockServer,
+    forge::tests::{MockServer, github_input},
     routes::test_support::{app, get_on, write_on},
 };
 use axum::{
     Router,
     http::{Method, StatusCode},
 };
-use fluid_core::{ForgeAccountInput, ForgePort};
 use serde_json::json;
 use std::{
     fs,
@@ -99,14 +98,10 @@ async fn forge_app(mock: &MockServer, workspace: &Path) -> (Router, AppState) {
     let state = AppState::try_new_in(workspace.to_path_buf()).expect("forge state");
     state
         .forge()
-        .fetch(&fluid_core::ForgeRequest::AddAccount(ForgeAccountInput {
-            kind: ForgeKind::GitHub,
-            label: "Local".into(),
-            base_url: Some(format!("{}/api/v3", mock.base_url())),
-            username: "alice".into(),
-            token: "ghp_archive_secret".into(),
-            scopes: vec!["repo".into()],
-        }))
+        .fetch(&fluid_core::ForgeRequest::AddAccount(github_input(
+            mock,
+            "ghp_archive_secret",
+        )))
         .await
         .expect("account");
     (crate::app(state.clone()), state)
@@ -114,7 +109,7 @@ async fn forge_app(mock: &MockServer, workspace: &Path) -> (Router, AppState) {
 
 #[tokio::test]
 async fn a_forge_task_is_closed_on_the_forge() {
-    let mut mock = MockServer::start(ForgeKind::GitHub);
+    let mut mock = MockServer::github();
     let workspace = forge_workspace();
     let (app, _) = forge_app(&mock, &workspace).await;
     let (_, created) = write_on(
@@ -150,7 +145,7 @@ async fn a_forge_task_is_closed_on_the_forge() {
 
 #[tokio::test]
 async fn a_forge_failure_is_reported_and_the_task_is_left_as_is() {
-    let mut mock = MockServer::start(ForgeKind::GitHub);
+    let mut mock = MockServer::github();
     let workspace = forge_workspace();
     let (app, state) = forge_app(&mock, &workspace).await;
     // The mock answers 404 for issue 99, like a forge that refuses the write.

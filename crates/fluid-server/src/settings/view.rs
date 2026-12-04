@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::model::{
     ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE,
     GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable, selected_command,
-    upgrade_saved_command,
+    selected_provider, upgrade_saved_command,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,11 +34,26 @@ pub struct LlmProviderView {
     pub model: Option<String>,
 }
 
+/// One agent the registry can run, offered by the default-agent picker.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentChoice {
+    pub id: String,
+    pub label: String,
+    /// The provider whose command and model choice a built-in ACP agent uses; `None` for others.
+    pub provider: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneralSettingsView {
     pub version: u32,
     pub providers: Vec<LlmProviderView>,
+    /// Bound agents of the plugin registry. `view` leaves it empty; the route fills it.
+    pub agents: Vec<AgentChoice>,
+    /// The agent that runs when none is named; `None` until the user picks one.
+    pub default_agent: Option<String>,
+    /// The provider behind the default agent when it is a built-in ACP agent.
     pub selected: Option<String>,
     pub effective_command: String,
     pub theme: String,
@@ -90,7 +105,9 @@ pub fn view(
     GeneralSettingsView {
         version: 1,
         providers,
-        selected: settings.selected.clone(),
+        agents: Vec::new(),
+        default_agent: settings.default_agent.clone(),
+        selected: selected_provider(settings).map(str::to_string),
         effective_command,
         theme: settings.theme.clone(),
         rail_position: settings.rail_position,

@@ -18,9 +18,8 @@ path = "src/main.rs"
 [dependencies]
 fluid-core = { path = "../fluid-core" }
 fluid-index = { path = "../fluid-index" }
-fluid-mcp = { path = "../fluid-mcp" }
 axum.workspace = true
-tokio = { workspace = true, features = ["process", "time", "sync"] }
+tokio = { workspace = true, features = ["process", "time", "sync", "io-util", "rt"] }
 # ACP client (ADR-0054). The token-usage feature is unstable: pin the version and re-check on upgrade.
 agent-client-protocol = { version = "=5.6.1", features = ["unstable_end_turn_token_usage"] }
 tokio-util = { version = "0.7", features = ["compat"] }
@@ -28,7 +27,9 @@ tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# `raw_value`: the Model snapshot goes inline into a WASM plugin's request without a parse and re-print.
+serde_json = { workspace = true, features = ["raw_value"] }
+wasmtime.workspace = true
 # Rustls only: never pull OpenSSL into the local server.
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "rustls"] }
 
@@ -41,3 +42,5 @@ qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+# Test modules (fuel, memory, imports, traps) are hand-written WAT, assembled to .wasm bytes.
+wat = "1"

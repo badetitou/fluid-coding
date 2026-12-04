@@ -44,23 +44,6 @@
     }
   },
   "reviewQueue": {
-    "proposedTags": {
-      "count": 2,
-      "items": [
-        {
-          "id": "impactanalyzer-9a7b3c6d1e2f4a8b",
-          "targetKey": "src/review/ImpactAnalyzer.ts#ImpactAnalyzer",
-          "targetName": "ImpactAnalyzer",
-          "confidence": 0.82
-        },
-        {
-          "id": "hashkey-6f1a4c8e2b7d9a05",
-          "targetKey": "src/util/hashKey.ts#hashKey",
-          "targetName": "hashKey",
-          "confidence": 0.74
-        }
-      ]
-    },
     "inReviewTasks": {
       "count": 1,
       "items": [
@@ -76,26 +59,6 @@
     "items": [
       "unknown task status `parked` in .claude/issues/1-demo.md"
     ]
-  },
-  "modelHealth": {
-    "generation": "real:model-fixture",
-    "cycles": {
-      "count": 0,
-      "items": []
-    },
-    "cyclicEntities": 0,
-    "selfCalls": 0,
-    "impactedCells": {
-      "count": 2,
-      "items": [
-        { "id": "crates:index", "distance": 1 },
-        { "id": "apps:web", "distance": 2 }
-      ]
-    },
-    "warnings": {
-      "count": 0,
-      "items": []
-    }
   },
   "errors": []
 }

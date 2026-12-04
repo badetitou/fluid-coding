@@ -1,0 +1,9 @@
+{
+  "entities": [
+    { "id": 0, "key": "a", "kind": "namespace", "name": "a", "language": "rust", "props": {} },
+    { "id": 1, "key": "a::one", "kind": "function", "name": "one", "parent": 0, "language": "rust", "file": "src/a.rs", "range": [0, 0, 1, 0], "props": {} }
+  ],
+  "relations": [
+    { "kind": "calls", "from": 1, "to": 1, "provenance": "scip", "sites": [] }
+  ]
+}

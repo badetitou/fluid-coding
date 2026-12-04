@@ -3,14 +3,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use fluid_core::{MarketplaceError, MarketplaceErrorCode, PluginError, SetupError, TagError};
+use fluid_core::{MarketplaceError, MarketplaceErrorCode, PluginError, SetupError};
 
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::{
-    BranchDeleteError, MergeError, TaskWriteError, TeamsFileError, WorktreeStartError,
-};
+use fluid_core::{BranchDeleteError, MergeError, WorktreeStartError};
+use fluid_index::TaskWriteError;
 use serde_json::json;
 
 #[derive(Debug)]
@@ -159,15 +158,24 @@ impl From<MarketplaceError> for ApiError {
     }
 }
 
-impl From<TagError> for ApiError {
-    fn from(error: TagError) -> Self {
+impl From<PluginError> for ApiError {
+    fn from(error: PluginError) -> Self {
         Self::bad_request(error)
     }
 }
 
-impl From<PluginError> for ApiError {
-    fn from(error: PluginError) -> Self {
-        Self::bad_request(error)
+impl ApiError {
+    /// A failed forge call, in the status the route chose for forge failures (`otherwise`). An
+    /// operation the plugin does not offer is the caller's request that cannot be served: 422.
+    pub(crate) fn forge(
+        error: fluid_core::ForgeError,
+        otherwise: impl FnOnce(String) -> Self,
+    ) -> Self {
+        if error.is_unsupported() {
+            Self::unprocessable(error.message())
+        } else {
+            otherwise(error.to_string())
+        }
     }
 }
 
@@ -203,7 +211,6 @@ impl From<ChatSessionError> for ApiError {
         match &error {
             ChatSessionError::InvalidId => Self::bad_request(message),
             ChatSessionError::NotFound(_) => Self::not_found(message),
-            ChatSessionError::NotOnNow(_) => Self::conflict(message),
             ChatSessionError::Io(_) | ChatSessionError::Json(_) => Self::internal(message),
         }
     }
@@ -215,7 +222,9 @@ impl From<BranchDeleteError> for ApiError {
             BranchDeleteError::NoActiveRepo => Self::bad_request(error),
             BranchDeleteError::UnknownBranch(_) => Self::not_found(error.to_string()),
             BranchDeleteError::Refused { .. } => Self::conflict(error.to_string()),
-            BranchDeleteError::Git(_) => Self::internal(error.to_string()),
+            BranchDeleteError::Git(_) | BranchDeleteError::BranchKept(_) => {
+                Self::internal(error.to_string())
+            }
         }
     }
 }
@@ -238,9 +247,9 @@ impl From<WorktreeStartError> for ApiError {
             WorktreeStartError::InvalidName(_) | WorktreeStartError::NoActiveRepo => {
                 Self::bad_request(error)
             }
-            WorktreeStartError::Io(_) | WorktreeStartError::Git(_) => {
-                Self::internal(error.to_string())
-            }
+            WorktreeStartError::Io(_)
+            | WorktreeStartError::NotAWorktree(_)
+            | WorktreeStartError::Git(_) => Self::internal(error.to_string()),
         }
     }
 }
@@ -257,12 +266,6 @@ impl From<TaskWriteError> for ApiError {
             | TaskWriteError::Read { .. }
             | TaskWriteError::Write { .. } => Self::internal(error.to_string()),
         }
-    }
-}
-
-impl From<TeamsFileError> for ApiError {
-    fn from(error: TeamsFileError) -> Self {
-        Self::internal(error.to_string())
     }
 }
 

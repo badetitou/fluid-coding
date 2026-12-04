@@ -24,39 +24,6 @@ pub(super) fn allows(access: Access, kind: Option<ToolKind>) -> bool {
     }
 }
 
-/// Whether a call is the `delegate` tool of fluid's own MCP server (ADR-0055). ACP names no server in a
-/// permission request, so the call's name or title must carry both words (`fluid_delegate`,
-/// `mcp__fluid__delegate`, `fluid: delegate`). Only a team lead is ever offered this server.
-///
-/// opencode 2.4.2 names the call `execute` (name and title) and puts the call in the raw input as
-/// `{ "code": "... await tools.fluid.delegate({ member, task }) ..." }`. That counts only when the
-/// script makes no other `tools.` call, so a script that also runs a shell tool is not widened.
-pub(super) fn is_delegate_call(
-    name: Option<&str>,
-    title: Option<&str>,
-    raw_input: Option<&serde_json::Value>,
-) -> bool {
-    named_delegate(name, title) || raw_input.is_some_and(only_delegates)
-}
-
-fn only_delegates(input: &serde_json::Value) -> bool {
-    let Some(code) = input.get("code").and_then(serde_json::Value::as_str) else {
-        return false;
-    };
-    super::delegate_script::is_plain_delegate_script(code)
-}
-
-fn named_delegate(name: Option<&str>, title: Option<&str>) -> bool {
-    [name, title].into_iter().flatten().any(|text| {
-        let lower = text.to_ascii_lowercase();
-        let words: Vec<&str> = lower
-            .split(|c: char| !c.is_ascii_alphanumeric())
-            .filter(|word| !word.is_empty())
-            .collect();
-        words.contains(&fluid_core::MCP_SERVER_NAME) && words.contains(&fluid_core::DELEGATE_TOOL)
-    })
-}
-
 /// The option to answer with, or `None` when the agent offered nothing that fits: the request is then
 /// answered as cancelled. Allowing only ever picks `allow_once`: the choice is never remembered.
 pub(super) fn choose(
@@ -65,12 +32,6 @@ pub(super) fn choose(
     options: &[PermissionOption],
 ) -> Option<PermissionOptionId> {
     pick(allows(access, kind), options)
-}
-
-/// Allows the lead's `delegate` call whatever the access level: the tool writes nothing itself, and
-/// the member it starts runs under the same access table.
-pub(super) fn choose_delegate(options: &[PermissionOption]) -> Option<PermissionOptionId> {
-    pick(true, options)
 }
 
 fn pick(allow: bool, options: &[PermissionOption]) -> Option<PermissionOptionId> {

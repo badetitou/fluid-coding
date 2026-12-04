@@ -1,6 +1,0 @@
-{
-  "messages": [
-    { "role": "user", "content": "I want a small team to review pull requests." }
-  ],
-  "teams": { "teams": [] }
-}

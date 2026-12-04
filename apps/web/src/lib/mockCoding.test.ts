@@ -2,17 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   agentRequestSchema,
   agentResponseSchema,
-  languageQuerySchema,
-  narrativeRequestSchema,
-  narrativeResponseSchema,
   patchProposalSchema,
 } from '@fluid-coding/contracts';
 import {
   mockAgentPlugins,
   mockAgentResponse,
   mockApplyEdit,
-  mockLanguageQuery,
-  mockNarrative,
   mockRecordChatSession,
   mockGetChatSession,
   mockRenameChatSession,
@@ -37,7 +32,7 @@ describe('mockAgentResponse', () => {
   });
 
   it('lists the real agent plugin ids and enforces apply trust', () => {
-    expect(mockAgentPlugins().map((plugin) => plugin.id)).toEqual(['fluid', 'opencode', 'claude-code']);
+    expect(mockAgentPlugins().map((plugin) => plugin.id)).toEqual(['opencode', 'claude-code', 'codex']);
     expect(mockApplyEdit('edit-1', 'ask').files.length).toBeGreaterThan(0);
     expect(() => mockApplyEdit('edit-1', 'task')).toThrow(/task/);
   });
@@ -53,26 +48,5 @@ describe('mock chat history', () => {
     expect(mockRenameChatSession('chat-test', 'Parser work').title).toBe('Parser work');
     expect(mockDeleteChatSession('chat-test')).toBe('chat-test');
     expect(() => mockGetChatSession('chat-test')).toThrow(/not found/);
-  });
-});
-
-describe('mock language and narrative fallbacks', () => {
-  it('returns a validated static-provider query', () => {
-    const query = languageQuerySchema.parse({
-      path: 'src/a.ts',
-      source: 'export function alpha() { return 1; }',
-    });
-    const result = mockLanguageQuery(query);
-    expect(result.providerId).toBe('typescript-static');
-    expect(result.symbols.map((symbol) => symbol.name)).toContain('alpha');
-  });
-
-  it('labels narrative as deterministic enrichment', () => {
-    const response = mockNarrative(
-      narrativeRequestSchema.parse({ facts: { task: 'local:12', files: 2 }, tone: 'concise' }),
-    );
-    expect(() => narrativeResponseSchema.parse(response)).not.toThrow();
-    expect(response.deterministic).toBe(true);
-    expect(response.text).toContain('enrichment');
   });
 });

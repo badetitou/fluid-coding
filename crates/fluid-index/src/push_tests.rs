@@ -1,6 +1,11 @@
 use super::*;
 use serde_json::json;
-use std::{fs, path::Path, time::SystemTime};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
 
 fn git_ok(dir: &Path, args: &[&str]) {
     let status = Command::new("git")
@@ -65,7 +70,7 @@ fn pushes_the_branch_to_origin() {
 fn a_missing_remote_reports_git_message() {
     let (_, _, project) = temp_repo(false);
     let error = push_branch(&project, "work").expect_err("no origin");
-    assert!(matches!(error, PushError::Git(message) if message.contains("origin")));
+    assert!(matches!(error, PushError::Git(error) if error.to_string().contains("origin")));
 }
 
 #[test]

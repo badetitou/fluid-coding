@@ -7,7 +7,6 @@ import { GetStarted } from '../components/now/GetStarted';
 import { getStartedSteps, showGetStarted } from './now/getStarted';
 import { NextBlock } from '../components/now/NextBlock';
 import { WorkingBlock } from '../components/now/WorkingBlock';
-import { NowChatCardsPanel } from '../components/now/NowChatCardsPanel';
 import { NowErrorBanner } from '../components/now/NowErrorBanner';
 import { NowHeader } from '../components/now/NowHeader';
 import { NowSkeleton } from '../components/now/NowSkeleton';
@@ -87,7 +86,6 @@ export function NowPage() {
             onStart={actions.startWork}
           />
         </div>
-        <NowChatCardsPanel onOpen={actions.openConversation} />
       </div>
     </div>
   );

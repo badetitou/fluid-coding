@@ -15,6 +15,9 @@ use tower_http::{
 use tracing::info;
 
 mod agents;
+mod analysis_plugins;
+#[cfg(test)]
+mod analysis_plugins_tests;
 mod app_state;
 mod autowork;
 mod chat_history;
@@ -22,10 +25,13 @@ mod chat_sessions;
 mod demo;
 mod error;
 mod forge;
-mod llm;
 mod marketplace;
+mod model_service;
 mod pairing;
+mod plugin_registry;
 mod process_path;
+mod process_plugin;
+mod process_spawn;
 mod projects;
 mod review;
 mod routes;
@@ -33,10 +39,13 @@ mod security;
 mod session_traces;
 mod settings;
 mod setup;
-mod structure_cache;
+mod structure_service;
 mod telemetry;
 mod time;
+mod wasm_plugin;
 mod workspace;
+#[cfg(test)]
+mod workspace_plugin_tests;
 
 #[cfg(test)]
 mod security_tests;
@@ -53,7 +62,13 @@ pub fn demo_app(port: u16) -> Result<Router, serde_json::Error> {
     let state = AppState::try_new()?;
     autowork::settle_interrupted_turns(&state);
     autowork::spawn(state.clone());
+    spawn_model(state.clone());
     Ok(secured_app(state, security::Policy::from_env(port)))
+}
+
+/// Builds the Model in the background; the server answers requests while it runs.
+fn spawn_model(state: AppState) {
+    tokio::spawn(async move { model_service::start(&state).await });
 }
 
 fn secured_app(state: AppState, policy: security::Policy) -> Router {

@@ -41,11 +41,11 @@ function pluginIdForLanguage(language: string): string | undefined {
 /** Small registry fixture so the UI is demoable without a backend. */
 export function mockSetupPlugins(): PluginManifest[] {
   return pluginManifestSchema.array().parse([
-    { id: 'ts-static', label: 'TypeScript static provider', kind: 'language', version: '0.1.0', capabilities: ['typescript'] },
-    { id: 'java-static', label: 'Java static provider', kind: 'language', version: '0.1.0', capabilities: ['java'] },
-    { id: 'pharo-static', label: 'Pharo static provider', kind: 'language', version: '0.1.0', capabilities: ['pharo'] },
-    { id: 'pharo-live', label: 'Pharo live provider (PLexus)', kind: 'language', version: '1.0.0', capabilities: ['tests', 'eval', 'images', 'writes'], permissions: ['network:out', 'process:spawn'] },
-    { id: 'fake-agent', label: 'Fake agent', kind: 'agent', version: '0.1.0', capabilities: ['patches'], permissions: ['workspace:read', 'workspace:write'] },
+    { id: 'ts-static', label: 'TypeScript static provider', kind: 'analysis', version: '0.1.0', capabilities: ['typescript'] },
+    { id: 'java-static', label: 'Java static provider', kind: 'analysis', version: '0.1.0', capabilities: ['java'] },
+    { id: 'pharo-static', label: 'Pharo static provider', kind: 'analysis', version: '0.1.0', capabilities: ['pharo'] },
+    { id: 'mcp-tools', label: 'MCP tool server', kind: 'tools', version: '1.0.0', runtime: 'process', capabilities: ['tools'], permissions: ['network:out', 'process:spawn'] },
+    { id: 'fake-agent', label: 'Fake agent', kind: 'agent', version: '0.1.0', runtime: 'process', capabilities: ['patches'], permissions: ['workspace:read', 'workspace:write'] },
   ]);
 }
 

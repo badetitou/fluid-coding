@@ -1,10 +1,10 @@
 //! Opening a pull/merge request through the token-bearing forge service, against the forge mock.
 
-use fluid_core::ForgeKind;
+use fluid_core::{ForgeKind, NewReview};
 use serde_json::json;
 
 use super::{MockServer, add, input, temp_home};
-use crate::forge::{ForgeService, reviews_write::NewReview};
+use crate::forge::ForgeService;
 
 async fn service(kind: ForgeKind, mock: &MockServer) -> ForgeService {
     let service = ForgeService::new(temp_home());
@@ -24,12 +24,12 @@ async fn service(kind: ForgeKind, mock: &MockServer) -> ForgeService {
     service
 }
 
-fn review(head: &str) -> NewReview<'_> {
+fn review(head: &str) -> NewReview {
     NewReview {
-        title: "Open from bar",
-        body: "Task body",
-        head,
-        base: "main",
+        title: "Open from bar".into(),
+        body: "Task body".into(),
+        head: head.into(),
+        base: "main".into(),
     }
 }
 

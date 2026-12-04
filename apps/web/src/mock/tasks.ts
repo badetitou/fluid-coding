@@ -19,7 +19,7 @@ export const tasks: Task[] = [
     branch: '12-add-task-tracking',
     createdAt: '2026-11-25T10:00:00Z',
     updatedAt: '2026-11-25T11:30:00Z',
-    links: { symbols: ['crates/fluid-core/src/tasks#TaskStore'], cells: [], changes: [], pullRequests: [] },
+    links: { changes: [], pullRequests: [] },
   },
   {
     version: 1,
@@ -37,7 +37,7 @@ export const tasks: Task[] = [
     milestone: 'M1',
     createdAt: '2026-11-25T10:05:00Z',
     updatedAt: '2026-11-25T10:05:00Z',
-    links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+    links: { changes: [], pullRequests: [] },
   },
   {
     version: 1,
@@ -55,7 +55,7 @@ export const tasks: Task[] = [
     updatedAt: '2026-11-25T09:20:00Z',
     remoteUrl: 'https://github.com/badetitou/fluid/issues/88',
     remoteKey: 'github:badetitou/fluid#88',
-    links: { symbols: [], cells: [], changes: [], pullRequests: ['https://github.com/badetitou/fluid/pull/89'] },
+    links: { changes: [], pullRequests: ['https://github.com/badetitou/fluid/pull/89'] },
   },
   {
     version: 1,
@@ -73,6 +73,6 @@ export const tasks: Task[] = [
     updatedAt: '2026-11-22T16:00:00Z',
     remoteUrl: 'https://gitlab.com/evref/fluid/-/issues/7',
     remoteKey: 'gitlab:evref/fluid#7',
-    links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+    links: { changes: [], pullRequests: [] },
   },
 ];

@@ -88,6 +88,6 @@ d2('reviewTabPath', () => {
   i2('sends a bare /review to the Changes tab and keeps a chosen tab', () => {
     e2(tabPathForTest('/review')).toBe('/review/changes');
     e2(tabPathForTest('/review/')).toBe('/review/changes');
-    e2(tabPathForTest('/review/structure')).toBe('/review/structure');
+    e2(tabPathForTest('/review/structure-matrix')).toBe('/review/structure-matrix');
   });
 });

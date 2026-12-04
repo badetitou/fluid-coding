@@ -1,18 +1,13 @@
 mod agents;
+mod analysis;
 mod branches;
 mod changes;
 mod chat;
-mod code_graph;
 mod edit;
 mod forge;
 mod general;
-mod languages;
-mod miller;
 mod model;
-mod narrative;
 mod now;
-mod now_chat_cards;
-mod now_health;
 mod now_types;
 mod plugins;
 mod projects;
@@ -42,9 +37,6 @@ mod task_pull_request;
 mod task_pull_requests;
 mod task_start;
 mod tasks;
-mod team_delegate;
-mod teams;
-mod teams_assistant;
 mod tools;
 mod worktrees;
 
@@ -61,17 +53,21 @@ pub(crate) use task_pull_request::open_request;
 pub(crate) use task_start::start_task_by_key;
 
 #[cfg(test)]
+mod forge_plugin_task_tests;
+#[cfg(test)]
+mod forge_plugin_tests;
+#[cfg(test)]
 mod session_analysis_opencode_tests;
 #[cfg(test)]
 pub(crate) mod session_analysis_tests;
 #[cfg(test)]
 mod session_analysis_transcript_tests;
 #[cfg(test)]
-mod teams_assistant_tests;
-#[cfg(test)]
-mod teams_tests;
+mod task_tools_tests;
 #[cfg(test)]
 pub(crate) mod test_support;
+#[cfg(test)]
+mod tool_servers_route_tests;
 
 pub(crate) fn api(state: AppState) -> Router {
     Router::new()
@@ -80,11 +76,12 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/projects/{id}", get(projects::get).patch(projects::update))
         .route("/projects/{id}/activate", post(projects::activate))
         .route("/projects/{id}/repos", get(projects::repos))
-        .route("/matrix", get(general::matrix))
         .route("/repo", get(repo::get))
         .route("/worktrees", get(worktrees::list))
         .route("/review", get(review::get).post(review::select))
         .route("/review/tabs", get(review_tabs::list))
+        .route("/plugins", get(plugins::list))
+        .route("/tool-servers", get(plugins::tool_servers))
         .route("/plugins/marketplace", get(plugins::view))
         .route("/plugins/{id}/install", post(plugins::install))
         .route("/plugins/{id}/enable", post(plugins::enable))
@@ -101,28 +98,14 @@ pub(crate) fn api(state: AppState) -> Router {
             "/chat/sessions/{id}",
             get(chat::get).patch(chat::rename).delete(chat::delete),
         )
-        .route("/chat/back-to-now", get(now_chat_cards::list))
-        .route(
-            "/chat/sessions/{id}/back-to-now",
-            post(now_chat_cards::park),
-        )
-        .route(
-            "/chat/sessions/{id}/back-to-now/archive",
-            post(now_chat_cards::archive),
-        )
-        .route("/miller", get(miller::get))
-        .route("/now", get(now::get))
-        .route("/impact", get(general::impact))
+        .route("/model/status", get(model::status))
         .route("/model/analysis", get(model::analysis))
+        .route("/model/refresh", post(model::refresh))
+        .route("/analysis/{id}/{result}", get(analysis::result))
         .route("/structure/matrix", get(structure::matrix))
-        .route("/graph", get(general::graph))
-        .route("/code-graph", get(code_graph::view))
-        .route("/entity/{key}", get(general::entity))
-        .route("/relations/{key}", get(general::relations))
-        .route("/tags", get(general::tags).post(general::upsert_tag))
-        .route("/teams", get(teams::get).put(teams::put))
-        .route("/teams/assistant", post(teams_assistant::assist))
-        .route("/runs/{run}/delegate", post(team_delegate::delegate))
+        .route("/structure/graph", get(structure::graph))
+        .route("/structure/impact", get(structure::impact))
+        .route("/now", get(now::get))
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
@@ -163,8 +146,6 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/checkpoints", get(edit::list_checkpoints))
         .route("/checkpoints/{id}/restore", post(edit::restore_checkpoint))
         .nest("/agents", agents::api())
-        .nest("/narrative", narrative::api())
-        .nest("/languages", languages::api())
         .nest("/setup", setup::api())
         .nest("/settings", settings::api())
         .nest("/forge", forge::api())

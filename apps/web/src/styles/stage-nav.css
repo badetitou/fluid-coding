@@ -13,6 +13,7 @@
 .review-tab { position: relative; flex: none; padding: 8px 14px; color: var(--ink-3); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .review-tab:hover { color: var(--ink); }
 .review-tab.active { color: var(--teal); }
+.review-tab[data-bound='false'] { font-style: italic; opacity: 0.6; }
 .review-tab::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--teal); opacity: 0; transform: scaleX(0.4); transition: opacity 160ms ease, transform 160ms ease; }
 .review-tab.active::after { opacity: 1; transform: scaleX(1); }
 .review-page > .page { animation: review-tab-in 180ms ease both; }

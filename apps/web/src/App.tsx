@@ -11,9 +11,7 @@ import { ReviewTabRoute } from './pages/review/ReviewTabRoute';
 
 // Every route except the home page loads on demand, keeping the initial JS within the 150 KiB budget
 // (docs/quality/performance.md). The home page stays eager because it is the first screen.
-const TagsPage = lazy(() => import('./pages/TagsPage').then((module) => ({ default: module.TagsPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((module) => ({ default: module.TasksPage })));
-const TeamsPage = lazy(() => import('./pages/TeamsPage').then((module) => ({ default: module.TeamsPage })));
 const MarketplacePage = lazy(() =>
   import('./pages/marketplace/MarketplacePage').then((module) => ({ default: module.MarketplacePage })),
 );
@@ -61,8 +59,6 @@ function AppRoutes() {
                 <Route path=":tab" element={<ReviewTabRoute />} />
               </Route>
               <Route path="board" element={<TasksPage />} />
-              <Route path="tags" element={<TagsPage />} />
-              <Route path="teams" element={<TeamsPage />} />
               <Route path="plugins" element={<MarketplacePage />} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
               {Object.entries(legacyRedirects).map(([from, to]) => (

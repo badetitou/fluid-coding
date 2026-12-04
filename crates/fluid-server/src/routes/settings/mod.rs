@@ -4,6 +4,7 @@
 //! of the active local project. Neither route runs an LLM or edits a repository.
 
 use axum::{Json, Router, extract::State, routing::get};
+use fluid_core::{PluginKind, PluginRuntime};
 
 mod project;
 #[cfg(test)]
@@ -16,7 +17,8 @@ use crate::{
     error::ApiError,
     process_path::child_path,
     settings::{
-        self, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, claude_models, opencode,
+        self, AgentChoice, GeneralSettingsPatch, GeneralSettingsView, ModelCatalog, claude_models,
+        model::agent_provider, opencode,
     },
 };
 
@@ -29,7 +31,27 @@ pub(crate) fn api() -> Router<AppState> {
 pub(crate) async fn general_get(State(state): State<AppState>) -> Json<GeneralSettingsView> {
     let settings = settings::read(&state.inner.settings_path);
     let catalog = installed_catalog().await;
-    Json(settings::view(&settings, child_path().as_deref(), &catalog))
+    let mut view = settings::view(&settings, child_path().as_deref(), &catalog);
+    view.agents = agent_choices(&state).await;
+    Json(view)
+}
+
+/// The agents the registry can run, for the default-agent picker.
+async fn agent_choices(state: &AppState) -> Vec<AgentChoice> {
+    let plugins = state.plugins().await;
+    let registry = &plugins.registry;
+    registry
+        .manifests(PluginKind::Agent)
+        // The native test double is listed by the registry but is not a choice for users.
+        .filter(|manifest| {
+            registry.is_bound(&manifest.id) && manifest.runtime == PluginRuntime::Process
+        })
+        .map(|manifest| AgentChoice {
+            id: manifest.id.clone(),
+            label: manifest.label.clone(),
+            provider: agent_provider(&manifest.id).map(str::to_string),
+        })
+        .collect()
 }
 
 pub(crate) async fn general_patch(
@@ -42,11 +64,9 @@ pub(crate) async fn general_patch(
     let mut config = settings::read(path);
     settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
     settings::write(path, &config).map_err(|error| ApiError::internal(error.to_string()))?;
-    Ok(Json(settings::view(
-        &config,
-        child_path().as_deref(),
-        &catalog,
-    )))
+    let mut view = settings::view(&config, child_path().as_deref(), &catalog);
+    view.agents = agent_choices(&state).await;
+    Ok(Json(view))
 }
 
 /// A runtime that is stopped or unreachable simply reports no models; settings still load.

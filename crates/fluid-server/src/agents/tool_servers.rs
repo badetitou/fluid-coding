@@ -1,19 +1,17 @@
-//! MCP servers a run declares in ACP `session/new`, besides fluid's own team bridge (ADR-0057).
+//! MCP servers a run declares in ACP `session/new` (ADR-0057, ADR-0064).
 //!
 //! ACP carries the server list for every provider (opencode, Claude Code, Codex adapters), so this is
 //! the one typed injection point: no user config (`~/.claude.json`, `~/.codex/config.toml`) and no
-//! versioned repo file (`opencode.json`) is ever written. A `pharo` project declares the PLexus
-//! server named `pharo`, from its validated `pharoConfig.command`; the tools and skills stay those
-//! of the installed PLexus / pharo-agent release.
+//! versioned repo file (`opencode.json`) is ever written. The servers are the Tools plugins bound in
+//! the registry and enabled for the active project; nothing here looks at the project's kind.
 
 use std::path::PathBuf;
 
-use fluid_core::{Project, ProjectKind, ProjectPharoConfig};
+use fluid_core::{
+    PluginRegistry, Project, ToolServerDecl, ToolServerEntry, ToolServersView, ToolsError,
+};
 
 use crate::{AppState, error::ApiError, process_path::find_program};
-
-/// Server name the agent sees, so tools show as `pharo_*` / `mcp__pharo__*` like the plugin's own.
-pub(crate) const PHARO_SERVER_NAME: &str = "pharo";
 
 /// One stdio MCP server for `session/new`; plain data, no ACP types.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,25 +22,40 @@ pub(crate) struct McpServerSpec {
     pub(crate) env: Vec<(String, String)>,
 }
 
-/// Why a project's live tool server cannot be declared. The run is refused with this message; it
-/// never falls back to the static Tonel provider.
+/// Why a project's tool server cannot be declared. The run is refused with this message; it never
+/// runs without the tools the project's plugins declare.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ToolServerError {
-    EmptyCommand,
-    NotFound { program: String },
+    Declare(ToolsError),
+    NotFound {
+        plugin: String,
+        program: String,
+    },
+    /// Two plugins declare the same server name for this project; neither is dropped silently.
+    DuplicateName {
+        name: String,
+        first: String,
+        second: String,
+    },
 }
 
 impl std::fmt::Display for ToolServerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EmptyCommand => write!(
+            Self::Declare(error) => error.fmt(f),
+            Self::DuplicateName {
+                name,
+                first,
+                second,
+            } => write!(
                 f,
-                "pharo-live: the project's pharoConfig.command is empty; set the PLexus MCP command"
+                "tool servers `{first}` and `{second}` both declare the server name `{name}`; \
+                 rename one in its plugin config or disable one"
             ),
-            Self::NotFound { program } => write!(
+            Self::NotFound { plugin, program } => write!(
                 f,
-                "pharo-live: `{program}` (PLexus MCP command) is not on PATH; install it or change \
-                 the project's pharoConfig.command"
+                "tool server `{plugin}`: `{program}` is not on PATH; install it or change the \
+                 command it is configured with"
             ),
         }
     }
@@ -50,117 +63,105 @@ impl std::fmt::Display for ToolServerError {
 
 impl std::error::Error for ToolServerError {}
 
-/// The active project's servers, for a route about to build a run. A pharo project whose PLexus
-/// command cannot start refuses the run with the typed message; it never runs without its tools.
+/// The servers every enabled, bound Tools plugin declares for `project`, with the owning plugin id.
+fn declared(
+    registry: &PluginRegistry,
+    project: &Project,
+) -> Result<Vec<(String, ToolServerDecl)>, ToolServerError> {
+    let mut out: Vec<(String, ToolServerDecl)> = Vec::new();
+    for port in registry.tool_servers() {
+        if let Some(decl) = port.declare(project).map_err(ToolServerError::Declare)? {
+            let id = port.manifest().id;
+            if let Some((first, _)) = out.iter().find(|(_, other)| other.name == decl.name) {
+                return Err(ToolServerError::DuplicateName {
+                    name: decl.name,
+                    first: first.clone(),
+                    second: id,
+                });
+            }
+            out.push((id, decl));
+        }
+    }
+    Ok(out)
+}
+
+/// Pure over the program lookup, so tests do not depend on the machine's PATH.
+pub(crate) fn resolve(
+    registry: &PluginRegistry,
+    project: &Project,
+    find: impl Fn(&str) -> Option<PathBuf>,
+) -> Result<Vec<McpServerSpec>, ToolServerError> {
+    declared(registry, project)?
+        .into_iter()
+        .map(|(plugin, decl)| {
+            let command = find(&decl.program).ok_or(ToolServerError::NotFound {
+                plugin,
+                program: decl.program,
+            })?;
+            Ok(McpServerSpec {
+                name: decl.name,
+                command,
+                args: decl.args,
+                env: decl.env,
+            })
+        })
+        .collect()
+}
+
+/// The active project's servers, for a route about to build a run. A server whose program cannot
+/// start refuses the run with the typed message; the run never goes without its tools.
 pub(crate) async fn for_active_project(state: &AppState) -> Result<Vec<McpServerSpec>, ApiError> {
     let Some(project) = state.inner.projects.read().await.active() else {
         return Ok(Vec::new());
     };
-    for_project(&project).map_err(|error| {
+    let plugins = state.plugins().await;
+    resolve(&plugins.registry, &project, find_program).map_err(|error| {
         tracing::warn!(%error, project = %project.id, "project MCP server unavailable");
         ApiError::bad_request(error.to_string())
     })
 }
 
-/// The servers a run in `project` declares. A local project declares none.
-pub(crate) fn for_project(project: &Project) -> Result<Vec<McpServerSpec>, ToolServerError> {
-    for_kind(project.kind, project.pharo_config.as_ref(), find_program)
+/// What the next run will declare, for Settings: the servers, or the refusal a run would get.
+pub(crate) async fn view_for_active_project(state: &AppState) -> ToolServersView {
+    let Some(project) = state.inner.projects.read().await.active() else {
+        return ToolServersView::default();
+    };
+    let plugins = state.plugins().await;
+    view_for(&plugins.registry, &project, find_program)
 }
 
-/// Pure over the program lookup, so tests do not depend on the machine's PATH.
-fn for_kind(
-    kind: ProjectKind,
-    config: Option<&ProjectPharoConfig>,
+/// Pure over the program lookup, like `resolve`.
+fn view_for(
+    registry: &PluginRegistry,
+    project: &Project,
     find: impl Fn(&str) -> Option<PathBuf>,
-) -> Result<Vec<McpServerSpec>, ToolServerError> {
-    if !kind.is_pharo() {
-        return Ok(Vec::new());
+) -> ToolServersView {
+    match declared(registry, project) {
+        Err(error) => ToolServersView {
+            servers: Vec::new(),
+            refusal: Some(error.to_string()),
+        },
+        Ok(found) => {
+            let refusal = resolve(registry, project, find)
+                .err()
+                .map(|error| error.to_string());
+            let servers = found
+                .into_iter()
+                .map(|(plugin_id, decl)| ToolServerEntry {
+                    plugin_id,
+                    name: decl.name,
+                    command: std::iter::once(decl.program)
+                        .chain(decl.args)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                })
+                .collect();
+            ToolServersView { servers, refusal }
+        }
     }
-    let default = ProjectPharoConfig::default();
-    let config = config.unwrap_or(&default);
-    let mut argv = config.command.iter().map(|part| part.trim().to_string());
-    let program = argv
-        .next()
-        .filter(|program| !program.is_empty())
-        .ok_or(ToolServerError::EmptyCommand)?;
-    let command = find(&program).ok_or(ToolServerError::NotFound { program })?;
-    Ok(vec![McpServerSpec {
-        name: PHARO_SERVER_NAME.into(),
-        command,
-        args: argv.filter(|arg| !arg.is_empty()).collect(),
-        env: Vec::new(),
-    }])
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn found(program: &str) -> Option<PathBuf> {
-        Some(PathBuf::from(format!("/usr/local/bin/{program}")))
-    }
-
-    #[test]
-    fn a_local_project_declares_no_server() {
-        let servers = for_kind(ProjectKind::Local, None, |_| None).expect("no error");
-        assert!(servers.is_empty());
-    }
-
-    #[test]
-    fn a_pharo_project_declares_plexus_from_the_default_config() {
-        let servers = for_kind(ProjectKind::Pharo, None, found).expect("declared");
-        assert_eq!(
-            servers,
-            [McpServerSpec {
-                name: "pharo".into(),
-                command: PathBuf::from("/usr/local/bin/npx"),
-                args: ["--yes", "@evref-bl/plexus", "mcp", "--project", "."]
-                    .map(String::from)
-                    .to_vec(),
-                env: Vec::new(),
-            }]
-        );
-    }
-
-    #[test]
-    fn the_configured_command_and_version_win() {
-        let config = ProjectPharoConfig {
-            command: [
-                "npx",
-                "--yes",
-                "@evref-bl/plexus@2.1.0",
-                "mcp",
-                "--project",
-                "img",
-            ]
-            .map(String::from)
-            .to_vec(),
-            ..ProjectPharoConfig::default()
-        };
-        let servers = for_kind(ProjectKind::Pharo, Some(&config), found).expect("declared");
-        assert_eq!(servers[0].args[1], "@evref-bl/plexus@2.1.0");
-        assert_eq!(servers[0].args[4], "img");
-    }
-
-    #[test]
-    fn a_missing_program_is_a_typed_error_not_a_fallback() {
-        let error = for_kind(ProjectKind::Pharo, None, |_| None).expect_err("refused");
-        assert_eq!(
-            error,
-            ToolServerError::NotFound {
-                program: "npx".into()
-            }
-        );
-        assert!(error.to_string().starts_with("pharo-live:"), "{error}");
-    }
-
-    #[test]
-    fn an_empty_command_is_refused() {
-        let config = ProjectPharoConfig {
-            command: vec![" ".into()],
-            ..ProjectPharoConfig::default()
-        };
-        let error = for_kind(ProjectKind::Pharo, Some(&config), found).expect_err("refused");
-        assert_eq!(error, ToolServerError::EmptyCommand);
-    }
-}
+mod safety_tests;
+#[cfg(test)]
+mod tests;

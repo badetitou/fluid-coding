@@ -32,20 +32,22 @@ function render(settings: AgentControlsState['settings']) {
   };
   return renderToStaticMarkup(
     <AgentControls state={state}
-      actions={{ onProvider: () => undefined, onModel: () => undefined,
+      actions={{ onAgent: () => undefined, onModel: () => undefined,
         onToggleContext: () => undefined, onRun: () => undefined }} />,
   );
 }
 
 describe('agent controls', () => {
-  it('offers each provider as a compact select, and no mode chip (the dock selector owns the mode)', () => {
+  it('offers each registry agent as a compact select, and no mode chip (the dock selector owns the mode)', () => {
     const markup = render(mockGeneralView());
     expect(markup).not.toContain('data-kind="mode"');
     expect(markup).not.toContain('aria-label="Agent mode"');
-    expect(markup).toContain('aria-label="LLM provider"');
-    for (const id of ['opencode', 'codex', 'claude', 'copilot', 'dsh']) {
+    expect(markup).toContain('aria-label="Agent"');
+    for (const id of ['opencode', 'claude-code', 'codex']) {
       expect(markup).toContain(`value="${id}"`);
     }
+    expect(markup).toMatch(/<option value="claude-code" selected="">/);
+    expect(markup).not.toContain('value="dsh"');
     expect(markup).not.toContain('role="tablist"');
     expect(markup).not.toContain('aria-label="Task and agent settings"');
     expect(markup).not.toContain('composer-icon');
@@ -102,7 +104,7 @@ describe('agent controls', () => {
     };
     const tree = AgentControls({
       state,
-      actions: { onProvider: () => undefined, onModel,
+      actions: { onAgent: () => undefined, onModel,
         onToggleContext: () => undefined, onRun: () => undefined },
     });
     const select = findSelect(tree, 'Model');
@@ -112,9 +114,23 @@ describe('agent controls', () => {
     expect(onModel.mock.calls).toEqual([['sonnet'], ['']]);
   });
 
-  it('does not offer a provider while settings are loading', () => {
+  it('sends the agent picked in the select', () => {
+    const onAgent = vi.fn();
+    const state: AgentControlsState = {
+      settings: mockGeneralView(), files: 0, busy: false, canSend: true, contextOpen: false,
+    };
+    const tree = AgentControls({
+      state,
+      actions: { onAgent, onModel: () => undefined,
+        onToggleContext: () => undefined, onRun: () => undefined },
+    });
+    findSelect(tree, 'Agent')?.props.onChange?.({ target: { value: 'codex' } });
+    expect(onAgent.mock.calls).toEqual([['codex']]);
+  });
+
+  it('does not offer an agent while settings are loading', () => {
     const markup = render(null);
-    expect(markup).toMatch(/aria-label="LLM provider"[^>]*disabled/);
+    expect(markup).toMatch(/aria-label="Agent"[^>]*disabled/);
     expect(markup).toContain('>loading…</option>');
   });
 
@@ -124,7 +140,7 @@ describe('agent controls', () => {
         state={{ settings: mockGeneralView(), files: 12, busy: false, canSend: true,
           contextOpen: false,
           contextDisabled: true, sendTitle: 'Send with ⌘ or Ctrl Enter' }}
-        actions={{ onProvider: () => undefined, onModel: () => undefined,
+        actions={{ onAgent: () => undefined, onModel: () => undefined,
           onToggleContext: () => undefined, onRun: () => undefined }}
       />,
     );
@@ -139,7 +155,7 @@ describe('agent controls', () => {
       <AgentControls
         state={{ settings: mockGeneralView(), files: 0, busy: true, canSend: true,
           contextOpen: false }}
-        actions={{ onProvider: () => undefined, onModel: () => undefined,
+        actions={{ onAgent: () => undefined, onModel: () => undefined,
           onToggleContext: () => undefined, onRun: () => undefined, onStop }} />,
     );
     const stopping = busy(() => undefined);

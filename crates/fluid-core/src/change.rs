@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// A Change Brief is generated deterministically from the graph and git, then optionally enriched by
-/// an LLM narrative. The facts stay inspectable and are never replaced by the narrative.
+/// A Change Brief is generated deterministically from git and the forge. The facts stay inspectable.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeBrief {
@@ -15,19 +14,11 @@ pub struct ChangeBrief {
     #[serde(default)]
     pub files: Vec<FileChange>,
     #[serde(default)]
-    pub symbols: SymbolChanges,
-    #[serde(default)]
-    pub cells: CellChanges,
-    #[serde(default)]
-    pub tags: TagChanges,
-    #[serde(default)]
     pub checks: Vec<CheckResult>,
     #[serde(default)]
     pub risk: Risk,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub intent: Option<Intent>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub narrative: Option<String>,
 }
 
 fn default_version() -> u32 {
@@ -54,54 +45,6 @@ pub enum FileStatus {
     Modified,
     Deleted,
     Renamed,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct SymbolRef {
-    pub key: String,
-    pub name: String,
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub file: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct SymbolChanges {
-    #[serde(default)]
-    pub changed: Vec<SymbolRef>,
-    #[serde(default)]
-    pub added: Vec<SymbolRef>,
-    #[serde(default)]
-    pub removed: Vec<SymbolRef>,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct CellChanges {
-    #[serde(default)]
-    pub changed: Vec<String>,
-    #[serde(default)]
-    pub impacted: Vec<ImpactedCellRef>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ImpactedCellRef {
-    pub id: String,
-    pub distance: u32,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct TagChanges {
-    #[serde(default)]
-    pub touched: Vec<String>,
-    #[serde(default)]
-    pub proposed: Vec<String>,
-    #[serde(default)]
-    pub orphaned: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -180,19 +123,15 @@ impl ChangeBrief {
             version: 1,
             id: format!(
                 "cb-{}",
-                crate::tags::stable_hash(&format!("{base}:{created_at}"))
+                crate::text::stable_hash(&format!("{base}:{created_at}"))
             ),
             base,
             head,
             created_at,
             files: Vec::new(),
-            symbols: SymbolChanges::default(),
-            cells: CellChanges::default(),
-            tags: TagChanges::default(),
             checks: Vec::new(),
             risk: Risk::default(),
             intent: None,
-            narrative: None,
         }
     }
 }

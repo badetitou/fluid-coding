@@ -24,7 +24,6 @@ use tokio::sync::watch;
 use crate::agents::{
     access::{Access, Workdir},
     runs::STOPPED_BY_USER,
-    team::LeadLink,
     tool_servers::McpServerSpec,
 };
 use crate::telemetry::RunTelemetry;
@@ -33,7 +32,6 @@ use prompt::{build_prompt, run_seed};
 
 mod answer;
 mod client;
-mod delegate_script;
 mod elicit;
 mod fs;
 mod mode;
@@ -70,19 +68,10 @@ pub(crate) struct AcpConfig {
     /// Where the agent runs; only a task worktree may receive write access (ADR-0040).
     pub(crate) cwd: Option<Workdir>,
     pub(crate) telemetry: RunTelemetry,
-    /// Registers the process for `stop_run` under this key instead of the conversation id: a team
-    /// member shares its lead's conversation but must not replace the lead's stop entry (ADR-0055).
+    /// Registers the process for `stop_run` under this key instead of the conversation id.
     pub(crate) run_key: Option<String>,
-    /// Set for the lead of a team run: the adapter declares fluid's MCP server and allows `delegate`.
-    pub(crate) team_lead: Option<LeadLink>,
     /// The project's own MCP servers (a pharo project's PLexus server), declared in `session/new`.
     pub(crate) tool_servers: Vec<McpServerSpec>,
-}
-
-impl AcpConfig {
-    pub(crate) fn program(&self) -> &str {
-        self.command.split_whitespace().next().unwrap_or_default()
-    }
 }
 
 /// Runs the agent command as one ACP session and returns its final answer. Progress, when given,
@@ -113,18 +102,8 @@ async fn execute(
         let _ = cancel.send(true);
     });
     let inbox = questions::Inbox::open(request.conversation_id.as_deref());
-    let shared = shared::Shared::new(access, root, progress, inbox, cancelled)
-        .with_lead(config.team_lead.clone());
-    let mut servers = config.tool_servers.clone();
-    if let Some(lead) = &config.team_lead {
-        let bridge = lead.0.bridge().map_err(&fail)?;
-        servers.push(McpServerSpec {
-            name: fluid_core::MCP_SERVER_NAME.into(),
-            command: bridge.command,
-            args: bridge.args,
-            env: bridge.env,
-        });
-    }
+    let shared = shared::Shared::new(access, root, progress, inbox, cancelled);
+    let servers = config.tool_servers.clone();
     let model = config
         .model
         .clone()

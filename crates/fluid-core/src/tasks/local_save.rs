@@ -19,8 +19,6 @@ const KNOWN_KEYS: &[&str] = &[
     "assignees",
     "milestone",
     "remote_key",
-    "symbols",
-    "cells",
     "changes",
     "pull_requests",
 ];

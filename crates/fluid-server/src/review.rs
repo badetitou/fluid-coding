@@ -1,6 +1,6 @@
-//! The branch under review. While a branch is selected, the shell's views (structure, code, changes)
-//! read that branch's checkout, with changes measured against the base branch. The task board and
-//! tags stay those of the main checkout: status moves and tag writes land there, so they are shared.
+//! The branch under review. While a branch is selected, the shell's views (code, changes)
+//! read that branch's checkout, with changes measured against the base branch. The task board
+//! stays that of the main checkout: status moves land there, so it is shared.
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -17,8 +17,8 @@ pub(crate) struct ReviewTarget {
     pub(crate) base: String,
 }
 
-/// Indexes the reviewed checkout and installs it as the workspace the views read. The board and tags
-/// are copied from the current snapshot, under its write locks, so no write can be lost in between.
+/// Indexes the reviewed checkout and installs it as the workspace the views read. The board
+/// is copied from the current snapshot, under its write lock, so no write can be lost in between.
 pub(crate) async fn install(
     state: &AppState,
     project: &Project,
@@ -26,24 +26,31 @@ pub(crate) async fn install(
 ) -> Result<(), ApiError> {
     let reviewed = reviewed_project(project, &target.path)?;
     let base = target.base.clone();
-    let data = tokio::task::spawn_blocking(move || fluid_index::load_against(&reviewed, &base))
-        .await
-        .map_err(|error| ApiError::internal(format!("review indexing stopped: {error}")))?
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let repository = state.repository().await?;
+    let model_workspace = repository.clone();
+    let data = tokio::task::spawn_blocking(move || {
+        fluid_index::load_against(&reviewed, repository.as_ref(), &base)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("review indexing stopped: {error}")))?
+    .map_err(|error| ApiError::internal(error.to_string()))?;
     let mut fields = fluid_index::DemoFields::from(data);
     fields.generation = format!("{}@review:{}", fields.generation, target.branch);
 
     let mut current = state.inner.workspace.write().await;
     let previous = current.clone();
-    let tags = previous.tags.write().await;
     let tasks = previous.tasks.write().await;
-    fields.tags = tags.values().cloned().collect();
     fields.tasks = tasks.values().cloned().collect();
     *current = Arc::new(WorkspaceSnapshot::new(fields, "real"));
     drop(tasks);
-    drop(tags);
     drop(current);
+    let model_root = target.path.clone();
     *state.inner.review.write().await = Some(target);
+    state
+        .inner
+        .model
+        .activate(model_root, model_workspace)
+        .await;
     Ok(())
 }
 

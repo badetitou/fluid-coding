@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::general::GeneralSettings;
 
-/// Display fallback only. Without an explicit selection the Fluid Agent refuses to run.
+/// Display fallback only. Without a default agent a run that names none is refused.
 pub const DEFAULT_EFFECTIVE_COMMAND: &str = "claude-agent-acp";
 pub const DEFAULT_THEME: &str = "fluid-dark";
 
@@ -117,10 +117,66 @@ pub fn provider_label(id: &str) -> Option<&'static str> {
         .map(|provider| provider.label)
 }
 
-/// The provider selected in General settings and the command that will actually be spawned.
-/// An override wins over the provider default. No selection means no agent run.
+/// The built-in ACP agents (ADR-0064) as `(agent id, provider id)`: the provider whose saved command
+/// override and model choice the agent runs with. Copilot and DeepSeek Harness have no agent.
+pub const BUILTIN_AGENT_PROVIDERS: [(&str, &str); 3] = [
+    ("opencode", "opencode"),
+    ("claude-code", "claude"),
+    ("codex", "codex"),
+];
+
+/// The native offline test double: listed by the registry, never offered as a default agent.
+pub const TEST_DOUBLE_AGENT: &str = "fake";
+
+/// The provider behind a built-in agent id; `None` for any other agent.
+pub fn agent_provider(agent_id: &str) -> Option<&'static str> {
+    BUILTIN_AGENT_PROVIDERS
+        .iter()
+        .find(|(agent, _)| *agent == agent_id)
+        .map(|(_, provider)| *provider)
+}
+
+/// What a provider id stored by an older build means as an agent id.
+pub enum LegacyAgent {
+    /// The provider's built-in agent.
+    Agent(&'static str),
+    /// A provider that has no agent (Copilot, DeepSeek Harness, removed Ollama).
+    NoAgent,
+    /// Not a provider id: already an agent id.
+    NotAProvider,
+}
+
+pub fn legacy_provider_agent(id: &str) -> LegacyAgent {
+    if let Some((agent, _)) = BUILTIN_AGENT_PROVIDERS
+        .iter()
+        .find(|(_, provider)| *provider == id)
+    {
+        return LegacyAgent::Agent(agent);
+    }
+    if is_known_provider(id) || is_removed_provider(id) {
+        return LegacyAgent::NoAgent;
+    }
+    LegacyAgent::NotAProvider
+}
+
+/// An agent id as a plugin manifest may carry it: short, no whitespace or path syntax.
+pub fn is_valid_agent_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+}
+
+/// The provider behind the default agent, when it is a built-in ACP agent.
+pub fn selected_provider(settings: &GeneralSettings) -> Option<&'static str> {
+    agent_provider(settings.default_agent.as_deref()?)
+}
+
+/// The default agent's provider and the command that will actually be spawned. An override wins
+/// over the provider default. An installed agent carries its own command in its manifest.
 pub fn selected_command(settings: &GeneralSettings) -> Option<(String, String)> {
-    let id = settings.selected.as_deref()?;
+    let id = selected_provider(settings)?;
     if let Some(command) = settings.commands.get(id) {
         return (!command.trim().is_empty())
             .then(|| (id.to_string(), upgrade_saved_command(id, command)));

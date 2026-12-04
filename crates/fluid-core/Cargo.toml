@@ -1,6 +1,6 @@
 [package]
 name = "fluid-core"
-description = "Pure domain core for fluid-coding: graph, matrix, impact, tags, briefs."
+description = "Pure domain core for fluid-coding: tasks, changes, briefs, plugins, sessions."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -25,8 +25,4 @@ criterion = "0.5"
 
 [[bench]]
 name = "session_graph"
-harness = false
-
-[[bench]]
-name = "graph_view"
 harness = false

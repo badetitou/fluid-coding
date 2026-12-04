@@ -1,0 +1,88 @@
+/* Structure review tabs (matrix and graph). Tokens only; transform and opacity for motion.
+   Grid geometry mirrors COLUMN_WIDTH, ROW_HEIGHT, LABEL_WIDTH and HEADER_HEIGHT in pages/structure/model.ts. */
+.structure-page { max-width: none; gap: 14px; min-width: 0; }
+.structure { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.structure-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.structure-title { font-size: var(--fs-lg); }
+.structure-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.structure-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.structure-impact-line { color: var(--ink-2); overflow-wrap: anywhere; }
+.structure-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.structure-filter { flex: 1 1 200px; width: auto; max-width: 320px; }
+.structure-select { flex: 0 0 auto; width: auto; }
+.structure-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.structure-check { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; }
+.structure-check input { accent-color: var(--teal); }
+.structure-summary { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+
+/* Matrix: a layout of one scroll box; columns are positioned, so only the visible ones are in the DOM. */
+.structure-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.structure-body[data-inspector='open'] { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
+.mgrid { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); min-width: 0; }
+.mgrid:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.mgrid-canvas { position: relative; }
+.mgrid-head { position: sticky; top: 0; z-index: 2; display: flex; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.mgrid-corner, .mgrid-rowhead { position: sticky; left: 0; z-index: 3; flex: none; box-sizing: border-box; width: 116px; padding: 8px 12px; background: var(--bg-2); border-right: 1px solid var(--line); color: var(--ink-3); font-size: var(--fs-sm); font-weight: 700; overflow-wrap: anywhere; }
+.mgrid-rowhead { display: flex; align-items: center; color: var(--ink-2); }
+.mgrid-heads { position: absolute; top: 0; bottom: 0; }
+.mgrid-colhead { position: absolute; top: 0; left: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; width: 104px; height: 100%; padding: 6px 4px 6px 6px; overflow: hidden; }
+.mgrid-fold { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--panel-2); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.mgrid-fold:hover { border-color: var(--teal); color: var(--teal); }
+.mgrid-fold:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.mgrid-fold-spacer { height: 22px; flex: none; }
+.mgrid-count { margin-left: auto; padding: 0 5px; border-radius: var(--r-pill); background: var(--panel-3); color: var(--ink-3); font-size: var(--fs-xs); }
+.mgrid-name { color: var(--ink); font-size: var(--fs-sm); line-height: var(--lh-tight); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mgrid-row { position: relative; border-bottom: 1px solid var(--line-soft); }
+.mgrid-row:last-child { border-bottom: 0; }
+.mgrid-cell { position: absolute; top: 4px; left: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; width: 98px; height: calc(100% - 8px); padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--teal) 30%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--teal) calc(var(--heat, 0) * 46%), var(--panel-2)); color: var(--ink); cursor: pointer; transition: border-color 0.15s ease, opacity 0.15s ease; }
+.mgrid-cell[data-group] { border-style: dashed; }
+.mgrid-cell:hover { border-color: var(--teal); }
+.mgrid-cell[aria-selected='true'] { border-color: var(--teal); border-width: 2px; padding: 5px 7px; }
+.mgrid-cell[data-active] { outline: 2px solid var(--teal); outline-offset: 1px; }
+.mgrid-cell[data-impact='changed'] { border-color: var(--amber); border-width: 2px; padding: 5px 7px; }
+.mgrid-cell[data-impact='impacted'] { border-color: var(--violet); border-width: 2px; padding: 5px 7px; }
+.mgrid-size { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mgrid-mark { padding: 0 5px; border-radius: var(--r-pill); background: var(--panel); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; }
+.mgrid-cell[data-impact='changed'] .mgrid-mark, .mgrid-mark[data-impact='changed'] { background: var(--amber-dim); color: var(--amber); }
+.mgrid-cell[data-impact='impacted'] .mgrid-mark, .mgrid-mark[data-impact='impacted'] { background: var(--violet-dim); color: var(--violet); }
+
+/* Inspector and cell lists. The inspector eases in with transform and opacity only. */
+.inspector, .graph-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2); }
+.inspector { animation: structure-in 180ms ease-out both; }
+.inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.inspector-title { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.inspector h3, .graph-side h3 { color: var(--ink-3); font-size: var(--fs-sm); font-weight: 700; }
+.inspector-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.inspector-count { padding: 0 6px; border-radius: var(--r-pill); background: var(--panel-3); color: var(--ink-2); font-size: var(--fs-xs); }
+.inspector-links { display: flex; flex-direction: column; gap: 2px; max-height: 148px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.inspector-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.inspector-link:hover { background: var(--panel-3); }
+.inspector-link-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspector-members { flex: 1 1 auto; min-height: 0; }
+.inspector-member { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); font-size: var(--fs-sm); }
+.inspector-lang { flex: none; color: var(--ink-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.vlist { position: relative; height: 240px; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--bg-2); }
+.vlist:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.vlist-space { position: relative; }
+.vlist-row { position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; cursor: pointer; }
+.vlist-row:hover { background: var(--panel-3); }
+.vlist-row[aria-selected='true'] { background: var(--teal-dim); }
+.vlist:focus-visible .vlist-row[data-cursor] { outline: 2px solid var(--teal); outline-offset: -2px; }
+@keyframes structure-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+
+/* Graph: canvas beside the cell list. */
+.graph-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 12px; min-width: 0; }
+.graph-canvas { display: block; width: 100%; height: min(70vh, 720px); min-height: 360px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); cursor: grab; touch-action: none; }
+.graph-canvas:active { cursor: grabbing; }
+.graph-canvas:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* Narrow: the inspector and the cell list stack under the main view. */
+@media (max-width: 900px) {
+  .structure-body[data-inspector='open'], .graph-body { grid-template-columns: minmax(0, 1fr); }
+  .graph-canvas { height: 56vh; min-height: 300px; }
+  .structure-filter { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inspector { animation: none; }
+  .mgrid-cell { transition: none; }
+}

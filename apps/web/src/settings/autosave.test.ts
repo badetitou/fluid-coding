@@ -8,13 +8,14 @@ describe('general settings autosave', () => {
     const provider = changeGeneralSettings(state, { kind: 'select', id: 'codex' });
     expect(provider.view.selected).toBe('codex');
     expect(provider.view.effectiveCommand).toBe('codex-acp');
-    expect(provider.patch).toEqual({ selected: 'codex' });
+    expect(provider.view.defaultAgent).toBe('codex');
+    expect(provider.patch).toEqual({ defaultAgent: 'codex' });
     expect(state.view.selected).toBe('claude');
 
     const themed = changeGeneralSettings(provider.state, { kind: 'theme', id: 'badetitou-light' });
     expect(themed.view.theme).toBe('badetitou-light');
     // Pending edits stay in every patch, so a coalesced write cannot lose one.
-    expect(themed.patch).toEqual({ selected: 'codex', theme: 'badetitou-light' });
+    expect(themed.patch).toEqual({ defaultAgent: 'codex', theme: 'badetitou-light' });
 
     const rail = changeGeneralSettings(themed.state, { kind: 'rail', position: 'right' });
     expect(rail.view.railPosition).toBe('right');

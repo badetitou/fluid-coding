@@ -10,9 +10,6 @@ use fluid_core::{
 
 use super::SetupContext;
 
-const PHARO_LIVE_ID: &str = "pharo-live";
-const PHARO_REASON: &str = "Remote Pharo project uses the declared PLexus provider";
-
 pub(crate) fn propose(
     request: &SetupRequest,
     facts: &SetupFacts,
@@ -86,19 +83,9 @@ pub(crate) fn propose(
         .iter()
         .map(|manifest| manifest.id.clone())
         .collect::<Vec<_>>();
-    if !known_ids.iter().any(|id| id == PHARO_LIVE_ID) {
-        return Err(SetupError::UnknownPlugin(PHARO_LIVE_ID.to_string()));
-    }
-    let mut plugins = vec![SetupPluginChoice {
-        id: PHARO_LIVE_ID.to_string(),
-        enabled: true,
-        reason: PHARO_REASON.to_string(),
-    }];
+    let mut plugins: Vec<SetupPluginChoice> = Vec::new();
     for id in &guided.plugins {
-        if id != PHARO_LIVE_ID
-            && known_ids.contains(id)
-            && !plugins.iter().any(|choice| choice.id == *id)
-        {
+        if known_ids.contains(id) && !plugins.iter().any(|choice| choice.id == *id) {
             plugins.push(SetupPluginChoice {
                 id: id.clone(),
                 enabled: true,
@@ -151,7 +138,6 @@ fn first_nonblank<'a>(values: &[&'a str]) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::setup::pharo_live_plugin_manifest;
     use fluid_core::ProjectPharoConfig;
 
     fn request(text: &str) -> SetupRequest {
@@ -163,10 +149,7 @@ mod tests {
 
     #[test]
     fn a_chat_url_produces_a_remote_only_proposal() {
-        let facts = SetupFacts {
-            known_plugins: vec![pharo_live_plugin_manifest()],
-            ..SetupFacts::default()
-        };
+        let facts = SetupFacts::default();
         let proposal = propose(
             &request("Set up https://github.com/badetitou/Model.git"),
             &facts,
@@ -181,17 +164,13 @@ mod tests {
             proposal.repos[0].remote_url.as_deref(),
             Some("https://github.com/badetitou/Model.git")
         );
-        assert_eq!(proposal.plugins[0].id, PHARO_LIVE_ID);
-        assert_eq!(proposal.permissions.len(), 2);
+        assert!(proposal.plugins.is_empty() && proposal.permissions.is_empty());
         assert_eq!(proposal.project.root, "~/.fluid-coding/projects/model");
     }
 
     #[test]
     fn an_invalid_chat_url_is_a_typed_error() {
-        let facts = SetupFacts {
-            known_plugins: vec![pharo_live_plugin_manifest()],
-            ..SetupFacts::default()
-        };
+        let facts = SetupFacts::default();
         assert!(matches!(
             propose(&request("use https://github.com/only-owner"), &facts, None),
             Err(SetupError::Project(ProjectError::InvalidRemoteUrl(_)))
@@ -199,14 +178,16 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_live_manifest_is_not_silently_dropped() {
-        assert!(matches!(
-            propose(
-                &request("Set up https://github.com/badetitou/Model.git"),
-                &SetupFacts::default(),
-                None
-            ),
-            Err(SetupError::UnknownPlugin(id)) if id == PHARO_LIVE_ID
-        ));
+    fn a_selected_plugin_is_kept_only_when_the_registry_knows_it() {
+        let guided = fluid_core::SetupGuidedInput {
+            plugins: vec!["ghost".to_string()],
+            ..Default::default()
+        };
+        let request = SetupRequest::Chat {
+            text: "Set up https://github.com/badetitou/Model.git".to_string(),
+            guided: Some(guided),
+        };
+        let proposal = propose(&request, &SetupFacts::default(), None).expect("proposal");
+        assert!(proposal.plugins.is_empty());
     }
 }

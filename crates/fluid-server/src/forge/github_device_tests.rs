@@ -1,4 +1,5 @@
 use super::*;
+use crate::forge::ForgeService;
 use axum::{
     Json, Router,
     extract::State as AxumState,
@@ -177,10 +178,8 @@ async fn a_rejected_account_read_reports_status_without_the_token() {
         device_base: "http://127.0.0.1:9".into(),
         api_base: Some(format!("{base}/api/v3")),
     };
-    let service = ForgeService::with_github(temp_home("rejected"), Some(oauth.clone()));
     let token = "gho_token_must_not_leak";
-    let error = service
-        .store_github_account(&oauth, token)
+    let error = crate::forge::github_account::identity(&crate::forge::http_client(), &oauth, token)
         .await
         .expect_err("rejected");
     let message = error.to_string();
@@ -205,11 +204,13 @@ async fn github_requests_identify_the_app_with_a_user_agent() {
         device_base: "http://127.0.0.1:9".into(),
         api_base: Some(format!("{base}/api/v3")),
     };
-    let service = ForgeService::with_github(temp_home("user-agent"), Some(oauth.clone()));
-    let account = service
-        .store_github_account(&oauth, "gho_test_secret")
-        .await
-        .expect("account read with a User-Agent");
+    let account = crate::forge::github_account::identity(
+        &crate::forge::http_client(),
+        &oauth,
+        "gho_test_secret",
+    )
+    .await
+    .expect("account read with a User-Agent");
     assert_eq!(account.username, "alice");
     assert!(
         seen.lock()

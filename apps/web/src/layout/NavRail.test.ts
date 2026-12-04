@@ -3,11 +3,11 @@ import railCss from '../styles.css?raw';
 import { navMarkNames } from './NavMark';
 import { moreItems, settingsItem, stageItems } from './navModel';
 
-const counts = { changedFiles: 0, proposedTags: 0 };
+const counts = { changedFiles: 0 };
 
 describe('navigation rail icons', () => {
   it('gives every destination its own named glyph', () => {
-    const marks = [...stageItems(counts), ...moreItems(counts), settingsItem].map((item) => item.mark);
+    const marks = [...stageItems(counts), ...moreItems(), settingsItem].map((item) => item.mark);
 
     expect(new Set(marks).size).toBe(marks.length);
     for (const mark of [...marks, 'more']) expect(navMarkNames).toContain(mark);

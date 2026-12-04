@@ -8,10 +8,6 @@ import {
   chatSessionListSchema,
   chatSessionSchema,
   filePatchSchema,
-  languageProviderManifestsSchema,
-  languageQueryResultSchema,
-  narrativePluginsSchema,
-  narrativeResponseSchema,
   patchHunkSchema,
   patchProposalSchema,
   restoreCheckpointResultSchema,
@@ -19,13 +15,8 @@ import {
   type AgentResponse,
   type AgentTrustMode,
   type ChatSession,
-  type LanguageProviderManifests,
-  type NarrativeRequest,
-  type NarrativeResponse,
-  type ResolvedLanguageQuery,
 } from '@fluid-coding/contracts';
 import { mockEditorFiles } from '../mock/editorFiles';
-import { languageFromPath, symbolsFromSource } from './editor';
 
 const chatSessions = new Map<string, ChatSession>();
 
@@ -39,9 +30,9 @@ function stableId(prefix: string, input: string): string {
 
 export function mockAgentPlugins() {
   return agentPluginsSchema.parse([
-    { id: 'fluid', label: 'Fluid Agent (demo)', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'local'] },
     { id: 'opencode', label: 'opencode', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
     { id: 'claude-code', label: 'Claude Code', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
+    { id: 'codex', label: 'Codex', kind: 'agent', version: '0.1.0', capabilities: ['patches', 'cli'] },
   ]);
 }
 
@@ -69,7 +60,7 @@ export function mockAgentResponse(input: AgentRequest): AgentResponse {
     baseCheckpoint: 'cp-demo',
   });
   return agentResponseSchema.parse({
-    agent: 'fluid',
+    agent: 'claude-code',
     session: stableId('session', request.taskKey),
     patches: [patch],
     messages: [
@@ -132,7 +123,7 @@ export function mockApplyEdit(id: string, trust: AgentTrustMode) {
   }
   return applyEditResultSchema.parse({
     checkpointId: stableId('cp', id),
-    files: [mockEditorFiles[0]?.path ?? 'src/tags/applyTag.ts'],
+    files: [mockEditorFiles[0]?.path ?? 'src/review/parse.ts'],
   });
 }
 
@@ -150,49 +141,4 @@ export function mockCheckpoints() {
 export function mockRestoreCheckpoint(id: string) {
   if (!id.startsWith('cp-')) throw new Error(`checkpoint ${id} not found`);
   return restoreCheckpointResultSchema.parse({ restored: mockEditorFiles.map((file) => file.path) });
-}
-
-export function mockLanguageProviders(): LanguageProviderManifests {
-  return languageProviderManifestsSchema.parse([
-    { id: 'typescript-static', label: 'TypeScript static', languages: ['typescript'], mode: 'static', capabilities: { symbols: true, relations: true, impact: true } },
-    { id: 'javascript-static', label: 'JavaScript static', languages: ['javascript'], mode: 'static', capabilities: { symbols: true, relations: true } },
-    { id: 'java-static', label: 'Java static', languages: ['java'], mode: 'static', capabilities: { symbols: true, relations: true, refactor: false } },
-    { id: 'pharo-static', label: 'Pharo static', languages: ['pharo'], mode: 'static', capabilities: { symbols: true, relations: false, images: true } },
-  ]);
-}
-
-export function mockLanguageQuery(query: ResolvedLanguageQuery) {
-  const language = query.language ?? languageFromPath(query.path);
-  const providerId =
-    language === 'java'
-      ? 'java-static'
-      : language === 'pharo'
-        ? 'pharo-static'
-        : language === 'javascript'
-          ? 'javascript-static'
-          : 'typescript-static';
-  return languageQueryResultSchema.parse({
-    providerId,
-    symbols: query.symbols ? symbolsFromSource(query.path, query.source) : [],
-    relations: [],
-  });
-}
-
-export function mockNarrativePlugins() {
-  return narrativePluginsSchema.parse([
-    { id: 'deterministic', label: 'Deterministic', kind: 'narrative', version: '0.1.0', capabilities: ['offline'] },
-    { id: 'cli', label: 'LLM CLI', kind: 'narrative', version: '0.1.0', capabilities: ['cli'] },
-  ]);
-}
-
-export function mockNarrative(request: NarrativeRequest): NarrativeResponse {
-  const count = Object.keys(request.facts).length;
-  const tone = request.tone.trim();
-  const text = `${tone ? `${tone} · ` : ''}${count} fact group(s) considered. This narrative is illustrative enrichment, not evidence.`;
-  return narrativeResponseSchema.parse({
-    text,
-    provider: 'deterministic',
-    model: 'local-template',
-    deterministic: true,
-  });
 }

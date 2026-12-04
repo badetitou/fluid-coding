@@ -86,24 +86,45 @@ Rules:
 ## 5. Indexing
 
 ```
-files ──► tree-sitter ──► symbols/ranges ─┐
-       ──► SCIP index ──► exact relations ──┼──► CodeGraph
-       ──► git ─────────► diffs/history ────┘        │
-                                                    ├─► matrix (layer × domain)
-                                                    ├─► impact (reverse BFS)
-                                                    ├─► tags / orphans
-                                                    ├─► change briefs
-                                                    └─► MCP tools
+checkout ──► model-factory (detect, tree-sitter, model-lang-*, optional SCIP) ──► model_core::Model
+                                                       │
+                                  fluid-index::ModelIndex (build, update, analyze)
+                                                       │
+                                  fluid-server /api/model/{status,analysis,refresh}
 ```
 
-Model gives fine-grained SCIP-keyed entities. Structure gives the layer × domain quotient, cell symbols
-and impact. `SymbolLinker` joins by SCIP key, then by `file + name + range`, with a confidence badge.
+`fluid-index` owns one adapter, `ModelIndex`, around `model-factory` 0.12 (ADR-0063). Model detects the
+languages (Rust, TypeScript, Java, Python, Pharo, all by tree-sitter or their frontend) and builds the
+project's `Model`; fluid-coding adds no language knowledge and no graph algorithm. `ModelIndex::refresh`
+updates from `git status` (`update_paths`: the paths dirty now or at the previous update; a moved `HEAD`
+or a root outside git falls back to a full `update`); `analyze` runs `model-analysis` (cycles, self
+loops, degrees, unused) and maps the result to the wire types in `fluid-core::model_view`, which stay free
+of any `model-*` type. Model errors keep their stable code (`factory.*`, `scip.*`, `index.*`) on the wire.
 
-Incremental path: file watcher → debounce → reparse changed files → update graph slice → recompute
-matrix cells and impact → bump generation → SSE `generation` event.
+`fluid-server` builds the Model on the blocking pool when a project is activated or a review worktree is
+selected, so `/api/health` never waits. Each build or rebuilding update bumps the model generation; the
+analysis is computed once per generation. SCIP indexers are off unless `FLUID_MODEL_SCIP` is set; when on,
+their indexes go to Model's default output directory, `<git-common-dir>/model/indexes`, outside the
+checkout. The per-file fragment cache persists in `<root>/.fluid-coding/cache/model/` (Model 0.11.1 no
+longer counts it as an input), so a restart re-parses only changed files.
 
-Language support is plugin-based: TypeScript/JavaScript and Java static providers plus a Pharo Tonel
-static provider ship in the POC; live Pharo via PLexus/MCP uses the same `LanguagePlugin` trait.
+### Structure plugin
+
+Structure (`structure-model` 0.6.0, pinned by git tag; its name on crates.io is another crate) runs
+in-process as an **analysis plugin** on the same `Model`: no second build, no subprocess. `fluid-index`
+(`structure_rules`, `structure_analysis`, `structure_impact`, `structure_wire`) reads
+`.structure/rules.toml` of the analysed root (`parse_rules`) or else `builtin_rules_for(Model)`, then
+computes the classification, the matrix (cells with members as Model keys, edges, edges per kind, a
+report per language) and the view graph once per Model generation. Every entity is classified by the
+rules of its own language: Rust, Java, TypeScript and Pharo are dedicated, any other language gets the
+generic tier. The impact of a change set is `git diff <base>` of the analysed root (the review base, else
+`HEAD`) turned into the Model entities that hold changed lines, then `structure_model::impact` for the
+callers, three hops deep. `fluid-server` caches the result next to the model analysis
+(`structure_service`) and serves `/api/structure/{matrix,graph,impact}`; each answers a typed `state`
+(`indexing`, `ready`, `unsupported` only when Structure itself refuses the Model, `failed`). The plugin is registered as a
+built-in manifest of kind `analysis` (capabilities `matrix`, `graph`, `impact`; slot `review.tab`) through
+the plugin registry, so a view binds to it like to any other plugin. Wire types are mirrored in
+`fluid-core::structure_view`; see [contracts/structure.md](./contracts/structure.md).
 
 ## 6. Tags, changes and edits
 

@@ -8,7 +8,6 @@ fn request(trust: TrustMode) -> AgentRequest {
     AgentRequest {
         model: None,
         attachments: Vec::new(),
-        team: None,
         conversation_id: None,
         task_key: "local:12".into(),
         prompt: "Fix the parser".into(),
@@ -20,7 +19,7 @@ fn request(trust: TrustMode) -> AgentRequest {
 
 fn config(command: &str) -> AcpConfig {
     AcpConfig {
-        plugin_id: "fluid".into(),
+        plugin_id: "claude-code".into(),
         provider_id: "claude".into(),
         label: "Claude".into(),
         command: command.into(),
@@ -28,7 +27,6 @@ fn config(command: &str) -> AcpConfig {
         cwd: None,
         telemetry: RunTelemetry::disabled(),
         run_key: None,
-        team_lead: None,
         tool_servers: Vec::new(),
     }
 }

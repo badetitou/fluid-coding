@@ -1,0 +1,182 @@
+{
+  "ports": [
+    { "kind": "workspace", "runtimes": ["native"], "plugins": [] },
+    {
+      "kind": "analysis",
+      "runtimes": ["native", "process", "wasm"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "model",
+            "label": "Model",
+            "kind": "analysis",
+            "version": "0.1.0",
+            "capabilities": ["status", "analysis"],
+            "runtime": "native",
+            "host": "server",
+            "entry": "model-index",
+            "permissions": ["workspace:read"],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
+            "id": "structure",
+            "label": "Structure",
+            "kind": "analysis",
+            "version": "0.6.0",
+            "capabilities": ["matrix", "graph", "impact"],
+            "runtime": "native",
+            "host": "server",
+            "entry": "structure-model",
+            "permissions": ["workspace:read"],
+            "slots": ["review.tab"],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
+            "id": "lint",
+            "label": "Lint",
+            "kind": "analysis",
+            "version": "1.0.0",
+            "capabilities": [],
+            "runtime": "wasm",
+            "host": "server",
+            "entry": "lint.wasm",
+            "permissions": [],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "installed",
+          "bound": false,
+          "unboundReason": "the Wasm runtime for analysis plugins is not available yet"
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "runtimes": ["web"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "structure-graph",
+            "label": "Graph",
+            "kind": "view",
+            "version": "0.0.0",
+            "capabilities": ["structure:read"],
+            "config": {
+              "renderer": "structure-graph",
+              "binding": { "analysis": "structure", "result": "graph" }
+            },
+            "runtime": "web",
+            "host": "web",
+            "entry": "",
+            "permissions": [],
+            "slots": ["review.tab"],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
+            "id": "nope-view",
+            "label": "Nope",
+            "kind": "view",
+            "version": "1.0.0",
+            "capabilities": [],
+            "config": { "binding": { "analysis": "nope", "result": "x" } },
+            "runtime": "web",
+            "host": "web",
+            "entry": "",
+            "permissions": [],
+            "slots": ["review.tab"],
+            "contractVersion": 1
+          },
+          "source": "installed",
+          "bound": false,
+          "unboundReason": "analysis `nope` is not registered"
+        }
+      ]
+    },
+    {
+      "kind": "agent",
+      "runtimes": ["process"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "opencode",
+            "label": "opencode CLI",
+            "kind": "agent",
+            "version": "0.1.0",
+            "capabilities": ["run", "patch"],
+            "runtime": "process",
+            "host": "server",
+            "entry": "opencode",
+            "permissions": ["process:spawn", "network:out"],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        }
+      ]
+    },
+    { "kind": "forge", "runtimes": ["native", "process"], "plugins": [] },
+    {
+      "kind": "tools",
+      "runtimes": ["process"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "pharo",
+            "label": "Pharo (PLexus)",
+            "kind": "tools",
+            "version": "0.1.0",
+            "capabilities": ["mcp", "project-command"],
+            "config": { "name": "pharo", "enabledFor": ["pharo"] },
+            "runtime": "process",
+            "host": "server",
+            "entry": "",
+            "permissions": ["process:spawn"],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
+            "id": "bare",
+            "label": "Bare",
+            "kind": "tools",
+            "version": "1.0.0",
+            "capabilities": [],
+            "runtime": "process",
+            "host": "server",
+            "entry": "",
+            "permissions": [],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "installed",
+          "bound": false,
+          "unboundReason": "its config has no `command` (one program; put its arguments in `args`)"
+        }
+      ]
+    }
+  ],
+  "refused": [
+    {
+      "path": ".fluid/plugins/bad/plugin.json",
+      "code": "runtimeNotAccepted",
+      "message": "bad: the Agent port does not accept the Web runtime"
+    }
+  ]
+}

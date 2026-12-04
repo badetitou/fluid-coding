@@ -39,6 +39,34 @@ and a hard cap of 50 ms main-thread work per interaction.
 
 ## Current baseline
 
+### Project Model (ADR-0063 R3, `badetitou/model` 0.12.0)
+
+Measured on this repository (about 800 files: Rust, TypeScript, JS, Python) on an Apple-silicon Mac,
+release build, SCIP off (tree-sitter only, relations by name), with
+`cargo test -p fluid-index --release measure_on_this_repository -- --ignored --nocapture`:
+
+| Step | Result |
+| --- | --- |
+| Full build, empty fragment cache | 0.94 s |
+| Full build, warm fragment cache (`.fluid-coding/cache/model/`) | 0.45 s |
+| Entities / relations | 9,082 / 10,988 (languages: python, rust, typescript; 0.12 adds TypeScript `declared_type` relations) |
+| Update, nothing changed | about 11 ms (no re-hash of unchanged files) |
+| Update, one file touched, from `git status` paths (`update_paths`) | about 141 ms (budget: < 2 s) |
+| Update, one file touched, full walk (`update`) | about 156 ms |
+| Analysis (cycles, degrees, unused) | about 0.7 ms |
+
+SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed on the measuring machine.
+
+### Structure on the Model (ADR-0063 R3, `structure-model` 0.6.0)
+
+`cargo bench -p fluid-index --bench structure_matrix`, on this repository's full Model (all languages,
+9,082 entities, 10,988 relations).
+
+| Step | Result | Budget |
+| --- | --- | --- |
+| classify + matrix (members, kind edges) + graph | about 32 ms, 361 cells | < 150 ms |
+| Impact of a change set (`structure_model::impact`, 3 hops) | not benchmarked; one diff plus one propagation | < 50 ms on a 20-file change |
+
 Not measured yet. The scaffold has no benchmark harness. First task: add criterion benches for
 `build_matrix` and `analyze_impact`, and the bundle check after the first web build.
 

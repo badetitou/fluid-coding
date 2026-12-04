@@ -69,7 +69,6 @@ pub(super) fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &s
         task_key: task_key.into(),
         agent: "fake".into(),
         trust: TrustMode::Task,
-        back_to_now: None,
         turns: vec![ChatTurn {
             prompt: "Fix the parser".into(),
             agent_session: agent_session.into(),
@@ -192,8 +191,12 @@ async fn state_with_task_worktree(label: &str) -> (AppState, PathBuf, PathBuf) {
         .await
         .active()
         .expect("active project");
-    let worktree =
-        fluid_index::start_task_worktree(&project, "local:1", "1-first-task").expect("worktree");
+    let worktree = state
+        .repository()
+        .await
+        .expect("workspace plugin")
+        .start_task_worktree(&project, "local:1", "1-first-task")
+        .expect("worktree");
     *state.inner.review.write().await = Some(crate::review::ReviewTarget {
         branch: "1-first-task".into(),
         path: worktree.path.clone(),

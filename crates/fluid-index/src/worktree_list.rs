@@ -1,62 +1,17 @@
 //! Read-only listing of the git worktrees of the active repo, for the shell's worktree switcher.
 
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::path::{Path, PathBuf};
 
-use fluid_core::Project;
+use fluid_core::{Project, WorktreeEntry, WorktreeListError};
 
-use crate::worktree::worktree_name;
+use crate::{git, worktree::worktree_name};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorktreeEntry {
-    pub path: PathBuf,
-    /// `None` for a detached HEAD.
-    pub branch: Option<String>,
-    /// Commits ahead of the base branch; `None` when the base or HEAD cannot be resolved.
-    pub ahead: Option<u32>,
-    /// True for the repo's own checkout (always the first entry git reports).
-    pub is_main: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum WorktreeListError {
-    NoActiveRepo,
-    Git(String),
-}
-
-impl std::fmt::Display for WorktreeListError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoActiveRepo => write!(formatter, "no active repo to list worktrees for"),
-            Self::Git(message) => write!(formatter, "git failed: {message}"),
-        }
-    }
-}
-
-pub fn list_worktrees(
+pub(crate) fn list_worktrees(
     project: &Project,
     base: &str,
 ) -> Result<Vec<WorktreeEntry>, WorktreeListError> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-        .ok_or(WorktreeListError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(&dir)
-        .args(["worktree", "list", "--porcelain"])
-        .output()
-        .map_err(|error| WorktreeListError::Git(error.to_string()))?;
-    if !output.status.success() {
-        return Err(WorktreeListError::Git(
-            String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        ));
-    }
-    let mut entries = parse_porcelain(&String::from_utf8_lossy(&output.stdout));
+    let dir = git::active_repo_dir(project).ok_or(WorktreeListError::NoActiveRepo)?;
+    let mut entries = parse_porcelain(&git::text(&dir, &["worktree", "list", "--porcelain"])?);
     for entry in &mut entries {
         entry.ahead = ahead(&entry.path, base);
     }
@@ -79,16 +34,11 @@ pub fn linked_task_key<'a>(
 }
 
 fn ahead(dir: &Path, base: &str) -> Option<u32> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(["rev-list", "--count", &format!("{base}..HEAD")])
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    String::from_utf8_lossy(&output.stdout).trim().parse().ok()
+    git::line(dir, &["rev-list", "--count", &format!("{base}..HEAD")])
+        .ok()
+        .flatten()?
+        .parse()
+        .ok()
 }
 
 fn parse_porcelain(text: &str) -> Vec<WorktreeEntry> {

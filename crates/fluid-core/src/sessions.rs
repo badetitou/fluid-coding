@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentResponse, AttachmentRef, BackToNow, ChatRunState, PatchProposal, TrustMode};
+use crate::{AgentResponse, AttachmentRef, ChatRunState, PatchProposal, TrustMode};
 
 /// Opens the message of a turn a failed run settled with, so a chat's status can tell it apart.
 pub const RUN_FAILED_PREFIX: &str = "The run failed: ";
@@ -151,9 +151,6 @@ pub struct ChatSession {
     pub agent: String,
     pub trust: TrustMode,
     pub turns: Vec<ChatTurn>,
-    /// Set when the user sent this chat back to Now (see `back_to_now`); absent otherwise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub back_to_now: Option<BackToNow>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -304,7 +301,6 @@ mod tests {
             agent: "fluid".into(),
             trust: TrustMode::Task,
             turns,
-            back_to_now: None,
         }
     }
 

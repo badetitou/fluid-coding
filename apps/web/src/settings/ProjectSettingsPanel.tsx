@@ -3,6 +3,7 @@ import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { DOCK_MODES, trustOfMode } from '../components/agent/modeModel';
 import { draftFromView } from './projectModel';
+import { ToolServersPanel } from './ToolServersPanel';
 import type { ProjectSettingsController } from './useProjectSettings';
 
 interface ProjectSettingsPanelProps {
@@ -111,6 +112,8 @@ export function ProjectSettingsPanel({ controller }: ProjectSettingsPanelProps) 
           ))}
         </ul>
       </Panel>
+
+      <ToolServersPanel />
 
       <Panel title="Declarations" subtitle="project default · explicit save">
         <label className="project-setting-field">

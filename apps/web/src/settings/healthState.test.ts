@@ -11,11 +11,6 @@ const response = {
   projectId: 'atlas',
   projectCount: 3,
   warnings: [],
-  symbols: 128,
-  cells: 12,
-  layers: 4,
-  domains: 3,
-  tags: 17,
   tasks: 5,
   changedFiles: [],
 };

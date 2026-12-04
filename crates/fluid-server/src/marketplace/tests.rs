@@ -16,9 +16,9 @@ use crate::{
     routes::test_support::{get_on, write_on},
 };
 
-const GOOD: &str = r#"{"id":"core-structure","version":"1.2.0","title":"Core structure","kind":"structure","capabilities":["model:analysis"]}"#;
-const TAMPERED: &str = r#"{"id":"tampered","version":"1.0.0","title":"Tampered","kind":"structure","capabilities":["model:analysis"]}"#;
-const RENAMED: &str = r#"{"id":"other","version":"1.0.0","title":"Renamed","kind":"structure","capabilities":["model:analysis"]}"#;
+const GOOD: &str = r#"{"id":"core-structure","version":"1.2.0","title":"Core structure","kind":"session-analysis","capabilities":["sessions:read"]}"#;
+const TAMPERED: &str = r#"{"id":"tampered","version":"1.0.0","title":"Tampered","kind":"session-analysis","capabilities":["sessions:read"]}"#;
+const RENAMED: &str = r#"{"id":"other","version":"1.0.0","title":"Renamed","kind":"session-analysis","capabilities":["sessions:read"]}"#;
 
 /// The catalog this server serves. Checksums are computed from the bytes it serves, so the only
 /// failure a test provokes is the one it names: `tampered` promises the GOOD bytes, `renamed` is
@@ -147,6 +147,48 @@ async fn installs_a_verified_manifest_and_lists_it_enabled() {
     assert_eq!(view["catalogUrl"], format!("{base}/catalog.json"));
     assert_eq!(view["plugins"][0]["installed"], true);
     assert_eq!(view["plugins"][0]["enabled"], true);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// The installed ids `/api/plugins` lists on the View port (the built-in tabs are not counted), read
+/// from the registry kept in app state.
+async fn listed_views(app: &Router) -> Vec<String> {
+    let (status, body) = get_on(app, "/api/plugins").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let view = body["ports"]
+        .as_array()
+        .and_then(|ports| ports.iter().find(|port| port["kind"] == "view"))
+        .expect("view port");
+    view["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .filter(|plugin| plugin["source"] == "installed")
+        .filter_map(|plugin| plugin["manifest"]["id"].as_str().map(str::to_string))
+        .collect()
+}
+
+/// The registry is built once, so only the reload after install, disable and enable can make
+/// `/api/plugins` follow them. Removing that reload fails this test.
+#[tokio::test]
+async fn the_plugin_listing_follows_install_disable_and_enable_without_a_restart() {
+    let base = catalog_server().await;
+    let root = project("registry-follows");
+    set_catalog(&root, Some(&format!("{base}/catalog.json")));
+    let app = app_for(&root);
+    assert!(listed_views(&app).await.is_empty());
+
+    let (status, body) = post(&app, "/api/plugins/core-structure/install").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(listed_views(&app).await, ["core-structure"]);
+
+    let (status, body) = post(&app, "/api/plugins/core-structure/disable").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(listed_views(&app).await.is_empty());
+
+    let (status, body) = post(&app, "/api/plugins/core-structure/enable").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(listed_views(&app).await, ["core-structure"]);
     let _ = fs::remove_dir_all(root);
 }
 

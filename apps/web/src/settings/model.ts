@@ -63,7 +63,7 @@ export function modelPatch(provider: LlmProvider, model: string): GeneralSetting
 /** Builds the smallest patch that expresses the user's explicit edits. */
 export function buildGeneralPatch(
   view: GeneralSettingsView,
-  selected: LlmProviderId | null,
+  defaultAgent: string | null,
   drafts: CommandDrafts,
   theme?: ThemeId,
   railPosition?: RailPosition,
@@ -72,7 +72,7 @@ export function buildGeneralPatch(
   changesViewMode?: ChangesViewMode,
 ): GeneralSettingsPatch {
   const patch: GeneralSettingsPatch = {};
-  if (selected !== view.selected) patch.selected = selected;
+  if (defaultAgent !== view.defaultAgent) patch.defaultAgent = defaultAgent;
   if (theme !== undefined && theme !== view.theme) patch.theme = theme;
   if (railPosition !== undefined && railPosition !== view.railPosition) {
     patch.railPosition = railPosition;
@@ -113,7 +113,9 @@ export function applyPatchToView(
   patch: GeneralSettingsPatch,
   defaults: Partial<Record<LlmProviderId, string>> = {},
 ): GeneralSettingsView {
-  const selected = patch.selected === undefined ? view.selected : patch.selected;
+  const defaultAgent = patch.defaultAgent === undefined ? view.defaultAgent : patch.defaultAgent;
+  // The server derives the provider behind the default agent; the mock seam does the same.
+  const selected = view.agents.find((agent) => agent.id === defaultAgent)?.provider ?? null;
   const cleared = new Set(patch.clearCommands ?? []);
   const providers = view.providers.map((provider) => {
     if (cleared.has(provider.id)) {
@@ -131,6 +133,7 @@ export function applyPatchToView(
   const chosen = providers.find((provider) => provider.id === selected);
   return {
     ...view,
+    defaultAgent,
     selected,
     providers,
     theme: patch.theme ?? view.theme,

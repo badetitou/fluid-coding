@@ -11,7 +11,7 @@ use fluid_core::{AgentEvent, AgentProgress};
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
 use super::{questions, update};
-use crate::agents::{access::Access, team::LeadLink};
+use crate::agents::access::Access;
 
 /// Everything the request handlers need, cloned into each of them.
 #[derive(Clone)]
@@ -25,8 +25,6 @@ pub(super) struct Shared {
     pub(super) inbox: Arc<AsyncMutex<questions::Inbox>>,
     pub(super) cancelled: watch::Receiver<bool>,
     pub(super) next_question: Arc<AtomicU64>,
-    /// The team run this session leads, when it does (ADR-0055).
-    pub(super) lead: Option<LeadLink>,
 }
 
 impl Shared {
@@ -46,21 +44,6 @@ impl Shared {
             inbox: Arc::new(AsyncMutex::new(inbox)),
             cancelled,
             next_question: Arc::default(),
-            lead: None,
-        }
-    }
-
-    pub(super) fn with_lead(mut self, lead: Option<LeadLink>) -> Self {
-        self.lead = lead;
-        self
-    }
-
-    /// Tells the team run which calls the lead started, so a delegation can find its call.
-    pub(super) fn report_started(&self, started: Vec<(String, serde_json::Value)>) {
-        if let Some(lead) = &self.lead {
-            for (id, input) in started {
-                lead.0.observe_call(&id, &input);
-            }
         }
     }
 

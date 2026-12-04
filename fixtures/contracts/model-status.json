@@ -1,0 +1,9 @@
+{
+  "state": "ready",
+  "generation": "model:3",
+  "languages": ["rust", "typescript"],
+  "entities": 1200,
+  "relations": 3400,
+  "buildMs": 850,
+  "updateMs": 40
+}

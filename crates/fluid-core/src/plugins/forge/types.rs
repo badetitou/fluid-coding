@@ -1,5 +1,6 @@
 //! Forge contract types: kinds, accounts and review shapes.
 
+use crate::TaskSource;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 use std::fmt;
 
@@ -11,6 +12,56 @@ pub enum ForgeKind {
     GitHub,
     #[serde(rename = "gitlab")]
     GitLab,
+}
+
+impl ForgeKind {
+    /// Lowercase name used in plugin ids (`forge:github`) and project settings.
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::GitHub => "github",
+            Self::GitLab => "gitlab",
+        }
+    }
+
+    /// Prefix of the ids the kernel gives this provider's accounts (`acct-gh-1`).
+    pub fn account_prefix(self) -> &'static str {
+        match self {
+            Self::GitHub => "acct-gh-",
+            Self::GitLab => "acct-gl-",
+        }
+    }
+
+    /// The board source whose tasks this forge's issues become.
+    pub fn task_source(self) -> TaskSource {
+        match self {
+            Self::GitHub => TaskSource::Github,
+            Self::GitLab => TaskSource::Gitlab,
+        }
+    }
+}
+
+/// `github` / `gitlab`, the slug in plugin ids, paths and project settings.
+impl std::str::FromStr for ForgeKind {
+    type Err = ();
+
+    fn from_str(slug: &str) -> Result<Self, ()> {
+        match slug {
+            "github" => Ok(Self::GitHub),
+            "gitlab" => Ok(Self::GitLab),
+            _ => Err(()),
+        }
+    }
+}
+
+impl TaskSource {
+    /// The forge behind a board source; `None` for local tasks.
+    pub fn forge(self) -> Option<ForgeKind> {
+        match self {
+            Self::Github => Some(ForgeKind::GitHub),
+            Self::Gitlab => Some(ForgeKind::GitLab),
+            Self::Local => None,
+        }
+    }
 }
 
 /// `Pat` is the only implemented auth method. `OAuthDevice` is a declared future capability:

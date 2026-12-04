@@ -2,22 +2,14 @@
 //! adapter does, its own process group so a stop ends the tools it started, and the run registered
 //! under its conversation so `stop_run` reaches it.
 
-use std::{
-    io::Read,
-    process::{Command, ExitStatus, Stdio},
-    thread::JoinHandle,
-    time::Duration,
-};
-
-#[cfg(unix)]
-use std::os::unix::process::CommandExt;
+use std::{io::Read, process::ExitStatus, thread::JoinHandle, time::Duration};
 
 use fluid_core::{AgentRequest, PluginError};
 use tokio::process::{ChildStdin, ChildStdout};
 
 use super::AcpConfig;
 use crate::agents::runs::RunHandle;
-use crate::process_path::{child_path, resolve_program};
+use crate::process_spawn::{Env, piped_command};
 
 /// How long an agent that closed its pipes gets to exit before its status is read.
 const EXIT_GRACE: Duration = Duration::from_millis(500);
@@ -46,21 +38,10 @@ pub(super) fn spawn(
             "no command configured for the selected provider".into(),
         ));
     };
-    let mut command = Command::new(resolve_program(program));
-    command
-        .args(argv.iter().skip(1))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if let Some(path) = child_path() {
-        command.env("PATH", path);
-    }
     // A run leads its own process group, so stopping it can end the tools the agent started as well.
-    #[cfg(unix)]
-    command.process_group(0);
-    if let Some(workdir) = &config.cwd {
-        command.current_dir(workdir.path());
-    }
+    let args: Vec<String> = argv.iter().skip(1).cloned().collect();
+    let cwd = config.cwd.as_ref().map(|workdir| workdir.path());
+    let mut command = piped_command(program, &args, cwd, Env::Inherit);
     let telemetry = crate::telemetry::RunTelemetry {
         traceparent: crate::telemetry::traceparent(&super::run_seed(request)),
         ..config

@@ -103,10 +103,6 @@ impl TaskStatus {
 #[serde(rename_all = "camelCase")]
 pub struct TaskLinks {
     #[serde(default)]
-    pub symbols: Vec<String>,
-    #[serde(default)]
-    pub cells: Vec<String>,
-    #[serde(default)]
     pub changes: Vec<String>,
     #[serde(default)]
     pub pull_requests: Vec<String>,

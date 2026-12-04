@@ -13,9 +13,6 @@ import {
   toolActivitySchema,
   chatSessionSchema,
   pluginManifestSchema,
-  narrativePluginsSchema,
-  narrativeRequestSchema,
-  narrativeResponseSchema,
 } from './agents';
 
 const patch = {
@@ -64,13 +61,6 @@ describe('agentRequestSchema', () => {
     expect(chosen.model).toBe('opus');
     expect(agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go' }).model).toBeUndefined();
     expect(agentRequestSchema.safeParse({ taskKey: 'local:12', prompt: 'go', model: '  ' }).success).toBe(false);
-  });
-
-  it('carries an optional team id', () => {
-    const team = agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go', team: 'core' });
-    expect(team.team).toBe('core');
-    expect(agentRequestSchema.parse({ taskKey: 'local:12', prompt: 'go' }).team).toBeUndefined();
-    expect(agentRequestSchema.safeParse({ taskKey: 'local:12', prompt: 'go', team: ' ' }).success).toBe(false);
   });
 
   it('rejects an empty or blank task key', () => {
@@ -163,10 +153,6 @@ describe('plugin manifest contracts', () => {
       { id: 'fake', label: 'Fake', kind: 'agent', version: '0.1.0' },
     ]);
     expect(manifest[0]?.capabilities).toEqual([]);
-    const narratives = narrativePluginsSchema.parse([
-      { id: 'deterministic', label: 'Offline', kind: 'narrative', version: '0.1.0' },
-    ]);
-    expect(narratives[0]?.kind).toBe('narrative');
   });
 
   // Drift fixture: this is the wire shape emitted by fluid_core::PluginManifest.
@@ -237,28 +223,6 @@ describe('plugin manifest contracts', () => {
     expect(
       pluginManifestSchema.parse({ ...processManifest, entry: '' }).entry,
     ).toBe('');
-  });
-});
-
-describe('narrative contracts', () => {
-  it('defaults tone and maxWords', () => {
-    const request = narrativeRequestSchema.parse({ facts: { risk: { level: 'medium' } } });
-    expect(request.tone).toBe('');
-    expect(request.maxWords).toBe(0);
-  });
-
-  it('rejects facts that are not an object', () => {
-    expect(narrativeRequestSchema.safeParse({ facts: [] }).success).toBe(false);
-  });
-
-  it('defaults deterministic to false and requires text', () => {
-    const response = narrativeResponseSchema.parse({
-      text: 'Two files changed; risk is medium.',
-      provider: 'cli',
-      model: 'claude',
-    });
-    expect(response.deterministic).toBe(false);
-    expect(narrativeResponseSchema.safeParse({ text: '', provider: 'cli', model: 'claude' }).success).toBe(false);
   });
 });
 

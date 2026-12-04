@@ -5,9 +5,11 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{ForgeKind, ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus};
+use fluid_core::{
+    ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus, review_id_is_of, review_number,
+};
 
-use crate::{AppState, error::ApiError, forge::parse_review_id};
+use crate::{AppState, error::ApiError};
 
 /// `POST /api/tasks/{key}/merge`
 pub(crate) async fn merge_and_close(
@@ -49,7 +51,8 @@ pub(crate) async fn merge_local(state: &AppState, key: &str) -> Result<Task, Api
     };
     let merged_project = project.clone();
     let merged_branch = branch.clone();
-    tokio::task::spawn_blocking(move || fluid_index::merge_branch(&merged_project, &merged_branch))
+    let repository = state.repository().await?;
+    tokio::task::spawn_blocking(move || repository.merge_branch(&merged_project, &merged_branch))
         .await
         .map_err(|error| ApiError::internal(format!("merge task stopped: {error}")))?
         .map_err(|error| {
@@ -76,24 +79,23 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
             .cloned()
             .ok_or_else(|| ApiError::not_found("task not found"))?
     };
-    let kind = match task.source {
-        TaskSource::Github => ForgeKind::GitHub,
-        TaskSource::Gitlab => ForgeKind::GitLab,
-        TaskSource::Local => {
-            return Err(ApiError::bad_request("local tasks are merged into main"));
-        }
-    };
+    let kind = task
+        .source
+        .forge()
+        .ok_or_else(|| ApiError::bad_request("local tasks are merged into main"))?;
     let slug = super::task_archive::forge_slug(&task.key)
         .ok_or_else(|| ApiError::bad_request("task key has no repository reference"))?;
     let branch = task
         .branch
         .clone()
         .unwrap_or_else(|| fluid_core::branch_name(&task));
-    let reviews = state
-        .forge()
-        .open_reviews(kind, slug)
+    let forge = crate::forge::bind(state, kind)
         .await
-        .map_err(|error| ApiError::bad_gateway(error.to_string()))?;
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    let reviews = forge
+        .open_reviews(slug)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
     let open: Vec<_> = reviews
         .iter()
         .filter(|review| review.state == ForgeReviewState::Open && review.source_branch == branch)
@@ -103,24 +105,44 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
             "no open pull or merge request for {branch}"
         )));
     }
-    for review in open {
-        let (_, number) = parse_review_id(kind, &review.id)?;
-        state
-            .forge()
-            .merge_review(kind, slug, number)
-            .await
-            .map_err(|error| {
-                tracing::warn!(task = %key, %error, "merging forge request failed");
-                ApiError::bad_gateway(format!("could not merge {}: {error}", review.url))
-            })?;
+    // An id of another forge is refused before anything is merged.
+    if let Some(stray) = open
+        .iter()
+        .find(|review| !review_id_is_of(forge.kind(), &review.id))
+    {
+        return Err(ApiError::bad_request(format!(
+            "review id {} does not belong to this forge",
+            stray.id
+        )));
     }
+    for review in open {
+        let number =
+            review_number(&review.id).ok_or_else(|| ApiError::bad_request("invalid review id"))?;
+        forge.merge_review(slug, number).await.map_err(|error| {
+            tracing::warn!(task = %key, %error, "merging forge request failed");
+            ApiError::forge(error, |error| {
+                ApiError::bad_gateway(format!("could not merge {}: {error}", review.url))
+            })
+        })?;
+    }
+    // The forge owns the issue, so this is not an edit of it: the reviews are merged and the card is
+    // shown as done on the board, as the archive route does after it closes the issue. The next forge
+    // refresh derives the card from the forge again. Every other edit stays read-only (`patch_local`).
     let workspace = state.workspace().await;
     let mut tasks = workspace.tasks.write().await;
-    let patch = TaskPatch {
-        status: Some(TaskStatus::Done),
-        ..Default::default()
-    };
-    super::task_local::patch_local(state, &mut tasks, key, &patch).await
+    let mut done = tasks
+        .get(key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found"))?;
+    done.apply(
+        &TaskPatch {
+            status: Some(TaskStatus::Done),
+            ..Default::default()
+        },
+        &crate::time::now_iso(),
+    );
+    tasks.upsert(done.clone());
+    Ok(done)
 }
 
 #[cfg(test)]

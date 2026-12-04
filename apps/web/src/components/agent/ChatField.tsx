@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
+import type { GeneralSettingsView } from '@fluid-coding/contracts';
 import { AgentControls } from './AgentControls';
 import { ChatComposer, type ChatComposerActions, type ChatComposerView } from './ChatComposer';
 
@@ -10,7 +10,7 @@ export interface ChatFieldView extends ChatComposerView {
 }
 
 export interface ChatFieldActions extends ChatComposerActions {
-  onProvider(id: LlmProviderId): void;
+  onAgent(agentId: string): void;
   onModel(model: string): void;
   onStop?(): void;
 }
@@ -18,9 +18,6 @@ export interface ChatFieldActions extends ChatComposerActions {
 export interface ChatFieldControls {
   settings: GeneralSettingsView | null;
   files: string[];
-  /** Team picker chips and whether a team is chosen (dock only). */
-  teamChips?: ReactNode;
-  teamActive?: boolean;
 }
 
 interface ChatFieldProps {
@@ -57,9 +54,8 @@ export function ChatField({ view, actions, controls, attach }: ChatFieldProps) {
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext,
             contextDisabled,
-            teamChips: controls.teamChips, teamActive: controls.teamActive,
             sendTitle, sendAriaLabel }}
-          actions={{ onProvider: actions.onProvider, onModel: actions.onModel,
+          actions={{ onAgent: actions.onAgent, onModel: actions.onModel,
             onToggleContext: () => setShowContext((open) => !open), onRun: actions.onSubmit,
             onStop: actions.onStop }}
         />

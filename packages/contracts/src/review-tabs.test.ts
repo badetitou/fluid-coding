@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { reviewTabCatalogSchema } from './index';
 
-// Shared with the Rust tests in `fluid-core` (`plugins/review_tab/tests.rs`).
+// Shared with the Rust test in `fluid-core` (`plugins/view_tests.rs`).
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/contracts');
 
 function loadFixture(): unknown {
@@ -12,26 +12,33 @@ function loadFixture(): unknown {
 }
 
 describe('review tabs contract', () => {
-  it('parses the shared fixture: built-ins first, then project plugins and errors', () => {
+  it('parses the shared fixture: built-in views first, then installed ones and refusals', () => {
     const parsed = reviewTabCatalogSchema.parse(loadFixture());
     expect(parsed.tabs.map((tab) => tab.id)).toEqual([
       'changes',
-      'structure',
-      'structure-graph',
       'analysis',
-      'core-structure',
+      'structure-matrix',
+      'structure-graph',
+      'my-graph',
+      'nope-view',
     ]);
-    expect(parsed.tabs[1]).toMatchObject({ kind: 'structure', source: 'builtin' });
-    expect(parsed.tabs[1]?.capabilities).toContain('model:analysis');
-    expect(parsed.tabs[2]).toMatchObject({ kind: 'structure-graph', source: 'builtin' });
-    expect(parsed.errors[0]?.code).toBe('missingCapability');
+    expect(parsed.tabs[1]).toMatchObject({ renderer: 'session-analysis', source: 'builtin', bound: true });
+    expect(parsed.tabs[4]).toMatchObject({
+      renderer: 'structure-graph',
+      binding: { analysis: 'structure', result: 'graph' },
+      source: 'installed',
+    });
+    expect(parsed.tabs[5]).toMatchObject({ bound: false });
+    expect(parsed.tabs[5]?.renderer).toBeUndefined();
+    expect(parsed.tabs[5]?.unboundReason).toContain('nope');
+    expect(parsed.errors[0]?.code).toBe('invalidJson');
   });
 
-  it('rejects an unknown kind and an id that is not a URL segment', () => {
-    const tab = { id: 'x', version: '1.0.0', title: 'X', kind: 'structure', capabilities: [], source: 'project' };
+  it('rejects an unknown renderer and an id that is not a URL segment', () => {
+    const tab = { id: 'x', version: '1.0.0', title: 'X', renderer: 'session-analysis', source: 'installed', bound: true };
     expect(reviewTabCatalogSchema.safeParse({ tabs: [tab] }).success).toBe(true);
-    expect(reviewTabCatalogSchema.safeParse({ tabs: [{ ...tab, kind: 'structure-graph' }] }).success).toBe(true);
-    expect(reviewTabCatalogSchema.safeParse({ tabs: [{ ...tab, kind: 'graph' }] }).success).toBe(false);
+    expect(reviewTabCatalogSchema.safeParse({ tabs: [{ ...tab, renderer: 'structure' }] }).success).toBe(false);
+    expect(reviewTabCatalogSchema.safeParse({ tabs: [{ ...tab, renderer: 'graph' }] }).success).toBe(false);
     expect(reviewTabCatalogSchema.safeParse({ tabs: [{ ...tab, id: '../x' }] }).success).toBe(false);
   });
 });

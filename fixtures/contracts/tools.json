@@ -1,29 +1,5 @@
 [
   {
-    "name": "get_matrix",
-    "summary": "Layer × domain matrix for the active workspace.",
-    "access": "read",
-    "params": ""
-  },
-  {
-    "name": "get_entity",
-    "summary": "One entity by stable key, with tags and note.",
-    "access": "read",
-    "params": "key"
-  },
-  {
-    "name": "get_relations",
-    "summary": "Relations of one entity, incoming or outgoing.",
-    "access": "read",
-    "params": "key, direction?"
-  },
-  {
-    "name": "get_impact",
-    "summary": "Changed and distance-weighted impacted cells.",
-    "access": "read",
-    "params": ""
-  },
-  {
     "name": "get_changes",
     "summary": "Working-tree diffs of the active project, per file.",
     "access": "read",
@@ -31,13 +7,7 @@
   },
   {
     "name": "get_checks",
-    "summary": "Server-derived index and tag checks.",
-    "access": "read",
-    "params": ""
-  },
-  {
-    "name": "list_tags",
-    "summary": "Durable tag assignments with provenance and status.",
+    "summary": "Server-derived index checks.",
     "access": "read",
     "params": ""
   },
@@ -64,12 +34,6 @@
     "summary": "Stored patch proposals awaiting review.",
     "access": "read",
     "params": ""
-  },
-  {
-    "name": "upsert_tag",
-    "summary": "Upsert a durable tag; the server accepts any status except rejected.",
-    "access": "write",
-    "params": "id?, target, tags, provenance, status?"
   },
   {
     "name": "propose_patch",

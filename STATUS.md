@@ -39,11 +39,7 @@ Updated: 2026-12-03
 
 ## Works
 
-- **Structure graph tab (#238, [docs/contracts/code-graph-view.md](./docs/contracts/code-graph-view.md))**: `GET /api/code-graph`
-  projects the active workspace's `CodeGraph` into nodes (each with its matrix cell id) and index edges, built once per
-  generation and cached as JSON. The `structure-graph` review tab draws it as a virtualized node list with the
-  `/api/impact` overlay (changed cells and distance, joined on the same cell id as the matrix) and an inspector that
-  reads the loaded node. Not done: a 2D canvas layout, edge drawing, and the edit of the graph from the UI.
+- **Reset R1 (ADR-0063)**: the code graph, structure matrix, tags, teams, narrative, miller and fluid-wasm were deleted; the task workflow, forge, session analysis, pairing and plugins remain.
 - **Structure matrix tab (#237)**: `GET /api/structure/matrix` runs the pinned `structure` bridge on the branch under
   review (or the active project), caches the result under the clean `HEAD` commit (a dirty checkout is analysed on every
   request), and maps a missing or old Structure to 422 `structure_not_installed` / `structure_unsupported_version`. The

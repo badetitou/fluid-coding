@@ -11,7 +11,8 @@ import type { CommandDrafts, TracingDraft } from './model';
 export interface GeneralSettingsController {
   view: GeneralSettingsView | null;
   drafts: CommandDrafts;
-  selected: LlmProviderId | null;
+  /** The default agent id from the registry. */
+  defaultAgent: string | null;
   saving: boolean;
   saved: boolean;
   error: string | null;
@@ -29,7 +30,7 @@ export interface GeneralSettingsController {
   /** Optional for embedders that do not surface the Changes view mode. */
   changesViewMode?: ChangesViewMode;
   setChangesViewMode?(mode: ChangesViewMode): void;
-  select(id: LlmProviderId): void;
+  select(agentId: string): void;
   setCommand(id: LlmProviderId, command: string): void;
 }
 
@@ -37,7 +38,7 @@ type ReadFields = Pick<
   GeneralSettingsController,
   | 'view'
   | 'drafts'
-  | 'selected'
+  | 'defaultAgent'
   | 'theme'
   | 'railPosition'
   | 'tracing'
@@ -50,7 +51,7 @@ export function controllerFields(state: GeneralSettingsState | null): ReadFields
   return {
     view: state ? pendingView(state) : null,
     drafts: state?.drafts ?? {},
-    selected: state?.selected ?? null,
+    defaultAgent: state?.defaultAgent ?? null,
     theme: state?.theme,
     railPosition: state?.railPosition,
     tracing: state?.tracing,

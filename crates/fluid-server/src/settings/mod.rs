@@ -1,7 +1,7 @@
 //! General, machine-level settings. Project-specific settings stay in `.fluid-coding/project.json`.
 //!
-//! LLM selection drives the in-app Fluid Agent, but it never changes deterministic facts or writes
-//! to a repo. The process boundary stays in the agent adapter.
+//! The default agent and the provider commands drive agent runs, but never change deterministic
+//! facts or write to a repo. The process boundary stays in the agent adapter.
 
 pub(crate) mod model;
 pub(crate) mod opencode;
@@ -15,9 +15,8 @@ mod store_tests;
 
 pub(crate) use model::{
     GeneralSettings, GeneralSettingsPatch, ModelCatalog, apply_patch, claude_models,
-    provider_label, selected_command,
 };
 pub(crate) use store::{read, write};
 #[cfg(test)]
 pub(crate) use view::settings_path_in;
-pub(crate) use view::{GeneralSettingsView, general_settings_path, view};
+pub(crate) use view::{AgentChoice, GeneralSettingsView, general_settings_path, view};

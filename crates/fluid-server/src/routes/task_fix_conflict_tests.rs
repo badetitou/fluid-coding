@@ -23,7 +23,7 @@ async fn a_fix_runs_the_agent_on_the_merge_conflict_in_the_task_worktree() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{sent}");
-    assert_eq!(sent["agent"], "fluid");
+    assert_eq!(sent["agent"], "opencode");
 
     let session = settled_session(
         &state,

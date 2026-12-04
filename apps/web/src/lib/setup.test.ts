@@ -85,8 +85,8 @@ describe('deterministic setup helpers', () => {
       remoteUrl: 'https://github.com/badetitou/Model.git',
     });
     expect(proposal.repos[0]?.path).toBeUndefined();
-    expect(proposal.plugins[0]).toMatchObject({ id: 'pharo-live', enabled: true });
-    expect(proposal.permissions).toEqual(['network:out', 'process:spawn']);
+    expect(proposal.plugins).toEqual([]);
+    expect(proposal.permissions).toEqual([]);
   });
 
   it('keeps guided proposals deterministic with the registry plugin ids', () => {
@@ -152,20 +152,11 @@ describe('validating LLM-shaped input', () => {
 });
 
 describe('explicit permissions', () => {
-  it('uses the permissions declared by the remote proposal', () => {
-    const remote = mockSetupProposal({
-      mode: 'guided',
-      guided: {
-        name: 'Model',
-        root: '~/.fluid-coding/projects/model',
-        kind: 'pharo',
-        pharoConfig: { mode: 'plexus', command: ['npx', '@evref-bl/plexus'], project: '.' },
-        repos: [{ repoKey: 'model', remoteUrl: 'https://github.com/badetitou/Model.git' }],
-        languages: ['pharo'],
-        plugins: [],
-        trust: 'task',
-        taskProvider: 'github',
-      },
+  it('uses the permissions declared by the proposal', () => {
+    const remote = validateProposal({
+      ...guidedProposal(),
+      plugins: [{ id: 'mcp-tools', enabled: true, reason: 'chosen' }],
+      permissions: ['network:out', 'process:spawn'],
     });
     expect(requiredPermissions(remote, mockSetupPlugins())).toEqual([
       'network:out',
@@ -176,7 +167,7 @@ describe('explicit permissions', () => {
     ]);
     const disabled = togglePlugin(
       remote,
-      'pharo-live',
+      'mcp-tools',
       mockSetupPlugins().map((plugin) => plugin.id),
       mockSetupPlugins(),
     );

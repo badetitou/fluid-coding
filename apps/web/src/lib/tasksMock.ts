@@ -40,6 +40,6 @@ export function buildLocalTask(draft: TaskDraft, existing: readonly Task[], now:
     assignees: [],
     createdAt: now,
     updatedAt: now,
-    links: { symbols: [], cells: [], changes: [], pullRequests: [] },
+    links: { changes: [], pullRequests: [] },
   });
 }

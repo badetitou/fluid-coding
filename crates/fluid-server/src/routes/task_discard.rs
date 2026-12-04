@@ -5,8 +5,8 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use fluid_core::BranchDeleteError;
 use fluid_core::{Task, TaskPatch, TaskSource, TaskStatus};
-use fluid_index::BranchDeleteError;
 
 use super::branches::remove_branch;
 use crate::{AppState, error::ApiError};
@@ -49,11 +49,12 @@ async fn remove_branch_or_gone(
     project: &fluid_core::Project,
     branch: &str,
 ) -> Result<(), ApiError> {
-    let base = state.workspace().await.impact.base.clone();
+    let base = state.workspace().await.base.clone();
     let blocking_project = project.clone();
     let wanted = branch.to_string();
+    let repository = state.repository().await?;
     let exists = tokio::task::spawn_blocking(move || {
-        match fluid_index::preview_branch_delete(&blocking_project, &base, &wanted) {
+        match repository.preview_branch_delete(&blocking_project, &base, &wanted) {
             Err(BranchDeleteError::UnknownBranch(_)) => Ok(false),
             Err(error) => Err(error),
             Ok(_) => Ok(true),

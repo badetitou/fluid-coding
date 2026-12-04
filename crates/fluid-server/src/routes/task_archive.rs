@@ -5,7 +5,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{ForgeKind, Task, TaskPatch, TaskSource, TaskStatus};
+use fluid_core::{Task, TaskPatch, TaskSource, TaskStatus};
 
 use crate::{AppState, error::ApiError};
 
@@ -29,25 +29,27 @@ pub(crate) async fn archive(
             let archived = super::task_local::patch_local(&state, &mut tasks, &key, &patch).await?;
             return Ok(Json(archived));
         }
-        TaskSource::Github => ForgeKind::GitHub,
-        TaskSource::Gitlab => ForgeKind::GitLab,
+        source => source
+            .forge()
+            .ok_or_else(|| ApiError::internal("task source has no forge"))?,
     };
     let slug = forge_slug(&task.key)
         .ok_or_else(|| ApiError::bad_request("task key has no repository reference"))?;
     let number = task
         .number
         .ok_or_else(|| ApiError::bad_request("forge task has no issue number"))?;
-    state
-        .forge()
-        .close_issue(kind, slug, number)
+    let forge = crate::forge::bind(&state, kind)
         .await
-        .map_err(|error| {
-            tracing::warn!(task = %task.key, %error, "closing forge issue failed");
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    forge.close_issue(slug, number).await.map_err(|error| {
+        tracing::warn!(task = %task.key, %error, "closing forge issue failed");
+        ApiError::forge(error, |error| {
             ApiError::bad_gateway(format!(
                 "could not close {} on the forge: {error}",
                 task.key
             ))
-        })?;
+        })
+    })?;
     let mut closed = task;
     closed.status = TaskStatus::Done;
     tasks.upsert(closed.clone());

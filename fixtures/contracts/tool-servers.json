@@ -1,0 +1,10 @@
+{
+  "servers": [
+    {
+      "pluginId": "pharo",
+      "name": "pharo",
+      "command": "npx --yes @evref-bl/plexus mcp --project ."
+    }
+  ],
+  "refusal": "tool server `docs`: `docs-mcp` is not on PATH; install it or change the command it is configured with"
+}

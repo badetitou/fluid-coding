@@ -46,13 +46,15 @@ pub(crate) async fn task_checks(
     if !target.connected {
         return Ok(Json(TaskChecks::default()));
     }
-    let checks = state
-        .forge()
+    let forge = crate::forge::bind(&state, target.kind)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    let checks = forge
         .linked_check_states(&target.slug, &tasks)
         .await
         .map_err(|error| {
             tracing::warn!(%error, "forge: cannot read the board's CI states");
-            ApiError::bad_gateway(error.to_string())
+            ApiError::forge(error, ApiError::bad_gateway)
         })?;
     Ok(Json(TaskChecks { checks }))
 }

@@ -19,7 +19,7 @@ pub(crate) async fn list(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<WorktreeView>>, ApiError> {
     let workspace = state.workspace().await;
-    let base = workspace.impact.base.clone();
+    let base = workspace.base.clone();
     let project = {
         let registry = state.inner.projects.read().await;
         if !registry.is_configured() {
@@ -36,7 +36,8 @@ pub(crate) async fn list(
         .values()
         .map(|task| task.key.clone())
         .collect();
-    let entries = tokio::task::spawn_blocking(move || fluid_index::list_worktrees(&project, &base))
+    let repository = state.repository().await?;
+    let entries = tokio::task::spawn_blocking(move || repository.list_worktrees(&project, &base))
         .await
         .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))?
         .map_err(|error| {

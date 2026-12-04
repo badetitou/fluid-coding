@@ -5,8 +5,9 @@ use std::{collections::BTreeMap, fmt};
 use serde::{Deserialize, Serialize};
 
 use super::providers::{
-    DEFAULT_THEME, is_known_provider, is_known_theme, is_pre_acp_command, is_removed_provider,
-    is_valid_model_name, pre_acp_model, provider_takes_model,
+    DEFAULT_THEME, LegacyAgent, TEST_DOUBLE_AGENT, is_known_provider, is_known_theme,
+    is_pre_acp_command, is_removed_provider, is_valid_agent_id, is_valid_model_name,
+    legacy_provider_agent, pre_acp_model, provider_takes_model,
 };
 
 /// Shell control characters that must never reach a command string.
@@ -40,8 +41,14 @@ pub enum ChangesViewMode {
 #[serde(rename_all = "camelCase")]
 pub struct GeneralSettings {
     pub version: u32,
+    /// The agent plugin that task start, intake and comment runs use when none is named
+    /// (ADR-0064).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub selected: Option<String>,
+    pub default_agent: Option<String>,
+    /// The provider id files written before the Agent port stored under `selected`. Read-only:
+    /// `sanitize` turns it into `default_agent` unless that is set, and it is never written back.
+    #[serde(default, rename = "selected", skip_serializing)]
+    pub legacy_selected: Option<String>,
     #[serde(default)]
     pub commands: BTreeMap<String, String>,
     /// The model chosen in the chat for each provider that takes one. Over ACP the adapter applies
@@ -66,6 +73,16 @@ pub struct GeneralSettings {
     pub changes_view_mode: ChangesViewMode,
 }
 
+/// The agent a legacy `selected` value means. A provider id maps to its built-in agent; a provider
+/// that has no agent (Copilot, DeepSeek Harness, removed Ollama) reads as no default.
+fn migrate_selected(selected: String) -> Option<String> {
+    match legacy_provider_agent(&selected) {
+        LegacyAgent::Agent(agent) => Some(agent.to_string()),
+        LegacyAgent::NoAgent => None,
+        LegacyAgent::NotAProvider => Some(selected),
+    }
+}
+
 fn default_theme() -> String {
     DEFAULT_THEME.to_string()
 }
@@ -78,7 +95,8 @@ impl Default for GeneralSettings {
     fn default() -> Self {
         Self {
             version: 1,
-            selected: None,
+            default_agent: None,
+            legacy_selected: None,
             commands: BTreeMap::new(),
             model_choices: BTreeMap::new(),
             theme: default_theme(),
@@ -120,12 +138,14 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
             settings.model_choices.insert(id, model);
         }
     }
-    // A saved Ollama selection reads as no selection; the UI asks the user to choose.
-    if let Some(id) = value.selected.filter(|id| !is_removed_provider(id)) {
-        if !is_known_provider(&id) {
+    // Whether the agent exists is the registry's question, answered when a run starts.
+    // An explicit `defaultAgent` always wins over the legacy `selected` of the same file.
+    let migrated = value.legacy_selected.and_then(migrate_selected);
+    if let Some(id) = value.default_agent.or(migrated) {
+        if !is_valid_agent_id(&id) {
             return None;
         }
-        settings.selected = Some(id);
+        settings.default_agent = Some(id);
     }
     if !is_known_theme(&value.theme) {
         return None;
@@ -142,13 +162,13 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneralSettingsPatch {
-    /// `null` clears the selection; an absent field leaves it untouched.
+    /// `null` clears the default agent; an absent field leaves it untouched.
     #[serde(
         default,
         deserialize_with = "deserialize_selected",
         skip_serializing_if = "Option::is_none"
     )]
-    pub selected: Option<Option<String>>,
+    pub default_agent: Option<Option<String>>,
     #[serde(default)]
     pub commands: BTreeMap<String, String>,
     /// Providers whose command override is dropped, so their own proposal applies again.
@@ -193,6 +213,7 @@ where
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsError {
     UnknownProvider(String),
+    InvalidAgent(String),
     UnknownTheme(String),
     InvalidCommand(String),
     InvalidModel(String),
@@ -203,6 +224,7 @@ impl fmt::Display for SettingsError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownProvider(id) => write!(formatter, "unknown LLM provider `{id}`"),
+            Self::InvalidAgent(id) => write!(formatter, "invalid agent id `{id}`"),
             Self::UnknownTheme(id) => write!(formatter, "unknown theme `{id}`"),
             Self::InvalidCommand(command) => {
                 write!(formatter, "invalid LLM command `{command}`")
@@ -252,9 +274,10 @@ pub fn apply_patch(
             }
         }
     }
-    if let Some(Some(id)) = &patch.selected {
-        if !is_known_provider(id) {
-            return Err(SettingsError::UnknownProvider(id.clone()));
+    if let Some(Some(id)) = &patch.default_agent {
+        // The scripted test double is never a user's default.
+        if !is_valid_agent_id(id) || id == TEST_DOUBLE_AGENT {
+            return Err(SettingsError::InvalidAgent(id.clone()));
         }
     }
     if let Some(id) = &patch.theme {
@@ -262,8 +285,8 @@ pub fn apply_patch(
             return Err(SettingsError::UnknownTheme(id.clone()));
         }
     }
-    if let Some(selected) = &patch.selected {
-        settings.selected = selected.clone();
+    if let Some(agent) = &patch.default_agent {
+        settings.default_agent = agent.clone();
     }
     if let Some(id) = &patch.theme {
         settings.theme = id.clone();

@@ -1,8 +1,6 @@
 import { type KeyboardEvent, type ReactNode } from 'react';
-import type { GeneralSettingsView, LlmProviderId } from '@fluid-coding/contracts';
-import { useTeamPicker } from '../../hooks/useTeamPicker';
+import type { GeneralSettingsView } from '@fluid-coding/contracts';
 import { ChatField } from './ChatField';
-import { TeamPicker } from './TeamPicker';
 import { MODE_HINT_ID } from './modeModel';
 import { shouldSendOnEnter } from './composerModel';
 
@@ -15,7 +13,7 @@ interface AgentRunFormState {
 
 interface AgentRunFormActions {
   onPrompt(value: string): void;
-  onProvider(id: LlmProviderId): void;
+  onAgent(agentId: string): void;
   onModel(model: string): void;
   onRun(): void;
   onStop(): void;
@@ -24,7 +22,6 @@ interface AgentRunFormActions {
 interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attach?: ReactNode; }
 
 export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
-  const team = useTeamPicker();
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (shouldSendOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
@@ -39,9 +36,8 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
         placeholder: 'Ask about the codebase, fix an issue, or review your changes…', describedBy: MODE_HINT_ID,
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}
       actions={{ onChange: actions.onPrompt, onSubmit: actions.onRun, onKeyDown: submitShortcut,
-        onProvider: actions.onProvider, onModel: actions.onModel, onStop: actions.onStop }}
-      controls={{ settings: state.settings, files: state.files,
-        teamChips: <TeamPicker picker={team} />, teamActive: team.team !== null }}
+        onAgent: actions.onAgent, onModel: actions.onModel, onStop: actions.onStop }}
+      controls={{ settings: state.settings, files: state.files }}
     />
   );
 }
