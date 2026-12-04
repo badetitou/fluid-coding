@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-26
+- Reset note: the Fluid Agent (ADR-0024, archived) was removed by [ADR-0063](./ADR-0063-reset-foundations.md); intake runs on the configured ACP agent.
 - Depends on: ADR-0011 (task tracking), ADR-0023 (forge issue creation), ADR-0024 (Fluid Agent)
 
 ## Context

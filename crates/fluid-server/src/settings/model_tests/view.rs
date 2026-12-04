@@ -17,6 +17,7 @@ fn config_round_trips_and_rejects_invalid_files() {
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
         changes_view_mode: ChangesViewMode::Tree,
+        forge_plugins: Default::default(),
         model_choices: BTreeMap::new(),
     };
     let text = serde_json::to_string(&settings).expect("serialize");
@@ -157,6 +158,7 @@ fn view_reports_detection_overrides_and_effective_command() {
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
         changes_view_mode: ChangesViewMode::Tree,
+        forge_plugins: Default::default(),
         model_choices: BTreeMap::new(),
     };
     let unchanged = view(&GeneralSettings::default(), None, &ModelCatalog::new());

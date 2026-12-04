@@ -1,0 +1,26 @@
+{
+  "view": [
+    {
+      "provider": "github",
+      "selected": "refforge",
+      "plugins": [
+        { "id": "forge:github", "label": "GitHub" },
+        { "id": "refforge", "label": "Ref forge" }
+      ],
+      "error": null
+    },
+    {
+      "provider": "gitlab",
+      "selected": "forge:gitlab",
+      "plugins": [{ "id": "forge:gitlab", "label": "GitLab" }],
+      "error": null
+    }
+  ],
+  "unavailable": {
+    "provider": "github",
+    "selected": "gone",
+    "plugins": [{ "id": "forge:github", "label": "GitHub" }],
+    "error": "the forge plugin gone is not installed or does not serve github"
+  },
+  "patch": { "forgePlugins": { "github": "refforge", "gitlab": null } }
+}

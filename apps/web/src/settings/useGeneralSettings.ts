@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ChangesViewMode,
+  ForgeKind,
   GeneralSettingsPatch,
   GeneralSettingsView,
   LlmProviderId,
@@ -21,6 +22,7 @@ import {
   announceRailPosition,
   generalSettingsExternalEvent,
 } from './events';
+import { forgePluginPatch } from './forgeChoices';
 import type { TracingDraft } from './model';
 import { controllerFields, type GeneralSettingsController } from './controllerFields';
 
@@ -142,6 +144,12 @@ export function useGeneralSettings(): GeneralSettingsController {
     (mode: ChangesViewMode) => applyChange({ kind: 'changesViewMode', mode }),
     [applyChange],
   );
+  // Saved at once, not optimistically: the server refuses a plugin that does not serve the provider
+  // and the picker keeps showing what is really in effect.
+  const setForgePlugin = useCallback(
+    (provider: ForgeKind, id: string) => persist(forgePluginPatch(provider, id)),
+    [persist],
+  );
   const setCommand = useCallback(
     (id: LlmProviderId, command: string) => applyChange({ kind: 'command', id, command }),
     [applyChange],
@@ -158,6 +166,7 @@ export function useGeneralSettings(): GeneralSettingsController {
     setTracing,
     setConfirmBranchDelete,
     setChangesViewMode,
+    setForgePlugin,
     setCommand,
   };
 }

@@ -9,7 +9,7 @@ The shared example is [`fixtures/contracts/chat-sessions.json`](../../fixtures/c
 - Session ids contain only ASCII letters, numbers, `-`, and `_`, and are at most 80 characters.
 - One file contains one conversation; each successful agent run appends one immutable turn.
 - Writes use a temporary sibling file followed by an atomic rename.
-- A turn records the user prompt, agent session id, factual messages, patch proposals, optional
-  narrative, and creation time.
+- A turn records the user prompt, agent session id, factual messages, patch proposals, and creation
+  time.
 - Project activation switches the store root. Histories never leak across configured projects.
 - Rename changes only the display title. Delete removes exactly one validated session file.

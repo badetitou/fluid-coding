@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-27
+- Reset note: ADR-0041, which it amends, is archived; streaming goes through the Agent port.
 - Deciders: Benoit (to validate)
 - Amends: ADR-0035 (task intake chat), ADR-0038 (shared chat field), ADR-0041 (streamed agent runs)
 

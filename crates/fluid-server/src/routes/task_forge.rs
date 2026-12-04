@@ -38,8 +38,10 @@ pub(super) async fn resolve(
         let providers = &project.settings.task_providers;
         providers.is_empty() || providers.iter().any(|item| item == name)
     };
-    let Some((kind, slug)) = forge::resolve_remote(state, &remote, requested, configured).await
-    else {
+    let resolved = forge::resolve_remote(state, &remote, requested, configured)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::internal))?;
+    let Some((kind, slug)) = resolved else {
         return Ok(None);
     };
     Ok(Some(ForgeTarget {

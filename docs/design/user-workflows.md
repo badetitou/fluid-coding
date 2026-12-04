@@ -1,5 +1,9 @@
 # User workflows and first-pages audit
 
+> **Historical.** An audit of the pre-reset UI (ADR-0063 removed Tags, Teams, Structure as a page, the
+> model health card and the "Fluid Agent" dispatcher it lists). The workflow itself is current in
+> [workflow.md](../workflow.md).
+
 Status: input for the designer (A/B mockups). Nothing here is implemented. Source: decisions up to ADR-0053,
 `STATUS.md`, `docs/workflow.md`, `docs/design/*` and a read of `apps/web/src` on 2026-11-30 (branch
 `claude/fluid-ux-accessibility`). The owner's complaint: fluid is good but hard to approach.

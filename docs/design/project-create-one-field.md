@@ -18,7 +18,7 @@ Create.
    Nothing to fill in.
 3. **Details** (collapsed `<details>`): name, suggested plugins, permissions, open questions. Opening it does not
    change the default; the proposal stays valid without touching it. A GitHub URL is the remote Pharo
-   front door: it proposes a metadata-only project with `pharo-live`, never a local scan.
+   front door: it proposes a metadata-only project (ADR-0052), never a local scan.
 4. **Create project** is the only primary action. It applies the proposal, writes `.fluid-coding/project.json`,
    activates the project, then goes to the map (same as today's apply).
 

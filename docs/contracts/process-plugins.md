@@ -25,6 +25,11 @@ An installed `.fluid/plugins/<id>/plugin.json` with `"runtime": "process"` and `
 | `provider` | Forge only, required: `github` or `gitlab`, the accounts the plugin serves. |
 | `host` | Forge only, optional: the host whose git remotes the plugin claims (`repository_slug`). |
 
+A bound Forge plugin serves a provider's accounts only when the user picks it: General settings
+`forgePlugins` (`{ "github": "<plugin id>" }`) names the plugin per provider, and an unset provider uses
+the built-in `forge:<provider>`. Saving a plugin that is not bound or does not declare that provider is a
+400 (`invalid_forge_plugin`); a chosen plugin that is later uninstalled is an error at use, never a fallback.
+
 The working directory of every call is the plugin directory. A manifest the kernel cannot run stays
 listed with `bound: false` and an `unboundReason` in `GET /api/plugins` (no command, command leaves the
 directory, Forge without `provider`, handshake refused, the plugin did not list its results).

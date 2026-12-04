@@ -8,7 +8,7 @@ shared chat field change. Extends [`home-now.md`](./home-now.md). Decision recor
 ## Purpose
 
 Home becomes the fastest place to create a task for the active project. A full-width bar, shaped like
-the agent dock's composer, takes one sentence. The Fluid Agent asks follow-ups if needed and proposes a
+the agent dock's composer, takes one sentence. The default agent asks follow-ups if needed and proposes a
 draft issue with sub-tasks; the user confirms with one click. The bar never writes a task on its own.
 
 It is not a second agent: it reuses `POST /api/tasks/intake` (ADR-0035) and `POST /api/tasks`.
@@ -101,7 +101,7 @@ Contract: `taskIntakeSetItemSchema`, `set` on the reply and `currentSet` on the 
 
 - No new endpoint, contract or Rust change.
 - Intake: `api.intakeTask(messages)`. Server errors come through as the message: a missing provider
-  gives the server's "the Fluid Agent is not available" text, which tells the user to pick a provider in
+  gives the server's "no default agent" text, which tells the user to pick an agent in
   Settings. A non-conforming reply is a typed 400 from the server.
 - Create: `createTaskWithSubtasks(api, draft, subtasks)` in `lib/taskCreation.ts`, extracted from
   `useTasksBoard.create`. The Board keeps its behaviour: `refresh`, select the new key, notice, close the

@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-30
+- Reset note: the Fluid Agent was removed by [ADR-0063](./ADR-0063-reset-foundations.md).
 - Deciders: Benoit (to validate)
 - Amends: ADR-0035 (task intake chat), ADR-0045 (streamed task intake)
 - Relates to: ADR-0044 (agent questions in dock), #111

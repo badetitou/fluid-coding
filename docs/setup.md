@@ -36,7 +36,7 @@ edits never overwrite what the user has already changed.
 
 1. Reads the local project index (`~/.fluid-coding/projects.json`) and the plugin registry.
 2. Scans the chosen directory: `.git`, `package.json`, `tsconfig.json`, `pom.xml`, `*.tonel`, README.
-3. Proposes a project with one row per repository, language providers and plugin choices with reasons.
+3. Proposes a project with one row per repository and plugin choices with reasons.
 4. Lets the user edit the proposal, answer questions and enable extra permissions explicitly.
 5. On **Apply**, writes `.fluid-coding/project.json`, updates the index, activates the project and
    opens the map.

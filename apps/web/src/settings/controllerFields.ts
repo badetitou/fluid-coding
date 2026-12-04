@@ -1,5 +1,6 @@
 import type {
   ChangesViewMode,
+  ForgeKind,
   GeneralSettingsView,
   LlmProviderId,
   RailPosition,
@@ -30,6 +31,8 @@ export interface GeneralSettingsController {
   /** Optional for embedders that do not surface the Changes view mode. */
   changesViewMode?: ChangesViewMode;
   setChangesViewMode?(mode: ChangesViewMode): void;
+  /** Optional for embedders that do not surface the forge plugin choice. */
+  setForgePlugin?(provider: ForgeKind, pluginId: string): void;
   select(agentId: string): void;
   setCommand(id: LlmProviderId, command: string): void;
 }

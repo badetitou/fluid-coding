@@ -36,5 +36,6 @@ pub(super) fn make_executable(path: &Path) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("executable");
 }
 
+mod forge;
 mod model;
 mod view;

@@ -8,6 +8,9 @@ It is the plugin id `refforge`, kind `forge`, serving one repository `acme/app`.
   ok        (default) answers every operation it offers
   dump      like ok, and writes what it saw to FILE: its argv, its environment and the token it
             received in the params, so a test can check the token reached the params only
+  log       like ok, and appends one JSON line per forge/* call to FILE: the method, the token it
+            received in the params, its argv and its environment (a test checks which calls
+            reached it and that the token stayed in the params)
   leak      writes the token to stderr and answers an error whose message holds it
   leakcut   writes the token across byte 4096 of stderr and exits 3
   leaklinecut  answers a non-JSON line with the token across its 120th character
@@ -59,6 +62,10 @@ def handle(request):
     method = request["method"]
     params = request.get("params", {})
     token = params.get("credentials", {}).get("token")
+    if MODE == "log" and FILE and method.startswith("forge/"):
+        line = {"method": method, "token": token, "argv": sys.argv, "env": dict(os.environ)}
+        with open(FILE, "a") as log:
+            log.write(json.dumps(line) + "\n")
     if MODE == "dump" and token is not None:
         with open(FILE, "w") as dump:
             json.dump({"argv": sys.argv, "env": dict(os.environ), "token": token, "params": params}, dump)

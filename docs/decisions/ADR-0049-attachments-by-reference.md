@@ -2,6 +2,7 @@
 
 - Status: proposed (implemented in PR #92, to validate)
 - Date: 2026-11-27
+- Reset note: ADR-0041, which it amends, is archived.
 - Deciders: Benoit (to validate)
 - Amends: ADR-0041 (streamed agent runs), ADR-0038 (shared chat field)
 

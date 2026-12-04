@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-25
+- Reset note: the narrative step was removed by [ADR-0063](./ADR-0063-reset-foundations.md).
 
 ## Context
 
