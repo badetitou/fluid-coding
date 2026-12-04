@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-25
+- Reset note: the code graph, tags and Miller columns it mentions were removed by [ADR-0063](./ADR-0063-reset-foundations.md); the multi-repo project model still applies.
 
 ## Context
 

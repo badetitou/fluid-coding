@@ -1,8 +1,9 @@
 # Reviewing GitHub PRs and GitLab MRs
 
 fluid-coding reviews **existing** pull requests (GitHub) and merge requests (GitLab) from connected
-accounts. Reviews are read-only: the app fetches review facts and maps them to a Change Brief, then
-runs the usual impact, risk and narrative pipeline. It never posts comments or approves anything.
+accounts. Reviews are read-only: the app fetches review facts and maps them to a Change Brief. It never
+posts comments or approves anything. Both providers are Forge plugins (`forge:github`, `forge:gitlab`)
+behind one `ForgePort` ([ADR-0064](./decisions/ADR-0064-kernel-ports.md)).
 
 See [ADR-0016](./decisions/ADR-0016-forge-accounts-and-review.md) for the contract and security model.
 
@@ -48,10 +49,10 @@ and the contract schemas reject any account response that contains one.
 - Device-code OAuth and PATs are supported; device sign-in is the default path. Both are read-only.
 - Read-only. `forge:write` is a declared future capability for comments and approvals; nothing can
   post to a forge yet.
-- GitHub and GitLab only; other forges need a new manifest and adapter.
+- GitHub and GitLab are built in; another forge is an installed `process` Forge plugin
+  ([process-plugins.md](./contracts/process-plugins.md)).
 - Reviews are mapped to Change Brief facts, not to a separate review model. Forge APIs do not give
-  symbol keys, so `symbols`, `cells` and `tags` in the mapped brief are empty; no symbols are guessed.
-- File patches are carried on `ForgeReviewDetail` but are not used as symbol evidence.
+  Model entity keys, so the brief carries files, checks and risk only.
 - No polling or webhook ingestion in this release: refresh the list to see new reviews.
 - Empty labels/usernames and PATs shorter than 8 characters are rejected before an account is saved.
 

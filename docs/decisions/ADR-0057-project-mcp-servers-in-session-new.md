@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-01
+- Reset note: ADR-0031 and ADR-0055 are archived and teams were removed by [ADR-0063](./ADR-0063-reset-foundations.md); MCP servers come from the Tools port.
 - Deciders: Benoit (to validate)
 - Amends: ADR-0031 §5 (config injection), builds on ADR-0052 (pharo projects) and ADR-0054 (ACP)
 

@@ -3,7 +3,7 @@
 Status: draft. Source of the flow: `docs/workflow.md` (target loop and Decisions). Only section 1 is
 implemented; sections 2 and 3 are next steps.
 
-## 1. Fluid Agent dock on narrow widths (implemented)
+## 1. Agent dock on narrow widths (implemented)
 
 Problem: at 800 px and below the dock stacked under the page at 72 vh and the Board shrank to a sliver.
 

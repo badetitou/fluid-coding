@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-02
+- Reset note: ADR-0059 is archived; review tabs are View plugins (ADR-0064).
 - Deciders: Benoit (to validate)
 - Relates to: ADR-0059 (review-tab plugins), AGENTS.md rules 4 (repository is the source of truth) and 6
   (contracts before prose)

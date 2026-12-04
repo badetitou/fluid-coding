@@ -27,8 +27,8 @@ server source that fills it, read once per request.
 | `nextTask` | task store: first `todo`, sorted by milestone (lexical string order, tasks without a milestone last), then number, then key. `Task` has no priority field, so priority is not in the order | yes, without priority |
 | `toReview.patches` | patch store minus `AppState.applied_patches` (written by `apply_patch` after all writes succeed, cleared when the matching `before <id>` checkpoint is restored). Serves id, taskKey, summary, file count; no age or +/- counts (proposals have no timestamp) | yes |
 | `toReview.checks` | checks for the current worktree | **deferred**, not served |
-| `reviewQueue` | tags with `status = proposed`, tasks `in_review` (counts + first 5). Orphaned tags are **deferred** (need a graph key set per request) | yes |
-| `modelHealth` | compact projection of the cached Model analysis (the same cache as `/api/model/analysis`) plus the cached cell impact from `/api/impact`; index / task-parse warnings stay in the separate `warnings` queue and are replaced on project switch | yes |
+| `reviewQueue` | tasks `in_review` (counts + first 5). Proposed and orphaned tags were removed by the reset (ADR-0063) | yes |
+| `modelHealth` | **removed by the reset (ADR-0063)**; index / task-parse warnings stay in the separate `warnings` queue and are replaced on project switch | no |
 
 Each field is independently nullable. A source that fails to read adds one entry to the top-level
 `errors: [{ field, message }]` (`field` is an enum of the aggregate's fields; today only `currentAgent`,
@@ -43,14 +43,14 @@ The aggregate `/api/now` is unchanged: one request, one Rust aggregate; the clie
 | Block | Shows | Fields used | Folds to one line when |
 |---|---|---|---|
 | **Working** | The current agent run (session title, status pill, provider, last activity, **Open conversation**) and the current task (key, title, status, milestone, branch, worktree with Copy, **Open worktree diff**) | `currentAgent`, `currentTask`, `errors[currentAgent]` | no agent and no task: "No agent run and no task in progress." |
-| **Needs you** | Pending patches grouped by task (**Review**, **Apply**), proposed tags and tasks in review as counted, expandable rows linking to `/tags` and `/tasks`. Subtitle "N to review" | `toReview.patches`, `reviewQueue` | all three counts are zero: "Nothing waiting for review." |
+| **Needs you** | Pending patches grouped by task (**Review**, **Apply**) and tasks in review as counted, expandable rows linking to the Board. Subtitle "N to review" | `toReview.patches`, `reviewQueue` | all three counts are zero: "Nothing waiting for review." |
 | **Next** | The next todo task, its labels, excerpt, "N more todo", **Start work** (primary when nothing is in progress), **Open in board** | `nextTask` | no todo task: "Nothing in todo." with a **New task** link |
 
 - A folded block is one dashed row (title, sentence, optional action), not a panel. The `#now-to-review`
   anchor stays on Needs you, folded or not, so the "waiting on you" pill still scrolls to it.
 - The source error for `currentAgent` keeps the Working panel open with the message and **Retry**.
 - No "not available yet" line is rendered. `currentTask.changedFiles`, `currentTask.lastCheckpoint`,
-  `toReview.checks` and orphaned tags stay out of the page until the server serves them.
+  `toReview.checks` stay out of the page until the server serves them.
 - Left out of Home: model health (it stays on Structure, which reads `/api/model/analysis`; the
   `modelHealth` and `warnings` fields remain in the aggregate for now, unused by Home) and the header links
   to change review and the Tasks board, which duplicate the rail.
@@ -67,7 +67,7 @@ Desktop (≥ 1180 px content): two columns. Left = **Now** (1, 2, 4), right = **
 Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 → 6.
 
 ### 1. Current agent
-- Fields: provider (`agent`, e.g. `claude` via Fluid Agent), session title, linked task key, elapsed
+- Fields: provider (`agent`, e.g. `claude-code`, the default agent), session title, linked task key, elapsed
   time since the run started (or "last activity 4 min ago" when idle), status pill
   `running | waiting | done | failed`, turn count, trust mode.
 - Actions: **Open conversation** (opens the agent dock on that session), **Stop** (running only).
@@ -95,8 +95,7 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 �
 - Empty: "Nothing waiting for review." (positive tone, no illustration).
 
 ### 5. Review queue
-- Three counted rows, each expandable to at most 5 items: proposed tags (target + confidence bar),
-  tasks `in_review`, orphaned tags. Link "Review →" to `/tags` and `/tasks`.
+- One counted row, expandable to at most 5 items: tasks `in_review`. Link "Review →" to the Board.
 - Empty: the section collapses to a single line "Queue empty".
 
 ### 6. Model health (collapsed by default)
@@ -131,8 +130,7 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 �
 - **Until W2 (task persistence + status vocabulary):** `nextTask` ordering by priority, **Mark in
   review**, a `parked`/`blocked` status. `currentTask`, `nextTask` and the `in_review` queue are served
   now: they only use `todo`, `in_progress` and `in_review`, which survive ADR-0032.
-- **Not served yet:** `currentTask.changedFiles`, `currentTask.lastCheckpoint`, `toReview.checks`,
-  orphaned tags.
+- **Not served yet:** `currentTask.changedFiles`, `currentTask.lastCheckpoint`, `toReview.checks`.
 - Worktree-scoped checks: shown when the checks runner accepts a root; until then the card says
   "checks: main checkout".
 

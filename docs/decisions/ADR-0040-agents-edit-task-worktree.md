@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-27
+- Reset note: ADR-0007 and ADR-0031 are archived and the MCP server of ADR-0031 was removed by [ADR-0063](./ADR-0063-reset-foundations.md); tools come from the Tools port.
 - Deciders: Benoit (to validate)
 - Amends: [ADR-0029](./ADR-0029-start-work-task-worktree.md) (Start Work trust), the
   "adapters never write repository files" note in `crates/fluid-server/src/agents/mod.rs`

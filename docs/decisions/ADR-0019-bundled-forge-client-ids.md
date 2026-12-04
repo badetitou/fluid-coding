@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-25
-- Amends: [ADR-0017](./ADR-0017-github-device-flow-and-issues.md),
+- Amends: [ADR-0017](./archive/ADR-0017-github-device-flow-and-issues.md),
   [ADR-0018](./ADR-0018-forge-device-flow-and-issue-sync.md)
 
 ## Context

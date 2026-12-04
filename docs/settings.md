@@ -37,9 +37,9 @@ named, if any, becomes the chat's model choice for that provider.
   executable bit (on Unix); directories and non-executable files are ignored.
 - **Overrides** replace the default command for one provider. Commands are plain argv tokens:
   blank values and shell metacharacters (`; & | $ \` newlines quotes `< >`) are rejected.
-- **Selection** chooses the provider used by the Fluid Agent in the dock; with no selection the
-  settings view still shows the documented `claude -p` as a display fallback, but the agent refuses
-  to run until a provider is chosen explicitly ([ADR-0024](./decisions/ADR-0024-fluid-agent-selected-provider.md)).
+- **Default agent** (`defaultAgent`) is the agent plugin a run uses when it names none. With no default,
+  or one that is unregistered or unbound, a run is refused with a typed error until an agent is chosen
+  ([ADR-0054](./decisions/ADR-0054-agents-through-acp.md), ADR-0064).
 - **Navigation rail**: the left/right position is a machine-level General setting. It is applied to
   the shell as soon as it changes and persists with the other General values; no reload is needed.
 - **Changes view**: `changesViewMode` (`list` or `tree`, `list` by default) chooses how the Changes
@@ -105,7 +105,6 @@ project proposal to the filesystem. The read endpoint is `GET /api/settings/proj
 
 Forge accounts and agent sessions/conversations are outside the General/Project split: forge
 connections are managed from their own surface and agent work happens in the dock and on the Agents
-tab. Agent teams (`.fluid/teams.json`) have their own **Teams** rail view, just above the Settings
-gear, not a Settings tab. Language providers and performance budgets also belong to their own surfaces. General settings
-contain only machine-level provider commands and selection, theme, rail position and tracing flags;
+tab. Plugins have their own **Plugins** page. General settings
+contain only machine-level agent commands and the default agent, theme, rail position and tracing flags;
 the Project tab is read-only and holds no machine-level secrets or overrides.

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-26
+- Reset note: the Fluid Agent was removed by [ADR-0063](./ADR-0063-reset-foundations.md).
 - Deciders: Benoit
 - Depends on: ADR-0035 (task intake chat)
 

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-25
+- Reset note: the narrative pipeline and the `symbols`/`cells`/`tags` review data were removed by [ADR-0063](./ADR-0063-reset-foundations.md); accounts and reviews still apply.
 - Amended by: [ADR-0021](./ADR-0021-forge-home-outside-workspace.md) (forge secret store path), and
   below (#209, opening a pull request)
 

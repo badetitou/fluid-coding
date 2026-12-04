@@ -7,10 +7,9 @@ record the result in the PR.
 
 | Path | Budget | How |
 | --- | --- | --- |
-| Cached matrix API p95 | < 20 ms | `cargo bench -p fluid-core` + local smoke |
-| Impact, 100k LOC graph p95 | < 100 ms | criterion fixture |
-| Code graph view projection, 20k entities | < 50 ms per generation (measured ~5 ms) | `cargo bench -p fluid-core --bench graph_view` |
-| Incremental re-index, one file | < 2 s | integration test with a temp repo |
+| Cached Structure matrix API p95 | < 20 ms | local smoke on a cached generation |
+| Structure classify + matrix + graph, full Model | < 150 ms (measured ~32 ms) | `cargo bench -p fluid-index --bench structure_matrix` |
+| Incremental Model update, one file | < 2 s | `cargo test -p fluid-index --release measure_on_this_repository -- --ignored --nocapture` |
 | Cold server start, small repo | < 150 ms | `hyperfine ./target/release/fluid-server --check` |
 | First contentful paint, local | < 300 ms | Playwright trace, throttled CPU 4× |
 | Initial JS, gzip | < 160 KB (ADR-0053) | `scripts/check-bundle.mjs` |
@@ -23,13 +22,13 @@ record the result in the PR.
 The `@xyflow/react` v13 chunk for the lazy `/analysis` route is excluded from the 160 KB initial JS
 budget; its gzip size is still recorded in the PR when the chunk lands.
 
-WASM adds: one transfer of the graph per generation, no per-cell crossing, worker-owned instance,
-and a hard cap of 50 ms main-thread work per interaction.
+WASM plugins (ADR-0064 R4h) run in the server under fuel, memory, wall-clock and size limits; the Model
+snapshot is copied once per call. wasmtime adds 5.9 MB (+31%) to the release server binary.
 
 ## Rules
 
 1. No N+1 requests. Batch by generation or selection.
-2. No graph computation in React. The server or wasm worker computes; the client renders.
+2. No graph computation in React. The server computes; the client renders.
 3. Virtualize lists over 100 rows and draw only visible map cells.
 4. Stream long jobs with SSE; return a job id immediately.
 5. Cache by `(generation, query)`; bump generation on any index mutation.
@@ -67,8 +66,7 @@ SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed o
 | classify + matrix (members, kind edges) + graph | about 32 ms, 361 cells | < 150 ms |
 | Impact of a change set (`structure_model::impact`, 3 hops) | not benchmarked; one diff plus one propagation | < 50 ms on a 20-file change |
 
-Not measured yet. The scaffold has no benchmark harness. First task: add criterion benches for
-`build_matrix` and `analyze_impact`, and the bundle check after the first web build.
+The bundle check is `node scripts/check-bundle.mjs` after `pnpm build` (143.3 KiB of 160 KiB at R4e).
 
 The canvas gate is **not measured yet**; it stays a target until the Playwright rAF trace runs during
 dogfood. A first criterion run of `build_session_graph` on 10k spans came in around 5.4 ms with

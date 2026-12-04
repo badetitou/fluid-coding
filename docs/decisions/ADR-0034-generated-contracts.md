@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-26
+- Reset note: `fluid-wasm` and the tags, matrix and code-graph contracts were removed by [ADR-0063](./ADR-0063-reset-foundations.md); generation from Rust wire structs still applies.
 - Deciders: Benoit
 
 ## Context

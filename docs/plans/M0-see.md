@@ -1,6 +1,10 @@
 # M0/POC — See, task, edit, review
 
-Status: proposed, 2026-11-25. Scope superseded by [ADR-0012](../decisions/ADR-0012-poc-scope.md):
+> **Historical.** Written before the reset (ADR-0063). The code graph, tags, Miller columns, language
+> providers and narrative it plans were removed; read [architecture.md](../architecture.md) for what
+> exists. Kept for the record of the first POC.
+
+Status: proposed, 2026-11-25. Scope superseded by [ADR-0012](../decisions/archive/ADR-0012-poc-scope.md):
 the first POC is the installed, dogfoodable loop, not a read-only viewer.
 
 ## Goal

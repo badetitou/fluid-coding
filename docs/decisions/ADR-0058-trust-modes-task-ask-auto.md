@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-01
+- Reset note: ADR-0007, which it amends, is archived; this ADR now sets the trust default.
 - Deciders: Benoit (to validate)
 - Amends: ADR-0007 (default trust `propose`), ADR-0040 (access table), ADR-0035 (task intake)
 

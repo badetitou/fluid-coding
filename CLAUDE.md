@@ -14,17 +14,25 @@ before any change. Boundary changes become an ADR in `docs/decisions/`.
 - `cargo check -p fluid-core --target wasm32-unknown-unknown` — required when `fluid-core` changed
 - `pnpm -r typecheck` and `pnpm test` — web and contracts
 - `node scripts/check-bundle.mjs` — bundle budget (needs `pnpm build` first)
+- `pnpm contracts:gen` — regenerate the ts-rs TypeScript types; CI rejects drift
+- `cargo bench -p fluid-index --bench structure_matrix` — Structure budget
+- `bash fixtures/wasm/build.sh` — rebuild the reference WASM plugin
 - `pnpm dev` (web) · `cargo run -p fluid-server` (API) · `bash scripts/install-local.sh` (macOS app)
 
 ## Map
 
-- `crates/fluid-core` — pure domain (no I/O, no async, must compile to wasm32)
-- `crates/fluid-index` — filesystem, git, project scanning (I/O lives here)
-- `crates/fluid-server` — axum routes, task/chat/patch stores; ≤300 lines per module
-- `crates/fluid-wasm`, `crates/fluid-cli` — wasm facade; native shell with embedded web assets
-- `packages/contracts` — zod contracts; shared fixtures in `fixtures/`
+- `crates/fluid-core` — pure domain: the six port traits, manifests, registry, wire types, tasks, sessions
+  (no I/O, no async, must compile to wasm32)
+- `crates/fluid-index` — the git runner, `ModelIndex` (badetitou/model), Structure analysis, task files
+  (I/O lives here)
+- `crates/fluid-server` — axum routes, app state, registry build, ACP runs, forge, marketplace, and the
+  process (`process_plugin/`) and wasm (`wasm_plugin/`) runtimes; ≤300 lines per module
+- `crates/fluid-cli` — native macOS shell with embedded web assets
+- `packages/contracts` — generated and zod contracts; shared fixtures in `fixtures/contracts/`
 - `apps/web/src` — `pages/`, `components/`, `api/` (typed client), `themes/`, `styles.css`
-- `docs/design/` — shell and page specs; `docs/quality/performance.md` — budgets
+- `docs/architecture.md` — the kernel; `docs/contracts/` — wire, process and wasm plugin contracts;
+  `docs/decisions/` — ADRs in force (`archive/` is history); `docs/design/` — shell and page specs;
+  `docs/quality/performance.md` — budgets
 
 ## Rules
 

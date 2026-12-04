@@ -1,5 +1,8 @@
 # UI readability and dockable spaces — audit and proposal
 
+> **Historical.** An audit of the pre-reset shell. The Tags, Teams and Code pages it names were removed by
+> the reset (ADR-0063); the rail is now Home, Board, Review, Plugins and Settings.
+
 Status: proposal. Source: a designer audit and an adversarial review of the shell, on 2026-11-30, at 320, 375,
 768, 812×375, 901, 1024, 1280, 1440 and 1920 px, on local demo data (API down). Nothing here is implemented yet.
 
