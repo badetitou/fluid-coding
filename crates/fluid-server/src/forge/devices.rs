@@ -15,6 +15,8 @@ use serde::Serialize;
 use super::{BoundForge, forge_error};
 
 const DEFAULT_INTERVAL: u64 = 5;
+/// A device code never lives longer than an hour here, whatever the forge claims.
+const MAX_EXPIRES_IN: u64 = 3600;
 
 #[derive(Debug)]
 struct Pending {
@@ -92,20 +94,25 @@ impl BoundForge<'_> {
     pub(crate) async fn device_start(&self) -> Result<DeviceStart, ForgeError> {
         let grant = self.plugin.device_start().await?;
         let id = random_hex(16)?;
+        // The lifetime comes from the forge: cap it so a huge value cannot overflow the clock.
+        let expires_in = grant.expires_in.min(MAX_EXPIRES_IN);
+        let expires_at = Instant::now()
+            .checked_add(Duration::from_secs(expires_in))
+            .ok_or_else(|| forge_error("invalid sign-in lifetime"))?;
         self.service.devices.lock()?.insert(
             id.clone(),
             Pending {
                 kind: self.kind(),
                 device_code: grant.device_code,
                 interval: grant.interval,
-                expires_at: Instant::now() + Duration::from_secs(grant.expires_in),
+                expires_at,
             },
         );
         Ok(DeviceStart {
             id,
             user_code: grant.user_code,
             verification_uri: grant.verification_uri,
-            expires_in: grant.expires_in,
+            expires_in,
             interval: grant.interval,
         })
     }
@@ -166,5 +173,58 @@ impl BoundForge<'_> {
                 Ok(DevicePoll::ended("expired"))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use fluid_core::{
+        DeviceGrant, ForgeFuture, ForgeKind, ForgePort, PluginManifest, Task, forge_manifest,
+    };
+    use serde_json::Value;
+
+    use super::*;
+    use crate::forge::ForgeService;
+
+    /// A plugin whose forge claims an absurd sign-in lifetime.
+    struct Forever;
+
+    impl ForgePort for Forever {
+        fn manifest(&self) -> PluginManifest {
+            forge_manifest(ForgeKind::GitHub)
+        }
+        fn kind(&self) -> ForgeKind {
+            ForgeKind::GitHub
+        }
+        fn repository_slug(&self, _remote: &str) -> Option<String> {
+            None
+        }
+        fn issue_task(&self, _slug: &str, _issue: &Value) -> Option<Task> {
+            None
+        }
+        fn device_start(&self) -> ForgeFuture<'_, DeviceGrant> {
+            Box::pin(async {
+                Ok(DeviceGrant {
+                    device_code: "dc".into(),
+                    user_code: "ABCD".into(),
+                    verification_uri: "https://example.test/device".into(),
+                    expires_in: u64::MAX,
+                    interval: 5,
+                })
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_huge_forge_lifetime_is_capped_instead_of_overflowing() {
+        let home = std::env::temp_dir().join(format!("fluid-device-cap-{}", std::process::id()));
+        let service = ForgeService::new(home);
+        let forge = BoundForge::new(&service, Arc::new(Forever));
+        let start = forge.device_start().await.expect("capped, not a panic");
+        assert_eq!(start.expires_in, MAX_EXPIRES_IN);
+        let poll = forge.device_poll(&start.id).await;
+        assert!(poll.is_err(), "the Forever plugin offers no poll");
     }
 }
