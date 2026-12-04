@@ -6,7 +6,10 @@ use fluid_core::{ForgeKind, NewIssue, NewReview, PluginRegistry, Task};
 use serde_json::json;
 
 use super::{MockServer, add, input, temp_home};
-use crate::forge::{ForgeService, select::bind_in};
+use crate::forge::{
+    ForgeService,
+    select::{Chosen, bind_in},
+};
 
 fn registry(service: &ForgeService) -> PluginRegistry {
     crate::plugin_registry::builtin_registry(Some(service.plugins()), None).0
@@ -31,7 +34,8 @@ async fn issues_go_through_the_plugin_the_registry_names() {
     let mock = MockServer::github();
     let service = connected(ForgeKind::GitHub, "api/v3", &mock).await;
     let registry = registry(&service);
-    let forge = bind_in(&service, &registry, ForgeKind::GitHub).expect("github plugin");
+    let forge =
+        bind_in(&service, &registry, ForgeKind::GitHub, &Chosen::new()).expect("github plugin");
     let issue = NewIssue {
         title: "Via registry".into(),
         body: "Body".into(),
@@ -56,7 +60,8 @@ async fn opening_a_review_goes_through_the_plugin_the_registry_names() {
     let mock = MockServer::gitlab();
     let service = connected(ForgeKind::GitLab, "api/v4", &mock).await;
     let registry = registry(&service);
-    let forge = bind_in(&service, &registry, ForgeKind::GitLab).expect("gitlab plugin");
+    let forge =
+        bind_in(&service, &registry, ForgeKind::GitLab, &Chosen::new()).expect("gitlab plugin");
     let review = NewReview {
         title: "Via registry".into(),
         body: "Body".into(),
@@ -79,7 +84,8 @@ async fn linked_requests_go_through_the_plugin_the_registry_names() {
     let mock = MockServer::github();
     let service = connected(ForgeKind::GitHub, "api/v3", &mock).await;
     let registry = registry(&service);
-    let forge = bind_in(&service, &registry, ForgeKind::GitHub).expect("github plugin");
+    let forge =
+        bind_in(&service, &registry, ForgeKind::GitHub, &Chosen::new()).expect("github plugin");
     let task: Task = serde_json::from_value(json!({
         "version": 1, "key": "github:badetitou/fluid#3", "source": "github", "number": 3,
         "title": "Show linked PRs", "status": "in_progress", "branch": "forge-port",
@@ -98,7 +104,7 @@ async fn linked_requests_go_through_the_plugin_the_registry_names() {
 async fn a_registry_without_the_plugin_refuses_the_kind() {
     let service = ForgeService::new(temp_home());
     let (empty, _) = crate::plugin_registry::builtin_registry(Some(Vec::new()), None);
-    let Err(error) = bind_in(&service, &empty, ForgeKind::GitLab) else {
+    let Err(error) = bind_in(&service, &empty, ForgeKind::GitLab, &Chosen::new()) else {
         panic!("an unregistered forge must not bind");
     };
     assert!(error.message().contains("forge:gitlab is not available"));

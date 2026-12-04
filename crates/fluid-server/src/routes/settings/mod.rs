@@ -31,9 +31,20 @@ pub(crate) fn api() -> Router<AppState> {
 pub(crate) async fn general_get(State(state): State<AppState>) -> Json<GeneralSettingsView> {
     let settings = settings::read(&state.inner.settings_path);
     let catalog = installed_catalog().await;
-    let mut view = settings::view(&settings, child_path().as_deref(), &catalog);
-    view.agents = agent_choices(&state).await;
-    Json(view)
+    Json(filled_view(&state, &settings, &catalog).await)
+}
+
+/// The view with the parts only the registry knows: the agents and the forge plugin choices.
+async fn filled_view(
+    state: &AppState,
+    settings: &settings::GeneralSettings,
+    catalog: &ModelCatalog,
+) -> GeneralSettingsView {
+    let mut view = settings::view(settings, child_path().as_deref(), catalog);
+    view.agents = agent_choices(state).await;
+    let plugins = state.plugins().await;
+    view.forge_plugins = settings::forge_views(&settings.forge_plugins, &plugins.registry);
+    view
 }
 
 /// The agents the registry can run, for the default-agent picker.
@@ -62,11 +73,15 @@ pub(crate) async fn general_patch(
     let catalog = installed_catalog().await;
     let _guard = state.inner.settings_write.lock().await;
     let mut config = settings::read(path);
+    // A plugin that is not installed or does not serve the provider is refused before any write.
+    let plugins = state.plugins().await;
+    settings::check_forge_choices(&patch.forge_plugins, &plugins.registry).map_err(|error| {
+        tracing::warn!(%error, "forge plugin choice refused");
+        ApiError::bad_request(error).with_code("invalid_forge_plugin")
+    })?;
     settings::apply_patch(&mut config, &patch).map_err(ApiError::bad_request)?;
     settings::write(path, &config).map_err(|error| ApiError::internal(error.to_string()))?;
-    let mut view = settings::view(&config, child_path().as_deref(), &catalog);
-    view.agents = agent_choices(&state).await;
-    Ok(Json(view))
+    Ok(Json(filled_view(&state, &config, &catalog).await))
 }
 
 /// A runtime that is stopped or unreachable simply reports no models; settings still load.

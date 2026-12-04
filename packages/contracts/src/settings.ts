@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { forgeKindSchema } from './forge';
 import { projectTrustSchema } from './project';
 import { themeIdSchema } from './theme';
 
@@ -46,6 +47,22 @@ export const agentChoiceSchema = z.object({
 });
 export type AgentChoice = z.infer<typeof agentChoiceSchema>;
 
+/** A bound Forge plugin that serves a provider's accounts. */
+export const forgePluginChoiceSchema = z.object({ id: z.string(), label: z.string() });
+export type ForgePluginChoice = z.infer<typeof forgePluginChoiceSchema>;
+
+/** The forge plugin choice for one provider (ADR-0064): the built-in unless another is chosen. */
+export const forgeProviderViewSchema = z.object({
+  provider: forgeKindSchema,
+  // The plugin that serves the provider's accounts: the saved choice, else the built-in.
+  selected: z.string(),
+  // Bound Forge plugins that declare this provider, the built-in first.
+  plugins: z.array(forgePluginChoiceSchema),
+  // Why `selected` cannot serve accounts now (uninstalled, unbound); null when it can.
+  error: z.string().nullable().default(null),
+});
+export type ForgeProviderView = z.infer<typeof forgeProviderViewSchema>;
+
 export const generalSettingsViewSchema = z.object({
   version: z.literal(1),
   providers: z.array(llmProviderSchema),
@@ -67,6 +84,8 @@ export const generalSettingsViewSchema = z.object({
   confirmBranchDelete: z.boolean().default(true),
   // Older servers omit it; the Changes view keeps its historical flat list.
   changesViewMode: changesViewModeSchema.default('list'),
+  // Older servers omit it; no entry means the built-in plugins serve every provider.
+  forgePlugins: z.array(forgeProviderViewSchema).default([]),
 });
 export type GeneralSettingsView = z.infer<typeof generalSettingsViewSchema>;
 
@@ -84,6 +103,8 @@ export const generalSettingsPatchSchema = z.object({
   captureGenAiContent: z.boolean().optional(),
   confirmBranchDelete: z.boolean().optional(),
   changesViewMode: changesViewModeSchema.optional(),
+  // Forge plugin per provider; null returns the provider to its built-in plugin.
+  forgePlugins: z.partialRecord(forgeKindSchema, z.string().nullable()).optional(),
 });
 export type GeneralSettingsPatch = z.infer<typeof generalSettingsPatchSchema>;
 

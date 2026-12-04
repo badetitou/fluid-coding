@@ -3,6 +3,7 @@
 //! The default agent and the provider commands drive agent runs, but never change deterministic
 //! facts or write to a repo. The process boundary stays in the agent adapter.
 
+mod forge_view;
 pub(crate) mod model;
 pub(crate) mod opencode;
 mod store;
@@ -13,6 +14,7 @@ mod model_tests;
 #[cfg(test)]
 mod store_tests;
 
+pub(crate) use forge_view::{check_forge_choices, forge_views};
 pub(crate) use model::{
     GeneralSettings, GeneralSettingsPatch, ModelCatalog, apply_patch, claude_models,
 };

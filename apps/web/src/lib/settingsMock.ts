@@ -72,6 +72,19 @@ const initialGeneral = generalSettingsViewSchema.parse({
   effectiveCommand: 'claude-agent-acp',
   railPosition: 'left',
   changesViewMode: 'list',
+  // Only the built-ins serve the demo, so the forge plugin picker stays hidden.
+  forgePlugins: [
+    {
+      provider: 'github',
+      selected: 'forge:github',
+      plugins: [{ id: 'forge:github', label: 'GitHub' }],
+    },
+    {
+      provider: 'gitlab',
+      selected: 'forge:gitlab',
+      plugins: [{ id: 'forge:gitlab', label: 'GitLab' }],
+    },
+  ],
 });
 
 const initialProject = projectSettingsViewSchema.parse({

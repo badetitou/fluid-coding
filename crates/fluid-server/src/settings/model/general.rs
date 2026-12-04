@@ -1,17 +1,16 @@
 //! General settings document, patch semantics, validation and typed errors.
 
-use std::{collections::BTreeMap, fmt};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::error::{SettingsError, validate_command};
+use super::forge_plugins::{apply_forge_choices, sanitize_forge_plugins, validate_forge_choices};
 use super::providers::{
     DEFAULT_THEME, LegacyAgent, TEST_DOUBLE_AGENT, is_known_provider, is_known_theme,
     is_pre_acp_command, is_removed_provider, is_valid_agent_id, is_valid_model_name,
     legacy_provider_agent, pre_acp_model, provider_takes_model,
 };
-
-/// Shell control characters that must never reach a command string.
-const FORBIDDEN_COMMAND_CHARS: &[char] = &[';', '&', '|', '$', '`', '\n', '\'', '"', '<', '>'];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -71,6 +70,10 @@ pub struct GeneralSettings {
     /// Flat file list or the tree shaped by `fluid-core`. The list stays the default.
     #[serde(default)]
     pub changes_view_mode: ChangesViewMode,
+    /// The forge plugin chosen per provider slug (`github`, `gitlab`). An absent provider uses
+    /// its built-in plugin (ADR-0064).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub forge_plugins: BTreeMap<String, String>,
 }
 
 /// The agent a legacy `selected` value means. A provider id maps to its built-in agent; a provider
@@ -105,6 +108,7 @@ impl Default for GeneralSettings {
             capture_gen_ai_content: false,
             confirm_branch_delete: true,
             changes_view_mode: ChangesViewMode::List,
+            forge_plugins: BTreeMap::new(),
         }
     }
 }
@@ -156,6 +160,8 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     settings.capture_gen_ai_content = value.capture_gen_ai_content;
     settings.confirm_branch_delete = value.confirm_branch_delete;
     settings.changes_view_mode = value.changes_view_mode;
+    // Whether the plugin is installed is the registry's question, answered at use.
+    settings.forge_plugins = sanitize_forge_plugins(value.forge_plugins);
     Some(settings)
 }
 
@@ -195,6 +201,9 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves the Changes view mode untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes_view_mode: Option<ChangesViewMode>,
+    /// Forge plugin per provider slug; `null` returns the provider to its built-in plugin.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub forge_plugins: BTreeMap<String, Option<String>>,
 }
 
 fn deserialize_selected<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
@@ -208,44 +217,6 @@ where
             "invalid selection: {other}"
         ))),
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SettingsError {
-    UnknownProvider(String),
-    InvalidAgent(String),
-    UnknownTheme(String),
-    InvalidCommand(String),
-    InvalidModel(String),
-    Io(String),
-}
-
-impl fmt::Display for SettingsError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnknownProvider(id) => write!(formatter, "unknown LLM provider `{id}`"),
-            Self::InvalidAgent(id) => write!(formatter, "invalid agent id `{id}`"),
-            Self::UnknownTheme(id) => write!(formatter, "unknown theme `{id}`"),
-            Self::InvalidCommand(command) => {
-                write!(formatter, "invalid LLM command `{command}`")
-            }
-            Self::InvalidModel(model) => write!(formatter, "invalid model `{model}`"),
-            Self::Io(message) => write!(formatter, "general settings I/O error: {message}"),
-        }
-    }
-}
-
-/// Commands are plain argv tokens, never a shell line.
-pub fn validate_command(command: &str) -> Result<String, SettingsError> {
-    let trimmed = command.trim();
-    if trimmed.is_empty()
-        || trimmed
-            .chars()
-            .any(|c| FORBIDDEN_COMMAND_CHARS.contains(&c))
-    {
-        return Err(SettingsError::InvalidCommand(command.to_string()));
-    }
-    Ok(trimmed.to_string())
 }
 
 /// Validates the whole patch before mutating anything.
@@ -285,6 +256,8 @@ pub fn apply_patch(
             return Err(SettingsError::UnknownTheme(id.clone()));
         }
     }
+    validate_forge_choices(&patch.forge_plugins)?;
+    apply_forge_choices(&mut settings.forge_plugins, &patch.forge_plugins);
     if let Some(agent) = &patch.default_agent {
         settings.default_agent = agent.clone();
     }

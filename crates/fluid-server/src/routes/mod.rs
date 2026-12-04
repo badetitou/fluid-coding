@@ -57,6 +57,8 @@ mod forge_plugin_task_tests;
 #[cfg(test)]
 mod forge_plugin_tests;
 #[cfg(test)]
+mod forge_select_tests;
+#[cfg(test)]
 mod session_analysis_opencode_tests;
 #[cfg(test)]
 pub(crate) mod session_analysis_tests;
