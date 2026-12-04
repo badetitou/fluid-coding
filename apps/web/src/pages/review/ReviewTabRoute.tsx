@@ -1,16 +1,22 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
-import type { ReviewTabCatalog, ReviewTabKind } from '@fluid-coding/contracts';
+import type { ReviewTabCatalog, ReviewTabEntry, ReviewTabKind } from '@fluid-coding/contracts';
 import { Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { resolveReviewTab } from './tabsModel';
 
 // One renderer per kind; a View plugin picks its renderer and binding in its manifest and ships no
 // code. Each loads on demand so the initial bundle stays within budget (docs/quality/performance.md).
-const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType>> = {
+// Only `plugin-result` reads its tab: the same renderer draws every plugin result, so it needs the binding.
+interface RendererProps {
+  tab: ReviewTabEntry;
+}
+
+const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType<RendererProps>>> = {
   changes: lazy(() => import('../ChangesPage').then((module) => ({ default: module.ChangesPage }))),
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
   'structure-matrix': lazy(() => import('../structure/MatrixPage')),
   'structure-graph': lazy(() => import('../structure/GraphPage')),
+  'plugin-result': lazy(() => import('../pluginResult/PluginResultPage')),
 };
 
 /** `/review/:tab`: renders the View from the registry's review-tab catalog the review page loaded. */
@@ -30,7 +36,7 @@ export function ReviewTabRoute() {
   const Renderer = renderers[resolution.renderer];
   return (
     <Suspense fallback={null}>
-      <Renderer />
+      <Renderer key={resolution.tab.id} tab={resolution.tab} />
     </Suspense>
   );
 }

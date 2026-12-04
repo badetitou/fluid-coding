@@ -84,6 +84,36 @@ the process once); a plugin that does not answer stays unbound. These are the na
 
 The kernel serves it at `GET /api/analysis/{id}/{result}` as that `{ state, data }` object.
 
+### Display shapes (optional)
+
+`data` is yours. To get a good rendering without shipping code, answer one of two shapes; the web's
+`plugin-result` renderer (a View whose `config` is `{ "renderer": "plugin-result", "binding": { "analysis":
+"<id>", "result": "<result>" } }`, or just the binding) draws them, and anything else as a JSON tree. The
+kernel does not read `data`, so a plugin that ignores this section still works. Extra keys beside the shape
+are allowed and stay visible under "Raw data". Wire fixture and edge cases:
+`fixtures/contracts/plugin-result-views.json`; zod: `pluginMetricsSchema`, `pluginTableSchema`.
+
+```json
+{ "view": "metrics", "items": [ { "label": "Entities", "value": 1240 }, { "label": "Build time", "value": 4.2, "unit": "s" } ] }
+{ "view": "table", "columns": ["Path", "Lines"], "rows": [ ["src/a.rs", 120], ["src/b.rs", null] ] }
+```
+
+- `metrics`: `items` is an array of `{ label, value, unit? }`; `label` is a non-empty string, `value` a number
+  or a string, `unit` a string. Drawn as cards.
+- `table`: `columns` is a non-empty array of strings; `rows` an array of rows, each with exactly one cell per
+  column; a cell is a string, number, boolean or `null`. Drawn as a scrollable, virtualised table.
+- Anything else, and any shape that breaks a rule above (an item with no label, a row of the wrong length, a
+  nested cell, an unknown `view`), is drawn as a collapsible JSON tree. Nothing is dropped silently.
+
+The renderer bounds what it draws: 100 metric items, 5000 table rows, 30 table columns, a JSON tree 6 levels
+deep and 200 entries in all, and text cut at a few hundred characters. What is left out is counted on the page
+("Showing the first 5,000 of 12,000 rows"). Keep large answers small anyway: the whole `data` still crosses the
+wire, under `maxOutputBytes`.
+
+States: `indexing` shows that the Model is being built and asks again; `failed` shows `data.code` and
+`data.message` when the answer carries them (the kernel's own failures do); `unsupported` shows
+`data.message` when there is one; `ready` with no data shows an empty message.
+
 ## Forge
 
 One method per `ForgePort` operation, params carrying `credentials` (`{ accountId, kind, token,
@@ -159,5 +189,6 @@ code above; a Forge failure is a `ForgeError::Failed` carrying the redacted mess
 
 Read lines from stdin; for each, answer on stdout and flush. Answer `initialize` first, then the one
 method. Unknown methods get `{"error":{"code":-32601,"message":"..."}}`. Keep stdout for protocol
-lines only (diagnostics go to stderr). See `ref_analysis.py` and `ref_forge.py`: each is under 130
-lines and also scripts the misbehaviours the kernel's tests use.
+lines only (diagnostics go to stderr). See `ref_analysis.py` and `ref_forge.py`: each is under 170
+lines and also scripts the misbehaviours the kernel's tests use (`ref_analysis.py` also scripts one mode per
+display shape and state).

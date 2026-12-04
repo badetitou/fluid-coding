@@ -12,3 +12,44 @@ export const pluginResultSchema = z.object({
   data: z.unknown(),
 });
 export type PluginResult = z.infer<typeof pluginResultSchema>;
+
+// Optional display shapes of `PluginResult.data` (docs/contracts/process-plugins.md, "Display
+// shapes"). The `plugin-result` renderer draws a `metrics` or `table` shape as such and anything
+// else, or a malformed shape, as a bounded JSON tree. Extra keys are allowed and kept in the tree.
+// Shared fixture: `fixtures/contracts/plugin-result-views.json`.
+
+/** What the renderer draws at most; beyond it the page says how much was left out. */
+export const PLUGIN_VIEW_LIMITS = {
+  metricItems: 100,
+  tableRows: 5000,
+  tableColumns: 30,
+  treeDepth: 6,
+  treeEntries: 200,
+} as const;
+
+/** One table cell: a scalar. Nested values belong in the JSON tree. */
+export const pluginCellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export type PluginCell = z.infer<typeof pluginCellSchema>;
+
+export const pluginMetricsSchema = z.object({
+  view: z.literal('metrics'),
+  items: z.array(
+    z.object({
+      label: z.string().min(1),
+      value: z.union([z.string(), z.number()]),
+      unit: z.string().optional(),
+    }),
+  ),
+});
+export type PluginMetrics = z.infer<typeof pluginMetricsSchema>;
+
+export const pluginTableSchema = z
+  .object({
+    view: z.literal('table'),
+    columns: z.array(z.string()).min(1),
+    rows: z.array(z.array(pluginCellSchema)),
+  })
+  .refine((table) => table.rows.every((row) => row.length === table.columns.length), {
+    message: 'every row must have one cell per column',
+  });
+export type PluginTable = z.infer<typeof pluginTableSchema>;

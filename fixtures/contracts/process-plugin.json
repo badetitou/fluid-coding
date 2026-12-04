@@ -53,6 +53,13 @@
         "result": {
           "state": "ready",
           "data": {
+            "view": "metrics",
+            "items": [
+              { "label": "Entities", "value": 2 },
+              { "label": "Relations", "value": 1 },
+              { "label": "Changed paths", "value": 2 },
+              { "label": "Base", "value": "main" }
+            ],
             "result": "refstats.report",
             "entities": 2,
             "relations": 1,

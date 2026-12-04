@@ -76,9 +76,9 @@ fn builtin_views_read_what_their_renderer_draws() {
         let config: ViewConfig =
             serde_json::from_value(manifest.config.clone().expect("config")).expect("config");
         let renderer = config.renderer.expect("renderer");
-        assert_eq!(config.binding, Some(renderer.reads()), "{}", manifest.id);
+        assert_eq!(config.binding, renderer.reads(), "{}", manifest.id);
         assert_eq!(
-            ReviewTabKind::reading(&renderer.reads()),
+            ReviewTabKind::reading(&renderer.reads().expect("a typed renderer")),
             Some(renderer),
             "{}",
             manifest.id
@@ -124,14 +124,21 @@ fn unresolvable_views_stay_listed_with_a_reason() {
             serde_json::json!({"binding": {"analysis": "demo", "result": "zzz"}}),
         ),
         view(
-            "no-renderer",
-            serde_json::json!({"binding": {"analysis": "demo", "result": "a"}}),
-        ),
-        view(
             "mismatch",
             serde_json::json!({
                 "renderer": "structure-matrix",
                 "binding": {"analysis": "demo", "result": "a"}
+            }),
+        ),
+        view(
+            "plugin-no-binding",
+            serde_json::json!({"renderer": "plugin-result"}),
+        ),
+        view(
+            "plugin-on-source",
+            serde_json::json!({
+                "renderer": "plugin-result",
+                "binding": {"source": "diff"}
             }),
         ),
         view("garbled", serde_json::json!({"renderer": "pie-chart"})),
@@ -149,14 +156,64 @@ fn unresolvable_views_stay_listed_with_a_reason() {
         "analysis `demo` offers no result `demo.zzz`"
     );
     assert_eq!(
-        reason(&registry, "no-renderer"),
-        "no renderer draws `demo.a`"
-    );
-    assert_eq!(
         reason(&registry, "mismatch"),
         "renderer `structure-matrix` reads `structure.matrix`, not `demo.a`"
     );
+    assert_eq!(
+        reason(&registry, "plugin-no-binding"),
+        "renderer `plugin-result` needs a binding to the analysis result it draws"
+    );
+    assert_eq!(
+        reason(&registry, "plugin-on-source"),
+        "renderer `plugin-result` reads `plugin analysis results`, not `diff`"
+    );
     assert!(reason(&registry, "garbled").starts_with("its config is invalid"));
+}
+
+#[test]
+fn a_plugin_result_is_drawn_by_plugin_result_and_a_builtin_one_keeps_its_own_renderer() {
+    let registry = registry_with(vec![
+        view(
+            "by-binding",
+            serde_json::json!({"binding": {"analysis": "demo", "result": "a"}}),
+        ),
+        view(
+            "by-renderer",
+            serde_json::json!({
+                "renderer": "plugin-result",
+                "binding": {"analysis": "demo", "result": "a"}
+            }),
+        ),
+    ]);
+    for id in ["by-binding", "by-renderer"] {
+        let resolved = registry.resolved_view(id).expect(id);
+        assert_eq!(resolved.renderer, ReviewTabKind::PluginResult, "{id}");
+        assert_eq!(resolved.binding, ViewBinding::analysis("demo", "a"));
+    }
+    let analysis = ViewBinding::analysis;
+    // The typed results keep their dedicated renderer; the plugin renderer refuses them.
+    assert_eq!(
+        ReviewTabKind::reading(&analysis("structure", "graph")),
+        Some(ReviewTabKind::StructureGraph)
+    );
+    assert!(!ReviewTabKind::PluginResult.draws(&analysis("structure", "graph")));
+    // A built-in result with no renderer at all stays undrawn, with the reason on the tab.
+    for builtin in [
+        ("model", "status"),
+        ("model", "analysis"),
+        ("structure", "impact"),
+    ] {
+        assert_eq!(
+            ReviewTabKind::reading(&analysis(builtin.0, builtin.1)),
+            None
+        );
+    }
+    // A kernel source is never a plugin result.
+    let diff = ViewBinding::Source {
+        source: ViewSource::Diff,
+    };
+    assert!(!ReviewTabKind::PluginResult.draws(&diff));
+    assert_eq!(ReviewTabKind::reading(&diff), Some(ReviewTabKind::Changes));
 }
 
 #[test]

@@ -115,6 +115,42 @@ async fn every_failure_of_the_process_is_a_typed_analysis_error_with_its_code() 
     let _ = fs::remove_dir_all(root);
 }
 
+#[tokio::test]
+async fn the_display_modes_answer_each_state_and_shape_the_web_renders() {
+    let (root, model) = ready_model("display").await;
+    let run = |mode: &'static str| {
+        let analysis = plugin(mode, &model);
+        async move {
+            match analysis.run(AnalysisRequest::new("refstats.report")).await {
+                Ok(AnalysisOutput::Plugin(result)) => *result,
+                other => panic!("{mode}: expected a plugin result, got {other:?}"),
+            }
+        }
+    };
+    let failed = run("failed").await;
+    assert_eq!(failed.state, AnalysisState::Failed);
+    assert_eq!(failed.data["code"], "ref_failed");
+    assert!(failed.data["message"].as_str().is_some());
+    assert_eq!(run("unsupported").await.state, AnalysisState::Unsupported);
+    let indexing = run("indexing").await;
+    assert_eq!(indexing.state, AnalysisState::Indexing);
+    assert!(indexing.data.is_null());
+    assert_eq!(run("empty").await.data, json!({}));
+    let table = run("bigtable").await.data;
+    assert_eq!(table["view"], "table");
+    assert_eq!(table["rows"].as_array().map(Vec::len), Some(20000));
+    assert!(table["rows"].as_array().is_some_and(|rows| {
+        rows.iter()
+            .all(|row| row.as_array().map(Vec::len) == Some(4))
+    }));
+    let items = run("manyitems").await.data;
+    assert_eq!(items["items"].as_array().map(Vec::len), Some(300));
+    assert!(run("tree").await.data.get("view").is_none());
+    assert_eq!(run("bad").await.data["view"], "table");
+    assert_eq!(run("hostile").await.data["view"], "metrics");
+    let _ = fs::remove_dir_all(root);
+}
+
 fn data(output: AnalysisOutput) -> serde_json::Value {
     match output {
         AnalysisOutput::Plugin(result) => {

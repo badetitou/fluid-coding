@@ -139,19 +139,22 @@ async fn an_installed_process_analysis_serves_its_result_over_the_api() {
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "analysis_unbound");
 
-    // The View of that result is in the review bar; no renderer draws a process result yet, so the
-    // bar lists it unbound with the reason (R4e path, unchanged).
+    // The reference plugin answers the `metrics` display shape.
+    assert_eq!(again["data"]["view"], "metrics");
+    assert_eq!(again["data"]["items"][0]["label"], "Entities");
+
+    // The View of that result is a review tab drawn by the `plugin-result` renderer (R4i).
     let (_, tabs) = get_on(&app, "/api/review/tabs").await;
     let tab = tabs["tabs"]
         .as_array()
         .and_then(|tabs| tabs.iter().find(|tab| tab["id"] == "refview"))
         .cloned()
         .expect("the View is a review tab");
-    assert_eq!(tab["bound"], false);
-    assert!(
-        tab["unboundReason"]
-            .as_str()
-            .is_some_and(|r| r.contains("refstats.report"))
+    assert_eq!(tab["bound"], true);
+    assert_eq!(tab["renderer"], "plugin-result");
+    assert_eq!(
+        tab["binding"],
+        json!({ "analysis": "refstats", "result": "report" })
     );
     let _ = fs::remove_dir_all(root);
 }

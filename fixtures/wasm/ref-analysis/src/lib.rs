@@ -5,6 +5,8 @@
 //! the process contract (`initialize`, `analysis/results`, `analysis/run`) and logs through the one
 //! import a module may have, `fluid.log`. Written from the contract, not from the kernel's code.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 
 const ID: &str = "refwasm";
@@ -77,6 +79,11 @@ fn report(params: &Value) -> Value {
     json!({
         "state": "ready",
         "data": {
+            // The `table` display shape of docs/contracts/process-plugins.md: the web draws it
+            // as a table; the keys below stay for callers that read the data themselves.
+            "view": "table",
+            "columns": ["Kind", "Entities"],
+            "rows": kind_rows(&params["modelSnapshot"]["entities"]),
             "result": params["result"],
             "entities": count("entities"),
             "relations": count("relations"),
@@ -85,6 +92,17 @@ fn report(params: &Value) -> Value {
             "changedPaths": params["changedPaths"],
         },
     })
+}
+
+/// One `[kind, count]` row per entity kind, the most common first, ties by name.
+fn kind_rows(entities: &Value) -> Vec<Value> {
+    let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
+    for entity in entities.as_array().into_iter().flatten() {
+        *counts.entry(entity["kind"].as_str().unwrap_or("unknown")).or_insert(0) += 1;
+    }
+    let mut rows: Vec<(&str, u64)> = counts.into_iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    rows.into_iter().map(|(kind, count)| json!([kind, count])).collect()
 }
 
 fn success(id: Value, result: Value) -> Value {

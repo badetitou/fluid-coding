@@ -1,0 +1,62 @@
+/* The `plugin-result` review tab (metrics, table, JSON tree). Tokens only; transform and opacity for motion.
+   Row and column geometry mirrors ROW_HEIGHT and COLUMN_MIN_WIDTH in pages/pluginResult/model.ts. The
+   virtual list classes (.vlist, .vlist-row) come from structure.css, which TableView loads. */
+
+.plugin-result-page { max-width: none; gap: 14px; min-width: 0; }
+.pr-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.pr-heading { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 240px; }
+.pr-title { font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.pr-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.pr-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pr-body:focus { outline: none; }
+.pr-body > * { animation: pr-in 200ms ease-out both; }
+.plugin-result-page .btn[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+
+/* Metrics: cards, the first few easing in one after the other. */
+.pr-metrics { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pr-metrics .metric-strip { grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+.pr-metric { display: flex; min-width: 0; animation: pr-in 220ms ease-out both; animation-delay: calc(var(--i, 0) * 30ms); }
+.pr-metric .metric { flex: 1 1 auto; min-width: 0; }
+.pr-metric .metric-label, .pr-metric .metric-value { overflow-wrap: anywhere; }
+.pr-metric .metric-value { font-size: var(--fs-xl); }
+.pr-unit { color: var(--ink-3); font-size: var(--fs-md); font-weight: 600; }
+
+/* Table: one scroll box sideways; the rows scroll up and down inside the virtual list. */
+.pr-table { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pr-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); }
+.pr-grid { min-width: var(--pr-min); }
+.pr-grid .vlist { height: var(--pr-h); border: 0; border-radius: 0; scrollbar-gutter: stable; }
+.pr-grid .vlist-row { cursor: default; }
+.pr-grid .vlist-row:hover { background: var(--panel-2); }
+.pr-thead, .pr-tr { display: grid; grid-template-columns: var(--pr-cols); gap: 8px; min-width: 0; }
+.pr-tr { flex: 1 1 auto; }
+.pr-thead { box-sizing: border-box; padding: 0 9px; overflow: hidden; scrollbar-gutter: stable; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.pr-th { padding: 8px 0; color: var(--ink-3); font-size: var(--fs-sm); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-td { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
+.pr-td[data-kind='number'] { font-variant-numeric: tabular-nums; }
+.pr-td[data-kind='null'] { color: var(--ink-3); }
+
+/* JSON tree: details and lists, text only. */
+.pr-tree-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pr-tree { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); min-width: 0; overflow-x: auto; }
+.pr-children { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pr-children .pr-children { margin: 2px 0 0 7px; padding-left: 12px; border-left: 1px solid var(--line-soft); }
+.pr-leaf, .pr-more { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 2px 0 2px 16px; font: var(--fs-sm)/1.5 var(--font-code); }
+.pr-branch summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 2px 4px; border-radius: var(--r-sm); font: var(--fs-sm)/1.5 var(--font-code); list-style: none; cursor: pointer; }
+.pr-branch summary::-webkit-details-marker { display: none; }
+.pr-branch summary::before { content: ''; flex: none; align-self: center; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent var(--ink-3); transition: transform 0.15s ease; }
+.pr-branch details[open] > summary::before { transform: rotate(90deg); }
+.pr-branch summary:hover { background: var(--panel-3); }
+.pr-branch summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.pr-key { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.pr-meta, .pr-more { color: var(--ink-3); }
+.pr-value { min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.pr-value[data-kind='string'] { color: var(--green); }
+.pr-value[data-kind='number'] { color: var(--amber); }
+.pr-value[data-kind='boolean'], .pr-value[data-kind='null'] { color: var(--violet); }
+
+@keyframes pr-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .pr-body > *, .pr-metric { animation: none; }
+  .pr-branch summary::before { transition: none; }
+}
