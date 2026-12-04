@@ -1,4 +1,5 @@
 import '../../styles/plugin-result.css';
+import { useRef } from 'react';
 import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { EmptyState } from '../../components/EmptyState';
 import { Pill, type PillTone } from '../../components/Pill';
@@ -13,7 +14,10 @@ const TONES: Record<string, PillTone> = { ready: 'good', indexing: 'warn', faile
 function PluginResultPage({ tab }: { tab: ReviewTabEntry }) {
   const target = targetOf(tab);
   const [resource, reload] = usePluginResult(target);
+  // The body is never remounted, so it can take focus when the button that was focused goes away.
+  const body = useRef<HTMLDivElement>(null);
   const state = resource.phase === 'error' || resource.phase === 'loading' ? null : resource.phase;
+  const loading = resource.phase === 'loading';
   if (!target) {
     return (
       <section className="page plugin-result-page">
@@ -21,8 +25,17 @@ function PluginResultPage({ tab }: { tab: ReviewTabEntry }) {
       </section>
     );
   }
+  // "Run again" stays a focusable button while loading (aria-disabled and a guard, not `disabled`).
+  const runAgain = () => {
+    if (!loading) reload();
+  };
+  // "Try again" lives in the status that the reload replaces: hand its focus to the body.
+  const retry = () => {
+    reload();
+    body.current?.focus({ preventScroll: true });
+  };
   return (
-    <section className="page plugin-result-page" aria-busy={resource.phase === 'loading' || resource.phase === 'indexing'}>
+    <section className="page plugin-result-page" aria-busy={loading || resource.phase === 'indexing'}>
       <header className="pr-head">
         <div className="pr-heading">
           <h2 className="pr-title">{tab.title}</h2>
@@ -31,12 +44,12 @@ function PluginResultPage({ tab }: { tab: ReviewTabEntry }) {
             {state ? <li><Pill tone={TONES[state] ?? 'neutral'} dot>{state}</Pill></li> : null}
           </ul>
         </div>
-        <button type="button" className="btn btn-small" onClick={reload} disabled={resource.phase === 'loading'}>
+        <button type="button" className="btn btn-small" onClick={runAgain} aria-disabled={loading}>
           Run again
         </button>
       </header>
-      <div className="pr-body" key={resource.phase}>
-        {resource.phase === 'ready' ? <ResultBody data={resource.data.data} /> : <PluginResultStatus resource={resource} onRetry={reload} />}
+      <div className="pr-body" ref={body} tabIndex={-1} role="region" aria-label="Result">
+        {resource.phase === 'ready' ? <ResultBody data={resource.data.data} /> : <PluginResultStatus resource={resource} onRetry={retry} />}
       </div>
     </section>
   );

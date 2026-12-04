@@ -7,7 +7,10 @@ import {
   buildTree,
   capNote,
   cellText,
+  cellTitle,
   clip,
+  formatNumber,
+  hiddenIsApprox,
   describeData,
   hiddenCount,
   plural,
@@ -123,6 +126,78 @@ describe('buildTree', () => {
 
   it('builds a lone scalar', () => {
     expect(buildTree(42)).toMatchObject({ kind: 'number', text: '42', children: [] });
+  });
+});
+
+describe('hostile sizes', () => {
+  it('clips tree keys and keeps a bounded title only when it cut', () => {
+    const tree = buildTree({ ['k'.repeat(1_000_000)]: 1, short: 2 });
+    const [long, short] = tree.children;
+    expect(long?.key.length).toBeLessThanOrEqual(201);
+    expect(long?.title?.length).toBeLessThanOrEqual(1001);
+    expect(short).toMatchObject({ key: 'short', title: undefined });
+  });
+
+  it('clips the tooltip of a table cell', () => {
+    expect(cellTitle('x'.repeat(5_000_000))?.length).toBeLessThanOrEqual(1001);
+    expect(cellTitle('ok')).toBe('ok');
+    expect(cellTitle(3)).toBeUndefined();
+  });
+
+  it('builds a tree of a huge object without walking all of it into entries', () => {
+    const wide: Record<string, { v: number }> = {};
+    for (let index = 0; index < 1_000_000; index += 1) wide[`k${index}`] = { v: index };
+    const start = performance.now();
+    const tree = buildTree(wide);
+    const elapsed = performance.now() - start;
+    expect(tree.children.length).toBeGreaterThan(0);
+    expect(tree.approx).toBe(true);
+    expect(tree.text).toBe('1,199+ keys');
+    // Enumerating the keys of a dictionary-mode object is the floor (about 90 ms at 1M keys); the old
+    // Object.entries plus map took about 400 ms and was followed by a render of everything.
+    expect(elapsed).toBeLessThan(250);
+  });
+
+  it('describes a huge free-data object without running a schema over it', () => {
+    const wide: Record<string, number> = {};
+    for (let index = 0; index < 1_000_000; index += 1) wide[`k${index}`] = index;
+    const start = performance.now();
+    const display = describeData(wide);
+    expect(display.kind).toBe('tree');
+    expect(performance.now() - start).toBeLessThan(250);
+  });
+
+  it('draws a huge array from its first entries only', () => {
+    const tree = buildTree(Array.from({ length: 1_000_000 }, (_, index) => index));
+    expect(tree.children).toHaveLength(199);
+    expect(tree.hidden).toBe(1_000_000 - 199);
+    expect(tree.approx).toBe(false);
+    expect(hiddenIsApprox(tree)).toBe(false);
+  });
+
+  it('reads an empty container from the tree and not from its keys', () => {
+    expect(describeData({}).kind).toBe('empty');
+    expect(describeData([]).kind).toBe('empty');
+    expect(describeData({ a: 1 }).kind).toBe('tree');
+    expect(describeData(0).kind).toBe('tree');
+  });
+});
+
+describe('formatNumber', () => {
+  it('shows -0 as 0 and groups ordinary numbers', () => {
+    expect(formatNumber(-0)).toBe('0');
+    expect(formatNumber(0)).toBe('0');
+    expect(formatNumber(1234567.891)).toBe('1,234,567.891');
+    expect(formatNumber(-42)).toBe('-42');
+  });
+
+  it('uses exponent notation from 1e15 instead of hundreds of digits', () => {
+    expect(formatNumber(1e308)).toBe('1e+308');
+    expect(formatNumber(-1.5e20)).toBe('-1.5e+20');
+    expect(formatNumber(123456789012345)).toBe('123,456,789,012,345');
+    expect(formatNumber(1e15)).toBe('1e+15');
+    expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('Infinity');
+    expect(formatNumber(1e308).length).toBeLessThan(12);
   });
 });
 

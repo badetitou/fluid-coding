@@ -7,7 +7,10 @@
 .pr-heading { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 240px; }
 .pr-title { font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .pr-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
-.pr-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: pr-in 200ms ease-out both; }
+.pr-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pr-body:focus { outline: none; }
+.pr-body > * { animation: pr-in 200ms ease-out both; }
+.plugin-result-page .btn[aria-disabled='true'] { opacity: 0.55; cursor: default; }
 
 /* Metrics: cards, the first few easing in one after the other. */
 .pr-metrics { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -54,6 +57,6 @@
 
 @keyframes pr-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .pr-body, .pr-metric { animation: none; }
+  .pr-body > *, .pr-metric { animation: none; }
   .pr-branch summary::before { transition: none; }
 }

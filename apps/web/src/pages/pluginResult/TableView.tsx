@@ -2,7 +2,7 @@ import '../../styles/structure.css';
 import type { CSSProperties } from 'react';
 import type { PluginCell } from '@fluid-coding/contracts';
 import { VirtualList } from '../structure/VirtualList';
-import { COLUMN_MIN_WIDTH, ROW_HEIGHT, TABLE_VISIBLE_ROWS, capNote, cellText, plural } from './model';
+import { COLUMN_MIN_WIDTH, ROW_HEIGHT, TABLE_VISIBLE_ROWS, capNote, cellText, cellTitle, plural } from './model';
 
 interface TableViewProps {
   columns: string[];
@@ -44,7 +44,7 @@ export function TableView({ columns, rows, totalRows, totalColumns }: TableViewP
             renderRow={(row) => (
               <div className="pr-tr">
                 {row.map((cell, index) => (
-                  <span key={index} className="pr-td" data-kind={cell === null ? 'null' : typeof cell} title={typeof cell === 'string' ? cell : undefined}>
+                  <span key={index} className="pr-td" data-kind={cell === null ? 'null' : typeof cell} title={cellTitle(cell)}>
                     <span className="sr-only">{columns[index]}: </span>
                     {cellText(cell)}
                   </span>

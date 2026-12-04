@@ -1,6 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MetricsView } from './MetricsView';
+import PluginResultPage from './PluginResultPage';
 import { PluginResultStatus } from './PluginResultStatus';
 import { ResultBody } from './ResultBody';
 import { TableView } from './TableView';
@@ -116,6 +121,37 @@ describe('TreeView', () => {
     const html = renderToStaticMarkup(<TreeView tree={buildTree(Array.from({ length: 1000 }, (_, i) => i))} />);
     expect(html).toContain('and 801 more entries not shown');
     expect(html).toContain('801 entries left out');
+  });
+});
+
+// There is no DOM here, so focus itself cannot be observed. What keeps it is structural, and is
+// pinned: the body is a stable focus target, it is not keyed by phase (a key would remount it and
+// drop the focused retry button to <body>), and "Run again" never becomes `disabled`.
+describe('PluginResultPage focus', () => {
+  const tab: ReviewTabEntry = {
+    id: 'refstats-report',
+    title: 'Reference stats',
+    version: '1.0.0',
+    source: 'installed',
+    bound: true,
+    renderer: 'plugin-result',
+    binding: { analysis: 'refstats', result: 'report' },
+  };
+  const html = renderToStaticMarkup(<PluginResultPage tab={tab} />);
+
+  it('has a body that can take programmatic focus', () => {
+    expect(html).toMatch(/<div class="pr-body" tabindex="-1" role="region" aria-label="Result">/);
+  });
+
+  it('keeps "Run again" focusable while loading', () => {
+    const button = html.match(/<button[^>]*>Run again<\/button>/)?.[0] ?? '';
+    expect(button).toContain('aria-disabled="true"');
+    expect(button).not.toContain(' disabled');
+  });
+
+  it('does not key the body by phase', () => {
+    const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'PluginResultPage.tsx'), 'utf8');
+    expect(source).not.toMatch(/key=\{resource\.phase\}/);
   });
 });
 

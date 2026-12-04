@@ -1,4 +1,4 @@
-import { hiddenCount, plural, type TreeNode } from './model';
+import { hiddenCount, hiddenIsApprox, plural, type TreeNode } from './model';
 
 interface NodeProps {
   node: TreeNode;
@@ -8,7 +8,7 @@ interface NodeProps {
 function Leaf({ node }: { node: TreeNode }) {
   return (
     <li className="pr-leaf">
-      <span className="pr-key">{node.key}</span>
+      <span className="pr-key" title={node.title}>{node.key}</span>
       <span className="pr-value" data-kind={node.kind}>
         {node.text}
         {node.clipped ? <span className="pr-meta"> (cut)</span> : null}
@@ -23,14 +23,14 @@ function Branch({ node, depth }: NodeProps) {
     <li className="pr-branch">
       <details open={depth < 2}>
         <summary>
-          <span className="pr-key">{node.key}</span>
+          <span className="pr-key" title={node.title}>{node.key}</span>
           <span className="pr-meta">{node.text}</span>
         </summary>
         <ul className="pr-children">
           {node.children.map((child, index) => (
             <TreeItem key={index} node={child} depth={depth + 1} />
           ))}
-          {node.hidden > 0 ? <li className="pr-more">… and {plural(node.hidden, 'more entry', 'more entries')} not shown</li> : null}
+          {node.hidden > 0 ? <li className="pr-more">… and {plural(node.hidden, 'more entry', 'more entries')}{node.approx ? ' or more' : ''} not shown</li> : null}
         </ul>
       </details>
     </li>
@@ -51,7 +51,7 @@ export function TreeView({ tree }: { tree: TreeNode }) {
           <TreeItem node={tree} depth={0} />
         </ul>
       </div>
-      {hidden > 0 ? <p className="pr-note">The tree shows part of the data: {plural(hidden, 'entry', 'entries')} left out.</p> : null}
+      {hidden > 0 ? <p className="pr-note">The tree shows part of the data: {plural(hidden, 'entry', 'entries')}{hiddenIsApprox(tree) ? ' or more' : ''} left out.</p> : null}
     </div>
   );
 }
