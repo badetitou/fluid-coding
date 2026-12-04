@@ -90,6 +90,15 @@ fn refuses_to_run_over_uncommitted_changes() {
 }
 
 #[test]
+fn a_failing_git_status_is_an_error_not_a_clean_tree() {
+    let (dir, project) = temp_repo("status");
+    fs::write(dir.join(".git/index"), "not an index").expect("corrupt the index");
+    let error = start_branch(&project, "next").expect_err("status fails");
+    assert!(matches!(error, BranchStartError::Git(_)), "{error:?}");
+    assert_eq!(current(&dir), "main", "no branch was created");
+}
+
+#[test]
 fn rejects_names_git_would_refuse() {
     let (_dir, project) = temp_repo("name");
     assert_eq!(

@@ -39,10 +39,11 @@ different places, and `ForgePort` has no caller.
    A marketplace plugin may bring data-only manifests, process plugins and wasm plugins; `process:spawn` and
    `network:out` need user consent (ADR-0013).
 4. **Typed handles.** The implementation bound to a plugin is a `PortHandle`, an enum with one variant per
-   port trait (`Agent(Arc<dyn AgentPort>)`, `Forge(Arc<dyn ForgePort>)`), read through typed accessors
-   (`agent(id)`, `forge(id)`). `bind` refuses a handle whose port differs from the manifest's kind
-   (`HandleMismatch`). No type erasure. A port without a trait yet (Analysis, View, Tools, Workspace) has no
-   variant; each later slice adds one. Their plugins are listed with `bound: false`.
+   port (`Agent`, `Analysis`, `Forge`, `Tools`, `Workspace` hold a trait object; `View` holds resolved data),
+   read through typed accessors (`agent(id)`, `forge(id)`, `analysis(id)`, `workspace()`, ...). `bind`
+   refuses a handle whose port differs from the manifest's kind (`HandleMismatch`). No type erasure. Every
+   port has a variant since R4f. A plugin the port cannot execute (an installed `process` or `wasm`
+   Analysis, a command-less Agent) is listed with `bound: false`.
 5. **Refusals are typed**: invalid manifest, duplicate id, runtime not accepted by the port, unknown plugin,
    handle mismatch. An installed manifest that is refused is reported (`GET /api/plugins`, `refused`) and
    logged; the others still load. An installed manifest whose port cannot execute it yet is listed with

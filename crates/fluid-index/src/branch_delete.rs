@@ -1,7 +1,7 @@
 //! Deletes a local branch and its worktree from the branch selector. The remote is never touched and
 //! nothing is recoverable afterwards. Git runs here; the refusal rule lives in `fluid-core`.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use fluid_core::{
     BranchDeleteError, BranchDeleted, BranchListError, DeletePreview, PREVIEW_LIST_LIMIT, Project,
@@ -82,12 +82,7 @@ pub(crate) fn delete_branch(
 }
 
 fn resolve(project: &Project, base: &str, branch: &str) -> Result<Target, BranchDeleteError> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-        .ok_or(BranchDeleteError::NoActiveRepo)?;
-    let repo_dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
+    let repo_dir = git::active_repo_dir(project).ok_or(BranchDeleteError::NoActiveRepo)?;
     let branches = list_local_branches(project).map_err(|error| match error {
         BranchListError::NoActiveRepo => BranchDeleteError::NoActiveRepo,
         BranchListError::Git(error) => BranchDeleteError::Git(error),

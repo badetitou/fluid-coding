@@ -2,20 +2,13 @@
 //! Reviewing never checks a branch out in the main checkout: the branch gets its own worktree under
 //! `.fluid-coding/worktrees/`, the same place task runs use.
 
-use std::path::Path;
-
 use fluid_core::{BranchListError, Project, WorktreeStartError};
 
 use crate::{git, worktree::start_task_worktree};
 
 /// Names of the local branches of the active repo, sorted.
 pub(crate) fn list_local_branches(project: &Project) -> Result<Vec<String>, BranchListError> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-        .ok_or(BranchListError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
+    let dir = git::active_repo_dir(project).ok_or(BranchListError::NoActiveRepo)?;
     let names = git::text(
         &dir,
         &["for-each-ref", "--format=%(refname:short)", "refs/heads"],

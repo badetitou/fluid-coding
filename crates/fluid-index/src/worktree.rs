@@ -15,12 +15,7 @@ fn task_worktree_path(
     project: &Project,
     key: &str,
 ) -> Result<(PathBuf, PathBuf), WorktreeStartError> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-        .ok_or(WorktreeStartError::NoActiveRepo)?;
-    let repo_dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
+    let repo_dir = git::active_repo_dir(project).ok_or(WorktreeStartError::NoActiveRepo)?;
     let path = canonicalize(&repo_dir)?
         .join(".fluid-coding")
         .join("worktrees")
@@ -47,15 +42,7 @@ pub(crate) fn start_task_worktree(
     if !git::valid_branch_name(None, &repo_dir, branch)? {
         return Err(WorktreeStartError::InvalidName(branch.to_string()));
     }
-    let branch_exists = git::succeeds(
-        &repo_dir,
-        &[
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            &format!("refs/heads/{branch}"),
-        ],
-    )?;
+    let branch_exists = git::branch_exists(&repo_dir, branch)?;
     if path.exists() {
         return reuse(&path, branch);
     }

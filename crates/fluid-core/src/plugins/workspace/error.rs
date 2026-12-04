@@ -8,7 +8,8 @@ use crate::DeleteRefusal;
 /// Why one git call failed. It carries what git said, never a guess.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum GitError {
-    /// The program could not be started (not installed, directory missing, no permission).
+    /// The program could not be started (not installed, no permission). A missing directory is not
+    /// this: `git -C <dir>` starts and exits non-zero, which is [`GitError::Failed`].
     #[error("git could not start: {0}")]
     Spawn(String),
     /// git ran and exited non-zero. `stderr` and `stdout` are trimmed; the display is stderr, else
@@ -89,7 +90,7 @@ impl fmt::Display for WorktreeStartError {
             Self::InvalidName(name) => write!(formatter, "`{name}` is not a valid branch name"),
             Self::NoActiveRepo => write!(formatter, "no active repo to create the worktree in"),
             Self::Io(message) => write!(formatter, "filesystem error: {message}"),
-            Self::NotAWorktree(message) => write!(formatter, "git failed: {message}"),
+            Self::NotAWorktree(message) => write!(formatter, "{message}"),
             Self::Git(error) => write!(formatter, "git failed: {error}"),
         }
     }
@@ -132,7 +133,7 @@ impl fmt::Display for BranchListError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoActiveRepo => write!(formatter, "no active repo to list branches for"),
-            Self::Git(error) => write!(formatter, "{error}"),
+            Self::Git(error) => write!(formatter, "could not list branches: {error}"),
         }
     }
 }

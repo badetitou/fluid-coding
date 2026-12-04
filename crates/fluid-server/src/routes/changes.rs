@@ -37,11 +37,14 @@ pub(crate) async fn changes(
         ),
         None => (project, None),
     };
-    let mut warnings = Vec::new();
-    let files = state
-        .repository()
-        .await?
-        .diffs(&project, base.as_deref(), &mut warnings);
+    let repository = state.repository().await?;
+    let (files, warnings) = tokio::task::spawn_blocking(move || {
+        let mut warnings = Vec::new();
+        let files = repository.diffs(&project, base.as_deref(), &mut warnings);
+        (files, warnings)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("diff task stopped: {error}")))?;
     for warning in warnings {
         tracing::warn!(%warning, "changes: diff unavailable");
     }

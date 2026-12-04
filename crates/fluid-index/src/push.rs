@@ -1,26 +1,16 @@
 //! Publishes a task branch to `origin` and names the branch a pull request should target. Pushing is
 //! the only network write here; git's own message is returned when it refuses.
 
-use std::path::PathBuf;
-
 use fluid_core::{Project, PushError};
 
 use crate::git;
 
-fn repo_dir(project: &Project) -> Option<PathBuf> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)?;
-    Some(PathBuf::from(&project.workspace_root).join(repo.local_path().unwrap_or(".")))
-}
-
 /// Pushes `branch` to `origin` and sets it as upstream. Never forces: a diverged remote branch is
 /// reported, not overwritten.
 pub(crate) fn push_branch(project: &Project, branch: &str) -> Result<(), PushError> {
-    let dir = repo_dir(project).ok_or(PushError::NoActiveRepo)?;
+    let dir = git::active_repo_dir(project).ok_or(PushError::NoActiveRepo)?;
     let full_ref = format!("refs/heads/{branch}");
-    if !git::succeeds(&dir, &["rev-parse", "--verify", "--quiet", &full_ref])? {
+    if !git::branch_exists(&dir, branch)? {
         return Err(PushError::UnknownBranch(branch.to_string()));
     }
     // A credential prompt would hang the request; a missing credential must fail instead.
@@ -43,7 +33,7 @@ pub(crate) fn pull_request_base(project: &Project) -> String {
         .filter(|name| !name.trim().is_empty());
     declared
         .or_else(|| {
-            let dir = repo_dir(project)?;
+            let dir = git::active_repo_dir(project)?;
             git::line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"])
                 .ok()
                 .flatten()

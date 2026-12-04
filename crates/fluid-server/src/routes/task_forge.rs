@@ -24,7 +24,12 @@ pub(super) async fn resolve(
     let Some(project) = state.inner.projects.read().await.active() else {
         return Ok(None);
     };
-    let Some(remote) = state.repository().await?.origin_url(&project) else {
+    let repository = state.repository().await?;
+    let probed = project.clone();
+    let remote = tokio::task::spawn_blocking(move || repository.origin_url(&probed))
+        .await
+        .map_err(|error| ApiError::internal(format!("origin lookup stopped: {error}")))?;
+    let Some(remote) = remote else {
         return Ok(None);
     };
     // An empty list means "no restriction", like `local_enabled`: the forge matching `origin` is
@@ -211,9 +216,15 @@ async fn with_delivery(
     };
     let project = state.inner.projects.read().await.active();
     let repository = state.repository().await.ok();
-    let listed = project
-        .zip(repository)
-        .map(|(project, repository)| repository.list_local_branches(&project));
+    let listed = match project.zip(repository) {
+        Some((project, repository)) => {
+            tokio::task::spawn_blocking(move || repository.list_local_branches(&project))
+                .await
+                .map_err(|error| tracing::warn!(%error, "forge: branch listing stopped"))
+                .ok()
+        }
+        None => None,
+    };
     let branches = match listed {
         Some(Ok(branches)) => branches,
         Some(Err(error)) => {

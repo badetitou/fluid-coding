@@ -139,10 +139,51 @@ fn only_a_false_answer_means_an_invalid_branch_name() {
 }
 
 #[test]
-fn a_missing_directory_is_git_failing_not_a_panic() {
+fn a_missing_directory_is_a_non_zero_exit_not_a_spawn_failure() {
     let missing = std::env::temp_dir().join("fluid-git-runner-definitely-missing");
     let error = text(&missing, &["status"]).expect_err("no directory");
-    assert!(matches!(error, GitError::Failed { .. }), "{error:?}");
+    match &error {
+        GitError::Failed { code, stderr, .. } => {
+            assert_eq!(*code, Some(128));
+            assert!(!stderr.is_empty(), "git says why");
+        }
+        other => panic!("expected Failed, got {other:?}"),
+    }
+    assert!(!error.is_unavailable());
+}
+
+#[test]
+fn git_gets_no_stdin_so_a_read_cannot_block() {
+    let dir = repo();
+    // With stdin closed, `--stdin` reads an empty file at once and hashes it.
+    let hash = text(&dir, &["hash-object", "--stdin"]).expect("hash");
+    assert_eq!(hash.trim(), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
+fn credentials_in_url_arguments_are_redacted_from_logs_and_errors() {
+    assert_eq!(
+        redact("https://user:secret@example.com/o/r.git"),
+        "https://***@example.com/o/r.git"
+    );
+    assert_eq!(
+        redact("https://example.com/o@r.git"),
+        "https://example.com/o@r.git"
+    );
+    assert_eq!(redact("refs/heads/main"), "refs/heads/main");
+    let dir = repo();
+    let error = text(
+        &dir,
+        &["ls-remote", "https://user:secret@127.0.0.1:1/nope.git"],
+    )
+    .expect_err("unreachable");
+    assert!(!error.to_string().contains("secret"), "{error}");
+    let GitError::Failed { args, .. } = &error else {
+        panic!("expected Failed, got {error:?}");
+    };
+    assert!(!args.contains("secret"), "{args}");
+    fs::remove_dir_all(dir).expect("cleanup");
 }
 
 #[test]

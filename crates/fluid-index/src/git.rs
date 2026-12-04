@@ -5,11 +5,11 @@
 
 use std::{
     ffi::OsStr,
-    path::Path,
-    process::{Command, Output},
+    path::{Path, PathBuf},
+    process::{Command, Output, Stdio},
 };
 
-use fluid_core::GitError;
+use fluid_core::{GitError, Project};
 
 /// Runs `git -C dir args...` with `envs` added; `program` replaces `git` (tests inject a missing
 /// binary). Only a spawn failure is an error here; the exit status is the caller's to read.
@@ -19,16 +19,20 @@ pub(crate) fn exec(
     args: &[&str],
     envs: &[(&str, &str)],
 ) -> Result<Output, GitError> {
-    let span = tracing::debug_span!("git", dir = %dir.display(), args = %args.join(" "));
+    let span = tracing::debug_span!("git", dir = %dir.display(), args = %joined(args));
     let _entered = span.enter();
     let mut command = match program {
         Some(program) => Command::new(program),
         None => Command::new("git"),
     };
+    // No request thread may block on a prompt: nothing to read on stdin, and a missing credential
+    // fails instead of asking. A caller's `envs` come last and win.
     let output = command
         .arg("-C")
         .arg(dir)
         .args(args)
+        .stdin(Stdio::null())
+        .env("GIT_TERMINAL_PROMPT", "0")
         .envs(envs.iter().copied())
         .output()
         .map_err(|error| {
@@ -39,9 +43,30 @@ pub(crate) fn exec(
     Ok(output)
 }
 
+/// `scheme://user:pass@host/...` with the credentials replaced, so a token in a URL argument never
+/// reaches a log or an error message.
+pub(crate) fn redact(arg: &str) -> String {
+    let Some((scheme, rest)) = arg.split_once("://") else {
+        return arg.to_string();
+    };
+    let end = rest.find('/').unwrap_or(rest.len());
+    match rest[..end].rfind('@') {
+        Some(at) => format!("{scheme}://***@{}", &rest[at + 1..]),
+        None => arg.to_string(),
+    }
+}
+
+/// The argv as one string for logs and errors, credentials redacted.
+fn joined(args: &[&str]) -> String {
+    args.iter()
+        .map(|arg| redact(arg))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn failed(args: &[&str], output: &Output) -> GitError {
     GitError::Failed {
-        args: args.join(" "),
+        args: joined(args),
         code: output.status.code(),
         stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
         stdout: String::from_utf8_lossy(&output.stdout).trim().to_string(),
@@ -58,9 +83,7 @@ fn checked(dir: &Path, args: &[&str], envs: &[(&str, &str)]) -> Result<Output, G
 }
 
 fn utf8(args: &[&str], bytes: Vec<u8>) -> Result<String, GitError> {
-    String::from_utf8(bytes).map_err(|_| GitError::NotUtf8 {
-        args: args.join(" "),
-    })
+    String::from_utf8(bytes).map_err(|_| GitError::NotUtf8 { args: joined(args) })
 }
 
 /// Stdout as UTF-8 text. A non-zero exit or non-UTF-8 output is an error.
@@ -113,6 +136,29 @@ pub(crate) fn succeeds_with(
     args: &[&str],
 ) -> Result<bool, GitError> {
     Ok(exec(program, dir, args, &[])?.status.success())
+}
+
+/// The directory of the project's active repo (`workspace_root` joined with the repo's local path,
+/// `.` when it has none); `None` when the project has no active repo.
+pub(crate) fn active_repo_dir(project: &Project) -> Option<PathBuf> {
+    let repo = project
+        .repos
+        .iter()
+        .find(|repo| repo.key == project.active_repo)?;
+    Some(Path::new(&project.workspace_root).join(repo.local_path().unwrap_or(".")))
+}
+
+/// Whether the local branch `branch` exists in the repo at `dir`.
+pub(crate) fn branch_exists(dir: &Path, branch: &str) -> Result<bool, GitError> {
+    succeeds(
+        dir,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}"),
+        ],
+    )
 }
 
 /// Whether `name` is a valid branch name. Only `Ok(false)` means invalid: git that could not start

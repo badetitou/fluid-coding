@@ -103,9 +103,8 @@ fn status_path(line: &str) -> Option<String> {
     }
 }
 
-/// Per-file diffs of the working tree against `HEAD`, one repo at a time. Failures are warnings:
-/// an unreadable repo contributes no files instead of invented ones.
-/// Per-file diffs of the working tree against `base`, or against HEAD when no base is given.
+/// Per-file diffs of the working tree against `base`, or against HEAD when no base is given, one repo
+/// at a time. Failures are warnings: an unreadable repo contributes no files instead of invented ones.
 pub(crate) fn collect_diffs(
     project: &Project,
     base: Option<&str>,
@@ -139,32 +138,47 @@ pub(crate) fn current_branch(
     base: &str,
     warnings: &mut Vec<String>,
 ) -> CurrentBranch {
-    let Some(repo) = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-    else {
+    let (Some(repo), Some(dir)) = (
+        project
+            .repos
+            .iter()
+            .find(|repo| repo.key == project.active_repo),
+        git::active_repo_dir(project),
+    ) else {
         return CurrentBranch {
             branch: None,
             ahead: None,
         };
     };
-    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
-    let branch =
-        git_line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]).filter(|name| name != "HEAD");
-    if branch.is_none() {
-        warnings.push(format!("no current branch for repo `{}`", repo.key));
-    }
-    let ahead = git_line(&dir, &["rev-list", "--count", &format!("{base}..HEAD")])
-        .and_then(|count| count.parse::<u32>().ok());
+    let branch = match git::line(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]) {
+        Ok(Some(name)) if name != "HEAD" => Some(name),
+        Ok(_) => {
+            warnings.push(format!("no current branch for repo `{}`", repo.key));
+            None
+        }
+        Err(error) => {
+            warnings.push(format!(
+                "no current branch for repo `{}`: {error}",
+                repo.key
+            ));
+            None
+        }
+    };
+    let ahead = match git::line(&dir, &["rev-list", "--count", &format!("{base}..HEAD")]) {
+        Ok(count) => count.and_then(|count| count.parse::<u32>().ok()),
+        Err(error) => {
+            warnings.push(format!(
+                "no commit count against `{base}` for repo `{}`: {error}",
+                repo.key
+            ));
+            None
+        }
+    };
     CurrentBranch { branch, ahead }
 }
 
-fn git_line(dir: &Path, args: &[&str]) -> Option<String> {
-    git::line(dir, args).ok().flatten()
-}
-
-/// URL of `origin` in the active repo. The manifest value is the fallback when git is unavailable.
+/// URL of `origin` in the active repo. The manifest value is the fallback when git has none or
+/// cannot run; why git gave nothing is logged.
 pub(crate) fn origin_url(project: &Project) -> Option<String> {
     let repo = project
         .repos
@@ -173,10 +187,15 @@ pub(crate) fn origin_url(project: &Project) -> Option<String> {
     let local_dir = repo
         .local_path()
         .map(|path| Path::new(&project.workspace_root).join(path));
-    local_dir
-        .as_deref()
-        .and_then(|dir| git_line(dir, &["remote", "get-url", "origin"]))
-        .or_else(|| repo.remote_url.clone())
+    let from_git = local_dir.as_deref().and_then(|dir| {
+        git::line(dir, &["remote", "get-url", "origin"])
+            .inspect_err(
+                |error| tracing::warn!(repo = %repo.key, %error, "origin url: git gave none"),
+            )
+            .ok()
+            .flatten()
+    });
+    from_git.or_else(|| repo.remote_url.clone())
 }
 
 #[cfg(test)]

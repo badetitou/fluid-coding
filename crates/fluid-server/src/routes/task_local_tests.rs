@@ -23,8 +23,14 @@ fn project_copy() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or_default();
-    let root =
-        std::env::temp_dir().join(format!("fluid-task-local-{nanos}-{}", std::process::id()));
+    // macOS clocks tick in microseconds, so two parallel tests can read the same `nanos`: a counter
+    // keeps their directories apart (a shared one made `2-child.md` appear in another test's board).
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "fluid-task-local-{nanos}-{}-{unique}",
+        std::process::id()
+    ));
     fs::create_dir_all(root.join(".fluid-coding")).expect("config");
     fs::create_dir_all(root.join(".claude/issues")).expect("issues");
     fs::write(

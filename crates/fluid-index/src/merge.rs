@@ -13,14 +13,9 @@ const DIRTY_LIST_LIMIT: usize = 20;
 /// Merges `branch` into the checkout's current branch with a merge commit (`--no-ff`), so the task
 /// stays visible in the history. Conflicts or a refused merge are aborted and reported.
 pub(crate) fn merge_branch(project: &Project, branch: &str) -> Result<(), MergeError> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-        .ok_or(MergeError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
+    let dir = git::active_repo_dir(project).ok_or(MergeError::NoActiveRepo)?;
     let full_ref = format!("refs/heads/{branch}");
-    if !git::succeeds(&dir, &["rev-parse", "--verify", "--quiet", &full_ref])? {
+    if !git::branch_exists(&dir, branch)? {
         return Err(MergeError::UnknownBranch(branch.to_string()));
     }
     if merge_in_progress(None, &dir)? {

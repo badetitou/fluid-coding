@@ -10,12 +10,7 @@ pub(crate) fn list_worktrees(
     project: &Project,
     base: &str,
 ) -> Result<Vec<WorktreeEntry>, WorktreeListError> {
-    let repo = project
-        .repos
-        .iter()
-        .find(|repo| repo.key == project.active_repo)
-        .ok_or(WorktreeListError::NoActiveRepo)?;
-    let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
+    let dir = git::active_repo_dir(project).ok_or(WorktreeListError::NoActiveRepo)?;
     let mut entries = parse_porcelain(&git::text(&dir, &["worktree", "list", "--porcelain"])?);
     for entry in &mut entries {
         entry.ahead = ahead(&entry.path, base);

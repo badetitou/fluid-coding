@@ -107,6 +107,36 @@ fn rejects_a_missing_active_repo() {
 }
 
 #[test]
+fn a_directory_that_is_not_a_worktree_is_refused_without_saying_git_failed() {
+    let (dir, project) = temp_repo("notworktree");
+    let path = fs::canonicalize(&dir)
+        .expect("canonical")
+        .join(".fluid-coding/worktrees")
+        .join(worktree_name("local:5"));
+    fs::create_dir_all(&path).expect("plain directory at the task path");
+    let error = start_task_worktree(&project, "local:5", "5-work").expect_err("not a worktree");
+    assert!(
+        matches!(&error, WorktreeStartError::NotAWorktree(message) if message.contains("not a git worktree")),
+        "{error:?}"
+    );
+    assert!(!error.to_string().contains("git failed"), "{error}");
+}
+
+#[test]
+fn a_worktree_on_another_branch_is_refused_as_not_the_expected_worktree() {
+    let (dir, project) = temp_repo("otherbranch");
+    let started = start_task_worktree(&project, "local:6", "6-work").expect("worktree");
+    let switched = git(&started.path, &["switch", "-q", "-c", "elsewhere"]).expect("git");
+    assert!(switched.status.success(), "{switched:?}");
+    let error = start_task_worktree(&project, "local:6", "6-work").expect_err("wrong branch");
+    assert!(
+        matches!(&error, WorktreeStartError::NotAWorktree(message) if message.contains("is on `elsewhere`")),
+        "{error:?}"
+    );
+    assert!(dir.exists());
+}
+
+#[test]
 fn existing_worktree_is_none_before_start_and_matches_the_started_path_after() {
     let (_dir, project) = temp_repo("existing");
     assert_eq!(existing_task_worktree(&project, "local:1"), None);
