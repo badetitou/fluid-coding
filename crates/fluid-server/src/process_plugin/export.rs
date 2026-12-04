@@ -56,7 +56,7 @@ pub(crate) async fn export(
             .lock()
             .map_err(|_| "the model lock is poisoned".to_string())?;
         let file = index
-            .ensure_snapshot(&wanted)
+            .ensure_snapshot()
             .map_err(|error| format!("cannot write the model snapshot: {error}"))?;
         let changed_paths = index.changed_paths(base.as_deref())?;
         Ok::<_, String>(ModelExport {

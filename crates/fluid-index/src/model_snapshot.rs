@@ -16,7 +16,9 @@ use crate::model_index::{ModelIndex, fragment_cache_dir};
 /// File name stem of a snapshot: `snapshot-<process start>-<generation>.json`.
 const STEM: &str = "snapshot-";
 /// A snapshot of an earlier server run is removed once it is this old.
-const STALE_AFTER: Duration = Duration::from_secs(60 * 60);
+const STALE_AFTER: Duration = Duration::from_secs(60);
+/// Snapshots of this run kept: the current Model and the one before it.
+const KEEP_RECENT: usize = 2;
 
 /// A snapshot file, and whether this call wrote it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,21 +39,18 @@ fn run_nonce() -> u128 {
     })
 }
 
-fn file_name(generation: &str) -> String {
-    let generation: String = generation
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    format!("{STEM}{}-{generation}.json", run_nonce())
+fn file_name(revision: u64) -> String {
+    format!("{STEM}{}-r{revision}.json", run_nonce())
 }
 
 impl ModelIndex {
     /// The Model serialized at `<root>/.fluid-coding/cache/model/`, written on the first call for
-    /// `generation` and reused after. The write is atomic (temp file, then rename), so a reader never
-    /// sees half a file. Callers hold the index lock, which serializes two callers of one generation.
-    pub fn ensure_snapshot(&self, generation: &str) -> io::Result<ModelSnapshotFile> {
+    /// this revision of the Model and reused after. The revision is read here, under the lock that
+    /// guards the index, so the file is named for what it holds. The write is atomic (temp file,
+    /// then rename), so a reader never sees half a file.
+    pub fn ensure_snapshot(&self) -> io::Result<ModelSnapshotFile> {
         let dir = fragment_cache_dir(self.root());
-        let path = dir.join(file_name(generation));
+        let path = dir.join(file_name(self.revision()));
         if path.is_file() {
             return Ok(ModelSnapshotFile {
                 path,
@@ -71,7 +70,7 @@ impl ModelIndex {
             let _ = fs::remove_file(&temp);
             return Err(error);
         }
-        prune(&dir, &path);
+        prune_dir(&dir, KEEP_RECENT);
         Ok(ModelSnapshotFile {
             path,
             written: true,
@@ -110,28 +109,41 @@ impl ModelIndex {
     }
 }
 
-/// Removes the snapshots of the Model versions this run has replaced, and the ones an earlier run
-/// left more than an hour ago. Failures are logged: a leftover file only costs disk.
-fn prune(dir: &Path, keep: &Path) {
+/// Called when a Model is built: removes snapshots an earlier run left, so they do not wait for
+/// the next write.
+pub(crate) fn prune_old_runs(root: &Path) {
+    prune_dir(&fragment_cache_dir(root), KEEP_RECENT);
+}
+
+/// Removes the snapshots of Model versions this run has replaced, except the newest `recent` (a
+/// call that began on the previous version may still be reading it), and the ones an earlier run
+/// left more than `STALE_AFTER` ago. Failures are logged: a leftover file only costs disk.
+fn prune_dir(dir: &Path, recent: usize) {
     let prefix = format!("{STEM}{}-", run_nonce());
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
+    let mut ours = Vec::new();
+    let mut doomed = Vec::new();
     for entry in entries.filter_map(Result::ok) {
-        let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
-        if path == keep || !name.starts_with(STEM) {
+        if !name.starts_with(STEM) {
             continue;
         }
-        let old = entry
-            .metadata()
-            .and_then(|meta| meta.modified())
-            .ok()
+        let modified = entry.metadata().and_then(|meta| meta.modified()).ok();
+        if name.starts_with(&prefix) {
+            ours.push((modified, entry.path()));
+        } else if modified
             .and_then(|modified| modified.elapsed().ok())
-            .is_some_and(|age| age > STALE_AFTER);
-        if (name.starts_with(&prefix) || old)
-            && let Err(error) = fs::remove_file(&path)
+            .is_some_and(|age| age > STALE_AFTER)
         {
+            doomed.push(entry.path());
+        }
+    }
+    ours.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+    doomed.extend(ours.into_iter().skip(recent).map(|(_, path)| path));
+    for path in doomed {
+        if let Err(error) = fs::remove_file(&path) {
             tracing::warn!(path = %path.display(), %error, "old model snapshot not removed");
         }
     }
@@ -153,17 +165,12 @@ mod tests {
     #[test]
     fn a_generation_is_written_once_and_reused() {
         let (root, index) = index("once");
-        let first = index.ensure_snapshot("model:2").expect("written");
+        let first = index.ensure_snapshot().expect("written");
         assert!(first.written);
         assert!(first.path.starts_with(fragment_cache_dir(&root)));
-        let stamp = fs::metadata(&first.path).expect("meta").modified().ok();
-        let again = index.ensure_snapshot("model:2").expect("reused");
+        let again = index.ensure_snapshot().expect("reused");
         assert!(!again.written);
         assert_eq!(again.path, first.path);
-        assert_eq!(
-            fs::metadata(&again.path).expect("meta").modified().ok(),
-            stamp
-        );
         let text = fs::read_to_string(&first.path).expect("read");
         let loaded: model_factory::Model =
             serde_json::from_str(&text).expect("model-core reads it");
@@ -184,21 +191,54 @@ mod tests {
     }
 
     #[test]
-    fn a_new_generation_replaces_the_old_file_and_leaves_no_temp_file() {
-        let (root, index) = index("next");
-        let first = index.ensure_snapshot("model:2").expect("first");
-        let second = index.ensure_snapshot("model:3").expect("second");
-        assert!(second.written);
-        assert_ne!(first.path, second.path);
-        assert!(!first.path.exists(), "the replaced version is pruned");
+    fn a_new_revision_keeps_the_previous_file_for_readers_and_prunes_older_ones() {
+        let (root, mut index) = index("next");
+        let mut files = vec![index.ensure_snapshot().expect("first")];
+        for (n, source) in ["pub fn two() {}\n", "pub fn three() {}\n"]
+            .iter()
+            .enumerate()
+        {
+            fs::write(root.join("a.rs"), source).expect("edit");
+            assert!(index.update().expect("update").rebuilt, "edit {n}");
+            let next = index.ensure_snapshot().expect("next");
+            assert!(next.written);
+            assert!(files.iter().all(|file| file.path != next.path));
+            files.push(next);
+        }
+        assert!(!files[0].path.exists(), "two versions back is pruned");
+        assert!(
+            files[1].path.exists(),
+            "the previous version stays for a reader"
+        );
+        assert!(files[2].path.exists());
         let names: Vec<String> = fs::read_dir(fragment_cache_dir(&root))
             .expect("dir")
             .filter_map(Result::ok)
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
             .filter(|name| name.starts_with(STEM))
             .collect();
-        assert_eq!(names.len(), 1, "{names:?}");
-        assert!(names[0].ends_with(".json"), "{names:?}");
+        assert_eq!(names.len(), 2, "{names:?} (and no temp file)");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn snapshots_of_an_earlier_run_are_removed_when_a_model_is_built() {
+        let (root, _index) = index("oldrun");
+        let dir = fragment_cache_dir(&root);
+        let old = dir.join("snapshot-1-r1.json");
+        let fresh = dir.join("snapshot-2-r1.json");
+        for path in [&old, &fresh] {
+            fs::write(path, "{}").expect("file");
+        }
+        let long_ago = SystemTime::now() - Duration::from_secs(3600);
+        fs::File::options()
+            .write(true)
+            .open(&old)
+            .and_then(|file| file.set_modified(long_ago))
+            .expect("mtime");
+        prune_old_runs(&root);
+        assert!(!old.exists(), "an old run's file goes at once");
+        assert!(fresh.exists(), "a recent one gets its grace period");
         let _ = fs::remove_dir_all(root);
     }
 

@@ -4,6 +4,8 @@
 use fluid_core::{ForgeError, ForgePort};
 use serde_json::Value;
 
+use crate::process_plugin::running::allowed_env;
+
 use super::{
     capture,
     forge_tests::{ALL, TOKEN, credentials, forge},
@@ -69,6 +71,45 @@ async fn a_protocol_error_line_that_holds_the_token_is_redacted() {
         .expect_err("not JSON");
     assert_clean(&error, &logs.text());
     assert!(error.to_string().contains("token=***"), "{error}");
+}
+
+#[test]
+fn a_plugin_inherits_an_allowlist_not_the_servers_environment() {
+    let server_env = [
+        ("GITHUB_TOKEN", "ghp_secret"),
+        ("OPENAI_API_KEY", "sk-secret"),
+        ("HOME", "/home/u"),
+        ("LANG", "en_US.UTF-8"),
+        ("LC_ALL", "C"),
+        ("TMPDIR", "/tmp"),
+        ("PATH", "/bin"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()));
+    let kept: Vec<String> = allowed_env(server_env.into_iter())
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(kept, ["HOME", "LANG", "LC_ALL", "TMPDIR"]);
+}
+
+#[tokio::test]
+async fn a_spawned_plugin_does_not_see_the_test_servers_variables() {
+    // `cargo test` sets CARGO_* variables on this process; a real plugin must not receive them,
+    // and must receive what its manifest declares.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    let dump = temp_path("env.json");
+    let dump_arg = dump.to_string_lossy().into_owned();
+    let forge = forge(&["dump", &dump_arg], ALL);
+    forge
+        .list_reviews(&credentials(), None)
+        .await
+        .expect("list");
+    let seen: Value =
+        serde_json::from_str(&std::fs::read_to_string(&dump).expect("dump")).expect("json");
+    let env = seen["env"].as_object().expect("env");
+    assert!(env.keys().all(|key| !key.starts_with("CARGO")), "{env:?}");
+    assert!(env.contains_key("PATH"));
+    let _ = std::fs::remove_file(dump);
 }
 
 #[tokio::test]

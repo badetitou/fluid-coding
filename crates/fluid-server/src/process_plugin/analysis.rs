@@ -19,6 +19,9 @@ use super::{
 };
 use crate::model_service::ModelService;
 
+/// The longest the registry build waits for a plugin to list its results.
+pub(crate) const DISCOVERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub(crate) struct ProcessAnalysis {
     manifest: PluginManifest,
     spec: ProcessSpec,
@@ -35,7 +38,12 @@ impl ProcessAnalysis {
         model: Arc<ModelService>,
     ) -> Result<Self, String> {
         let id = manifest.id.clone();
-        let reply = call_blocking(&spec, "analysis/results", json!({}), &[])
+        // Asking is bounded by a short deadline, whatever timeout the plugin's calls get.
+        let probe = ProcessSpec {
+            timeout: spec.timeout.min(DISCOVERY_TIMEOUT),
+            ..spec.clone()
+        };
+        let reply = call_blocking(&probe, "analysis/results", json!({}), &[])
             .map_err(|error| format!("it did not list its results: {error}"))?;
         let results = parse_results(&id, &reply)?;
         Ok(Self {

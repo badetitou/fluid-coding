@@ -117,6 +117,9 @@ pub struct ModelIndex {
     build_time: Duration,
     /// Git state when the Model was last read, for [`Self::refresh`].
     git: Option<CheckoutState>,
+    /// Bumped by every update that rebuilt the Model, so a file derived from it (the snapshot a
+    /// process plugin reads) is keyed by what it holds, read under the same lock as the Model.
+    revision: u64,
     /// Where git facts come from: the Workspace plugin the Model was built with.
     workspace: Arc<dyn WorkspacePort>,
 }
@@ -165,8 +168,16 @@ impl ModelIndex {
             live,
             build_time,
             git,
+            revision: next_revision(),
             workspace,
         })
+        .inspect(|index| crate::model_snapshot::prune_old_runs(index.root()))
+    }
+
+    /// Which Model this index holds: unique in the process, new at build and at every update that
+    /// rebuilt it.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// The Workspace plugin this Model reads git through.
@@ -207,7 +218,7 @@ impl ModelIndex {
     }
 
     fn finish(
-        &self,
+        &mut self,
         update: model_factory::Result<model_factory::Update>,
     ) -> Result<ModelUpdate, ModelError> {
         let update = update.map_err(|error| {
@@ -223,6 +234,9 @@ impl ModelIndex {
             update_ms = update.elapsed.as_millis() as u64,
             "model updated"
         );
+        if update.rebuilt {
+            self.revision = next_revision();
+        }
         Ok(ModelUpdate {
             rebuilt: update.rebuilt,
             files_changed,
@@ -264,6 +278,11 @@ impl ModelIndex {
             update_ms,
         }
     }
+}
+
+fn next_revision() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 pub(crate) fn clamp(value: usize) -> u32 {

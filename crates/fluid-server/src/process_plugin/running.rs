@@ -29,9 +29,12 @@ impl Running {
         spec: &ProcessSpec,
     ) -> Result<(Self, ChildStdin, ChildStdout), ProcessError> {
         let mut command = Command::new(&spec.program);
+        // A third-party plugin gets an allowlist, not the server's environment (which may hold
+        // GITHUB_TOKEN, LLM keys, ...), then what its own manifest declares.
         command
             .args(&spec.args)
-            .envs(spec.env.iter().map(|(key, value)| (key, value)))
+            .env_clear()
+            .envs(allowed_env(std::env::vars()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -39,6 +42,7 @@ impl Running {
         if let Some(path) = child_path() {
             command.env("PATH", path);
         }
+        command.envs(spec.env.iter().map(|(key, value)| (key, value)));
         if let Some(dir) = &spec.dir {
             command.current_dir(dir);
         }
@@ -97,6 +101,14 @@ impl Drop for Running {
             kill_group_now(pid);
         }
     }
+}
+
+/// The variables a plugin inherits: its home, locale and temp directory. `PATH` is set separately.
+pub(super) fn allowed_env(vars: impl Iterator<Item = (String, String)>) -> Vec<(String, String)> {
+    vars.filter(|(name, _)| {
+        matches!(name.as_str(), "HOME" | "LANG" | "TMPDIR") || name.starts_with("LC_")
+    })
+    .collect()
 }
 
 async fn drain(mut pipe: ChildStderr) -> Vec<u8> {

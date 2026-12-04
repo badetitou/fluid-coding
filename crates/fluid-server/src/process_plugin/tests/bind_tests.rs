@@ -199,6 +199,32 @@ async fn a_plugin_that_cannot_run_stays_listed_unbound_with_the_reason() {
 }
 
 #[tokio::test]
+async fn hung_plugins_delay_the_build_by_one_deadline_not_one_each() {
+    let root = project("hung");
+    let model = Arc::new(ModelService::default());
+    for id in ["hung-a", "hung-b"] {
+        let mut manifest = analysis_manifest(id, "hangresults");
+        manifest["config"]["env"] = json!({ "REF_ID": id });
+        manifest["config"]["timeoutMs"] = json!(2000);
+        install(&root, id, &manifest, &["ref_analysis.py"]);
+    }
+    let started = std::time::Instant::now();
+    let snapshot = registry_of(&root, Some(&model));
+    let took = started.elapsed();
+    for id in ["hung-a", "hung-b"] {
+        let reason = snapshot.registry.unbound_reason_of(id).unwrap_or_default();
+        assert!(reason.contains("did not list its results"), "{reason}");
+        assert!(reason.contains("2000 ms"), "{reason}");
+    }
+    assert!(took >= std::time::Duration::from_millis(1900), "{took:?}");
+    assert!(
+        took < std::time::Duration::from_millis(3800),
+        "two sequential discoveries would take 4 s: {took:?}"
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn an_installed_process_forge_is_bound_and_answers_list_reviews() {
     let root = project("forge");
     install(

@@ -10,6 +10,21 @@ fn file(path: &str, text: &str) -> ReviewTabPluginFile {
 }
 
 #[test]
+fn a_forge_that_is_not_a_process_is_listed_unbound_with_a_reason() {
+    // The two built-in forges are registered unbound here (no implementation passed) and native.
+    let (mut registry, _) = builtin_registry(None, None);
+    process::bind_installed_forges(&mut registry, &BTreeMap::new());
+    for id in ["forge:github", "forge:gitlab"] {
+        assert!(!registry.is_bound(id));
+        let reason = registry.unbound_reason_of(id).unwrap_or_default();
+        assert!(
+            reason.contains("Native") && reason.contains("forge"),
+            "{reason}"
+        );
+    }
+}
+
+#[test]
 fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
     let (registry, refused) = builtin_registry(None, None);
     assert!(refused.is_empty(), "{refused:?}");

@@ -31,6 +31,7 @@ pub(super) fn bind_installed_analyses(
     dirs: &BTreeMap<String, PathBuf>,
     model: Option<&Arc<ModelService>>,
 ) {
+    let mut candidates = Vec::new();
     for manifest in waiting(registry, PluginKind::Analysis) {
         let id = manifest.id.clone();
         if manifest.runtime != PluginRuntime::Process {
@@ -46,9 +47,34 @@ pub(super) fn bind_installed_analyses(
             continue;
         };
         let dir = dirs.get(&id).map(PathBuf::as_path);
-        let bound = ProcessSpec::from_manifest(&manifest, dir)
-            .and_then(|spec| ProcessAnalysis::discover(manifest, spec, model.clone()));
-        match bound {
+        match ProcessSpec::from_manifest(&manifest, dir) {
+            Ok(spec) => candidates.push((manifest, spec, model.clone())),
+            Err(reason) => leave_unbound(registry, &id, reason),
+        }
+    }
+    // All plugins are asked at once, each under the same short discovery deadline, so N plugins that
+    // hang delay the build by one deadline, not N.
+    let discovered: Vec<_> = std::thread::scope(|scope| {
+        let handles: Vec<_> = candidates
+            .into_iter()
+            .map(|(manifest, spec, model)| {
+                let id = manifest.id.clone();
+                let handle = scope.spawn(move || ProcessAnalysis::discover(manifest, spec, model));
+                (id, handle)
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|(id, handle)| {
+                let found = handle
+                    .join()
+                    .unwrap_or_else(|_| Err("its discovery stopped".into()));
+                (id, found)
+            })
+            .collect()
+    });
+    for (id, found) in discovered {
+        match found {
             Ok(analysis) => {
                 if let Err(error) = registry.bind(&id, PortHandle::Analysis(Arc::new(analysis))) {
                     tracing::error!(plugin = %id, %error, "installed analysis could not be bound");
@@ -67,6 +93,11 @@ pub(super) fn bind_installed_forges(
     for manifest in waiting(registry, PluginKind::Forge) {
         let id = manifest.id.clone();
         if manifest.runtime != PluginRuntime::Process {
+            let reason = format!(
+                "the {:?} runtime for forge plugins is not available",
+                manifest.runtime
+            );
+            leave_unbound(registry, &id, reason);
             continue;
         }
         let dir = dirs.get(&id).map(PathBuf::as_path);

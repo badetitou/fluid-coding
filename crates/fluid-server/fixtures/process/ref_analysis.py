@@ -16,6 +16,7 @@ kernel's limits can be tested:
   badversion  answers the handshake with another protocolVersion
   badid       answers the handshake with another id
   badkind     answers the handshake with another kind
+  hangresults answers the handshake, then never lists its results
   unknown     answers `analysis/run` with "method not found"
 
 PID_FILE receives the process id at start, so a test can check no child is left behind.
@@ -31,8 +32,9 @@ if len(sys.argv) > 2:
     with open(sys.argv[2], "w") as pid_file:
         pid_file.write(str(os.getpid()))
 
-ID = "refstats"
-RESULTS = ["refstats.report"]
+# The manifest's `env` can rename the plugin (REF_ID), so tests can install several copies.
+ID = os.environ.get("REF_ID", "refstats")
+RESULTS = [ID + ".report"]
 
 
 def send(message):
@@ -101,6 +103,8 @@ for line in sys.stdin:
     if method == "initialize":
         initialize(request)
     elif method == "analysis/results":
+        if MODE == "hangresults":
+            time.sleep(60)
         reply(request, RESULTS)
     elif method == "analysis/run":
         run(request)
