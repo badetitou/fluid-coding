@@ -42,6 +42,7 @@ mod setup;
 mod structure_service;
 mod telemetry;
 mod time;
+mod wasm_plugin;
 mod workspace;
 #[cfg(test)]
 mod workspace_plugin_tests;

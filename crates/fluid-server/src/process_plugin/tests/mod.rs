@@ -1,7 +1,7 @@
 //! Tests of the process runtime against the scripted Python reference plugins in
 //! `fixtures/process/` and the shared wire fixture `fixtures/contracts/process-plugin.json`.
 
-mod analysis_tests;
+pub(crate) mod analysis_tests;
 mod bind_tests;
 mod client_tests;
 mod contract_tests;
@@ -67,7 +67,7 @@ pub(super) fn spec_of(manifest: &PluginManifest) -> ProcessSpec {
 }
 
 /// A unique path in the temp directory.
-pub(super) fn temp_path(name: &str) -> PathBuf {
+pub(crate) fn temp_path(name: &str) -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     std::env::temp_dir().join(format!(
         "fluid-process-{}-{}-{name}",

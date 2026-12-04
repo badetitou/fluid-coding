@@ -30,7 +30,7 @@ different places, and `ForgePort` has no caller.
    | Agent | process (ACP command) |
    | Tools | process (MCP stdio server) |
    | View | web (a renderer bound to an analysis id) |
-   | Analysis | native, process (JSON-RPC over stdio, R4g), wasm (contract to define, R4h) |
+   | Analysis | native, process (JSON-RPC over stdio, R4g), wasm (wasmtime, same messages, R4h) |
    | Forge | native, process (JSON-RPC over stdio, R4g) |
    | Workspace | native |
 
@@ -64,7 +64,7 @@ Each step is its own PR.
   review tabs become View plugins bound by analysis id, no hard-coded renderer map).
 - R4f: Workspace port (one git runner replacing the private `git()` helpers in `fluid-index`).
 - R4g: process runtime contract for Analysis and Forge.
-- R4h: wasm runtime for Analysis.
+- R4h: wasm runtime for Analysis (wasmtime, the R4g messages; see "WASM runtime (R4h)").
 
 ## Agent port (R4b)
 
@@ -137,7 +137,7 @@ cache and the I/O stay in `fluid-server` (`ModelService`, `StructureService`); `
 so a registry rebuild keeps the caches. `PortHandle::Analysis` holds the trait object; routes call
 `analysis_plugins::answer(state, id, request)`, which resolves `registry.analysis(id)` (an unbound id is a typed
 503 `analysis_unbound`). A test registers a fake Structure plugin and drives `/api/structure/matrix` through it.
-An installed Analysis plugin with runtime `wasm` stays listed unbound, with a reason (R4h); `process` binds in R4g.
+An installed Analysis plugin with runtime `wasm` is bound by the R4h runtime when its module loads and answers its handshake; `process` binds in R4g.
 
 A View is a `web` manifest and carries no code. Its `config` is `{ renderer?, binding? }`: `binding` is
 `{ analysis, result }` (the result `<analysis>.<result>`) or `{ source: diff | sessions }` for the two kernel
@@ -156,7 +156,8 @@ unchanged). Manifests written in the older review-tab shape (`kind: session-anal
 that renderer and its default binding. The review bar in the web renders the catalog as given: an unbound View is
 dimmed, with its reason on hover and on its page. Because the registry is a snapshot, a hand-edited View manifest
 shows up at the next rebuild (install, enable, disable, project switch) or restart, not on the next request.
-Still out: process and WASM Analysis runtimes, third-party renderer code, MCP exposure of analysis results.
+Still out (as of R4e; the process and WASM Analysis runtimes landed in R4g and R4h): third-party renderer code,
+MCP exposure of analysis results.
 
 ## Workspace port (R4f)
 
@@ -224,6 +225,39 @@ at most 5 s; a plugin that does not answer stays unbound with the reason. Open p
 renderer draws it"), as the web ships renderers for its four kinds only; `repository_slug` is matched on
 `config.host`, `issue_task` is not offered, and the routes still pick a Forge by `forge:<provider>`, so an
 installed process Forge is bound and callable through the registry but not yet chosen for an account.
+
+## WASM runtime (R4h)
+
+An installed Analysis plugin with `"runtime": "wasm"` is a core WASM module run in-process by **wasmtime**
+(`docs/contracts/wasm-plugins.md`, reference module `fixtures/wasm/ref-analysis/`). It speaks the R4g messages
+(`initialize`, `analysis/results`, `analysis/run`), so an author writes the same handlers for a process or a
+module. The shared layer is `process_plugin/message.rs` (requests, handshake check, response decoding,
+`analysis/results` and `analysis/run` parsing); the stdio client and the WASM host both call it, and the WASM
+errors reuse `ProcessError` for message faults. `fluid-server/src/wasm_plugin/` holds the runtime
+(`spec`, `module`, `call`, `analysis`, `error`); `fluid-core` is untouched and still compiles to wasm32 with no
+wasmtime in its tree. wasmtime is pinned (`=51.0.0`, `default-features = false`: `runtime`, `cranelift`, `std`;
+no WASI, no component model, no async) in the workspace and used by `fluid-server` only.
+
+The ABI is four exports (`memory`, `fluid_alloc`, `fluid_free`, `fluid_call`) and at most one import, `fluid.log`;
+any other import (every WASI function included) keeps the plugin listed unbound with the import named. A module
+has no file, clock or network access, so `analysis/run` carries the Model snapshot **inline**: the kernel reads
+the file R4g already writes (once per Model revision) and copies it, as is, into `params.modelSnapshot`.
+The module is compiled once per registry build, with its handshake and `analysis/results` asked in parallel
+under the 5 s discovery deadline (a handshake then holds for the life of the module, which cannot change, so a
+call is one message, not two). Every call is a fresh `Store` and instance on the blocking pool, under fuel
+(instructions), a memory cap (`StoreLimits`), an epoch deadline (wall clock, 10 ms ticks from one shared
+thread), and input and output caps; 8 calls run at once. Each exceed is typed (`wasm_fuel`, `wasm_memory`,
+`wasm_timeout`, `wasm_output`, `wasm_input`, `wasm_trap`, `wasm_abi`, `wasm_busy`) and reaches the route as a 500
+with that code; nothing a module does can stop the server.
+
+Cost, measured on the release `fluid-server` binary (macOS arm64, thin LTO, stripped): 19.3 MB before, 25.2 MB
+after (+5.9 MB, +31%); a cold release build of `fluid-server` went from 1 min 48 s to 1 min 59 s wall clock
+(312 s to 469 s of CPU). Cranelift
+is most of that cost, and it is kept for speed: the instruction budget bounds a module's work, not how fast
+the engine runs it. This supersedes the `wasm` tier of
+ADR-0013 ("worker or server", "validated JSON") for Analysis: the host is the server, the data is the R4g
+messages. Out: WASM on other ports (Forge, View, Tools), WASI, the component model, a plugin SDK crate; the web
+host for `wasm` stays undefined.
 
 ## Consequences
 

@@ -22,7 +22,7 @@ use crate::{
 };
 
 /// A small Rust project, indexed and ready.
-pub(super) async fn ready_model(name: &str) -> (PathBuf, Arc<ModelService>) {
+pub(crate) async fn ready_model(name: &str) -> (PathBuf, Arc<ModelService>) {
     let root = temp_path(name);
     fs::create_dir_all(root.join("src")).expect("root");
     fs::write(
@@ -36,7 +36,7 @@ pub(super) async fn ready_model(name: &str) -> (PathBuf, Arc<ModelService>) {
 }
 
 /// Points `model` at `root` and waits until it is ready.
-pub(super) async fn activate_ready(model: &Arc<ModelService>, root: &std::path::Path) {
+pub(crate) async fn activate_ready(model: &Arc<ModelService>, root: &std::path::Path) {
     model
         .activate(root.to_path_buf(), Arc::new(fluid_index::GitWorkspace))
         .await;

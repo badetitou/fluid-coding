@@ -6,6 +6,10 @@ here; they speak ACP and MCP. Wire fixture: `fixtures/contracts/process-plugin.j
 plugins (Python, standard library only): `crates/fluid-server/fixtures/process/ref_analysis.py` and
 `ref_forge.py`. Both sides are tested against the fixture.
 
+An Analysis plugin can also be a WASM module (R4h): the same messages, carried through a module's memory
+instead of stdio, with the Model snapshot inline. See [wasm-plugins.md](./wasm-plugins.md). The message
+layer (`process_plugin/message.rs`) is shared by the two transports.
+
 ## Manifest
 
 An installed `.fluid/plugins/<id>/plugin.json` with `"runtime": "process"` and `kind` `analysis` or
@@ -23,8 +27,8 @@ An installed `.fluid/plugins/<id>/plugin.json` with `"runtime": "process"` and `
 
 The working directory of every call is the plugin directory. A manifest the kernel cannot run stays
 listed with `bound: false` and an `unboundReason` in `GET /api/plugins` (no command, command leaves the
-directory, Forge without `provider`, handshake refused, the plugin did not list its results, `wasm`
-runtime). `process:spawn` needs the user's consent as for any process plugin (ADR-0013).
+directory, Forge without `provider`, handshake refused, the plugin did not list its results).
+`process:spawn` needs the user's consent as for any process plugin (ADR-0013).
 
 ## Transport
 

@@ -10,7 +10,7 @@ use std::{
 use serde_json::Value;
 
 use super::{contract, manifest, script, spec_of};
-use crate::process_plugin::client::{hello, request};
+use crate::process_plugin::message::{hello, request};
 
 const SNAPSHOT: &str = "../../fixtures/contracts/process-plugin-model.json";
 
@@ -65,7 +65,7 @@ fn the_kernel_builds_the_handshake_the_fixture_shows() {
             &[],
         ));
         assert_eq!(
-            request(1, "initialize", hello(&spec)),
+            request(1, "initialize", hello(&spec.id, spec.kind)),
             fixture["handshake"][kind]["request"],
             "{kind}"
         );

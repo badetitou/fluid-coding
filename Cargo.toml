@@ -6,6 +6,8 @@ members = [
   "crates/fluid-index",
   "crates/fluid-server",
 ]
+# The reference WASM plugin builds for wasm32-unknown-unknown with its own lockfile (fixtures/wasm/build.sh).
+exclude = ["fixtures/wasm/ref-analysis"]
 
 [workspace.package]
 version = "0.0.0"
@@ -31,6 +33,10 @@ model-factory = "0.12.0"
 # Structure as a library over the same Model (classify, matrix, graph, impact). Not on crates.io (the
 # name there is an unrelated crate): pinned by git tag.
 structure-model = { git = "https://github.com/badetitou/Structure", tag = "v0.6.0" }
+# WASM engine for marketplace Analysis plugins (ADR-0064 R4h). fluid-server only, never fluid-core. Pinned
+# exactly: a new release is a deliberate upgrade (its security fixes are why). Cranelift JIT, no WASI, no
+# component model, no async, no cache, no pooling allocator: the ABI is one core module and plain calls.
+wasmtime = { version = "=51.0.0", default-features = false, features = ["runtime", "cranelift", "std"] }
 # Serde -> TypeScript declarations for wire contracts (ADR-0034).
 ts-rs = "12"
 

@@ -222,7 +222,8 @@ async fn a_plugin_that_cannot_run_stays_listed_unbound_with_the_reason() {
         "{}",
         reason("refstats")
     );
-    assert!(reason("wasmy").contains("Wasm"));
+    // A wasm analysis is bound by the R4h runtime; this one names no module.
+    assert!(reason("wasmy").contains("needs an `entry`"));
     assert!(reason("escapes").contains("leaves the plugin directory"));
     assert!(reason("refforge").contains("provider"));
 

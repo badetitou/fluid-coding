@@ -3,6 +3,7 @@
 //! | File             | Responsibility                                                      |
 //! | ---------------- | ------------------------------------------------------------------- |
 //! | `spec.rs`        | manifest `config` to a spawnable command, contained in its directory |
+//! | `message.rs`     | the JSON-RPC message layer, shared with the WASM runtime (R4h)       |
 //! | `client.rs`      | the one JSON-RPC stdio client: handshake, limits, redaction         |
 //! | `running.rs`     | one spawned process: stderr drain, kill of its group on every end   |
 //! | `error.rs`       | typed failures and the `Redactor`                                   |
@@ -14,15 +15,16 @@
 
 mod analysis;
 mod client;
-mod error;
-mod export;
+pub(crate) mod error;
+pub(crate) mod export;
 mod forge;
 mod forge_port;
 mod forge_wire;
+pub(crate) mod message;
 mod running;
 mod spec;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub(crate) use analysis::ProcessAnalysis;
 pub(crate) use forge::ProcessForge;

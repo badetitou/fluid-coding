@@ -6,14 +6,14 @@ use std::sync::Arc;
 
 use fluid_core::{
     AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest, PluginManifest,
-    PluginResult,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{
     client::{call, call_blocking},
     error::ProcessError,
     export::{Exported, export},
+    message::{parse_results, parse_run},
     spec::ProcessSpec,
 };
 use crate::model_service::ModelService;
@@ -61,22 +61,6 @@ impl ProcessAnalysis {
     }
 }
 
-/// `analysis/results` answers an array of `<id>.<result>` names.
-fn parse_results(id: &str, reply: &Value) -> Result<Vec<String>, String> {
-    let names: Vec<String> = serde_json::from_value(reply.clone())
-        .map_err(|_| "`analysis/results` must answer an array of strings".to_string())?;
-    let prefix = format!("{id}.");
-    match names
-        .iter()
-        .find(|name| !name.starts_with(&prefix) || name.len() == prefix.len())
-    {
-        Some(name) => Err(format!(
-            "it offers `{name}`, which is not of the form `{id}.<result>`"
-        )),
-        None => Ok(names),
-    }
-}
-
 impl AnalysisPort for ProcessAnalysis {
     fn manifest(&self) -> PluginManifest {
         self.manifest.clone()
@@ -110,11 +94,7 @@ impl AnalysisPort for ProcessAnalysis {
             let reply = call(&self.spec, "analysis/run", params, &[])
                 .await
                 .map_err(|error| self.fail(error))?;
-            let result: PluginResult = serde_json::from_value(reply).map_err(|error| {
-                self.fail(ProcessError::BadResult {
-                    message: format!("`analysis/run` must answer {{ state, data }}: {error}"),
-                })
-            })?;
+            let result = parse_run(reply).map_err(|error| self.fail(error))?;
             Ok(AnalysisOutput::Plugin(Box::new(result)))
         })
     }

@@ -1,6 +1,7 @@
 # ADR-0013 — Plugin delivery tiers: web, WASM and native Rust
 
-- Status: accepted
+- Status: accepted; the `wasm` tier is superseded by ADR-0064 R4h (a server-hosted wasmtime module on the
+  Analysis messages, no worker host, no "validated JSON" shape; see `docs/contracts/wasm-plugins.md`)
 - Date: 2026-11-25
 
 ## Context
@@ -26,7 +27,7 @@ Three delivery tiers are supported:
 | Runtime | Language | Host | Good for | Trust |
 | --- | --- | --- | --- | --- |
 | `web` | TypeScript + CSS | browser | panels, widgets, renderers, task/tag decorations | low: no direct I/O or writes |
-| `wasm` | Rust or another WASM language | worker or server | portable analyzers, checks, formatters, third-party compute | medium: validated JSON, no ambient I/O |
+| `wasm` | Rust or another WASM language | worker or server (superseded by R4h: server, Analysis only) | portable analyzers, checks, formatters, third-party compute | medium: validated JSON, no ambient I/O |
 | `native` | Rust crate or process | `fluid-server` | parsers, graph/index hot paths, external agent/LLM CLIs | high: explicit opt-in and permissions |
 
 There are three delivery tiers but four runtime values: `web`, `wasm`, `native` for a linked Rust crate,
