@@ -86,7 +86,7 @@ pub(crate) async fn replace(
     drop(current);
     crate::model_service::follow_project(state, project, demo_mode).await;
     // The new project's installed plugins replace the previous project's in the registry.
-    let root = (!demo_mode).then(|| crate::model_service::project_root(project));
+    let root = (!demo_mode).then(|| crate::plugin_registry::plugin_root(project));
     crate::plugin_registry::refresh(state, root).await;
     Ok(())
 }

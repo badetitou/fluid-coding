@@ -7,9 +7,15 @@ use std::{
 };
 
 use fluid_core::{
-    ForgeKind, ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginSource, PortHandle,
-    ReviewTabPluginFile, forge_manifest,
+    ForgeKind, ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginRuntime, PluginSource,
+    PortHandle, Project, ReviewTabPluginFile, forge_manifest,
 };
+
+/// Where a project's installed plugins live: `<workspace root>/.fluid/plugins`. Every caller that
+/// builds or refreshes the registry uses this root, as the review tabs do.
+pub(crate) fn plugin_root(project: &Project) -> PathBuf {
+    PathBuf::from(&project.workspace_root)
+}
 
 use crate::{AppState, agents};
 
@@ -63,7 +69,9 @@ pub(crate) fn builtin_registry(
 fn bind_installed_agents(registry: &mut PluginRegistry) {
     let unbound: Vec<_> = registry
         .manifests(PluginKind::Agent)
-        .filter(|manifest| !registry.is_bound(&manifest.id))
+        .filter(|manifest| {
+            manifest.runtime == PluginRuntime::Process && !registry.is_bound(&manifest.id)
+        })
         .cloned()
         .collect();
     for manifest in unbound {
@@ -161,6 +169,30 @@ mod tests {
         assert!(registry.agent("fake").is_some());
         assert!(registry.forge("forge:github").is_none(), "no service given");
         assert!(!registry.is_bound("structure"));
+    }
+
+    #[test]
+    fn only_process_agents_are_bound_whatever_their_entry() {
+        let mut registry = PluginRegistry::default();
+        let mut manifest = agents::builtin_agents()[1].manifest();
+        manifest.id = "native-agent".into();
+        manifest.runtime = PluginRuntime::Native;
+        registry
+            .register(manifest, PluginSource::Builtin)
+            .expect("builtin native agents are accepted");
+        bind_installed_agents(&mut registry);
+        assert!(registry.manifest("native-agent").is_some());
+        assert!(!registry.is_bound("native-agent"));
+    }
+
+    #[test]
+    fn the_plugin_root_is_the_workspace_root_not_a_repo_path() {
+        let project: Project = serde_json::from_str(
+            r#"{"id":"p","name":"P","workspaceRoot":"/work/p","activeRepo":"app",
+                "repos":[{"key":"app","path":"sub"}]}"#,
+        )
+        .expect("project");
+        assert_eq!(plugin_root(&project), PathBuf::from("/work/p"));
     }
 
     #[test]

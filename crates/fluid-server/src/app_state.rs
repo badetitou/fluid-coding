@@ -131,7 +131,7 @@ impl AppState {
         let plugin_root = configured
             .then(|| registry.active())
             .flatten()
-            .map(|project| PathBuf::from(project.workspace_root));
+            .map(|project| crate::plugin_registry::plugin_root(&project));
         let forge_port: Arc<dyn fluid_core::ForgePort> = forge.clone();
         let plugins = Arc::new(crate::plugin_registry::snapshot(
             forge_port,

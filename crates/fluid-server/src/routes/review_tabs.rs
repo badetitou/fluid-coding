@@ -13,7 +13,9 @@ use crate::{AppState, error::ApiError};
 pub(super) async fn project_root(state: &AppState) -> Option<PathBuf> {
     let registry = state.inner.projects.read().await;
     match registry.active() {
-        Some(project) if registry.is_configured() => Some(PathBuf::from(project.workspace_root)),
+        Some(project) if registry.is_configured() => {
+            Some(crate::plugin_registry::plugin_root(&project))
+        }
         _ => None,
     }
 }

@@ -72,6 +72,22 @@ fn an_unknown_or_unbound_agent_is_a_typed_refusal() {
 }
 
 #[test]
+fn a_bound_non_process_agent_other_than_fake_is_unbound() {
+    use fluid_core::{AgentPort, PluginSource, PortHandle};
+    use std::sync::Arc;
+    let mut registry = PluginRegistry::default();
+    let mut manifest = super::builtin_agents()[1].manifest();
+    manifest.id = "native-agent".into();
+    manifest.runtime = fluid_core::PluginRuntime::Native;
+    let agent: Arc<dyn AgentPort> = Arc::new(super::FakeAgent);
+    registry
+        .register_bound(manifest, PluginSource::Builtin, PortHandle::Agent(agent))
+        .expect("registered");
+    let refused = resolve(&registry, &settings(None), "native-agent", context(None)).err();
+    assert_eq!(refused, Some(AgentError::Unbound("native-agent".into())));
+}
+
+#[test]
 fn the_default_agent_is_the_one_in_settings_and_its_failures_name_it() {
     let (registry, _) = registry();
     let with = |default: Option<&str>| {

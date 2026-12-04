@@ -109,7 +109,11 @@ pub(crate) fn resolve(
     let manifest = agent.manifest();
     // An in-process built-in (the `fake` test double) has no command to configure.
     if manifest.runtime != PluginRuntime::Process {
-        return Ok(agent);
+        return if id == super::FAKE_ID {
+            Ok(agent)
+        } else {
+            Err(AgentError::Unbound(id.to_string()))
+        };
     }
     let command = manifest_command(&manifest).ok_or_else(|| AgentError::Unbound(id.to_string()))?;
     let provider_id = manifest_provider(&manifest);
