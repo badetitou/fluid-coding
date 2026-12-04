@@ -125,6 +125,9 @@ pub const BUILTIN_AGENT_PROVIDERS: [(&str, &str); 3] = [
     ("codex", "codex"),
 ];
 
+/// The native offline test double: listed by the registry, never offered as a default agent.
+pub const TEST_DOUBLE_AGENT: &str = "fake";
+
 /// The provider behind a built-in agent id; `None` for any other agent.
 pub fn agent_provider(agent_id: &str) -> Option<&'static str> {
     BUILTIN_AGENT_PROVIDERS

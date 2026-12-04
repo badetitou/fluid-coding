@@ -31,8 +31,7 @@ pub(super) async fn list(State(state): State<AppState>) -> Json<PluginRegistryVi
 
 /// Installing, enabling or disabling a plugin changes what the project has installed.
 async fn reload(state: &AppState) {
-    let root = project_root(state).await;
-    plugin_registry::refresh(state, root).await;
+    plugin_registry::reload_active(state).await;
 }
 
 async fn active_root(state: &AppState) -> Result<std::path::PathBuf, ApiError> {

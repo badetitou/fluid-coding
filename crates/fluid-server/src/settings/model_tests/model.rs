@@ -307,10 +307,11 @@ fn claude_lists_known_models_and_keeps_the_acp_command() {
 
 #[test]
 fn clearing_a_provider_drops_its_override_back_to_the_default() {
-    let mut settings: GeneralSettings = serde_json::from_str(
+    let stored: GeneralSettings = serde_json::from_str(
         r#"{"version":1,"selected":"claude","commands":{"claude":"claude-agent-acp --verbose"}}"#,
     )
     .expect("settings");
+    let mut settings = sanitize(stored).expect("sanitized");
     assert_eq!(
         selected_command(&settings),
         Some(("claude".into(), "claude-agent-acp --verbose".into()))
@@ -380,6 +381,16 @@ fn a_saved_ollama_selection_reads_as_no_selection() {
 }
 
 #[test]
+fn the_test_double_cannot_be_the_default_agent() {
+    let patch: GeneralSettingsPatch =
+        serde_json::from_str(r#"{"defaultAgent":"fake"}"#).expect("patch");
+    let mut settings = GeneralSettings::default();
+    let error = apply_patch(&mut settings, &patch).expect_err("fake is refused");
+    assert_eq!(error.to_string(), "invalid agent id `fake`");
+    assert_eq!(settings.default_agent, None);
+}
+
+#[test]
 fn a_saved_provider_selection_migrates_to_the_matching_agent() {
     let read = |text: &str| {
         let value: GeneralSettings = serde_json::from_str(text).expect("settings");
@@ -391,9 +402,36 @@ fn a_saved_provider_selection_migrates_to_the_matching_agent() {
         ("codex", Some("codex")),
         ("copilot", None),
         ("dsh", None),
+        ("ollama", None),
     ] {
         let settings = read(&format!(r#"{{"version":1,"selected":"{stored}"}}"#));
         assert_eq!(settings.default_agent.as_deref(), agent, "{stored}");
+    }
+    // Every provider the catalogue knows is pinned: an addition without a mapping must fail here.
+    for provider in PROVIDERS {
+        let settings = read(&format!(r#"{{"version":1,"selected":"{}"}}"#, provider.id));
+        let expected = match provider.id {
+            "claude" => Some("claude-code"),
+            "opencode" | "codex" => Some(provider.id),
+            _ => None,
+        };
+        assert_eq!(
+            settings.default_agent.as_deref(),
+            expected,
+            "{}",
+            provider.id
+        );
+    }
+    // Both keys in one file load, and the explicit one is never overwritten by the migration.
+    for legacy in ["claude", "copilot", "ollama"] {
+        let both = read(&format!(
+            r#"{{"version":1,"selected":"{legacy}","defaultAgent":"extra-agent"}}"#
+        ));
+        assert_eq!(
+            both.default_agent.as_deref(),
+            Some("extra-agent"),
+            "{legacy}"
+        );
     }
     let current = read(r#"{"version":1,"defaultAgent":"extra-agent"}"#);
     assert_eq!(current.default_agent.as_deref(), Some("extra-agent"));

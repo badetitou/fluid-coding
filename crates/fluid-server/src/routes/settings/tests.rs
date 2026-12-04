@@ -96,6 +96,40 @@ async fn general_patch_persists_to_the_resolved_settings_path() {
 }
 
 #[tokio::test]
+async fn the_agent_picker_omits_the_test_double_and_the_patch_refuses_it() {
+    let workspace = std::env::temp_dir().join(format!("fluid-picker-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&workspace);
+    let state = crate::AppState::try_new_in(workspace.clone()).expect("state");
+    let router = Router::new().nest("/api", crate::routes::api(state));
+    let view = get_json(&router, "/api/settings/general").await;
+    let ids: Vec<&str> = view["agents"]
+        .as_array()
+        .expect("agents")
+        .iter()
+        .filter_map(|agent| agent["id"].as_str())
+        .collect();
+    assert_eq!(ids, ["opencode", "claude-code", "codex"]);
+    let (status, body) = write_on(
+        &router,
+        Method::PATCH,
+        "/api/settings/general",
+        json!({ "defaultAgent": "fake" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let (status, saved) = write_on(
+        &router,
+        Method::PATCH,
+        "/api/settings/general",
+        json!({ "defaultAgent": "codex" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["defaultAgent"], "codex");
+    let _ = std::fs::remove_dir_all(workspace);
+}
+
+#[tokio::test]
 async fn concurrent_general_patches_do_not_lose_each_other() {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

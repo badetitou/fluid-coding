@@ -36,6 +36,8 @@ pub(crate) struct Inner {
     /// The plugin registry (ADR-0064), built at startup and replaced when the active project or its
     /// installed plugins change. Routes read it; none rebuilds it per request.
     pub(crate) plugins: RwLock<Arc<crate::plugin_registry::PluginSnapshot>>,
+    /// Serializes registry rebuilds, so an older one cannot overwrite a newer snapshot.
+    pub(crate) plugins_refresh: Mutex<()>,
     /// Machine-level settings path, resolved once so requests never depend on the working directory.
     pub(crate) settings_path: PathBuf,
     /// Serializes the read-modify-write of that file: concurrent patches from fields, dock or page
@@ -150,6 +152,7 @@ impl AppState {
                 setup,
                 forge,
                 plugins: RwLock::new(plugins),
+                plugins_refresh: Mutex::new(()),
                 settings_path,
                 settings_write: Mutex::new(()),
                 sessions: RwLock::new(Vec::new()),

@@ -4,7 +4,7 @@
 //! of the active local project. Neither route runs an LLM or edits a repository.
 
 use axum::{Json, Router, extract::State, routing::get};
-use fluid_core::PluginKind;
+use fluid_core::{PluginKind, PluginRuntime};
 
 mod project;
 #[cfg(test)]
@@ -42,7 +42,10 @@ async fn agent_choices(state: &AppState) -> Vec<AgentChoice> {
     let registry = &plugins.registry;
     registry
         .manifests(PluginKind::Agent)
-        .filter(|manifest| registry.is_bound(&manifest.id))
+        // The native test double is listed by the registry but is not a choice for users.
+        .filter(|manifest| {
+            registry.is_bound(&manifest.id) && manifest.runtime == PluginRuntime::Process
+        })
         .map(|manifest| AgentChoice {
             id: manifest.id.clone(),
             label: manifest.label.clone(),

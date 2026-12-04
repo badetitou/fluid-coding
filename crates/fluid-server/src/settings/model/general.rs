@@ -5,9 +5,9 @@ use std::{collections::BTreeMap, fmt};
 use serde::{Deserialize, Serialize};
 
 use super::providers::{
-    DEFAULT_THEME, LegacyAgent, is_known_provider, is_known_theme, is_pre_acp_command,
-    is_removed_provider, is_valid_agent_id, is_valid_model_name, legacy_provider_agent,
-    pre_acp_model, provider_takes_model,
+    DEFAULT_THEME, LegacyAgent, TEST_DOUBLE_AGENT, is_known_provider, is_known_theme,
+    is_pre_acp_command, is_removed_provider, is_valid_agent_id, is_valid_model_name,
+    legacy_provider_agent, pre_acp_model, provider_takes_model,
 };
 
 /// Shell control characters that must never reach a command string.
@@ -42,15 +42,13 @@ pub enum ChangesViewMode {
 pub struct GeneralSettings {
     pub version: u32,
     /// The agent plugin that task start, intake and comment runs use when none is named
-    /// (ADR-0064). Files written before the Agent port stored a provider id under `selected`;
-    /// it is read as the matching built-in agent.
-    #[serde(
-        default,
-        alias = "selected",
-        deserialize_with = "read_default_agent",
-        skip_serializing_if = "Option::is_none"
-    )]
+    /// (ADR-0064).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_agent: Option<String>,
+    /// The provider id files written before the Agent port stored under `selected`. Read-only:
+    /// `sanitize` turns it into `default_agent` unless that is set, and it is never written back.
+    #[serde(default, rename = "selected", skip_serializing)]
+    pub legacy_selected: Option<String>,
     #[serde(default)]
     pub commands: BTreeMap<String, String>,
     /// The model chosen in the chat for each provider that takes one. Over ACP the adapter applies
@@ -75,18 +73,14 @@ pub struct GeneralSettings {
     pub changes_view_mode: ChangesViewMode,
 }
 
-/// Reads the stored default agent. A provider id from an older file maps to its built-in agent;
-/// a provider that has no agent (Copilot, DeepSeek Harness, removed Ollama) reads as no default.
-fn read_default_agent<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let stored = Option::<String>::deserialize(deserializer)?;
-    Ok(stored.and_then(|id| match legacy_provider_agent(&id) {
+/// The agent a legacy `selected` value means. A provider id maps to its built-in agent; a provider
+/// that has no agent (Copilot, DeepSeek Harness, removed Ollama) reads as no default.
+fn migrate_selected(selected: String) -> Option<String> {
+    match legacy_provider_agent(&selected) {
         LegacyAgent::Agent(agent) => Some(agent.to_string()),
         LegacyAgent::NoAgent => None,
-        LegacyAgent::NotAProvider => Some(id),
-    }))
+        LegacyAgent::NotAProvider => Some(selected),
+    }
 }
 
 fn default_theme() -> String {
@@ -102,6 +96,7 @@ impl Default for GeneralSettings {
         Self {
             version: 1,
             default_agent: None,
+            legacy_selected: None,
             commands: BTreeMap::new(),
             model_choices: BTreeMap::new(),
             theme: default_theme(),
@@ -144,7 +139,9 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
         }
     }
     // Whether the agent exists is the registry's question, answered when a run starts.
-    if let Some(id) = value.default_agent {
+    // An explicit `defaultAgent` always wins over the legacy `selected` of the same file.
+    let migrated = value.legacy_selected.and_then(migrate_selected);
+    if let Some(id) = value.default_agent.or(migrated) {
         if !is_valid_agent_id(&id) {
             return None;
         }
@@ -278,7 +275,8 @@ pub fn apply_patch(
         }
     }
     if let Some(Some(id)) = &patch.default_agent {
-        if !is_valid_agent_id(id) {
+        // The scripted test double is never a user's default.
+        if !is_valid_agent_id(id) || id == TEST_DOUBLE_AGENT {
             return Err(SettingsError::InvalidAgent(id.clone()));
         }
     }

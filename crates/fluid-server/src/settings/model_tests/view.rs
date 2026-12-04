@@ -9,6 +9,7 @@ fn config_round_trips_and_rejects_invalid_files() {
     let settings = GeneralSettings {
         version: 1,
         default_agent: Some("codex".into()),
+        legacy_selected: None,
         commands: BTreeMap::from([("opencode".into(), "opencode --cwd .".into())]),
         theme: "badetitou-light".into(),
         rail_position: RailPosition::Right,
@@ -148,6 +149,7 @@ fn view_reports_detection_overrides_and_effective_command() {
     let settings = GeneralSettings {
         version: 1,
         default_agent: Some("opencode".into()),
+        legacy_selected: None,
         commands: BTreeMap::from([("opencode".into(), "opencode --print".into())]),
         theme: "solarized-light".into(),
         rail_position: RailPosition::Right,

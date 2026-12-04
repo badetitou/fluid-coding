@@ -2,14 +2,14 @@
 //! manifest; a run adds what only it knows: the saved command and model, the cwd, the project's
 //! tool servers and the telemetry key. Nothing here matches on agent ids.
 
-use std::{fmt, sync::Arc};
+use std::{collections::BTreeMap, fmt, path::PathBuf, sync::Arc};
 
 use fluid_core::{AgentPort, PluginRegistry, PluginRuntime};
 
 use super::{
     ConfiguredAgent, Workdir,
     acp::AcpConfig,
-    configured::{manifest_command, manifest_provider},
+    configured::{in_plugin_dir, manifest_command, manifest_provider},
     tool_servers::McpServerSpec,
 };
 use crate::{
@@ -17,8 +17,8 @@ use crate::{
     settings::{
         self,
         model::{
-            GeneralSettings, is_valid_model_name, provider_label, provider_takes_model,
-            upgrade_saved_command,
+            GeneralSettings, agent_provider, is_valid_model_name, provider_label,
+            provider_takes_model, upgrade_saved_command,
         },
     },
     telemetry::{RunTelemetry, endpoint_port},
@@ -96,6 +96,7 @@ impl From<AgentError> for ApiError {
 /// The agent registered under `id`, configured for one run.
 pub(crate) fn resolve(
     registry: &PluginRegistry,
+    plugin_dirs: &BTreeMap<String, PathBuf>,
     settings: &GeneralSettings,
     id: &str,
     context: RunContext<'_>,
@@ -116,13 +117,27 @@ pub(crate) fn resolve(
         };
     }
     let command = manifest_command(&manifest).ok_or_else(|| AgentError::Unbound(id.to_string()))?;
-    let provider_id = manifest_provider(&manifest);
-    let command = match settings.commands.get(&provider_id) {
-        Some(saved) if !saved.trim().is_empty() => upgrade_saved_command(&provider_id, saved),
-        _ => command,
+    // Only a built-in agent takes the saved command and model of its provider. An installed
+    // agent runs its own manifest command, even if its `config.provider` names a built-in one.
+    let (provider_id, command, model) = if agent_provider(id).is_some() {
+        let provider_id = manifest_provider(&manifest);
+        let command = match settings.commands.get(&provider_id) {
+            Some(saved) if !saved.trim().is_empty() => upgrade_saved_command(&provider_id, saved),
+            _ => command,
+        };
+        let model =
+            run_model(settings, &provider_id, context.model).map_err(AgentError::InvalidModel)?;
+        (provider_id, command, model)
+    } else {
+        if context.model.is_some() {
+            return Err(AgentError::InvalidModel(format!(
+                "{} does not take a model",
+                manifest.label
+            )));
+        }
+        let command = in_plugin_dir(&command, plugin_dirs.get(id).map(PathBuf::as_path));
+        (manifest.id.clone(), command, None)
     };
-    let model =
-        run_model(settings, &provider_id, context.model).map_err(AgentError::InvalidModel)?;
     let config = AcpConfig {
         plugin_id: manifest.id.clone(),
         provider_id,
@@ -140,6 +155,7 @@ pub(crate) fn resolve(
 /// Like `resolve` for the agent named by General settings; errors name it as the default.
 pub(crate) fn resolve_default(
     registry: &PluginRegistry,
+    plugin_dirs: &BTreeMap<String, PathBuf>,
     settings: &GeneralSettings,
     context: RunContext<'_>,
 ) -> Result<Arc<dyn AgentPort>, AgentError> {
@@ -147,7 +163,7 @@ pub(crate) fn resolve_default(
         .default_agent
         .as_deref()
         .ok_or(AgentError::NoDefault)?;
-    resolve(registry, settings, id, context).map_err(|error| match error {
+    resolve(registry, plugin_dirs, settings, id, context).map_err(|error| match error {
         AgentError::Unknown(id) => AgentError::UnknownDefault(id),
         AgentError::Unbound(id) => AgentError::UnboundDefault(id),
         other => other,
@@ -162,9 +178,10 @@ pub(crate) async fn for_run(
 ) -> Result<Arc<dyn AgentPort>, AgentError> {
     let settings = settings::read(&state.inner.settings_path);
     let plugins = state.plugins().await;
+    let (registry, dirs) = (&plugins.registry, &plugins.plugin_dirs);
     match id {
-        Some(id) => resolve(&plugins.registry, &settings, id, context),
-        None => resolve_default(&plugins.registry, &settings, context),
+        Some(id) => resolve(registry, dirs, &settings, id, context),
+        None => resolve_default(registry, dirs, &settings, context),
     }
 }
 

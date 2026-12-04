@@ -6,8 +6,26 @@ use axum::http::{Method, StatusCode};
 use fluid_core::{AgentRequest, PluginRefusal, PluginRegistry, ReviewTabPluginFile, TrustMode};
 use serde_json::json;
 
-use super::resolve::{AgentError, RunContext, resolve, resolve_default};
+use super::resolve::{AgentError, RunContext};
 use crate::{plugin_registry, routes::test_support::write_on, settings::model::GeneralSettings};
+
+/// `resolve` with no installed-plugin directories, which most cases do not need.
+fn resolve(
+    registry: &PluginRegistry,
+    settings: &GeneralSettings,
+    id: &str,
+    context: RunContext<'_>,
+) -> Result<std::sync::Arc<dyn fluid_core::AgentPort>, AgentError> {
+    super::resolve::resolve(registry, &BTreeMap::new(), settings, id, context)
+}
+
+fn resolve_default(
+    registry: &PluginRegistry,
+    settings: &GeneralSettings,
+    context: RunContext<'_>,
+) -> Result<std::sync::Arc<dyn fluid_core::AgentPort>, AgentError> {
+    super::resolve::resolve_default(registry, &BTreeMap::new(), settings, context)
+}
 
 fn installed(text: &str) -> ReviewTabPluginFile {
     ReviewTabPluginFile {
@@ -176,6 +194,97 @@ async fn a_built_in_agent_runs_with_the_saved_command_override() {
         .await
         .expect("the scripted agent answers");
     assert!(!response.messages.is_empty() || !response.patches.is_empty());
+}
+
+/// An installed `process` agent in `.fluid/plugins/<id>/` runs through the ACP adapter. Its command is
+/// a script in its own directory, so this also shows that a relative program resolves there and not
+/// in the run's cwd, and that its `config.provider` does not pull in the saved `claude` command.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_installed_agent_runs_through_acp_from_its_own_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    if !python_available() {
+        eprintln!("skipped: python3 is not installed");
+        return;
+    }
+    let root = std::env::temp_dir().join(format!("fluid-installed-agent-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join(".fluid-coding")).expect("config");
+    std::fs::write(
+        root.join(".fluid-coding/project.json"),
+        r#"{"version":1,"id":"copy","name":"Copy","repos":[{"key":"app","path":"."}]}"#,
+    )
+    .expect("project");
+    let plugin = root.join(".fluid/plugins/scripted");
+    std::fs::create_dir_all(&plugin).expect("plugin dir");
+    std::fs::write(
+        plugin.join("plugin.json"),
+        json!({
+            "id": "scripted-agent", "label": "Scripted", "kind": "agent", "version": "1.0.0",
+            "runtime": "process",
+            "config": { "command": "./run.sh", "provider": "claude" }
+        })
+        .to_string(),
+    )
+    .expect("manifest");
+    let script = plugin.join("run.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nexec {}\n",
+            super::scripted_agent_command("full")
+        ),
+    )
+    .expect("script");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    let elsewhere = std::env::temp_dir().join(format!("fluid-elsewhere-{}", std::process::id()));
+    std::fs::create_dir_all(&elsewhere).expect("cwd");
+
+    let state = crate::AppState::try_new_in(root.clone()).expect("state");
+    let plugins = state.plugins().await;
+    assert!(plugins.registry.is_bound("scripted-agent"));
+    let settings = GeneralSettings {
+        commands: BTreeMap::from([("claude".into(), "no-such-program --acp".into())]),
+        ..GeneralSettings::default()
+    };
+    let run = |model| {
+        let context = RunContext {
+            cwd: Some(super::Workdir::Project(elsewhere.clone())),
+            tools: Vec::new(),
+            telemetry_key: "chat-1",
+            model,
+        };
+        super::resolve::resolve(
+            &plugins.registry,
+            &plugins.plugin_dirs,
+            &settings,
+            "scripted-agent",
+            context,
+        )
+    };
+    let refused = run(Some("opus")).err();
+    assert!(
+        matches!(refused, Some(AgentError::InvalidModel(_))),
+        "{refused:?}"
+    );
+    let agent = run(None).expect("resolved");
+    let request = AgentRequest {
+        model: None,
+        attachments: Vec::new(),
+        conversation_id: Some("chat-1".into()),
+        task_key: "local:12".into(),
+        prompt: "Do the thing".into(),
+        trust: TrustMode::Task,
+        files: Vec::new(),
+        brief: None,
+    };
+    let response = agent
+        .run(&request)
+        .await
+        .expect("the installed agent answers");
+    assert!(!response.messages.is_empty() || !response.patches.is_empty());
+    let _ = std::fs::remove_dir_all(root);
+    let _ = std::fs::remove_dir_all(elsewhere);
 }
 
 #[tokio::test]

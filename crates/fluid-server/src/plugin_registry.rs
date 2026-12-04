@@ -2,13 +2,14 @@
 //! in the active project register through the same `PluginRegistry::register` path.
 
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use fluid_core::{
     ForgeKind, ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginRuntime, PluginSource,
-    PortHandle, Project, ReviewTabPluginFile, forge_manifest,
+    PortHandle, Project, ReviewTabPluginFile, forge_manifest, parse_installed_manifest,
 };
 
 /// Where a project's installed plugins live: `<workspace root>/.fluid/plugins`. Every caller that
@@ -66,7 +67,7 @@ pub(crate) fn builtin_registry(
 
 /// Binds every installed agent that declares an ACP command to the same adapter the built-ins use.
 /// One without a command stays listed, unbound.
-fn bind_installed_agents(registry: &mut PluginRegistry) {
+fn bind_installed_agents(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<String, PathBuf>) {
     let unbound: Vec<_> = registry
         .manifests(PluginKind::Agent)
         .filter(|manifest| {
@@ -76,7 +77,8 @@ fn bind_installed_agents(registry: &mut PluginRegistry) {
         .collect();
     for manifest in unbound {
         let id = manifest.id.clone();
-        let Some(agent) = agents::ConfiguredAgent::from_manifest(manifest) else {
+        let dir = plugin_dirs.get(&id).map(PathBuf::as_path);
+        let Some(agent) = agents::ConfiguredAgent::from_manifest(manifest, dir) else {
             tracing::warn!(plugin = %id, "installed agent declares no ACP command; left unbound");
             continue;
         };
@@ -86,15 +88,38 @@ fn bind_installed_agents(registry: &mut PluginRegistry) {
     }
 }
 
-/// Built-ins first, then the installed manifests. Every refusal is returned for the listing.
+/// Built-ins first, then the installed manifests, without plugin directories (tests).
+#[cfg(test)]
 pub(crate) fn build(
     forge: Option<Arc<dyn ForgePort>>,
     installed: &[ReviewTabPluginFile],
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
+    let (registry, refused, _) = build_in(forge, installed, None);
+    (registry, refused)
+}
+
+/// Like `build`, for a project at `root`: also returns each installed plugin's directory by id, so
+/// an agent's relative program resolves there.
+fn build_in(
+    forge: Option<Arc<dyn ForgePort>>,
+    installed: &[ReviewTabPluginFile],
+    root: Option<&Path>,
+) -> (
+    PluginRegistry,
+    Vec<PluginRefusal>,
+    BTreeMap<String, PathBuf>,
+) {
     let (mut registry, mut refused) = builtin_registry(forge);
     refused.extend(registry.load_installed(installed));
-    bind_installed_agents(&mut registry);
-    (registry, refused)
+    let mut dirs = BTreeMap::new();
+    for file in installed {
+        let dir = root.and_then(|root| root.join(&file.path).parent().map(Path::to_path_buf));
+        if let (Ok(manifest), Some(dir)) = (parse_installed_manifest(file), dir) {
+            dirs.insert(manifest.id, dir);
+        }
+    }
+    bind_installed_agents(&mut registry, &dirs);
+    (registry, refused, dirs)
 }
 
 /// The registry and what it refused, built once and kept in app state (ADR-0064). It is replaced as
@@ -102,6 +127,8 @@ pub(crate) fn build(
 pub(crate) struct PluginSnapshot {
     pub(crate) registry: PluginRegistry,
     pub(crate) refused: Vec<PluginRefusal>,
+    /// The directory of each installed plugin, by id.
+    pub(crate) plugin_dirs: BTreeMap<String, PathBuf>,
 }
 
 /// The installed manifests of a project, minus the plugins the user switched off (those are not
@@ -120,16 +147,40 @@ pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
 /// Builds the registry for a project root (`None` before setup: built-ins only).
 pub(crate) fn snapshot(forge: Arc<dyn ForgePort>, root: Option<&Path>) -> PluginSnapshot {
     let files = root.map(read_installed).unwrap_or_default();
-    let (registry, refused) = build(Some(forge), &files);
+    let (registry, refused, plugin_dirs) = build_in(Some(forge), &files, root);
     for refusal in &refused {
         tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
     }
-    PluginSnapshot { registry, refused }
+    PluginSnapshot {
+        registry,
+        refused,
+        plugin_dirs,
+    }
 }
 
-/// Rebuilds the registry for `root` and swaps it into app state. Runs on a blocking thread: it reads
-/// the project's plugin files.
+/// Rebuilds the registry for `root` and swaps it into app state. Rebuilds are serialized: the lock
+/// is held from reading the files to the swap, so a slow earlier rebuild cannot land after a newer
+/// one and bring back a stale registry.
 pub(crate) async fn refresh(state: &AppState, root: Option<PathBuf>) {
+    let _order = state.inner.plugins_refresh.lock().await;
+    swap(state, root).await;
+}
+
+/// Like `refresh`, for the active project: its root is read once the lock is held, so the rebuild
+/// sees the project that is active when it runs.
+pub(crate) async fn reload_active(state: &AppState) {
+    let _order = state.inner.plugins_refresh.lock().await;
+    let root = {
+        let projects = state.inner.projects.read().await;
+        match projects.active() {
+            Some(project) if projects.is_configured() => Some(plugin_root(&project)),
+            _ => None,
+        }
+    };
+    swap(state, root).await;
+}
+
+async fn swap(state: &AppState, root: Option<PathBuf>) {
     let forge: Arc<dyn ForgePort> = state.inner.forge.clone();
     let built = tokio::task::spawn_blocking(move || snapshot(forge, root.as_deref())).await;
     match built {
@@ -180,9 +231,32 @@ mod tests {
         registry
             .register(manifest, PluginSource::Builtin)
             .expect("builtin native agents are accepted");
-        bind_installed_agents(&mut registry);
+        bind_installed_agents(&mut registry, &BTreeMap::new());
         assert!(registry.manifest("native-agent").is_some());
         assert!(!registry.is_bound("native-agent"));
+    }
+
+    #[tokio::test]
+    async fn rebuilds_are_serialized_so_an_older_one_cannot_land_after_a_newer_one() {
+        let root = std::env::temp_dir().join(format!("fluid-refresh-order-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("workspace");
+        let state = AppState::try_new_in(root.clone()).expect("state");
+        let held = state.inner.plugins_refresh.lock().await;
+        let waiting = {
+            let state = state.clone();
+            tokio::spawn(async move { refresh(&state, None).await })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(
+            !waiting.is_finished(),
+            "a rebuild waits for the one in progress"
+        );
+        drop(held);
+        waiting
+            .await
+            .expect("rebuild finishes once the lock is free");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

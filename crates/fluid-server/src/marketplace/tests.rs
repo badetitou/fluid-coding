@@ -150,6 +150,46 @@ async fn installs_a_verified_manifest_and_lists_it_enabled() {
     let _ = fs::remove_dir_all(root);
 }
 
+/// The ids `/api/plugins` lists on the View port, read from the registry kept in app state.
+async fn listed_views(app: &Router) -> Vec<String> {
+    let (status, body) = get_on(app, "/api/plugins").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let view = body["ports"]
+        .as_array()
+        .and_then(|ports| ports.iter().find(|port| port["kind"] == "view"))
+        .expect("view port");
+    view["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .filter_map(|plugin| plugin["manifest"]["id"].as_str().map(str::to_string))
+        .collect()
+}
+
+/// The registry is built once, so only the reload after install, disable and enable can make
+/// `/api/plugins` follow them. Removing that reload fails this test.
+#[tokio::test]
+async fn the_plugin_listing_follows_install_disable_and_enable_without_a_restart() {
+    let base = catalog_server().await;
+    let root = project("registry-follows");
+    set_catalog(&root, Some(&format!("{base}/catalog.json")));
+    let app = app_for(&root);
+    assert!(listed_views(&app).await.is_empty());
+
+    let (status, body) = post(&app, "/api/plugins/core-structure/install").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(listed_views(&app).await, ["core-structure"]);
+
+    let (status, body) = post(&app, "/api/plugins/core-structure/disable").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(listed_views(&app).await.is_empty());
+
+    let (status, body) = post(&app, "/api/plugins/core-structure/enable").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(listed_views(&app).await, ["core-structure"]);
+    let _ = fs::remove_dir_all(root);
+}
+
 #[tokio::test]
 async fn a_checksum_mismatch_is_refused_and_nothing_is_written() {
     let base = catalog_server().await;

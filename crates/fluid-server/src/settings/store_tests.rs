@@ -56,6 +56,7 @@ fn write_creates_the_home_and_round_trips() {
     let settings = GeneralSettings {
         version: 1,
         default_agent: Some("claude-code".into()),
+        legacy_selected: None,
         commands: BTreeMap::from([
             ("opencode".into(), "opencode acp --log-level DEBUG".into()),
             ("claude".into(), "claude-agent-acp".into()),

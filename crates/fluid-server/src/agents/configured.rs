@@ -3,7 +3,7 @@
 //! registry binds has the default run context; `resolve` builds one per run with the cwd, tool
 //! servers and telemetry of that run.
 
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{future::Future, path::Path, pin::Pin, sync::Arc};
 
 use fluid_core::{
     AgentPort, AgentProgress, AgentRequest, AgentResponse, PluginError, PluginManifest,
@@ -33,6 +33,23 @@ pub(crate) fn manifest_command(manifest: &PluginManifest) -> Option<String> {
         .map(str::to_string)
 }
 
+/// An installed plugin's relative program (`./run.sh`) is relative to its own directory, never to
+/// the run's cwd (a task worktree). A bare name (found on PATH) and an absolute path stay as they are.
+pub(crate) fn in_plugin_dir(command: &str, plugin_dir: Option<&Path>) -> String {
+    let mut words = command.split_whitespace();
+    let (Some(program), Some(dir)) = (words.next(), plugin_dir) else {
+        return command.to_string();
+    };
+    if !program.contains('/') || Path::new(program).is_absolute() {
+        return command.to_string();
+    }
+    let resolved = dir.join(program).to_string_lossy().into_owned();
+    std::iter::once(resolved)
+        .chain(words.map(str::to_string))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The provider whose saved command and model choice apply: `config.provider`, else the plugin id.
 pub(crate) fn manifest_provider(manifest: &PluginManifest) -> String {
     manifest
@@ -50,8 +67,12 @@ impl ConfiguredAgent {
     }
 
     /// The agent with the default context: the manifest's command, no cwd, no tools, no telemetry.
-    pub(crate) fn from_manifest(manifest: PluginManifest) -> Option<Self> {
-        let command = manifest_command(&manifest)?;
+    /// `plugin_dir` is where an installed plugin lives; its relative program resolves there.
+    pub(crate) fn from_manifest(
+        manifest: PluginManifest,
+        plugin_dir: Option<&Path>,
+    ) -> Option<Self> {
+        let command = in_plugin_dir(&manifest_command(&manifest)?, plugin_dir);
         let config = AcpConfig {
             plugin_id: manifest.id.clone(),
             provider_id: manifest_provider(&manifest),
@@ -129,7 +150,23 @@ mod tests {
             Some("extra-acp")
         );
         assert_eq!(manifest_command(&manifest(None, "")), None);
-        assert!(ConfiguredAgent::from_manifest(manifest(None, "")).is_none());
+        assert!(ConfiguredAgent::from_manifest(manifest(None, ""), None).is_none());
+    }
+
+    #[test]
+    fn a_relative_program_resolves_in_the_plugin_directory_only() {
+        let dir = Path::new("/work/.fluid/plugins/extra");
+        assert_eq!(
+            in_plugin_dir("./run.sh --acp", Some(dir)),
+            "/work/.fluid/plugins/extra/./run.sh --acp"
+        );
+        assert_eq!(
+            in_plugin_dir("bin/agent", Some(dir)),
+            "/work/.fluid/plugins/extra/bin/agent"
+        );
+        assert_eq!(in_plugin_dir("extra-acp --x", Some(dir)), "extra-acp --x");
+        assert_eq!(in_plugin_dir("/usr/bin/agent", Some(dir)), "/usr/bin/agent");
+        assert_eq!(in_plugin_dir("./run.sh", None), "./run.sh");
     }
 
     #[test]
@@ -142,7 +179,7 @@ mod tests {
     #[test]
     fn the_bound_agent_keeps_the_manifest_it_was_built_from() {
         let declared = manifest(None, "extra-acp");
-        let agent = ConfiguredAgent::from_manifest(declared.clone()).expect("agent");
+        let agent = ConfiguredAgent::from_manifest(declared.clone(), None).expect("agent");
         assert_eq!(agent.manifest(), declared);
     }
 }

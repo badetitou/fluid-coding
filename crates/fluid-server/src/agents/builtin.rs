@@ -47,7 +47,7 @@ pub(crate) fn builtin_agents() -> Vec<Arc<dyn AgentPort>> {
             continue;
         };
         let manifest = acp_manifest(agent_id, provider_id, provider.default_command);
-        if let Some(agent) = ConfiguredAgent::from_manifest(manifest) {
+        if let Some(agent) = ConfiguredAgent::from_manifest(manifest, None) {
             agents.push(Arc::new(agent));
         }
     }
