@@ -19,6 +19,11 @@ fn git_ok(dir: &Path, args: &[&str]) {
 
 /// A repo on `main` with a `work` branch, and optionally a bare `origin` to push to.
 fn temp_repo(with_origin: bool) -> (PathBuf, PathBuf, Project) {
+    temp_repo_on("main", with_origin)
+}
+
+/// Like [`temp_repo`], with the first commit on `initial` (e.g. `master`).
+fn temp_repo_on(initial: &str, with_origin: bool) -> (PathBuf, PathBuf, Project) {
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
@@ -27,7 +32,7 @@ fn temp_repo(with_origin: bool) -> (PathBuf, PathBuf, Project) {
     let dir = root.join("repo");
     let remote = root.join("origin.git");
     fs::create_dir_all(&dir).expect("temp dir");
-    git_ok(&dir, &["init", "-q", "-b", "main"]);
+    git_ok(&dir, &["init", "-q", "-b", initial]);
     git_ok(&dir, &["config", "user.name", "t"]);
     git_ok(&dir, &["config", "user.email", "t@example.com"]);
     fs::write(dir.join("a.txt"), "one\n").expect("write");
@@ -86,4 +91,30 @@ fn an_unknown_branch_is_refused_before_pushing() {
 fn the_base_is_the_checked_out_branch() {
     let (_, _, project) = temp_repo(false);
     assert_eq!(pull_request_base(&project), "main");
+}
+
+#[test]
+fn a_master_repo_has_master_as_its_base() {
+    let (_, _, project) = temp_repo_on("master", false);
+    assert_eq!(pull_request_base(&project), "master");
+}
+
+#[test]
+fn a_main_repo_keeps_main_as_its_base() {
+    let (_, _, project) = temp_repo_on("main", false);
+    assert_eq!(pull_request_base(&project), "main");
+}
+
+#[test]
+fn the_declared_default_branch_wins_over_the_checked_out_one() {
+    let (_, _, mut project) = temp_repo_on("master", false);
+    project.repos[0].default_branch = Some("trunk".into());
+    assert_eq!(pull_request_base(&project), "trunk");
+}
+
+#[test]
+fn an_unreadable_repo_falls_back_to_the_default_base() {
+    let (_, _, mut project) = temp_repo_on("master", false);
+    project.workspace_root = "/nonexistent/fluid-push-base".into();
+    assert_eq!(pull_request_base(&project), DEFAULT_BASE);
 }

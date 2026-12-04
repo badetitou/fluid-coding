@@ -21,6 +21,7 @@ pub use attachments::{
     check_all as check_attachments, describe as describe_attachment, inspect as inspect_attachment,
 };
 pub use workspace_git::{GIT_WORKSPACE_ID, GitWorkspace, git_workspace_manifest};
+pub use push::DEFAULT_BASE;
 pub use worktree_list::linked_task_key;
 mod error;
 mod model_analysis;

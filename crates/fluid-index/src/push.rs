@@ -22,8 +22,12 @@ pub(crate) fn push_branch(project: &Project, branch: &str) -> Result<(), PushErr
     Ok(())
 }
 
-/// The branch a pull request targets: the repo's declared default branch, else the branch the main
-/// checkout is on (the one a local merge would land in), else `main`.
+/// Base used when the repo's default branch cannot be found: the name every repo was created with.
+pub const DEFAULT_BASE: &str = "main";
+
+/// The shared base for pull requests and branch diffs: the repo's declared default branch, else the
+/// branch the main checkout is on (the one a local merge would land in), else [`DEFAULT_BASE`].
+/// The last fallback is logged, since a diff against the wrong base is silently misleading.
 pub(crate) fn pull_request_base(project: &Project) -> String {
     let declared = project
         .repos
@@ -39,7 +43,14 @@ pub(crate) fn pull_request_base(project: &Project) -> String {
                 .flatten()
                 .filter(|name| name != "HEAD")
         })
-        .unwrap_or_else(|| "main".to_string())
+        .unwrap_or_else(|| {
+            tracing::warn!(
+                project = %project.id,
+                base = DEFAULT_BASE,
+                "no default branch found for the active repo; using the fallback base"
+            );
+            DEFAULT_BASE.to_string()
+        })
 }
 
 #[cfg(test)]
