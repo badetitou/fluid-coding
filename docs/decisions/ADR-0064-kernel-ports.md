@@ -119,13 +119,51 @@ Routes call `forge::bind(state, kind)` and the `BoundForge` it returns; none mat
 path segment (`/api/forge/{provider}/device`), so web paths are unchanged. A test registers a fake Forge
 plugin and drives `/api/forge` through it. Still out: process Forge plugins and their wire protocol (R4g).
 
+## Analysis and View ports (R4e)
+
+`AnalysisPort` (in `fluid-core`, pure, wasm32-clean, no `model-*` or `structure-model` dependency of its own)
+names the results a plugin offers (`results()`: `structure.matrix`, `structure.graph`, `structure.impact`,
+`model.status`, `model.analysis`) and answers one with `run(AnalysisRequest { result, base })`, a boxed future
+like `ForgeFuture`. The answer is an `AnalysisOutput`: an untagged enum over the existing wire types
+(`StructureMatrixResponse`, `ModelStatus`, ...), so a route serializes it with no conversion and the wire
+contracts of `/api/structure/*` and `/api/model/*` do not change. `output.state()` maps every variant to the one
+set of states (`indexing`, `ready`, `unsupported`, `failed`): an indexing, unsupported or failed Model is a
+result, not an error. `AnalysisError` is for a refused question (unknown result, not ready, Model failed,
+analysis stopped); the server maps it to 404, 409, 503 and 500 with the same codes as before. `refresh()` has a
+default body that answers `Unsupported`; only `model` overrides it (`POST /api/model/refresh`). The Model, its
+cache and the I/O stay in `fluid-server` (`ModelService`, `StructureService`); `ModelPlugin` and
+`StructurePlugin` (`analysis_plugins.rs`) implement the port over them and share those services with app state,
+so a registry rebuild keeps the caches. `PortHandle::Analysis` holds the trait object; routes call
+`analysis_plugins::answer(state, id, request)`, which resolves `registry.analysis(id)` (an unbound id is a typed
+503 `analysis_unbound`). A test registers a fake Structure plugin and drives `/api/structure/matrix` through it.
+An installed Analysis plugin with runtime `wasm` or `process` stays listed unbound, with a reason (R4g, R4h).
+
+A View is a `web` manifest and carries no code. Its `config` is `{ renderer?, binding? }`: `binding` is
+`{ analysis, result }` (the result `<analysis>.<result>`) or `{ source: diff | sessions }` for the two kernel
+sources; `renderer` is one of the four kinds the web ships (`changes`, `session-analysis`, `structure-matrix`,
+`structure-graph`). A renderer alone reads its default binding; a binding alone picks the renderer that draws it;
+both must agree. `PluginRegistry::bind_views()` resolves each View against the registry after the analyses are
+bound and binds it (`PortHandle::View(ResolvedView)`, data, not a trait object), or leaves it listed with
+`unboundReason`: analysis not registered, registered but not bound, result not offered, no renderer draws it,
+renderer and binding disagree, invalid config. The review-tab catalog is gone: `GET /api/review/tabs` is
+`registry.review_tabs()`, the View plugins of slot `review.tab` in registration order (built-ins, then installed),
+each with `bound`, `renderer`, `binding` and `unboundReason`, plus the refused manifests as `errors`. The built-in
+tabs are View manifests `changes`, `analysis`, `structure-matrix` and `structure-graph` (the ids of Views and
+Analyses share one namespace, so the matrix tab no longer takes the id `structure`; `/review/structure` and
+`/review/graph` become `/review/structure-matrix` and `/review/structure-graph`, and `/review/analysis` is
+unchanged). Manifests written in the older review-tab shape (`kind: session-analysis`) still load, as Views with
+that renderer and its default binding. The review bar in the web renders the catalog as given: an unbound View is
+dimmed, with its reason on hover and on its page. Because the registry is a snapshot, a hand-edited View manifest
+shows up at the next rebuild (install, enable, disable, project switch) or restart, not on the next request.
+Still out: process and WASM Analysis runtimes, third-party renderer code, MCP exposure of analysis results.
+
 ## Consequences
 
 - One listing answers "what is installed and what can run": `GET /api/plugins`.
 - Installed manifests written in the older review-tab shape (`kind: changes`, ...) load as `view` plugins on the
-  `web` runtime until R4e replaces that shape.
+  `web` runtime, with that renderer and its default binding (R4e keeps them readable).
 - The registry is built once at startup from the built-ins and the project's `.fluid/plugins/`, and kept in
   app state. It is rebuilt as a whole when the active project changes or a marketplace plugin is installed,
   enabled or disabled; a manifest edited by hand is picked up at the next of those events or restart.
 - Built-in agents are bound as default-configured instances (R4b, below).
-- Structure is listed unbound until the Analysis trait exists.
+- `model` and `structure` are bound Analysis plugins (R4e); the review tabs are bound View plugins.

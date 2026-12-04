@@ -2,60 +2,63 @@
   "tabs": [
     {
       "id": "changes",
-      "version": "0.0.0",
       "title": "Changes",
-      "kind": "changes",
-      "capabilities": [
-        "diff:read"
-      ],
-      "source": "builtin"
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "renderer": "changes",
+      "binding": { "source": "diff" }
     },
     {
       "id": "analysis",
-      "version": "0.0.0",
       "title": "Session analysis",
-      "kind": "session-analysis",
-      "capabilities": [
-        "sessions:read"
-      ],
-      "source": "builtin"
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "renderer": "session-analysis",
+      "binding": { "source": "sessions" }
     },
     {
-      "id": "structure",
-      "version": "0.0.0",
+      "id": "structure-matrix",
       "title": "Structure",
-      "kind": "structure-matrix",
-      "capabilities": [
-        "structure:read"
-      ],
-      "source": "builtin"
-    },
-    {
-      "id": "graph",
       "version": "0.0.0",
-      "title": "Graph",
-      "kind": "structure-graph",
-      "capabilities": [
-        "structure:read"
-      ],
-      "source": "builtin"
+      "source": "builtin",
+      "bound": true,
+      "renderer": "structure-matrix",
+      "binding": { "analysis": "structure", "result": "matrix" }
     },
     {
-      "id": "session-digest",
-      "version": "1.2.0",
-      "title": "Session digest",
-      "kind": "session-analysis",
-      "capabilities": [
-        "sessions:read"
-      ],
-      "source": "project"
+      "id": "structure-graph",
+      "title": "Graph",
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "renderer": "structure-graph",
+      "binding": { "analysis": "structure", "result": "graph" }
+    },
+    {
+      "id": "my-graph",
+      "title": "My graph",
+      "version": "1.0.0",
+      "source": "installed",
+      "bound": true,
+      "renderer": "structure-graph",
+      "binding": { "analysis": "structure", "result": "graph" }
+    },
+    {
+      "id": "nope-view",
+      "title": "Nope",
+      "version": "1.0.0",
+      "source": "installed",
+      "bound": false,
+      "unboundReason": "analysis `nope` is not registered"
     }
   ],
   "errors": [
     {
       "path": ".fluid/plugins/broken/plugin.json",
-      "code": "missingCapability",
-      "message": "this kind of tab reads `sessions:read`; declare it in capabilities"
+      "code": "invalidJson",
+      "message": "EOF while parsing an object at line 1 column 27"
     }
   ]
 }

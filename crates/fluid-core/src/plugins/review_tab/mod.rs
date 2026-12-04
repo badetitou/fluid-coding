@@ -1,19 +1,9 @@
-//! Review-tab plugins: the review page renders its tabs from this catalog, never from a hard-coded
-//! list. Built-in tabs implement [`ReviewTab`]; project plugins are manifests read from
-//! `.fluid/plugins/<dir>/plugin.json` by an upper layer and merged here, purely.
+//! The pre-port review-tab manifest shape (ADR-0059), kept for what still reads it: manifests
+//! installed before the ports existed and the marketplace's validation of downloaded plugins. The
+//! review bar itself is the View port (`plugins/view.rs`): its tabs come from the registry.
 
-mod builtin;
-mod catalog;
 mod manifest;
 #[cfg(test)]
 mod tests;
 
-pub use builtin::*;
-pub use catalog::*;
 pub use manifest::*;
-
-/// One review tab. An implementation describes itself; the data it shows comes from the route its
-/// kind already uses, so the port stays pure.
-pub trait ReviewTab: Send + Sync {
-    fn manifest(&self) -> ReviewTabManifest;
-}

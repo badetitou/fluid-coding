@@ -9,11 +9,24 @@ use std::{
     sync::{Arc, Mutex as StdMutex},
 };
 
-use fluid_core::{ModelAnalysis, ModelState, ModelStatus, Project};
+use fluid_core::{AnalysisError, ModelAnalysis, ModelState, ModelStatus, Project};
 use fluid_index::{ModelError, ModelIndex, ModelOptions};
 use tokio::sync::Mutex;
 
-use crate::{AppState, error::ApiError};
+use crate::AppState;
+
+fn not_ready(message: &str) -> AnalysisError {
+    AnalysisError::NotReady {
+        message: message.into(),
+    }
+}
+
+fn stopped(message: impl Into<String>) -> AnalysisError {
+    AnalysisError::Internal {
+        code: None,
+        message: message.into(),
+    }
+}
 
 pub(crate) type Shared = Arc<StdMutex<ModelIndex>>;
 
@@ -163,13 +176,13 @@ impl ModelService {
     }
 
     /// Updates the Model incrementally from the checkout; a new generation only when it changed.
-    pub(crate) async fn refresh(&self) -> Result<ModelStatus, ApiError> {
+    pub(crate) async fn refresh(&self) -> Result<ModelStatus, AnalysisError> {
         let (index, epoch) = {
             let slot = self.slot.lock().await;
             let index = slot
                 .index
                 .clone()
-                .ok_or_else(|| ApiError::conflict("the model is not ready"))?;
+                .ok_or_else(|| not_ready("the model is not ready"))?;
             (index, slot.epoch)
         };
         let update = tokio::task::spawn_blocking(move || {
@@ -179,21 +192,21 @@ impl ModelService {
             index.refresh()
         })
         .await
-        .map_err(|error| ApiError::internal(format!("model update stopped: {error}")))?
+        .map_err(|error| stopped(format!("model update stopped: {error}")))?
         .map_err(model_error)?;
         let mut slot = self.slot.lock().await;
         if slot.epoch != epoch || !update.rebuilt {
             return slot
                 .status
                 .clone()
-                .ok_or_else(|| ApiError::conflict("the model is not ready"));
+                .ok_or_else(|| not_ready("the model is not ready"));
         }
         slot.generation += 1;
         let name = format!("model:{}", slot.generation);
         let update_ms = u32::try_from(update.elapsed.as_millis()).unwrap_or(u32::MAX);
         let status = match slot.index.as_ref().map(|index| index.lock()) {
             Some(Ok(index)) => index.status(&name, Some(update_ms)),
-            _ => return Err(ApiError::internal("model lock poisoned")),
+            _ => return Err(stopped("model lock poisoned")),
         };
         slot.status = Some(status.clone());
         slot.analysis = None;
@@ -201,7 +214,7 @@ impl ModelService {
     }
 
     /// The analysis of the current generation, computed on first use.
-    pub(crate) async fn analysis(&self) -> Result<Arc<ModelAnalysis>, ApiError> {
+    pub(crate) async fn analysis(&self) -> Result<Arc<ModelAnalysis>, AnalysisError> {
         let (index, generation) = {
             let slot = self.slot.lock().await;
             let status = slot.status.as_ref();
@@ -213,9 +226,12 @@ impl ModelService {
                 ),
                 (Some(ModelState::Failed), ..) => {
                     let message = status.and_then(|s| s.error.clone()).unwrap_or_default();
-                    return Err(ApiError::unavailable(message).with_code("model_failed"));
+                    return Err(AnalysisError::Unavailable {
+                        code: "model_failed",
+                        message,
+                    });
                 }
-                _ => return Err(ApiError::conflict("the model is still indexing")),
+                _ => return Err(not_ready("the model is still indexing")),
             }
         };
         let wanted = generation.clone();
@@ -226,7 +242,7 @@ impl ModelService {
             index.analyze(&wanted)
         })
         .await
-        .map_err(|error| ApiError::internal(format!("model analysis stopped: {error}")))?
+        .map_err(|error| stopped(format!("model analysis stopped: {error}")))?
         .map_err(model_error)?;
         let computed = Arc::new(computed);
         let mut slot = self.slot.lock().await;
@@ -237,8 +253,11 @@ impl ModelService {
     }
 }
 
-fn model_error(error: ModelError) -> ApiError {
-    ApiError::internal(error.to_string()).with_code(error.code())
+fn model_error(error: ModelError) -> AnalysisError {
+    AnalysisError::Internal {
+        code: Some(error.code()),
+        message: error.to_string(),
+    }
 }
 
 /// Points the Model at the active project's checkout, or clears it in demo mode.

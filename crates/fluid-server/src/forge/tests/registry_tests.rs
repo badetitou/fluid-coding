@@ -9,7 +9,7 @@ use super::{MockServer, add, input, temp_home};
 use crate::forge::{ForgeService, select::bind_in};
 
 fn registry(service: &ForgeService) -> PluginRegistry {
-    crate::plugin_registry::builtin_registry(Some(service.plugins())).0
+    crate::plugin_registry::builtin_registry(Some(service.plugins()), None).0
 }
 
 async fn connected(kind: ForgeKind, suffix: &str, mock: &MockServer) -> ForgeService {
@@ -97,7 +97,7 @@ async fn linked_requests_go_through_the_plugin_the_registry_names() {
 #[tokio::test]
 async fn a_registry_without_the_plugin_refuses_the_kind() {
     let service = ForgeService::new(temp_home());
-    let (empty, _) = crate::plugin_registry::builtin_registry(Some(Vec::new()));
+    let (empty, _) = crate::plugin_registry::builtin_registry(Some(Vec::new()), None);
     let Err(error) = bind_in(&service, &empty, ForgeKind::GitLab) else {
         panic!("an unregistered forge must not bind");
     };

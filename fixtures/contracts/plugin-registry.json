@@ -7,6 +7,23 @@
       "plugins": [
         {
           "manifest": {
+            "id": "model",
+            "label": "Model",
+            "kind": "analysis",
+            "version": "0.1.0",
+            "capabilities": ["status", "analysis"],
+            "runtime": "native",
+            "host": "server",
+            "entry": "model-index",
+            "permissions": ["workspace:read"],
+            "slots": [],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
             "id": "structure",
             "label": "Structure",
             "kind": "analysis",
@@ -20,7 +37,7 @@
             "contractVersion": 1
           },
           "source": "builtin",
-          "bound": false
+          "bound": true
         },
         {
           "manifest": {
@@ -37,11 +54,57 @@
             "contractVersion": 1
           },
           "source": "installed",
-          "bound": false
+          "bound": false,
+          "unboundReason": "the Wasm runtime for analysis plugins is not available yet"
         }
       ]
     },
-    { "kind": "view", "runtimes": ["web"], "plugins": [] },
+    {
+      "kind": "view",
+      "runtimes": ["web"],
+      "plugins": [
+        {
+          "manifest": {
+            "id": "structure-graph",
+            "label": "Graph",
+            "kind": "view",
+            "version": "0.0.0",
+            "capabilities": ["structure:read"],
+            "config": {
+              "renderer": "structure-graph",
+              "binding": { "analysis": "structure", "result": "graph" }
+            },
+            "runtime": "web",
+            "host": "web",
+            "entry": "",
+            "permissions": [],
+            "slots": ["review.tab"],
+            "contractVersion": 1
+          },
+          "source": "builtin",
+          "bound": true
+        },
+        {
+          "manifest": {
+            "id": "nope-view",
+            "label": "Nope",
+            "kind": "view",
+            "version": "1.0.0",
+            "capabilities": [],
+            "config": { "binding": { "analysis": "nope", "result": "x" } },
+            "runtime": "web",
+            "host": "web",
+            "entry": "",
+            "permissions": [],
+            "slots": ["review.tab"],
+            "contractVersion": 1
+          },
+          "source": "installed",
+          "bound": false,
+          "unboundReason": "analysis `nope` is not registered"
+        }
+      ]
+    },
     {
       "kind": "agent",
       "runtimes": ["process"],

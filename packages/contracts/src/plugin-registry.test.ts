@@ -14,9 +14,16 @@ describe('plugin registry contract', () => {
     expect(view.ports.map((port) => port.kind)).toEqual(pluginKindSchema.options);
     const analysis = view.ports.find((port) => port.kind === 'analysis');
     expect(analysis?.plugins.map((plugin) => [plugin.manifest.id, plugin.source, plugin.bound])).toEqual([
-      ['structure', 'builtin', false],
+      ['model', 'builtin', true],
+      ['structure', 'builtin', true],
       ['lint', 'installed', false],
     ]);
+    const views = view.ports.find((port) => port.kind === 'view');
+    expect(views?.plugins.map((plugin) => [plugin.manifest.id, plugin.bound])).toEqual([
+      ['structure-graph', true],
+      ['nope-view', false],
+    ]);
+    expect(views?.plugins[1]?.unboundReason).toContain('nope');
     expect(view.ports.find((port) => port.kind === 'agent')?.plugins[0]?.bound).toBe(true);
     expect(view.refused[0]?.code).toBe('runtimeNotAccepted');
   });

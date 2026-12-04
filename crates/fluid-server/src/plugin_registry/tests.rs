@@ -11,7 +11,7 @@ fn file(path: &str, text: &str) -> ReviewTabPluginFile {
 
 #[test]
 fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
-    let (registry, refused) = builtin_registry(None);
+    let (registry, refused) = builtin_registry(None, None);
     assert!(refused.is_empty(), "{refused:?}");
     assert_eq!(
         registry.ids(PluginKind::Agent),
@@ -22,12 +22,66 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
         registry.ids(PluginKind::Forge),
         ["forge:github", "forge:gitlab"]
     );
-    assert_eq!(registry.ids(PluginKind::Analysis), ["structure"]);
+    assert_eq!(registry.ids(PluginKind::Analysis), ["model", "structure"]);
     assert_eq!(registry.ids(PluginKind::Tools), ["pharo"]);
     assert_eq!(registry.tool_servers().len(), 1, "pharo is bound");
     assert!(registry.agent("fake").is_some());
     assert!(registry.forge("forge:github").is_none(), "no service given");
-    assert!(!registry.is_bound("structure"));
+    assert!(!registry.is_bound("structure"), "no analysis given");
+    assert!(
+        registry.ids(PluginKind::View).len() == 4 && !registry.is_bound("structure-graph"),
+        "views bound to an unbound analysis stay listed unbound"
+    );
+    assert!(
+        registry.is_bound("changes"),
+        "a kernel source needs no analysis"
+    );
+}
+
+#[test]
+fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
+    let (registry, refused) = build(None, &[]);
+    assert!(refused.is_empty(), "{refused:?}");
+    for id in ["model", "structure"] {
+        assert!(registry.analysis(id).is_some(), "{id}");
+    }
+    let structure = registry.analysis("structure").expect("structure");
+    assert_eq!(
+        structure.results(),
+        ["structure.matrix", "structure.graph", "structure.impact"]
+    );
+    assert_eq!(
+        registry.ids(PluginKind::View),
+        ["changes", "analysis", "structure-matrix", "structure-graph"]
+    );
+    for id in registry.ids(PluginKind::View) {
+        let view = registry.resolved_view(id).expect(id);
+        assert_eq!(view.binding, view.renderer.reads(), "{id}");
+    }
+}
+
+#[test]
+fn installed_wasm_and_process_analyses_stay_listed_unbound() {
+    let plugin = |id: &str, runtime: &str| {
+        format!(
+            r#"{{"id":"{id}","label":"{id}","kind":"analysis","version":"1.0.0","runtime":"{runtime}"}}"#
+        )
+    };
+    let (registry, refused) = build(
+        None,
+        &[
+            file(".fluid/plugins/w/plugin.json", &plugin("wasm-one", "wasm")),
+            file(
+                ".fluid/plugins/p/plugin.json",
+                &plugin("proc-one", "process"),
+            ),
+        ],
+    );
+    assert!(refused.is_empty(), "{refused:?}");
+    for id in ["wasm-one", "proc-one"] {
+        assert!(!registry.is_bound(id), "{id}");
+        assert!(registry.unbound_reason_of(id).is_some(), "{id}");
+    }
 }
 
 #[test]
@@ -118,7 +172,10 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
             ),
         ],
     );
-    assert_eq!(registry.ids(PluginKind::Analysis), ["structure", "lint"]);
+    assert_eq!(
+        registry.ids(PluginKind::Analysis),
+        ["model", "structure", "lint"]
+    );
     assert!(!registry.is_bound("lint"));
     assert_eq!(refused.len(), 1);
     assert_eq!(refused[0].code, PluginRefusalCode::DuplicateId);

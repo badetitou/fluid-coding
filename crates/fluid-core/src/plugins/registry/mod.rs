@@ -12,24 +12,30 @@ pub use installed::parse_installed_manifest;
 pub use manifest::*;
 pub use view::*;
 
-use crate::plugins::{AgentPort, ForgePort, ToolsPort, review_tab::ReviewTabPluginFile};
+use crate::plugins::{
+    AgentPort, AnalysisPort, ForgePort, ResolvedView, ToolsPort, review_tab::ReviewTabPluginFile,
+};
 
-/// The implementation a plugin is bound to, one variant per port that has a trait. Analysis, View
-/// and Workspace gain a variant when their trait lands (R4e); until then their plugins are
-/// listed unbound. `bind` refuses a handle whose port differs from the manifest's kind.
+/// The implementation a plugin is bound to, one variant per port that has one. A View is data (a
+/// renderer and a binding), not a trait object. Workspace gains a variant in R4f; until then its
+/// plugins are listed unbound. `bind` refuses a handle whose port differs from the manifest's kind.
 #[derive(Clone)]
 pub enum PortHandle {
     Agent(Arc<dyn AgentPort>),
+    Analysis(Arc<dyn AnalysisPort>),
     Forge(Arc<dyn ForgePort>),
     Tools(Arc<dyn ToolsPort>),
+    View(ResolvedView),
 }
 
 impl PortHandle {
     pub fn kind(&self) -> PluginKind {
         match self {
             Self::Agent(_) => PluginKind::Agent,
+            Self::Analysis(_) => PluginKind::Analysis,
             Self::Forge(_) => PluginKind::Forge,
             Self::Tools(_) => PluginKind::Tools,
+            Self::View(_) => PluginKind::View,
         }
     }
 }
@@ -199,6 +205,36 @@ impl PluginRegistry {
             PortHandle::Forge(forge) => Some(forge.clone()),
             _ => None,
         }
+    }
+
+    /// The analysis bound to `id`; `None` when it is absent, unbound or not an analysis.
+    pub fn analysis(&self, id: &str) -> Option<Arc<dyn AnalysisPort>> {
+        match self.handle(id)? {
+            PortHandle::Analysis(analysis) => Some(analysis.clone()),
+            _ => None,
+        }
+    }
+
+    /// The renderer and binding of the View bound to `id`.
+    pub fn resolved_view(&self, id: &str) -> Option<ResolvedView> {
+        match self.handle(id)? {
+            PortHandle::View(view) => Some(view.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn source_of(&self, id: &str) -> Option<PluginSource> {
+        self.entries
+            .iter()
+            .find(|entry| entry.manifest.id == id)
+            .map(|entry| entry.source)
+    }
+
+    pub fn unbound_reason_of(&self, id: &str) -> Option<String> {
+        self.entries
+            .iter()
+            .find(|entry| entry.manifest.id == id)
+            .and_then(|entry| entry.unbound_reason.clone())
     }
 
     /// Every bound Tools plugin, in registration order.

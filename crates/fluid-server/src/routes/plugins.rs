@@ -5,22 +5,14 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use std::path::PathBuf;
 
 use fluid_core::{
     MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PluginRegistryView,
-    PluginToggle, ReviewTabPluginFile,
+    PluginToggle,
 };
 
 use super::review_tabs::project_root;
 use crate::{AppState, error::ApiError, marketplace, plugin_registry};
-
-/// The installed manifests of a project, for the review tabs (see `plugin_registry::read_installed`).
-pub(super) async fn installed_files(root: PathBuf) -> Result<Vec<ReviewTabPluginFile>, ApiError> {
-    tokio::task::spawn_blocking(move || plugin_registry::read_installed(&root))
-        .await
-        .map_err(|error| ApiError::internal(format!("plugin discovery stopped: {error}")))
-}
 
 /// `GET /api/plugins`: the six ports and what is registered on each, read from the registry kept in
 /// app state.

@@ -1,0 +1,149 @@
+//! The Analysis port (ADR-0064 R4e): a plugin reads the project's Model (and a change set) and
+//! returns typed results. The trait names the results a plugin offers; the Model, the cache and all
+//! I/O stay behind the implementation in an upper layer, so this module is pure and wasm32-clean and
+//! depends on neither `model-*` nor `structure-model`. A result is one of the existing wire types.
+
+use std::{fmt, future::Future, pin::Pin};
+
+use serde::Serialize;
+
+use crate::{
+    ModelAnalysis, ModelState, ModelStatus, PluginManifest, StructureGraphResponse,
+    StructureImpactResponse, StructureMatrixResponse, StructureState,
+};
+
+/// Result names the built-in analyses offer. A name is `<analysis id>.<result>`.
+pub mod analysis_result {
+    pub const MODEL_STATUS: &str = "model.status";
+    pub const MODEL_ANALYSIS: &str = "model.analysis";
+    pub const STRUCTURE_MATRIX: &str = "structure.matrix";
+    pub const STRUCTURE_GRAPH: &str = "structure.graph";
+    pub const STRUCTURE_IMPACT: &str = "structure.impact";
+}
+
+/// Where a result stands. Every analysis reports the same four states.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AnalysisState {
+    Indexing,
+    Ready,
+    Unsupported,
+    Failed,
+}
+
+/// One question to an analysis: the result wanted, and the change set it is measured against
+/// (`None`: the working tree against `HEAD`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnalysisRequest {
+    pub result: String,
+    pub base: Option<String>,
+}
+
+impl AnalysisRequest {
+    pub fn new(result: &str) -> Self {
+        Self {
+            result: result.to_string(),
+            base: None,
+        }
+    }
+
+    pub fn against(mut self, base: Option<String>) -> Self {
+        self.base = base;
+        self
+    }
+}
+
+/// A result, serialized exactly as its wire type (the variant name is not on the wire).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum AnalysisOutput {
+    ModelStatus(Box<ModelStatus>),
+    ModelAnalysis(Box<ModelAnalysis>),
+    StructureMatrix(Box<StructureMatrixResponse>),
+    StructureGraph(Box<StructureGraphResponse>),
+    StructureImpact(Box<StructureImpactResponse>),
+}
+
+impl AnalysisOutput {
+    /// The state the result carries. A `model.analysis` is only produced when the Model is ready.
+    pub fn state(&self) -> AnalysisState {
+        let structure = |state: StructureState| match state {
+            StructureState::Indexing => AnalysisState::Indexing,
+            StructureState::Ready => AnalysisState::Ready,
+            StructureState::Unsupported => AnalysisState::Unsupported,
+            StructureState::Failed => AnalysisState::Failed,
+        };
+        match self {
+            Self::ModelStatus(status) => match status.state {
+                ModelState::Indexing => AnalysisState::Indexing,
+                ModelState::Ready => AnalysisState::Ready,
+                ModelState::Failed => AnalysisState::Failed,
+            },
+            Self::ModelAnalysis(_) => AnalysisState::Ready,
+            Self::StructureMatrix(response) => structure(response.header.state),
+            Self::StructureGraph(response) => structure(response.header.state),
+            Self::StructureImpact(response) => structure(response.header.state),
+        }
+    }
+}
+
+/// Why an analysis could not answer. Distinct from a `failed` state: that is a result, this is a
+/// refusal of the question.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AnalysisError {
+    /// The plugin offers no such result.
+    UnknownResult { plugin: String, result: String },
+    /// The plugin does not offer this operation (for example `refresh`).
+    Unsupported { plugin: String, operation: String },
+    /// The Model is not ready for this question yet.
+    NotReady { message: String },
+    /// The Model failed, so the question has no answer.
+    Unavailable { code: &'static str, message: String },
+    /// The analysis stopped.
+    Internal {
+        code: Option<&'static str>,
+        message: String,
+    },
+}
+
+impl fmt::Display for AnalysisError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownResult { plugin, result } => {
+                write!(f, "analysis `{plugin}` offers no result `{result}`")
+            }
+            Self::Unsupported { plugin, operation } => {
+                write!(f, "analysis `{plugin}` does not offer `{operation}`")
+            }
+            Self::NotReady { message } | Self::Internal { message, .. } => f.write_str(message),
+            Self::Unavailable { message, .. } => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for AnalysisError {}
+
+/// The boxed future every analysis operation returns: `dyn AnalysisPort` stays usable without
+/// `async-trait`, and the core stays free of any async runtime.
+pub type AnalysisFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<AnalysisOutput, AnalysisError>> + Send + 'a>>;
+
+/// An analysis plugin. `manifest().id` is the analysis id a View binds to.
+pub trait AnalysisPort: Send + Sync {
+    fn manifest(&self) -> PluginManifest;
+
+    /// The results the plugin offers, as `<id>.<result>` names.
+    fn results(&self) -> Vec<String>;
+
+    /// Answers one result. A Model that is still indexing or failed is a typed state, not an error.
+    fn run<'a>(&'a self, request: AnalysisRequest) -> AnalysisFuture<'a>;
+
+    /// Brings the plugin's view of the checkout up to date; a new generation only when it changed.
+    fn refresh(&self) -> AnalysisFuture<'_> {
+        let error = AnalysisError::Unsupported {
+            plugin: self.manifest().id,
+            operation: "refresh".into(),
+        };
+        Box::pin(async move { Err(error) })
+    }
+}

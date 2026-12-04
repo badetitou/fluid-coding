@@ -15,6 +15,9 @@ use tower_http::{
 use tracing::info;
 
 mod agents;
+mod analysis_plugins;
+#[cfg(test)]
+mod analysis_plugins_tests;
 mod app_state;
 mod autowork;
 mod chat_history;

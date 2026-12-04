@@ -134,8 +134,11 @@ impl AppState {
             .then(|| registry.active())
             .flatten()
             .map(|project| crate::plugin_registry::plugin_root(&project));
+        let model = Arc::new(crate::model_service::ModelService::default());
+        let structure = Arc::new(crate::structure_service::StructureService::default());
         let plugins = Arc::new(crate::plugin_registry::snapshot(
             forge.plugins(),
+            crate::analysis_plugins::builtin_analyses(&model, &structure),
             plugin_root.as_deref(),
         ));
         Ok(Self {
@@ -160,8 +163,8 @@ impl AppState {
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
-                model: Arc::new(crate::model_service::ModelService::default()),
-                structure: Arc::new(crate::structure_service::StructureService::default()),
+                model,
+                structure,
             }),
         })
     }

@@ -12,8 +12,8 @@ use std::{
 };
 
 use fluid_core::{
-    ForgeKind, ForgePort, PluginRefusal, PluginRegistry, PluginSource, PortHandle, Project,
-    ReviewTabPluginFile, forge_manifest,
+    AnalysisPort, ForgeKind, ForgePort, PluginRefusal, PluginRegistry, PluginSource, PortHandle,
+    Project, ReviewTabPluginFile, builtin_view_manifests, forge_manifest,
 };
 
 #[cfg(test)]
@@ -29,7 +29,7 @@ pub(crate) fn plugin_root(project: &Project) -> PathBuf {
 #[cfg(test)]
 use fluid_core::{PluginKind, PluginRuntime};
 
-use crate::{AppState, agents};
+use crate::{AppState, agents, analysis_plugins::model_manifest};
 
 /// Built-in plugins. `forges` are the Forge plugins to bind (one per provider, each registered
 /// under its own manifest); `None` lists the two forge manifests unbound (callers that only need
@@ -37,6 +37,7 @@ use crate::{AppState, agents};
 /// a refusal, never dropped silently.
 pub(crate) fn builtin_registry(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
+    analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
     let mut registry = PluginRegistry::default();
     let mut refused = Vec::new();
@@ -85,10 +86,32 @@ pub(crate) fn builtin_registry(
             }
         }
     }
-    // No Analysis trait exists yet (R4e): Structure is listed, not bound.
-    let structure = fluid_index::structure_plugin_manifest();
-    let id = structure.id.clone();
-    note(&id, registry.register(structure, PluginSource::Builtin));
+    match analyses {
+        Some(analyses) => {
+            for analysis in analyses {
+                let manifest = analysis.manifest();
+                let id = manifest.id.clone();
+                let result = registry.register_bound(
+                    manifest,
+                    PluginSource::Builtin,
+                    PortHandle::Analysis(analysis),
+                );
+                note(&id, result);
+            }
+        }
+        None => {
+            for manifest in [model_manifest(), fluid_index::structure_plugin_manifest()] {
+                let id = manifest.id.clone();
+                note(&id, registry.register(manifest, PluginSource::Builtin));
+            }
+        }
+    }
+    // The built-in review tabs are View plugins; they bind once the analyses they read are bound.
+    for manifest in builtin_view_manifests() {
+        let id = manifest.id.clone();
+        note(&id, registry.register(manifest, PluginSource::Builtin));
+    }
+    registry.bind_views();
     (registry, refused)
 }
 
@@ -115,9 +138,13 @@ pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
 }
 
 /// Builds the registry for a project root (`None` before setup: built-ins only).
-pub(crate) fn snapshot(forges: Vec<Arc<dyn ForgePort>>, root: Option<&Path>) -> PluginSnapshot {
+pub(crate) fn snapshot(
+    forges: Vec<Arc<dyn ForgePort>>,
+    analyses: Vec<Arc<dyn AnalysisPort>>,
+    root: Option<&Path>,
+) -> PluginSnapshot {
     let files = root.map(read_installed).unwrap_or_default();
-    let (registry, refused, plugin_dirs) = build_in(Some(forges), &files, root);
+    let (registry, refused, plugin_dirs) = build_in(Some(forges), Some(analyses), &files, root);
     for refusal in &refused {
         tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
     }
@@ -152,7 +179,10 @@ pub(crate) async fn reload_active(state: &AppState) {
 
 async fn swap(state: &AppState, root: Option<PathBuf>) {
     let forges = state.forge().plugins();
-    let built = tokio::task::spawn_blocking(move || snapshot(forges, root.as_deref())).await;
+    let analyses =
+        crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
+    let built =
+        tokio::task::spawn_blocking(move || snapshot(forges, analyses, root.as_deref())).await;
     match built {
         Ok(next) => *state.inner.plugins.write().await = Arc::new(next),
         Err(error) => {

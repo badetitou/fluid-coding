@@ -24,7 +24,7 @@ pub(super) fn pharo(command: &str) -> Project {
 }
 
 pub(super) fn registry() -> PluginRegistry {
-    plugin_registry::builtin_registry(None).0
+    plugin_registry::builtin_registry(None, None).0
 }
 
 pub(crate) fn installed(path: &str, text: &str) -> ReviewTabPluginFile {
@@ -180,7 +180,7 @@ fn a_non_process_tools_plugin_is_refused_and_never_declared() {
 fn a_relative_command_resolves_in_the_plugin_directory() {
     let text = DOCS.replace("docs-mcp", "./serve");
     let files = [installed(".fluid/plugins/docs/plugin.json", &text)];
-    let (mut registry, _) = plugin_registry::builtin_registry(None);
+    let (mut registry, _) = plugin_registry::builtin_registry(None, None);
     registry.load_installed(&files);
     let dir = PathBuf::from("/work/p/.fluid/plugins/docs");
     let manifest = registry.manifest("docs").expect("registered").clone();

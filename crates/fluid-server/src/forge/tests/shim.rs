@@ -31,7 +31,7 @@ impl ForgeService {
     }
 
     pub(crate) async fn fetch(&self, request: &ForgeRequest) -> Result<ForgeResponse, PluginError> {
-        let (registry, _) = crate::plugin_registry::builtin_registry(Some(self.plugins()));
+        let (registry, _) = crate::plugin_registry::builtin_registry(Some(self.plugins()), None);
         fetch_in(self, &registry, request).await.map_err(plain)
     }
 

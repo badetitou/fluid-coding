@@ -8,8 +8,8 @@ use std::{
 };
 
 use fluid_core::{
-    ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginRuntime,
-    PortHandle, ReviewTabPluginFile, escapes_plugin_dir, parse_installed_manifest,
+    AnalysisPort, ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry,
+    PluginRuntime, PortHandle, ReviewTabPluginFile, escapes_plugin_dir, parse_installed_manifest,
 };
 
 use super::builtin_registry;
@@ -73,13 +73,30 @@ fn bind_installed_tools(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<St
     }
 }
 
-/// Built-ins first, then the installed manifests, without plugin directories (tests).
+/// Installed Analysis plugins run as a `process` or a `wasm` module; both runtimes come later
+/// (R4g, R4h), so they stay listed, unbound, with the reason.
+fn note_unrunnable_analyses(registry: &mut PluginRegistry) {
+    let waiting: Vec<_> = registry
+        .manifests(PluginKind::Analysis)
+        .filter(|manifest| !registry.is_bound(&manifest.id))
+        .map(|manifest| (manifest.id.clone(), manifest.runtime))
+        .collect();
+    for (id, runtime) in waiting {
+        let reason = format!("the {runtime:?} runtime for analysis plugins is not available yet");
+        tracing::warn!(plugin = %id, reason, "installed analysis left unbound");
+        registry.note_unbound(&id, reason);
+    }
+}
+
+/// Built-ins first, then the installed manifests, without plugin directories (tests). The built-in
+/// analyses are bound to standalone services.
 #[cfg(test)]
 pub(crate) fn build(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
     installed: &[ReviewTabPluginFile],
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
-    let (registry, refused, _) = build_in(forges, installed, None);
+    let analyses = Some(crate::analysis_plugins::standalone_analyses());
+    let (registry, refused, _) = build_in(forges, analyses, installed, None);
     (registry, refused)
 }
 
@@ -87,6 +104,7 @@ pub(crate) fn build(
 /// an agent's relative program resolves there.
 pub(super) fn build_in(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
+    analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
     installed: &[ReviewTabPluginFile],
     root: Option<&Path>,
 ) -> (
@@ -94,7 +112,7 @@ pub(super) fn build_in(
     Vec<PluginRefusal>,
     BTreeMap<String, PathBuf>,
 ) {
-    let (mut registry, mut refused) = builtin_registry(forges);
+    let (mut registry, mut refused) = builtin_registry(forges, analyses);
     refused.extend(registry.load_installed(installed));
     let mut dirs = BTreeMap::new();
     for file in installed {
@@ -105,5 +123,7 @@ pub(super) fn build_in(
     }
     bind_installed_agents(&mut registry, &dirs);
     bind_installed_tools(&mut registry, &dirs);
+    note_unrunnable_analyses(&mut registry);
+    registry.bind_views();
     (registry, refused, dirs)
 }

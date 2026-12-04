@@ -60,6 +60,13 @@ pub struct ReviewTabManifest {
     pub capabilities: Vec<ReviewTabCapability>,
 }
 
+/// One manifest file as the I/O layer read it: its text, or why it could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReviewTabPluginFile {
+    pub path: String,
+    pub contents: Result<String, String>,
+}
+
 /// Why a review-tab plugin was refused. Serialized as the wire `code`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

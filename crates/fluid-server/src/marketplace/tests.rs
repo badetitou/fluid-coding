@@ -150,7 +150,8 @@ async fn installs_a_verified_manifest_and_lists_it_enabled() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// The ids `/api/plugins` lists on the View port, read from the registry kept in app state.
+/// The installed ids `/api/plugins` lists on the View port (the built-in tabs are not counted), read
+/// from the registry kept in app state.
 async fn listed_views(app: &Router) -> Vec<String> {
     let (status, body) = get_on(app, "/api/plugins").await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -162,6 +163,7 @@ async fn listed_views(app: &Router) -> Vec<String> {
         .as_array()
         .expect("plugins")
         .iter()
+        .filter(|plugin| plugin["source"] == "installed")
         .filter_map(|plugin| plugin["manifest"]["id"].as_str().map(str::to_string))
         .collect()
 }

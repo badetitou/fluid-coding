@@ -284,7 +284,9 @@ async fn connect(state: &AppState, mock: Option<&MockServer>) {
 async fn app_with(fake: Fake, branch: &str) -> (Router, AppState) {
     let state = AppState::try_new_in(workspace(branch)).expect("state");
     connect(&state, None).await;
-    let snapshot = plugin_registry::snapshot(vec![Arc::new(fake)], None);
+    let analyses =
+        crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
+    let snapshot = plugin_registry::snapshot(vec![Arc::new(fake)], analyses, None);
     *state.inner.plugins.write().await = Arc::new(snapshot);
     (crate::app(state.clone()), state)
 }

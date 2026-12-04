@@ -3,25 +3,28 @@
 //! Every answer is 200 with a typed `state`: `indexing` while the Model builds, `unsupported` for a
 //! language Structure cannot classify, `failed` with a `problem.code` otherwise.
 
-use axum::{Json, extract::State};
-use fluid_core::{StructureGraphResponse, StructureImpactResponse, StructureMatrixResponse};
+use axum::{extract::State, response::Response};
+use fluid_core::{AnalysisRequest, analysis_result as result};
+use fluid_index::STRUCTURE_PLUGIN_ID;
 
-use crate::{AppState, structure_service::review_base};
+use crate::{AppState, analysis_plugins, error::ApiError, structure_service::review_base};
 
 /// `GET /api/structure/matrix`.
-pub(crate) async fn matrix(State(state): State<AppState>) -> Json<StructureMatrixResponse> {
-    Json(state.inner.structure.matrix(&state.inner.model).await)
+pub(crate) async fn matrix(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let request = AnalysisRequest::new(result::STRUCTURE_MATRIX);
+    analysis_plugins::answer(&state, STRUCTURE_PLUGIN_ID, request).await
 }
 
 /// `GET /api/structure/graph`.
-pub(crate) async fn graph(State(state): State<AppState>) -> Json<StructureGraphResponse> {
-    Json(state.inner.structure.graph(&state.inner.model).await)
+pub(crate) async fn graph(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let request = AnalysisRequest::new(result::STRUCTURE_GRAPH);
+    analysis_plugins::answer(&state, STRUCTURE_PLUGIN_ID, request).await
 }
 
 /// `GET /api/structure/impact`: the working tree against the review base (or `HEAD`).
-pub(crate) async fn impact(State(state): State<AppState>) -> Json<StructureImpactResponse> {
-    let base = review_base(&state).await;
-    Json(state.inner.structure.impact(&state.inner.model, base).await)
+pub(crate) async fn impact(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let request = AnalysisRequest::new(result::STRUCTURE_IMPACT).against(review_base(&state).await);
+    analysis_plugins::answer(&state, STRUCTURE_PLUGIN_ID, request).await
 }
 
 #[cfg(test)]

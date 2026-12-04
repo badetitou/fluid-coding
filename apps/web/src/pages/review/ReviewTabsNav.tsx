@@ -1,15 +1,25 @@
 import { NavLink } from 'react-router-dom';
 import type { ReviewTabsState } from './useReviewTabs';
-import { pluginErrorLines } from './tabsModel';
+import { pluginErrorLines, tabRenderer, unboundReason } from './tabsModel';
 
-/** The review tab bar, built from the plugin catalog, with refused plugins listed below it. */
+/**
+ * The review bar: the registry's `review.tab` View plugins, with refused manifests listed below it.
+ * A view that is not bound stays in the bar, dimmed, and says why on hover and on its page.
+ */
 export function ReviewTabsNav({ catalog, error }: ReviewTabsState) {
   const problems = catalog ? pluginErrorLines(catalog.errors) : [];
   return (
     <>
       <nav className="review-tabs" aria-label="Review sections">
         {catalog?.tabs.map((tab) => (
-          <NavLink key={tab.id} to={tab.id} replace className="review-tab">
+          <NavLink
+            key={tab.id}
+            to={tab.id}
+            replace
+            className="review-tab"
+            data-bound={tabRenderer(tab) !== null}
+            title={tabRenderer(tab) === null ? unboundReason(tab) : undefined}
+          >
             {tab.title}
           </NavLink>
         ))}
@@ -21,7 +31,7 @@ export function ReviewTabsNav({ catalog, error }: ReviewTabsState) {
       ) : null}
       {problems.length > 0 ? (
         <div className="settings-error" role="status">
-          <p>Some review-tab plugins were not loaded:</p>
+          <p>Some plugins were not loaded:</p>
           <ul>
             {problems.map((line) => (
               <li key={line}>
