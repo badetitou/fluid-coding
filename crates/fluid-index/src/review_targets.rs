@@ -2,35 +2,30 @@
 //! Reviewing never checks a branch out in the main checkout: the branch gets its own worktree under
 //! `.fluid-coding/worktrees/`, the same place task runs use.
 
-use std::{path::Path, process::Command};
+use std::path::Path;
 
-use fluid_core::Project;
+use fluid_core::{BranchListError, Project, WorktreeStartError};
 
-use crate::worktree::{WorktreeStartError, start_task_worktree};
+use crate::{git, worktree::start_task_worktree};
 
-/// Names of the local branches of the active repo, sorted. Empty when git cannot list them.
-pub fn list_local_branches(project: &Project) -> Result<Vec<String>, String> {
+/// Names of the local branches of the active repo, sorted.
+pub(crate) fn list_local_branches(project: &Project) -> Result<Vec<String>, BranchListError> {
     let repo = project
         .repos
         .iter()
         .find(|repo| repo.key == project.active_repo)
-        .ok_or_else(|| "no active repo to list branches for".to_string())?;
+        .ok_or(BranchListError::NoActiveRepo)?;
     let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(&dir)
-        .args(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
-        .output()
-        .map_err(|error| error.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    Ok(parse_branch_names(&String::from_utf8_lossy(&output.stdout)))
+    let names = git::text(
+        &dir,
+        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    )?;
+    Ok(parse_branch_names(&names))
 }
 
 /// Returns the worktree directory for `branch`, creating it from the branch when none exists yet.
 /// The branch must exist and must not be checked out in the main checkout, which the caller checks.
-pub fn review_worktree(
+pub(crate) fn review_worktree(
     project: &Project,
     branch: &str,
 ) -> Result<std::path::PathBuf, WorktreeStartError> {

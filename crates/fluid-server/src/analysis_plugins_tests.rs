@@ -78,7 +78,12 @@ async fn state(name: &str, analyses: Vec<Arc<dyn AnalysisPort>>) -> AppState {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("workspace");
     let state = AppState::try_new_in(root).expect("state");
-    let snapshot = plugin_registry::snapshot(Vec::new(), analyses, None);
+    let snapshot = plugin_registry::snapshot(
+        Vec::new(),
+        analyses,
+        plugin_registry::builtin_workspaces(),
+        None,
+    );
     *state.inner.plugins.write().await = Arc::new(snapshot);
     state
 }

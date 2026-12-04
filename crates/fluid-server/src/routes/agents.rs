@@ -240,7 +240,8 @@ async fn task_worktree(
     project: &fluid_core::Project,
     key: &str,
 ) -> Result<Option<agents::Workdir>, ApiError> {
-    if let Some(path) = fluid_index::existing_task_worktree(project, key) {
+    let repository = state.repository().await?;
+    if let Some(path) = repository.existing_task_worktree(project, key) {
         return Ok(Some(agents::Workdir::TaskWorktree(path)));
     }
     let workspace = state.workspace().await;
@@ -255,7 +256,7 @@ async fn task_worktree(
     let worktree_key = task.key.clone();
     let worktree_branch = branch.clone();
     let worktree = tokio::task::spawn_blocking(move || {
-        fluid_index::start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
+        repository.start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
     })
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;

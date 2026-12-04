@@ -6,9 +6,11 @@
 //! owner, propagates to the callers and projects onto cells. This module only turns a diff into keys
 //! and the result into the wire type.
 
-use std::{collections::HashMap, path::Path, process::Command};
+use std::{collections::HashMap, path::Path};
 
-use fluid_core::{DiffLineKind, StructureImpact, StructureImpactedCell, StructureReached};
+use fluid_core::{
+    DiffLineKind, StructureImpact, StructureImpactedCell, StructureReached, WorkspacePort,
+};
 use structure_model::{Classification, Direction, Model, Propagation, impact};
 
 use crate::model_index::clamp;
@@ -21,17 +23,12 @@ pub const MAX_IMPACT_DEPTH: u32 = 3;
 
 /// `git diff <base>` of `root`: for each changed file (path relative to `root`) the lines added,
 /// empty when the file only lost lines.
-fn changed_files(root: &Path, base: &str) -> Result<HashMap<String, Vec<u32>>, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["diff", base, "--no-color", "--no-ext-diff", "-U0"])
-        .output()
-        .map_err(|error| format!("git unavailable: {error}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    let patch = String::from_utf8_lossy(&output.stdout);
+fn changed_files(
+    workspace: &dyn WorkspacePort,
+    root: &Path,
+    base: &str,
+) -> Result<HashMap<String, Vec<u32>>, fluid_core::GitError> {
+    let patch = workspace.diff_patch(root, base, 0)?;
     Ok(fluid_core::parse_unified_diff(&patch, "")
         .into_iter()
         .map(|file| {
@@ -74,13 +71,14 @@ fn changed_keys(
 /// The impact of `base` (or `HEAD`) on the classification. A diff that cannot be read is logged and
 /// answers as an empty change set.
 pub(crate) fn run(
+    workspace: &dyn WorkspacePort,
     model: &Model,
     root: &Path,
     cls: &Classification,
     base: Option<&str>,
 ) -> Result<StructureImpact, structure_model::StructureError> {
     let base = base.unwrap_or("HEAD");
-    let files = changed_files(root, base).unwrap_or_else(|error| {
+    let files = changed_files(workspace, root, base).unwrap_or_else(|error| {
         tracing::warn!(root = %root.display(), base, %error, "structure impact: no change set");
         HashMap::new()
     });

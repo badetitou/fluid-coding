@@ -51,7 +51,8 @@ pub(crate) async fn merge_local(state: &AppState, key: &str) -> Result<Task, Api
     };
     let merged_project = project.clone();
     let merged_branch = branch.clone();
-    tokio::task::spawn_blocking(move || fluid_index::merge_branch(&merged_project, &merged_branch))
+    let repository = state.repository().await?;
+    tokio::task::spawn_blocking(move || repository.merge_branch(&merged_project, &merged_branch))
         .await
         .map_err(|error| ApiError::internal(format!("merge task stopped: {error}")))?
         .map_err(|error| {

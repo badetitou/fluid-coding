@@ -13,6 +13,7 @@ pub mod trust;
 pub mod view;
 #[cfg(test)]
 mod view_tests;
+pub mod workspace;
 
 pub use agent::*;
 pub use analysis::*;
@@ -24,3 +25,4 @@ pub use review_tab::*;
 pub use tool_servers::*;
 pub use trust::*;
 pub use view::*;
+pub use workspace::*;

@@ -1,6 +1,10 @@
 use super::*;
 use serde_json::json;
-use std::{fs, time::SystemTime};
+use std::{fs, process::Command, time::SystemTime};
+
+fn git(dir: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
+    Command::new("git").arg("-C").arg(dir).args(args).output()
+}
 
 fn temp_repo(tag: &str) -> (PathBuf, Project) {
     let nanos = SystemTime::now()

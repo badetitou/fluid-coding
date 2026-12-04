@@ -1,6 +1,11 @@
 use super::*;
 use serde_json::json;
-use std::{fs, path::PathBuf, time::SystemTime};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
 
 /// A repo on `main` with one commit, plus a `work` branch that adds `b.txt`.
 fn temp_repo(tag: &str) -> (PathBuf, Project) {

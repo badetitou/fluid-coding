@@ -38,7 +38,10 @@ pub(crate) async fn changes(
         None => (project, None),
     };
     let mut warnings = Vec::new();
-    let files = fluid_index::collect_diffs(&project, base.as_deref(), &mut warnings);
+    let files = state
+        .repository()
+        .await?
+        .diffs(&project, base.as_deref(), &mut warnings);
     for warning in warnings {
         tracing::warn!(%warning, "changes: diff unavailable");
     }

@@ -8,7 +8,8 @@ use fluid_core::{MarketplaceError, MarketplaceErrorCode, PluginError, SetupError
 use crate::RegistryError;
 use crate::chat_sessions::ChatSessionError;
 use crate::session_traces::SessionTraceError;
-use fluid_index::{BranchDeleteError, MergeError, TaskWriteError, WorktreeStartError};
+use fluid_core::{BranchDeleteError, MergeError, WorktreeStartError};
+use fluid_index::TaskWriteError;
 use serde_json::json;
 
 #[derive(Debug)]
@@ -221,7 +222,9 @@ impl From<BranchDeleteError> for ApiError {
             BranchDeleteError::NoActiveRepo => Self::bad_request(error),
             BranchDeleteError::UnknownBranch(_) => Self::not_found(error.to_string()),
             BranchDeleteError::Refused { .. } => Self::conflict(error.to_string()),
-            BranchDeleteError::Git(_) => Self::internal(error.to_string()),
+            BranchDeleteError::Git(_) | BranchDeleteError::BranchKept(_) => {
+                Self::internal(error.to_string())
+            }
         }
     }
 }
@@ -244,9 +247,9 @@ impl From<WorktreeStartError> for ApiError {
             WorktreeStartError::InvalidName(_) | WorktreeStartError::NoActiveRepo => {
                 Self::bad_request(error)
             }
-            WorktreeStartError::Io(_) | WorktreeStartError::Git(_) => {
-                Self::internal(error.to_string())
-            }
+            WorktreeStartError::Io(_)
+            | WorktreeStartError::NotAWorktree(_)
+            | WorktreeStartError::Git(_) => Self::internal(error.to_string()),
         }
     }
 }

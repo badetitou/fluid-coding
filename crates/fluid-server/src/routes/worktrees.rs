@@ -36,7 +36,8 @@ pub(crate) async fn list(
         .values()
         .map(|task| task.key.clone())
         .collect();
-    let entries = tokio::task::spawn_blocking(move || fluid_index::list_worktrees(&project, &base))
+    let repository = state.repository().await?;
+    let entries = tokio::task::spawn_blocking(move || repository.list_worktrees(&project, &base))
         .await
         .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))?
         .map_err(|error| {

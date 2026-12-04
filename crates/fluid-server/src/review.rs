@@ -26,10 +26,14 @@ pub(crate) async fn install(
 ) -> Result<(), ApiError> {
     let reviewed = reviewed_project(project, &target.path)?;
     let base = target.base.clone();
-    let data = tokio::task::spawn_blocking(move || fluid_index::load_against(&reviewed, &base))
-        .await
-        .map_err(|error| ApiError::internal(format!("review indexing stopped: {error}")))?
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let repository = state.repository().await?;
+    let model_workspace = repository.clone();
+    let data = tokio::task::spawn_blocking(move || {
+        fluid_index::load_against(&reviewed, repository.as_ref(), &base)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("review indexing stopped: {error}")))?
+    .map_err(|error| ApiError::internal(error.to_string()))?;
     let mut fields = fluid_index::DemoFields::from(data);
     fields.generation = format!("{}@review:{}", fields.generation, target.branch);
 
@@ -42,7 +46,11 @@ pub(crate) async fn install(
     drop(current);
     let model_root = target.path.clone();
     *state.inner.review.write().await = Some(target);
-    state.inner.model.activate(model_root).await;
+    state
+        .inner
+        .model
+        .activate(model_root, model_workspace)
+        .await;
     Ok(())
 }
 

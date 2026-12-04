@@ -9,10 +9,11 @@ use std::{
 
 use fluid_core::{
     AnalysisPort, ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry,
-    PluginRuntime, PortHandle, ReviewTabPluginFile, escapes_plugin_dir, parse_installed_manifest,
+    PluginRuntime, PortHandle, ReviewTabPluginFile, WorkspacePort, escapes_plugin_dir,
+    parse_installed_manifest,
 };
 
-use super::builtin_registry;
+use super::builtin_registry_with;
 use crate::agents;
 
 /// Binds every installed agent that declares an ACP command to the same adapter the built-ins use.
@@ -96,7 +97,13 @@ pub(crate) fn build(
     installed: &[ReviewTabPluginFile],
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
     let analyses = Some(crate::analysis_plugins::standalone_analyses());
-    let (registry, refused, _) = build_in(forges, analyses, installed, None);
+    let (registry, refused, _) = build_in(
+        forges,
+        analyses,
+        super::builtin_workspaces(),
+        installed,
+        None,
+    );
     (registry, refused)
 }
 
@@ -105,6 +112,7 @@ pub(crate) fn build(
 pub(super) fn build_in(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
     analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
+    workspaces: Vec<Arc<dyn WorkspacePort>>,
     installed: &[ReviewTabPluginFile],
     root: Option<&Path>,
 ) -> (
@@ -112,7 +120,7 @@ pub(super) fn build_in(
     Vec<PluginRefusal>,
     BTreeMap<String, PathBuf>,
 ) {
-    let (mut registry, mut refused) = builtin_registry(forges, analyses);
+    let (mut registry, mut refused) = builtin_registry_with(forges, analyses, workspaces);
     refused.extend(registry.load_installed(installed));
     let mut dirs = BTreeMap::new();
     for file in installed {

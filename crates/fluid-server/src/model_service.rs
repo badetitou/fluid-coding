@@ -9,7 +9,7 @@ use std::{
     sync::{Arc, Mutex as StdMutex},
 };
 
-use fluid_core::{AnalysisError, ModelAnalysis, ModelState, ModelStatus, Project};
+use fluid_core::{AnalysisError, ModelAnalysis, ModelState, ModelStatus, Project, WorkspacePort};
 use fluid_index::{ModelError, ModelIndex, ModelOptions};
 use tokio::sync::Mutex;
 
@@ -95,7 +95,11 @@ fn failed(code: &str, message: String, generation: u64) -> ModelStatus {
 
 impl ModelService {
     /// Starts building the Model of `root`, replacing whatever was current. Returns at once.
-    pub(crate) async fn activate(self: &Arc<Self>, root: PathBuf) {
+    pub(crate) async fn activate(
+        self: &Arc<Self>,
+        root: PathBuf,
+        workspace: Arc<dyn WorkspacePort>,
+    ) {
         let epoch = {
             let mut slot = self.slot.lock().await;
             slot.epoch += 1;
@@ -109,8 +113,10 @@ impl ModelService {
         let service = self.clone();
         tokio::spawn(async move {
             let path = root.clone();
-            let built =
-                tokio::task::spawn_blocking(move || ModelIndex::build_with(&path, options())).await;
+            let built = tokio::task::spawn_blocking(move || {
+                ModelIndex::build_with(&path, options(), workspace)
+            })
+            .await;
             let mut slot = service.slot.lock().await;
             if slot.epoch != epoch {
                 return;
@@ -262,10 +268,17 @@ fn model_error(error: ModelError) -> AnalysisError {
 
 /// Points the Model at the active project's checkout, or clears it in demo mode.
 pub(crate) async fn follow_project(state: &AppState, project: &Project, demo_mode: bool) {
-    if demo_mode {
-        state.inner.model.deactivate().await;
+    let workspace = if demo_mode {
+        None
     } else {
-        state.inner.model.activate(project_root(project)).await;
+        state.repository().await.ok()
+    };
+    match workspace {
+        Some(workspace) => {
+            let root = project_root(project);
+            state.inner.model.activate(root, workspace).await
+        }
+        None => state.inner.model.deactivate().await,
     }
 }
 

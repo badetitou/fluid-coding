@@ -13,7 +13,7 @@ use std::{
 
 use fluid_core::{
     AnalysisPort, ForgeKind, ForgePort, PluginRefusal, PluginRegistry, PluginSource, PortHandle,
-    Project, ReviewTabPluginFile, builtin_view_manifests, forge_manifest,
+    Project, ReviewTabPluginFile, WorkspacePort, builtin_view_manifests, forge_manifest,
 };
 
 #[cfg(test)]
@@ -35,9 +35,24 @@ use crate::{AppState, agents, analysis_plugins::model_manifest};
 /// under its own manifest); `None` lists the two forge manifests unbound (callers that only need
 /// manifests). A built-in the registry refuses is a programming error: it is logged and returned as
 /// a refusal, never dropped silently.
+#[cfg(test)]
 pub(crate) fn builtin_registry(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
     analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
+) -> (PluginRegistry, Vec<PluginRefusal>) {
+    builtin_registry_with(forges, analyses, builtin_workspaces())
+}
+
+/// The built-in Workspace plugins: `workspace:git`, stateless.
+pub(crate) fn builtin_workspaces() -> Vec<Arc<dyn WorkspacePort>> {
+    vec![Arc::new(fluid_index::GitWorkspace)]
+}
+
+/// Like `builtin_registry`, with the Workspace plugins to bind (a test registers a fake).
+pub(crate) fn builtin_registry_with(
+    forges: Option<Vec<Arc<dyn ForgePort>>>,
+    analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
+    workspaces: Vec<Arc<dyn WorkspacePort>>,
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
     let mut registry = PluginRegistry::default();
     let mut refused = Vec::new();
@@ -51,6 +66,16 @@ pub(crate) fn builtin_registry(
             });
         }
     };
+    for workspace in workspaces {
+        let manifest = workspace.manifest();
+        let id = manifest.id.clone();
+        let result = registry.register_bound(
+            manifest,
+            PluginSource::Builtin,
+            PortHandle::Workspace(workspace),
+        );
+        note(&id, result);
+    }
     for agent in agents::builtin_agents() {
         let manifest = agent.manifest();
         let id = manifest.id.clone();
@@ -141,10 +166,12 @@ pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
 pub(crate) fn snapshot(
     forges: Vec<Arc<dyn ForgePort>>,
     analyses: Vec<Arc<dyn AnalysisPort>>,
+    workspaces: Vec<Arc<dyn WorkspacePort>>,
     root: Option<&Path>,
 ) -> PluginSnapshot {
     let files = root.map(read_installed).unwrap_or_default();
-    let (registry, refused, plugin_dirs) = build_in(Some(forges), Some(analyses), &files, root);
+    let (registry, refused, plugin_dirs) =
+        build_in(Some(forges), Some(analyses), workspaces, &files, root);
     for refusal in &refused {
         tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
     }
@@ -181,8 +208,11 @@ async fn swap(state: &AppState, root: Option<PathBuf>) {
     let forges = state.forge().plugins();
     let analyses =
         crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
-    let built =
-        tokio::task::spawn_blocking(move || snapshot(forges, analyses, root.as_deref())).await;
+    let workspaces = builtin_workspaces();
+    let built = tokio::task::spawn_blocking(move || {
+        snapshot(forges, analyses, workspaces, root.as_deref())
+    })
+    .await;
     match built {
         Ok(next) => *state.inner.plugins.write().await = Arc::new(next),
         Err(error) => {

@@ -71,8 +71,9 @@ pub(crate) async fn comment_task(
     let worktree_project = project.clone();
     let worktree_key = task.key.clone();
     let worktree_branch = branch.clone();
+    let repository = state.repository().await?;
     let worktree = tokio::task::spawn_blocking(move || {
-        fluid_index::start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
+        repository.start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
     })
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;

@@ -39,6 +39,7 @@ pub use plugins::review_tab::*;
 pub use plugins::tool_servers::*;
 pub use plugins::trust::*;
 pub use plugins::view::*;
+pub use plugins::workspace::*;
 pub use projects::*;
 pub use role::*;
 pub use run_state::*;

@@ -52,8 +52,18 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
             base,
         });
     };
+    let repository = state.repository().await.ok();
     let mut warnings = Vec::new();
-    let current = fluid_index::current_branch(&project, &base, &mut warnings);
+    let current = match &repository {
+        Some(repository) => repository.current_branch(&project, &base, &mut warnings),
+        None => {
+            warnings.push("no Workspace plugin is bound".to_string());
+            fluid_core::CurrentBranch {
+                branch: None,
+                ahead: None,
+            }
+        }
+    };
     for warning in warnings {
         tracing::warn!(%warning, "repo: branch unavailable");
     }
@@ -70,7 +80,10 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<RepoView> {
                 .to_string_lossy()
                 .into_owned()
         });
-    let remote_url = fluid_index::origin_url(&project).map(|url| public_remote_url(&url));
+    let remote_url = repository
+        .as_ref()
+        .and_then(|repository| repository.origin_url(&project))
+        .map(|url| public_remote_url(&url));
     Json(RepoView {
         name: Some(project.name.clone()),
         root,

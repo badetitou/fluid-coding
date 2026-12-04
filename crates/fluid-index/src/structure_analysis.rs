@@ -138,8 +138,13 @@ impl StructureAnalysis {
                 impact: None,
             };
         };
-        let run =
-            structure_impact::run(index.model(), index.root(), &computed.classification, base);
+        let run = structure_impact::run(
+            index.workspace(),
+            index.model(),
+            index.root(),
+            &computed.classification,
+            base,
+        );
         match run {
             Ok(impact) => StructureImpactResponse {
                 header: self.header.clone(),

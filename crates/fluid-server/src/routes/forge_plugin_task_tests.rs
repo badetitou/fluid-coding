@@ -286,7 +286,12 @@ async fn app_with(fake: Fake, branch: &str) -> (Router, AppState) {
     connect(&state, None).await;
     let analyses =
         crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
-    let snapshot = plugin_registry::snapshot(vec![Arc::new(fake)], analyses, None);
+    let snapshot = plugin_registry::snapshot(
+        vec![Arc::new(fake)],
+        analyses,
+        plugin_registry::builtin_workspaces(),
+        None,
+    );
     *state.inner.plugins.write().await = Arc::new(snapshot);
     (crate::app(state.clone()), state)
 }

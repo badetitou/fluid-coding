@@ -8,40 +8,24 @@
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
-    process::Command,
 };
 
-/// `HEAD` and the paths `git status` lists (modified, added, deleted, renamed, untracked).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct GitState {
-    pub head: String,
-    pub dirty: BTreeSet<PathBuf>,
-}
+use fluid_core::CheckoutState;
+
+use crate::git;
 
 /// The git state of `root`, or `None` when `root` is not a git checkout or git failed.
-pub(crate) fn read(root: &Path) -> Option<GitState> {
-    let head = git(root, &["rev-parse", "HEAD"])?;
-    let status = git(
+pub(crate) fn read(root: &Path) -> Option<CheckoutState> {
+    let head = git::text(root, &["rev-parse", "HEAD"]).ok()?;
+    let status = git::text(
         root,
         &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
-    )?;
-    Some(GitState {
+    )
+    .ok()?;
+    Some(CheckoutState {
         head: head.trim().to_string(),
         dirty: parse_status(&status),
     })
-}
-
-fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .ok()?;
-    output
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// Parses `status --porcelain=v1 -z`: `XY path\0`, and for a rename or copy `XY new\0old\0`.

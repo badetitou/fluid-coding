@@ -41,6 +41,8 @@ mod structure_service;
 mod telemetry;
 mod time;
 mod workspace;
+#[cfg(test)]
+mod workspace_plugin_tests;
 
 #[cfg(test)]
 mod security_tests;

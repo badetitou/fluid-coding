@@ -191,8 +191,12 @@ async fn state_with_task_worktree(label: &str) -> (AppState, PathBuf, PathBuf) {
         .await
         .active()
         .expect("active project");
-    let worktree =
-        fluid_index::start_task_worktree(&project, "local:1", "1-first-task").expect("worktree");
+    let worktree = state
+        .repository()
+        .await
+        .expect("workspace plugin")
+        .start_task_worktree(&project, "local:1", "1-first-task")
+        .expect("worktree");
     *state.inner.review.write().await = Some(crate::review::ReviewTarget {
         branch: "1-first-task".into(),
         path: worktree.path.clone(),

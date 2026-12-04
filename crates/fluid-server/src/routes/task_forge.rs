@@ -24,7 +24,7 @@ pub(super) async fn resolve(
     let Some(project) = state.inner.projects.read().await.active() else {
         return Ok(None);
     };
-    let Some(remote) = fluid_index::origin_url(&project) else {
+    let Some(remote) = state.repository().await?.origin_url(&project) else {
         return Ok(None);
     };
     // An empty list means "no restriction", like `local_enabled`: the forge matching `origin` is
@@ -210,7 +210,11 @@ async fn with_delivery(
         }
     };
     let project = state.inner.projects.read().await.active();
-    let branches = match project.map(|project| fluid_index::list_local_branches(&project)) {
+    let repository = state.repository().await.ok();
+    let listed = project
+        .zip(repository)
+        .map(|(project, repository)| repository.list_local_branches(&project));
+    let branches = match listed {
         Some(Ok(branches)) => branches,
         Some(Err(error)) => {
             tracing::warn!(%error, "forge: cannot list local branches for the board");

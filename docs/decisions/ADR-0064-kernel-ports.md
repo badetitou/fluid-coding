@@ -157,6 +157,35 @@ dimmed, with its reason on hover and on its page. Because the registry is a snap
 shows up at the next rebuild (install, enable, disable, project switch) or restart, not on the next request.
 Still out: process and WASM Analysis runtimes, third-party renderer code, MCP exposure of analysis results.
 
+## Workspace port (R4f)
+
+`WorkspacePort` (in `fluid-core`, pure, wasm32-clean: types and a trait, no `std::process`) is the only way the
+kernel touches a repository. Its operations are blocking (git is a child process), so the server calls them on
+the blocking pool as it did before; there is no boxed future. They are the ones the kept workflow uses:
+`changed_files` and `diffs` (a change set against a base), `current_branch`, `origin_url`, worktrees
+(`list_worktrees`, `existing_task_worktree`, `start_task_worktree`, `review_worktree`), branches
+(`list_local_branches`, `start_branch`, `preview_branch_delete`, `delete_branch`), `merge_branch`, `push_branch`,
+`pull_request_base`, and the two facts the Model and Structure impact read: `checkout_state(root)` (`HEAD` and
+dirty paths) and `diff_patch(root, base, context)`. Each operation keeps its own typed error
+(`BranchStartError`, `WorktreeStartError`, `MergeError`, `PushError`, ...), moved to `fluid-core` with the
+types; the variants a route matches on are unchanged, and the git-backed ones wrap a `GitError`
+(`Spawn`, `Failed { stderr, stdout, code }`, `NotUtf8`) whose display is git's own stderr, so the message the
+user reads is what it was. Two variants are new where a string stood in for a cause: `NotAWorktree` and
+`BranchKept`.
+
+`fluid-index/src/git.rs` is the one runner: an argv with no shell (`git -C <dir> args...`), optional env, a
+`tracing` span per call, and helpers for text, lossy text (diff content), lines, one line, and "did it exit
+zero". It is the only `Command::new("git")` outside tests (`git grep -n 'Command::new("git")' -- crates ':!*test*'`);
+the ten private `git()` / `git_line()` / `git_run()` / `git_output()` helpers are gone, and so is the one in
+`routes/review.rs`. `workspace:git` (`GitWorkspace`) is the built-in `native` plugin implementing the trait
+over the existing modules, bound as `PortHandle::Workspace`; `registry.workspace()` returns the first bound
+Workspace plugin, and routes reach it through `AppState::repository()` (a typed 503 `workspace_unbound` when
+none is bound). `ModelIndex` takes the Workspace plugin it reads git through, so the Model's incremental
+update and Structure's impact use the same port. Routes, wire contracts and behaviour are unchanged; the
+registry listing now shows `workspace:git` as bound. A test registers a fake Workspace plugin in a directory
+that is not a repository and drives `/api/changes`, `/api/worktrees` and `/api/repo` through it. Still out:
+non-git and remote workspaces, project registry storage.
+
 ## Consequences
 
 - One listing answers "what is installed and what can run": `GET /api/plugins`.
@@ -167,3 +196,4 @@ Still out: process and WASM Analysis runtimes, third-party renderer code, MCP ex
   enabled or disabled; a manifest edited by hand is picked up at the next of those events or restart.
 - Built-in agents are bound as default-configured instances (R4b, below).
 - `model` and `structure` are bound Analysis plugins (R4e); the review tabs are bound View plugins.
+- `workspace:git` is the bound Workspace plugin (R4f); every port now has a typed handle.

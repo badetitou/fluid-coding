@@ -82,7 +82,12 @@ async fn state_with(fake: FakeForge) -> (AppState, std::path::PathBuf) {
     let state = AppState::try_new_in(workspace.clone()).expect("state");
     let analyses =
         crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
-    let snapshot = plugin_registry::snapshot(vec![Arc::new(fake)], analyses, None);
+    let snapshot = plugin_registry::snapshot(
+        vec![Arc::new(fake)],
+        analyses,
+        plugin_registry::builtin_workspaces(),
+        None,
+    );
     *state.inner.plugins.write().await = Arc::new(snapshot);
     (state, workspace)
 }

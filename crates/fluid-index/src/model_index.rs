@@ -11,13 +11,14 @@
 
 use std::{
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
-use fluid_core::{ModelState, ModelStatus};
+use fluid_core::{CheckoutState, ModelState, ModelStatus, WorkspacePort};
 use model_factory::{BuildOptions, IncrementalBuild, index::IndexOptions};
 
-use crate::model_git;
+use crate::GitWorkspace;
 
 /// Why the Model could not be built or updated.
 ///
@@ -115,24 +116,30 @@ pub struct ModelIndex {
     live: IncrementalBuild,
     build_time: Duration,
     /// Git state when the Model was last read, for [`Self::refresh`].
-    git: Option<model_git::GitState>,
+    git: Option<CheckoutState>,
+    /// Where git facts come from: the Workspace plugin the Model was built with.
+    workspace: Arc<dyn WorkspacePort>,
 }
 
 impl ModelIndex {
-    /// Builds the Model of the checkout at `root`. Blocking and CPU-bound: call it off the async
-    /// runtime.
+    /// Builds the Model of the checkout at `root`, reading git through the built-in `workspace:git`.
+    /// Blocking and CPU-bound: call it off the async runtime.
     pub fn build(root: &Path) -> Result<Self, ModelError> {
-        Self::build_with(root, ModelOptions::default())
+        Self::build_with(root, ModelOptions::default(), Arc::new(GitWorkspace))
     }
 
-    /// Like [`Self::build`], with explicit options.
-    pub fn build_with(root: &Path, options: ModelOptions) -> Result<Self, ModelError> {
+    /// Like [`Self::build`], with explicit options and the Workspace plugin to read git through.
+    pub fn build_with(
+        root: &Path,
+        options: ModelOptions,
+        workspace: Arc<dyn WorkspacePort>,
+    ) -> Result<Self, ModelError> {
         if !root.is_dir() {
             return Err(ModelError::RootMissing {
                 path: root.to_path_buf(),
             });
         }
-        let git = model_git::read(root);
+        let git = workspace.checkout_state(root);
         let started = Instant::now();
         let live = IncrementalBuild::new(root, build_options(root, options), &|_| {}).map_err(
             |error| {
@@ -158,7 +165,13 @@ impl ModelIndex {
             live,
             build_time,
             git,
+            workspace,
         })
+    }
+
+    /// The Workspace plugin this Model reads git through.
+    pub fn workspace(&self) -> &dyn WorkspacePort {
+        self.workspace.as_ref()
     }
 
     /// Re-reads the checkout and rebuilds only what changed. On error the previous Model stays
@@ -179,7 +192,7 @@ impl ModelIndex {
     /// previous update go to `update_paths`. A moved `HEAD`, a root outside git or a git failure
     /// falls back to a full `update`.
     pub fn refresh(&mut self) -> Result<ModelUpdate, ModelError> {
-        let now = model_git::read(&self.root);
+        let now = self.workspace.checkout_state(&self.root);
         let result = match (&now, &self.git) {
             (Some(now), Some(before)) if now.head == before.head => {
                 let paths: Vec<PathBuf> = now.dirty.union(&before.dirty).cloned().collect();

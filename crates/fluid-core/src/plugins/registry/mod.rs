@@ -13,12 +13,12 @@ pub use manifest::*;
 pub use view::*;
 
 use crate::plugins::{
-    AgentPort, AnalysisPort, ForgePort, ResolvedView, ToolsPort, review_tab::ReviewTabPluginFile,
+    AgentPort, AnalysisPort, ForgePort, ResolvedView, ToolsPort, WorkspacePort,
+    review_tab::ReviewTabPluginFile,
 };
 
-/// The implementation a plugin is bound to, one variant per port that has one. A View is data (a
-/// renderer and a binding), not a trait object. Workspace gains a variant in R4f; until then its
-/// plugins are listed unbound. `bind` refuses a handle whose port differs from the manifest's kind.
+/// The implementation a plugin is bound to, one variant per port. A View is data (a renderer and a
+/// binding), not a trait object. `bind` refuses a handle whose port differs from the manifest's kind.
 #[derive(Clone)]
 pub enum PortHandle {
     Agent(Arc<dyn AgentPort>),
@@ -26,6 +26,7 @@ pub enum PortHandle {
     Forge(Arc<dyn ForgePort>),
     Tools(Arc<dyn ToolsPort>),
     View(ResolvedView),
+    Workspace(Arc<dyn WorkspacePort>),
 }
 
 impl PortHandle {
@@ -36,6 +37,7 @@ impl PortHandle {
             Self::Forge(_) => PluginKind::Forge,
             Self::Tools(_) => PluginKind::Tools,
             Self::View(_) => PluginKind::View,
+            Self::Workspace(_) => PluginKind::Workspace,
         }
     }
 }
@@ -213,6 +215,15 @@ impl PluginRegistry {
             PortHandle::Analysis(analysis) => Some(analysis.clone()),
             _ => None,
         }
+    }
+
+    /// The first bound Workspace plugin, in registration order: the one the kernel talks to the
+    /// repository through. `None` when no Workspace plugin is bound.
+    pub fn workspace(&self) -> Option<Arc<dyn WorkspacePort>> {
+        self.entries.iter().find_map(|entry| match &entry.handle {
+            Some(PortHandle::Workspace(workspace)) => Some(workspace.clone()),
+            _ => None,
+        })
     }
 
     /// The renderer and binding of the View bound to `id`.

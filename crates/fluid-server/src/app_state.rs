@@ -8,7 +8,9 @@ use fluid_core::{CheckpointStore, PatchProposal};
 use serde::ser::Error as _;
 use tokio::sync::{Mutex, RwLock};
 
-use crate::{RegistryError, demo, forge::ForgeService, workspace::WorkspaceSnapshot};
+use crate::{
+    RegistryError, demo, error::ApiError, forge::ForgeService, workspace::WorkspaceSnapshot,
+};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -86,6 +88,15 @@ impl AppState {
         self.inner.plugins.read().await.clone()
     }
 
+    /// The Workspace plugin routes reach the repository through (`registry.workspace()`); a typed
+    /// 503 when none is bound.
+    pub(crate) async fn repository(&self) -> Result<Arc<dyn fluid_core::WorkspacePort>, ApiError> {
+        self.plugins().await.registry.workspace().ok_or_else(|| {
+            tracing::error!("no Workspace plugin is bound");
+            ApiError::unavailable("no Workspace plugin is bound").with_code("workspace_unbound")
+        })
+    }
+
     /// A stable view of the active project's derived facts for one request.
     pub(crate) async fn workspace(&self) -> Arc<WorkspaceSnapshot> {
         self.inner.workspace.read().await.clone()
@@ -116,20 +127,6 @@ impl AppState {
             .active()
             .map(|project| PathBuf::from(project.workspace_root))
             .unwrap_or_else(|| PathBuf::from("."));
-        let (fields, data_source) = if configured {
-            let project = registry
-                .active()
-                .ok_or_else(|| serde_json::Error::custom("no active project"))?;
-            (
-                fluid_index::load(&project)
-                    .map_err(|error| serde_json::Error::custom(error.to_string()))?
-                    .into_demo_fields(),
-                "real",
-            )
-        } else {
-            (demo::load()?.into(), "demo")
-        };
-        let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source));
         let plugin_root = configured
             .then(|| registry.active())
             .flatten()
@@ -139,8 +136,27 @@ impl AppState {
         let plugins = Arc::new(crate::plugin_registry::snapshot(
             forge.plugins(),
             crate::analysis_plugins::builtin_analyses(&model, &structure),
+            crate::plugin_registry::builtin_workspaces(),
             plugin_root.as_deref(),
         ));
+        let (fields, data_source) = if configured {
+            let project = registry
+                .active()
+                .ok_or_else(|| serde_json::Error::custom("no active project"))?;
+            let repository = plugins
+                .registry
+                .workspace()
+                .ok_or_else(|| serde_json::Error::custom("no Workspace plugin is bound"))?;
+            (
+                fluid_index::load(&project, repository.as_ref())
+                    .map_err(|error| serde_json::Error::custom(error.to_string()))?
+                    .into_demo_fields(),
+                "real",
+            )
+        } else {
+            (demo::load()?.into(), "demo")
+        };
+        let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source));
         Ok(Self {
             inner: Arc::new(Inner {
                 workspace: RwLock::new(workspace),

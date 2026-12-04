@@ -182,6 +182,7 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let patches: Vec<PatchProposal> = state.inner.patches.read().await.values().cloned().collect();
     let applied: BTreeSet<String> = state.inner.applied_patches.read().await.clone();
     let project = state.inner.projects.read().await.active();
+    let repository = state.repository().await.ok();
     let inputs = NowInputs {
         latest: latest.as_ref(),
         tasks: &tasks,
@@ -191,7 +192,9 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
         errors,
     };
     let now = aggregate(inputs, |key| {
-        let path = fluid_index::existing_task_worktree(project.as_ref()?, key)?;
+        let path = repository
+            .as_ref()?
+            .existing_task_worktree(project.as_ref()?, key)?;
         Some(path.to_string_lossy().to_string())
     });
     Json(now)

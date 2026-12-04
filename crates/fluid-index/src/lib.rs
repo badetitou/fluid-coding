@@ -9,25 +9,19 @@ mod changes;
 
 mod branch;
 mod branch_delete;
+mod git;
 mod merge;
 mod push;
 mod review_targets;
+mod workspace_git;
 mod worktree;
 mod worktree_list;
 
 pub use attachments::{
     check_all as check_attachments, describe as describe_attachment, inspect as inspect_attachment,
 };
-pub use branch::{BranchStart, BranchStartError, start_branch};
-pub use branch_delete::{
-    BranchDeleteError, BranchDeleted, DeletePreview, delete_branch, preview_branch_delete,
-};
-pub use changes::{CurrentBranch, collect_diffs, current_branch, origin_url};
-pub use merge::{MergeError, merge_branch};
-pub use push::{PushError, pull_request_base, push_branch};
-pub use review_targets::{list_local_branches, review_worktree};
-pub use worktree::{TaskWorktree, WorktreeStartError, existing_task_worktree, start_task_worktree};
-pub use worktree_list::{WorktreeEntry, WorktreeListError, linked_task_key, list_worktrees};
+pub use workspace_git::{GIT_WORKSPACE_ID, GitWorkspace, git_workspace_manifest};
+pub use worktree_list::linked_task_key;
 mod error;
 mod model_analysis;
 mod model_git;
@@ -68,7 +62,7 @@ pub use task_files::{
 };
 pub use tasks::load_local_tasks;
 
-use fluid_core::{Project, Task};
+use fluid_core::{Project, Task, WorkspacePort};
 
 /// Everything the server needs to render one configured project. All vectors are sorted so two
 /// loads of an unchanged checkout produce identical data.
@@ -116,25 +110,36 @@ impl WorkspaceData {
     }
 }
 
-/// Build a real workspace snapshot from a validated, local project definition.
+/// Build a real workspace snapshot from a validated, local project definition. The changed files
+/// come from the `workspace` plugin.
 ///
 /// Recoverable problems (unreadable files, bad tags, missing git, skipped symlinks) are collected in
 /// [`WorkspaceData::warnings`]. Only an invalid project or an unusable workspace/repo root fails.
-pub fn load(project: &Project) -> Result<WorkspaceData, IndexError> {
-    load_with_base(project, None)
+pub fn load(project: &Project, workspace: &dyn WorkspacePort) -> Result<WorkspaceData, IndexError> {
+    load_with_base(project, workspace, None)
 }
 
 /// Like [`load`], but the changed files also include committed work since `base`. Used to review a
 /// task branch checked out in its own worktree.
-pub fn load_against(project: &Project, base: &str) -> Result<WorkspaceData, IndexError> {
-    load_with_base(project, Some(base))
+pub fn load_against(
+    project: &Project,
+    workspace: &dyn WorkspacePort,
+    base: &str,
+) -> Result<WorkspaceData, IndexError> {
+    load_with_base(project, workspace, Some(base))
 }
 
-fn load_with_base(project: &Project, base: Option<&str>) -> Result<WorkspaceData, IndexError> {
+fn load_with_base(
+    project: &Project,
+    workspace: &dyn WorkspacePort,
+    base: Option<&str>,
+) -> Result<WorkspaceData, IndexError> {
     project.validate()?;
     let mut warnings = Vec::new();
     let generation = format!("real:{}", project.id);
-    let changed = changes::collect(project, base, &mut warnings);
+    let changed = Changed {
+        files: workspace.changed_files(project, base, &mut warnings),
+    };
     let tasks = tasks::load(project, &mut warnings);
     warnings.sort();
     warnings.dedup();

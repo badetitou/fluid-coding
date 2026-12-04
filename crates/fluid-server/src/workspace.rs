@@ -47,7 +47,11 @@ pub(crate) async fn is_demo(state: &AppState, project: &Project) -> bool {
 
 /// Reads a project's workspace without installing it. Indexing touches the filesystem, so it stays
 /// off the async runtime and can fail before the active project changes.
-async fn load(project: &Project, demo_mode: bool) -> Result<(DemoFields, &'static str), ApiError> {
+async fn load(
+    state: &AppState,
+    project: &Project,
+    demo_mode: bool,
+) -> Result<(DemoFields, &'static str), ApiError> {
     if demo_mode {
         let fields: DemoFields = demo::load()
             .map_err(|error| ApiError::internal(error.to_string()))?
@@ -55,10 +59,12 @@ async fn load(project: &Project, demo_mode: bool) -> Result<(DemoFields, &'stati
         return Ok((fields, "demo"));
     }
     let project = project.clone();
-    let data = tokio::task::spawn_blocking(move || fluid_index::load(&project))
-        .await
-        .map_err(|error| ApiError::internal(format!("workspace indexing stopped: {error}")))?
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let repository = state.repository().await?;
+    let data =
+        tokio::task::spawn_blocking(move || fluid_index::load(&project, repository.as_ref()))
+            .await
+            .map_err(|error| ApiError::internal(format!("workspace indexing stopped: {error}")))?
+            .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok((data.into_demo_fields(), "real"))
 }
 
@@ -69,7 +75,7 @@ pub(crate) async fn replace(
     project: &Project,
     demo_mode: bool,
 ) -> Result<(), ApiError> {
-    let (fields, data_source) = load(project, demo_mode).await?;
+    let (fields, data_source) = load(state, project, demo_mode).await?;
     for warning in &fields.warnings {
         tracing::warn!(%warning, "project workspace: indexing warning");
     }

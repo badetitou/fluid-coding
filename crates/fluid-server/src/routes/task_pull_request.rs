@@ -6,10 +6,10 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use fluid_core::PushError;
 use fluid_core::{
     NewReview, OpenedPullRequest, PullRequestOffer, Task, TaskSource, TaskStatus, pull_request_text,
 };
-use fluid_index::PushError;
 
 use super::task_forge::{ForgeTarget, resolve};
 use crate::{AppState, error::ApiError};
@@ -82,16 +82,18 @@ pub(crate) async fn open_request(
             .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
     };
     let pushed_branch = branch.clone();
+    let repository = state.repository().await?;
     let base = tokio::task::spawn_blocking(move || {
-        fluid_index::push_branch(&project, &pushed_branch)
-            .map(|()| fluid_index::pull_request_base(&project))
+        repository
+            .push_branch(&project, &pushed_branch)
+            .map(|()| repository.pull_request_base(&project))
     })
     .await
     .map_err(|error| ApiError::internal(format!("push stopped: {error}")))?
     .map_err(|error| {
         tracing::warn!(task = %key, %error, "pushing task branch failed");
         let reason = match error {
-            PushError::Git(message) => message,
+            PushError::Git(error) => error.to_string(),
             other => other.to_string(),
         };
         ApiError::unprocessable(format!("could not push {branch}: {reason}"))

@@ -5,7 +5,7 @@ use axum::{
     Json,
     extract::{Query, State},
 };
-use fluid_index::{BranchDeleted, DeletePreview};
+use fluid_core::{BranchDeleted, DeletePreview};
 use serde::{Deserialize, Serialize};
 
 use super::review;
@@ -70,8 +70,9 @@ pub(crate) async fn preview(
 ) -> Result<Json<DeletePreviewView>, ApiError> {
     let project = review::configured_project(&state).await?;
     let base = state.workspace().await.base.clone();
+    let repository = state.repository().await?;
     let preview = tokio::task::spawn_blocking(move || {
-        fluid_index::preview_branch_delete(&project, &base, &query.branch)
+        repository.preview_branch_delete(&project, &base, &query.branch)
     })
     .await
     .map_err(|error| ApiError::internal(format!("branch preview stopped: {error}")))?
@@ -101,8 +102,9 @@ pub(crate) async fn remove_branch(
     let base = state.workspace().await.base.clone();
     let wanted = branch.to_string();
     let blocking_project = project.clone();
+    let repository = state.repository().await?;
     let deleted = tokio::task::spawn_blocking(move || {
-        fluid_index::delete_branch(&blocking_project, &base, &wanted)
+        repository.delete_branch(&blocking_project, &base, &wanted)
     })
     .await
     .map_err(|error| ApiError::internal(format!("branch delete stopped: {error}")))?
