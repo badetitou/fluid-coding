@@ -31,6 +31,8 @@ pub(crate) async fn comment_task(
     if comment.is_empty() {
         return Err(ApiError::bad_request("comment cannot be blank"));
     }
+    // A tool server that cannot start refuses before any worktree or status change (ADR-0057).
+    let tools = agents::tool_servers::for_active_project(&state).await?;
     agents::check_default(&state).await?;
     let workspace = state.workspace().await;
     let task = workspace
@@ -93,7 +95,7 @@ pub(crate) async fn comment_task(
     };
     let context = agents::RunContext {
         cwd: Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
-        tools: Vec::new(),
+        tools,
         telemetry_key: &conversation_id,
         model: None,
     };

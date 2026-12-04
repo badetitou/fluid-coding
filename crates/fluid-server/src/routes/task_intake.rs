@@ -80,9 +80,10 @@ pub(crate) async fn intake(
 ) -> Result<Json<IntakeStart>, ApiError> {
     validate_messages(&request.messages).map_err(ApiError::bad_request)?;
     normalize_set(&mut request.current_set).map_err(ApiError::bad_request)?;
+    let tools = agents::tool_servers::for_active_project(&state).await?;
     let context = agents::RunContext {
         cwd: active_workspace(&state).await.map(agents::Workdir::Project),
-        tools: Vec::new(),
+        tools,
         telemetry_key: request
             .conversation_id
             .as_deref()

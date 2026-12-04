@@ -58,6 +58,8 @@ pub(crate) mod session_analysis_tests;
 #[cfg(test)]
 mod session_analysis_transcript_tests;
 #[cfg(test)]
+mod task_tools_tests;
+#[cfg(test)]
 pub(crate) mod test_support;
 
 pub(crate) fn api(state: AppState) -> Router {
