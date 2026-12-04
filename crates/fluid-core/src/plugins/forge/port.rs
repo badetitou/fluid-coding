@@ -1,29 +1,163 @@
 //! Forge port, manifests and pure validation.
 
+use super::ops::*;
 use super::types::*;
-use super::wire::*;
 use crate::plugins::{
     CURRENT_CONTRACT_VERSION, PluginError, PluginHost, PluginKind, PluginManifest,
     PluginPermission, PluginRuntime,
 };
-use std::{future::Future, pin::Pin};
+use crate::{ChecksState, LinkedPullRequest, Task};
+use serde_json::Value;
+use std::{collections::BTreeMap, future::Future, pin::Pin};
 
-/// One port for GitHub and GitLab adapters (HTTP adapters live in upper layers). The object-safe
-/// boxed future keeps `dyn ForgePort` usable without `async-trait`.
+/// The boxed future every async forge operation returns. It keeps `dyn ForgePort` usable without
+/// `async-trait`, and `fluid-core` free of any async runtime.
+pub type ForgeFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, ForgeError>> + Send + 'a>>;
+
+fn refuse<'a, T: Send + 'a>(plugin: String, operation: ForgeOperation) -> ForgeFuture<'a, T> {
+    Box::pin(async move { Err(ForgeError::unsupported(plugin, operation)) })
+}
+
+/// The one port for GitHub, GitLab and any later forge (ADR-0064 R4d). Accounts and secrets stay in
+/// the kernel: each call receives the credentials of one account and keeps nothing. An operation a
+/// plugin does not offer keeps its default body and answers `ForgeError::Unsupported`. HTTP lives
+/// in the plugin's own crate layer, never here.
 pub trait ForgePort: Send + Sync {
     fn manifest(&self) -> PluginManifest;
 
-    fn fetch<'a>(
+    /// The provider this plugin speaks for.
+    fn kind(&self) -> ForgeKind;
+
+    /// Whether the plugin offers `operation`, so a caller can refuse before it does any work.
+    fn supports(&self, _operation: ForgeOperation) -> bool {
+        true
+    }
+
+    /// The `owner/repo` (or `group/project`) slug when `remote` is a repository this forge hosts.
+    /// Pure: it only reads the URL.
+    fn repository_slug(&self, remote: &str) -> Option<String>;
+
+    /// The board task of one issue payload. Pure.
+    fn issue_task(&self, slug: &str, issue: &Value) -> Option<Task>;
+
+    fn list_reviews<'a>(
         &'a self,
-        request: &'a ForgeRequest,
-    ) -> Pin<Box<dyn Future<Output = Result<ForgeResponse, PluginError>> + Send + 'a>>;
+        _credentials: &'a ForgeCredentials,
+        _state: Option<ForgeReviewState>,
+    ) -> ForgeFuture<'a, Vec<ForgeReviewSummary>> {
+        refuse(self.manifest().id, ForgeOperation::ListReviews)
+    }
+
+    fn get_review<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _id: &'a str,
+    ) -> ForgeFuture<'a, ForgeReviewDetail> {
+        refuse(self.manifest().id, ForgeOperation::GetReview)
+    }
+
+    /// Open reviews of one repository, for the board's delivery status.
+    fn open_reviews<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+    ) -> ForgeFuture<'a, Vec<ForgeReviewSummary>> {
+        refuse(self.manifest().id, ForgeOperation::OpenReviews)
+    }
+
+    fn create_review<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _review: &'a NewReview,
+    ) -> ForgeFuture<'a, CreatedReview> {
+        refuse(self.manifest().id, ForgeOperation::CreateReview)
+    }
+
+    fn merge_review<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _number: u64,
+    ) -> ForgeFuture<'a, ()> {
+        refuse(self.manifest().id, ForgeOperation::MergeReview)
+    }
+
+    /// The requests linked to one task, with their CI checks.
+    fn linked_pull_requests<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _task: &'a Task,
+    ) -> ForgeFuture<'a, Vec<LinkedPullRequest>> {
+        refuse(self.manifest().id, ForgeOperation::LinkedReviews)
+    }
+
+    /// The aggregated CI state of the requests linked to each task, by task key.
+    fn linked_check_states<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _tasks: &'a [Task],
+    ) -> ForgeFuture<'a, BTreeMap<String, ChecksState>> {
+        refuse(self.manifest().id, ForgeOperation::LinkedReviews)
+    }
+
+    /// The open issues of one repository, as the forge's own JSON.
+    fn list_issues<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+    ) -> ForgeFuture<'a, Vec<Value>> {
+        refuse(self.manifest().id, ForgeOperation::ListIssues)
+    }
+
+    fn create_issue<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _issue: &'a NewIssue,
+    ) -> ForgeFuture<'a, Value> {
+        refuse(self.manifest().id, ForgeOperation::CreateIssue)
+    }
+
+    fn link_sub_issue<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _parent_number: u64,
+        _child_id: u64,
+    ) -> ForgeFuture<'a, ()> {
+        refuse(self.manifest().id, ForgeOperation::LinkSubIssue)
+    }
+
+    fn close_issue<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _number: u64,
+    ) -> ForgeFuture<'a, ()> {
+        refuse(self.manifest().id, ForgeOperation::CloseIssue)
+    }
+
+    /// Starts a device sign-in. The kernel keeps the grant's device code and polls with it.
+    fn device_start(&self) -> ForgeFuture<'_, DeviceGrant> {
+        refuse(self.manifest().id, ForgeOperation::DeviceSignIn)
+    }
+
+    fn device_poll<'a>(&'a self, _device_code: &'a str) -> ForgeFuture<'a, DeviceStep> {
+        refuse(self.manifest().id, ForgeOperation::DeviceSignIn)
+    }
 }
 
 fn kind_slug(kind: ForgeKind) -> &'static str {
-    match kind {
-        ForgeKind::GitHub => "github",
-        ForgeKind::GitLab => "gitlab",
-    }
+    kind.slug()
+}
+
+/// The number at the end of a canonical review id (`github:owner/repo#8`, `gitlab:group/proj!12`).
+pub fn review_number(id: &str) -> Option<u64> {
+    let (_, number) = id.rsplit_once(['#', '!'])?;
+    number.parse::<u64>().ok().filter(|number| *number > 0)
 }
 
 /// Canonical, globally unique review id: `github:owner/repo#8` or `gitlab:group/proj!12`.

@@ -31,11 +31,12 @@ use fluid_core::{PluginKind, PluginRuntime};
 
 use crate::{AppState, agents};
 
-/// Built-in plugins. `forge` is the service that backs both forge manifests; `None` lists them
-/// unbound (callers that only need manifests). A built-in the registry refuses is a programming
-/// error: it is logged and returned as a refusal, never dropped silently.
+/// Built-in plugins. `forges` are the Forge plugins to bind (one per provider, each registered
+/// under its own manifest); `None` lists the two forge manifests unbound (callers that only need
+/// manifests). A built-in the registry refuses is a programming error: it is logged and returned as
+/// a refusal, never dropped silently.
 pub(crate) fn builtin_registry(
-    forge: Option<Arc<dyn ForgePort>>,
+    forges: Option<Vec<Arc<dyn ForgePort>>>,
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
     let mut registry = PluginRegistry::default();
     let mut refused = Vec::new();
@@ -63,18 +64,26 @@ pub(crate) fn builtin_registry(
             registry.register_bound(manifest, PluginSource::Builtin, PortHandle::Tools(tools));
         note(&id, result);
     }
-    for kind in [ForgeKind::GitHub, ForgeKind::GitLab] {
-        let manifest = forge_manifest(kind);
-        let id = manifest.id.clone();
-        let result = match &forge {
-            Some(forge) => registry.register_bound(
-                manifest,
-                PluginSource::Builtin,
-                PortHandle::Forge(forge.clone()),
-            ),
-            None => registry.register(manifest, PluginSource::Builtin),
-        };
-        note(&id, result);
+    match forges {
+        Some(forges) => {
+            for forge in forges {
+                let manifest = forge.manifest();
+                let id = manifest.id.clone();
+                let result = registry.register_bound(
+                    manifest,
+                    PluginSource::Builtin,
+                    PortHandle::Forge(forge),
+                );
+                note(&id, result);
+            }
+        }
+        None => {
+            for kind in [ForgeKind::GitHub, ForgeKind::GitLab] {
+                let manifest = forge_manifest(kind);
+                let id = manifest.id.clone();
+                note(&id, registry.register(manifest, PluginSource::Builtin));
+            }
+        }
     }
     // No Analysis trait exists yet (R4e): Structure is listed, not bound.
     let structure = fluid_index::structure_plugin_manifest();
@@ -106,9 +115,9 @@ pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
 }
 
 /// Builds the registry for a project root (`None` before setup: built-ins only).
-pub(crate) fn snapshot(forge: Arc<dyn ForgePort>, root: Option<&Path>) -> PluginSnapshot {
+pub(crate) fn snapshot(forges: Vec<Arc<dyn ForgePort>>, root: Option<&Path>) -> PluginSnapshot {
     let files = root.map(read_installed).unwrap_or_default();
-    let (registry, refused, plugin_dirs) = build_in(Some(forge), &files, root);
+    let (registry, refused, plugin_dirs) = build_in(Some(forges), &files, root);
     for refusal in &refused {
         tracing::warn!(path = %refusal.path, code = ?refusal.code, "plugin refused: {}", refusal.message);
     }
@@ -142,8 +151,8 @@ pub(crate) async fn reload_active(state: &AppState) {
 }
 
 async fn swap(state: &AppState, root: Option<PathBuf>) {
-    let forge: Arc<dyn ForgePort> = state.inner.forge.clone();
-    let built = tokio::task::spawn_blocking(move || snapshot(forge, root.as_deref())).await;
+    let forges = state.forge().plugins();
+    let built = tokio::task::spawn_blocking(move || snapshot(forges, root.as_deref())).await;
     match built {
         Ok(next) => *state.inner.plugins.write().await = Arc::new(next),
         Err(error) => {

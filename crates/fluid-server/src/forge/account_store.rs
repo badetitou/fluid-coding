@@ -2,7 +2,7 @@
 
 use super::{ForgeService, UNKNOWN_ACCOUNT, forge_error};
 use fluid_core::{
-    ForgeAccount, ForgeAccountInput, ForgeAuthMethod, ForgeKind, PluginError,
+    ForgeAccount, ForgeAccountInput, ForgeAuthMethod, ForgeCredentials, ForgeKind, PluginError,
     validate_account_input, validate_base_url,
 };
 use std::{
@@ -20,6 +20,18 @@ pub(super) struct StoredAccount {
     pub(super) public: ForgeAccount,
     pub(super) token: String,
 }
+impl StoredAccount {
+    /// What a plugin gets for one call: the account's address and token, nothing else.
+    pub(super) fn credentials(&self) -> ForgeCredentials {
+        ForgeCredentials {
+            account_id: self.public.id.clone(),
+            kind: self.public.kind,
+            base_url: self.public.base_url.clone(),
+            token: self.token.clone(),
+        }
+    }
+}
+
 impl fmt::Debug for StoredAccount {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -46,10 +58,7 @@ pub(super) fn next_account_id(
     accounts: &BTreeMap<String, StoredAccount>,
     kind: ForgeKind,
 ) -> Result<String, PluginError> {
-    let prefix = match kind {
-        ForgeKind::GitHub => "acct-gh-",
-        ForgeKind::GitLab => "acct-gl-",
-    };
+    let prefix = kind.account_prefix();
     (1usize..)
         .map(|sequence| format!("{prefix}{sequence}"))
         .find(|id| !accounts.contains_key(id))

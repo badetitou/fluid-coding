@@ -33,6 +33,14 @@ pub(crate) struct MockServer {
 }
 
 impl MockServer {
+    pub(crate) fn github() -> Self {
+        Self::start(ForgeKind::GitHub)
+    }
+
+    pub(crate) fn gitlab() -> Self {
+        Self::start(ForgeKind::GitLab)
+    }
+
     pub(crate) fn start(kind: ForgeKind) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
         let address = listener.local_addr().expect("mock address");

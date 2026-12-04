@@ -1,4 +1,5 @@
 use super::*;
+use crate::forge::ForgeService;
 use axum::{
     Json, Router,
     routing::{get, post},

@@ -76,17 +76,17 @@ fn bind_installed_tools(registry: &mut PluginRegistry, plugin_dirs: &BTreeMap<St
 /// Built-ins first, then the installed manifests, without plugin directories (tests).
 #[cfg(test)]
 pub(crate) fn build(
-    forge: Option<Arc<dyn ForgePort>>,
+    forges: Option<Vec<Arc<dyn ForgePort>>>,
     installed: &[ReviewTabPluginFile],
 ) -> (PluginRegistry, Vec<PluginRefusal>) {
-    let (registry, refused, _) = build_in(forge, installed, None);
+    let (registry, refused, _) = build_in(forges, installed, None);
     (registry, refused)
 }
 
 /// Like `build`, for a project at `root`: also returns each installed plugin's directory by id, so
 /// an agent's relative program resolves there.
 pub(super) fn build_in(
-    forge: Option<Arc<dyn ForgePort>>,
+    forges: Option<Vec<Arc<dyn ForgePort>>>,
     installed: &[ReviewTabPluginFile],
     root: Option<&Path>,
 ) -> (
@@ -94,7 +94,7 @@ pub(super) fn build_in(
     Vec<PluginRefusal>,
     BTreeMap<String, PathBuf>,
 ) {
-    let (mut registry, mut refused) = builtin_registry(forge);
+    let (mut registry, mut refused) = builtin_registry(forges);
     refused.extend(registry.load_installed(installed));
     let mut dirs = BTreeMap::new();
     for file in installed {

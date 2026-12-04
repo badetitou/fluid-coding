@@ -1,7 +1,10 @@
 //! Resolves, refreshes and creates issues through the forge of the active repository.
 
-use crate::{AppState, error::ApiError};
-use fluid_core::{ForgeKind, ForgeReviewState, Task, TaskDraft, TaskSource, forge_task_status};
+use crate::{AppState, error::ApiError, forge};
+use fluid_core::{
+    ForgeKind, ForgeOperation, ForgeReviewState, NewIssue, Task, TaskDraft, TaskSource,
+    forge_task_status,
+};
 use serde_json::Value;
 
 /// A provider configured for the active repo's `origin`, plus whether an account is connected.
@@ -30,33 +33,26 @@ pub(super) async fn resolve(
         let providers = &project.settings.task_providers;
         providers.is_empty() || providers.iter().any(|item| item == name)
     };
-    let mut target = if matches!(requested, None | Some(TaskSource::Github))
-        && configured("github")
-        && let Some(slug) = fluid_core::github_slug(&remote)
-    {
-        Some(ForgeTarget {
-            source: TaskSource::Github,
-            kind: ForgeKind::GitHub,
-            slug,
-            connected: false,
-        })
-    } else if matches!(requested, None | Some(TaskSource::Gitlab))
-        && configured("gitlab")
-        && let Some(slug) = fluid_core::gitlab_slug(&remote)
-    {
-        Some(ForgeTarget {
-            source: TaskSource::Gitlab,
-            kind: ForgeKind::GitLab,
-            slug,
-            connected: false,
-        })
-    } else {
-        None
+    let Some((kind, slug)) = forge::resolve_remote(state, &remote, requested, configured).await
+    else {
+        return Ok(None);
     };
-    if let Some(target) = &mut target {
-        target.connected = state.forge().has_account(target.kind).await;
-    }
-    Ok(target)
+    Ok(Some(ForgeTarget {
+        source: kind.task_source(),
+        kind,
+        slug,
+        connected: state.forge().has_account(kind).await,
+    }))
+}
+
+/// The plugin of a target's provider, from the registry.
+async fn plugin<'a>(
+    state: &'a AppState,
+    target: &ForgeTarget,
+) -> Result<forge::BoundForge<'a>, ApiError> {
+    forge::bind(state, target.kind)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::internal))
 }
 
 /// Creates one issue on the connected forge and returns it as a board task. A parent must be an
@@ -72,37 +68,35 @@ pub(super) async fn create_remote(
             "forge issues cannot be created with a milestone yet",
         ));
     }
+    let forge = plugin(state, target).await?;
     let parent = match draft.parent.as_deref() {
-        Some(key) => Some(resolve_parent(state, target, key).await?),
+        Some(key) => Some(resolve_parent(state, &forge, target, key).await?),
         None => None,
     };
-    let issue = state
-        .forge()
-        .create_issue(
-            target.kind,
-            &target.slug,
-            &draft.title,
-            &draft.body,
-            &draft.labels,
-        )
+    let new_issue = NewIssue {
+        title: draft.title.clone(),
+        body: draft.body.clone(),
+        labels: draft.labels.clone(),
+    };
+    let issue = forge
+        .create_issue(&target.slug, &new_issue)
         .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    let mut task = match target.kind {
-        ForgeKind::GitHub => fluid_core::github_issue_task(&target.slug, &issue),
-        ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, &issue),
-    }
-    .ok_or_else(|| ApiError::internal("forge returned an issue the board cannot display"))?;
+        .map_err(|error| ApiError::forge(error, ApiError::internal))?;
+    let mut task = forge
+        .issue_task(&target.slug, &issue)
+        .ok_or_else(|| ApiError::internal("forge returned an issue the board cannot display"))?;
     if let Some((parent_key, parent_number)) = parent {
         let child_id = issue.get("id").and_then(Value::as_u64).unwrap_or_default();
-        state
-            .forge()
-            .link_sub_issue(target.kind, &target.slug, parent_number, child_id)
+        forge
+            .link_sub_issue(&target.slug, parent_number, child_id)
             .await
             .map_err(|error| {
-                ApiError::internal(format!(
-                    "created {} but could not attach it to {parent_key}: {error}",
-                    task.key
-                ))
+                ApiError::forge(error, |error| {
+                    ApiError::internal(format!(
+                        "created {} but could not attach it to {parent_key}: {error}",
+                        task.key
+                    ))
+                })
             })?;
         task.parent = Some(parent_key);
     }
@@ -117,13 +111,15 @@ pub(super) async fn create_remote(
 /// and present on the board. Returns the parent key with its issue number.
 async fn resolve_parent(
     state: &AppState,
+    forge: &forge::BoundForge<'_>,
     target: &ForgeTarget,
     key: &str,
 ) -> Result<(String, u64), ApiError> {
-    if target.kind != ForgeKind::GitHub {
-        return Err(ApiError::bad_request(
-            "gitlab issues cannot be created as sub-issues yet",
-        ));
+    if !forge.supports(ForgeOperation::LinkSubIssue) {
+        return Err(ApiError::bad_request(format!(
+            "{} issues cannot be created as sub-issues yet",
+            forge.label().to_lowercase()
+        )));
     }
     let number = fluid_core::github_parent_number(&target.slug, key).ok_or_else(|| {
         ApiError::bad_request("the parent must be an issue of the active repository")
@@ -162,19 +158,16 @@ pub(super) async fn refresh(
             .replace_source(target.source, []);
         return Ok(());
     }
-    let issues = match target.kind {
-        ForgeKind::GitHub => state.forge().github_issues(&target.slug).await,
-        ForgeKind::GitLab => state.forge().gitlab_issues(&target.slug).await,
-    }
-    .map_err(|error| ApiError::internal(error.to_string()))?;
+    let forge = plugin(state, &target).await?;
+    let issues = forge
+        .list_issues(&target.slug)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::internal))?;
     let mapped = issues
         .iter()
-        .filter_map(|issue| match target.kind {
-            ForgeKind::GitHub => fluid_core::github_issue_task(&target.slug, issue),
-            ForgeKind::GitLab => fluid_core::gitlab_issue_task(&target.slug, issue),
-        })
+        .filter_map(|issue| forge.issue_task(&target.slug, issue))
         .collect::<Vec<_>>();
-    let mut mapped = with_delivery(state, &target, mapped).await;
+    let mut mapped = with_delivery(&forge, &target, state, mapped).await;
     fluid_core::detach_missing_parents(&mut mapped);
     // The autowork flag is queue state kept in the store, not on the forge: carry it over.
     let queued: std::collections::HashSet<String> = state
@@ -203,8 +196,13 @@ pub(super) async fn refresh(
 /// Sets each forge task's board status from its delivery: the open request for its branch (draft
 /// means in progress, ready means in review) and whether that branch already exists locally. A
 /// failed read keeps the issue's own status and is logged.
-async fn with_delivery(state: &AppState, target: &ForgeTarget, mut tasks: Vec<Task>) -> Vec<Task> {
-    let reviews = match state.forge().open_reviews(target.kind, &target.slug).await {
+async fn with_delivery(
+    forge: &forge::BoundForge<'_>,
+    target: &ForgeTarget,
+    state: &AppState,
+    mut tasks: Vec<Task>,
+) -> Vec<Task> {
+    let reviews = match forge.open_reviews(&target.slug).await {
         Ok(reviews) => reviews,
         Err(error) => {
             tracing::warn!(%error, "forge: cannot read open requests for the board");

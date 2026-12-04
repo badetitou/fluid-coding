@@ -1,13 +1,12 @@
 use super::*;
 use crate::{
-    forge::tests::MockServer,
+    forge::tests::{MockServer, github_input},
     routes::test_support::{app, get, write_on},
 };
 use axum::{
     Router,
     http::{Method, StatusCode},
 };
-use fluid_core::{ForgeAccountInput, ForgeKind, ForgePort};
 use std::{
     fs,
     path::PathBuf,
@@ -302,20 +301,15 @@ async fn auto_creation_defaults_to_the_origin_forge_when_no_provider_is_listed()
 }
 
 async fn assert_auto_creation_posts_to_github(settings: Value) {
-    let mut mock = MockServer::start(ForgeKind::GitHub);
+    let mut mock = MockServer::github();
     let workspace = forge_workspace(settings);
     let state = AppState::try_new_in(workspace.clone()).expect("forge state");
     let token = "ghp_route_secret_1234";
     state
         .forge()
-        .fetch(&fluid_core::ForgeRequest::AddAccount(ForgeAccountInput {
-            kind: ForgeKind::GitHub,
-            label: "Local".into(),
-            base_url: Some(format!("{}/api/v3", mock.base_url())),
-            username: "alice".into(),
-            token: token.into(),
-            scopes: vec!["repo".into()],
-        }))
+        .fetch(&fluid_core::ForgeRequest::AddAccount(github_input(
+            &mock, token,
+        )))
         .await
         .expect("account");
     let app: Router = crate::app(state);

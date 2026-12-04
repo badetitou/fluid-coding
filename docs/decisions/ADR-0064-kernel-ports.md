@@ -96,6 +96,29 @@ component, and a tool `env` with an empty or `=`-containing key, leave the plugi
 Two enabled servers with the same name refuse the run (`DuplicateName`, naming both plugins). Still out: a fluid MCP server over Model and analysis (needs R4e),
 per-agent tool filtering.
 
+## Forge port (R4d)
+
+`ForgePort` (in `fluid-core`, still pure and wasm32-clean) is widened from `fetch(ForgeRequest)` into the typed
+operations the kept workflow needs: reviews (list, get, open, create, merge), linked requests and their CI
+checks, issues (list, create, close, native sub-issue link), the device sign-in (start, poll), and two pure
+reads: `repository_slug(remote)` and `issue_task(slug, issue)`. Every async operation returns a boxed future
+(`ForgeFuture`) of `Result<_, ForgeError>`. An operation a plugin does not offer keeps its default body and
+answers `ForgeError::Unsupported { plugin, operation }`; `supports(operation)` lets a caller refuse before any
+work (a sub-issue parent on GitLab), and a route turns it into a 422. `fetch` and `ForgeRequest` stay as the
+wire shape of `POST /api/forge`, which the kernel answers.
+
+Accounts and tokens stay in the kernel (`ForgeService`): the account store, the pending device sign-ins and
+the stored token. A plugin receives `ForgeCredentials` (account id, kind, base URL, token; `Debug` hides the
+token) for one call and keeps nothing; a finished device sign-in returns a `DeviceIdentity` that the kernel
+stores. `forge:github` and `forge:gitlab` are two built-in plugins (`GitHubForge`, `GitLabForge`), each
+implementing the whole trait over the shared HTTP helpers (`http.rs`); GitLab does not offer linked requests or
+native sub-issues. Provider choice is in one module, `forge/select.rs`: kind to plugin id, plugin from the
+registry snapshot (`bind`), and a remote matched by asking each plugin in board order (`resolve_remote`).
+Routes call `forge::bind(state, kind)` and the `BoundForge` it returns; none matches a `ForgeKind`
+(`git grep 'ForgeKind::' crates/fluid-server/src/routes` is empty). The device routes take the provider as a
+path segment (`/api/forge/{provider}/device`), so web paths are unchanged. A test registers a fake Forge
+plugin and drives `/api/forge` through it. Still out: process Forge plugins and their wire protocol (R4g).
+
 ## Consequences
 
 - One listing answers "what is installed and what can run": `GET /api/plugins`.

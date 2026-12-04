@@ -7,12 +7,12 @@ use axum::{
     extract::{Path, State},
 };
 use fluid_core::{
-    OpenedPullRequest, PullRequestOffer, Task, TaskSource, TaskStatus, pull_request_text,
+    NewReview, OpenedPullRequest, PullRequestOffer, Task, TaskSource, TaskStatus, pull_request_text,
 };
 use fluid_index::PushError;
 
 use super::task_forge::{ForgeTarget, resolve};
-use crate::{AppState, error::ApiError, forge::NewReview};
+use crate::{AppState, error::ApiError};
 
 async fn load(state: &AppState, key: &str) -> Result<Task, ApiError> {
     let workspace = state.workspace().await;
@@ -98,22 +98,22 @@ pub(crate) async fn open_request(
     })?;
 
     let (title, body) = pull_request_text(&task);
-    let created = state
-        .forge()
-        .create_review(
-            target.kind,
-            &target.slug,
-            &NewReview {
-                title: &title,
-                body: &body,
-                head: &branch,
-                base: &base,
-            },
-        )
+    let forge = crate::forge::bind(state, target.kind)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    let review = NewReview {
+        title,
+        body,
+        head: branch.clone(),
+        base,
+    };
+    let created = forge
+        .create_review(&target.slug, &review)
         .await
         .map_err(|error| {
             tracing::warn!(task = %key, %error, "opening forge request failed");
-            ApiError::bad_gateway(error.message)
+            let message = error.message();
+            ApiError::forge(error, |_| ApiError::bad_gateway(message))
         })?;
     if task.source == TaskSource::Local {
         record_link(state, key, &created.url).await;

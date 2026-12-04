@@ -163,6 +163,21 @@ impl From<PluginError> for ApiError {
     }
 }
 
+impl ApiError {
+    /// A failed forge call, in the status the route chose for forge failures (`otherwise`). An
+    /// operation the plugin does not offer is the caller's request that cannot be served: 422.
+    pub(crate) fn forge(
+        error: fluid_core::ForgeError,
+        otherwise: impl FnOnce(String) -> Self,
+    ) -> Self {
+        if error.is_unsupported() {
+            Self::unprocessable(error.message())
+        } else {
+            otherwise(error.to_string())
+        }
+    }
+}
+
 impl From<SetupError> for ApiError {
     fn from(error: SetupError) -> Self {
         match error {

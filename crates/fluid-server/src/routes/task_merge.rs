@@ -5,9 +5,9 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{ForgeKind, ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus};
+use fluid_core::{ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus, review_number};
 
-use crate::{AppState, error::ApiError, forge::parse_review_id};
+use crate::{AppState, error::ApiError};
 
 /// `POST /api/tasks/{key}/merge`
 pub(crate) async fn merge_and_close(
@@ -76,24 +76,23 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
             .cloned()
             .ok_or_else(|| ApiError::not_found("task not found"))?
     };
-    let kind = match task.source {
-        TaskSource::Github => ForgeKind::GitHub,
-        TaskSource::Gitlab => ForgeKind::GitLab,
-        TaskSource::Local => {
-            return Err(ApiError::bad_request("local tasks are merged into main"));
-        }
-    };
+    let kind = task
+        .source
+        .forge()
+        .ok_or_else(|| ApiError::bad_request("local tasks are merged into main"))?;
     let slug = super::task_archive::forge_slug(&task.key)
         .ok_or_else(|| ApiError::bad_request("task key has no repository reference"))?;
     let branch = task
         .branch
         .clone()
         .unwrap_or_else(|| fluid_core::branch_name(&task));
-    let reviews = state
-        .forge()
-        .open_reviews(kind, slug)
+    let forge = crate::forge::bind(state, kind)
         .await
-        .map_err(|error| ApiError::bad_gateway(error.to_string()))?;
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    let reviews = forge
+        .open_reviews(slug)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
     let open: Vec<_> = reviews
         .iter()
         .filter(|review| review.state == ForgeReviewState::Open && review.source_branch == branch)
@@ -104,15 +103,14 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
         )));
     }
     for review in open {
-        let (_, number) = parse_review_id(kind, &review.id)?;
-        state
-            .forge()
-            .merge_review(kind, slug, number)
-            .await
-            .map_err(|error| {
-                tracing::warn!(task = %key, %error, "merging forge request failed");
+        let number =
+            review_number(&review.id).ok_or_else(|| ApiError::bad_request("invalid review id"))?;
+        forge.merge_review(slug, number).await.map_err(|error| {
+            tracing::warn!(task = %key, %error, "merging forge request failed");
+            ApiError::forge(error, |error| {
                 ApiError::bad_gateway(format!("could not merge {}: {error}", review.url))
-            })?;
+            })
+        })?;
     }
     let workspace = state.workspace().await;
     let mut tasks = workspace.tasks.write().await;

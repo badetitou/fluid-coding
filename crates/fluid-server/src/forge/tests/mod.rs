@@ -4,6 +4,7 @@ mod linked_tests;
 mod mock;
 mod review_create_tests;
 mod review_tests;
+mod shim;
 
 pub(crate) use mock::MockServer;
 
@@ -15,11 +16,10 @@ use std::{
 };
 
 use fluid_core::{
-    ForgeAccountInput, ForgeAuthMethod, ForgeKind, ForgePort, ForgeRequest, ForgeResponse,
-    PluginError,
+    ForgeAccountInput, ForgeAuthMethod, ForgeKind, ForgeRequest, ForgeResponse, PluginError,
 };
 
-use super::{ForgeService, ensure_pat, forge_home_in, parse_review_id};
+use super::{ForgeService, ensure_pat, forge_home_in, http::parse_review_id};
 
 fn temp_home() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -42,6 +42,19 @@ fn input(kind: ForgeKind, base_url: Option<String>, token: &str) -> ForgeAccount
         username: "alice".to_string(),
         token: token.to_string(),
         scopes: vec!["api".to_string()],
+    }
+}
+
+/// A GitHub account pointing at a mock server, for route tests that connect one.
+pub(crate) fn github_input(mock: &MockServer, token: &str) -> ForgeAccountInput {
+    ForgeAccountInput {
+        label: "Local".into(),
+        scopes: vec!["repo".into()],
+        ..input(
+            ForgeKind::GitHub,
+            Some(format!("{}/api/v3", mock.base_url())),
+            token,
+        )
     }
 }
 

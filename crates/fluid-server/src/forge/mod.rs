@@ -1,22 +1,31 @@
-//! Server-side forge adapter: connected GitHub/GitLab accounts and read-only review access.
+//! Server-side forge kernel (ADR-0064 R4d): connected accounts, their tokens and the pending device
+//! sign-ins. GitHub and GitLab are `ForgePort` plugins (`github_plugin`, `gitlab_plugin`); routes
+//! reach them only through `select::bind` and `BoundForge`.
 //!
-//! `fluid_core` owns the wire contract and pure mappings; this module owns the only token-bearing
+//! `fluid_core` owns the wire contract and the trait; this module owns the only token-bearing
 //! state in the server. Tokens stay in `<home>/forge/tokens` with mode `0600` on Unix and are never
-//! part of a `ForgeAccount`, a `ForgeResponse`, a log line or an error message.
+//! part of a `ForgeAccount`, a `ForgeResponse`, a log line or an error message. A plugin receives
+//! one account's credentials for the length of one call.
 
 mod account_store;
+mod bound;
 mod client_ids;
+mod devices;
 mod failure;
 mod github;
 mod github_account;
+mod github_checks;
 pub(crate) mod github_device;
+mod github_linked;
+mod github_plugin;
+mod github_write;
 mod gitlab;
 pub(crate) mod gitlab_device;
+mod gitlab_plugin;
+mod gitlab_write;
 mod http;
-mod issues;
-mod linked;
 mod oauth_account;
-mod reviews_write;
+mod select;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]
@@ -26,13 +35,11 @@ use std::{
     collections::BTreeMap,
     fmt,
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
-use fluid_core::{
-    ForgeAuthMethod, ForgeKind, ForgePort, ForgeRequest, ForgeResponse, ForgeReviewDetail,
-    ForgeReviewState, ForgeReviewSummary, PluginError, PluginManifest, forge_manifest,
-};
+use fluid_core::{ForgeAuthMethod, ForgeCredentials, ForgeKind, ForgePort, PluginError};
 use reqwest::{
     Client,
     header::{HeaderMap, HeaderValue, USER_AGENT},
@@ -40,8 +47,9 @@ use reqwest::{
 use tokio::sync::RwLock;
 
 use account_store::{StoredAccount, check_account_id, load_accounts, next_account_id};
-pub(crate) use http::parse_review_id;
-pub(crate) use reviews_write::NewReview;
+pub(crate) use bound::BoundForge;
+pub(crate) use devices::{DevicePoll, DeviceStart};
+pub(crate) use select::{bind, fetch, resolve_remote};
 
 pub(crate) const UNKNOWN_ACCOUNT: &str = "unknown forge account";
 pub(crate) const UNKNOWN_REVIEW: &str = "unknown review";
@@ -79,16 +87,32 @@ pub(crate) fn ensure_pat(method: ForgeAuthMethod) -> Result<(), PluginError> {
     }
 }
 
+/// The HTTP client both plugins share. GitHub rejects API calls without a User-Agent, including the
+/// device-flow account read; one client default covers every forge request, and the value
+/// identifies the app, not a user.
+pub(crate) fn http_client() -> Client {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        USER_AGENT,
+        HeaderValue::from_static(concat!("fluid-coding/", env!("CARGO_PKG_VERSION"))),
+    );
+    Client::builder()
+        .default_headers(headers)
+        .no_proxy()
+        .pool_max_idle_per_host(0)
+        .timeout(Duration::from_secs(20))
+        .build()
+        .expect("rustls HTTP client is always constructible")
+}
+
 /// Constructed once in `AppState`. `RwLock` guards the in-memory metadata; disk writes are small
 /// and atomic so a restart reloads the same accounts without ever reading a token into a response.
 pub(crate) struct ForgeService {
     home: PathBuf,
-    client: Client,
     accounts: RwLock<BTreeMap<String, StoredAccount>>,
-    github: Option<github_device::GitHubOAuth>,
-    devices: github_device::DeviceFlows,
-    gitlab: Option<gitlab_device::GitLabOAuth>,
-    gitlab_devices: gitlab_device::GitLabDeviceFlows,
+    devices: devices::DeviceFlows,
+    /// The built-in plugins, handed to the registry once. Routes never read this field.
+    builtin: Vec<Arc<dyn ForgePort>>,
 }
 
 impl fmt::Debug for ForgeService {
@@ -137,30 +161,22 @@ impl ForgeService {
         github: Option<github_device::GitHubOAuth>,
         gitlab: Option<gitlab_device::GitLabOAuth>,
     ) -> Self {
-        // GitHub rejects API calls without a User-Agent, including the device-flow account read.
-        // One client default covers every forge request; the value identifies the app, not a user.
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            USER_AGENT,
-            HeaderValue::from_static(concat!("fluid-coding/", env!("CARGO_PKG_VERSION"))),
-        );
-        let client = Client::builder()
-            .default_headers(headers)
-            .no_proxy()
-            .pool_max_idle_per_host(0)
-            .timeout(Duration::from_secs(20))
-            .build()
-            .expect("rustls HTTP client is always constructible");
-        let accounts = load_accounts(&home);
+        let client = http_client();
+        let builtin: Vec<Arc<dyn ForgePort>> = vec![
+            Arc::new(github_plugin::GitHubForge::new(client.clone(), github)),
+            Arc::new(gitlab_plugin::GitLabForge::new(client, gitlab)),
+        ];
         Self {
+            accounts: RwLock::new(load_accounts(&home)),
             home,
-            client,
-            accounts: RwLock::new(accounts),
-            github,
-            devices: github_device::DeviceFlows::default(),
-            gitlab,
-            gitlab_devices: gitlab_device::GitLabDeviceFlows::default(),
+            devices: devices::DeviceFlows::default(),
+            builtin,
         }
+    }
+
+    /// The built-in plugins, for the registry to bind.
+    pub(crate) fn plugins(&self) -> Vec<Arc<dyn ForgePort>> {
+        self.builtin.clone()
     }
 
     async fn account(&self, id: &str) -> Result<StoredAccount, PluginError> {
@@ -173,87 +189,27 @@ impl ForgeService {
             .ok_or_else(|| forge_error(UNKNOWN_ACCOUNT))
     }
 
-    async fn list_reviews(
-        &self,
-        account: &StoredAccount,
-        state: Option<ForgeReviewState>,
-    ) -> Result<Vec<ForgeReviewSummary>, PluginError> {
-        let mut reviews = match account.public.kind {
-            ForgeKind::GitHub => github::list_reviews(&self.client, account).await?,
-            ForgeKind::GitLab => gitlab::list_reviews(&self.client, account).await?,
-        };
-        if let Some(state) = state {
-            reviews.retain(|review| review.state == state);
-        }
-        reviews.sort_by(|left, right| left.id.cmp(&right.id));
-        Ok(reviews)
+    pub(crate) async fn has_account(&self, kind: ForgeKind) -> bool {
+        self.accounts
+            .read()
+            .await
+            .values()
+            .any(|entry| entry.public.kind == kind)
     }
 
-    async fn get_review(
-        &self,
-        account: &StoredAccount,
-        id: &str,
-    ) -> Result<ForgeReviewDetail, PluginError> {
-        let (project, number) = parse_review_id(account.public.kind, id)?;
-        let detail = match account.public.kind {
-            ForgeKind::GitHub => {
-                github::get_review(&self.client, account, &project, number).await?
-            }
-            ForgeKind::GitLab => {
-                gitlab::get_review(&self.client, account, &project, number).await?
-            }
-        };
-        if detail.summary.id != id {
-            return Err(forge_error(UNKNOWN_REVIEW));
-        }
-        Ok(detail)
-    }
-}
-
-impl ForgePort for ForgeService {
-    fn manifest(&self) -> PluginManifest {
-        forge_manifest(ForgeKind::GitHub)
+    /// The credentials of one account, lent to a plugin for one call.
+    async fn credentials_of(&self, id: &str) -> Result<ForgeCredentials, PluginError> {
+        Ok(self.account(id).await?.credentials())
     }
 
-    fn fetch<'a>(
-        &'a self,
-        request: &'a ForgeRequest,
-    ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<ForgeResponse, PluginError>> + Send + 'a>,
-    > {
-        Box::pin(async move {
-            match request {
-                ForgeRequest::ListAccounts => {
-                    let accounts = self
-                        .accounts
-                        .read()
-                        .await
-                        .values()
-                        .map(|entry| entry.public.clone())
-                        .collect();
-                    Ok(ForgeResponse::Accounts(accounts))
-                }
-                ForgeRequest::AddAccount(input) => self
-                    .add_account(input.clone())
-                    .await
-                    .map(ForgeResponse::Account),
-                ForgeRequest::RemoveAccount { id } => {
-                    self.remove_account(id).await?;
-                    Ok(ForgeResponse::Removed { id: id.clone() })
-                }
-                ForgeRequest::ListReviews { account_id, state } => {
-                    let account = self.account(account_id).await?;
-                    self.list_reviews(&account, *state)
-                        .await
-                        .map(ForgeResponse::Reviews)
-                }
-                ForgeRequest::GetReview { account_id, id } => {
-                    let account = self.account(account_id).await?;
-                    self.get_review(&account, id)
-                        .await
-                        .map(ForgeResponse::Review)
-                }
-            }
-        })
+    /// The credentials of the first account of a provider, for repository-level calls.
+    async fn credentials_for(&self, kind: ForgeKind) -> Result<ForgeCredentials, PluginError> {
+        self.accounts
+            .read()
+            .await
+            .values()
+            .find(|entry| entry.public.kind == kind)
+            .map(StoredAccount::credentials)
+            .ok_or_else(|| forge_error("no matching forge account is connected"))
     }
 }

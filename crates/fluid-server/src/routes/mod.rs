@@ -52,6 +52,8 @@ pub(crate) use task_pull_request::open_request;
 pub(crate) use task_start::start_task_by_key;
 
 #[cfg(test)]
+mod forge_plugin_tests;
+#[cfg(test)]
 mod session_analysis_opencode_tests;
 #[cfg(test)]
 pub(crate) mod session_analysis_tests;

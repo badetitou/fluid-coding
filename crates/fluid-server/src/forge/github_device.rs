@@ -1,20 +1,12 @@
-//! GitHub OAuth device flow. The user approves a short code on GitHub; the server polls GitHub and
-//! keeps the resulting token in the forge store, so the browser never sees it. No client secret is
-//! needed for the device flow, which is why it suits a local app.
+//! GitHub OAuth device flow, plugin side: the HTTP exchanges only. The user approves a short code
+//! on GitHub; the kernel keeps the pending flow and the resulting token in the forge store, so the
+//! browser never sees it. No client secret is needed, which is why it suits a local app.
 
-use std::{
-    collections::HashMap,
-    io::Read,
-    sync::Mutex,
-    time::{Duration, Instant},
-};
-
-use fluid_core::{ForgeAccount, PluginError};
-use reqwest::header::ACCEPT;
-use serde::Serialize;
+use fluid_core::{DeviceGrant, DeviceStep, PluginError};
+use reqwest::{Client, header::ACCEPT};
 use serde_json::Value;
 
-use super::{ForgeService, forge_error};
+use super::forge_error;
 
 pub(crate) const DEFAULT_DEVICE_BASE: &str = "https://github.com";
 /// `repo` is needed to read issues of private repositories; public-only use could drop it.
@@ -31,221 +23,85 @@ pub(crate) struct GitHubOAuth {
     pub(crate) api_base: Option<String>,
 }
 
-#[derive(Debug)]
-pub(crate) struct PendingDevice {
-    device_code: String,
-    interval: u64,
-    expires_at: Instant,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct DeviceStart {
-    pub(crate) id: String,
-    pub(crate) user_code: String,
-    pub(crate) verification_uri: String,
-    pub(crate) expires_in: u64,
-    pub(crate) interval: u64,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct DevicePoll {
-    /// `pending`, `done`, `denied` or `expired`.
-    pub(crate) status: &'static str,
-    pub(crate) interval: Option<u64>,
-    pub(crate) account: Option<ForgeAccount>,
-}
-
-#[derive(Default)]
-pub(crate) struct DeviceFlows {
-    pending: Mutex<HashMap<String, PendingDevice>>,
-}
-
-fn random_hex(bytes: usize) -> Result<String, PluginError> {
-    let mut buffer = vec![0u8; bytes];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut buffer))
-        .map_err(|_| forge_error("could not create a sign-in handle"))?;
-    Ok(buffer.iter().map(|byte| format!("{byte:02x}")).collect())
-}
-
 fn text(value: &Value, field: &str) -> Option<String> {
     value.get(field)?.as_str().map(str::to_string)
 }
 
-impl ForgeService {
-    fn github_oauth(&self) -> Result<&GitHubOAuth, PluginError> {
-        self.github
-            .as_ref()
-            .ok_or_else(|| forge_error("GitHub sign-in is not configured for this build"))
+pub(super) async fn start(
+    client: &Client,
+    oauth: &GitHubOAuth,
+) -> Result<DeviceGrant, PluginError> {
+    let response = client
+        .post(format!("{}/login/device/code", oauth.device_base))
+        .header(ACCEPT, "application/json")
+        .form(&[
+            ("client_id", oauth.client_id.as_str()),
+            ("scope", DEVICE_SCOPE),
+        ])
+        .send()
+        .await
+        .map_err(|_| forge_error("GitHub sign-in request failed"))?;
+    if !response.status().is_success() {
+        return Err(forge_error("GitHub refused the sign-in request"));
     }
-
-    pub(crate) async fn start_github_device(&self) -> Result<DeviceStart, PluginError> {
-        let oauth = self.github_oauth()?;
-        let response = self
-            .client
-            .post(format!("{}/login/device/code", oauth.device_base))
-            .header(ACCEPT, "application/json")
-            .form(&[
-                ("client_id", oauth.client_id.as_str()),
-                ("scope", DEVICE_SCOPE),
-            ])
-            .send()
-            .await
-            .map_err(|_| forge_error("GitHub sign-in request failed"))?;
-        if !response.status().is_success() {
-            return Err(forge_error("GitHub refused the sign-in request"));
-        }
-        let value: Value = response
-            .json()
-            .await
-            .map_err(|_| forge_error("invalid GitHub sign-in response"))?;
-        let device_code = text(&value, "device_code")
-            .ok_or_else(|| forge_error("invalid GitHub sign-in response"))?;
-        let user_code = text(&value, "user_code")
-            .ok_or_else(|| forge_error("invalid GitHub sign-in response"))?;
-        let verification_uri = text(&value, "verification_uri")
-            .unwrap_or_else(|| format!("{}/login/device", oauth.device_base));
-        let expires_in = value
+    let value: Value = response
+        .json()
+        .await
+        .map_err(|_| forge_error("invalid GitHub sign-in response"))?;
+    let device_code = text(&value, "device_code")
+        .ok_or_else(|| forge_error("invalid GitHub sign-in response"))?;
+    let user_code =
+        text(&value, "user_code").ok_or_else(|| forge_error("invalid GitHub sign-in response"))?;
+    let verification_uri = text(&value, "verification_uri")
+        .unwrap_or_else(|| format!("{}/login/device", oauth.device_base));
+    Ok(DeviceGrant {
+        device_code,
+        user_code,
+        verification_uri,
+        expires_in: value
             .get("expires_in")
             .and_then(Value::as_u64)
-            .unwrap_or(900);
-        let interval = value
+            .unwrap_or(900),
+        interval: value
             .get("interval")
             .and_then(Value::as_u64)
-            .unwrap_or(DEFAULT_INTERVAL);
-        let id = random_hex(16)?;
-        self.devices
-            .pending
-            .lock()
-            .map_err(|_| forge_error("sign-in state is unavailable"))?
-            .insert(
-                id.clone(),
-                PendingDevice {
-                    device_code,
-                    interval,
-                    expires_at: Instant::now() + Duration::from_secs(expires_in),
-                },
-            );
-        Ok(DeviceStart {
-            id,
-            user_code,
-            verification_uri,
-            expires_in,
-            interval,
-        })
-    }
+            .unwrap_or(DEFAULT_INTERVAL),
+    })
+}
 
-    pub(crate) async fn poll_github_device(&self, id: &str) -> Result<DevicePoll, PluginError> {
-        let oauth = self.github_oauth()?.clone();
-        let (device_code, interval, expired) = {
-            let pending = self
-                .devices
-                .pending
-                .lock()
-                .map_err(|_| forge_error("sign-in state is unavailable"))?;
-            match pending.get(id) {
-                None => return Err(forge_error("unknown sign-in handle")),
-                Some(entry) => (
-                    entry.device_code.clone(),
-                    entry.interval,
-                    Instant::now() >= entry.expires_at,
-                ),
-            }
-        };
-        if expired {
-            self.forget_device(id)?;
-            return Ok(DevicePoll {
-                status: "expired",
-                interval: None,
-                account: None,
-            });
-        }
-        let response = self
-            .client
-            .post(format!("{}/login/oauth/access_token", oauth.device_base))
-            .header(ACCEPT, "application/json")
-            .form(&[
-                ("client_id", oauth.client_id.as_str()),
-                ("device_code", device_code.as_str()),
-                ("grant_type", DEVICE_GRANT),
-            ])
-            .send()
+pub(super) async fn poll(
+    client: &Client,
+    oauth: &GitHubOAuth,
+    device_code: &str,
+) -> Result<DeviceStep, PluginError> {
+    let response = client
+        .post(format!("{}/login/oauth/access_token", oauth.device_base))
+        .header(ACCEPT, "application/json")
+        .form(&[
+            ("client_id", oauth.client_id.as_str()),
+            ("device_code", device_code),
+            ("grant_type", DEVICE_GRANT),
+        ])
+        .send()
+        .await
+        .map_err(|_| forge_error("GitHub sign-in request failed"))?;
+    let value: Value = response
+        .json()
+        .await
+        .map_err(|_| forge_error("invalid GitHub sign-in response"))?;
+    if let Some(token) = text(&value, "access_token") {
+        return super::github_account::identity(client, oauth, &token)
             .await
-            .map_err(|_| forge_error("GitHub sign-in request failed"))?;
-        let value: Value = response
-            .json()
-            .await
-            .map_err(|_| forge_error("invalid GitHub sign-in response"))?;
-
-        if let Some(token) = text(&value, "access_token") {
-            let account = self.store_github_account(&oauth, &token).await?;
-            self.forget_device(id)?;
-            return Ok(DevicePoll {
-                status: "done",
-                interval: None,
-                account: Some(account),
-            });
-        }
-        match text(&value, "error").as_deref() {
-            Some("authorization_pending") => Ok(DevicePoll {
-                status: "pending",
-                interval: Some(interval),
-                account: None,
-            }),
-            Some("slow_down") => {
-                let next = value
-                    .get("interval")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(interval + DEFAULT_INTERVAL);
-                self.set_interval(id, next)?;
-                Ok(DevicePoll {
-                    status: "pending",
-                    interval: Some(next),
-                    account: None,
-                })
-            }
-            Some("access_denied") => {
-                self.forget_device(id)?;
-                Ok(DevicePoll {
-                    status: "denied",
-                    interval: None,
-                    account: None,
-                })
-            }
-            Some("expired_token") => {
-                self.forget_device(id)?;
-                Ok(DevicePoll {
-                    status: "expired",
-                    interval: None,
-                    account: None,
-                })
-            }
-            _ => Err(forge_error("GitHub sign-in failed")),
-        }
+            .map(DeviceStep::Authorized);
     }
-
-    fn forget_device(&self, id: &str) -> Result<(), PluginError> {
-        self.devices
-            .pending
-            .lock()
-            .map_err(|_| forge_error("sign-in state is unavailable"))?
-            .remove(id);
-        Ok(())
-    }
-
-    fn set_interval(&self, id: &str, interval: u64) -> Result<(), PluginError> {
-        if let Some(entry) = self
-            .devices
-            .pending
-            .lock()
-            .map_err(|_| forge_error("sign-in state is unavailable"))?
-            .get_mut(id)
-        {
-            entry.interval = interval;
-        }
-        Ok(())
+    match text(&value, "error").as_deref() {
+        Some("authorization_pending") => Ok(DeviceStep::Pending),
+        Some("slow_down") => Ok(DeviceStep::SlowDown(
+            value.get("interval").and_then(Value::as_u64),
+        )),
+        Some("access_denied") => Ok(DeviceStep::Denied),
+        Some("expired_token") => Ok(DeviceStep::Expired),
+        _ => Err(forge_error("GitHub sign-in failed")),
     }
 }
 
