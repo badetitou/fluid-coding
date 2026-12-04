@@ -23,7 +23,7 @@ pub(crate) fn merge_branch(project: &Project, branch: &str) -> Result<(), MergeE
     if !git::succeeds(&dir, &["rev-parse", "--verify", "--quiet", &full_ref])? {
         return Err(MergeError::UnknownBranch(branch.to_string()));
     }
-    if merge_in_progress(&dir) {
+    if merge_in_progress(None, &dir)? {
         return Err(MergeError::MergeInProgress);
     }
     let dirty = dirty_files(&dir)?;
@@ -33,11 +33,24 @@ pub(crate) fn merge_branch(project: &Project, branch: &str) -> Result<(), MergeE
     match git::run(&dir, &["merge", "--no-ff", "--no-edit", &full_ref]) {
         Ok(()) => Ok(()),
         Err(error) => {
-            if merge_in_progress(&dir) {
-                // Only a conflicted merge leaves MERGE_HEAD behind; abort it to restore the checkout.
-                let _ = git::run(&dir, &["merge", "--abort"]);
-            }
+            abort_if_conflicted(&dir);
             Err(MergeError::Git(error))
+        }
+    }
+}
+
+/// Only a conflicted merge leaves MERGE_HEAD behind; abort it to restore the checkout. The merge
+/// error stays the one returned, so a failure here is logged, not swallowed.
+fn abort_if_conflicted(dir: &Path) {
+    match merge_in_progress(None, dir) {
+        Ok(true) => {
+            if let Err(error) = git::run(dir, &["merge", "--abort"]) {
+                tracing::warn!(dir = %dir.display(), %error, "merge --abort failed; the checkout may still be mid-merge");
+            }
+        }
+        Ok(false) => {}
+        Err(error) => {
+            tracing::warn!(dir = %dir.display(), %error, "could not tell whether the failed merge needs aborting");
         }
     }
 }
@@ -53,8 +66,16 @@ fn dirty_files(dir: &Path) -> Result<Vec<String>, MergeError> {
         .collect())
 }
 
-fn merge_in_progress(dir: &Path) -> bool {
-    git::succeeds(dir, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).unwrap_or(false)
+/// `program` replaces `git` (tests inject a missing binary). A spawn failure is an error, not "no".
+fn merge_in_progress(
+    program: Option<&std::ffi::OsStr>,
+    dir: &Path,
+) -> Result<bool, fluid_core::GitError> {
+    git::succeeds_with(
+        program,
+        dir,
+        &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"],
+    )
 }
 
 #[cfg(test)]

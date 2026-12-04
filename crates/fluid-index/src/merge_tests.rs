@@ -112,6 +112,15 @@ fn an_unknown_branch_is_refused_before_git_merges_anything() {
 }
 
 #[test]
+fn a_git_that_cannot_start_is_an_error_not_no_merge_in_progress() {
+    let (dir, _project) = temp_repo("spawn");
+    assert_eq!(merge_in_progress(None, &dir), Ok(false));
+    let missing = Some(std::ffi::OsStr::new("fluid-no-such-git-binary"));
+    let error = merge_in_progress(missing, &dir).expect_err("git is missing");
+    assert!(error.is_unavailable(), "{error:?}");
+}
+
+#[test]
 fn uncommitted_changes_on_main_are_listed_and_nothing_is_merged() {
     let (dir, project) = temp_repo("dirty");
     fs::write(dir.join("a.txt"), "edited\n").expect("write");

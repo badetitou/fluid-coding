@@ -16,11 +16,18 @@ use crate::git;
 
 /// The git state of `root`, or `None` when `root` is not a git checkout or git failed.
 pub(crate) fn read(root: &Path) -> Option<CheckoutState> {
-    let head = git::text(root, &["rev-parse", "HEAD"]).ok()?;
-    let status = git::text(
+    let warn = |error: fluid_core::GitError| {
+        tracing::warn!(root = %root.display(), %error, "git state unavailable; the Model will do a full update");
+    };
+    let head = git::text(root, &["rev-parse", "HEAD"])
+        .inspect_err(|error| warn(error.clone()))
+        .ok()?;
+    // File names are not text to validate: a non-UTF-8 name must not stop dirty tracking.
+    let status = git::text_lossy(
         root,
         &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
     )
+    .inspect_err(|error| warn(error.clone()))
     .ok()?;
     Some(CheckoutState {
         head: head.trim().to_string(),
@@ -48,6 +55,34 @@ pub(crate) fn parse_status(raw: &str) -> BTreeSet<PathBuf> {
 mod tests {
     use super::parse_status;
     use std::path::PathBuf;
+
+    /// Linux only: macOS file systems refuse a name that is not valid UTF-8.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_non_utf8_file_name_does_not_stop_dirty_tracking() {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt, process::Command};
+        let dir = std::env::temp_dir().join(format!("fluid-model-git-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let run = |args: &[&str]| {
+            let status = Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(args)
+                .status()
+                .expect("git");
+            assert!(status.success(), "git {args:?}");
+        };
+        run(&["init", "-q", "-b", "main"]);
+        run(&["commit", "-q", "--allow-empty", "-m", "init"]);
+        std::fs::write(dir.join(OsStr::from_bytes(b"caf\xe9.txt")), "x").expect("write");
+        std::fs::write(dir.join("plain.txt"), "x").expect("write");
+        let state = super::read(&dir).expect("state despite the file name");
+        assert!(state.dirty.contains(&PathBuf::from("plain.txt")));
+        assert_eq!(state.dirty.len(), 2, "{:?}", state.dirty);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn parses_modified_untracked_and_renamed_entries() {

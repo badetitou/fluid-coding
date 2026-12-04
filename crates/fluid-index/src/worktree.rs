@@ -44,9 +44,7 @@ pub(crate) fn start_task_worktree(
     branch: &str,
 ) -> Result<TaskWorktree, WorktreeStartError> {
     let (repo_dir, path) = task_worktree_path(project, key)?;
-    let valid =
-        git::succeeds(&repo_dir, &["check-ref-format", "--branch", branch]).unwrap_or(false);
-    if !valid {
+    if !git::valid_branch_name(None, &repo_dir, branch)? {
         return Err(WorktreeStartError::InvalidName(branch.to_string()));
     }
     let branch_exists = git::succeeds(

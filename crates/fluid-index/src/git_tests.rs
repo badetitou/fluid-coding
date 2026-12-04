@@ -128,6 +128,17 @@ fn a_missing_binary_is_a_spawn_error() {
 }
 
 #[test]
+fn only_a_false_answer_means_an_invalid_branch_name() {
+    let dir = repo();
+    assert!(valid_branch_name(None, &dir, "ok-name").expect("git"));
+    assert!(!valid_branch_name(None, &dir, "bad..name").expect("git"));
+    let missing = Some(OsStr::new("fluid-no-such-git-binary"));
+    let error = valid_branch_name(missing, &dir, "ok-name").expect_err("git is missing");
+    assert!(error.is_unavailable(), "{error:?}");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
 fn a_missing_directory_is_git_failing_not_a_panic() {
     let missing = std::env::temp_dir().join("fluid-git-runner-definitely-missing");
     let error = text(&missing, &["status"]).expect_err("no directory");

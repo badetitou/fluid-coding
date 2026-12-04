@@ -103,7 +103,26 @@ pub(crate) fn line(dir: &Path, args: &[&str]) -> Result<Option<String>, GitError
 
 /// Whether git exited zero. A non-zero exit is `Ok(false)`; only a spawn failure is an error.
 pub(crate) fn succeeds(dir: &Path, args: &[&str]) -> Result<bool, GitError> {
-    Ok(exec(None, dir, args, &[])?.status.success())
+    succeeds_with(None, dir, args)
+}
+
+/// Like [`succeeds`], with the program replaced (tests inject a missing binary).
+pub(crate) fn succeeds_with(
+    program: Option<&OsStr>,
+    dir: &Path,
+    args: &[&str],
+) -> Result<bool, GitError> {
+    Ok(exec(program, dir, args, &[])?.status.success())
+}
+
+/// Whether `name` is a valid branch name. Only `Ok(false)` means invalid: git that could not start
+/// is an error, never an invalid name.
+pub(crate) fn valid_branch_name(
+    program: Option<&OsStr>,
+    dir: &Path,
+    name: &str,
+) -> Result<bool, GitError> {
+    succeeds_with(program, dir, &["check-ref-format", "--branch", name])
 }
 
 /// Runs git for its effect and discards stdout.

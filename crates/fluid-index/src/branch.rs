@@ -17,8 +17,7 @@ pub(crate) fn start_branch(
         .find(|repo| repo.key == project.active_repo)
         .ok_or(BranchStartError::NoActiveRepo)?;
     let dir = Path::new(&project.workspace_root).join(repo.local_path().unwrap_or("."));
-    let valid = git::succeeds(&dir, &["check-ref-format", "--branch", branch]).unwrap_or(false);
-    if !valid {
+    if !git::valid_branch_name(None, &dir, branch)? {
         return Err(BranchStartError::InvalidName(branch.to_string()));
     }
     // Untracked files do not block: git refuses to overwrite them, and project files are often untracked.
