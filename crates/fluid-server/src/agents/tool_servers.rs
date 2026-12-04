@@ -27,13 +27,31 @@ pub(crate) struct McpServerSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ToolServerError {
     Declare(ToolsError),
-    NotFound { plugin: String, program: String },
+    NotFound {
+        plugin: String,
+        program: String,
+    },
+    /// Two plugins declare the same server name for this project; neither is dropped silently.
+    DuplicateName {
+        name: String,
+        first: String,
+        second: String,
+    },
 }
 
 impl std::fmt::Display for ToolServerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Declare(error) => error.fmt(f),
+            Self::DuplicateName {
+                name,
+                first,
+                second,
+            } => write!(
+                f,
+                "tool servers `{first}` and `{second}` both declare the server name `{name}`; \
+                 rename one in its plugin config or disable one"
+            ),
             Self::NotFound { plugin, program } => write!(
                 f,
                 "tool server `{plugin}`: `{program}` is not on PATH; install it or change the \
@@ -50,10 +68,18 @@ fn declared(
     registry: &PluginRegistry,
     project: &Project,
 ) -> Result<Vec<(String, ToolServerDecl)>, ToolServerError> {
-    let mut out = Vec::new();
+    let mut out: Vec<(String, ToolServerDecl)> = Vec::new();
     for port in registry.tool_servers() {
         if let Some(decl) = port.declare(project).map_err(ToolServerError::Declare)? {
-            out.push((port.manifest().id, decl));
+            let id = port.manifest().id;
+            if let Some((first, _)) = out.iter().find(|(_, other)| other.name == decl.name) {
+                return Err(ToolServerError::DuplicateName {
+                    name: decl.name,
+                    first: first.clone(),
+                    second: id,
+                });
+            }
+            out.push((id, decl));
         }
     }
     Ok(out)
@@ -101,13 +127,22 @@ pub(crate) async fn view_for_active_project(state: &AppState) -> ToolServersView
         return ToolServersView::default();
     };
     let plugins = state.plugins().await;
-    match declared(&plugins.registry, &project) {
+    view_for(&plugins.registry, &project, find_program)
+}
+
+/// Pure over the program lookup, like `resolve`.
+fn view_for(
+    registry: &PluginRegistry,
+    project: &Project,
+    find: impl Fn(&str) -> Option<PathBuf>,
+) -> ToolServersView {
+    match declared(registry, project) {
         Err(error) => ToolServersView {
             servers: Vec::new(),
             refusal: Some(error.to_string()),
         },
         Ok(found) => {
-            let refusal = resolve(&plugins.registry, &project, find_program)
+            let refusal = resolve(registry, project, find)
                 .err()
                 .map(|error| error.to_string());
             let servers = found
@@ -126,5 +161,7 @@ pub(crate) async fn view_for_active_project(state: &AppState) -> ToolServersView
     }
 }
 
+#[cfg(test)]
+mod safety_tests;
 #[cfg(test)]
 mod tests;

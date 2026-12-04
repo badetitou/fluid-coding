@@ -5,11 +5,11 @@ use fluid_core::{PluginKind, PluginRegistry, Project, ReviewTabPluginFile, Tools
 use super::*;
 use crate::plugin_registry;
 
-fn found(program: &str) -> Option<PathBuf> {
+pub(super) fn found(program: &str) -> Option<PathBuf> {
     Some(PathBuf::from(format!("/usr/local/bin/{program}")))
 }
 
-fn project(extra: &str) -> Project {
+pub(super) fn project(extra: &str) -> Project {
     serde_json::from_str(&format!(
         r#"{{"id":"p","name":"P","workspaceRoot":"/work/p","activeRepo":"app",
             "repos":[{{"key":"app","path":"."}}]{extra}}}"#
@@ -17,13 +17,13 @@ fn project(extra: &str) -> Project {
     .expect("project")
 }
 
-fn pharo(command: &str) -> Project {
+pub(super) fn pharo(command: &str) -> Project {
     project(&format!(
         r#","kind":"pharo","pharoConfig":{{"mode":"plexus","command":{command},"project":"."}}"#
     ))
 }
 
-fn registry() -> PluginRegistry {
+pub(super) fn registry() -> PluginRegistry {
     plugin_registry::builtin_registry(None).0
 }
 
@@ -91,11 +91,11 @@ fn an_empty_command_is_refused() {
     );
 }
 
-fn with_installed(files: &[ReviewTabPluginFile]) -> PluginRegistry {
+pub(super) fn with_installed(files: &[ReviewTabPluginFile]) -> PluginRegistry {
     plugin_registry::build(None, files).0
 }
 
-const DOCS: &str = r#"{"id":"docs","label":"Docs","kind":"tools","version":"1.0.0","runtime":"process",
+pub(super) const DOCS: &str = r#"{"id":"docs","label":"Docs","kind":"tools","version":"1.0.0","runtime":"process",
     "config":{"name":"docs-server","command":"docs-mcp","args":["--stdio"],"env":{"K":"v"}}}"#;
 
 #[test]

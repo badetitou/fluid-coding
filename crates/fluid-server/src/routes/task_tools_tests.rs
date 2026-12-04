@@ -13,7 +13,7 @@ use crate::{
     },
 };
 
-fn install_tools(root: &Path, command: &str) {
+pub(super) fn install_tools(root: &Path, command: &str) {
     let dir = root.join(".fluid/plugins/docs");
     fs::create_dir_all(&dir).expect("plugin dir");
     let manifest = json!({
@@ -24,7 +24,7 @@ fn install_tools(root: &Path, command: &str) {
 }
 
 /// Makes the default agent echo the MCP servers its `session/new` declared.
-fn echo_servers(root: &Path) {
+pub(super) fn echo_servers(root: &Path) {
     let settings = crate::settings::GeneralSettings {
         default_agent: Some("opencode".into()),
         commands: [(
@@ -41,13 +41,15 @@ fn echo_servers(root: &Path) {
     .expect("settings");
 }
 
-fn python3() -> String {
+/// The scripted ACP agent needs python3: a machine without it fails these tests loudly instead of
+/// passing without checking anything.
+pub(super) fn python3() -> String {
     crate::process_path::find_program("python3")
         .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .expect("python3 is required to run the scripted ACP agent in these tests")
 }
 
-fn declared(messages: &[String]) -> Vec<Value> {
+pub(super) fn declared(messages: &[String]) -> Vec<Value> {
     serde_json::from_str(&messages[0]).expect("servers json")
 }
 
@@ -57,9 +59,6 @@ fn intake_body() -> Value {
 
 #[tokio::test]
 async fn an_intake_run_declares_the_bound_tool_servers() {
-    if python3().is_empty() {
-        return;
-    }
     let path = start_work_workspace();
     install_tools(&path, &python3());
     echo_servers(&path);
@@ -92,9 +91,6 @@ async fn an_intake_run_is_refused_when_a_tool_server_program_is_missing() {
 
 #[tokio::test]
 async fn a_comment_run_declares_the_tool_servers_and_a_missing_program_refuses_it() {
-    if python3().is_empty() {
-        return;
-    }
     let path = start_work_workspace();
     install_tools(&path, &python3());
     let state = AppState::try_new_in(path.clone()).expect("state");

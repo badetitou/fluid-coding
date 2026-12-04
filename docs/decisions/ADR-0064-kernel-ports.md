@@ -91,7 +91,9 @@ takes its command from `pharoConfig.command`. `agents/tool_servers.rs` no longer
 run (task start, chat, `/api/agents/{id}/run`) declares the servers of the bound plugins that are enabled for
 the active project, resolved on PATH. An empty command or a program missing at run time refuses the run with a
 typed message; there is no run without the declared tools. `GET /api/tool-servers` and the Project settings
-tab show what the next run declares. Still out: a fluid MCP server over Model and analysis (needs R4e),
+tab show what the next run declares. An installed agent or tool command that is a relative path with a `..`
+component, and a tool `env` with an empty or `=`-containing key, leave the plugin listed unbound with a reason.
+Two enabled servers with the same name refuse the run (`DuplicateName`, naming both plugins). Still out: a fluid MCP server over Model and analysis (needs R4e),
 per-agent tool filtering.
 
 ## Consequences

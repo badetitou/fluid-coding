@@ -61,6 +61,8 @@ mod session_analysis_transcript_tests;
 mod task_tools_tests;
 #[cfg(test)]
 pub(crate) mod test_support;
+#[cfg(test)]
+mod tool_servers_route_tests;
 
 pub(crate) fn api(state: AppState) -> Router {
     Router::new()

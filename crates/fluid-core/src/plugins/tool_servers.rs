@@ -69,6 +69,24 @@ pub trait ToolsPort: Send + Sync {
     fn declare(&self, project: &Project) -> Result<Option<ToolServerDecl>, ToolsError>;
 }
 
+/// Why a manifest cannot become a bound tool server (shown as `unboundReason`).
+pub const NO_COMMAND: &str =
+    "its config has no `command` (one program; put its arguments in `args`)";
+pub const ESCAPES_PLUGIN_DIR: &str =
+    "its command is a relative path that leaves the plugin directory (no `..` components)";
+pub const BAD_ENV: &str =
+    "its `env` has an empty or `=`-containing key, or a value that is not a string";
+
+/// Whether an installed plugin's program is a relative path with a `..` component, so it would
+/// resolve outside `.fluid/plugins/<id>/`. A bare name (PATH lookup) and an absolute path are not
+/// relative paths. `program` is the first word of a command.
+pub fn escapes_plugin_dir(program: &str) -> bool {
+    let program = program.split_whitespace().next().unwrap_or_default();
+    program.contains('/')
+        && !program.starts_with('/')
+        && program.split('/').any(|part| part == "..")
+}
+
 /// The MCP server a manifest's `config` carries: `{ "name"?, "command", "args"?, "env"?,
 /// "enabledFor"? }`. `enabledFor` lists project kinds; absent or empty means every project.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,12 +96,26 @@ pub struct ToolServerConfig {
 }
 
 impl ToolServerConfig {
-    /// `None` when the manifest carries no usable command, so its plugin stays listed, unbound.
-    pub fn from_manifest(manifest: &PluginManifest) -> Option<Self> {
-        let config = manifest.config.as_ref()?;
-        let program = config.get("command")?.as_str()?.trim();
-        if program.is_empty() || program.contains(char::is_whitespace) {
-            return None;
+    /// `Err` carries the reason a manifest is not a usable server, so its plugin stays listed,
+    /// unbound, with that reason.
+    pub fn from_manifest(manifest: &PluginManifest) -> Result<Self, &'static str> {
+        let config = manifest.config.as_ref().ok_or(NO_COMMAND)?;
+        let program = config
+            .get("command")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|program| !program.is_empty() && !program.contains(char::is_whitespace))
+            .ok_or(NO_COMMAND)?;
+        if escapes_plugin_dir(program) {
+            return Err(ESCAPES_PLUGIN_DIR);
+        }
+        if let Some(object) = config.get("env").and_then(serde_json::Value::as_object) {
+            let valid = |(key, value): (&String, &serde_json::Value)| {
+                !key.is_empty() && !key.contains('=') && value.is_string()
+            };
+            if !object.iter().all(valid) {
+                return Err(BAD_ENV);
+            }
         }
         let strings = |key: &str| -> Vec<String> {
             config
@@ -113,7 +145,7 @@ impl ToolServerConfig {
             .map(str::trim)
             .filter(|name| !name.is_empty())
             .unwrap_or(&manifest.id);
-        Some(Self {
+        Ok(Self {
             decl: ToolServerDecl {
                 name: name.to_string(),
                 program: program.to_string(),
@@ -183,7 +215,44 @@ mod tests {
             serde_json::json!({ "command": "npx --yes docs" }),
             serde_json::json!({ "command": 3 }),
         ] {
-            assert!(ToolServerConfig::from_manifest(&manifest(config)).is_none());
+            assert_eq!(
+                ToolServerConfig::from_manifest(&manifest(config)),
+                Err(NO_COMMAND)
+            );
+        }
+    }
+
+    #[test]
+    fn a_relative_command_leaving_the_plugin_directory_is_refused() {
+        for command in ["../evil", "./a/../../evil", "bin/../../x", "a/.."] {
+            let config = serde_json::json!({ "command": command });
+            assert_eq!(
+                ToolServerConfig::from_manifest(&manifest(config)),
+                Err(ESCAPES_PLUGIN_DIR),
+                "{command}"
+            );
+        }
+        for command in ["./serve", "bin/serve", "/usr/bin/x", "docs-mcp", "a..b/c"] {
+            let config = serde_json::json!({ "command": command });
+            assert!(
+                ToolServerConfig::from_manifest(&manifest(config)).is_ok(),
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn env_keys_must_be_names_and_values_strings() {
+        for env in [
+            serde_json::json!({ "": "x" }),
+            serde_json::json!({ "A=B": "x" }),
+            serde_json::json!({ "A": 1 }),
+        ] {
+            let config = serde_json::json!({ "command": "docs", "env": env });
+            assert_eq!(
+                ToolServerConfig::from_manifest(&manifest(config)),
+                Err(BAD_ENV)
+            );
         }
     }
 }

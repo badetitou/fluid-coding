@@ -21,10 +21,6 @@ pub(crate) struct ConfiguredTools {
     config: ToolServerConfig,
 }
 
-/// Why a manifest cannot become a bound tool server.
-pub(crate) const NO_COMMAND: &str =
-    "its config has no `command` (one program; put its arguments in `args`)";
-
 impl ConfiguredTools {
     /// `plugin_dir` is where an installed plugin lives; a relative program resolves there, never
     /// against a run's cwd. `Err` carries the reason the plugin stays listed, unbound.
@@ -32,7 +28,7 @@ impl ConfiguredTools {
         manifest: PluginManifest,
         plugin_dir: Option<&Path>,
     ) -> Result<Self, &'static str> {
-        let mut config = ToolServerConfig::from_manifest(&manifest).ok_or(NO_COMMAND)?;
+        let mut config = ToolServerConfig::from_manifest(&manifest)?;
         config.decl.program = in_plugin_dir(&config.decl.program, plugin_dir);
         Ok(Self { manifest, config })
     }

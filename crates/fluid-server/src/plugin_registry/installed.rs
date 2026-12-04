@@ -8,8 +8,8 @@ use std::{
 };
 
 use fluid_core::{
-    ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginRuntime, PortHandle,
-    ReviewTabPluginFile, parse_installed_manifest,
+    ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry, PluginRuntime,
+    PortHandle, ReviewTabPluginFile, escapes_plugin_dir, parse_installed_manifest,
 };
 
 use super::builtin_registry;
@@ -31,6 +31,11 @@ pub(super) fn bind_installed_agents(
     for manifest in unbound {
         let id = manifest.id.clone();
         let dir = plugin_dirs.get(&id).map(PathBuf::as_path);
+        if agents::manifest_command(&manifest).is_some_and(|command| escapes_plugin_dir(&command)) {
+            tracing::warn!(plugin = %id, "installed agent command leaves its directory; left unbound");
+            registry.note_unbound(&id, ESCAPES_PLUGIN_DIR);
+            continue;
+        }
         let Some(agent) = agents::ConfiguredAgent::from_manifest(manifest, dir) else {
             tracing::warn!(plugin = %id, "installed agent declares no ACP command; left unbound");
             continue;
