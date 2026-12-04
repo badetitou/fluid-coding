@@ -21,6 +21,11 @@ kernel's limits can be tested:
   hangresults answers the handshake, then never lists its results
   unknown     answers `analysis/run` with "method not found"
 
+Display modes answer a ready or typed state with data of a given shape, for the web's `plugin-result`
+renderer (docs/contracts/process-plugins.md, "Display shapes"): failed, unsupported, indexing, empty,
+tree (free data), bigtable (20000 rows), manyitems (300 metrics), longtext (very long strings), bad
+(a table whose rows have the wrong length), hostile (markup in every string).
+
 PID_FILE receives the process id at start, so a test can check no child is left behind.
 Standard library only; written from the contract, not from the kernel's code.
 """
@@ -67,6 +72,15 @@ def report(params):
     return {
         "state": "ready",
         "data": {
+            # The `metrics` display shape of the contract: the web draws these as cards; the keys
+            # below stay for callers that read the data themselves.
+            "view": "metrics",
+            "items": [
+                {"label": "Entities", "value": len(model["entities"])},
+                {"label": "Relations", "value": len(model["relations"])},
+                {"label": "Changed paths", "value": len(params["changedPaths"])},
+                {"label": "Base", "value": params.get("base") or "working tree"},
+            ],
             "result": params["result"],
             "entities": len(model["entities"]),
             "relations": len(model["relations"]),
@@ -78,8 +92,38 @@ def report(params):
     }
 
 
+def display(mode):
+    """The `{ state, data }` of a display mode."""
+    if mode == "failed":
+        return {"state": "failed", "data": {"code": "ref_failed", "message": "the reference plugin was told to fail: no SCIP index"}}
+    if mode == "unsupported":
+        return {"state": "unsupported", "data": {"message": "this plugin only reads Rust projects"}}
+    if mode == "indexing":
+        return {"state": "indexing", "data": None}
+    if mode == "empty":
+        return {"state": "ready", "data": {}}
+    if mode == "tree":
+        return {"state": "ready", "data": {"summary": {"modules": 3, "ok": True, "note": None}, "hotspots": [{"path": "src/a.rs", "score": 0.82}, {"path": "src/b.rs", "score": 0.4}], "deep": {"a": {"b": {"c": {"d": {"e": {"f": {"g": 1}}}}}}}}}
+    if mode == "bigtable":
+        rows = [["src/file%d.rs" % i, i * 7 % 500, i % 3 == 0, None if i % 5 == 0 else "owner%d" % (i % 9)] for i in range(20000)]
+        return {"state": "ready", "data": {"view": "table", "columns": ["Path", "Lines", "Changed", "Owner"], "rows": rows}}
+    if mode == "manyitems":
+        return {"state": "ready", "data": {"view": "metrics", "items": [{"label": "Metric %d" % i, "value": i * 3.14159, "unit": "ms"} for i in range(300)]}}
+    if mode == "longtext":
+        long = "very-long-unbroken-text-" * 40
+        return {"state": "ready", "data": {"view": "metrics", "items": [{"label": "A label that goes on " + long[:120], "value": long}, {"label": "Short", "value": 1}], "note": long * 5}}
+    if mode == "bad":
+        return {"state": "ready", "data": {"view": "table", "columns": ["a", "b"], "rows": [[1, 2], [3]]}}
+    return {"state": "ready", "data": {"view": "metrics", "items": [{"label": "<img src=x onerror=alert(1)>", "value": "<script>alert(1)</script>"}], "<b>key</b>": "<i>value</i>"}}
+
+
+DISPLAY_MODES = {"failed", "unsupported", "indexing", "empty", "tree", "bigtable", "manyitems", "longtext", "bad", "hostile"}
+
+
 def run(request):
-    if MODE == "echo":
+    if MODE in DISPLAY_MODES:
+        reply(request, display(MODE))
+    elif MODE == "echo":
         # What the process saw: its working directory, its args as given, a manifest env value.
         reply(request, {"state": "ready", "data": {
             "cwd": os.getcwd(),

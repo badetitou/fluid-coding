@@ -12,6 +12,12 @@ vi.mock('../ChangesPage', () => ({ ChangesPage: () => <p>renderer:changes</p> })
 vi.mock('../SessionAnalysisPage', () => ({ default: () => <p>renderer:session-analysis</p> }));
 vi.mock('../structure/MatrixPage', () => ({ default: () => <p>renderer:structure-matrix</p> }));
 vi.mock('../structure/GraphPage', () => ({ default: () => <p>renderer:structure-graph</p> }));
+// The plugin-result renderer reads its tab's binding; the marker echoes it.
+vi.mock('../pluginResult/PluginResultPage', () => ({
+  default: ({ tab }: { tab: ReviewTabEntry }) => (
+    <p>renderer:plugin-result {tab.binding && 'analysis' in tab.binding ? `${tab.binding.analysis}.${tab.binding.result}` : ''}</p>
+  ),
+}));
 
 /** Renders to HTML and waits for every lazy renderer to resolve. */
 function renderAll(element: ReactElement): Promise<string> {
@@ -56,7 +62,16 @@ const unbound: ReviewTabEntry = {
   bound: false,
   unboundReason: 'analysis `nope` is not registered',
 };
-const catalog: ReviewTabCatalog = { tabs: [...mockReviewTabs.tabs, installedGraph, unbound], errors: [] };
+const pluginTab: ReviewTabEntry = {
+  id: 'refstats-report',
+  title: 'Reference stats',
+  version: '1.0.0',
+  source: 'installed',
+  bound: true,
+  renderer: 'plugin-result',
+  binding: { analysis: 'refstats', result: 'report' },
+};
+const catalog: ReviewTabCatalog = { tabs: [...mockReviewTabs.tabs, installedGraph, pluginTab, unbound], errors: [] };
 
 describe('ReviewTabRoute', () => {
   it('renders an unbound tab with its reason instead of a renderer', async () => {
@@ -70,6 +85,12 @@ describe('ReviewTabRoute', () => {
     const html = await page(catalog, '/review/my-graph');
     expect(html).toContain('renderer:structure-graph');
     expect(html).not.toContain('renderer:structure-matrix');
+  });
+
+  it('draws a plugin analysis result with the plugin-result renderer, given its binding', async () => {
+    const html = await page(catalog, '/review/refstats-report');
+    expect(html).toContain('renderer:plugin-result');
+    expect(html).toContain('refstats.report');
   });
 
   it('renders each built-in tab with its own renderer', async () => {

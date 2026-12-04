@@ -85,6 +85,9 @@ that is not JSON, not JSON-RPC 2.0 or for another id is `process_protocol_error`
 
 While the Model is indexing or failed the kernel answers the state itself and does not run the module.
 The result is served at `GET /api/analysis/{id}/{result}` as `{ state, data }`, exactly as for a process.
+`data` may follow the optional `metrics` or `table` display shape of
+[process-plugins.md](./process-plugins.md#display-shapes-optional); the reference module answers a `table`
+(entity counts per kind) and the reference process plugin a `metrics`.
 
 ## Limits and errors
 

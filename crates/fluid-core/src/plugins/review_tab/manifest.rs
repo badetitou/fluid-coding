@@ -14,6 +14,8 @@ pub enum ReviewTabKind {
     SessionAnalysis,
     StructureMatrix,
     StructureGraph,
+    /// Draws the `{ state, data }` of any plugin analysis result (ADR-0064 R4i).
+    PluginResult,
 }
 
 impl ReviewTabKind {
@@ -23,6 +25,7 @@ impl ReviewTabKind {
             Self::Changes => ReviewTabCapability::DiffRead,
             Self::SessionAnalysis => ReviewTabCapability::SessionsRead,
             Self::StructureMatrix | Self::StructureGraph => ReviewTabCapability::StructureRead,
+            Self::PluginResult => ReviewTabCapability::AnalysisRead,
         }
     }
 }
@@ -36,6 +39,8 @@ pub enum ReviewTabCapability {
     SessionsRead,
     #[serde(rename = "structure:read")]
     StructureRead,
+    #[serde(rename = "analysis:read")]
+    AnalysisRead,
 }
 
 impl fmt::Display for ReviewTabCapability {
@@ -44,6 +49,7 @@ impl fmt::Display for ReviewTabCapability {
             Self::DiffRead => "diff:read",
             Self::SessionsRead => "sessions:read",
             Self::StructureRead => "structure:read",
+            Self::AnalysisRead => "analysis:read",
         })
     }
 }

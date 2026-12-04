@@ -20,6 +20,7 @@ describe('review tabs contract', () => {
       'structure-matrix',
       'structure-graph',
       'my-graph',
+      'refstats-report',
       'nope-view',
     ]);
     expect(parsed.tabs[1]).toMatchObject({ renderer: 'session-analysis', source: 'builtin', bound: true });
@@ -28,9 +29,14 @@ describe('review tabs contract', () => {
       binding: { analysis: 'structure', result: 'graph' },
       source: 'installed',
     });
-    expect(parsed.tabs[5]).toMatchObject({ bound: false });
-    expect(parsed.tabs[5]?.renderer).toBeUndefined();
-    expect(parsed.tabs[5]?.unboundReason).toContain('nope');
+    expect(parsed.tabs[5]).toMatchObject({
+      renderer: 'plugin-result',
+      binding: { analysis: 'refstats', result: 'report' },
+      source: 'installed',
+    });
+    expect(parsed.tabs[6]).toMatchObject({ bound: false });
+    expect(parsed.tabs[6]?.renderer).toBeUndefined();
+    expect(parsed.tabs[6]?.unboundReason).toContain('nope');
     expect(parsed.errors[0]?.code).toBe('invalidJson');
   });
 

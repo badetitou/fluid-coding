@@ -46,6 +46,15 @@
       "binding": { "analysis": "structure", "result": "graph" }
     },
     {
+      "id": "refstats-report",
+      "title": "Reference stats",
+      "version": "1.0.0",
+      "source": "installed",
+      "bound": true,
+      "renderer": "plugin-result",
+      "binding": { "analysis": "refstats", "result": "report" }
+    },
+    {
       "id": "nope-view",
       "title": "Nope",
       "version": "1.0.0",

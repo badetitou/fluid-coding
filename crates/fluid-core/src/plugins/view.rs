@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     CURRENT_CONTRACT_VERSION, PluginHost, PluginKind, PluginManifest, PluginRefusal,
-    PluginRegistry, PluginRuntime, PluginSource, PortHandle, ReviewTabKind, is_valid_plugin_id,
+    PluginRegistry, PluginRuntime, PluginSource, PortHandle, ReviewTabKind, analysis_result,
+    is_valid_plugin_id,
 };
 
 /// The UI slot of the review bar.
@@ -44,7 +45,7 @@ impl ViewBinding {
         }
     }
 
-    fn analysis(analysis: &str, result: &str) -> Self {
+    pub(crate) fn analysis(analysis: &str, result: &str) -> Self {
         Self::Analysis {
             analysis: analysis.into(),
             result: result.into(),
@@ -60,31 +61,67 @@ impl ViewBinding {
 }
 
 impl ReviewTabKind {
-    /// What a renderer of this kind reads: the one binding whose data it can draw.
-    pub fn reads(self) -> ViewBinding {
+    /// What a renderer of this kind reads by default: the one binding whose data it draws. `None`
+    /// for `plugin-result`, which draws any plugin result and so needs the View to name one.
+    pub fn reads(self) -> Option<ViewBinding> {
         match self {
-            Self::Changes => ViewBinding::Source {
+            Self::Changes => Some(ViewBinding::Source {
                 source: ViewSource::Diff,
-            },
-            Self::SessionAnalysis => ViewBinding::Source {
+            }),
+            Self::SessionAnalysis => Some(ViewBinding::Source {
                 source: ViewSource::Sessions,
-            },
-            Self::StructureMatrix => ViewBinding::analysis("structure", "matrix"),
-            Self::StructureGraph => ViewBinding::analysis("structure", "graph"),
+            }),
+            Self::StructureMatrix => Some(ViewBinding::analysis("structure", "matrix")),
+            Self::StructureGraph => Some(ViewBinding::analysis("structure", "graph")),
+            Self::PluginResult => None,
         }
     }
 
-    /// The renderer that draws `binding`, when the web ships one.
+    /// Whether a renderer of this kind can draw `binding`. The typed renderers draw their one
+    /// result; `plugin-result` draws any analysis result that no typed renderer owns.
+    pub fn draws(self, binding: &ViewBinding) -> bool {
+        match self.reads() {
+            Some(own) => &own == binding,
+            None => is_plugin_result(binding),
+        }
+    }
+
+    /// The renderer that draws `binding`, when the web ships one: a typed renderer first, then
+    /// `plugin-result`. A built-in result without a renderer (`model.status`) stays undrawn.
     pub fn reading(binding: &ViewBinding) -> Option<Self> {
         [
             Self::Changes,
             Self::SessionAnalysis,
             Self::StructureMatrix,
             Self::StructureGraph,
+            Self::PluginResult,
         ]
         .into_iter()
-        .find(|kind| &kind.reads() == binding)
+        .find(|kind| kind.draws(binding))
     }
+
+    fn reads_text(self) -> String {
+        self.reads().map_or_else(
+            || "plugin analysis results".to_string(),
+            |binding| binding.describe(),
+        )
+    }
+}
+
+/// Results the kernel's own analyses offer; each has a typed shape, so it is never a plugin's.
+const BUILTIN_RESULTS: [&str; 5] = [
+    analysis_result::MODEL_STATUS,
+    analysis_result::MODEL_ANALYSIS,
+    analysis_result::STRUCTURE_MATRIX,
+    analysis_result::STRUCTURE_GRAPH,
+    analysis_result::STRUCTURE_IMPACT,
+];
+
+/// An analysis binding whose result is not one of the built-in typed results.
+fn is_plugin_result(binding: &ViewBinding) -> bool {
+    binding
+        .result_name()
+        .is_some_and(|name| !BUILTIN_RESULTS.contains(&name.as_str()))
 }
 
 /// A View manifest's `config`. Both fields are optional: a renderer alone reads its default
@@ -185,7 +222,10 @@ impl PluginRegistry {
         };
         let binding = match (&config.binding, config.renderer) {
             (Some(binding), _) => binding.clone(),
-            (None, Some(renderer)) => renderer.reads(),
+            (None, Some(renderer)) => renderer.reads().ok_or_else(|| {
+                "renderer `plugin-result` needs a binding to the analysis result it draws"
+                    .to_string()
+            })?,
             (None, None) => return Err("it declares neither a renderer nor a binding".into()),
         };
         if let ViewBinding::Analysis { analysis, .. } = &binding {
@@ -202,7 +242,7 @@ impl PluginRegistry {
             }
         }
         let renderer = match config.renderer {
-            Some(renderer) if renderer.reads() == binding => renderer,
+            Some(renderer) if renderer.draws(&binding) => renderer,
             Some(renderer) => {
                 return Err(format!(
                     "renderer `{}` reads `{}`, not `{}`",
@@ -210,7 +250,7 @@ impl PluginRegistry {
                         .ok()
                         .and_then(|v| v.as_str().map(str::to_string))
                         .unwrap_or_default(),
-                    renderer.reads().describe(),
+                    renderer.reads_text(),
                     binding.describe()
                 ));
             }

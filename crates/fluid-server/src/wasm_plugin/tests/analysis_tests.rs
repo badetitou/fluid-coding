@@ -58,6 +58,13 @@ async fn the_reference_module_computes_its_report_from_the_inline_snapshot() {
     assert!(count("entities") >= 2);
     assert_eq!(data["entities"], count("entities"));
     assert_eq!(data["relations"], count("relations"));
+    // The `table` display shape: one row per entity kind, counts adding up to the entities.
+    assert_eq!(data["view"], "table");
+    assert_eq!(data["columns"], json!(["Kind", "Entities"]));
+    let rows = data["rows"].as_array().expect("rows");
+    assert!(!rows.is_empty());
+    let total: u64 = rows.iter().filter_map(|row| row[1].as_u64()).sum();
+    assert_eq!(total as usize, count("entities"));
     assert_eq!(data["result"], "refwasm.report");
     assert_eq!(data["root"], root.to_string_lossy().as_ref());
     assert_eq!(data["changedPaths"], json!([]));

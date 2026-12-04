@@ -80,7 +80,7 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
     );
     for id in registry.ids(PluginKind::View) {
         let view = registry.resolved_view(id).expect(id);
-        assert_eq!(view.binding, view.renderer.reads(), "{id}");
+        assert_eq!(Some(view.binding), view.renderer.reads(), "{id}");
     }
 }
 

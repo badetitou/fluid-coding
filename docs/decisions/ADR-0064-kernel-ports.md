@@ -159,6 +159,16 @@ shows up at the next rebuild (install, enable, disable, project switch) or resta
 Still out (as of R4e; the process and WASM Analysis runtimes landed in R4g and R4h): third-party renderer code,
 MCP exposure of analysis results.
 
+A fifth renderer, `plugin-result` (R4i), draws the `{ state, data }` of a plugin Analysis. It has no default
+binding, so a View that names it must also name a `{ analysis, result }`; a binding alone picks it when no typed
+renderer reads that result. `ReviewTabKind::draws(binding)` is the rule: a typed renderer draws its one result,
+`plugin-result` draws any analysis result that is not one of the five built-in typed names (`model.status`,
+`model.analysis`, `structure.matrix`, `structure.graph`, `structure.impact`) and never a kernel source. A
+built-in result with no renderer (`model.status`) therefore stays unbound with "no renderer draws it", and a
+result the analysis does not offer stays unbound with "offers no result". The kernel still does not read `data`;
+the optional `metrics` and `table` display shapes live in `docs/contracts/process-plugins.md` and are read by the
+web renderer alone, with a bounded JSON tree for everything else. The kind needs the capability `analysis:read`.
+
 ## Workspace port (R4f)
 
 `WorkspacePort` (in `fluid-core`, pure, wasm32-clean: types and a trait, no `std::process`) is the only way the

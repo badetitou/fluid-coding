@@ -182,4 +182,21 @@ mod tests {
         assert_eq!(result.state, AnalysisState::Failed);
         assert_eq!(result.data["code"], "no_project");
     }
+
+    /// The display shapes (`metrics`, `table`) are the web's business: the kernel carries `data` as
+    /// the plugin wrote it, whatever its shape, so a renderer can fall back on any of it.
+    #[test]
+    fn display_shapes_pass_through_the_kernel_unchanged() {
+        let text = include_str!("../../../../fixtures/contracts/plugin-result-views.json");
+        let fixture: serde_json::Value = serde_json::from_str(text).expect("fixture json");
+        let cases = fixture["cases"].as_array().expect("cases");
+        assert!(cases.len() >= 10);
+        for case in cases {
+            let wire = serde_json::json!({ "state": "ready", "data": case["data"] });
+            let result: PluginResult = serde_json::from_value(wire.clone()).expect("result");
+            let served =
+                serde_json::to_value(AnalysisOutput::Plugin(Box::new(result))).expect("served");
+            assert_eq!(served, wire, "{}", case["name"]);
+        }
+    }
 }

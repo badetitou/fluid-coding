@@ -1,0 +1,79 @@
+{
+  "note": "Display shapes of PluginResult.data (docs/contracts/process-plugins.md, `plugin-result` renderer). The kernel does not interpret data: the Rust test checks each answer passes through unchanged. The web contract (zod) and the renderer's shape detection read the same cases. `shape` is what the renderer draws: `metrics`, `table`, or `tree` (the fallback for anything that is not a valid metrics or table).",
+  "limits": { "metricItems": 100, "tableRows": 5000, "tableColumns": 30, "treeDepth": 6, "treeEntries": 200 },
+  "cases": [
+    {
+      "name": "metrics",
+      "shape": "metrics",
+      "data": {
+        "view": "metrics",
+        "items": [
+          { "label": "Entities", "value": 1240 },
+          { "label": "Relations", "value": 3815 },
+          { "label": "Build time", "value": 4.2, "unit": "s" },
+          { "label": "Base", "value": "main" }
+        ]
+      }
+    },
+    {
+      "name": "metrics keep extra keys",
+      "shape": "metrics",
+      "data": { "view": "metrics", "items": [{ "label": "Files", "value": 12 }], "root": "/work/repo" }
+    },
+    {
+      "name": "empty metrics",
+      "shape": "metrics",
+      "data": { "view": "metrics", "items": [] }
+    },
+    {
+      "name": "table",
+      "shape": "table",
+      "data": {
+        "view": "table",
+        "columns": ["Path", "Lines", "Changed"],
+        "rows": [
+          ["src/a.rs", 120, true],
+          ["src/b.rs", 48, false],
+          ["src/c.rs", null, true]
+        ]
+      }
+    },
+    {
+      "name": "empty table",
+      "shape": "table",
+      "data": { "view": "table", "columns": ["Path"], "rows": [] }
+    },
+    {
+      "name": "metrics with an item that has no label",
+      "shape": "tree",
+      "data": { "view": "metrics", "items": [{ "value": 3 }] }
+    },
+    {
+      "name": "metrics with an object value",
+      "shape": "tree",
+      "data": { "view": "metrics", "items": [{ "label": "x", "value": { "a": 1 } }] }
+    },
+    {
+      "name": "table with a row of the wrong length",
+      "shape": "tree",
+      "data": { "view": "table", "columns": ["a", "b"], "rows": [[1]] }
+    },
+    {
+      "name": "table with a nested cell",
+      "shape": "tree",
+      "data": { "view": "table", "columns": ["a"], "rows": [[{ "x": 1 }]] }
+    },
+    {
+      "name": "unknown view",
+      "shape": "tree",
+      "data": { "view": "chart", "series": [1, 2, 3] }
+    },
+    {
+      "name": "free data",
+      "shape": "tree",
+      "data": { "result": "refstats.report", "entities": 2, "changedPaths": ["src/a.rs"] }
+    },
+    { "name": "scalar", "shape": "tree", "data": 42 },
+    { "name": "no data", "shape": "tree", "data": null }
+  ]
+}
