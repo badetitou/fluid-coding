@@ -140,7 +140,7 @@ impl AppState {
             plugin_root.as_deref(),
             Some(&model),
         ));
-        let (fields, data_source) = if configured {
+        let (fields, data_source, base) = if configured {
             let project = registry
                 .active()
                 .ok_or_else(|| serde_json::Error::custom("no active project"))?;
@@ -148,16 +148,27 @@ impl AppState {
                 .registry
                 .workspace()
                 .ok_or_else(|| serde_json::Error::custom("no Workspace plugin is bound"))?;
+            let base = repository.pull_request_base(&project);
             (
                 fluid_index::load(&project, repository.as_ref())
                     .map_err(|error| serde_json::Error::custom(error.to_string()))?
                     .into_demo_fields(),
                 "real",
+                base,
             )
         } else {
-            (demo::load()?.into(), "demo")
+            // The demo has no repo to resolve a default branch from; this is the explicit fallback.
+            tracing::info!(
+                base = fluid_index::DEFAULT_BASE,
+                "demo workspace: default base"
+            );
+            (
+                demo::load()?.into(),
+                "demo",
+                fluid_index::DEFAULT_BASE.to_string(),
+            )
         };
-        let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source));
+        let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source, base));
         Ok(Self {
             inner: Arc::new(Inner {
                 workspace: RwLock::new(workspace),

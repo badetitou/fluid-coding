@@ -28,7 +28,7 @@ fn branches_without_a_worktree_come_after_worktrees() {
     assert!(options[0].current);
 }
 
-fn repo_with_branch() -> std::path::PathBuf {
+fn repo_with_branch(initial: &str) -> std::path::PathBuf {
     use std::{
         process::Command,
         time::{SystemTime, UNIX_EPOCH},
@@ -37,7 +37,10 @@ fn repo_with_branch() -> std::path::PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("fluid-review-{nanos}-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!(
+        "fluid-review-{initial}-{nanos}-{}",
+        std::process::id()
+    ));
     fs::create_dir_all(path.join(".fluid-coding")).expect("config dir");
     fs::write(
         path.join(".fluid-coding/project.json"),
@@ -61,22 +64,31 @@ fn repo_with_branch() -> std::path::PathBuf {
             .expect("git");
         assert!(status.success(), "git {args:?} failed");
     };
-    git(&["init", "-q", "-b", "main"]);
+    git(&["init", "-q", "-b", initial]);
     git(&["add", "a.txt"]);
     git(&["commit", "-q", "-m", "init"]);
     git(&["checkout", "-q", "-b", "1-first-task"]);
     fs::write(path.join("a.txt"), "two\n").expect("change");
     git(&["commit", "-q", "-am", "agent work"]);
-    git(&["checkout", "-q", "main"]);
+    git(&["checkout", "-q", initial]);
     path
 }
 
 #[tokio::test]
 async fn reviewing_a_branch_shows_its_committed_changes_until_main_is_back() {
+    review_against("main").await;
+}
+
+#[tokio::test]
+async fn a_master_repo_reviews_its_branches_against_master() {
+    review_against("master").await;
+}
+
+async fn review_against(initial: &str) {
     use crate::routes::test_support::{get_on, write_on};
     use axum::http::Method;
 
-    let path = repo_with_branch();
+    let path = repo_with_branch(initial);
     let state = crate::AppState::try_new_in(path.clone()).expect("state");
     let app = crate::app(state);
 
@@ -94,7 +106,7 @@ async fn reviewing_a_branch_shows_its_committed_changes_until_main_is_back() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["active"]["branch"], "1-first-task");
-    assert_eq!(body["active"]["base"], "main");
+    assert_eq!(body["active"]["base"], initial);
 
     let (_, changes) = get_on(&app, "/api/changes").await;
     assert!(changes["files"].to_string().contains("a.txt"), "{changes}");

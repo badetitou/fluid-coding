@@ -41,7 +41,7 @@ pub(crate) async fn install(
     let previous = current.clone();
     let tasks = previous.tasks.write().await;
     fields.tasks = tasks.values().cloned().collect();
-    *current = Arc::new(WorkspaceSnapshot::new(fields, "real"));
+    *current = Arc::new(WorkspaceSnapshot::new(fields, "real", target.base.clone()));
     drop(tasks);
     drop(current);
     let model_root = target.path.clone();
