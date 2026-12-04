@@ -3,7 +3,9 @@ import { Pill } from '../components/Pill';
 import { DEFAULT_THEME_ID } from '../themes/applyTheme';
 import { ThemeSelect } from '../themes/ThemeSelect';
 import { DefaultAgentPicker } from './DefaultAgentPicker';
+import { ForgePluginPicker } from './ForgePluginPicker';
 import { LlmProviderRow } from './LlmProviderRow';
+import { SegmentedRow } from './SegmentedRow';
 import type { GeneralSettingsController } from './useGeneralSettings';
 
 interface GeneralSettingsPanelProps {
@@ -25,6 +27,7 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setConfirmBranchDelete = () => undefined,
     changesViewMode = 'list',
     setChangesViewMode = () => undefined,
+    setForgePlugin = () => undefined,
     saving,
     saved,
     error,
@@ -38,42 +41,26 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     <div className="settings-panel-stack">
       <Panel title="Appearance" subtitle="machine-level · applied as you change it">
         <ThemeSelect value={theme ?? view.theme ?? DEFAULT_THEME_ID} onChange={setTheme} />
-        <div className="setting-row">
-          <span>Navigation bar</span>
-          <div className="segmented" role="group" aria-label="Navigation bar position">
-            {(['left', 'right'] as const).map((position) => (
-              <button
-                key={position}
-                type="button"
-                className="filter-btn"
-                data-active={railPosition === position}
-                aria-pressed={railPosition === position}
-                title={`Put the navigation rail on the ${position}`}
-                onClick={() => setRailPosition(position)}
-              >
-                {position === 'left' ? 'Left' : 'Right'}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="setting-row">
-          <span>Changes view</span>
-          <div className="segmented" role="group" aria-label="Changes view mode">
-            {(['list', 'tree'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className="filter-btn"
-                data-active={changesViewMode === mode}
-                aria-pressed={changesViewMode === mode}
-                title={mode === 'list' ? 'One row per changed file' : 'Group files by folder'}
-                onClick={() => setChangesViewMode(mode)}
-              >
-                {mode === 'list' ? 'List' : 'Tree'}
-              </button>
-            ))}
-          </div>
-        </div>
+        <SegmentedRow
+          label="Navigation bar"
+          ariaLabel="Navigation bar position"
+          options={[
+            { value: 'left', label: 'Left', title: 'Put the navigation rail on the left' },
+            { value: 'right', label: 'Right', title: 'Put the navigation rail on the right' },
+          ]}
+          value={railPosition}
+          onChange={setRailPosition}
+        />
+        <SegmentedRow
+          label="Changes view"
+          ariaLabel="Changes view mode"
+          options={[
+            { value: 'list', label: 'List', title: 'One row per changed file' },
+            { value: 'tree', label: 'Tree', title: 'Group files by folder' },
+          ]}
+          value={changesViewMode}
+          onChange={setChangesViewMode}
+        />
         <p className="settings-note">
           Theme tokens come from fluid’s design system, including both badetitou modes. The choice
           applies immediately and is stored outside the project.
@@ -121,6 +108,7 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
         command={view.effectiveCommand}
         onChange={select}
       />
+      <ForgePluginPicker choices={view.forgePlugins} onChange={setForgePlugin} />
       <Panel title="LLM providers" subtitle="machine-level · detected from PATH">
         <ul className="llm-provider-list">
           {view.providers.map((provider) => (

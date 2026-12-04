@@ -10,7 +10,10 @@ use fluid_core::{
 };
 use serde_json::Value;
 
-use crate::forge::{BoundForge, DevicePoll, DeviceStart, ForgeService, select::fetch_in};
+use crate::forge::{
+    BoundForge, DevicePoll, DeviceStart, ForgeService,
+    select::{Chosen, fetch_in},
+};
 
 fn plain(error: ForgeError) -> PluginError {
     match error {
@@ -32,7 +35,9 @@ impl ForgeService {
 
     pub(crate) async fn fetch(&self, request: &ForgeRequest) -> Result<ForgeResponse, PluginError> {
         let (registry, _) = crate::plugin_registry::builtin_registry(Some(self.plugins()), None);
-        fetch_in(self, &registry, request).await.map_err(plain)
+        fetch_in(self, &registry, request, &Chosen::new())
+            .await
+            .map_err(plain)
     }
 
     pub(crate) async fn create_issue(

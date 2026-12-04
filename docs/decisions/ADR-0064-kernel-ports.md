@@ -223,8 +223,8 @@ cannot be read fails the call instead of sending an empty change set. The call a
 its result names (`analysis/results`) once, when it builds, in parallel on their own threads and each under
 at most 5 s; a plugin that does not answer stays unbound with the reason. Open points: a View bound to a process result is listed in the review bar but unbound ("no
 renderer draws it"), as the web ships renderers for its four kinds only; `repository_slug` is matched on
-`config.host`, `issue_task` is not offered, and the routes still pick a Forge by `forge:<provider>`, so an
-installed process Forge is bound and callable through the registry but not yet chosen for an account.
+`config.host`, `issue_task` is not offered (so a process Forge shows no cards on the board). Choosing the Forge
+of an account came after R4g: see "Forge plugin per provider".
 
 ## WASM runtime (R4h)
 
@@ -258,6 +258,25 @@ the engine runs it. This supersedes the `wasm` tier of
 ADR-0013 ("worker or server", "validated JSON") for Analysis: the host is the server, the data is the R4g
 messages. Out: WASM on other ports (Forge, View, Tools), WASI, the component model, a plugin SDK crate; the web
 host for `wasm` stays undefined.
+
+## Forge plugin per provider
+
+An installed process Forge declares the provider it serves in `config.provider`, among the providers fluid
+knows; `ForgeKind` stays closed (`github`, `gitlab`). General settings gain `forgePlugins`, a map from provider
+slug to the plugin id chosen for it; an unset provider uses the built-in `forge:<slug>`, which is never
+stored. `forge/select.rs` stays the one place a plugin is picked: `plugin_id(kind, chosen)` reads the
+setting, and `bind`, `fetch` and `resolve_remote` all go through the same `pick`. A chosen plugin that is
+missing, unbound or declares another provider is a typed `ForgeError` and an `error` log, never a silent
+fallback to the built-in; the board's remote resolution returns it too, so the board shows the error instead
+of empty cards. Saving is checked against the registry: a plugin that is not bound or does not serve the
+provider, or an unknown provider, is a 400 with code `invalid_forge_plugin` and nothing is written. The
+settings view lists, per provider, the bound Forge plugins that serve it (built-in first), the effective
+`selected` id and an `error` when it cannot serve; the web shows the picker only when more than one plugin
+serves a provider, or when the saved choice is broken so it can be undone. Accounts and tokens are unchanged:
+the kernel store keeps them and lends one account's credentials to the chosen plugin for one call. A test
+selects the scripted `ref_forge.py` for `github` and asserts the board refresh and `listReviews` reach it and
+the token only arrives in the params. A process Forge still offers no `issue_task`, so the board lists no
+cards from it; mapping an issue to a task for a plugin stays open.
 
 ## Consequences
 

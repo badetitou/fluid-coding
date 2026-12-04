@@ -29,7 +29,7 @@ use crate::{
     plugin_registry,
 };
 
-const TOKEN: &str = "fake-task-token-5678";
+pub(super) const TOKEN: &str = "fake-task-token-5678";
 const KEY: &str = "github%3Abadetitou%2Ffluid%237";
 
 /// What a fake forge offers and answers; `calls` records what reached it.
@@ -197,7 +197,7 @@ impl ForgePort for Fake {
     }
 }
 
-fn temp(tag: &str) -> PathBuf {
+pub(super) fn temp(tag: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -227,7 +227,7 @@ fn git(dir: &Path, args: &[&str]) {
 
 /// A repo whose `origin` reads as `github.com/badetitou/fluid` but pushes to a local bare repo, with
 /// one extra branch, so a task branch can be pushed without any network.
-fn workspace(branch: &str) -> PathBuf {
+pub(super) fn workspace(branch: &str) -> PathBuf {
     let root = temp("task");
     let bare = temp("origin");
     git(&bare, &["init", "--bare", "-q"]);
@@ -265,7 +265,7 @@ fn workspace(branch: &str) -> PathBuf {
     root
 }
 
-async fn connect(state: &AppState, mock: Option<&MockServer>) {
+pub(super) async fn connect(state: &AppState, mock: Option<&MockServer>) {
     let input = match mock {
         Some(mock) => github_input(mock, TOKEN),
         None => serde_json::from_value(json!({

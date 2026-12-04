@@ -25,7 +25,7 @@ use tracing_subscriber::fmt::MakeWriter;
 
 use super::spec::ProcessSpec;
 
-pub(super) fn fixture_dir() -> PathBuf {
+pub(crate) fn fixture_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/process")
 }
 

@@ -83,6 +83,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         capture_gen_ai_content: Some(true),
         confirm_branch_delete: None,
         changes_view_mode: None,
+        forge_plugins: Default::default(),
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
     assert_eq!(settings.default_agent.as_deref(), Some("opencode"));
@@ -109,6 +110,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
         changes_view_mode: None,
+        forge_plugins: Default::default(),
     };
     assert!(apply_patch(&mut settings, &unknown).is_err());
     assert_eq!(settings.default_agent.as_deref(), Some("opencode"));
@@ -124,6 +126,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
         changes_view_mode: None,
+        forge_plugins: Default::default(),
     };
     assert!(apply_patch(&mut settings, &unknown_theme).is_err());
     assert_eq!(settings.theme, "badetitou-dark");
@@ -139,6 +142,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
         changes_view_mode: None,
+        forge_plugins: Default::default(),
     };
     assert!(apply_patch(&mut settings, &unknown_command_id).is_err());
 
@@ -162,6 +166,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
             capture_gen_ai_content: None,
             confirm_branch_delete: None,
             changes_view_mode: None,
+            forge_plugins: Default::default(),
         };
         assert!(apply_patch(&mut settings, &patch).is_err(), "{command}");
     }
@@ -178,6 +183,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
         changes_view_mode: None,
+        forge_plugins: Default::default(),
     };
     apply_patch(&mut settings, &clear).expect("clear");
     assert_eq!(settings.default_agent, None);
@@ -221,6 +227,7 @@ fn session_tracing_defaults_on_but_content_capture_defaults_off() {
         capture_gen_ai_content: Some(true),
         confirm_branch_delete: None,
         changes_view_mode: None,
+        forge_plugins: Default::default(),
         ..Default::default()
     };
     apply_patch(&mut settings, &patch).expect("valid patch");

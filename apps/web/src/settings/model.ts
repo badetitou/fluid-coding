@@ -7,6 +7,7 @@ import type {
   RailPosition,
   ThemeId,
 } from '@fluid-coding/contracts';
+import { applyForgePatch } from './forgeChoices';
 
 export type SettingsTab = 'general' | 'project' | 'agents';
 
@@ -142,6 +143,7 @@ export function applyPatchToView(
     captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
     confirmBranchDelete: patch.confirmBranchDelete ?? view.confirmBranchDelete,
     changesViewMode: patch.changesViewMode ?? view.changesViewMode,
+    forgePlugins: applyForgePatch(view.forgePlugins, patch),
     effectiveCommand: chosen?.command ?? 'claude-agent-acp',
   };
 }

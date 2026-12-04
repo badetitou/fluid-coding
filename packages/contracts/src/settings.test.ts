@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  forgeProviderViewSchema,
   generalSettingsPatchSchema,
   generalSettingsViewSchema,
   llmProviderIdSchema,
@@ -77,6 +78,25 @@ describe('settings wire contract', () => {
     expect(
       projectSettingsViewSchema.parse({ ...project, configured: false, id: null, repos: [] }),
     ).toMatchObject({ configured: false, repos: [] });
+  });
+
+  it('parses the shared forge plugin fixture and defaults to no choices', () => {
+    const fixture = load('settings-forge-plugins.json') as Record<string, unknown>;
+    const view = generalSettingsViewSchema.parse({ ...general, forgePlugins: fixture.view });
+    expect(view.forgePlugins.map((entry) => entry.selected)).toEqual(['refforge', 'forge:gitlab']);
+    expect(view.forgePlugins[0]?.plugins.map((plugin) => plugin.id)).toEqual([
+      'forge:github',
+      'refforge',
+    ]);
+    expect(generalSettingsViewSchema.parse(general).forgePlugins).toEqual([]);
+    expect(forgeProviderViewSchema.parse(fixture.unavailable).error).toContain('gone');
+    expect(generalSettingsPatchSchema.parse(fixture.patch).forgePlugins).toEqual({
+      github: 'refforge',
+      gitlab: null,
+    });
+    expect(
+      generalSettingsPatchSchema.safeParse({ forgePlugins: { gitea: 'x' } }).success,
+    ).toBe(false);
   });
 
   it('parses the shared project view fixture with its tags intact', () => {

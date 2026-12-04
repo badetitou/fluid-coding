@@ -7,6 +7,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use super::forge_view::ForgeProviderView;
 use super::model::{
     ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE,
     GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable, selected_command,
@@ -62,6 +63,9 @@ pub struct GeneralSettingsView {
     pub capture_gen_ai_content: bool,
     pub confirm_branch_delete: bool,
     pub changes_view_mode: ChangesViewMode,
+    /// The forge plugin choice per provider. `view` leaves it empty; the route fills it from the
+    /// registry.
+    pub forge_plugins: Vec<ForgeProviderView>,
 }
 
 pub fn view(
@@ -115,6 +119,7 @@ pub fn view(
         capture_gen_ai_content: settings.capture_gen_ai_content,
         confirm_branch_delete: settings.confirm_branch_delete,
         changes_view_mode: settings.changes_view_mode,
+        forge_plugins: Vec::new(),
     }
 }
 
