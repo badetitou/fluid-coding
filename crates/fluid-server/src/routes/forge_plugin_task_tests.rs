@@ -346,7 +346,7 @@ async fn closing_a_forge_task_reaches_the_plugin() {
 #[tokio::test]
 async fn merging_reaches_the_plugin_and_a_refusing_plugin_answers_422() {
     let fake = Fake::new();
-    let (app, _) = app_with(fake.clone(), "unused").await;
+    let (app, state) = app_with(fake.clone(), "unused").await;
     on_board(&app).await;
     let (status, body) = write_on(
         &app,
@@ -355,19 +355,37 @@ async fn merging_reaches_the_plugin_and_a_refusing_plugin_answers_422() {
         json!({ "column": "done" }),
     )
     .await;
-    // The merge reached the plugin. The follow-up board patch of a forge task is refused by the
-    // read-only rule that predates the port, so the status is not asserted here.
-    let _ = (status, body);
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["action"], "merge");
+    assert_eq!(body["task"]["status"], "done");
     assert!(
         fake.calls()
             .contains(&"merge_review badetitou/fluid 8".to_string())
     );
+    let workspace = state.workspace().await;
+    let moved = workspace
+        .tasks
+        .read()
+        .await
+        .get("github:badetitou/fluid#7")
+        .map(|task| task.status);
+    assert_eq!(moved, Some(fluid_core::TaskStatus::Done), "the card moved");
+    // Any other edit of a connected forge issue stays read-only.
+    let (status, body) = write_on(
+        &app,
+        Method::PATCH,
+        &format!("/api/tasks/{KEY}"),
+        json!({ "title": "Renamed" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("read-only"), "{body}");
 
     let refusing = Fake {
         offers_merge: false,
         ..Fake::new()
     };
-    let (app, _) = app_with(refusing, "unused").await;
+    let (app, state) = app_with(refusing, "unused").await;
     on_board(&app).await;
     let (status, body) = write_on(
         &app,
@@ -381,6 +399,15 @@ async fn merging_reaches_the_plugin_and_a_refusing_plugin_answers_422() {
         body.to_string().contains("does not support merging"),
         "{body}"
     );
+    // A failed merge moves nothing.
+    let workspace = state.workspace().await;
+    let status = workspace
+        .tasks
+        .read()
+        .await
+        .get("github:badetitou/fluid#7")
+        .map(|task| task.status);
+    assert_eq!(status, Some(fluid_core::TaskStatus::InReview));
 }
 
 #[tokio::test]

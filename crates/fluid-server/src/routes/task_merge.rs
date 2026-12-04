@@ -124,13 +124,24 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
             })
         })?;
     }
+    // The forge owns the issue, so this is not an edit of it: the reviews are merged and the card is
+    // shown as done on the board, as the archive route does after it closes the issue. The next forge
+    // refresh derives the card from the forge again. Every other edit stays read-only (`patch_local`).
     let workspace = state.workspace().await;
     let mut tasks = workspace.tasks.write().await;
-    let patch = TaskPatch {
-        status: Some(TaskStatus::Done),
-        ..Default::default()
-    };
-    super::task_local::patch_local(state, &mut tasks, key, &patch).await
+    let mut done = tasks
+        .get(key)
+        .cloned()
+        .ok_or_else(|| ApiError::not_found("task not found"))?;
+    done.apply(
+        &TaskPatch {
+            status: Some(TaskStatus::Done),
+            ..Default::default()
+        },
+        &crate::time::now_iso(),
+    );
+    tasks.upsert(done.clone());
+    Ok(done)
 }
 
 #[cfg(test)]
