@@ -35,6 +35,12 @@ describe('review display shapes', () => {
     expect(issues('groups whose layers do not sum to the top level', pluginGroupsSchema).join()).toMatch(/do not add up/);
   });
 
+  it('keep the delete-only files and the unplaced count of Change Shape', () => {
+    const sample = views.cases.find((item) => item.name === 'groups from change shape with delete-only files')?.data;
+    expect(pluginGroupsSchema.parse(sample)).toMatchObject({ deletedFiles: ['src/old/store.ts'], deletedShown: 1, deletedTotal: 1, unplacedFiles: 1 });
+    expect(pluginGroupsSchema.safeParse({ ...(sample as object), deletedShown: 5 }).success).toBe(false);
+  });
+
   it('keep an empty list with the scope it searched', () => {
     const none = views.cases.find((item) => item.name === 'annotations none found')?.data;
     expect(pluginAnnotationsSchema.parse(none)).toMatchObject({ annotations: [], shown: 0, total: 0 });

@@ -153,6 +153,39 @@ fn a_diff_that_only_deletes_lines_seeds_nothing_and_lists_the_file() {
     fs::remove_dir_all(root).expect("cleanup");
 }
 
+/// A changed file with no placed entity (here a README) is in no cell and `changed_keys` never reports
+/// it as an unplaced key: the change set must let Change Shape count it (`changed_files` minus the files
+/// of the cells and the deleted-only files), never lose it.
+#[test]
+fn a_changed_file_with_no_placed_entity_stays_countable_in_the_change_set() {
+    let root = repository("unplaced");
+    fs::write(
+        root.join("src/account/account.service.ts"),
+        "export class AccountService {\n  load(): number {\n    return 2;\n  }\n}\n",
+    )
+    .expect("edit placed");
+    fs::write(root.join("README.md"), "# Notes\n").expect("add file without entity");
+    git(&root, &["add", "README.md"]);
+    let index = ModelIndex::build(&root).expect("model");
+    let analysis = StructureAnalysis::compute(&index, "model:1");
+    let impact = analysis
+        .impact_response(&index, None)
+        .impact
+        .expect("impact");
+    assert_eq!(impact.changed_files, 2, "{impact:?}");
+    assert!(
+        impact.unplaced_keys.is_empty(),
+        "keys it owns are never unplaced"
+    );
+    let set = analysis.change_set(&index, impact, true);
+    let paths: Vec<&str> = set.entities.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(paths, ["src/account/account.service.ts"]);
+    assert_eq!(set.entities[0].layer, "business");
+    assert_eq!(set.changed_files, 2, "the README is counted by the total");
+    assert!(set.layers.iter().any(|layer| layer.id == "business"));
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
 /// Measurement, not a gate: impact on this repository for a 20-file and a several-hundred-file change.
 /// Run: `cargo test -p fluid-index --release impact_timing -- --ignored --nocapture`.
 #[test]

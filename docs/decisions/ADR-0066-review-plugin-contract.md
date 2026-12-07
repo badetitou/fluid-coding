@@ -97,6 +97,13 @@ Invariants:
 - A file appears in one cell only: the cell owning most of its changed entities, ties to the lexicographically
   first cell id. `files[].entities` counts the changed entities in that file.
 - Deleted files are not listed in `files`; they are reported apart by the impact answer (`deletedFiles`).
+- `GroupFile.entities` is the file's changed entities across all cells, not only those of the cell that lists
+  it. Do not sum it per cell; a cell's `counts.entities` is its own number.
+- Optional keys of `groups` (added by Change Shape, #291): `deletedFiles` (the delete-only files, sorted,
+  cut at `groupFiles`) with `deletedShown` and `deletedTotal`, and `unplacedFiles`, the changed files with an
+  added line but no placed entity (docs, config, unowned code). They are in no cell and are counted, so
+  `counts.files` never reads as the whole change: whole change = `counts.files + deletedTotal + unplacedFiles`.
+  The zod schema and the web view carry them; a plugin that does not report them leaves them out.
 - Order: layers in Structure layer order, cells by unviewed count descending then id, files by path.
 
 #### `annotations`

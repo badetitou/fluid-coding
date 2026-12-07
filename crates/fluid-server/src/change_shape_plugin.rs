@@ -44,19 +44,26 @@ impl ChangeShapePlugin {
     }
 }
 
-/// `indexing`, `failed` and `unsupported` are the kernel's to report, never an empty result.
-fn refused(header: &StructureHeader) -> PluginResult {
+/// `indexing`, `failed` and `unsupported` are the kernel's to report, never an empty result. A header
+/// that says `ready` without a change set is a bug, not an answer: it is a typed internal error.
+fn refused(header: &StructureHeader) -> Result<PluginResult, AnalysisError> {
     let state = match header.state {
         StructureState::Indexing => AnalysisState::Indexing,
-        StructureState::Ready => AnalysisState::Ready,
         StructureState::Unsupported => AnalysisState::Unsupported,
         StructureState::Failed => AnalysisState::Failed,
+        StructureState::Ready => {
+            tracing::error!(generation = %header.generation, "change shape: ready header without a change set");
+            return Err(AnalysisError::Internal {
+                code: Some("change_shape_no_change_set"),
+                message: "Structure is ready but returned no change set".into(),
+            });
+        }
     };
     let data = header.problem.as_ref().map_or(
         serde_json::Value::Null,
         |p| serde_json::json!({ "code": p.code, "message": p.message }),
     );
-    PluginResult { state, data }
+    Ok(PluginResult { state, data })
 }
 
 impl AnalysisPort for ChangeShapePlugin {
@@ -83,11 +90,12 @@ impl AnalysisPort for ChangeShapePlugin {
             );
             let set = match self.structure.change_set(&self.model, base).await {
                 Ok(set) => set,
-                Err(header) => return Ok(AnalysisOutput::Plugin(Box::new(refused(&header)))),
+                Err(header) => return Ok(AnalysisOutput::Plugin(Box::new(refused(&header)?))),
             };
             let shape = change_shape(
                 &set.entities,
                 &set.deleted_files,
+                set.changed_files,
                 &set.layers,
                 request.review_state.as_ref(),
                 &scope,

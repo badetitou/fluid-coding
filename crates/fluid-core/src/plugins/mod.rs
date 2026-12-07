@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod analysis;
 pub mod change_shape;
+mod change_shape_parts;
 #[cfg(test)]
 mod change_shape_tests;
 pub mod edit;

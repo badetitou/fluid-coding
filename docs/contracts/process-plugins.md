@@ -132,6 +132,9 @@ cellsShown, cellsTotal }], layersTotal }`. `progress` is `{ files, entities }`, 
 unviewed, total }` (exactly these keys, ADR-0065) summing to `total`; `progress.files.total == counts.files`,
 `progress.entities.total == counts.entities`; a parent's counts and progress are the sum of its children's when
 the children are all listed. `progress` is absent at every level or at none (no review state), never zero.
+`groups` may also carry `deletedFiles`, `deletedShown`, `deletedTotal` (files only trimmed or deleted, in no
+cell) and `unplacedFiles` (changed files with no placed entity, counted). `files[].entities` is the file's
+changed entities across all cells, not the cell's share: never sum it per cell.
 
 `annotations`: `{ view, scope, annotations: [{ id, path, side: "new"|"old", line, endLine?, kind:
 "chip"|"fold", label, detail?, foldReason?, confidence: "exact"|"likely"|"low", approximate, source }], shown,

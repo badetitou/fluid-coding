@@ -14,4 +14,17 @@ view: string, by: Array<string>,
 /**
  * What was grouped, for the empty case.
  */
-scope: string, counts: GroupCounts, progress?: GroupProgress, layers: Array<GroupLayer>, layersTotal: number, };
+scope: string, counts: GroupCounts, progress?: GroupProgress, layers: Array<GroupLayer>, layersTotal: number, 
+/**
+ * Files the change only trimmed or deleted: in no cell. Absent when the plugin does not report them.
+ */
+deletedFiles?: Array<string>, 
+/**
+ * `deleted_files.len()`; `deleted_total` is how many there were before the cut.
+ */
+deletedShown?: number, deletedTotal?: number, 
+/**
+ * Changed files with an added line but no placed entity (docs, config, unowned code): counted, in
+ * no cell, so the cell file totals never read as the whole change.
+ */
+unplacedFiles?: number, };

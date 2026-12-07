@@ -66,9 +66,13 @@ SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed o
 | classify + matrix (members, kind edges) + graph | about 32 ms, 361 cells | < 150 ms |
 | Impact of a change set (`structure_model::impact`, 3 hops) | 25 ms for a 33-file change, 59 ms for 308 files, 156 ms for 1,033 files (diff plus propagation, release; ignored test `impact_timing_on_this_repository`) | < 50 ms on a 20-file change |
 
-Change Shape (`change-shape.groups`, #291) adds only a pure grouping over the impact's changed entities. Budget
-test `a_thousand_changed_files_stay_within_the_caps_and_budget` (fluid-core): 1,000 changed files over 700
-cells give at most 500 cells and 200 files per cell, an answer under 256 KiB, built in under 100 ms (debug).
+Change Shape (`change-shape.groups`, #291) adds a pure grouping over the impact's changed entities (3 per
+file here). Budget < 10 ms for 1,000 changed files. Release timing, ignored test
+`change_shape_timing_for_a_thousand_files` (`cargo test -p fluid-core --release change_shape_timing --
+--ignored --nocapture`): 1,000 files over 700 cells 3.5 ms without review and 3.3 ms with one (85 KB and
+174 KB of JSON); 1,000 files in one cell 1.3 / 1.5 ms; 1,000 files over 30 layers 2.1 ms. The non-ignored
+tests assert the caps (20 layers, 500 cells, 200 files per cell, "N of M" counts, answer under 1 MiB) for
+all three shapes. The impact call it sits on is the 156 ms row above.
 
 The bundle check is `node scripts/check-bundle.mjs` after `pnpm build` (143.3 KiB of 160 KiB at R4e).
 

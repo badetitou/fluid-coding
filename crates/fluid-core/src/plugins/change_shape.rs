@@ -2,15 +2,14 @@
 //! then cell, with the review progress of each group. Pure: the server hands in the placed entities,
 //! the layer order and the review state. The per-status roll-up is `review_rollup` (ADR-0065), not a
 //! second copy of it. Connected components are not a grouping here (they fail at scale).
+//!
+//! `GroupFile.entities` is the file's changed entities across all cells, not only those of the cell
+//! that lists it: summing it per cell double counts. Use `counts.entities` of a cell for that.
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
-
-use super::{
-    GroupCell, GroupCounts, GroupFile, GroupFileState, GroupLayer, GroupProgress, PluginGroups,
-    StatusCounts,
-};
+use super::change_shape_parts::{assign_files, file_state, len, status_counts, sum};
+use super::{GroupCell, GroupCounts, GroupFile, GroupLayer, GroupProgress, PluginGroups};
 use crate::{
     ReviewCounts, ReviewLayerRollup, ReviewState, ReviewStatus, ReviewedEntity, StructureLayer,
     review_rollup,
@@ -23,105 +22,18 @@ pub const GROUP_LAYERS: usize = 20;
 pub const GROUP_CELLS: usize = 500;
 pub const GROUP_FILES: usize = 200;
 
-/// The answer of `change-shape.groups`: the `groups` shape plus the delete-only files, in their own
-/// list. Extra keys stay under "Raw data" in the renderer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChangeShape {
-    #[serde(flatten)]
-    pub groups: PluginGroups,
-    /// Files the change only trimmed or deleted: they seed no entity and are in no cell.
-    pub deleted_files: Vec<String>,
-    pub deleted_shown: u32,
-    pub deleted_total: u32,
-}
-
-fn status_counts(counts: ReviewCounts) -> StatusCounts {
-    StatusCounts {
-        viewed: counts.viewed,
-        skimmed: counts.skimmed,
-        changed: counts.changed,
-        unviewed: counts.unviewed,
-        total: counts.total,
-    }
-}
-
-fn file_state(status: ReviewStatus) -> GroupFileState {
-    match status {
-        ReviewStatus::Unviewed => GroupFileState::Unviewed,
-        ReviewStatus::Viewed => GroupFileState::Viewed,
-        ReviewStatus::Skimmed => GroupFileState::Skimmed,
-        ReviewStatus::Changed => GroupFileState::Changed,
-    }
-}
-
-fn len(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
-}
-
-/// Each file goes to the cell owning most of its changed entities, ties to the first cell id.
-/// Returns `(layer, cell) -> [(path, changed entities in the file)]`, files by path.
-fn assign_files(entities: &[ReviewedEntity]) -> BTreeMap<(String, String), Vec<(String, u32)>> {
-    // path -> cell id -> (layer, cell, entities of the file in that cell)
-    type Owners<'a> = BTreeMap<String, (&'a str, &'a str, u32)>;
-    let mut per_file: BTreeMap<&str, Owners> = BTreeMap::new();
-    for entity in entities {
-        let id = format!("{}:{}", entity.layer, entity.cell);
-        per_file
-            .entry(&entity.path)
-            .or_default()
-            .entry(id)
-            .or_insert((&entity.layer, &entity.cell, 0))
-            .2 += 1;
-    }
-    let mut cells: BTreeMap<(String, String), Vec<(String, u32)>> = BTreeMap::new();
-    for (path, owners) in per_file {
-        let total = owners.values().map(|owner| owner.2).sum();
-        // Owners iterate by cell id: replacing only on a strictly larger count keeps the first on a tie.
-        let mut best: Option<(&str, &str, u32)> = None;
-        for &owner in owners.values() {
-            if best.is_none_or(|held| owner.2 > held.2) {
-                best = Some(owner);
-            }
-        }
-        if let Some((layer, cell, _)) = best {
-            cells
-                .entry((layer.to_string(), cell.to_string()))
-                .or_default()
-                .push((path.to_string(), total));
-        }
-    }
-    cells
-}
-
-fn sum(parts: impl Iterator<Item = StatusCounts>) -> StatusCounts {
-    parts.fold(
-        StatusCounts {
-            viewed: 0,
-            skimmed: 0,
-            changed: 0,
-            unviewed: 0,
-            total: 0,
-        },
-        |a, b| StatusCounts {
-            viewed: a.viewed + b.viewed,
-            skimmed: a.skimmed + b.skimmed,
-            changed: a.changed + b.changed,
-            unviewed: a.unviewed + b.unviewed,
-            total: a.total + b.total,
-        },
-    )
-}
-
 /// Groups the changed `entities` by layer then cell. `layers` gives Structure's layer order and labels
-/// (an unknown layer, such as `unplaced`, goes last). Without `review` there is no `progress` anywhere.
+/// (an unknown layer, such as `unplaced`, goes last). `changed_files` is the size of the whole change
+/// (deleted-only files included): the files in no cell are counted as `unplacedFiles`, never dropped
+/// from the totals. Without `review` there is no `progress` anywhere.
 pub fn change_shape(
     entities: &[ReviewedEntity],
     deleted_files: &[String],
+    changed_files: u32,
     layers: &[StructureLayer],
     review: Option<&ReviewState>,
     scope: &str,
-) -> ChangeShape {
+) -> PluginGroups {
     let known: BTreeMap<&str, ReviewStatus> = review
         .map(|review| {
             review
@@ -192,14 +104,18 @@ pub fn change_shape(
                 files: listed,
             });
     }
-    assemble(
-        built,
-        &rollups.layers,
-        layers,
-        review.is_some(),
-        deleted_files,
-        scope,
-    )
+    let mut groups = assemble(built, &rollups.layers, layers, review.is_some(), scope);
+    let mut deleted = deleted_files.to_vec();
+    deleted.sort();
+    let deleted_total = len(deleted.len());
+    deleted.truncate(GROUP_FILES);
+    let in_cells = groups.counts.files;
+    groups.deleted_shown = Some(len(deleted.len()));
+    groups.deleted_total = Some(deleted_total);
+    groups.deleted_files = Some(deleted);
+    groups.unplaced_files =
+        Some(changed_files.saturating_sub(deleted_total.saturating_add(in_cells)));
+    groups
 }
 
 fn unviewed(cell: &GroupCell) -> u32 {
@@ -212,9 +128,8 @@ fn assemble(
     layer_rollups: &[ReviewLayerRollup],
     layers: &[StructureLayer],
     reviewed: bool,
-    deleted_files: &[String],
     scope: &str,
-) -> ChangeShape {
+) -> PluginGroups {
     let position = |id: &str| {
         layers
             .iter()
@@ -281,22 +196,17 @@ fn assemble(
             .filter_map(|(_, progress)| *progress)
             .map(|progress| progress.entities)),
     });
-    let mut deleted = deleted_files.to_vec();
-    deleted.sort();
-    let deleted_total = len(deleted.len());
-    deleted.truncate(GROUP_FILES);
-    ChangeShape {
-        groups: PluginGroups {
-            view: "groups".into(),
-            by: vec!["layer".into(), "cell".into()],
-            scope: scope.into(),
-            counts,
-            progress,
-            layers: out,
-            layers_total,
-        },
-        deleted_shown: len(deleted.len()),
-        deleted_total,
-        deleted_files: deleted,
+    PluginGroups {
+        view: "groups".into(),
+        by: vec!["layer".into(), "cell".into()],
+        scope: scope.into(),
+        counts,
+        progress,
+        layers: out,
+        layers_total,
+        deleted_files: None,
+        deleted_shown: None,
+        deleted_total: None,
+        unplaced_files: None,
     }
 }

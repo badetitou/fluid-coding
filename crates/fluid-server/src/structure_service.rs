@@ -10,7 +10,7 @@ use fluid_core::{
     StructureGraphResponse, StructureHeader, StructureImpactResponse, StructureMatrixResponse,
     StructureProblem, StructureState,
 };
-use fluid_index::{StructureAnalysis, structure_header};
+use fluid_index::{ChangeSet, StructureAnalysis, structure_header};
 use tokio::sync::Mutex;
 
 use crate::{
@@ -233,13 +233,6 @@ impl StructureService {
     }
 }
 
-/// What Change Shape groups.
-pub(crate) struct ChangeSet {
-    pub(crate) entities: Vec<fluid_core::ReviewedEntity>,
-    pub(crate) deleted_files: Vec<String>,
-    pub(crate) layers: Vec<fluid_core::StructureLayer>,
-}
-
 /// Puts each changed key in its cell and file. Blocking Model reads run off the async threads.
 async fn place(
     index: Shared,
@@ -248,41 +241,8 @@ async fn place(
     with_unplaced: bool,
 ) -> Option<ChangeSet> {
     tokio::task::spawn_blocking(move || {
-        let mut owner = HashMap::new();
-        for cell in analysis.cells() {
-            for member in &cell.members {
-                owner.insert(member.as_str(), (cell.layer.as_str(), cell.domain.as_str()));
-            }
-        }
         let index = index.lock().ok()?;
-        let path_of = |key: &str| Some(index.model().by_key(key)?.file()?.to_string());
-        let mut entities: Vec<_> = impact
-            .changed_entities
-            .iter()
-            .filter_map(|key| {
-                let (layer, cell) = owner.get(key.as_str())?;
-                Some(fluid_core::ReviewedEntity {
-                    layer: layer.to_string(),
-                    cell: cell.to_string(),
-                    path: path_of(key)?,
-                })
-            })
-            .collect();
-        if with_unplaced {
-            let unplaced = impact.unplaced_keys.iter().filter_map(|key| {
-                Some(fluid_core::ReviewedEntity {
-                    layer: fluid_core::UNPLACED.into(),
-                    cell: fluid_core::UNPLACED.into(),
-                    path: path_of(key)?,
-                })
-            });
-            entities.extend(unplaced);
-        }
-        Some(ChangeSet {
-            entities,
-            deleted_files: impact.deleted_files,
-            layers: analysis.layers().to_vec(),
-        })
+        Some(analysis.change_set(&index, impact, with_unplaced))
     })
     .await
     .ok()?
