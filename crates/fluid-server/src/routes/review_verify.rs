@@ -144,8 +144,18 @@ fn busy() -> ApiError {
 
 pub(crate) async fn post(
     State(state): State<AppState>,
+    surface: Option<axum::Extension<crate::Surface>>,
     Json(request): Json<VerifyRequest>,
 ) -> Result<Json<VerifyResponse>, ApiError> {
+    // Verification runs the project's test command and an agent: this computer only. No surface marker
+    // is treated as the network (fail closed).
+    let surface = surface.map_or(crate::Surface::Lan, |axum::Extension(surface)| surface);
+    if surface == crate::Surface::Lan {
+        return Err(ApiError::forbidden(
+            "finding verification can only be started from this computer",
+        )
+        .with_code("loopback_only"));
+    }
     respond(&state, request, None, &state.inner.verify_gate)
         .await
         .map(Json)

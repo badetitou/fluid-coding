@@ -330,3 +330,19 @@ async fn the_loopback_surface_can_still_set_it() {
         .expect("request");
     assert_eq!(call(&loopback, local).await.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn a_paired_device_cannot_start_a_finding_verification() {
+    let (app, secret) = paired().await;
+    let body = r#"{"answer":{"view":"findings","scope":"s","findings":[],"shown":0,"total":0,"rules":[]}}"#;
+    let response = call(
+        &app,
+        project_request("POST", "/api/review/verify", body, &secret),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let bytes = axum::body::to_bytes(response.into_body(), 10_000)
+        .await
+        .expect("body");
+    assert!(String::from_utf8_lossy(&bytes).contains("loopback_only"));
+}

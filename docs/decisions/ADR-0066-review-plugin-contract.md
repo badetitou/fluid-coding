@@ -458,11 +458,13 @@ agent's own opinion is never an input.
   execution. It is edited in `.fluid-coding/project.json` or through `PATCH` or `POST /api/projects` on the
   loopback listener only: each request carries the listener it came in on, and the handlers refuse a typed
   `settings.verification` on the paired-LAN surface (ADR-0049) with 403 `loopback_only` (no second parse of
-  the body). A create or setup that omits `verification` keeps the one on file. Agent edits
-  (`/api/edits/*`) refuse any path under `.git/` or `.fluid-coding/`, so an agent or a paired device cannot
-  write the project file or a git hook that way. Neither the request
-  body of `verify` nor a finding can name a command. Anyone who can write the project file already has code
-  execution on the machine; verification adds nothing for them.
+  the body). A create or setup that omits `verification` keeps the one on file only for the same root (a moved id starts empty). Agent edits
+  (`/api/edits/*`) refuse, as a deny-list and not an exhaustive guarantee, any path with a `.git`,
+  `.fluid-coding` or `.fluid` segment (any case), `.mcp.json`, `.claude/settings.json`,
+  `.claude/settings.local.json`, and any path through an existing symlink. Other files can still make code run
+  (package scripts, build files, git config includes); this list closes the places the server itself executes
+  or reads as config, and makes no code-execution guarantee. `POST /api/review/verify` is also loopback-only
+  (403 `loopback_only` on the paired-LAN surface): it runs the test command and an agent.
 - **Errors (`error.code`).** `timeout` (agent turn, test run, or total budget), `agent_unavailable`,
   `no_test_command`, `test_infra_error`.
 - **Limits.** Uncommitted work in the reviewed checkout is not tested. Scratch worktrees hold no installed

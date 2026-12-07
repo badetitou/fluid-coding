@@ -130,6 +130,11 @@ impl WorktreeReader {
             }
             known.insert(path.to_string());
         }
+        if !dot_git_is_intact(self.path(), &self.admin) {
+            return Ok(Some(
+                "the worktree's .git file was changed or removed".into(),
+            ));
+        }
         let mut seen = 0_usize;
         let mut extras = Vec::new();
         walk(self.path(), self.path(), &known, &mut seen, &mut extras);
@@ -151,7 +156,8 @@ impl WorktreeReader {
 }
 
 /// Collects files (and symlinks) under `dir` that are not in `known`; never follows a symlink and skips
-/// the top-level `.git`.
+/// the top-level `.git`. Fails closed: anything it cannot read or name is reported as an extra, so an I/O
+/// error can never read as "nothing there".
 fn walk(
     root: &Path,
     dir: &Path,
@@ -159,20 +165,30 @@ fn walk(
     seen: &mut usize,
     extras: &mut Vec<String>,
 ) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            extras.push(format!("{} (unreadable: {error})", dir.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
         *seen += 1;
         if *seen > MAX_WALK {
             return;
         }
+        let Ok(entry) = entry else {
+            extras.push(format!("an unreadable entry in {}", dir.display()));
+            continue;
+        };
         let path = entry.path();
         let Ok(relative) = path.strip_prefix(root) else {
+            extras.push(format!("{} (outside the worktree)", path.display()));
             continue;
         };
         let relative = relative.to_string_lossy().replace('\\', "/");
         let Ok(kind) = entry.file_type() else {
+            extras.push(format!("{relative} (type unreadable)"));
             continue;
         };
         if kind.is_dir() {
@@ -183,6 +199,17 @@ fn walk(
             extras.push(relative);
         }
     }
+}
+
+/// The top-level `.git` must be a regular file naming exactly the recorded admin directory.
+fn dot_git_is_intact(worktree: &Path, admin: &Path) -> bool {
+    let dot_git = worktree.join(".git");
+    let regular = std::fs::symlink_metadata(&dot_git).is_ok_and(|meta| meta.is_file());
+    let named = std::fs::read_to_string(&dot_git)
+        .ok()
+        .and_then(|text| text.trim().strip_prefix("gitdir: ").map(str::to_string))
+        .and_then(|path| std::fs::canonicalize(path).ok());
+    regular && named.is_some() && named == std::fs::canonicalize(admin).ok()
 }
 
 #[cfg(test)]

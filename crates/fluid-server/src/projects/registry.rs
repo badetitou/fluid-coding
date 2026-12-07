@@ -165,11 +165,15 @@ impl ProjectRegistry {
         let id = request.id.clone();
         let active_repo = request.active_repo.clone();
         let mut manifest = request.into_manifest();
-        // A create or setup that does not mention `verification` must not wipe the one on file.
+        // A create or setup that does not mention `verification` must not wipe the one on file, but only
+        // for the same checkout: a test command is trusted for the root it was written for, never carried
+        // over to another root under the same id.
         if manifest.settings.verification.is_none() {
+            let same_root = root.to_string_lossy();
             manifest.settings.verification = self
                 .projects
                 .get(&id)
+                .filter(|existing| existing.workspace_root == same_root)
                 .and_then(|existing| existing.settings.verification.clone());
         }
         let project =

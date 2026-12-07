@@ -75,6 +75,12 @@ fn a_rewritten_dot_git_file_does_not_redirect_the_reads() {
         .expect("pinned to the recorded admin dir");
     assert_eq!(changed.len(), 1);
     assert_eq!(changed[0].path, "new_test.sh");
+    let reason = wt
+        .reader()
+        .audit(&["new_test.sh".into()])
+        .expect("audit")
+        .expect("refused");
+    assert!(reason.contains(".git file"), "{reason}");
     drop(wt);
     fs::remove_dir_all(repo).expect("cleanup");
 }
@@ -141,6 +147,25 @@ fn skip_worktree_entries_refuse_the_attempt() {
     );
     let reason = wt.reader().audit(&[]).expect("audit").expect("refused");
     assert!(reason.contains("skip-worktree"), "{reason}");
+    drop(wt);
+    fs::remove_dir_all(repo).expect("cleanup");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_unreadable_directory_is_an_extra_not_an_empty_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repo();
+    let wt = worktree(&repo);
+    let locked = wt.path().join("locked");
+    fs::create_dir_all(&locked).expect("dir");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("chmod");
+    let found = wt.reader().audit(&[]).expect("audit");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("restore");
+    // A process that ignores permissions (root) can read it; then there is simply nothing in it.
+    if let Some(reason) = found {
+        assert!(reason.contains("unreadable"), "{reason}");
+    }
     drop(wt);
     fs::remove_dir_all(repo).expect("cleanup");
 }

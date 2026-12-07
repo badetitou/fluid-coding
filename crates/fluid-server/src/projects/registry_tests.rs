@@ -173,6 +173,32 @@ fn a_settings_patch_keeps_the_verification_block_it_does_not_mention() {
         })
         .expect("upsert again");
     assert_eq!(again.settings.verification, Some(verification));
+
+    // The same id on another root starts from nothing: the command was trusted for the first root only.
+    let elsewhere = sandbox.root.join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("dir");
+    let moved = registry
+        .upsert(CreateProjectRequest {
+            id: "atlas".into(),
+            name: "Atlas moved".into(),
+            root: elsewhere.to_string_lossy().to_string(),
+            kind: ProjectKind::Local,
+            pharo_config: None,
+            repos: vec![Repo {
+                key: "web".into(),
+                path: Some(".".into()),
+                remote_url: None,
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            }],
+            settings: fluid_core::ProjectSettings::default(),
+            relations: Vec::new(),
+            active_repo: None,
+        })
+        .expect("upsert elsewhere");
+    assert_eq!(moved.settings.verification, None);
 }
 
 #[test]
