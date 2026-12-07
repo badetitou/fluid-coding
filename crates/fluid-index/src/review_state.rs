@@ -124,7 +124,7 @@ pub fn save(project_root: &Path, state: &StoredState) -> Result<(), ReviewStateE
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
-fn atomic_write(target: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn atomic_write(target: &Path, text: &str) -> std::io::Result<()> {
     let dir = target
         .parent()
         .ok_or_else(|| std::io::Error::other("no parent directory"))?;

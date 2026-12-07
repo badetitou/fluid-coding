@@ -1,0 +1,131 @@
+{
+  "ledger": {
+    "version": 1,
+    "revision": 3,
+    "recovered": false,
+    "blindFirst": true,
+    "rules": [
+      {
+        "rule": "agent.style",
+        "useful": 1,
+        "notUseful": 4,
+        "notAProblem": 0,
+        "total": 5,
+        "notUsefulRate": 0.8,
+        "probation": "probation",
+        "reason": "4 of 5 verdicts on this rule were \"not useful\" (probation from 60% over at least 5 verdicts)"
+      },
+      {
+        "rule": "agent.correctness",
+        "useful": 2,
+        "notUseful": 0,
+        "notAProblem": 1,
+        "total": 3,
+        "notUsefulRate": 0.0,
+        "probation": "active",
+        "reason": null
+      }
+    ],
+    "entries": [
+      {
+        "findingId": "f-7c1d",
+        "rule": "agent.correctness",
+        "repeatKey": "agent.correctness:rotateSession:expired-rotated",
+        "verdict": "useful",
+        "at": "2026-12-07T09:00:00Z"
+      },
+      {
+        "findingId": "f-9a02",
+        "rule": "agent.correctness",
+        "repeatKey": "agent.correctness:parse:empty-ok",
+        "verdict": "notAProblem",
+        "at": "2026-12-07T09:01:00Z"
+      }
+    ]
+  },
+  "view": {
+    "scope": "agent review of 14 files, 3 rules",
+    "blindFirst": true,
+    "findings": [
+      {
+        "id": "f-7c1d",
+        "path": "src/session/rotate.ts",
+        "side": "new",
+        "line": 31,
+        "kind": "chip",
+        "label": "Expired session is rotated, not rejected",
+        "confidence": "exact",
+        "approximate": false,
+        "source": "agent",
+        "rule": "agent.correctness",
+        "ruleSummary": "Behaviour differs from the stated intent of the change",
+        "state": "verified",
+        "repeatKey": "agent.correctness:rotateSession:expired-rotated"
+      }
+    ],
+    "shown": 1,
+    "total": 2,
+    "rules": [
+      {
+        "rule": "agent.correctness",
+        "shown": 1,
+        "total": 1,
+        "feedback": {
+          "rule": "agent.correctness",
+          "useful": 2,
+          "notUseful": 0,
+          "notAProblem": 1,
+          "total": 3,
+          "notUsefulRate": 0.0,
+          "probation": "active",
+          "reason": null
+        },
+        "collapsedReason": null,
+        "sample": []
+      },
+      {
+        "rule": "agent.style",
+        "shown": 0,
+        "total": 1,
+        "feedback": {
+          "rule": "agent.style",
+          "useful": 1,
+          "notUseful": 4,
+          "notAProblem": 0,
+          "total": 5,
+          "notUsefulRate": 0.8,
+          "probation": "probation",
+          "reason": "4 of 5 verdicts on this rule were \"not useful\" (probation from 60% over at least 5 verdicts)"
+        },
+        "collapsedReason": "4 of 5 verdicts on this rule were \"not useful\" (probation from 60% over at least 5 verdicts)",
+        "sample": [
+          {
+            "id": "f-3b10",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 12,
+            "kind": "chip",
+            "label": "Prefer a named constant",
+            "confidence": "low",
+            "approximate": false,
+            "source": "agent",
+            "rule": "agent.style",
+            "ruleSummary": "Style nit",
+            "state": "unverified",
+            "repeatKey": "agent.style:rotate:magic-number"
+          }
+        ]
+      }
+    ],
+    "withheld": [{ "path": "src/auth/login.ts", "count": 2 }],
+    "dismissed": 1,
+    "dismissedKeys": [
+      {
+        "rule": "agent.correctness",
+        "repeatKey": "agent.correctness:parse:empty-ok",
+        "count": 1,
+        "findingIds": ["f-9a02"]
+      }
+    ]
+  }
+}

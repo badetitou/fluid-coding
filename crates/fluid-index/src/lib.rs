@@ -10,6 +10,10 @@ mod changes;
 mod branch;
 mod branch_delete;
 mod git;
+mod ledger;
+pub use ledger::{
+    LedgerError, Loaded as LoadedLedger, ledger_file, load as load_ledger, save as save_ledger,
+};
 mod merge;
 mod push;
 mod review_state;

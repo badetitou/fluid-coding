@@ -174,7 +174,7 @@ export const pluginAnnotationsSchema = z
 
 export const findingStateSchema = z.enum(['verified', 'grounded', 'unverified']);
 
-const findingSchema = annotationBase.extend({
+export const findingSchema = annotationBase.extend({
   rule: z.string().min(1),
   ruleSummary: z.string(),
   state: findingStateSchema,
