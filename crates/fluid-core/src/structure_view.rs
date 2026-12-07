@@ -201,6 +201,10 @@ pub struct StructureGraph {
     /// Counts before the node and edge caps; larger than the lists when truncated.
     pub total_nodes: u32,
     pub total_edges: u32,
+    /// The project's show-all setting was on: the graph holds every node and edge, no cap applied.
+    pub show_all_nodes: bool,
+    /// The cap cut the graph: a list is shorter than its total. Always `false` with `show_all_nodes`.
+    pub capped: bool,
 }
 
 /// `GET /api/structure/graph`.

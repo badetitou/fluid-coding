@@ -57,6 +57,8 @@ mod model_snapshot;
 mod plugin_store;
 mod structure_analysis;
 mod structure_change;
+#[cfg(test)]
+mod structure_graph_tests;
 mod structure_impact;
 mod structure_rules;
 #[cfg(test)]

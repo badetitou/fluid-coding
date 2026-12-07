@@ -12,7 +12,7 @@ fn structure_matrix(c: &mut Criterion) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let index = ModelIndex::build(&root).expect("model");
     let status = index.status("bench", None);
-    let analysis = StructureAnalysis::compute(&index, "bench");
+    let analysis = StructureAnalysis::compute(&index, "bench", false);
     let cells = analysis
         .matrix_response()
         .matrix
@@ -25,7 +25,7 @@ fn structure_matrix(c: &mut Criterion) {
         analysis.header().state
     );
     c.bench_function("structure_classify_matrix_graph", |b| {
-        b.iter(|| StructureAnalysis::compute(&index, "bench"));
+        b.iter(|| StructureAnalysis::compute(&index, "bench", false));
     });
 }
 

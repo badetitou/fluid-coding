@@ -9,4 +9,12 @@ export type StructureGraph = { nodes: Array<StructureNode>, edges: Array<Structu
 /**
  * Counts before the node and edge caps; larger than the lists when truncated.
  */
-totalNodes: number, totalEdges: number, };
+totalNodes: number, totalEdges: number, 
+/**
+ * The project's show-all setting was on: the graph holds every node and edge, no cap applied.
+ */
+showAllNodes: boolean, 
+/**
+ * The cap cut the graph: a list is shorter than its total. Always `false` with `show_all_nodes`.
+ */
+capped: boolean, };

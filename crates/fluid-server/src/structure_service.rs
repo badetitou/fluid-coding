@@ -89,7 +89,7 @@ impl StructureService {
         let (wanted, shared) = (generation.clone(), index.clone());
         let computed = tokio::task::spawn_blocking(move || {
             let index = shared.lock().ok()?;
-            Some(StructureAnalysis::compute(&index, &wanted))
+            Some(StructureAnalysis::compute(&index, &wanted, false))
         })
         .await;
         let Ok(Some(analysis)) = computed else {
