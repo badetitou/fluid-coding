@@ -68,7 +68,7 @@ pub(crate) fn repo_for(project: &Project, file: &FilePatch) -> Result<String, Ed
 
 /// Directories no edit may write under, in any path segment, case-insensitively: git internals (hooks run as
 /// the user), the project's own config and caches (`.fluid-coding/project.json` holds the test command) and
-/// the plugin and tool config the server or an agent executes (`.fluid`, `.claude/hooks`).
+/// the plugin and tool config the server or an agent executes (`.fluid`); `.claude/hooks` and `.claude/commands` are not covered.
 const PROTECTED_SEGMENTS: &[&str] = &[".git", ".fluid-coding", ".fluid"];
 
 /// Files that configure something executed (MCP servers, agent hooks), matched on the whole repo-relative
