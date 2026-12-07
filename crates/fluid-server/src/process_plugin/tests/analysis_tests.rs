@@ -183,6 +183,47 @@ async fn the_plugin_lists_its_results_and_answers_one_over_the_model_snapshot() 
 }
 
 #[tokio::test]
+async fn the_review_state_is_sent_when_present_and_omitted_when_absent() {
+    use fluid_core::{ReviewState, ReviewStateFile, ReviewStatus, ReviewTotals};
+    let (root, model) = ready_model("review-state").await;
+    let analysis = plugin("ok", &model);
+    let none = data(
+        analysis
+            .run(AnalysisRequest::new("refstats.report"))
+            .await
+            .expect("answer"),
+    );
+    assert!(none.get("reviewState").is_none());
+    let review = ReviewState {
+        revision: 3,
+        totals: ReviewTotals {
+            files: 1,
+            viewed: 1,
+            ..ReviewTotals::default()
+        },
+        files: vec![ReviewStateFile {
+            path: "src/a.rs".into(),
+            status: ReviewStatus::Viewed,
+        }],
+    };
+    let sent = data(
+        analysis
+            .run(AnalysisRequest::new("refstats.report").with_review(Some(review)))
+            .await
+            .expect("answer"),
+    );
+    assert_eq!(
+        sent["reviewState"],
+        json!({
+            "revision": 3,
+            "totals": { "files": 1, "unviewed": 0, "viewed": 1, "skimmed": 0, "changed": 0 },
+            "files": [{ "path": "src/a.rs", "status": "viewed" }],
+        })
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn the_snapshot_is_written_once_per_model_version_and_reused() {
     let (root, model) = ready_model("once").await;
     let first = match export(&model, None).await.expect("export") {

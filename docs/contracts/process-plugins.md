@@ -74,6 +74,13 @@ the process once); a plugin that does not answer stays unbound. These are the na
 - `result`: the full name asked for. `root`: the checkout the Model describes. `base`: the review base,
   absent for the working tree against `HEAD`. `changedPaths`: paths relative to `root` the change set
   touches (dirty paths, or the files of `git diff <base>`), sorted.
+- `reviewState` (optional): the reviewer's progress on the change, read-only. Absent when no review
+  target is active (the working tree against `HEAD`), and a plugin must still answer then. Shape:
+  `{ "revision": 3, "totals": { "files": 2, "unviewed": 1, "viewed": 1, "skimmed": 0, "changed": 0 },
+  "files": [{ "path": "src/a.rs", "status": "viewed" }] }`, with `status` one of `unviewed`, `viewed`,
+  `skimmed`, `changed` (ADR-0065) and one entry per changed path. Marks, hashes and times are not sent;
+  a plugin cannot write review state. The kernel keys cached answers on `revision` as well as `base`
+  (ADR-0066).
 - `modelSnapshot`: path of a file in `model-core`'s own JSON serialization (`{ entities, relations }`,
   see `model-core` `serial.rs`), under `.fluid-coding/cache/model/`. It is written once per Model
   version (atomically: temp file, then rename) and reused by every call on that version; a new version

@@ -73,6 +73,42 @@ async fn the_reference_module_computes_its_report_from_the_inline_snapshot() {
 }
 
 #[tokio::test]
+async fn the_review_state_travels_inline_when_present_and_is_omitted_when_absent() {
+    use fluid_core::{ReviewState, ReviewStateFile, ReviewStatus, ReviewTotals};
+    let (root, model) = ready_model("wasm-review").await;
+    let bytes = fs::read(ref_module()).expect("the checked-in reference module");
+    let analysis = discover("refwasm", &bytes, &model).expect("bound");
+    let none = data(
+        analysis
+            .run(AnalysisRequest::new("refwasm.report"))
+            .await
+            .expect("answer"),
+    );
+    assert!(none.get("reviewState").is_none());
+    let review = ReviewState {
+        revision: 2,
+        totals: ReviewTotals {
+            files: 1,
+            skimmed: 1,
+            ..ReviewTotals::default()
+        },
+        files: vec![ReviewStateFile {
+            path: "src/a.rs".into(),
+            status: ReviewStatus::Skimmed,
+        }],
+    };
+    let sent = data(
+        analysis
+            .run(AnalysisRequest::new("refwasm.report").with_review(Some(review)))
+            .await
+            .expect("answer"),
+    );
+    assert_eq!(sent["reviewState"]["revision"], 2);
+    assert_eq!(sent["reviewState"]["files"][0]["status"], "skimmed");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn a_result_the_module_does_not_offer_and_a_model_not_ready_are_not_calls() {
     let (root, model) = ready_model("wasm-states").await;
     let bytes = fs::read(ref_module()).expect("module");

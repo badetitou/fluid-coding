@@ -1,0 +1,1 @@
+/Users/benoit.verhaeghe/Documents/Perso/fluid-coding/.claude/worktrees/agent-a6c8846330d92f5bd/fixtures/wasm/ref-analysis/build/wasm32-unknown-unknown/release/ref_analysis.wasm: /Users/benoit.verhaeghe/Documents/Perso/fluid-coding/.claude/worktrees/agent-a6c8846330d92f5bd/fixtures/wasm/ref-analysis/src/lib.rs

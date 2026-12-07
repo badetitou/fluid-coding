@@ -6,6 +6,7 @@ use std::{sync::Arc, time::Duration};
 
 use fluid_core::{
     AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest, PluginManifest,
+    ReviewState,
 };
 use serde::Serialize;
 use serde_json::{Value, json, value::RawValue};
@@ -47,6 +48,8 @@ struct RunParams<'a> {
     base: Option<&'a str>,
     changed_paths: &'a [String],
     model_snapshot: &'a RawValue,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review_state: Option<&'a ReviewState>,
 }
 
 impl WasmAnalysis {
@@ -108,6 +111,7 @@ async fn run_request(
         base: request.base.as_deref(),
         changed_paths: &export.changed_paths,
         model_snapshot: &snapshot,
+        review_state: request.review_state.as_ref(),
     };
     request_bytes(CALL_ID, "analysis/run", &params).map_err(|error| failed(error.to_string()))
 }
