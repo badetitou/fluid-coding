@@ -1,6 +1,6 @@
 # ADR-0066 — Review plugin contract: result shapes, review input, built-in first
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Deciders: Benoit
 - Builds on: ADR-0064 (kernel ports), ADR-0060 (marketplace), ADR-0065 (review progress state, see
