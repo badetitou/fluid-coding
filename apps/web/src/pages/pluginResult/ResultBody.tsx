@@ -4,7 +4,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { MetricsView } from './MetricsView';
 import { TableView } from './TableView';
 import { TreeView } from './TreeView';
-import { buildTree, describeData } from './model';
+import { buildTree, describeData, linkedSummary } from './model';
 import { describeReviewShape } from './shapes';
 
 // The review shapes are separate chunks: a page that never shows one never loads them.
@@ -16,6 +16,7 @@ const FindingsView = lazy(() => import('./FindingsView').then((m) => ({ default:
 export function ResultBody({ data }: { data: unknown }) {
   const review = useMemo(() => describeReviewShape(data), [data]);
   const display = useMemo(() => (review ? null : describeData(data)), [data, review]);
+  const summary = useMemo(() => linkedSummary(data), [data]);
   const shaped = review !== null || display?.kind === 'metrics' || display?.kind === 'table';
   // Built once per answer, and only when a shape sits above it: the raw data is one click away.
   const raw = useMemo(() => (shaped ? buildTree(data) : null), [data, shaped]);
@@ -29,6 +30,7 @@ export function ResultBody({ data }: { data: unknown }) {
         {review?.kind === 'findings' ? <FindingsView display={review} /> : null}
       </Suspense>
       {display?.kind === 'metrics' ? <MetricsView items={display.items} total={display.total} /> : null}
+      {display?.kind === 'table' && summary ? <p className="pr-note">{summary}</p> : null}
       {display?.kind === 'table' ? <TableView {...display} /> : null}
       <Disclosure label="Raw data" note="what the plugin answered, trimmed">
         {raw ? <TreeView tree={raw} /> : null}

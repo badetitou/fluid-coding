@@ -41,12 +41,12 @@ pub fn linked_tests_plugin_manifest() -> PluginManifest {
 
 const COLUMNS: [&str; 7] = [
     "changed entity",
-    "file",
     "linked tests",
+    "viewed",
     "nearest test",
     "hops",
     "edges",
-    "viewed",
+    "file",
 ];
 
 struct Row {
@@ -130,12 +130,12 @@ fn row(
     };
     let cells = vec![
         Value::from(entity.name()),
-        Value::from(path.clone()),
         Value::from(found),
+        seen.map_or(Value::Null, |s| Value::from(status_word(s))),
         test,
         hops,
         edges,
-        seen.map_or(Value::Null, |s| Value::from(status_word(s))),
+        Value::from(path.clone()),
     ];
     Ok(Row {
         rank: rank(link.is_some(), seen),

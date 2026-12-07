@@ -76,9 +76,14 @@ fn builtin_views_read_what_their_renderer_draws() {
         let config: ViewConfig =
             serde_json::from_value(manifest.config.clone().expect("config")).expect("config");
         let renderer = config.renderer.expect("renderer");
-        assert_eq!(config.binding, renderer.reads(), "{}", manifest.id);
+        let binding = config.binding.expect("binding");
+        // A typed renderer reads its one result; `plugin-result` names the result it draws.
+        match renderer.reads() {
+            Some(own) => assert_eq!(binding, own, "{}", manifest.id),
+            None => assert!(renderer.draws(&binding), "{}", manifest.id),
+        }
         assert_eq!(
-            ReviewTabKind::reading(&renderer.reads().expect("a typed renderer")),
+            ReviewTabKind::reading(&binding),
             Some(renderer),
             "{}",
             manifest.id
@@ -296,4 +301,25 @@ fn the_shared_review_tabs_fixture_matches_the_rust_wire_types_and_the_builtins()
             .iter()
             .any(|tab| !tab.bound && tab.unbound_reason.is_some())
     );
+}
+
+#[test]
+fn the_built_in_analyses_without_a_typed_renderer_have_a_plugin_result_tab() {
+    let ids: Vec<_> = builtin_view_manifests().into_iter().map(|m| m.id).collect();
+    for id in [
+        "change-shape-groups",
+        "linked-tests-report",
+        "blast-radius-annotations",
+    ] {
+        assert!(ids.iter().any(|known| known == id), "{id}");
+    }
+    assert_eq!(
+        builtin_views_reading("linked-tests"),
+        ["linked-tests-report"]
+    );
+    assert_eq!(
+        builtin_views_reading("structure"),
+        ["structure-matrix", "structure-graph"]
+    );
+    assert!(builtin_views_reading("model").is_empty());
 }

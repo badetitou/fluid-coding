@@ -230,6 +230,14 @@ function isEmptyTree(tree: TreeNode): boolean {
   return (tree.kind === 'object' || tree.kind === 'array') && tree.children.length === 0 && tree.hidden === 0;
 }
 
+/** Why a table is empty: "none found" with the scope the plugin gave, never a bare absence. */
+function emptyTableReason(data: unknown): string {
+  const scope = (data as { scope?: unknown }).scope;
+  return typeof scope === 'string' && scope.trim() !== ''
+    ? `No rows: none found (${clip(scope, MESSAGE_LIMIT).text}).`
+    : 'The plugin returned a table with no rows and gave no scope.';
+}
+
 /** The `total` a plugin sent beside a cut list (ADR-0066), when it is a sane count; else the rows held. */
 function declaredTotal(data: unknown, held: number): number {
   const total = (data as { total?: unknown }).total;
@@ -259,7 +267,7 @@ export function describeData(data: unknown): Display {
   const table = view === 'table' ? pluginTableSchema.safeParse(data) : { success: false as const };
   if (table.success) {
     const { columns, rows } = table.data;
-    if (rows.length === 0) return { kind: 'empty', reason: 'The plugin returned a table with no rows.' };
+    if (rows.length === 0) return { kind: 'empty', reason: emptyTableReason(data) };
     const width = Math.min(columns.length, PLUGIN_VIEW_LIMITS.tableColumns);
     return {
       kind: 'table',
@@ -271,4 +279,31 @@ export function describeData(data: unknown): Display {
   }
   const tree = buildTree(data);
   return isEmptyTree(tree) ? NO_DATA : { kind: 'tree', tree };
+}
+
+// ---------------------------------------------------------------- review tabs (#311)
+
+/** Built-in results that are never `annotations`: the diff view does not ask for them. */
+const NOT_ANNOTATIONS: ReadonlySet<string> = new Set(['change-shape.groups', 'linked-tests.report']);
+
+/**
+ * The results the diff view reads annotations from: the bound `plugin-result` tabs of the review bar,
+ * minus the built-in ones known to answer another shape (asking would run an analysis for nothing).
+ */
+export function annotationTargets(tabs: readonly ReviewTabEntry[]): Target[] {
+  return tabs.flatMap((tab) => {
+    const target = tab.bound && tab.renderer === 'plugin-result' ? targetOf(tab) : null;
+    return target && !NOT_ANNOTATIONS.has(`${target.analysis}.${target.result}`) ? [target] : [];
+  });
+}
+
+/** "Linked tests found for 9 of 14 changed entities", from the counts of a `linked-tests.report`; else `null`. */
+export function linkedSummary(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { linkedFound, total } = data as { linkedFound?: unknown; total?: unknown };
+  if (!Number.isInteger(linkedFound) || !Number.isInteger(total)) return null;
+  const found = linkedFound as number;
+  const all = total as number;
+  if (found < 0 || found > all) return null;
+  return `Linked tests found for ${found.toLocaleString('en')} of ${plural(all, 'changed entity', 'changed entities')}; the others are none linked: unknown, not untested.`;
 }

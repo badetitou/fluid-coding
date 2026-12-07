@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { ReviewTabCatalog, ReviewTabEntry, ReviewTabKind } from '@fluid-coding/contracts';
-import { Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { resolveReviewTab } from './tabsModel';
 
@@ -27,6 +27,16 @@ export function ReviewTabRoute() {
   if (!catalog) return null;
   const resolution = resolveReviewTab(catalog.tabs, id);
   if (resolution.kind === 'redirect') return <Navigate to={`/review/${resolution.to}${search}`} replace />;
+  if (resolution.kind === 'off') {
+    return (
+      <EmptyState
+        role="status"
+        title="This tab is switched off for this project"
+        detail="A built-in analysis that this tab reads is switched off in the project's plugin settings."
+        action={<Link className="btn btn-small" to={`/review/${resolution.first}${search}`}>Open {resolution.first}</Link>}
+      />
+    );
+  }
   if (resolution.kind === 'empty') {
     return <EmptyState title="No review tab" detail="No view plugin is registered for the review bar." />;
   }

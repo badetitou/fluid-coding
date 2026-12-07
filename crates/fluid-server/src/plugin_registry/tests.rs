@@ -54,13 +54,27 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
     assert!(!registry.is_bound("structure"), "no analysis given");
     assert_eq!(
         registry.ids(PluginKind::View),
-        ["changes", "analysis", "structure-matrix", "structure-graph"]
+        [
+            "changes",
+            "analysis",
+            "structure-matrix",
+            "structure-graph",
+            "change-shape-groups",
+            "linked-tests-report",
+            "blast-radius-annotations"
+        ]
     );
-    for id in ["structure-matrix", "structure-graph"] {
+    for (id, analysis) in [
+        ("structure-matrix", "structure"),
+        ("structure-graph", "structure"),
+        ("change-shape-groups", "change-shape"),
+        ("linked-tests-report", "linked-tests"),
+        ("blast-radius-annotations", "blast-radius"),
+    ] {
         assert!(!registry.is_bound(id), "{id} reads an unbound analysis");
         assert_eq!(
-            registry.unbound_reason_of(id).as_deref(),
-            Some("analysis `structure` is registered but not bound"),
+            registry.unbound_reason_of(id),
+            Some(format!("analysis `{analysis}` is registered but not bound")),
             "{id}"
         );
     }
@@ -91,11 +105,19 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
     );
     assert_eq!(
         registry.ids(PluginKind::View),
-        ["changes", "analysis", "structure-matrix", "structure-graph"]
+        [
+            "changes",
+            "analysis",
+            "structure-matrix",
+            "structure-graph",
+            "change-shape-groups",
+            "linked-tests-report",
+            "blast-radius-annotations"
+        ]
     );
     for id in registry.ids(PluginKind::View) {
         let view = registry.resolved_view(id).expect(id);
-        assert_eq!(Some(view.binding), view.renderer.reads(), "{id}");
+        assert!(view.renderer.draws(&view.binding), "{id}");
     }
 }
 
@@ -245,6 +267,16 @@ fn switching_linked_tests_off_removes_it_and_leaves_the_other_analyses() {
         ["model", "structure", "change-shape", "blast-radius"]
     );
     assert!(registry.analysis("linked-tests").is_none());
+    assert!(
+        !registry
+            .ids(PluginKind::View)
+            .contains(&"linked-tests-report")
+    );
+    assert!(
+        registry
+            .ids(PluginKind::View)
+            .contains(&"change-shape-groups")
+    );
 }
 
 #[test]

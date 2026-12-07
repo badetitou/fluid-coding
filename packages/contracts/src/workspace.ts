@@ -15,6 +15,11 @@ export type ChangedLine = z.infer<typeof changedLineSchema>;
 
 const changeStatusSchema = z.enum(['added', 'modified', 'deleted']);
 
+/**
+ * One file of `GET /api/changes`. `path` is relative to the ACTIVE repo, the root of the Model, the review
+ * state and every analysis, so it joins with all of them. A file of another repo of a multi-repo project
+ * is `<repo key>/<path>`. Never prefixed with the active repo's own key.
+ */
 export const changedFileSchema = z.object({
   path: z.string().min(1),
   status: changeStatusSchema,

@@ -83,7 +83,7 @@ fn a_tested_and_an_untested_function_read_found_and_none_linked_unknown() {
     assert_eq!(result.state, AnalysisState::Ready);
     let table = rows(&result.data);
     let find = |name: &str| table.iter().find(|row| row[0] == name).expect(name).clone();
-    assert_eq!(find("tested")[2], "linked tests found");
+    assert_eq!(find("tested")[1], "linked tests found");
     assert!(
         find("tested")[3]
             .as_str()
@@ -91,7 +91,7 @@ fn a_tested_and_an_untested_function_read_found_and_none_linked_unknown() {
             .contains("checksPrice")
     );
     assert_eq!(find("tested")[4], 1);
-    assert_eq!(find("untested")[2], "none linked: unknown");
+    assert_eq!(find("untested")[1], "none linked: unknown");
     assert_eq!(find("untested")[3], Value::Null);
     assert_eq!(result.data["view"], "table");
     assert_eq!(result.data["approximate"], true);
@@ -115,11 +115,11 @@ fn unviewed_code_with_no_link_comes_first_and_viewed_is_last() {
     let result = linked_tests_report(index.model(), &changed, Some(&unviewed));
     let table = rows(&result.data);
     assert_eq!(table[0][0], "untested");
-    assert_eq!(table[0][6], "unviewed");
+    assert_eq!(table[0][2], "unviewed");
     assert_eq!(result.data["unviewedNoneLinked"], 1);
     let viewed = review(ReviewStatus::Viewed);
     let result = linked_tests_report(index.model(), &changed, Some(&viewed));
-    assert_eq!(rows(&result.data)[0][6], "viewed");
+    assert_eq!(rows(&result.data)[0][2], "viewed");
     assert_eq!(result.data["unviewedNoneLinked"], 0);
 }
 
@@ -214,7 +214,7 @@ fn a_link_through_two_calls_is_two_hops_and_resolved() {
     built.calls(test, a, Provenance::Frontend);
     built.calls(a, b, Provenance::Frontend);
     let result = linked_tests_report(&built.model(), &keys(&["b"]), None);
-    assert_eq!(cell(&result, "b", 2), "linked tests found");
+    assert_eq!(cell(&result, "b", 1), "linked tests found");
     assert_eq!(cell(&result, "b", 4), 2);
     assert_eq!(cell(&result, "b", 5), "resolved");
 }
@@ -311,7 +311,7 @@ fn changed_and_skimmed_files_rank_between_unviewed_and_viewed() {
             "linked_viewed"
         ]
     );
-    assert_eq!(cell(&result, "lone_changed", 6), "changed since viewed");
+    assert_eq!(cell(&result, "lone_changed", 2), "changed since viewed");
     assert_eq!(result.data["unviewedNoneLinked"], 1);
 }
 

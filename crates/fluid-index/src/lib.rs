@@ -112,7 +112,7 @@ pub struct WorkspaceData {
     pub generation: String,
 }
 
-/// Repo-prefixed changed paths. Field names match the demo fixture.
+/// Changed paths in the legacy key-prefixed form (`<repo key>/<path>`); only counts read them. Field names match the demo fixture.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Changed {

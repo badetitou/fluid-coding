@@ -81,10 +81,11 @@ const summaryOf = (counts: { files: number; entities: number }) =>
   `${plural(counts.entities, 'entity', 'entities')} in ${plural(counts.files, 'file')}`;
 
 function statusText(noun: string, line: StatusLine): string {
+  const label = line.total !== 1 ? noun : noun === 'entities' ? 'entity' : noun.replace(/s$/, '');
   const parts = ([['viewed', line.viewed], ['skimmed', line.skimmed], ['changed since viewed', line.changed], ['unviewed', line.unviewed]] as const)
     .filter(([, value]) => value > 0)
     .map(([name, value]) => `${value.toLocaleString('en')} ${name}`);
-  return `${line.total.toLocaleString('en')} ${noun}: ${parts.length > 0 ? parts.join(', ') : 'none'}`;
+  return `${line.total.toLocaleString('en')} ${label}: ${parts.length > 0 ? parts.join(', ') : 'none'}`;
 }
 
 function progressOf(progress: { files: StatusLine; entities: StatusLine } | undefined): ProgressLine | null {

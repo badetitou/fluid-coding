@@ -3,7 +3,8 @@ import type { FileChange } from '../mock/data';
 import { DiffContent, type Jump } from './diff/DiffContent';
 import { DiffHeader } from './diff/DiffHeader';
 import { DiffNotesBar } from './diff/DiffNotesBar';
-import { buildRows, noteRowIndices, notesFor } from './diff/model';
+import { DiffOutsideChips } from './diff/DiffOutsideChips';
+import { buildRows, noteRowIndices, notesFor, outsideChips } from './diff/model';
 import type { AnnotationSource } from './diff/useDiffAnnotations';
 
 interface DiffViewProps {
@@ -26,6 +27,7 @@ export function DiffView({ file, source = NO_SOURCE, changedSinceViewed = false,
   const [cursor, setCursor] = useState(-1);
 
   const notes = useMemo(() => (source.phase === 'ready' ? notesFor(file.path, source.answers) : null), [source, file.path]);
+  const outside = useMemo(() => (notes ? outsideChips(file.lines, notes.chips) : []), [notes, file.lines]);
   const empty = useMemo(() => notesFor(file.path, []), [file.path]);
   const rows = useMemo(
     () => buildRows(file.lines, notes ?? empty, { opened, protectAll: changedSinceViewed }),
@@ -52,6 +54,7 @@ export function DiffView({ file, source = NO_SOURCE, changedSinceViewed = false,
     <section className="diff" aria-label={`Unified diff for ${file.path}`}>
       <DiffHeader file={file} wrap={wrap} onWrap={setWrap} />
       <DiffNotesBar source={source} notes={notes} onNext={next} onRetry={onRetry} />
+      <DiffOutsideChips chips={outside} />
       {file.lines.length === 0 ? (
         <p className="diff-notes" role="status">
           No lines to show for this file.

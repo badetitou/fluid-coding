@@ -41,8 +41,9 @@ pub struct FileDiff {
     pub lines: Vec<DiffLine>,
 }
 
-/// Parses `git diff` output. `prefix` is prepended to each path (the repo key, so paths match the
-/// graph's repo-prefixed file keys).
+/// Parses `git diff` output. `prefix` is prepended to each path: empty for the active repo (the Model,
+/// the review state and every analysis are rooted there, #311), the repo key for any other repo. An
+/// empty prefix leaves the git path as it is.
 pub fn parse_unified_diff(patch: &str, prefix: &str) -> Vec<FileDiff> {
     let mut files: Vec<FileDiff> = Vec::new();
     let mut old_line = 0u32;
@@ -55,7 +56,11 @@ pub fn parse_unified_diff(patch: &str, prefix: &str) -> Vec<FileDiff> {
                 .map(|(_, path)| path.to_string())
                 .unwrap_or_else(|| rest.to_string());
             files.push(FileDiff {
-                path: format!("{prefix}/{path}"),
+                path: if prefix.is_empty() {
+                    path
+                } else {
+                    format!("{prefix}/{path}")
+                },
                 status: DiffStatus::Modified,
                 additions: 0,
                 deletions: 0,

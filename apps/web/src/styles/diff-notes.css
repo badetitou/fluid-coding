@@ -31,6 +31,13 @@
 .diff-notes.is-error { color: var(--red); }
 .diff-notes:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 
+.diff-outside { padding: 4px 14px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); font: var(--fs-sm) var(--font-ui); }
+.diff-outside summary { cursor: pointer; }
+.diff-outside summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.diff-outside ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.diff-outside li { display: flex; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere; }
+.diff-outside-where { color: var(--ink-3); }
+
 /* Narrow: chips drop under their line, folds stack their meta under the label. */
 @media (max-width: 720px) {
   .diff-line { grid-template-columns: 34px 34px 14px minmax(0, 1fr); }
