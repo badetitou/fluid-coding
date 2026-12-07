@@ -69,6 +69,16 @@ impl ApiError {
         }
     }
 
+    /// The caller is known but may not do this (for example a network caller on a loopback-only setting).
+    pub(crate) fn forbidden(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::FORBIDDEN,
+            message: message.into(),
+            code: None,
+            files: Vec::new(),
+        }
+    }
+
     pub(crate) fn unauthorized(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::UNAUTHORIZED,

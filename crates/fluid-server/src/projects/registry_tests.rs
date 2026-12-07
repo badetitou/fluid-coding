@@ -103,6 +103,105 @@ fn loads_projects_from_the_index_and_the_workspace() {
 }
 
 #[test]
+fn a_settings_patch_keeps_the_verification_block_it_does_not_mention() {
+    let sandbox = Sandbox::new("verification-keep");
+    let mut registry =
+        ProjectRegistry::in_home(&sandbox.root, sandbox.home.clone()).expect("registry");
+    let verification = fluid_core::VerificationSettings {
+        test_command: vec!["cargo".into(), "test".into()],
+        ..Default::default()
+    };
+    registry
+        .upsert(CreateProjectRequest {
+            id: "atlas".into(),
+            name: "Atlas".into(),
+            root: sandbox.root.to_string_lossy().to_string(),
+            kind: ProjectKind::Local,
+            pharo_config: None,
+            repos: vec![Repo {
+                key: "web".into(),
+                path: Some(".".into()),
+                remote_url: None,
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            }],
+            settings: fluid_core::ProjectSettings {
+                verification: Some(verification.clone()),
+                ..Default::default()
+            },
+            relations: Vec::new(),
+            active_repo: None,
+        })
+        .expect("upsert");
+    let patched = registry
+        .patch(
+            "atlas",
+            ProjectPatch {
+                settings: Some(fluid_core::ProjectSettings {
+                    tags: vec!["x".into()],
+                    ..Default::default()
+                }),
+                ..ProjectPatch::default()
+            },
+        )
+        .expect("patch");
+    assert_eq!(patched.settings.tags, ["x"]);
+    assert_eq!(patched.settings.verification, Some(verification.clone()));
+
+    // A create or setup that does not mention it (same id) keeps it too.
+    let again = registry
+        .upsert(CreateProjectRequest {
+            id: "atlas".into(),
+            name: "Atlas again".into(),
+            root: sandbox.root.to_string_lossy().to_string(),
+            kind: ProjectKind::Local,
+            pharo_config: None,
+            repos: vec![Repo {
+                key: "web".into(),
+                path: Some(".".into()),
+                remote_url: None,
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            }],
+            settings: fluid_core::ProjectSettings::default(),
+            relations: Vec::new(),
+            active_repo: None,
+        })
+        .expect("upsert again");
+    assert_eq!(again.settings.verification, Some(verification));
+
+    // The same id on another root starts from nothing: the command was trusted for the first root only.
+    let elsewhere = sandbox.root.join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("dir");
+    let moved = registry
+        .upsert(CreateProjectRequest {
+            id: "atlas".into(),
+            name: "Atlas moved".into(),
+            root: elsewhere.to_string_lossy().to_string(),
+            kind: ProjectKind::Local,
+            pharo_config: None,
+            repos: vec![Repo {
+                key: "web".into(),
+                path: Some(".".into()),
+                remote_url: None,
+                default_branch: None,
+                languages: Vec::new(),
+                trust: None,
+                trusted: true,
+            }],
+            settings: fluid_core::ProjectSettings::default(),
+            relations: Vec::new(),
+            active_repo: None,
+        })
+        .expect("upsert elsewhere");
+    assert_eq!(moved.settings.verification, None);
+}
+
+#[test]
 fn create_patch_and_activate_persist_to_local_files() {
     let sandbox = Sandbox::new("mutate");
     let mut registry =

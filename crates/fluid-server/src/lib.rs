@@ -45,6 +45,7 @@ mod setup;
 mod structure_service;
 mod telemetry;
 mod time;
+mod verify;
 mod wasm_plugin;
 mod workspace;
 #[cfg(test)]
@@ -78,8 +79,9 @@ fn secured_app(state: AppState, policy: security::Policy) -> Router {
     security::secure(app(state), policy)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Surface {
+/// Which listener a request came in on; handlers that must stay on this computer read it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Surface {
     Loopback,
     Lan,
 }
@@ -119,6 +121,7 @@ fn build(state: AppState, surface: Surface) -> Router {
     let mut app = Router::new()
         .nest("/api", api)
         .merge(telemetry)
+        .layer(axum::Extension(surface))
         .layer(TraceLayer::new_for_http());
     if let Some(dist) = web_dist() {
         info!(dist = %dist.display(), "serving web assets");

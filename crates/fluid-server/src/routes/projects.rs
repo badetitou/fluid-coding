@@ -1,11 +1,27 @@
 use axum::{
-    Json,
+    Extension, Json,
     extract::{Path, State},
 };
-use fluid_core::{Project, Repo};
+use fluid_core::{Project, Repo, VerificationSettings};
 use std::path::Path as FsPath;
 
-use crate::{AppState, CreateProjectRequest, ProjectPatch, error::ApiError, workspace};
+use crate::{AppState, CreateProjectRequest, ProjectPatch, Surface, error::ApiError, workspace};
+
+/// `settings.verification.testCommand` is a command the server runs as the user: only a loopback caller
+/// may set it (ADR-0066). Checked on the typed request, so no parser difference can slip past it.
+fn loopback_only(
+    surface: Surface,
+    verification: Option<&VerificationSettings>,
+) -> Result<(), ApiError> {
+    if surface == Surface::Lan && verification.is_some() {
+        tracing::warn!("a paired device tried to set settings.verification");
+        return Err(ApiError::forbidden(
+            "settings.verification (the test command) can only be edited from this computer",
+        )
+        .with_code("loopback_only"));
+    }
+    Ok(())
+}
 
 pub(crate) async fn list(State(state): State<AppState>) -> Json<Vec<Project>> {
     Json(state.inner.projects.read().await.list())
@@ -27,8 +43,12 @@ pub(crate) async fn get(
 
 pub(crate) async fn create(
     State(state): State<AppState>,
+    surface: Option<Extension<Surface>>,
     Json(request): Json<CreateProjectRequest>,
 ) -> Result<Json<Project>, ApiError> {
+    // No surface marker (a router built without `build`) is treated as the network: fail closed.
+    let surface = surface.map_or(Surface::Lan, |Extension(surface)| surface);
+    loopback_only(surface, request.settings.verification.as_ref())?;
     let project = {
         let mut registry = state.inner.projects.write().await;
         registry.upsert(request)?
@@ -41,8 +61,17 @@ pub(crate) async fn create(
 pub(crate) async fn update(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    surface: Option<Extension<Surface>>,
     Json(patch): Json<ProjectPatch>,
 ) -> Result<Json<Project>, ApiError> {
+    let surface = surface.map_or(Surface::Lan, |Extension(surface)| surface);
+    loopback_only(
+        surface,
+        patch
+            .settings
+            .as_ref()
+            .and_then(|settings| settings.verification.as_ref()),
+    )?;
     let project = state.inner.projects.write().await.patch(&id, patch)?;
     Ok(Json(project))
 }

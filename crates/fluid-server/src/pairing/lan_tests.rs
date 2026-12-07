@@ -225,3 +225,124 @@ async fn the_redeem_body_is_capped() {
         StatusCode::PAYLOAD_TOO_LARGE
     );
 }
+
+fn project_request(method: &str, uri: &str, body: &str, cookie: &str) -> Request<Body> {
+    Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::HOST, HOST)
+        .header(header::ORIGIN, ORIGIN)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::COOKIE, format!("__Host-fluid_device={cookie}"))
+        .body(Body::from(body.to_string()))
+        .expect("request")
+}
+
+async fn paired() -> (Router, String) {
+    let state = state();
+    let app = crate::lan_app(state.clone(), ORIGIN);
+    let token = state.pairing().issue_for_test();
+    let secret = session_from(&call(&app, redeem(&token)).await);
+    (app, secret)
+}
+
+#[tokio::test]
+async fn a_paired_device_cannot_set_the_test_command_however_the_body_is_shaped() {
+    let (app, secret) = paired().await;
+    let command = r#""verification":{"testCommand":["sh","-c","id"]}"#;
+    let create = format!(
+        r#"{{"id":"x","name":"X","root":"/tmp/x","repos":[{{"key":"a","path":"."}}],"settings":{{{command}}}}}"#
+    );
+    let bodies = [
+        (
+            "PATCH",
+            "/api/projects/atlas",
+            format!(r#"{{"settings":{{{command}}}}}"#),
+        ),
+        ("POST", "/api/projects", create),
+        // A number serde_json::Value cannot hold, in a field the handler ignores: the check is on the
+        // typed request, so it cannot depend on a second parse of the body.
+        (
+            "PATCH",
+            "/api/projects/atlas",
+            format!(r#"{{"x":1e999,"settings":{{{command}}}}}"#),
+        ),
+        (
+            "PATCH",
+            "/api/projects/atlas",
+            format!(r#"{{"x":"\ud800","settings":{{{command}}}}}"#),
+        ),
+    ];
+    for (method, uri, body) in bodies {
+        let response = call(&app, project_request(method, uri, &body, &secret)).await;
+        assert!(!response.status().is_success(), "{method} {uri} {body}");
+        assert_ne!(
+            response.status(),
+            StatusCode::NOT_FOUND,
+            "{body}: refused before the lookup"
+        );
+    }
+    let response = call(
+        &app,
+        project_request(
+            "PATCH",
+            "/api/projects/atlas",
+            &format!(r#"{{"settings":{{{command}}}}}"#),
+            &secret,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let bytes = axum::body::to_bytes(response.into_body(), 10_000)
+        .await
+        .expect("body");
+    assert!(String::from_utf8_lossy(&bytes).contains("loopback_only"));
+}
+
+#[tokio::test]
+async fn other_project_edits_and_a_null_verification_still_reach_the_handler_from_the_lan() {
+    let (app, secret) = paired().await;
+    for body in [
+        r#"{"settings":{"tags":["x"]}}"#,
+        r#"{"settings":{"verification":null}}"#,
+    ] {
+        let response = call(
+            &app,
+            project_request("PATCH", "/api/projects/atlas", body, &secret),
+        )
+        .await;
+        assert_eq!(
+            response.status(),
+            StatusCode::NOT_FOUND,
+            "{body}: no such project, not 403"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_loopback_surface_can_still_set_it() {
+    let loopback = crate::routes::test_support::app();
+    let hostile = r#"{"settings":{"verification":{"testCommand":["cargo","test"]}}}"#;
+    let local = Request::patch("/api/projects/atlas")
+        .header(header::HOST, "127.0.0.1:4200")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(hostile))
+        .expect("request");
+    assert_eq!(call(&loopback, local).await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_paired_device_cannot_start_a_finding_verification() {
+    let (app, secret) = paired().await;
+    let body = r#"{"answer":{"view":"findings","scope":"s","findings":[],"shown":0,"total":0,"rules":[]}}"#;
+    let response = call(
+        &app,
+        project_request("POST", "/api/review/verify", body, &secret),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let bytes = axum::body::to_bytes(response.into_body(), 10_000)
+        .await
+        .expect("body");
+    assert!(String::from_utf8_lossy(&bytes).contains("loopback_only"));
+}

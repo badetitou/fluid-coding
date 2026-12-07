@@ -164,7 +164,18 @@ impl ProjectRegistry {
         let root = absolute_root(&request.root)?;
         let id = request.id.clone();
         let active_repo = request.active_repo.clone();
-        let manifest = request.into_manifest();
+        let mut manifest = request.into_manifest();
+        // A create or setup that does not mention `verification` must not wipe the one on file, but only
+        // for the same checkout: a test command is trusted for the root it was written for, never carried
+        // over to another root under the same id.
+        if manifest.settings.verification.is_none() {
+            let same_root = root.to_string_lossy();
+            manifest.settings.verification = self
+                .projects
+                .get(&id)
+                .filter(|existing| existing.workspace_root == same_root)
+                .and_then(|existing| existing.settings.verification.clone());
+        }
         let project =
             manifest.into_project(root.to_string_lossy().to_string(), active_repo.as_deref())?;
         write_project(&project)?;
@@ -199,7 +210,11 @@ impl ProjectRegistry {
         if let Some(repos) = patch.repos {
             project.repos = repos;
         }
-        if let Some(settings) = patch.settings {
+        if let Some(mut settings) = patch.settings {
+            // The settings panel does not know the verification block: a patch without it keeps it.
+            if settings.verification.is_none() {
+                settings.verification = project.settings.verification.take();
+            }
             project.settings = settings;
         }
         if let Some(relations) = patch.relations {

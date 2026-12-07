@@ -53,6 +53,8 @@ pub(crate) struct Inner {
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
     /// Opt-in network listener and paired devices (ADR-0049).
     pub(crate) pairing: Arc<crate::pairing::PairingService>,
+    /// Bounds finding verifications running at once (ADR-0066); one gate per app, so tests do not share it.
+    pub(crate) verify_gate: tokio::sync::Semaphore,
     /// The Model of the checkout the views read (ADR-0063), built in the background.
     pub(crate) model: Arc<crate::model_service::ModelService>,
     /// Structure over that Model: matrix, graph and impact per generation (ADR-0063 R3).
@@ -191,6 +193,9 @@ impl AppState {
                 )),
                 traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
                 pairing: Arc::new(crate::pairing::PairingService::default()),
+                verify_gate: tokio::sync::Semaphore::new(
+                    crate::routes::MAX_CONCURRENT_VERIFICATIONS,
+                ),
                 model,
                 structure,
             }),

@@ -81,6 +81,7 @@ pub(crate) fn apply(
             .collect(),
         tags: Vec::new(),
         task_providers: vec![provider_name(proposal.task_provider).to_string()],
+        verification: None,
     };
     let create = crate::CreateProjectRequest {
         id: id.clone(),

@@ -16,6 +16,7 @@ mod repo;
 mod review;
 mod review_state;
 mod review_tabs;
+mod review_verify;
 mod session_analysis;
 mod sessions;
 mod settings;
@@ -49,6 +50,7 @@ use axum::{
 
 use crate::AppState;
 
+pub(crate) use review_verify::MAX_CONCURRENT as MAX_CONCURRENT_VERIFICATIONS;
 pub(crate) use task_forge::refresh_for_queue;
 pub(crate) use task_local::mark_in_review;
 pub(crate) use task_pull_request::open_request;
@@ -89,6 +91,7 @@ pub(crate) fn api(state: AppState) -> Router {
         )
         .route("/review/ledger", get(ledger::get).put(ledger::put))
         .route("/review/ledger/view", post(ledger::view))
+        .route("/review/verify", post(review_verify::post))
         .route("/review/tabs", get(review_tabs::list))
         .route("/plugins", get(plugins::list))
         .route("/tool-servers", get(plugins::tool_servers))

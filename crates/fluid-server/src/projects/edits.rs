@@ -66,12 +66,71 @@ pub(crate) fn repo_for(project: &Project, file: &FilePatch) -> Result<String, Ed
     Ok(key.to_string())
 }
 
+/// Directories no edit may write under, in any path segment, case-insensitively: git internals (hooks run as
+/// the user), the project's own config and caches (`.fluid-coding/project.json` holds the test command) and
+/// the plugin and tool config the server or an agent executes (`.fluid`); `.claude/hooks` and `.claude/commands` are not covered.
+const PROTECTED_SEGMENTS: &[&str] = &[".git", ".fluid-coding", ".fluid"];
+
+/// Files that configure something executed (MCP servers, agent hooks), matched on the whole repo-relative
+/// path, case-insensitively.
+const PROTECTED_FILES: &[&str] = &[
+    ".mcp.json",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+];
+
+/// A deny-list, NOT an exhaustive guarantee: other files can still be made to run code (a package script,
+/// a build file, a git config include). Edits are checked by a trust level and a reviewer; this list only
+/// closes the places the server itself executes or reads as config.
+fn protected(relative: &str) -> bool {
+    let parts: Vec<&str> = relative
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts.iter().any(|part| {
+        PROTECTED_SEGMENTS
+            .iter()
+            .any(|name| part.eq_ignore_ascii_case(name))
+    }) || PROTECTED_FILES
+        .iter()
+        .any(|file| parts.join("/").eq_ignore_ascii_case(file))
+}
+
+/// Refuses a path with a symlink on it: lexically fine (`x/pre-commit`) but `x -> .git/hooks` on disk.
+/// Only existing components are looked at; the rest will be created as plain directories.
+fn through_symlink(scoped: &ScopedPath) -> Option<String> {
+    let mut current = scoped.repo_root.clone();
+    for part in std::path::Path::new(&scoped.relative_path).components() {
+        current.push(part);
+        match std::fs::symlink_metadata(&current) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                return Some(current.display().to_string());
+            }
+            Ok(_) => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
 pub(crate) fn scope(
     project: &Project,
     repo_key: &str,
     relative: &str,
 ) -> Result<ScopedPath, EditError> {
-    scope_path(&project.workspace_root, &project.repos, repo_key, relative).map_err(EditError::bad)
+    if protected(relative) {
+        return Err(EditError::bad(format!(
+            "`{relative}` is protected: edits never touch git internals, `.fluid-coding/`, `.fluid/` or the MCP and agent settings files"
+        )));
+    }
+    let scoped = scope_path(&project.workspace_root, &project.repos, repo_key, relative)
+        .map_err(EditError::bad)?;
+    if let Some(link) = through_symlink(&scoped) {
+        return Err(EditError::bad(format!(
+            "`{relative}` goes through the symlink `{link}`; edits never follow links"
+        )));
+    }
+    Ok(scoped)
 }
 
 pub(crate) fn read_source(relative: &str, path: &std::path::Path) -> Result<String, EditError> {
