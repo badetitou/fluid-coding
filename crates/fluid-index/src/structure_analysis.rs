@@ -111,6 +111,13 @@ impl StructureAnalysis {
         &self.header
     }
 
+    /// The matrix cells, borrowed; empty when there is no result.
+    pub fn cells(&self) -> &[fluid_core::StructureCell] {
+        self.computed
+            .as_ref()
+            .map_or(&[], |computed| computed.matrix.cells.as_slice())
+    }
+
     pub fn matrix_response(&self) -> StructureMatrixResponse {
         StructureMatrixResponse {
             header: self.header.clone(),

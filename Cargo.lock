@@ -1263,6 +1263,7 @@ dependencies = [
  "model-factory",
  "serde",
  "serde_json",
+ "sha2",
  "structure-model",
  "thiserror 2.0.21",
  "tracing",

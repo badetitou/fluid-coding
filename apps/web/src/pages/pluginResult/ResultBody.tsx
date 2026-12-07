@@ -1,22 +1,35 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Disclosure } from '../../components/Disclosure';
 import { EmptyState } from '../../components/EmptyState';
 import { MetricsView } from './MetricsView';
 import { TableView } from './TableView';
 import { TreeView } from './TreeView';
 import { buildTree, describeData } from './model';
+import { describeReviewShape } from './shapes';
 
-/** A ready answer: its `metrics` or `table` shape, an empty message, or the JSON tree. */
+// The review shapes are separate chunks: a page that never shows one never loads them.
+const GroupsView = lazy(() => import('./GroupsView').then((m) => ({ default: m.GroupsView })));
+const AnnotationsView = lazy(() => import('./AnnotationsView').then((m) => ({ default: m.AnnotationsView })));
+const FindingsView = lazy(() => import('./FindingsView').then((m) => ({ default: m.FindingsView })));
+
+/** A ready answer: a review, `metrics` or `table` shape, an empty message, or the JSON tree. */
 export function ResultBody({ data }: { data: unknown }) {
-  const display = useMemo(() => describeData(data), [data]);
-  const shaped = display.kind === 'metrics' || display.kind === 'table';
+  const review = useMemo(() => describeReviewShape(data), [data]);
+  const display = useMemo(() => (review ? null : describeData(data)), [data, review]);
+  const shaped = review !== null || display?.kind === 'metrics' || display?.kind === 'table';
   // Built once per answer, and only when a shape sits above it: the raw data is one click away.
   const raw = useMemo(() => (shaped ? buildTree(data) : null), [data, shaped]);
-  if (display.kind === 'empty') return <EmptyState role="status" title="Nothing to show" detail={display.reason} />;
-  if (display.kind === 'tree') return <TreeView tree={display.tree} />;
+  if (display?.kind === 'empty') return <EmptyState role="status" title="Nothing to show" detail={display.reason} />;
+  if (display?.kind === 'tree') return <TreeView tree={display.tree} />;
   return (
     <>
-      {display.kind === 'metrics' ? <MetricsView items={display.items} total={display.total} /> : <TableView {...display} />}
+      <Suspense fallback={<p className="pr-note" role="status">Loading the view…</p>}>
+        {review?.kind === 'groups' ? <GroupsView display={review} /> : null}
+        {review?.kind === 'annotations' ? <AnnotationsView display={review} /> : null}
+        {review?.kind === 'findings' ? <FindingsView display={review} /> : null}
+      </Suspense>
+      {display?.kind === 'metrics' ? <MetricsView items={display.items} total={display.total} /> : null}
+      {display?.kind === 'table' ? <TableView {...display} /> : null}
       <Disclosure label="Raw data" note="what the plugin answered, trimmed">
         {raw ? <TreeView tree={raw} /> : null}
       </Disclosure>

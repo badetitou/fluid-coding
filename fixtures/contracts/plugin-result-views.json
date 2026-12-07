@@ -1,6 +1,6 @@
 {
-  "note": "Display shapes of PluginResult.data (docs/contracts/process-plugins.md, `plugin-result` renderer). The kernel does not interpret data: the Rust test checks each answer passes through unchanged. The web contract (zod) and the renderer's shape detection read the same cases. `shape` is what the renderer draws: `metrics`, `table`, or `tree` (the fallback for anything that is not a valid metrics or table).",
-  "limits": { "metricItems": 100, "tableRows": 5000, "tableColumns": 30, "treeDepth": 6, "treeEntries": 200 },
+  "note": "Display shapes of PluginResult.data (docs/contracts/process-plugins.md, `plugin-result` renderer). The kernel does not interpret data: the Rust test checks each answer passes through unchanged. The web contract (zod) and the renderer's shape detection read the same cases. `shape` is what the renderer draws: `metrics`, `table`, `groups`, `annotations`, `findings` (ADR-0066), or `tree` (the fallback for anything that is not a valid metrics or table).",
+  "limits": { "metricItems": 100, "tableRows": 5000, "tableColumns": 30, "treeDepth": 6, "treeEntries": 200, "groupLayers": 20, "groupCells": 500, "groupFiles": 200, "annotations": 5000, "annotationsPerFile": 200, "findings": 2000, "findingsPerRule": 30, "labelChars": 80, "detailChars": 500, "ruleSummaryChars": 120 },
   "cases": [
     {
       "name": "metrics",
@@ -72,6 +72,693 @@
       "name": "free data",
       "shape": "tree",
       "data": { "result": "refstats.report", "entities": 2, "changedPaths": ["src/a.rs"] }
+    },
+    {
+      "name": "groups with progress",
+      "shape": "groups",
+      "data": {
+        "view": "groups",
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "scope": "changed entities against main",
+        "counts": {
+          "files": 4,
+          "entities": 11
+        },
+        "progress": {
+          "files": {
+            "viewed": 2,
+            "skimmed": 1,
+            "changed": 0,
+            "unviewed": 1,
+            "total": 4
+          },
+          "entities": {
+            "viewed": 6,
+            "skimmed": 3,
+            "changed": 0,
+            "unviewed": 2,
+            "total": 11
+          }
+        },
+        "layers": [
+          {
+            "id": "domain",
+            "label": "domain",
+            "counts": {
+              "files": 4,
+              "entities": 11
+            },
+            "progress": {
+              "files": {
+                "viewed": 2,
+                "skimmed": 1,
+                "changed": 0,
+                "unviewed": 1,
+                "total": 4
+              },
+              "entities": {
+                "viewed": 6,
+                "skimmed": 3,
+                "changed": 0,
+                "unviewed": 2,
+                "total": 11
+              }
+            },
+            "cells": [
+              {
+                "id": "domain:session",
+                "label": "session",
+                "counts": {
+                  "files": 4,
+                  "entities": 11
+                },
+                "progress": {
+                  "files": {
+                    "viewed": 2,
+                    "skimmed": 1,
+                    "changed": 0,
+                    "unviewed": 1,
+                    "total": 4
+                  },
+                  "entities": {
+                    "viewed": 6,
+                    "skimmed": 3,
+                    "changed": 0,
+                    "unviewed": 2,
+                    "total": 11
+                  }
+                },
+                "files": [
+                  {
+                    "path": "src/session/rotate.ts",
+                    "entities": 4,
+                    "state": "viewed"
+                  }
+                ],
+                "filesShown": 1,
+                "filesTotal": 4
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1
+          }
+        ],
+        "layersTotal": 1
+      }
+    },
+    {
+      "name": "groups without review state have no progress at any level",
+      "shape": "groups",
+      "data": {
+        "view": "groups",
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "scope": "changed entities against main",
+        "counts": {
+          "files": 4,
+          "entities": 11
+        },
+        "layers": [
+          {
+            "id": "domain",
+            "label": "domain",
+            "counts": {
+              "files": 4,
+              "entities": 11
+            },
+            "cells": [
+              {
+                "id": "domain:session",
+                "label": "session",
+                "counts": {
+                  "files": 4,
+                  "entities": 11
+                },
+                "files": [
+                  {
+                    "path": "src/session/rotate.ts",
+                    "entities": 4
+                  }
+                ],
+                "filesShown": 1,
+                "filesTotal": 4
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1
+          }
+        ],
+        "layersTotal": 1
+      }
+    },
+    {
+      "name": "groups of an empty change",
+      "shape": "groups",
+      "data": {
+        "view": "groups",
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "scope": "changed entities against main: none found",
+        "counts": {
+          "files": 0,
+          "entities": 0
+        },
+        "layers": [],
+        "layersTotal": 0
+      }
+    },
+    {
+      "name": "groups whose entity progress does not add up",
+      "shape": "tree",
+      "data": {
+        "view": "groups",
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "scope": "changed entities against main",
+        "counts": {
+          "files": 4,
+          "entities": 11
+        },
+        "progress": {
+          "files": {
+            "viewed": 2,
+            "skimmed": 1,
+            "changed": 0,
+            "unviewed": 1,
+            "total": 4
+          },
+          "entities": {
+            "viewed": 6,
+            "skimmed": 3,
+            "changed": 0,
+            "unviewed": 1,
+            "total": 11
+          }
+        },
+        "layers": [
+          {
+            "id": "domain",
+            "label": "domain",
+            "counts": {
+              "files": 4,
+              "entities": 11
+            },
+            "progress": {
+              "files": {
+                "viewed": 2,
+                "skimmed": 1,
+                "changed": 0,
+                "unviewed": 1,
+                "total": 4
+              },
+              "entities": {
+                "viewed": 6,
+                "skimmed": 3,
+                "changed": 0,
+                "unviewed": 2,
+                "total": 11
+              }
+            },
+            "cells": [
+              {
+                "id": "domain:session",
+                "label": "session",
+                "counts": {
+                  "files": 4,
+                  "entities": 11
+                },
+                "progress": {
+                  "files": {
+                    "viewed": 2,
+                    "skimmed": 1,
+                    "changed": 0,
+                    "unviewed": 1,
+                    "total": 4
+                  },
+                  "entities": {
+                    "viewed": 6,
+                    "skimmed": 3,
+                    "changed": 0,
+                    "unviewed": 2,
+                    "total": 11
+                  }
+                },
+                "files": [
+                  {
+                    "path": "src/session/rotate.ts",
+                    "entities": 4,
+                    "state": "viewed"
+                  }
+                ],
+                "filesShown": 1,
+                "filesTotal": 4
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1
+          }
+        ],
+        "layersTotal": 1
+      }
+    },
+    {
+      "name": "groups whose layers do not sum to the top level",
+      "shape": "tree",
+      "data": {
+        "view": "groups",
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "scope": "changed entities against main",
+        "counts": {
+          "files": 5,
+          "entities": 11
+        },
+        "progress": {
+          "files": {
+            "viewed": 2,
+            "skimmed": 1,
+            "changed": 0,
+            "unviewed": 2,
+            "total": 5
+          },
+          "entities": {
+            "viewed": 6,
+            "skimmed": 3,
+            "changed": 0,
+            "unviewed": 2,
+            "total": 11
+          }
+        },
+        "layers": [
+          {
+            "id": "domain",
+            "label": "domain",
+            "counts": {
+              "files": 4,
+              "entities": 11
+            },
+            "progress": {
+              "files": {
+                "viewed": 2,
+                "skimmed": 1,
+                "changed": 0,
+                "unviewed": 1,
+                "total": 4
+              },
+              "entities": {
+                "viewed": 6,
+                "skimmed": 3,
+                "changed": 0,
+                "unviewed": 2,
+                "total": 11
+              }
+            },
+            "cells": [
+              {
+                "id": "domain:session",
+                "label": "session",
+                "counts": {
+                  "files": 4,
+                  "entities": 11
+                },
+                "progress": {
+                  "files": {
+                    "viewed": 2,
+                    "skimmed": 1,
+                    "changed": 0,
+                    "unviewed": 1,
+                    "total": 4
+                  },
+                  "entities": {
+                    "viewed": 6,
+                    "skimmed": 3,
+                    "changed": 0,
+                    "unviewed": 2,
+                    "total": 11
+                  }
+                },
+                "files": [
+                  {
+                    "path": "src/session/rotate.ts",
+                    "entities": 4,
+                    "state": "viewed"
+                  }
+                ],
+                "filesShown": 1,
+                "filesTotal": 4
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1
+          }
+        ],
+        "layersTotal": 1
+      }
+    },
+    {
+      "name": "groups with a status key of another spelling",
+      "shape": "tree",
+      "data": {
+        "view": "groups",
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "scope": "changed entities against main",
+        "counts": {
+          "files": 4,
+          "entities": 11
+        },
+        "progress": {
+          "files": {
+            "viewed": 2,
+            "skimmed": 1,
+            "changed": 0,
+            "unviewed": 1,
+            "total": 4
+          },
+          "entities": {
+            "viewed": 6,
+            "skimmed": 3,
+            "changed": 0,
+            "unviewed": 2,
+            "total": 11
+          }
+        },
+        "layers": [
+          {
+            "id": "domain",
+            "label": "domain",
+            "counts": {
+              "files": 4,
+              "entities": 11
+            },
+            "progress": {
+              "files": {
+                "viewed": 2,
+                "skimmed": 1,
+                "changed": 0,
+                "notViewed": 1,
+                "total": 4
+              },
+              "entities": {
+                "viewed": 6,
+                "skimmed": 3,
+                "changed": 0,
+                "unviewed": 2,
+                "total": 11
+              }
+            },
+            "cells": [
+              {
+                "id": "domain:session",
+                "label": "session",
+                "counts": {
+                  "files": 4,
+                  "entities": 11
+                },
+                "progress": {
+                  "files": {
+                    "viewed": 2,
+                    "skimmed": 1,
+                    "changed": 0,
+                    "unviewed": 1,
+                    "total": 4
+                  },
+                  "entities": {
+                    "viewed": 6,
+                    "skimmed": 3,
+                    "changed": 0,
+                    "unviewed": 2,
+                    "total": 11
+                  }
+                },
+                "files": [
+                  {
+                    "path": "src/session/rotate.ts",
+                    "entities": 4,
+                    "state": "viewed"
+                  }
+                ],
+                "filesShown": 1,
+                "filesTotal": 4
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1
+          }
+        ],
+        "layersTotal": 1
+      }
+    },
+    {
+      "name": "annotations with a chip and a fold",
+      "shape": "annotations",
+      "data": {
+        "view": "annotations",
+        "scope": "callers within 3 hops",
+        "annotations": [
+          {
+            "id": "radius:rotate.ts:31",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "3 reached, 2 unviewed",
+            "detail": "routes.login, routes.refresh, jobs.sweep",
+            "confidence": "likely",
+            "approximate": true,
+            "source": "blast-radius"
+          },
+          {
+            "id": "noise:login.tsx:10",
+            "path": "src/login.tsx",
+            "side": "new",
+            "line": 10,
+            "endLine": 24,
+            "kind": "fold",
+            "label": "Rename SessionStore to SessionRepo",
+            "foldReason": "rename",
+            "confidence": "exact",
+            "approximate": false,
+            "source": "noise-filter"
+          }
+        ],
+        "shown": 2,
+        "total": 2
+      }
+    },
+    {
+      "name": "annotations none found",
+      "shape": "annotations",
+      "data": {
+        "view": "annotations",
+        "scope": "callers within 3 hops, name-matched edges included",
+        "annotations": [],
+        "shown": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": "annotations with a fold that ends before it starts",
+      "shape": "tree",
+      "data": {
+        "view": "annotations",
+        "scope": "callers within 3 hops",
+        "annotations": [
+          {
+            "id": "noise:login.tsx:10",
+            "path": "src/login.tsx",
+            "side": "new",
+            "line": 10,
+            "endLine": 5,
+            "kind": "fold",
+            "label": "Rename SessionStore to SessionRepo",
+            "foldReason": "rename",
+            "confidence": "exact",
+            "approximate": false,
+            "source": "noise-filter"
+          }
+        ],
+        "shown": 1,
+        "total": 1
+      }
+    },
+    {
+      "name": "annotations with an approximate exact chip",
+      "shape": "tree",
+      "data": {
+        "view": "annotations",
+        "scope": "callers within 3 hops",
+        "annotations": [
+          {
+            "id": "radius:rotate.ts:31",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "3 reached, 2 unviewed",
+            "detail": "routes.login, routes.refresh, jobs.sweep",
+            "confidence": "exact",
+            "approximate": true,
+            "source": "blast-radius"
+          }
+        ],
+        "shown": 1,
+        "total": 1
+      }
+    },
+    {
+      "name": "annotations with shown over total",
+      "shape": "tree",
+      "data": {
+        "view": "annotations",
+        "scope": "callers within 3 hops",
+        "annotations": [
+          {
+            "id": "radius:rotate.ts:31",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "3 reached, 2 unviewed",
+            "detail": "routes.login, routes.refresh, jobs.sweep",
+            "confidence": "likely",
+            "approximate": true,
+            "source": "blast-radius"
+          }
+        ],
+        "shown": 3,
+        "total": 2
+      }
+    },
+    {
+      "name": "findings with one verified finding",
+      "shape": "findings",
+      "data": {
+        "view": "findings",
+        "scope": "agent review of 14 files, 3 rules",
+        "findings": [
+          {
+            "id": "f-7c1d",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "Expired session is rotated, not rejected",
+            "detail": "The agent wrote a failing test; it fails here and passes on main.",
+            "confidence": "exact",
+            "approximate": false,
+            "source": "agent",
+            "rule": "agent.correctness",
+            "ruleSummary": "Behaviour differs from the stated intent of the change",
+            "state": "verified",
+            "repeatKey": "agent.correctness:rotateSession:expired-rotated"
+          }
+        ],
+        "shown": 1,
+        "total": 38,
+        "rules": [
+          {
+            "rule": "agent.correctness",
+            "shown": 1,
+            "total": 12
+          }
+        ]
+      }
+    },
+    {
+      "name": "findings none found",
+      "shape": "findings",
+      "data": {
+        "view": "findings",
+        "scope": "3 rules, none matched",
+        "findings": [],
+        "shown": 0,
+        "total": 0,
+        "rules": []
+      }
+    },
+    {
+      "name": "findings with an unknown state",
+      "shape": "tree",
+      "data": {
+        "view": "findings",
+        "scope": "agent review of 14 files, 3 rules",
+        "findings": [
+          {
+            "id": "f-7c1d",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "Expired session is rotated, not rejected",
+            "detail": "The agent wrote a failing test; it fails here and passes on main.",
+            "confidence": "exact",
+            "approximate": false,
+            "source": "agent",
+            "rule": "agent.correctness",
+            "ruleSummary": "Behaviour differs from the stated intent of the change",
+            "state": "possible",
+            "repeatKey": "agent.correctness:rotateSession:expired-rotated"
+          }
+        ],
+        "shown": 1,
+        "total": 1,
+        "rules": [
+          {
+            "rule": "agent.correctness",
+            "shown": 1,
+            "total": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "findings with shown over total",
+      "shape": "tree",
+      "data": {
+        "view": "findings",
+        "scope": "agent review of 14 files, 3 rules",
+        "findings": [
+          {
+            "id": "f-7c1d",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "Expired session is rotated, not rejected",
+            "detail": "The agent wrote a failing test; it fails here and passes on main.",
+            "confidence": "exact",
+            "approximate": false,
+            "source": "agent",
+            "rule": "agent.correctness",
+            "ruleSummary": "Behaviour differs from the stated intent of the change",
+            "state": "verified",
+            "repeatKey": "agent.correctness:rotateSession:expired-rotated"
+          }
+        ],
+        "shown": 2,
+        "total": 1,
+        "rules": [
+          {
+            "rule": "agent.correctness",
+            "shown": 1,
+            "total": 1
+          }
+        ]
+      }
     },
     { "name": "scalar", "shape": "tree", "data": 42 },
     { "name": "no data", "shape": "tree", "data": null }

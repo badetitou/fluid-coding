@@ -30,7 +30,8 @@ describe('describeData on the shared fixture', () => {
     for (const { name, shape, data } of fixture.cases) {
       const display = describeData(data);
       const empty = ['empty metrics', 'empty table', 'scalar', 'no data'].includes(name);
-      if (name === 'scalar') expect(display.kind, name).toBe('tree');
+      // The review shapes (groups, annotations, findings) are read by shapes.ts; describeData sees a tree.
+      if (name === 'scalar' || ['groups', 'annotations', 'findings'].includes(shape)) expect(display.kind, name).toBe('tree');
       else if (empty) expect(display.kind, name).toBe('empty');
       else expect(display.kind, name).toBe(shape);
     }

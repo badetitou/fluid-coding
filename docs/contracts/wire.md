@@ -218,3 +218,31 @@ Routes under `/api`:
 | `GET /analysis/{id}/{result}` | any bound analysis result; a plugin answers `{ state, data }` |
 | `GET /review/tabs` | the View plugins of slot `review.tab`, each with `bound`, `renderer`, `binding` |
 | `GET /tool-servers` | the MCP servers the next run declares |
+
+## Review progress state
+
+ADR-0065. Both routes act on the active review target; with none they answer `409 no_review_target`. The key
+(`project`, `repo`, `base`, `branch`) comes from the server. Fixture: `fixtures/contracts/review-state.json`.
+Rust: `fluid-core/src/review_state`; zod: `packages/contracts/src/review-state.ts`.
+
+`GET /api/review/state` answers (abridged; `hash` is the file's current sha256, `null` if deleted):
+
+```json
+{ "version": 1, "key": { "project": "fluid-coding", "repo": ".", "base": "main", "branch": "284-adr" },
+  "revision": 7, "recovered": false,
+  "totals": { "files": 3, "unviewed": 1, "viewed": 1, "skimmed": 0, "changed": 1 },
+  "files": [{ "path": "README.md", "status": "unviewed", "kind": null, "hash": "51de…", "markedAt": null, "headAtMark": null }],
+  "orphans": [{ "path": "old/name.rs", "kind": "skimmed", "markedAt": "2026-12-06T18:02:11Z" }],
+  "rollups": { "layers": [{ "layer": "domain", "total": 40, "unviewed": 31, "viewed": 5, "skimmed": 0, "changed": 4 }],
+               "cells": [{ "layer": "domain", "cell": "review", "total": 9, "unviewed": 4, "viewed": 5, "skimmed": 0, "changed": 0 }] } }
+```
+
+`rollups` is `null` while Structure has no answer. `PUT /api/review/state` applies a batch atomically and
+answers the same body. The client never sends a hash or a time (unknown fields are rejected):
+
+```json
+{ "ifRevision": 7, "ops": [{ "op": "mark", "path": "a.rs", "kind": "viewed" }, { "op": "clear", "path": "old/name.rs" }] }
+```
+
+Errors: `409 revision_conflict` (body: `error`, `code`, `state` = the current state), `422 path_not_in_change`,
+`500 review_state_unsupported` (file written by a newer version, left untouched).

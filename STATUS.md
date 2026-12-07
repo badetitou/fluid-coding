@@ -26,6 +26,9 @@ refused.
   for Pharo projects.
 - **Task workflow**: chat intake, Board (local, GitHub, GitLab), sub-task nesting, Start Work in a per-task
   worktree, autowork, Changes review with Merge, Pull request and Discard, drag-to-column actions.
+- **Review progress** (ADR-0065, #286): `GET` and `PUT /api/review/state` keep the reviewer's `viewed` and
+  `skimmed` marks per (project, repo, base, branch) in `.fluid-coding/reviews/<key>.json`, tied to a sha256
+  of each file; an edited file reads `changed`. Roll-ups per Structure cell and layer. No UI yet.
 - **Marketplace**: a plain-file catalog, checksum-verified installs into `.fluid/plugins/`, enable and
   disable. The page also lists the built-in plugins by port; each can be switched off per project (the
   Workspace port is required), recorded in `.fluid/plugins.json`.

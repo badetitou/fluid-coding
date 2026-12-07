@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "key": { "project": "fluid-coding", "repo": ".", "base": "main", "branch": "284-adr-review-progress-state" },
+  "revision": 7,
+  "recovered": false,
+  "totals": { "files": 4, "unviewed": 1, "viewed": 1, "skimmed": 1, "changed": 1 },
+  "files": [
+    {
+      "path": "README.md",
+      "status": "unviewed",
+      "kind": null,
+      "hash": "51de0ab5b0f4c1f0d2a3e4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+      "markedAt": null,
+      "headAtMark": null
+    },
+    {
+      "path": "crates/fluid-server/src/review.rs",
+      "status": "changed",
+      "kind": "viewed",
+      "hash": "aa317c2b0f4c1f0d2a3e4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+      "markedAt": "2026-12-07T09:10:40Z",
+      "headAtMark": "be1b041"
+    },
+    {
+      "path": "docs/decisions/ADR-0065-review-progress-state.md",
+      "status": "viewed",
+      "kind": "viewed",
+      "hash": "9b0ce41b0f4c1f0d2a3e4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+      "markedAt": "2026-12-07T09:14:03Z",
+      "headAtMark": "7f3658a"
+    },
+    {
+      "path": "docs/generated.md",
+      "status": "skimmed",
+      "kind": "skimmed",
+      "hash": null,
+      "markedAt": "2026-12-07T09:15:00Z",
+      "headAtMark": null
+    }
+  ],
+  "orphans": [{ "path": "old/name.rs", "kind": "skimmed", "markedAt": "2026-12-06T18:02:11Z" }],
+  "rollups": null
+}

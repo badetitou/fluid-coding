@@ -11,6 +11,7 @@ export * from './tools';
 export * from './edit';
 export * from './plugin-registry';
 export * from './analysis-result';
+export * from './plugin-shapes';
 export * from './forge';
 export * from './project';
 export * from './setup';
@@ -99,6 +100,7 @@ export {
 } from './session-graph';
 export * from './worktrees';
 export * from './review';
+export * from './review-state';
 export * from './branches';
 export * from './pairing';
 export * from './review-tabs';
