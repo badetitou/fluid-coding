@@ -13,6 +13,7 @@ mod plugins;
 mod projects;
 mod repo;
 mod review;
+mod review_state;
 mod review_tabs;
 mod session_analysis;
 mod sessions;
@@ -81,6 +82,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/repo", get(repo::get))
         .route("/worktrees", get(worktrees::list))
         .route("/review", get(review::get).post(review::select))
+        .route(
+            "/review/state",
+            get(review_state::get).put(review_state::put),
+        )
         .route("/review/tabs", get(review_tabs::list))
         .route("/plugins", get(plugins::list))
         .route("/tool-servers", get(plugins::tool_servers))

@@ -184,3 +184,36 @@ pub(crate) async fn review_base(state: &AppState) -> Option<String> {
         .as_ref()
         .map(|target| target.base.clone())
 }
+
+impl StructureService {
+    /// The changed entities of the review (`base`) with the layer and cell Structure placed them in and
+    /// the file they live in, for the review roll-ups (ADR-0065). `None` while Structure has no answer.
+    pub(crate) async fn changed_entities(
+        &self,
+        model: &ModelService,
+        base: Option<String>,
+    ) -> Option<Vec<fluid_core::ReviewedEntity>> {
+        let ready = self.ready(model).await.ok()?;
+        let changed = self.impact(model, base).await.impact?.changed_entities;
+        let cells = ready.analysis.matrix_response().matrix?.cells;
+        let index = ready.index;
+        tokio::task::spawn_blocking(move || {
+            let index = index.lock().ok()?;
+            let entities = changed
+                .iter()
+                .filter_map(|key| {
+                    let cell = cells.iter().find(|cell| cell.members.contains(key))?;
+                    let path = index.model().by_key(key)?.file()?.to_string();
+                    Some(fluid_core::ReviewedEntity {
+                        layer: cell.layer.clone(),
+                        cell: cell.domain.clone(),
+                        path,
+                    })
+                })
+                .collect();
+            Some(entities)
+        })
+        .await
+        .ok()?
+    }
+}
