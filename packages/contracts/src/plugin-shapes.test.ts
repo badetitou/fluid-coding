@@ -41,6 +41,14 @@ describe('review display shapes', () => {
     expect(pluginGroupsSchema.safeParse({ ...(sample as object), deletedShown: 5 }).success).toBe(false);
   });
 
+  it('accept the answer of the blast-radius analysis, a Rust-checked fixture, with its limits', () => {
+    const sample = views.cases.find((item) => item.name === 'annotations from blast radius')?.data;
+    const parsed = pluginAnnotationsSchema.parse(sample);
+    expect(parsed.annotations[0]).toMatchObject({ approximate: true, kind: 'chip', source: 'blast-radius' });
+    expect(parsed.annotations[0]?.label.length).toBeLessThanOrEqual(80);
+    expect(parsed.annotations[0]?.detail?.length).toBeLessThanOrEqual(500);
+  });
+
   it('keep an empty list with the scope it searched', () => {
     const none = views.cases.find((item) => item.name === 'annotations none found')?.data;
     expect(pluginAnnotationsSchema.parse(none)).toMatchObject({ annotations: [], shown: 0, total: 0 });

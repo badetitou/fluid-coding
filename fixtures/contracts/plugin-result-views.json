@@ -728,6 +728,30 @@
       }
     },
     {
+      "name": "annotations from blast radius",
+      "shape": "annotations",
+      "data": {
+        "view": "annotations",
+        "scope": "reached within 3 hops, approximate (name-matched edges); per changed entity the walk stops at 200 entities, so \"200+\" means cut; changed entities are not counted as reaching; for the whole change Structure reached 2 entities",
+        "annotations": [
+          {
+            "id": "radius:src/session/rotate.ts:5:rotate",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 5,
+            "kind": "chip",
+            "label": "2 reached, 0 unviewed, 1 outside the review (approximate)",
+            "detail": "login, sweep; in cells: domain:auth 1, domain:jobs 1",
+            "confidence": "likely",
+            "approximate": true,
+            "source": "blast-radius"
+          }
+        ],
+        "shown": 1,
+        "total": 1
+      }
+    },
+    {
       "name": "annotations none found",
       "shape": "annotations",
       "data": {

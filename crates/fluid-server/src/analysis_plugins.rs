@@ -149,6 +149,10 @@ pub(crate) fn builtin_analyses(
             model.clone(),
             structure.clone(),
         )),
+        Arc::new(crate::blast_radius_plugin::BlastRadiusPlugin::new(
+            model.clone(),
+            structure.clone(),
+        )),
     ]
 }
 
