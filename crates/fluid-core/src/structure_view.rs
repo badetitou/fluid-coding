@@ -244,13 +244,17 @@ pub struct StructureImpact {
     /// The ref the change set is measured against; `HEAD` for the working tree.
     pub base: String,
     pub changed_files: u32,
+    /// Changed files that only lost lines (deleted or trimmed), sorted. They seed nothing.
+    pub deleted_files: Vec<String>,
     /// Placed top-level entities the changed lines stand for (Model keys), sorted.
     pub changed_entities: Vec<String>,
     pub changed_cells: Vec<String>,
     /// Cells holding reached entities and not changed themselves.
     pub impacted_cells: Vec<StructureImpactedCell>,
-    /// Entities reached (changed ones excluded), nearest first, capped.
+    /// Entities reached (changed ones excluded), nearest first, capped at 1,000.
     pub reached: Vec<StructureReached>,
+    /// Entities reached before the cap; exceeds `reached.len()` when the cap bites.
+    pub reached_total: u32,
     /// Changed keys that name no placed entity; data, not an error.
     pub unplaced_keys: Vec<String>,
 }

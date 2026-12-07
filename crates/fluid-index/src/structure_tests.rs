@@ -120,7 +120,85 @@ fn matrix_graph_and_impact_come_from_the_same_model() {
     assert_eq!(impact.reached[0].name, "AccountComponent");
     assert_eq!(impact.reached[0].distance, 1);
     assert_eq!(impact.impacted_cells.len(), 1);
+    assert_eq!(impact.reached_total, 1);
+    assert!(impact.deleted_files.is_empty());
+
+    let capped = analysis
+        .impact_response_capped(&index, None, 0)
+        .impact
+        .expect("impact");
+    assert!(capped.reached.is_empty());
+    assert_eq!(capped.reached_total, 1, "the total counts before the cap");
     fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn a_diff_that_only_deletes_lines_seeds_nothing_and_lists_the_file() {
+    let root = repository("deleted");
+    let index = ModelIndex::build(&root).expect("model");
+    let analysis = StructureAnalysis::compute(&index, "model:1");
+    fs::write(
+        root.join("src/account/account.service.ts"),
+        "export class AccountService {\n}\n",
+    )
+    .expect("trim");
+    let impact = analysis
+        .impact_response(&index, None)
+        .impact
+        .expect("impact");
+    assert_eq!(impact.changed_files, 1);
+    assert_eq!(impact.deleted_files, ["src/account/account.service.ts"]);
+    assert!(impact.changed_entities.is_empty(), "{impact:?}");
+    assert!(impact.reached.is_empty() && impact.reached_total == 0);
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+/// Measurement, not a gate: impact on this repository for a 20-file and a several-hundred-file change.
+/// Run: `cargo test -p fluid-index --release impact_timing -- --ignored --nocapture`.
+#[test]
+#[ignore = "measurement on this repository's history"]
+fn impact_timing_on_this_repository() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let index = ModelIndex::build(&root).expect("model");
+    let analysis = StructureAnalysis::compute(&index, "bench");
+    for target in [20usize, 300, 1000] {
+        let Some(base) = base_with_files(&root, target) else {
+            eprintln!("impact_timing: no base reaches {target} files");
+            continue;
+        };
+        let started = std::time::Instant::now();
+        let impact = analysis
+            .impact_response(&index, Some(&base))
+            .impact
+            .expect("impact");
+        eprintln!(
+            "impact_timing: {} files ({} deleted-only), {} changed entities, {} reached of {}, {:?}",
+            impact.changed_files,
+            impact.deleted_files.len(),
+            impact.changed_entities.len(),
+            impact.reached.len(),
+            impact.reached_total,
+            started.elapsed()
+        );
+    }
+}
+
+/// The nearest ancestor of `HEAD` whose diff touches at least `files` files.
+fn base_with_files(root: &PathBuf, files: usize) -> Option<String> {
+    let run = |args: &[&str]| {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(args)
+            .output()
+            .ok()?;
+        String::from_utf8(out.stdout).ok()
+    };
+    let revs = run(&["rev-list", "HEAD"])?;
+    revs.lines().find_map(|rev| {
+        let names = run(&["diff", "--name-only", rev])?;
+        (names.lines().count() >= files).then(|| rev.to_string())
+    })
 }
 
 #[test]

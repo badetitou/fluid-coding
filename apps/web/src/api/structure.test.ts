@@ -26,10 +26,12 @@ describe('structure API seam', () => {
       impact: {
         base: 'HEAD',
         changedFiles: 0,
+        deletedFiles: [],
         changedEntities: [],
         changedCells: [],
         impactedCells: [],
         reached: [],
+        reachedTotal: 0,
         unplacedKeys: [],
       },
     });

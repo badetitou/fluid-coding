@@ -139,6 +139,16 @@ impl StructureAnalysis {
         index: &ModelIndex,
         base: Option<&str>,
     ) -> StructureImpactResponse {
+        self.impact_response_capped(index, base, structure_impact::MAX_REACHED)
+    }
+
+    /// `impact_response` listing at most `max_reached` reached entities.
+    pub(crate) fn impact_response_capped(
+        &self,
+        index: &ModelIndex,
+        base: Option<&str>,
+        max_reached: usize,
+    ) -> StructureImpactResponse {
         let Some(computed) = &self.computed else {
             return StructureImpactResponse {
                 header: self.header.clone(),
@@ -151,6 +161,7 @@ impl StructureAnalysis {
             index.root(),
             &computed.classification,
             base,
+            max_reached,
         );
         match run {
             Ok(impact) => StructureImpactResponse {

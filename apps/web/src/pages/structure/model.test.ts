@@ -196,6 +196,7 @@ describe('impact join', () => {
   const impact: Impact = {
     base: 'HEAD',
     changedFiles: 2,
+    deletedFiles: [],
     changedEntities: [],
     changedCells: ['web:routes.agents'],
     impactedCells: [
@@ -204,6 +205,7 @@ describe('impact join', () => {
       { id: 'domain:core', distance: 1 },
     ],
     reached: [],
+    reachedTotal: 0,
     unplacedKeys: [],
   };
 

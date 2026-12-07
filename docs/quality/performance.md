@@ -64,7 +64,7 @@ SCIP was not measured: `rust-analyzer` and `scip-typescript` are not installed o
 | Step | Result | Budget |
 | --- | --- | --- |
 | classify + matrix (members, kind edges) + graph | about 32 ms, 361 cells | < 150 ms |
-| Impact of a change set (`structure_model::impact`, 3 hops) | not benchmarked; one diff plus one propagation | < 50 ms on a 20-file change |
+| Impact of a change set (`structure_model::impact`, 3 hops) | 25 ms for a 33-file change, 59 ms for 308 files, 156 ms for 1,033 files (diff plus propagation, release; ignored test `impact_timing_on_this_repository`) | < 50 ms on a 20-file change |
 
 The bundle check is `node scripts/check-bundle.mjs` after `pnpm build` (143.3 KiB of 160 KiB at R4e).
 

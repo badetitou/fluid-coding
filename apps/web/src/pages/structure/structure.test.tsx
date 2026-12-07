@@ -59,7 +59,7 @@ const matrix: Matrix = {
   kindEdges: [{ from: 0, to: 2, kind: 'uses', weight: 7 }],
   placed: 1204,
 };
-const impact: Impact = { base: 'HEAD', changedFiles: 1, changedEntities: [], changedCells: ['web:routes.agents'], impactedCells: [{ id: 'domain:a.very.long.domain.name.that.must.wrap.instead.of.overflowing/and/more', distance: 2 }], reached: [], unplacedKeys: [] };
+const impact: Impact = { base: 'HEAD', changedFiles: 1, deletedFiles: [], changedEntities: [], changedCells: ['web:routes.agents'], impactedCells: [{ id: 'domain:a.very.long.domain.name.that.must.wrap.instead.of.overflowing/and/more', distance: 2 }], reached: [], reachedTotal: 0, unplacedKeys: [] };
 const view = (m: Matrix, i: Impact | null) => renderToStaticMarkup(<MatrixView matrix={m} generation="model:2" rulesSource="builtin" impact={i} />);
 
 describe('MatrixView', () => {

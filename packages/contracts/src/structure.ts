@@ -66,12 +66,14 @@ const graphSchema = z.object({
 const impactSchema = z.object({
   base: z.string(),
   changedFiles: count,
+  deletedFiles: z.array(z.string()),
   changedEntities: z.array(z.string()),
   changedCells: z.array(z.string()),
   impactedCells: z.array(z.object({ id: z.string(), distance: count })),
   reached: z.array(
     z.object({ key: z.string(), name: z.string(), cell: z.string(), distance: count }),
   ),
+  reachedTotal: count,
   unplacedKeys: z.array(z.string()),
 });
 
