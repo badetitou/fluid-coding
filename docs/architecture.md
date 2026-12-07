@@ -188,7 +188,7 @@ and its layout; React Flow only renders it ([ADR-0028](./decisions/ADR-0028-sess
 
 ```
 .claude/issues/NNNN-slug.md        # canonical local tasks
-.fluid/plugins.json                # the marketplace catalog for this project
+.fluid/plugins.json                # catalog, switches and per-plugin options for this project
 .fluid/plugins/<id>/plugin.json    # installed plugins
 .structure/rules.toml              # Structure's cell rules; absent: built-in rules
 .fluid-coding/project.json         # project and member repositories

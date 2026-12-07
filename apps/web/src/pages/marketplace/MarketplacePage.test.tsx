@@ -12,6 +12,7 @@ vi.mock('./useMarketplace', () => ({
 const idle: MarketplaceState = {
   view: {
     catalogUrl: 'https://plugins.example.com/catalog.json',
+    pluginSettings: { structure: { showAllNodes: false } },
     plugins: [
       {
         id: 'core-structure',
@@ -72,7 +73,9 @@ describe('MarketplacePage', () => {
   });
 
   it('explains the empty state when the project names no catalog', () => {
-    const html = render({ view: { catalogUrl: null, plugins: [], builtins: [] } });
+    const html = render({
+      view: { catalogUrl: null, plugins: [], builtins: [], pluginSettings: { structure: { showAllNodes: false } } },
+    });
     expect(html).toContain('No plugins to show');
     expect(html).toContain('catalogUrl');
   });

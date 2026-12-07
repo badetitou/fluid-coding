@@ -44,11 +44,24 @@ export const builtinPluginSchema = z.object({
 });
 export type BuiltinPlugin = z.infer<typeof builtinPluginSchema>;
 
+/** Structure's project options. Absent `showAllNodes` means the graph stays capped. */
+export const structurePluginSettingsSchema = z.object({
+  showAllNodes: z.boolean().default(false),
+});
+export type StructurePluginSettings = z.infer<typeof structurePluginSettingsSchema>;
+
+/** Per-plugin options stored in `.fluid/plugins.json`; absent entries use their defaults. */
+export const perPluginSettingsSchema = z.object({
+  structure: structurePluginSettingsSchema.default({ showAllNodes: false }),
+});
+export type PerPluginSettings = z.infer<typeof perPluginSettingsSchema>;
+
 /** `GET /api/plugins/marketplace`. `catalogUrl` is null when the project names no catalog. */
 export const marketplaceViewSchema = z.object({
   catalogUrl: z.string().nullable(),
   plugins: z.array(marketplacePluginSchema),
   builtins: z.array(builtinPluginSchema).default([]),
+  pluginSettings: perPluginSettingsSchema.default({ structure: { showAllNodes: false } }),
 });
 export type MarketplaceView = z.infer<typeof marketplaceViewSchema>;
 

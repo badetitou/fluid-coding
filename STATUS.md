@@ -39,7 +39,9 @@ refused.
   layer above 100 impacted cells. At most 200 entities are walked per changed entity ("200+"), 2,000 chips and 900 KiB are listed (counted "N of M"). Callers in files outside the review are counted apart, not as unviewed. The review-tab binding for blast-radius, change-shape and linked-tests is a follow-up: no chip renders until it lands.
 - **Marketplace**: a plain-file catalog, checksum-verified installs into `.fluid/plugins/`, enable and
   disable. The page also lists the built-in plugins by port; each can be switched off per project (the
-  Workspace port is required), recorded in `.fluid/plugins.json`.
+  Workspace port is required), recorded in `.fluid/plugins.json`. Per-plugin options live in the same
+  file; the Structure `showAllNodes` choice is read and updated through `/api/plugins/settings` (the
+  graph does not honour it yet).
 - **Session analysis** from loopback OTLP traces or the chat transcript; device pairing by QR code; the
   macOS shell (WKWebView) and the web shell with six themes.
 

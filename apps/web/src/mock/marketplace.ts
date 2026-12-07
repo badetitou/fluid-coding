@@ -3,6 +3,7 @@ import type { MarketplaceView } from '@fluid-coding/contracts';
 /** Mock-mode stand-in for `GET /api/plugins/marketplace`: a small catalog with one plugin installed. */
 export const mockMarketplace: MarketplaceView = {
   catalogUrl: 'https://plugins.example.com/catalog.json',
+  pluginSettings: { structure: { showAllNodes: false } },
   plugins: [
     {
       id: 'core-structure',

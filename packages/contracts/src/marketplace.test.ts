@@ -6,6 +6,7 @@ import {
   marketplaceErrorCodeSchema,
   marketplacePluginSchema,
   marketplaceViewSchema,
+  perPluginSettingsSchema,
   pluginCatalogSchema,
   pluginToggleSchema,
 } from './index';
@@ -33,6 +34,14 @@ describe('plugin marketplace contract', () => {
     expect(view.builtins.map((plugin) => plugin.id)).toEqual(['workspace:git', 'forge:github', 'forge:gitlab']);
     expect(view.builtins[0]).toMatchObject({ required: true, enabled: true });
     expect(view.builtins[2]).toMatchObject({ required: false, enabled: false });
+    expect(view.pluginSettings.structure.showAllNodes).toBe(true);
+  });
+
+  it('parses per-plugin settings and defaults the Structure show-all switch off', () => {
+    const settings = perPluginSettingsSchema.parse(loadFixture('plugin-settings.json'));
+    expect(settings.structure.showAllNodes).toBe(true);
+    expect(perPluginSettingsSchema.parse({}).structure.showAllNodes).toBe(false);
+    expect(perPluginSettingsSchema.safeParse({ structure: { showAllNodes: 'yes' } }).success).toBe(false);
   });
 
   it('refuses a catalog it cannot trust: unknown format version, a bad checksum or a non-http source', () => {
@@ -46,7 +55,9 @@ describe('plugin marketplace contract', () => {
 
   it('accepts an empty catalog and a project with no catalog URL', () => {
     expect(pluginCatalogSchema.parse({ version: 1, plugins: [] }).plugins).toEqual([]);
-    expect(marketplaceViewSchema.parse({ catalogUrl: null, plugins: [] }).catalogUrl).toBeNull();
+    const view = marketplaceViewSchema.parse({ catalogUrl: null, plugins: [] });
+    expect(view.catalogUrl).toBeNull();
+    expect(view.pluginSettings.structure.showAllNodes).toBe(false);
   });
 
   it('accepts an installed plugin and refuses a version that is not MAJOR.MINOR.PATCH', () => {

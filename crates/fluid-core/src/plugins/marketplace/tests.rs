@@ -6,6 +6,7 @@ use crate::plugins::{PluginKind, PluginManifest};
 // Shared with the web contract tests (`packages/contracts/src/marketplace.test.ts`).
 const CATALOG: &str = include_str!("../../../../../fixtures/contracts/plugin-catalog.json");
 const VIEW: &str = include_str!("../../../../../fixtures/contracts/plugin-marketplace.json");
+const PLUGIN_SETTINGS: &str = include_str!("../../../../../fixtures/contracts/plugin-settings.json");
 
 const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -128,6 +129,16 @@ fn settings_round_trip_the_structure_show_all_choice() {
 }
 
 #[test]
+fn plugin_settings_fixture_round_trips() {
+    let settings: PerPluginSettings =
+        serde_json::from_str(PLUGIN_SETTINGS).expect("fixture parses");
+    assert!(settings.structure.show_all_nodes);
+    let text = serde_json::to_string(&settings).expect("serializes");
+    let again: PerPluginSettings = serde_json::from_str(&text).expect("re-parses");
+    assert_eq!(again, settings);
+}
+
+#[test]
 fn refuses_unknown_or_invalid_per_plugin_settings() {
     for text in [
         r#"{"version":1,"pluginSettings":{"unknown":{}}}"#,
@@ -222,6 +233,7 @@ fn marketplace_view_fixture_round_trips() {
     assert_eq!(view.builtins.len(), 3);
     assert!(view.builtins[0].required && view.builtins[0].enabled);
     assert!(!view.builtins[2].enabled && !view.builtins[2].required);
+    assert!(view.plugin_settings.structure.show_all_nodes);
     let text = serde_json::to_string(&view).expect("serializes");
     let again: MarketplaceView = serde_json::from_str(&text).expect("re-parses");
     assert_eq!(again, view);
