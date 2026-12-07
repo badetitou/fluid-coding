@@ -99,6 +99,7 @@ export {
   type SessionGraph,
 } from './session-graph';
 export * from './worktrees';
+export * from './verify';
 export * from './review';
 export * from './review-state';
 export * from './ledger';

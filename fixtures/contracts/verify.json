@@ -1,0 +1,70 @@
+{
+  "request": {
+    "answer": {
+      "view": "findings",
+      "scope": "agent review of 14 files, 3 rules",
+      "findings": [
+        {
+          "id": "f-7c1d",
+          "path": "src/session/rotate.ts",
+          "side": "new",
+          "line": 31,
+          "kind": "chip",
+          "label": "Expired session is rotated, not rejected",
+          "confidence": "likely",
+          "approximate": false,
+          "source": "agent",
+          "rule": "agent.correctness",
+          "ruleSummary": "Behaviour differs from the stated intent of the change",
+          "state": "unverified",
+          "repeatKey": "agent.correctness:rotateSession:expired-rotated"
+        },
+        {
+          "id": "f-9a02",
+          "path": "src/parse.ts",
+          "side": "new",
+          "line": 8,
+          "kind": "chip",
+          "label": "Empty input is accepted",
+          "confidence": "low",
+          "approximate": false,
+          "source": "agent",
+          "rule": "agent.correctness",
+          "ruleSummary": "Behaviour differs from the stated intent of the change",
+          "state": "unverified",
+          "repeatKey": "agent.correctness:parse:empty-ok"
+        }
+      ],
+      "shown": 2,
+      "total": 2,
+      "rules": [{ "rule": "agent.correctness", "shown": 2, "total": 2 }]
+    },
+    "findingIds": ["f-7c1d", "f-9a02"]
+  },
+  "response": {
+    "scope": "2 of 2 findings considered, at most 1 tested (300s each, 900s in all)",
+    "budget": { "maxFindings": 1, "findingTimeoutSecs": 300, "totalTimeoutSecs": 900 },
+    "attempted": 1,
+    "results": [
+      {
+        "id": "f-7c1d",
+        "state": "verified",
+        "reason": "a test written for this finding fails on the branch and passes on the base; `rotateSession` holds line 31 of src/session/rotate.ts",
+        "attempted": true
+      },
+      {
+        "id": "f-9a02",
+        "state": "unverified",
+        "reason": "not attempted: the run tests at most 1 findings; the anchor does not resolve in the Model",
+        "attempted": false
+      }
+    ]
+  },
+  "errored": {
+    "id": "f-1",
+    "state": "grounded",
+    "reason": "the test run on the branch timed out; `parse` holds line 8 of src/parse.ts",
+    "attempted": true,
+    "error": { "code": "timeout", "message": "the test run on the branch timed out" }
+  }
+}

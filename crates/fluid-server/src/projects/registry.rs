@@ -199,7 +199,11 @@ impl ProjectRegistry {
         if let Some(repos) = patch.repos {
             project.repos = repos;
         }
-        if let Some(settings) = patch.settings {
+        if let Some(mut settings) = patch.settings {
+            // The settings panel does not know the verification block: a patch without it keeps it.
+            if settings.verification.is_none() {
+                settings.verification = project.settings.verification.take();
+            }
             project.settings = settings;
         }
         if let Some(relations) = patch.relations {

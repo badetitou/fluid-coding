@@ -26,7 +26,12 @@
     "defaultTrust": "ask",
     "plugins": ["typescript-native", "rust-native"],
     "tags": ["core", "frontend"],
-    "taskProviders": ["local", "github"]
+    "taskProviders": ["local", "github"],
+    "verification": {
+      "testCommand": ["cargo", "test", "--workspace"],
+      "maxFindings": 3,
+      "findingTimeoutSecs": 240
+    }
   },
   "relations": [
     {

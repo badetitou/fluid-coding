@@ -118,11 +118,23 @@ export const repoSchema = z.object({
 });
 export type Repo = z.infer<typeof repoSchema>;
 
+// Finding verification (#296): the test command and the budget live in the project config only.
+// Bounds mirror fluid_core::verification (`MAX_*`); the server clamps again.
+export const verificationSettingsSchema = z.object({
+  testCommand: z.array(nonBlank).default([]),
+  agent: nonBlank.optional(),
+  maxFindings: z.number().int().min(1).max(25).optional(),
+  findingTimeoutSecs: z.number().int().min(1).max(1800).optional(),
+  totalTimeoutSecs: z.number().int().min(1).max(3600).optional(),
+});
+export type VerificationSettings = z.infer<typeof verificationSettingsSchema>;
+
 export const projectSettingsSchema = z.object({
   defaultTrust: projectTrustSchema.default('task'),
   plugins: z.array(nonBlank).default([]),
   tags: z.array(nonBlank).default([]),
   taskProviders: z.array(nonBlank).default([]),
+  verification: verificationSettingsSchema.optional(),
 });
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 

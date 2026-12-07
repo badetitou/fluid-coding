@@ -47,6 +47,14 @@ mod tests {
         assert_eq!(project.repos.len(), 2);
         assert_eq!(project.repos[1].key, "core");
         assert_eq!(project.settings.default_trust, ProjectTrust::Ask);
+        let verification = project
+            .settings
+            .verification
+            .as_ref()
+            .expect("verification");
+        assert_eq!(verification.test_command, ["cargo", "test", "--workspace"]);
+        assert_eq!(verification.budget().max_findings, 3);
+        assert_eq!(verification.budget().finding_timeout_secs, 240);
         assert_eq!(project.relations.len(), 1);
         assert_eq!(project.relations[0].kind, RepoRelationKind::Dependency);
         assert_eq!(project.relations[0].evidence, "package.json");

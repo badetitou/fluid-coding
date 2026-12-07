@@ -23,6 +23,7 @@ pub mod structure_view;
 pub mod tasks;
 pub mod text;
 pub mod tools;
+pub mod verification;
 
 pub use attachments::*;
 pub use branch_delete::*;
@@ -54,6 +55,7 @@ pub use setup::*;
 pub use structure_view::*;
 pub use tasks::*;
 pub use tools::*;
+pub use verification::*;
 
 /// Version of the wire contract. Bump on breaking changes.
 pub const CONTRACT_VERSION: u32 = 1;
