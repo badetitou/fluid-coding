@@ -118,6 +118,13 @@ impl StructureAnalysis {
             .map_or(&[], |computed| computed.matrix.cells.as_slice())
     }
 
+    /// Structure's layers in order, borrowed; empty when there is no result.
+    pub fn layers(&self) -> &[fluid_core::StructureLayer] {
+        self.computed
+            .as_ref()
+            .map_or(&[], |computed| computed.matrix.layers.as_slice())
+    }
+
     pub fn matrix_response(&self) -> StructureMatrixResponse {
         StructureMatrixResponse {
             header: self.header.clone(),

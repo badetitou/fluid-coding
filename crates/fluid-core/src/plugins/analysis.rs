@@ -19,6 +19,7 @@ pub mod analysis_result {
     pub const STRUCTURE_MATRIX: &str = "structure.matrix";
     pub const STRUCTURE_GRAPH: &str = "structure.graph";
     pub const STRUCTURE_IMPACT: &str = "structure.impact";
+    pub const CHANGE_SHAPE_GROUPS: &str = "change-shape.groups";
 }
 
 /// Where a result stands. Every analysis reports the same four states.
