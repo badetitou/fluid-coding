@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fluid - review plugins on Model and Structure, at scale (mockup)</title>
+<style>
+/* Real token names and values from apps/web/src/themes. Static mockup: fixture data, no build, no network. */
+:root{--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:18px;--r-sm:6px;--r-md:10px;--r-lg:14px;--r-pill:999px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;
+--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+[data-theme=dark]{color-scheme:dark;--bg:#0a1018;--panel:#121d2b;--panel-2:#172436;--panel-3:#1c2b3f;--line:#26374d;--line-soft:#1d2b3d;--ink:#e7eef8;--ink-2:#adbdcf;--ink-3:#7d90a8;--teal:#2dd4bf;--teal-dim:#123a3a;--violet:#a78bfa;--violet-dim:#2a2246;--amber:#fbbf24;--amber-dim:#3a2c12;--red:#f87171;--red-dim:#3a1f26;--green:#34d399;--on-accent:#041c1b;--topbar-bg:rgba(14,23,35,.9);--editor-bg:#0b1420}
+[data-theme=light]{color-scheme:light;--bg:#f9fafb;--panel:#f9fafb;--panel-2:#ffffff;--panel-3:#f3f4f6;--line:#d1d5db;--line-soft:#e5e7eb;--ink:#111827;--ink-2:#374151;--ink-3:#6b7280;--teal:#326fd1;--teal-dim:#dbeafe;--violet:#9333ea;--violet-dim:#f3e8ff;--amber:#9d6507;--amber-dim:#fef3c7;--red:#ce3a3a;--red-dim:#fee2e2;--green:#16823e;--on-accent:#ffffff;--topbar-bg:rgba(249,250,251,.92);--editor-bg:#ffffff}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-md)/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul{margin:0}ul{padding:0;list-style:none}
+button{font:inherit;color:inherit;cursor:pointer}code,.mono{font-family:var(--mono);font-size:.92em}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.muted{color:var(--ink-3)}.add{color:var(--green)}.del{color:var(--red)}
+.head{position:sticky;top:0;z-index:20;background:var(--topbar-bg);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:var(--sp-3) var(--sp-5)}
+.head h1{font-size:var(--fs-lg)}.row{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center}.spacer{flex:1}
+.tabs{display:flex;gap:var(--sp-1);margin-top:var(--sp-2);flex-wrap:wrap}
+.tab{border:1px solid transparent;background:none;padding:5px 12px;border-radius:var(--r-md);font-weight:600;color:var(--ink-2)}
+.tab[aria-selected=true]{background:var(--teal-dim);color:var(--ink);border-color:var(--teal)}
+main{padding:var(--sp-5);max-width:1500px;margin:0 auto;display:grid;gap:var(--sp-4)}
+.lead{max-width:100ch;color:var(--ink-2)}.lead h2{color:var(--ink);font-size:var(--fs-xl);margin-bottom:var(--sp-2)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:var(--sp-4);align-items:start}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.sheet{position:static!important}}
+.frame{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);overflow:hidden}
+.ftop{display:flex;gap:var(--sp-3);align-items:center;padding:8px 12px;background:var(--topbar-bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:800;color:var(--teal)}
+.fbody{padding:var(--sp-3);display:grid;gap:var(--sp-3)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel-2);color:var(--ink-2);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+.p-good{color:var(--green);border-color:var(--green)}.p-warn{color:var(--ink);background:var(--amber-dim);border-color:var(--amber)}.p-danger{color:var(--ink);background:var(--red-dim);border-color:var(--red)}.p-acc{color:var(--ink);background:var(--teal-dim);border-color:var(--teal)}.p-vio{color:var(--ink);background:var(--violet-dim);border-color:var(--violet)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);font-weight:600;font-size:var(--fs-sm)}
+.btn-primary{background:var(--teal);border-color:var(--teal);color:var(--on-accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--panel-2);flex-wrap:wrap}
+.seg button{border:0;background:none;padding:4px 11px;font-size:var(--fs-sm);font-weight:600;color:var(--ink-2);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}.seg button[aria-pressed=true]{background:var(--teal);color:var(--on-accent)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:var(--sp-2)}
+.m{border:1px solid var(--line);background:var(--panel-2);border-radius:var(--r-md);padding:8px 10px}.m b{display:block;font-size:var(--fs-xl)}.m span{font-size:var(--fs-xs);color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);padding:10px;display:grid;gap:6px}
+.card h4{font-size:var(--fs-md)}.k{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--ink-3);font-size:var(--fs-sm)}
+.gA{border-left:4px solid var(--teal)}.gB{border-left:4px solid var(--violet)}.gC{border-left:4px solid var(--amber)}
+.note{border:1px solid var(--amber);border-left:4px solid var(--amber);background:var(--amber-dim);border-radius:var(--r-md);padding:8px 12px}
+.alert{border:1px solid var(--red);border-left:4px solid var(--red);background:var(--red-dim);border-radius:var(--r-md);padding:8px 12px}
+.info{border:1px solid var(--teal);border-left:4px solid var(--teal);background:var(--teal-dim);border-radius:var(--r-md);padding:8px 12px}
+pre.diff{margin:0;background:var(--editor-bg);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 10px;font:var(--fs-sm)/1.7 var(--mono);overflow-x:auto}
+pre.diff .a{color:var(--green)}pre.diff .d{color:var(--red)}
+.chip{display:inline-block;margin-left:10px;padding:0 8px;border:1px solid var(--teal);background:var(--teal-dim);color:var(--ink);border-radius:var(--r-pill);font:600 var(--fs-xs)/18px var(--sans)}
+.fold{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px dashed var(--line);background:var(--panel);border-radius:var(--r-sm);padding:5px 10px;color:var(--ink-2);font-size:var(--fs-sm)}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}th{text-align:left;color:var(--ink-3);font-weight:600;padding:4px 8px;border-bottom:1px solid var(--line)}td{padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.files li{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel);font-size:var(--fs-sm)}
+.files{display:grid;gap:4px}.files .n{font:700 var(--fs-xs) var(--mono);color:var(--on-accent);background:var(--teal);border-radius:var(--r-pill);padding:0 6px;margin-top:2px}
+.bar{height:8px;border-radius:4px;background:var(--line-soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.sheet{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);padding:var(--sp-4);display:grid;gap:var(--sp-2);position:sticky;top:112px;max-height:calc(100vh - 130px);overflow:auto}
+.sheet h3{font-size:var(--fs-lg)}.sheet dt{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);margin-top:var(--sp-2)}
+.sheet dd{margin:2px 0 0;color:var(--ink-2)}.sheet ul{display:grid;gap:4px;list-style:disc;padding-left:18px;color:var(--ink-2)}
+.ev{display:inline-block;font-size:var(--fs-xs);font-weight:700;border-radius:var(--r-pill);padding:0 8px;border:1px solid var(--line)}
+.ev-strong{border-color:var(--green);color:var(--green)}.ev-mid{border-color:var(--amber);color:var(--amber)}.ev-weak{border-color:var(--red);color:var(--red)}
+svg[role=img]{max-width:420px;height:auto}
+svg text{font-family:var(--sans);font-size:11px;fill:var(--ink-2)}
+.sk{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--line-soft),var(--panel-3),var(--line-soft))}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--sp-3)}
+@media (prefers-reduced-motion:no-preference){.sk{background-size:200% 100%;animation:sk 1.4s linear infinite}@keyframes sk{to{background-position:-200% 0}}}
+</style>
+</head>
+<body>
+<header class="head">
+  <div class="row"><h1>fluid: review plugins on Model and Structure, at scale</h1><span class="muted">Mockup. Sizes, counts and timings are measured on real repositories; groups, findings and names are fixtures.</span><span class="spacer"></span><button class="btn" id="theme" type="button">Light / dark</button></div>
+  <div class="row" style="margin-top:8px"><span class="muted">Scenario</span><span class="seg" role="group" aria-label="Scenario" id="scn"></span><span class="muted" id="scnline"></span></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+</header>
+<main id="main"></main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const n=x=>x.toLocaleString("en-US");
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+const ev=(l,t)=>`<span class="ev ev-${l}">${t}</span>`;
+const ftop=t=>`<div class="ftop"><span class="logo">fluid</span><b>${t}</b><span class="spacer"></span><span class="mono muted">${SC().task}</span></div>`;
+const wrap=(t,b)=>`<div class="frame">${ftop(t)}<div class="fbody">${b}</div></div>`;
+const S={tab:"cockpit",sc:"large"};
+
+/* ---- scenarios: sizes and timings MEASURED (release build, tree-sitter only, SCIP off, one machine, one run); groups and findings are fixtures ---- */
+const SCN={
+ small:{label:"This repo, 25 files",repo:"fluid-coding",task:"task #21 · 25 files",files:987,loc:"102k",ent:11243,cells:439,build:"1.1 s",rss:"69 MB",struct:"41 ms",chFiles:25,chEnt:36,impMs:"24 ms",reached:[93,93],impCells:38,lang:"Rust, TypeScript, Python",find:9,rules:3,big:false},
+ large:{label:"Large app, 1,002-file change",repo:"spring-boot",task:"task #214 · 1,002 files",files:8669,loc:"873k",ent:279007,cells:2033,build:"8.2 s cold",rss:"591 MB",struct:"568 ms",chFiles:1002,chEnt:806,impMs:"247 ms",reached:[1000,1376],impCells:340,lang:"Java",find:412,rules:23,big:true},
+ huge:{label:"Huge app, 1,005-file change",repo:"JDK",task:"task #9 · 1,005 files",files:53485,loc:"10.46M",ent:3142541,cells:65344,build:"205.6 s cold",rss:"5.57 GB",struct:"6.3 s",chFiles:1005,chEnt:670,impMs:"1.12 s",reached:[1000,21596],impCells:19301,lang:"Java",find:3870,rules:41,big:true}
+};
+const SC=()=>SCN[S.sc];
+/* FIXTURE (not measured): reviewer progress */
+const RV={small:{total:25,viewed:9,skim:3,changed:2,cells:"2 of 3",left:11},large:{total:1002,viewed:311,skim:188,changed:9,cells:"94 of 285",left:494},huge:{total:1005,viewed:142,skim:96,changed:14,cells:"41 of 646",left:753}};
+const rv=()=>RV[S.sc];
+/* MEASURED (round 2): cells touched, largest cell, cells holding one entity, delete-only entities, share of changed non-test entities with no linked test within 3 hops (path rule), test-layer size */
+const GRP={small:{cells:3,maxCell:4,single:1,del:2,noTest:"n/a",layer:"935",path:"292"},
+ large:{cells:285,maxCell:21,single:137,del:51,delPct:"6.3%",noTest:"63%",layer:"0",path:"8,177",blob:"42.7%",frag:"704 of 740"},
+ huge:{cells:646,maxCell:8,single:632,del:9,delPct:"1.3%",noTest:"76%",layer:"118",path:"16,823",blob:"68.4%",frag:"670 of 670"}};
+
+const metrics=a=>`<div class="cards">${a.map(([v,l])=>`<div class="m"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+const graphSvg=`<svg viewBox="0 0 360 150" role="img" aria-label="Changed entities grouped by connectivity" width="100%"><g stroke="var(--line)" stroke-width="1.5"><path d="M50 40L100 70M50 100L100 70M100 70L150 40M100 70L150 105M150 40L150 105M200 60L260 40M200 60L260 85M260 40L260 85M305 120L335 100"/></g><g fill="var(--teal)"><circle cx="50" cy="40" r="7"/><circle cx="50" cy="100" r="7"/><circle cx="100" cy="70" r="9"/><circle cx="150" cy="40" r="7"/><circle cx="150" cy="105" r="7"/></g><g fill="var(--violet)"><circle cx="200" cy="60" r="7"/><circle cx="260" cy="40" r="7"/><circle cx="260" cy="85" r="7"/></g><g fill="var(--amber)"><circle cx="305" cy="120" r="6"/><circle cx="335" cy="100" r="6"/></g><text x="40" y="132">A: 5 entities</text><text x="205" y="108">B: 3 (rename)</text><text x="285" y="143">C</text></svg>`;
+/* status strip every plugin frame carries: where the answer comes from and how far to trust it */
+const trust=(extra="")=>`<div class="k">${pill("p-acc","Model gen 3")} ${pill("p-warn","edges: name-matched, approximate")} ${extra}</div>`;
+const reachedBanner=()=>{const[l,t]=SC().reached;return l<t?`<div class="note"><b>Showing ${n(l)} of ${n(t)} reached entities.</b> ${n(t-l)} are not listed. Impacted cells cover all of them.</div>`:`<div class="k">${pill("p-good",`all ${n(t)} reached entities listed`)}</div>`};
+
+/* ---- plugin frames ---- */
+const F={};
+F.shape=()=>{const c=SC(),g=GRP[S.sc];
+ if(!c.big) return wrap("Review · Change Shape",`
+ <div class="alert"><b>Large for one read.</b> ${c.chFiles} files, ${c.chEnt} changed entities. Review it as three groups instead of one list.</div>
+ ${metrics([[c.chFiles,"files"],[c.chEnt,"changed entities"],["3","groups"]])}${graphSvg}
+ <div class="card gA"><div class="k">${pill("p-acc","A")} <b>Session rotation</b> ${pill("","behaviour change")}</div><div>4 files · 9 entities · cells <code>auth.session</code>, <code>routes.login</code></div><div class="bar"><i style="width:25%"></i></div><div class="k">Reviewed 1 of 4 files <span class="spacer"></span><button class="btn btn-primary" type="button">Review this group</button></div></div>
+ <div class="card gB"><div class="k">${pill("p-vio","B")} <b>Rename SessionStore → SessionRepo</b> ${pill("p-good","behaviour preserved")}</div><div>5 files · AST-identical modulo identifiers · collapsed by default</div></div>
+ <div class="card gC"><div class="k">${pill("p-warn","C")} <b>Logging and formatting</b> ${pill("p-danger","1 mixed hunk")}</div><div>2 files · <code>login.tsx:42</code> also changes a condition</div></div>${trust()}`);
+ return wrap("Review · Change Shape",`
+<div class="alert"><b>Too large to read as one list.</b> ${n(c.chFiles)} files, ${n(c.chEnt)} changed entities, in ${n(g.cells)} Structure cells. Read it cell by cell, layer by layer.</div>
+ ${metrics([[n(c.chFiles),"files"],[n(c.chEnt),"changed entities"],[n(g.cells),"cells touched"],[g.maxCell,"largest cell (entities)"]])}
+ <div class="row"><span class="muted">Group by</span><span class="seg" role="group"><button type="button" aria-pressed="true">Layer › cell</button><button type="button" aria-pressed="false">Connected</button><button type="button" aria-pressed="false">Cell + connected</button><button type="button" aria-pressed="false">Commit</button></span></div>
+ <div class="note"><b>Why cells, not connected groups.</b> Connected components put ${g.blob} of the changed entities into one group. Connected groups inside each cell avoid that but split into ${g.frag} single-entity groups. Cells are flat: the largest holds ${g.maxCell} entities. The graph is too sparse to guess intent.</div>
+ <table><tr><th>Layer › cell</th><th class="num">Files</th><th class="num">Entities</th><th>Kinds</th><th>Read</th></tr>
+ <tr><td><b>domain › auth.session</b></td><td class="num">9</td><td class="num">${g.maxCell}</td><td>${pill("","behaviour")}</td><td>0%</td></tr>
+ <tr><td><b>web › routes.login</b></td><td class="num">6</td><td class="num">${Math.round(g.maxCell*0.7)}</td><td>${pill("","behaviour")}</td><td>0%</td></tr>
+ <tr><td><b>infrastructure › cache.store</b></td><td class="num">5</td><td class="num">${Math.round(g.maxCell*0.5)}</td><td>${pill("p-good","mostly renames")}</td><td>skim</td></tr>
+ <tr><td colspan="5" class="muted">+ ${n(g.cells-3)} more cells, ${n(g.single)} of them with one changed entity. Sorted by layer, then risk. Virtualised past 100 rows. ${n(g.del)} changed entities (${g.delPct}) come only from files that lost lines and are listed apart.</td></tr></table>
+ <div class="info"><b>Intent groups</b> (rename, move, format) come from the Noise Filter, which reads syntax trees, not call edges. An agent could name cells from commit messages: untested idea, not measured here.</div>${trust(pill("","grouping 0 to 10 ms"))}`)};
+F.radius=()=>{const c=SC();return wrap("Review · Blast Radius",`
+ <pre class="diff"><span class="muted">src/auth/session/rotate.ts</span>
+<span class="d">- export function rotateSession(s: Session) {</span>
+<span class="a">+ export function rotateSession(s: Session, reason: Reason) {</span><span class="chip">↑ ≥7 callers · 2 unviewed · approx · 3 tests found</span>
+    const next = repo.issue(s.userId);</pre>
+ <div class="note"><b>Callers are name-matched.</b> A call is linked only when the name is unambiguous in the whole project, so a missing caller proves nothing, and a listed one may be wrong (same-file calls ignore the receiver). Treat the list as a place to look.</div>
+ ${reachedBanner()}
+ ${c.big?`<div class="card"><h4>Impacted cells: ${n(c.impCells)} of ${n(c.cells)}, shown by layer</h4><div class="k">domain</div><div class="bar"><i style="width:78%"></i></div><div class="k">web</div><div class="bar"><i style="width:55%"></i></div><div class="k">infrastructure</div><div class="bar"><i style="width:31%"></i></div><div class="k">test</div><div class="bar"><i style="width:64%"></i></div><table><tr><th>Top cells by distance</th><th class="num">Reached</th></tr><tr><td class="mono">auth.session (distance 0)</td><td class="num">38</td></tr><tr><td class="mono">routes.login (1)</td><td class="num">29</td></tr><tr><td class="mono">auth.refresh (1)</td><td class="num">17</td></tr><tr><td colspan="2" class="muted">+ ${n(c.impCells-3)} more cells. Open one to list its entities.</td></tr></table></div>`
+ :`<div class="card"><h4>rotateSession: who is affected</h4><table><tr><th>Relation</th><th>Entity</th><th>Layer</th></tr><tr><td>caller</td><td class="mono">routes.login.handleLogin</td><td>web</td></tr><tr><td>caller</td><td class="mono">auth.refresh.refreshToken</td><td>domain</td></tr><tr><td>test</td><td class="mono">rotate.test › keeps user id</td><td>test</td></tr></table><div class="note"><b>Signature changed:</b> 2 callers pass 1 argument and are not in this change.</div></div>`}
+ <div class="muted">Structure returns entity, cell and distance only. Relation kinds (calls, type use, field access) are not returned today, so this view cannot say 'caller' with certainty. See Kernel asks.</div>${trust(pill("",`impact ${c.impMs}`))}`)};
+F.unseen=()=>{const c=SC(),g=GRP[S.sc];return wrap("Review · Linked tests and Unseen code",`
+ ${c.big?`<div class="alert"><b>${g.noTest} of the changed non-test entities have no linked test within 3 hops.</b> That is unknown, not untested: in a hand check of 8 such entities in spring-boot, 3 had tests the graph missed and 1 was ambiguous.</div>`:`<div class="alert"><b>2 changed functions have no linked test, and you never opened 1 of them.</b> Unknown, not untested.</div>`}
+ <table><tr><th>Changed entity</th><th>Linked tests (found)</th><th>Viewed (Review Progress)</th><th>AI flagged</th></tr>
+ <tr><td class="mono">rotate.ts › rotateSession</td><td>${pill("p-good","3 tests")} <span class="muted">rotate.test › keeps user id, …</span></td><td>4 min</td><td>yes (2)</td></tr>
+ <tr><td class="mono">cookie.ts › parseCookie</td><td>${pill("","none linked · unknown")}</td><td>${pill("p-danger","never")}</td><td>no</td></tr>
+ <tr><td class="mono">repo.ts › evictExpired</td><td>${pill("","none linked · unknown")}</td><td>40 s</td><td>no</td></tr>
+ ${c.big?`<tr><td colspan="4" class="muted">+ more, ranked by 'never opened' first, 'none linked' second. Virtualised.</td></tr>`:""}</table>
+ <div class="card"><h4>Attention strip</h4><div class="k">${c.big?"Per Structure cell, "+n(g.cells)+" touched":"Per file"}</div><div class="bar"><i style="width:80%"></i></div><div class="bar"><i style="width:15%"></i></div><div class="bar"><i style="width:0"></i></div><div class="muted">Reviewers anchor on what the AI flagged. The unflagged code is where nobody looks.</div></div>
+ <div class="note"><b>How tests are recognised.</b> The Structure 'test' layer holds ${g.layer} entities here, so the plugin uses its own path rule (<code>/test/</code>, <code>*Test.java</code>, <code>.spec.ts</code>) and finds ${g.path}. ${S.sc==="small"?"":pill("","Pharo: no test layer, check off")}</div>${trust()}`)};
+F.noise=()=>{const c=SC();return wrap("Review · Noise Filter",`
+ <div class="row"><span class="seg" role="group"><button type="button" aria-pressed="true">Collapse noise</button><button type="button" aria-pressed="false">Show everything</button></span><span class="muted">${c.big?"1,914 of 2,310":"47 of 86"} hunks collapsed</span></div>
+ <div class="fold">▸ <b>Rename</b> SessionStore → SessionRepo · ${c.big?"312 files, 1,402":"5 files, 39"} hunks · AST identical modulo names ${pill("p-good","exact")}</div>
+ <div class="fold">▸ <b>Moved</b> <code>parseCookie()</code> cookies.ts → session/cookie.ts · body identical ${pill("p-good","exact")}</div>
+ <div class="fold">▸ <b>Deletions</b> ${c.big?(GRP[S.sc].del+" changed entities ("+GRP[S.sc].delPct+")"):"2 entities"} come only from files that lost lines · listed apart, not counted as edits ${pill("p-acc","today Structure counts every entity of such a file")}</div>
+ <div class="note"><b>Mixed hunk, shown in full:</b> <code>login.tsx:42</code> renames a variable and also changes <code>&lt;</code> to <code>&lt;=</code>.</div>
+ <pre class="diff"><span class="d">- const left = TTL - session.age;  if (left &lt; 0) return expire();</span>
+<span class="a">+ const remaining = TTL - session.age;  if (remaining &lt;= 0) return expire();</span></pre>
+ <div class="muted">Folds are computed per file from the two syntax trees, so they do not depend on call edges and stay exact at any size. Anything unsure stays open.</div>${trust()}`)};
+F.ledger=()=>{const c=SC();return wrap("Review · Finding Ledger",`
+ <div class="row"><span class="seg"><button type="button" aria-pressed="true">Blind first</button><button type="button" aria-pressed="false">Show now</button></span><span class="muted">AI findings appear for a file after you mark it viewed (state from Review Progress).</span></div>
+ ${metrics([[n(c.find),"findings"],[c.big?"38":"3","verified"],[c.big?"96":"4","repeats hidden"],[c.rules,"rules firing"]])}
+ ${c.big?`<table><tr><th>Rule</th><th class="num">Findings</th><th>Not-useful rate</th><th>State</th></tr><tr><td class="mono">structure.layer-rule</td><td class="num">${c.big&&S.sc==="huge"?"1,206":"131"}</td><td>3%</td><td>${pill("p-good","on")}</td></tr><tr><td class="mono">agent.correctness</td><td class="num">${S.sc==="huge"?"214":"47"}</td><td>21%</td><td>${pill("p-warn","watched")}</td></tr><tr><td class="mono">agent.style</td><td class="num">${S.sc==="huge"?"2,450":"234"}</td><td>38%</td><td>${pill("p-danger","probation: collapsed")}</td></tr></table><div class="muted">Ranked by verification state, then rule trust. Top 30 per rule are listed; the rest stay counted.</div>`:""}
+ <div class="card"><div class="k">${pill("p-good","verified by test")} <span class="mono">agent.correctness</span> <span class="spacer"></span><span class="mono">rotate.ts:31</span></div><div><b>Expired session is rotated, not rejected.</b> The agent wrote a failing test; it fails here and passes on main.</div><div class="k"><button class="btn btn-primary" type="button">Fix</button><button class="btn" type="button">Not useful</button><button class="btn" type="button">Later</button></div></div>
+ <div class="card"><div class="k">${pill("p-acc","grounded")} <span class="mono">structure.layer-rule</span> <span class="spacer"></span><span class="mono">repo.ts:8</span></div><div>Domain now imports <code>routes.logout</code> (web layer). The edge is an import, so it is exact.</div></div>
+ <div class="muted">Each finding carries a rule id and a one-line rule summary. Rates combine 'not useful' clicks with 'line never changed after the finding'.</div>${trust()}`)};
+F.progress=()=>{const c=SC(),r=rv(),pc=x=>(100*x/r.total).toFixed(1)+"%";return wrap("Review · Review Progress (shared state)",`
+ ${metrics([[n(r.viewed+r.skim)+" / "+n(r.total),"files viewed"],[r.cells,"cells done"],[r.changed,"changed since viewed"],[n(r.left),"left"]])}
+ <div class="card"><div class="k"><b>Progress</b><span class="spacer"></span>${pill("p-good","viewed "+n(r.viewed))} ${pill("p-vio","skimmed "+n(r.skim))} ${pill("p-warn","changed since "+r.changed)} ${pill("","unviewed "+n(r.left-r.changed))}</div>
+  <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line-soft)"><i style="width:${pc(r.viewed)};background:var(--green)"></i><i style="width:${pc(r.skim)};background:var(--violet)"></i><i style="width:${pc(r.changed)};background:var(--amber)"></i></div>
+  <div class="k"><button class="btn btn-primary" type="button">Next unviewed · n</button><span class="muted">${c.big?"Next: <code>web › routes.login</code>, a behaviour cell with 2 unviewed callers.":"Next: <code>session/repo.ts</code>, 1 changed function with no linked test."}</span></div></div>
+ <div class="note"><b>Since you last looked.</b> The agent pushed round 2: ${r.changed} files you had viewed changed again, and ${c.big?"41":"2"} are new.
+  <table style="margin-top:6px"><tr><td class="mono">session/rotate.ts</td><td>${pill("p-warn","changed since viewed")}</td><td><span class="add">+4</span> <span class="del">−1</span> since you viewed</td><td><button class="btn" type="button">Review the delta</button></td></tr>
+  <tr><td class="mono">session/cookie.ts</td><td>${pill("p-warn","changed since viewed")}</td><td><span class="add">+9</span> <span class="del">−0</span></td><td></td></tr></table></div>
+ <table><tr><th>Layer › cell</th><th>Viewed</th><th>State</th></tr>
+ <tr><td>domain › auth.session</td><td style="width:40%"><div class="bar"><i style="width:60%"></i></div></td><td>${pill("p-warn","1 changed since viewed")}</td></tr>
+ <tr><td>web › routes.login</td><td><div class="bar"><i style="width:0"></i></div></td><td>${pill("","unviewed")}</td></tr>
+ <tr><td>infrastructure › cache.store</td><td><div class="bar"><i style="width:100%;background:var(--violet)"></i></div></td><td>${pill("p-vio","skimmed (renames)")}</td></tr>
+ <tr><td colspan="3" class="muted">${c.big?"Virtualised: 285 cells, rolled up on the server. ":""}Marks are per file; cells and layers are roll-ups.</td></tr></table>
+ <div class="card"><h4>Who reads this state</h4><div class="k">${pill("p-acc","Linked Tests")} ${c.big?"3,":"1,"} changed entities with no linked test are also unviewed</div><div class="k">${pill("p-acc","Blast Radius")} 7 callers, 2 unviewed</div><div class="k">${pill("p-acc","Finding Ledger")} blind first: 4 findings wait on 2 unviewed files</div><div class="k">${pill("p-acc","Change Shape")} progress per cell and layer</div><div class="k">${pill("p-acc","Noise Filter")} 'skim all renames' marks the group skimmed</div></div>
+ <div class="muted">A mark is a file path, the content hash it was made on, a time and how it was made (marked, skimmed, opened). When the file's hash changes the mark turns amber: it is never deleted silently.</div>${trust(pill("","fixture: progress is not measured"))}`)};
+F.cockpit=()=>{const c=SC();return `<div class="frame">${ftop("Review · cockpit")}
+ <div class="fbody" style="grid-template-columns:230px minmax(0,1fr) 330px;align-items:start">
+  <div><h4 style="margin-bottom:6px">Review Progress</h4><div class="m"><b>${n(rv().viewed+rv().skim)} / ${n(rv().total)}</b><span>files viewed</span></div><ul class="files" style="margin-top:6px"><li><span class="mono">${c.big?"auth.session":"rotate.ts"}</span> ${pill("p-warn","changed since")}</li><li><span class="mono">${c.big?"routes.login":"repo.ts"}</span> ${pill("","unviewed")}</li><li><span class="mono">${c.big?"cache.store":"renames"}</span> ${pill("p-vio","skimmed")}</li><li><button class="btn btn-primary" type="button">Next unviewed · n</button></li></ul></div>
+  <div style="display:grid;gap:8px"><div class="fold">▸ Rename · ${c.big?"1,402":"14"} hunks collapsed ${pill("p-good","exact")}</div>
+   <pre class="diff"><span class="muted">rotate.ts</span>
+<span class="d">- export function rotateSession(s: Session) {</span>
+<span class="a">+ export function rotateSession(s: Session, reason: Reason) {</span><span class="chip">↑ ≥7 callers · 2 unviewed</span>
+<span class="a">+   return repo.issue(s.userId);</span></pre>
+   <div class="card"><div class="k">${pill("p-good","verified by test")} <b>Expired session is rotated, not rejected.</b></div></div></div>
+  <div style="display:grid;gap:8px"><div class="seg" role="group"><button type="button" aria-pressed="true">Shape</button><button type="button" aria-pressed="false">Findings</button><button type="button" aria-pressed="false">Radius</button></div>
+   <div class="m"><b>${c.big?n(GRP[S.sc].cells)+" cells":"3 groups"}</b><span>${n(c.chFiles)} files</span></div>${reachedBanner()}</div>
+ </div></div>`};
+F.scale=()=>{const rows=[["fluid-coding","Rust, TS, Py","987","102k","11,243","1.1 s","69 MB","41 ms","439"],["edgequake","Rust, TS, Py","1,218","356k","29,919","2.1 s","112 MB","108 ms","669"],["spring-boot","Java","8,669","873k","279,007","8.2 s","591 MB","568 ms","2,033"],["pharo","Smalltalk","9,458","980k","99,688","1.25 s","381 MB","466 ms","6,824"],["JDK","Java","53,485","10.46M","3,142,541","205.6 s","5.57 GB","6.3 s","65,344"]];
+ const imp=[["fluid-coding","826","1,596","135 ms","570 / 570"],["spring-boot","1,002","806","247 ms","1,000 / 1,376"],["pharo","1,067","914","168 ms","1,000 / 5,998"],["JDK","1,005","670","1.12 s","1,000 / 21,596"]];
+ return `<div class="card"><h4>Measured: build and classification (release, tree-sitter only, SCIP off, one machine, one run)</h4><table><tr><th>Repo</th><th>Language</th><th class="num">Files</th><th class="num">LOC</th><th class="num">Entities</th><th class="num">Cold build</th><th class="num">RSS</th><th class="num">Classify+matrix+graph</th><th class="num">Cells</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td>${r.slice(2).map(x=>`<td class="num">${x}</td>`).join("")}</tr>`).join("")}</table></div>
+ <div class="card"><h4>Measured: impact of a large change (3 hops, callers)</h4><table><tr><th>Repo</th><th class="num">Changed files</th><th class="num">Changed entities</th><th class="num">Impact time</th><th class="num">Reached listed / total</th></tr>${imp.map(r=>`<tr>${r.map((x,i)=>`<td class="${i?"num":""}">${x}</td>`).join("")}</tr>`).join("")}</table><div class="muted">Most of the time is git diff and parsing, not the graph. The cut at 1,000 reached entities starts at about 200 changed files on big repositories, and the true total is known but not sent today.</div></div>
+ <div class="card"><h4>Measured: how to group a large change (changed entities in the largest group)</h4><table><tr><th>Scheme</th><th class="num">spring-boot, 806 entities</th><th class="num">Pharo, 914</th><th class="num">JDK, 670</th></tr>
+ <tr><td>Connected, calls only</td><td class="num">575 groups · 15.1%</td><td class="num">199 · 78.3%</td><td class="num">481 · 18.1%</td></tr>
+ <tr><td>Connected, all relation kinds</td><td class="num">355 · <b>42.7%</b></td><td class="num">96 · <b>89.5%</b></td><td class="num">170 · <b>68.4%</b></td></tr>
+ <tr><td><b>By Structure cell</b></td><td class="num">285 · 2.6%</td><td class="num">872 · 0.2%</td><td class="num">646 · 1.2%</td></tr>
+ <tr><td>Connected inside each cell</td><td class="num">740 · 1.2% (704 single)</td><td class="num">897 · 0.2%</td><td class="num">670 · 0.1% (all single)</td></tr></table><div class="muted">Grouping takes 0 to 10 ms. A one-time pass that maps relations to placed owners costs 29 ms (spring-boot) and 189 ms (JDK) per Model. Connectivity alone gives either one blob or all singletons, so cells are the unit.</div></div>
+ <div class="card"><h4>Measured: linked tests (forward walk from test entities, 3 hops over calls and references)</h4><table><tr><th>Repo</th><th class="num">'test' layer entities</th><th class="num">Entities found by path rule</th><th class="num">Changed non-test entities with no linked test</th><th class="num">Walk time</th></tr>
+ <tr><td>fluid-coding</td><td class="num">935</td><td class="num">292</td><td class="num">95%</td><td class="num">0.1 ms</td></tr>
+ <tr><td>spring-boot</td><td class="num"><b>0</b></td><td class="num">8,177</td><td class="num">63%</td><td class="num">0.3 ms</td></tr>
+ <tr><td>Pharo</td><td class="num"><b>0</b></td><td class="num"><b>0</b></td><td class="num">check off</td><td class="num">0.8 ms</td></tr>
+ <tr><td>JDK</td><td class="num">118</td><td class="num">16,823</td><td class="num">76%</td><td class="num">2.7 ms</td></tr></table><div class="muted">Hand check, 8 spring-boot entities reported as having no linked test: 3 clearly had tests, 1 was ambiguous, 4 had none. One small sample, not a rate. So the plugin shows linked tests it found, and calls the rest unknown.</div></div>
+ <div class="grid2"><div class="card"><h4>Rules every plugin follows</h4><ul style="list-style:disc;padding-left:18px"><li><b>Aggregate first.</b> A matrix is 45 MB and 65,344 cells on the JDK. Plugins answer per layer or cell and open entities on demand.</li><li><b>Cap and count.</b> Say 'showing 1,000 of 21,596'. Never a silent cut.</li><li><b>Cache by generation.</b> Structure is not incremental (6.3 s on the JDK), so compute once per Model revision.</li><li><b>Label the approximation.</b> Call edges are name-matched. State only what was found, never what is absent.</li><li><b>One shared review state.</b> Marks live once, in the kernel; plugins read them, they do not keep their own.</li><li><b>Group by cell.</b> Connectivity gives one blob or all singletons.</li><li><b>Stream the cold start.</b> 205 s and 5.6 GB on the JDK. Show progress, not a spinner.</li></ul></div>
+ <div class="card"><h4>The five states every frame must handle</h4>
+  <div class="k">${pill("p-acc","indexing")}</div><div class="bar"><i style="width:61%"></i></div><div class="muted">Building the Model: 61%. A repo this size takes about 3.5 minutes cold, 50 s warm. Frames show skeletons, not partial answers.</div><div class="sk"></div><div class="sk" style="width:70%"></div>
+  <div class="k">${pill("p-warn","truncated")} Showing 1,000 of 21,596.</div>
+  <div class="k">${pill("p-warn","approximate")} Name-matched call edges.</div>
+  <div class="k">${pill("","generic tier")} Python and other languages use path rules: lower confidence, shown on every chip.</div>
+  <div class="k">${pill("p-danger","failed")} <code>structure_analysis</code>: the plugin shows the code and keeps the diff usable.</div></div></div>`};
+
+/* ---- plugin sheets ---- */
+const SHEETS={
+cockpit:{t:"How they fit together",lead:"One review page: a left list (Review Progress, shared by every plugin), the diff with chips and folds (Blast Radius, Noise Filter), and one right panel with tabs. Nothing blocks a merge. Every frame carries a trust strip: Model generation, how reliable the edges are, how long the answer took.",rows:[["Rule","Plugins annotate; they never decide. A plugin that cannot ground a claim shows nothing or 'not found'."],["Source","Model and Structure only: one build per project, shared by every plugin and cached by generation."],["Scale","Switch the scenario above: the same plugins run on this repo, on spring-boot and on the JDK."]]},
+shape:{t:"Change Shape",port:"analysis · wasm or process · new result shape 'groups'",in:"Placed changed entities, Structure cells, Model relations among the changed entities.",out:"Groups with a label, a kind (behaviour, preserved, format), counts and file lists, grouped by cell then by connectivity.",
+ ev:[["strong","Large changes lose effectiveness: 59% vs 35% (Baum 2019, n=50). Patch size and file count predict missed bugs (Kononenko 2015)."],["mid","Slicing a composite change raised correctness 7.94 → 9.40 (p=0.01) with no time penalty (Tao & Kim 2015, 18 students). Decomposition alone cut false-positive comments only (di Biase 2019, n=28)."],["mid","Call-graph grouping is feasible (39.6% of 7,490 PRs mostly connected) but only qualitatively evaluated, n=7 (CG-Diff 2026 preprint)."]],
+ scale:"Measured on 1,005 to 1,067-file changes: connected components put 42.7% (spring-boot), 78–90% (Pharo) and 68.4% (JDK) of changed entities in one group, and groups inside each cell are mostly single entities. So the default unit is the Structure cell (largest cell holds 1.2–2.6% of the change), with layer above it. Grouping costs 0 to 10 ms.",
+ hyp:"Reading cell by cell, behaviour cells first, lowers the share of comments the author marks 'not a problem', without lengthening review.",no:"Do not promise speed or more defects found. Do not call cells 'intent'; intent groups come from the Noise Filter or an agent, and that is unmeasured."},
+radius:{t:"Blast Radius",port:"analysis · process · new shape 'annotations' + paged 'table'",in:"Impact route (callers, 3 hops), cells, reached entities.",out:"Chips on changed entities, a banner with the true total, impacted cells aggregated by layer.",
+ ev:[["mid","Typed impact views cut task time 29–84% (Hanam 2019, n=11, injected bugs). A raw dependency view showed no benefit."],["mid","Cross-file defects depend on working memory (Baum 2019, τ=0.24): where a graph helps humans most."]],extra:"Callers and callees sidebar alone was not significant, 2 of 6 vs 0 of 6 (ChangeViz thesis 2019).",
+ scale:"Measured: impact 24 ms (25 files) to 1.12 s (JDK, 1,005 files). 'reached' is cut at 1,000 and impacted cells reach 19,301 on the JDK, so cells are shown by layer and entities are paged. A file that only lost lines marks every entity of the file as changed, so deletions are shown as deletions.",
+ approx:"All 42,816 call edges in spring-boot come from name matching. Cross-file calls are linked only when the name is unique; same-file calls ignore the receiver (false self-recursion and wrong receivers found). Impact also follows type references, field access and inheritance and returns no relation kind.",
+ hyp:"Reviewers open fewer files to answer 'who calls this' and catch more signature breaks outside the diff.",no:"Never say 'no callers' or 'safe'. Say 'none found'. Do not present a name-matched edge as certain."},
+unseen:{t:"Linked Tests and Unseen",port:"analysis + web view state · 'table' + 'annotations'",in:"Changed entities, reverse paths to entities in the 'test' layer, the review page's time per file.",out:"Linked tests found per changed entity, ranked by 'never opened' then 'none linked', plus an attention strip per cell.",
+ ev:[["strong","Showing changed-line coverage in review saved 11% active review time at Google (n=29k changes)."],["mid","Reviewers who start from AI comments covered fewer distinct lines (371 vs 484; Tufano 2024)."],["weak","The attention strip itself has no study."]],
+ scale:"One forward walk from all test entities answers every changed entity at once: 0.1 ms (fluid-coding) to 2.7 ms (JDK).",
+ approx:"The Structure 'test' layer is empty for spring-boot and Pharo and holds 118 of 87,695 entities on the JDK, so the plugin owns a path rule. In a hand check of 8 spring-boot entities with no linked test, 3 had tests and 1 was ambiguous. Pharo: no test code is recognised, so the check is off.",
+ hyp:"With the strip shown, fewer changed entities end the review never opened.",no:"Do not say 'untested'. Show linked tests when found and 'none linked, unknown' otherwise. It is not coverage."},
+noise:{t:"Noise Filter",port:"analysis · process · 'annotations' (fold ranges)",in:"Old and new syntax tree per hunk. No Model relations.",out:"Fold ranges with a kind (rename, move, format) and a confidence. Deleted files are listed apart.",
+ ev:[["mid","Reviewers worry about regressions (17 of 24) and refactoring mixed into fixes (Xerox survey, n=24)."],["weak","Detection is cheap, 0.05–0.16 s median per commit (RefactorInsight). No outcome study."]],
+ scale:"Work grows with the diff, not the repository, and uses no graph edges, so it is the one plugin whose exactness does not degrade with size. It also fixes a Structure quirk: up to 17% of changed entities (265 of 1,596 in fluid-coding) come only from files that lost lines.",
+ hyp:"Reviewers expand few folds, and the 'mixed hunk' warning catches hunks a plain collapse would hide.",no:"Never fold a hunk that changes behaviour. A false fold is worse than no fold."},
+ledger:{t:"Finding Ledger",port:"agent + analysis · new shape 'findings'",in:"Findings from analyzers and review agents; the Model for anchors; the test runner.",out:"Findings with source, anchor, state (verified, grounded, unverified), repeat key, and fix or dismiss.",
+ ev:[["strong","Tricorder keeps analyzers under 10% effective false positives; about 5% not-useful overall (Google 2015)."],["mid","Per-rule thresholds beat one global threshold; suppressing 17 rules lifted the useful ratio from 54% to 66–74% (AutoCommenter 2024). A second verifier model raised precision 57% → 66% at some recall cost (BitsAI-CR 2025)."],["mid","Running the proposed fix against tests cut false rejections 54.8% → 16.3% (Jin 2026); a learned 'will anyone act' gate added 15–20 points (Atlassian 2026)."],["mid","Repeated bot comments and slower closure in 2 of 3 projects (Beko 2024); single-pass LLM review about 19% F1 (SWR-Bench 2025)."],["weak","'Blind first' is untested."]],
+ scale:"At thousands of findings the list is a table by rule, with counts, and only the top 30 per rule are rendered. Verification by running a test is the costly step, so it runs on the highest-ranked findings first.",
+ hyp:"Blind first keeps reviewer-found issues the same while the AI share of accepted findings drops; probation lowers the dismiss rate.",no:"Do not drop a finding silently. Agent agreement is not evidence: only a runnable check or a resolved graph anchor promotes a finding. No claim that AI comments speed review: two studies found no time gain."},
+progress:{t:"Review Progress (shared state)",port:"core review state in fluid-core + a route, NOT a plugin · every plugin reads it",in:"The change set and a content hash per changed file; the reviewer's marks.",out:"Per file: unviewed, viewed, skimmed, or changed since viewed. Roll-ups per cell and layer. A 'next unviewed' pointer and a 'delta since viewed' diff.",
+ ev:[["mid","Attention is not even: a defect in the last file was found with 64% lower odds, and the first file was on screen 8.58 min vs 6.09 for the last (Fregnan 2022, n=106). Later files get fewer comments in 219k PRs."],["weak","No study of per-file 'Viewed' marks or 'changed since viewed' was found. GitHub ships the mark; its effect on defect finding is untested."],["mid","Bots that re-comment after every fix slowed closure in 2 of 3 projects (Beko 2024), so a round-to-round state is what lets findings deduplicate."]],
+ scale:"1,005 files is about 1,000 small records. Roll-ups for 646 cells are computed on the server, and the list is virtualised. The only real cost is a content hash per changed file; the scout is checking whether git already provides one.",
+ hyp:"With marks and a next-unviewed pointer, fewer changed files end the review never opened, and re-review after a new push touches only the delta.",no:"Never mark a file viewed automatically. 'Opened' is shown but is not 'viewed'. A mark never silently survives a content change."},
+scale:{t:"What was measured",lead:"The Model and Structure were run on five repositories, up to the JDK (53,485 files, 10.46M lines, 3.1M entities), with changes of about 50, 200 and 1,000 files. All figures: release build, tree-sitter only (SCIP off), one machine, one run each.",rows:[["Fast enough","Impact stays under 1.2 s even on the JDK. Reading a Model is cheap; building one is not (205 s cold, 51 s warm, 5.6 GB)."],["Too big to show raw","Matrix 45 MB and 65,344 cells on the JDK; graph always cut to 5,000 nodes (6% of the JDK's placed nodes)."],["Approximate","Call edges are name-matched. Absence of an edge proves nothing."]]},
+kernel:{t:"What the kernel needs",lead:"Today a plugin result is a metrics card, a table, or a JSON tree, and analysis plugins receive only a root and a base. The scale measurements add four more asks.",
+ rows:[["Review state","A kernel service, not a plugin: marks per review (file, content hash, time, how), roll-ups per cell and layer, 'changed since viewed', next unviewed. Plugins read it through the analysis call. Where it is stored is for an ADR: a personal, gitignored file under .fluid-coding/ fits 'progress is mine'; a committed file under .fluid/ would let a second reviewer pick up where the first stopped."],["Result shapes","'groups', 'annotations', 'findings'. Each one a zod and Rust contract with a fixture. Plus paging for any list over 100 rows."],["model:read","A permission so a plugin can read graph edges, relation kinds and the test layer. Today the list is workspace:read, workspace:write, tasks:read, network:out, process:spawn."],["Group unit","Report the changed cell per entity and let the plugin group; the default is layer then cell. Connected components must not be the default (blob or singletons)."],["Test code","The 'test' layer is empty for Java and Pharo. Either Structure fills it with path rules (/test/, *Test.java, .spec.ts) or each plugin ships its own. Proposal: Structure, so every plugin agrees."],["Deletions","Do not mark every entity of a file that only lost lines as changed: up to 17% of changed entities are that."],["Impact answers","Send the true total (known today, dropped at the 1,000 cut), the relation kind per reached entity, and a flag for edges that came from name matching."],["Long jobs","The cold build (205 s on the JDK) and the Structure compute (6.3 s) need a job id, progress over SSE, and an 'indexing' state every plugin handles (performance rule 4)."],["Budget","Add a benchmark for impact on a 1,000-file change at 8k files (measured 247 ms) so a regression is a bug (rule 5). Proposed, not yet agreed."],["Feedback","Fix, dismiss and expand are recorded per source in repository files (rule 6), so not-useful rates survive sessions."],["ADR","Gutter chips and folds change the diff view: an ADR, then the designer and the adversarial reviewer."]]}
+};
+
+/* ---- render ---- */
+const TABS=[["cockpit","Cockpit"],["shape","1 Change Shape"],["radius","2 Blast Radius"],["unseen","3 Linked Tests and Unseen"],["noise","4 Noise Filter"],["ledger","5 Finding Ledger"],["progress","6 Review Progress (shared)"],["scale","Scale and states"],["kernel","Kernel asks"]];
+function sheet(id){
+  const s=SHEETS[id];
+  if(!s.port) return `<aside class="sheet"><h3>${s.t}</h3><p>${s.lead}</p><dl>${s.rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl></aside>`;
+  return `<aside class="sheet"><h3>${s.t} ${pill("","plugin sheet")}</h3><dl><dt>Port and shape</dt><dd>${s.port}</dd><dt>Reads</dt><dd>${s.in}</dd><dt>Produces</dt><dd>${s.out}</dd><dt>At scale</dt><dd>${s.scale}</dd>${s.approx?`<dt>Precision limits</dt><dd>${s.approx}</dd>`:""}<dt>Evidence</dt><dd><ul>${s.ev.map(e=>`<li>${ev(e[0],{strong:"strong",mid:"moderate",weak:"weak"}[e[0]])} ${e[1]}</li>`).join("")}${s.extra?`<li>${ev("weak","weak")} ${s.extra}</li>`:""}</ul></dd><dt>Hypothesis to test in dogfood</dt><dd>${s.hyp}</dd><dt>Must not claim</dt><dd>${s.no}</dd></dl></aside>`;
+}
+function rows(id){return `<dl>${SHEETS[id].rows.map(r=>`<div class="card" style="margin-top:8px"><b>${r[0]}</b><span>${r[1]}</span></div>`).join("")}</dl>`}
+function render(){
+  const c=SC();
+  $("#scn").innerHTML=Object.entries(SCN).map(([k,v])=>`<button type="button" data-sc="${k}" aria-pressed="${k===S.sc}">${v.label}</button>`).join("");
+  $("#scnline").textContent=`${c.repo}: ${n(c.files)} files, ${c.loc} lines, ${n(c.ent)} entities, ${c.lang}. Model build ${c.build}, ${c.rss}.`;
+  $("#tabs").innerHTML=TABS.map(([k,t])=>`<button class="tab" role="tab" aria-selected="${k===S.tab}" data-k="${k}" type="button">${t}</button>`).join("");
+  const k=S.tab;
+  $("#main").innerHTML= k==="kernel"
+   ? `<div class="layout"><div class="lead"><h2>${SHEETS.kernel.t}</h2><p>${SHEETS.kernel.lead}</p>${rows("kernel")}</div>${sheet("cockpit")}</div>`
+   : k==="scale"
+   ? `<div class="lead"><h2>${SHEETS.scale.t}</h2><p>${SHEETS.scale.lead}</p></div>${F.scale()}${rows("scale")}`
+   : k==="cockpit"
+   ? `<div class="lead"><h2>One review page, six small plugins</h2><p>${SHEETS.cockpit.lead}</p></div>${F.cockpit()}<div class="grid2">${SHEETS.cockpit.rows.map(r=>`<div class="card"><b>${r[0]}</b><span>${r[1]}</span></div>`).join("")}</div>`
+   : `<div class="layout">${F[k]()}${sheet(k)}</div>`;
+}
+document.addEventListener("click",e=>{
+ const t=e.target.closest(".tab");if(t){S.tab=t.dataset.k;render();return}
+ const s=e.target.closest("[data-sc]");if(s){S.sc=s.dataset.sc;render();return}
+ const b=e.target.closest(".seg button");if(b){b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));}});
+$("#theme").onclick=()=>{const h=document.documentElement;h.dataset.theme=h.dataset.theme==="dark"?"light":"dark";};
+render();
+</script>
+</body>
+</html>
