@@ -124,11 +124,22 @@ pub(crate) fn collect_diffs(
             "-U3",
         ];
         match git::text_lossy(&dir, &args) {
-            Ok(patch) => files.extend(fluid_core::parse_unified_diff(&patch, &repo.key)),
+            Ok(patch) => files.extend(fluid_core::parse_unified_diff(
+                &patch,
+                repo_dir_prefix(repo.local_path()),
+            )),
             Err(error) => warn(warnings, &repo.key, "git diff", &error),
         }
     }
     files
+}
+
+/// The diff path prefix of a repo: its directory under the workspace root, empty at the root. Not the
+/// repo key: Model, review state and analyses all use paths relative to the root (#311).
+fn repo_dir_prefix(local_path: Option<&str>) -> &str {
+    let dir = local_path.unwrap_or(".").trim_start_matches("./");
+    let dir = dir.trim_end_matches('/');
+    if dir == "." { "" } else { dir }
 }
 
 /// Branch of the active repo and how many commits it is ahead of `base`. Missing git or a missing
@@ -202,7 +213,52 @@ pub(crate) fn origin_url(project: &Project) -> Option<String> {
 mod tests {
     use fluid_core::{Project, ProjectKind, Repo};
 
-    use super::origin_url;
+    use super::{collect_diffs, origin_url, repo_dir_prefix};
+
+    #[test]
+    fn the_diff_prefix_is_the_repo_directory_not_its_key() {
+        assert_eq!(repo_dir_prefix(Some(".")), "");
+        assert_eq!(repo_dir_prefix(None), "");
+        assert_eq!(repo_dir_prefix(Some("./")), "");
+        assert_eq!(repo_dir_prefix(Some("repos/app/")), "repos/app");
+    }
+
+    /// A configured repo with key `app` at the root: `/api/changes` paths are the Model's and the
+    /// review state's, not `app/...` (#311).
+    #[test]
+    fn diff_paths_do_not_carry_the_repo_key() {
+        let root = std::env::temp_dir().join(format!("fluid-diff-paths-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("src")).expect("dir");
+        std::fs::write(root.join("src/a.ts"), "one\n").expect("file");
+        let git = |args: &[&str]| {
+            let ok = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@e.com"])
+                .args(args)
+                .current_dir(&root)
+                .output()
+                .map(|out| out.status.success())
+                .unwrap_or(false);
+            assert!(ok, "git {args:?}");
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "init"]);
+        std::fs::write(root.join("src/a.ts"), "two\n").expect("edit");
+        let mut project = remote_only_project();
+        project.workspace_root = root.to_string_lossy().into_owned();
+        project.repos[0].key = "app".into();
+        project.repos[0].path = Some(".".into());
+        project.active_repo = "app".into();
+        let mut warnings = Vec::new();
+        let files = collect_diffs(&project, None, &mut warnings);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(
+            files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(),
+            ["src/a.ts"],
+            "{warnings:?}"
+        );
+    }
 
     fn remote_only_project() -> Project {
         Project {

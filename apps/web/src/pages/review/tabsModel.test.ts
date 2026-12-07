@@ -31,6 +31,12 @@ describe('resolveReviewTab', () => {
     expect(resolveReviewTab([...tabs, graph], 'graph')).toMatchObject({ kind: 'show', tab: graph });
     expect(resolveReviewTab([tabs[0]!], 'structure')).toEqual({ kind: 'redirect', to: 'changes' });
   });
+  it('says a built-in tab that left the catalog is switched off, instead of redirecting', () => {
+    const without = tabs.filter((tab) => tab.id !== 'linked-tests-report');
+    expect(resolveReviewTab(without, 'linked-tests-report')).toEqual({ kind: 'off', id: 'linked-tests-report', first: 'changes' });
+    expect(resolveReviewTab(tabs, 'linked-tests-report')).toMatchObject({ kind: 'show' });
+    expect(resolveReviewTab(without, 'never-existed')).toEqual({ kind: 'redirect', to: 'changes' });
+  });
   it('never redirects to a tab that cannot render', () => {
     expect(resolveReviewTab([unbound, ...tabs], undefined)).toEqual({ kind: 'redirect', to: 'changes' });
     expect(resolveReviewTab([unbound], undefined)).toEqual({ kind: 'empty' });

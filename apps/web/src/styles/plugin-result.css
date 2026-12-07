@@ -75,8 +75,17 @@
 .pr-seg[data-status='changed'] { background: var(--amber); }
 .pr-seg[data-status='unviewed'] { background: var(--ink-3); }
 .pr-annotation, .pr-finding { display: flex; flex: 1 1 auto; min-width: 0; gap: 4px 10px; overflow: hidden; }
-.pr-annotation { align-items: center; }
-.pr-annotation > .pr-value { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wide: label, place, tags on one line. Narrow (the row is taller): one line each, nothing wraps by letter. */
+.pr-annotation { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; align-items: center; }
+.pr-annotation > .pr-value, .pr-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-annotation > .pr-value { color: var(--ink); font-weight: 600; }
+.pr-where { display: flex; gap: 8px; }
+.pr-where > .pr-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink-2); }
+.pr-where > .pr-meta { flex: none; }
+@media (max-width: 720px) {
+  .pr-annotation { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 2px; }
+  .pr-annotation > .pr-tags { flex-wrap: wrap; }
+}
 .pr-finding { flex-direction: column; justify-content: center; gap: 2px; }
 .pr-finding > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-finding-top { display: flex; align-items: center; gap: 8px; min-width: 0; }

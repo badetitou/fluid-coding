@@ -230,6 +230,14 @@ function isEmptyTree(tree: TreeNode): boolean {
   return (tree.kind === 'object' || tree.kind === 'array') && tree.children.length === 0 && tree.hidden === 0;
 }
 
+/** Why a table is empty: "none found" with the scope the plugin gave, never a bare absence. */
+function emptyTableReason(data: unknown): string {
+  const scope = (data as { scope?: unknown }).scope;
+  return typeof scope === 'string' && scope.trim() !== ''
+    ? `No rows: none found (${clip(scope, MESSAGE_LIMIT).text}).`
+    : 'The plugin returned a table with no rows and gave no scope.';
+}
+
 /** The `total` a plugin sent beside a cut list (ADR-0066), when it is a sane count; else the rows held. */
 function declaredTotal(data: unknown, held: number): number {
   const total = (data as { total?: unknown }).total;
@@ -259,7 +267,7 @@ export function describeData(data: unknown): Display {
   const table = view === 'table' ? pluginTableSchema.safeParse(data) : { success: false as const };
   if (table.success) {
     const { columns, rows } = table.data;
-    if (rows.length === 0) return { kind: 'empty', reason: 'The plugin returned a table with no rows.' };
+    if (rows.length === 0) return { kind: 'empty', reason: emptyTableReason(data) };
     const width = Math.min(columns.length, PLUGIN_VIEW_LIMITS.tableColumns);
     return {
       kind: 'table',
