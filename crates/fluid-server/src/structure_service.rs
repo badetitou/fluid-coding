@@ -186,27 +186,42 @@ pub(crate) async fn review_base(state: &AppState) -> Option<String> {
 }
 
 impl StructureService {
+    /// The cached analysis of the current Model generation with its Model, without computing anything.
+    async fn cached(&self, model: &ModelService) -> Option<(Shared, Arc<StructureAnalysis>)> {
+        let Snapshot::Ready { generation, index } = model.snapshot().await else {
+            return None;
+        };
+        let cache = self.cache.lock().await;
+        let analysis = cache.analysis.clone()?;
+        (cache.generation == generation).then_some((index, analysis))
+    }
+
     /// The changed entities of the review (`base`) with the layer and cell Structure placed them in and
-    /// the file they live in, for the review roll-ups (ADR-0065). `None` while Structure has no answer.
+    /// the file they live in (relative to the Model root), for the review roll-ups (ADR-0065). `None`
+    /// unless the analysis is already cached: a request never waits for Structure.
     pub(crate) async fn changed_entities(
         &self,
         model: &ModelService,
         base: Option<String>,
     ) -> Option<Vec<fluid_core::ReviewedEntity>> {
-        let ready = self.ready(model).await.ok()?;
+        let (index, analysis) = self.cached(model).await?;
         let changed = self.impact(model, base).await.impact?.changed_entities;
-        let cells = ready.analysis.matrix_response().matrix?.cells;
-        let index = ready.index;
         tokio::task::spawn_blocking(move || {
+            let mut owner = HashMap::new();
+            for cell in analysis.cells() {
+                for member in &cell.members {
+                    owner.insert(member.as_str(), (cell.layer.as_str(), cell.domain.as_str()));
+                }
+            }
             let index = index.lock().ok()?;
             let entities = changed
                 .iter()
                 .filter_map(|key| {
-                    let cell = cells.iter().find(|cell| cell.members.contains(key))?;
+                    let (layer, cell) = owner.get(key.as_str())?;
                     let path = index.model().by_key(key)?.file()?.to_string();
                     Some(fluid_core::ReviewedEntity {
-                        layer: cell.layer.clone(),
-                        cell: cell.domain.clone(),
+                        layer: layer.to_string(),
+                        cell: cell.to_string(),
                         path,
                     })
                 })

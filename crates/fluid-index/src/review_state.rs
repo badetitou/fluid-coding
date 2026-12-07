@@ -156,35 +156,51 @@ fn atomic_write(target: &Path, text: &str) -> std::io::Result<()> {
 /// unstaged and untracked), with the sha256 of each file's raw bytes; `None` for a deleted file.
 /// Renames are reported as a delete plus an add.
 pub fn change_set(review_root: &Path, base: &str) -> Result<CurrentHashes, ReviewStateError> {
-    let quiet = ["-c", "core.quotepath=off"];
-    let diff = [
-        &quiet[..],
-        &["diff", "--name-only", "--no-renames", base, "--"],
-    ]
-    .concat();
-    let others = [&quiet[..], &["ls-files", "--others", "--exclude-standard"]].concat();
+    let diff = ["diff", "--name-only", "--no-renames", "-z", base, "--"];
+    let others = ["ls-files", "--others", "--exclude-standard", "-z"];
     let mut files = CurrentHashes::new();
-    for path in git::lines(review_root, &diff)?
-        .into_iter()
-        .chain(git::lines(review_root, &others)?)
-    {
-        if let Err(error) = validate_relative_path(&path, false, "changed.path") {
-            tracing::warn!(path, %error, "review state: skipped changed path");
-            continue;
+    for output in [
+        git::text(review_root, &diff)?,
+        git::text(review_root, &others)?,
+    ] {
+        for path in output.split('\0').filter(|path| !path.is_empty()) {
+            if let Err(error) = validate_relative_path(path, false, "changed.path") {
+                tracing::warn!(path, %error, "review state: skipped changed path");
+                continue;
+            }
+            // The harness's own caches and worktrees are not part of the change.
+            if path.starts_with(".fluid-coding/") {
+                continue;
+            }
+            if let Some(hash) = hash_file(&review_root.join(path)) {
+                files.insert(path.to_string(), hash);
+            }
         }
-        let hash = hash_file(&review_root.join(&path));
-        files.insert(path, hash);
     }
     Ok(files)
 }
 
-/// `None` for a missing file; an unreadable one is logged and also `None`, so it reads as deleted.
-fn hash_file(path: &Path) -> Option<String> {
-    match fs::read(path) {
-        Ok(bytes) => Some(sha256_hex(&bytes)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+/// `Some(None)` for a deleted file, `Some(Some(hash))` otherwise. A path that is not a readable file
+/// (a directory or gitlink, a permission error) is `None`: it is skipped with a warning, never read as
+/// deleted.
+fn hash_file(path: &Path) -> Option<Option<String>> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(None),
         Err(error) => {
-            tracing::warn!(file = %path.display(), %error, "review state: file not hashed");
+            tracing::warn!(file = %path.display(), %error, "review state: file skipped");
+            return None;
+        }
+        Ok(meta) if meta.is_dir() => {
+            tracing::warn!(file = %path.display(), "review state: not a file, skipped");
+            return None;
+        }
+        Ok(_) => {}
+    }
+    match fs::read(path) {
+        Ok(bytes) => Some(Some(sha256_hex(&bytes))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(None),
+        Err(error) => {
+            tracing::warn!(file = %path.display(), %error, "review state: file skipped");
             None
         }
     }

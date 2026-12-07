@@ -71,7 +71,7 @@ fn lock_for(key: &ReviewKey) -> Arc<tokio::sync::Mutex<()>> {
 impl From<ReviewStateError> for ApiError {
     fn from(error: ReviewStateError) -> Self {
         let unsupported = matches!(error, ReviewStateError::Unsupported { .. });
-        tracing::error!(%error, "review state failed");
+        tracing::warn!(%error, "review state failed");
         let api = Self::internal(error.to_string());
         if unsupported {
             api.with_code("review_state_unsupported")
@@ -129,12 +129,49 @@ pub(crate) async fn get(
     State(state): State<AppState>,
 ) -> Result<Json<ReviewStateResponse>, ApiError> {
     let target = target(&state).await?;
-    let lock = lock_for(&target.key);
-    let _guard = lock.lock().await;
     let Snapshot {
         loaded, current, ..
-    } = snapshot(&target).await?;
+    } = {
+        let lock = lock_for(&target.key);
+        let _guard = lock.lock().await;
+        snapshot(&target).await?
+    };
     Ok(Json(respond(&state, &target, &loaded, &current).await))
+}
+
+/// Load, check, apply and save under the key's lock; the response (which may ask Structure) is built
+/// after the lock is released. The flag says the `ifRevision` did not match.
+async fn write(
+    target: &Target,
+    request: &ReviewStateRequest,
+) -> Result<(Snapshot, bool), ApiError> {
+    let lock = lock_for(&target.key);
+    let _guard = lock.lock().await;
+    let mut snapshot = snapshot(target).await?;
+    if request
+        .if_revision
+        .is_some_and(|wanted| wanted != snapshot.loaded.state.revision)
+    {
+        return Ok((snapshot, true));
+    }
+    apply_review_ops(
+        &mut snapshot.loaded.state,
+        &request.ops,
+        &snapshot.current,
+        &time::now_iso(),
+        snapshot.head.as_deref(),
+    )
+    .map_err(|missing| {
+        ApiError::unprocessable(format!("`{}` is not in the change set", missing.0))
+            .with_code("path_not_in_change")
+    })?;
+    if !request.ops.is_empty() {
+        let (root, saved) = (target.project_root.clone(), snapshot.loaded.state.clone());
+        tokio::task::spawn_blocking(move || fluid_index::save_review_state(&root, &saved))
+            .await
+            .map_err(|error| ApiError::internal(format!("review state task stopped: {error}")))??;
+    }
+    Ok((snapshot, false))
 }
 
 pub(crate) async fn put(
@@ -142,18 +179,9 @@ pub(crate) async fn put(
     Json(request): Json<ReviewStateRequest>,
 ) -> Result<Response, ApiError> {
     let target = target(&state).await?;
-    let lock = lock_for(&target.key);
-    let _guard = lock.lock().await;
-    let Snapshot {
-        mut loaded,
-        current,
-        head,
-    } = snapshot(&target).await?;
-    if request
-        .if_revision
-        .is_some_and(|wanted| wanted != loaded.state.revision)
-    {
-        let body = respond(&state, &target, &loaded, &current).await;
+    let (snapshot, conflict) = write(&target, &request).await?;
+    let body = respond(&state, &target, &snapshot.loaded, &snapshot.current).await;
+    if conflict {
         let payload = json!({
             "error": "the review state changed since it was read",
             "code": "revision_conflict",
@@ -162,24 +190,7 @@ pub(crate) async fn put(
         });
         return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
     }
-    apply_review_ops(
-        &mut loaded.state,
-        &request.ops,
-        &current,
-        &time::now_iso(),
-        head.as_deref(),
-    )
-    .map_err(|missing| {
-        ApiError::unprocessable(format!("`{}` is not in the change set", missing.0))
-            .with_code("path_not_in_change")
-    })?;
-    if !request.ops.is_empty() {
-        let (root, saved) = (target.project_root.clone(), loaded.state.clone());
-        tokio::task::spawn_blocking(move || fluid_index::save_review_state(&root, &saved))
-            .await
-            .map_err(|error| ApiError::internal(format!("review state task stopped: {error}")))??;
-    }
-    Ok(Json(respond(&state, &target, &loaded, &current).await).into_response())
+    Ok(Json(body).into_response())
 }
 
 #[cfg(test)]

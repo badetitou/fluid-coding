@@ -101,7 +101,7 @@ pub fn build_review_response(
         .iter()
         .map(|(path, hash)| {
             let mark = state.marks.get(path);
-            let status = statuses[path];
+            let status = mark_status(mark, hash.as_deref());
             totals.files += 1;
             match status {
                 ReviewStatus::Unviewed => totals.unviewed += 1,

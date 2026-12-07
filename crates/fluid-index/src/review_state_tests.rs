@@ -174,6 +174,37 @@ fn concurrent_writers_never_corrupt_the_file() {
 }
 
 #[test]
+fn quoted_paths_are_hashed_and_non_files_are_skipped_not_read_as_deleted() {
+    let repo = reviewed_repo();
+    fs::write(repo.join("caf\u{e9} \"q\".txt"), "odd\n").expect("odd name");
+    // An untracked directory with a nested file is listed by file, never as a directory.
+    fs::create_dir_all(repo.join("dir")).expect("dir");
+    fs::write(repo.join("dir/inner.txt"), "in\n").expect("inner");
+    // A nested repository shows up as a gitlink-like directory entry: skipped, with a warning.
+    let nested = repo.join("nested");
+    fs::create_dir_all(&nested).expect("nested");
+    git_in(&nested, &["init", "-q"]);
+    fs::write(nested.join("f"), "x").expect("f");
+    git_in(&nested, &["add", "f"]);
+    git_in(&nested, &["commit", "-q", "-m", "n"]);
+    let files = change_set(&repo, "main").expect("changes");
+    assert_eq!(
+        files["caf\u{e9} \"q\".txt"],
+        Some(sha256_hex(b"odd\n")),
+        "{files:?}"
+    );
+    assert!(files.contains_key("dir/inner.txt"));
+    assert!(!files.contains_key("nested/"), "{files:?}");
+    assert!(!files.contains_key("nested"), "{files:?}");
+    assert!(
+        files
+            .values()
+            .all(|hash| hash.is_some() || files.contains_key("b.txt"))
+    );
+    assert_eq!(files["b.txt"], None, "a deleted file is still deleted");
+}
+
+#[test]
 fn the_change_set_hashes_edits_adds_and_marks_deletions() {
     let repo = reviewed_repo();
     let files = change_set(&repo, "main").expect("changes");

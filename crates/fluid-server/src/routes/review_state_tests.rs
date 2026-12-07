@@ -12,11 +12,22 @@ const FIXTURE: &str = include_str!("../../../../fixtures/contracts/review-state.
 
 /// A configured repo on `main` with a `1-first-task` branch that edits `a.txt` and adds `new.txt`.
 fn repo_with_branch() -> PathBuf {
+    repo_of(
+        &[("a.txt", "one\n")],
+        &[("a.txt", "two\n"), ("new.txt", "fresh\n")],
+    )
+}
+
+/// The same repo shape with the given files on `main` and the given files rewritten on the branch.
+fn repo_of(on_main: &[(&str, &str)], on_branch: &[(&str, &str)]) -> PathBuf {
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("fluid-rstate-{nanos}-{}", std::process::id()));
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path =
+        std::env::temp_dir().join(format!("fluid-rstate-{nanos}-{}-{seq}", std::process::id()));
     fs::create_dir_all(path.join(".fluid-coding")).expect("config dir");
     let manifest = json!({
         "version": 1, "id": "rstate-one", "name": "Rstate",
@@ -27,7 +38,11 @@ fn repo_with_branch() -> PathBuf {
         manifest.to_string(),
     )
     .expect("manifest");
-    fs::write(path.join("a.txt"), "one\n").expect("source");
+    for (name, text) in on_main {
+        let target = path.join(name);
+        fs::create_dir_all(target.parent().expect("dir")).expect("dir");
+        fs::write(target, text).expect("source");
+    }
     let git = |args: &[&str]| {
         let status = Command::new("git")
             .arg("-C")
@@ -39,12 +54,17 @@ fn repo_with_branch() -> PathBuf {
         assert!(status.success(), "git {args:?} failed");
     };
     git(&["init", "-q", "-b", "main"]);
-    git(&["add", "a.txt"]);
+    for (name, _) in on_main {
+        git(&["add", name]);
+    }
     git(&["commit", "-q", "-m", "init"]);
     git(&["checkout", "-q", "-b", "1-first-task"]);
-    fs::write(path.join("a.txt"), "two\n").expect("edit");
-    fs::write(path.join("new.txt"), "fresh\n").expect("add");
-    git(&["add", "a.txt", "new.txt"]);
+    for (name, text) in on_branch {
+        let target = path.join(name);
+        fs::create_dir_all(target.parent().expect("dir")).expect("dir");
+        fs::write(target, text).expect("edit");
+        git(&["add", name]);
+    }
     git(&["commit", "-q", "-m", "agent work"]);
     git(&["checkout", "-q", "main"]);
     path
@@ -150,6 +170,79 @@ async fn marks_are_stamped_by_the_server_and_follow_the_file() {
     let (_, state) = write_on(&app, Method::PUT, uri, clear).await;
     assert_eq!(state["revision"], 2);
     assert_eq!(file(&state, "a.txt")["status"], "unviewed");
+    fs::remove_dir_all(path).expect("cleanup");
+}
+
+#[tokio::test]
+async fn two_puts_with_the_same_revision_give_one_success_and_one_conflict() {
+    let path = repo_with_branch();
+    let app = crate::app(crate::AppState::try_new_in(path.clone()).expect("state"));
+    let select = json!({ "branch": "1-first-task" });
+    write_on(&app, Method::POST, "/api/review", select).await;
+    let put = |name: &'static str| {
+        let app = app.clone();
+        async move {
+            let ops = [json!({ "op": "mark", "path": name, "kind": "viewed" })];
+            let body = json!({ "ifRevision": 0, "ops": ops });
+            write_on(&app, Method::PUT, "/api/review/state", body)
+                .await
+                .0
+        }
+    };
+    let (first, second) = tokio::join!(put("a.txt"), put("new.txt"));
+    let mut statuses = [first, second];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
+    let (_, state) = get_on(&app, "/api/review/state").await;
+    assert_eq!(state["revision"], 1);
+    fs::remove_dir_all(path).expect("cleanup");
+}
+
+const MANIFEST: &str = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n";
+const LIB_V1: &str =
+    "pub struct Alpha;\n\nimpl Alpha {\n    pub fn run(&self) -> u32 {\n        1\n    }\n}\n";
+const LIB_V2: &str =
+    "pub struct Alpha(u32);\n\nimpl Alpha {\n    pub fn run(&self) -> u32 {\n        2\n    }\n}\n";
+
+#[tokio::test]
+async fn rollups_wait_for_structure_then_count_entities_of_marked_files() {
+    let path = repo_of(
+        &[("Cargo.toml", MANIFEST), ("src/lib.rs", LIB_V1)],
+        &[("src/lib.rs", LIB_V2)],
+    );
+    let app = crate::app(crate::AppState::try_new_in(path.clone()).expect("state"));
+    let select = json!({ "branch": "1-first-task" });
+    write_on(&app, Method::POST, "/api/review", select).await;
+    let uri = "/api/review/state";
+    let mark = json!({ "ops": [{ "op": "mark", "path": "src/lib.rs", "kind": "viewed" }] });
+    let (status, state) = write_on(&app, Method::PUT, uri, mark).await;
+    assert_eq!(status, StatusCode::OK, "{state}");
+    // Nothing asked Structure yet: the state never waits for it.
+    assert_eq!(state["rollups"], Value::Null, "{state}");
+
+    let mut ready = false;
+    for _ in 0..300 {
+        let (_, matrix) = get_on(&app, "/api/structure/matrix").await;
+        if matrix["state"] == "ready" {
+            ready = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(ready, "the Model never became ready");
+    let (_, state) = get_on(&app, uri).await;
+    let cells = state["rollups"]["cells"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{state}"));
+    // Entity paths share the change-set root, so the viewed file's entities count as viewed.
+    assert!(
+        cells
+            .iter()
+            .any(|cell| cell["total"].as_u64() >= Some(1) && cell["viewed"] == cell["total"]),
+        "{state}"
+    );
+    let layers = state["rollups"]["layers"].as_array();
+    assert!(layers.is_some_and(|layers| !layers.is_empty()));
     fs::remove_dir_all(path).expect("cleanup");
 }
 
