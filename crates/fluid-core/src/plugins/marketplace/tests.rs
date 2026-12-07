@@ -6,7 +6,8 @@ use crate::plugins::{PluginKind, PluginManifest};
 // Shared with the web contract tests (`packages/contracts/src/marketplace.test.ts`).
 const CATALOG: &str = include_str!("../../../../../fixtures/contracts/plugin-catalog.json");
 const VIEW: &str = include_str!("../../../../../fixtures/contracts/plugin-marketplace.json");
-const PLUGIN_SETTINGS: &str = include_str!("../../../../../fixtures/contracts/plugin-settings.json");
+const PLUGIN_SETTINGS: &str =
+    include_str!("../../../../../fixtures/contracts/plugin-settings.json");
 
 const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -120,12 +121,20 @@ fn settings_round_trip_the_structure_show_all_choice() {
     let text = serialize_plugin_settings(&settings).expect("serializes");
     assert!(text.contains(r#""pluginSettings""#), "{text}");
     assert!(text.contains(r#""showAllNodes": true"#), "{text}");
-    assert!(parse_plugin_settings(&text).expect("re-parses").show_all_nodes());
+    assert!(
+        parse_plugin_settings(&text)
+            .expect("re-parses")
+            .show_all_nodes()
+    );
 
     settings.set_show_all_nodes(false);
     let text = serialize_plugin_settings(&settings).expect("serializes");
     assert!(!text.contains("pluginSettings"), "{text}");
-    assert!(!parse_plugin_settings(&text).expect("re-parses").show_all_nodes());
+    assert!(
+        !parse_plugin_settings(&text)
+            .expect("re-parses")
+            .show_all_nodes()
+    );
 }
 
 #[test]

@@ -64,9 +64,7 @@ pub(crate) async fn view(root: PathBuf) -> Result<MarketplaceView, MarketplaceEr
 }
 
 /// `GET /api/plugins/settings`: the per-plugin options this project persists.
-pub(crate) async fn plugin_settings(
-    root: PathBuf,
-) -> Result<PerPluginSettings, MarketplaceError> {
+pub(crate) async fn plugin_settings(root: PathBuf) -> Result<PerPluginSettings, MarketplaceError> {
     blocking(move || Ok(read_plugin_settings(&root)?.plugin_settings)).await
 }
 
