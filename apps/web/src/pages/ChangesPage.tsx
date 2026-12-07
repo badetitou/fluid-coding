@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { ChangesViewMode } from '@fluid-coding/contracts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import '../styles/review-progress.css';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
 import { DiffView } from '../components/DiffView';
 import { EmptyState } from '../components/EmptyState';
@@ -8,11 +8,22 @@ import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { formatSigned } from '../lib/format';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
+import { ChangedSince } from './changes/ChangedSince';
 import { ChangesTree } from './changes/ChangesTree';
-import { statusLetter, toggledFolder } from './changes/model';
+import { FileList } from './changes/FileList';
+import {
+  expandedFor,
+  nextUnviewedPath,
+  progressCounts,
+  statusOf,
+  toggledFolder,
+  toggleOp,
+} from './changes/model';
+import { ProgressSummary } from './changes/ProgressSummary';
 import { useChangesViewMode } from './changes/useChangesViewMode';
-
-const modes: ChangesViewMode[] = ['list', 'tree'];
+import { useNextUnviewedKey } from './changes/useNextUnviewedKey';
+import { useReviewProgress } from './changes/useReviewProgress';
+import { ViewModeToggle } from './changes/ViewModeToggle';
 
 export function ChangesPage() {
   const { fileChanges, fileTree, repo } = useWorkspace();
@@ -20,14 +31,39 @@ export function ChangesPage() {
   const [selectedPath, setSelectedPath] = useState(fileChanges[0]?.path ?? '');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const selected = fileChanges.find((file) => file.path === selectedPath) ?? fileChanges[0];
+  const paths = useMemo(() => fileChanges.map((file) => file.path), [fileChanges]);
+  const progress = useReviewProgress(paths);
+  const counts = useMemo(() => progressCounts(paths, progress.statuses), [paths, progress.statuses]);
+  const changedSince = useMemo(
+    () => paths.filter((path) => statusOf(progress.statuses, path) === 'changed'),
+    [paths, progress.statuses],
+  );
   const totals = fileChanges.reduce(
-    (sum, file) => ({
-      additions: sum.additions + file.additions,
-      deletions: sum.deletions + file.deletions,
-    }),
+    (sum, file) => ({ additions: sum.additions + file.additions, deletions: sum.deletions + file.deletions }),
     { additions: 0, deletions: 0 },
   );
   const empty = mode === 'tree' ? fileTree.length === 0 : fileChanges.length === 0;
+
+  const select = useCallback((path: string) => {
+    setSelectedPath(path);
+    setCollapsed((current) => expandedFor(current, path));
+  }, []);
+  const toggle = useCallback(
+    (path: string) => progress.apply([toggleOp(path, statusOf(progress.statuses, path))]),
+    [progress],
+  );
+  const goNext = useCallback(() => {
+    const next = nextUnviewedPath(paths, progress.statuses, selected?.path ?? '');
+    if (next) select(next);
+  }, [paths, progress.statuses, selected?.path, select]);
+  useNextUnviewedKey(progress.phase === 'ready' && !empty, goNext);
+
+  // Keep the row the reviewer jumped to in view; `nearest` does not scroll when it is already visible.
+  useEffect(() => {
+    document
+      .querySelector('.files-panel [aria-current="true"], .files-panel [aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [selectedPath]);
 
   return (
     <div className="page">
@@ -49,26 +85,21 @@ export function ChangesPage() {
           className="files-panel"
           title="Files"
           subtitle={`${fileChanges.length} changed · ${formatSigned(totals.additions - totals.deletions)} net`}
-          actions={
-            <div className="segmented" role="group" aria-label="Changes view mode">
-              {modes.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className="filter-btn"
-                  data-active={mode === option}
-                  aria-pressed={mode === option}
-                  title={option === 'list' ? 'One row per changed file' : 'Group files by folder'}
-                  onClick={() => setMode(option)}
-                >
-                  {option === 'list' ? 'List' : 'Tree'}
-                </button>
-              ))}
-            </div>
-          }
+          actions={<ViewModeToggle mode={mode} onChange={setMode} />}
           flush
         >
           {error ? <p className="settings-error" role="alert">{error}</p> : null}
+          {empty ? null : (
+            <ProgressSummary
+              counts={counts}
+              loading={progress.phase === 'loading'}
+              error={progress.error}
+              recovered={progress.recovered}
+              onNext={goNext}
+              onRetry={progress.retry}
+            />
+          )}
+          <ChangedSince paths={changedSince} onReview={select} />
           {empty ? (
             <EmptyState title="No changes" detail="The working tree matches the base ref." />
           ) : mode === 'tree' ? (
@@ -77,31 +108,18 @@ export function ChangesPage() {
               collapsed={collapsed}
               selectedPath={selected?.path ?? ''}
               onToggle={(path) => setCollapsed((current) => toggledFolder(current, path))}
-              onSelect={setSelectedPath}
+              onSelect={select}
+              statuses={progress.statuses}
+              onMark={toggle}
             />
           ) : (
-            <ul className="file-list">
-              {fileChanges.map((file) => (
-                <li key={file.path}>
-                  <button
-                    type="button"
-                    className="file-item"
-                    aria-current={file.path === selected?.path ? 'true' : undefined}
-                    title={file.path}
-                    onClick={() => setSelectedPath(file.path)}
-                  >
-                    <span className={`file-status is-${file.status}`} aria-hidden="true">
-                      {statusLetter[file.status]}
-                    </span>
-                    <span className="file-path">{file.path}</span>
-                    <span className="file-stats">
-                      <span className="diff-add">+{file.additions}</span>
-                      <span className="diff-del">−{file.deletions}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <FileList
+              files={fileChanges}
+              selectedPath={selected?.path ?? ''}
+              statuses={progress.statuses}
+              onSelect={select}
+              onToggle={toggle}
+            />
           )}
           <div className="file-list-foot">
             <span>base · {repo.base ?? '—'}</span>

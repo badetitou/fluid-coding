@@ -35,6 +35,8 @@ const render = (collapsed: ReadonlySet<string> = new Set()) =>
       selectedPath={deepPath}
       onToggle={vi.fn()}
       onSelect={vi.fn()}
+      statuses={new Map([[deepPath, 'changed']])}
+      onMark={vi.fn()}
     />,
   );
 
