@@ -11,6 +11,10 @@ export type StructureImpact = {
  */
 base: string, changedFiles: number, 
 /**
+ * Changed files that only lost lines (deleted or trimmed), sorted. They seed nothing.
+ */
+deletedFiles: Array<string>, 
+/**
  * Placed top-level entities the changed lines stand for (Model keys), sorted.
  */
 changedEntities: Array<string>, changedCells: Array<string>, 
@@ -19,9 +23,13 @@ changedEntities: Array<string>, changedCells: Array<string>,
  */
 impactedCells: Array<StructureImpactedCell>, 
 /**
- * Entities reached (changed ones excluded), nearest first, capped.
+ * Entities reached (changed ones excluded), nearest first, capped at 1,000.
  */
 reached: Array<StructureReached>, 
+/**
+ * Entities reached before the cap; exceeds `reached.len()` when the cap bites.
+ */
+reachedTotal: number, 
 /**
  * Changed keys that name no placed entity; data, not an error.
  */

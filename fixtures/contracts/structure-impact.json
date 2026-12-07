@@ -5,7 +5,8 @@
   "rulesSource": "builtin",
   "impact": {
     "base": "main",
-    "changedFiles": 1,
+    "changedFiles": 2,
+    "deletedFiles": ["src/account/legacy.ts"],
     "changedEntities": ["model typescript . . src/account/`account.service.ts`/AccountService#"],
     "changedCells": ["business:account"],
     "impactedCells": [{ "id": "ui:account", "distance": 1 }],
@@ -17,6 +18,7 @@
         "distance": 1
       }
     ],
+    "reachedTotal": 1,
     "unplacedKeys": []
   }
 }

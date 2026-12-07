@@ -84,19 +84,23 @@ Without a change set `impact` is present and empty.
   "rulesSource": "builtin",
   "impact": {
     "base": "HEAD",
-    "changedFiles": 1,
+    "changedFiles": 2,
+    "deletedFiles": ["crates/fluid-core/src/legacy.rs"],
     "changedEntities": ["model rust . . crates/fluid-core/src/`diff.rs`/parse_unified_diff()."],
     "changedCells": ["domain:diff"],
     "impactedCells": [{ "id": "infrastructure:fluid-index.changes", "distance": 1 }],
     "reached": [{ "key": "model rust . . crates/fluid-core/src/`diff.rs`/tests/detects_added_files().", "name": "detects_added_files", "cell": "domain:diff", "distance": 1 }],
+    "reachedTotal": 1,
     "unplacedKeys": []
   }
 }
 ```
 
-The changed keys are the entities whose source range contains an added line (all entities of a file that
-only lost lines); Structure maps each to its placed owner. Untracked files are not in `git diff`, so they
-are not seeds. `reached` is capped at 1,000 entries; `impactedCells` covers all of them.
+The changed keys are the entities whose source range contains an added line; Structure maps each to its
+placed owner. A file that only lost lines (deleted, or trimmed) seeds nothing: its path is listed in
+`deletedFiles` (sorted; it counts in `changedFiles`). Untracked files are not in `git diff`, so they are
+not seeds. `reached` is capped at 1,000 entries; `reachedTotal` is the number of reached entities before
+the cap (it exceeds `reached.length` when the cap bites); `impactedCells` covers all of them.
 
 ## Unsupported Model
 

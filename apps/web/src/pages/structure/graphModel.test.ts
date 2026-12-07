@@ -141,6 +141,7 @@ describe('impact overlay', () => {
   const impact: Impact = {
     base: 'HEAD',
     changedFiles: 1,
+    deletedFiles: [],
     changedEntities: ['n0'],
     changedCells: ['domain:core'],
     impactedCells: [],
@@ -148,6 +149,7 @@ describe('impact overlay', () => {
       { key: 'n1', name: 'n1', cell: 'web:routes', distance: 2 },
       { key: 'n0', name: 'n0', cell: 'domain:core', distance: 1 },
     ],
+    reachedTotal: 0,
     unplacedKeys: [],
   };
 
