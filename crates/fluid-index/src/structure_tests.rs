@@ -45,7 +45,7 @@ fn git(root: &PathBuf, args: &[&str]) {
 }
 
 /// A committed repository: `AccountComponent` calls `AccountService`.
-fn repository(name: &str) -> PathBuf {
+pub(crate) fn repository(name: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("fluid-structure-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("src/account")).expect("dirs");
@@ -71,7 +71,7 @@ fn repository(name: &str) -> PathBuf {
 fn matrix_graph_and_impact_come_from_the_same_model() {
     let root = repository("happy");
     let index = ModelIndex::build(&root).expect("model");
-    let analysis = StructureAnalysis::compute(&index, "model:1");
+    let analysis = StructureAnalysis::compute(&index, "model:1", false);
     let matrix = analysis.matrix_response();
     assert_eq!(matrix.header.state, StructureState::Ready);
     assert_eq!(matrix.header.rules_source, Some(StructureRulesSource::File));
@@ -136,7 +136,7 @@ fn matrix_graph_and_impact_come_from_the_same_model() {
 fn a_diff_that_only_deletes_lines_seeds_nothing_and_lists_the_file() {
     let root = repository("deleted");
     let index = ModelIndex::build(&root).expect("model");
-    let analysis = StructureAnalysis::compute(&index, "model:1");
+    let analysis = StructureAnalysis::compute(&index, "model:1", false);
     fs::write(
         root.join("src/account/account.service.ts"),
         "export class AccountService {\n}\n",
@@ -167,7 +167,7 @@ fn a_changed_file_with_no_placed_entity_stays_countable_in_the_change_set() {
     fs::write(root.join("README.md"), "# Notes\n").expect("add file without entity");
     git(&root, &["add", "README.md"]);
     let index = ModelIndex::build(&root).expect("model");
-    let analysis = StructureAnalysis::compute(&index, "model:1");
+    let analysis = StructureAnalysis::compute(&index, "model:1", false);
     let impact = analysis
         .impact_response(&index, None)
         .impact
@@ -193,7 +193,7 @@ fn a_changed_file_with_no_placed_entity_stays_countable_in_the_change_set() {
 fn impact_timing_on_this_repository() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let index = ModelIndex::build(&root).expect("model");
-    let analysis = StructureAnalysis::compute(&index, "bench");
+    let analysis = StructureAnalysis::compute(&index, "bench", false);
     for target in [20usize, 300, 1000] {
         let Some(base) = base_with_files(&root, target) else {
             eprintln!("impact_timing: no base reaches {target} files");
@@ -253,7 +253,7 @@ fn an_invalid_rules_file_is_a_failed_state_with_a_code() {
     let root = repository("invalid");
     fs::write(root.join(RULES_FILE), "not = [valid").expect("rules");
     let index = ModelIndex::build(&root).expect("model");
-    let response = StructureAnalysis::compute(&index, "model:1").matrix_response();
+    let response = StructureAnalysis::compute(&index, "model:1", false).matrix_response();
     assert_eq!(response.header.state, StructureState::Failed);
     assert_eq!(
         response.header.problem.expect("problem").code,
@@ -278,7 +278,7 @@ fn a_rust_and_typescript_model_is_one_matrix_with_a_report_per_language() {
     )
     .expect("python");
     let index = ModelIndex::build(&root).expect("model");
-    let response = StructureAnalysis::compute(&index, "model:1").matrix_response();
+    let response = StructureAnalysis::compute(&index, "model:1", false).matrix_response();
     assert_eq!(response.header.state, StructureState::Ready);
     assert_eq!(
         response.header.rules_source,

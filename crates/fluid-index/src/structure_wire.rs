@@ -75,7 +75,8 @@ pub(crate) fn matrix(matrix: &Matrix) -> StructureMatrix {
     }
 }
 
-pub(crate) fn graph(graph: &ViewGraph) -> StructureGraph {
+/// The graph answer. `capped` is true when a list is shorter than its total, which only the caps cause.
+pub(crate) fn graph(graph: &ViewGraph, show_all_nodes: bool) -> StructureGraph {
     StructureGraph {
         nodes: graph
             .nodes
@@ -101,5 +102,7 @@ pub(crate) fn graph(graph: &ViewGraph) -> StructureGraph {
             .collect(),
         total_nodes: clamp(graph.total_nodes),
         total_edges: clamp(graph.total_edges),
+        show_all_nodes,
+        capped: graph.nodes.len() < graph.total_nodes || graph.edges.len() < graph.total_edges,
     }
 }

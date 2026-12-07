@@ -70,9 +70,10 @@ pub fn header(
 }
 
 impl StructureAnalysis {
-    /// Classifies `index`'s Model and builds the matrix and graph. Never fails: a refusal becomes the
+    /// Classifies `index`'s Model and builds the matrix and graph. `show_all_nodes` lifts the graph's
+    /// node and edge caps (the project's show-all setting). Never fails: a refusal becomes the
     /// `unsupported` or `failed` state of the answer. Blocking and CPU-bound.
-    pub fn compute(index: &ModelIndex, generation: &str) -> Self {
+    pub fn compute(index: &ModelIndex, generation: &str, show_all_nodes: bool) -> Self {
         let status = index.status(generation, None);
         let base = header(
             StructureState::Ready,
@@ -92,7 +93,7 @@ impl StructureAnalysis {
             Ok(resolved) => resolved,
             Err(problem) => return refused(problem),
         };
-        match run(index, &resolved) {
+        match run(index, &resolved, show_all_nodes) {
             Ok(computed) => Self {
                 header: StructureHeader {
                     rules_source: Some(resolved.source),
@@ -190,19 +191,31 @@ impl StructureAnalysis {
     }
 }
 
+/// The graph caps for a mode: the defaults, or none at all when every node and edge is wanted.
+pub fn graph_options(show_all_nodes: bool) -> GraphOptions {
+    if show_all_nodes {
+        GraphOptions {
+            max_nodes: None,
+            max_edges: None,
+        }
+    } else {
+        GraphOptions {
+            max_nodes: Some(MAX_GRAPH_NODES),
+            max_edges: Some(MAX_GRAPH_EDGES),
+        }
+    }
+}
+
 fn run(
     index: &ModelIndex,
     resolved: &Resolved,
+    show_all_nodes: bool,
 ) -> Result<Computed, structure_model::StructureError> {
     let started = Instant::now();
     let model = index.model();
     let classification = classify(model, &resolved.rules, Lens::LayerDomain)?;
     let matrix_view = matrix(model, &classification)?;
-    let options = GraphOptions {
-        max_nodes: Some(MAX_GRAPH_NODES),
-        max_edges: Some(MAX_GRAPH_EDGES),
-    };
-    let graph_view = graph(model, &classification, &options)?;
+    let graph_view = graph(model, &classification, &graph_options(show_all_nodes))?;
     tracing::info!(
         languages = matrix_view.languages.len(),
         cells = matrix_view.cells.len(),
@@ -212,7 +225,7 @@ fn run(
     );
     Ok(Computed {
         matrix: structure_wire::matrix(&matrix_view),
-        graph: structure_wire::graph(&graph_view),
+        graph: structure_wire::graph(&graph_view, show_all_nodes),
         classification,
     })
 }

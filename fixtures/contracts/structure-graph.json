@@ -31,6 +31,8 @@
       }
     ],
     "totalNodes": 2,
-    "totalEdges": 1
+    "totalEdges": 1,
+    "showAllNodes": false,
+    "capped": false
   }
 }

@@ -268,6 +268,8 @@ fn model_error(error: ModelError) -> AnalysisError {
 
 /// Points the Model at the active project's checkout, or clears it in demo mode.
 pub(crate) async fn follow_project(state: &AppState, project: &Project, demo_mode: bool) {
+    let settings_root = (!demo_mode).then(|| crate::plugin_registry::plugin_root(project));
+    state.inner.structure.follow(settings_root).await;
     let workspace = if demo_mode {
         None
     } else {

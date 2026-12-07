@@ -61,6 +61,8 @@ const graphSchema = z.object({
   edges: z.array(z.object({ from: z.string(), to: z.string(), kind: z.string(), weight: count })),
   totalNodes: count,
   totalEdges: count,
+  showAllNodes: z.boolean(),
+  capped: z.boolean(),
 });
 
 const impactSchema = z.object({

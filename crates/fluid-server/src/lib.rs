@@ -43,6 +43,8 @@ mod session_traces;
 mod settings;
 mod setup;
 mod structure_service;
+#[cfg(test)]
+mod structure_service_tests;
 mod telemetry;
 mod time;
 mod verify;
