@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LedgerFindings } from '@fluid-coding/contracts';
-import { diffLink, withheldLine, withheldTotal } from './model';
+import { clean, diffLink, withheldLine, withheldTotal } from './model';
 
 interface BlindFirstBarProps {
   view: LedgerFindings;
@@ -29,11 +29,11 @@ export function BlindFirstBar({ view, blindFirst, onChange }: BlindFirstBarProps
       </div>
       {total > 0 ? (
         <>
-          <p className="pr-note" role="status">{withheldLine(total)} ({view.withheld.length === 1 ? '1 file' : `${view.withheld.length} files`}). They are counted, not dropped.</p>
+          <p className="pr-note" role="status">{withheldLine(total, view.withheld.length)} ({view.withheld.length === 1 ? '1 file' : `${view.withheld.length} files`}). They are counted, not dropped.</p>
           <ul className="fl-withheld" aria-label="Findings withheld per file">
             {files.map((w) => (
               <li key={w.path}>
-                <Link to={diffLink({ path: w.path, line: 1, side: 'new' })} className="fl-anchor">{w.path}</Link>
+                <Link to={diffLink({ path: w.path, line: 1, side: 'new' })} className="fl-anchor">{clean(w.path)}</Link>
                 <span className="pr-meta"> {withheldLine(w.count)}</span>
               </li>
             ))}

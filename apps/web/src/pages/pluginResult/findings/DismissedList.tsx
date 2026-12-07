@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { LedgerFindings } from '@fluid-coding/contracts';
 import { plural } from '../model';
+import { clean } from './model';
 
 interface DismissedListProps {
   view: LedgerFindings;
@@ -13,14 +14,14 @@ export function DismissedList({ view, onUndo }: DismissedListProps) {
   if (view.dismissedKeys.length === 0) return null;
   return (
     <section className="fl-dismissed" aria-labelledby="fl-dismissed-title">
-      <h3 id="fl-dismissed-title" className="fl-dismissed-title" tabIndex={-1} ref={head}>
+      <h3 id="fl-dismissed-title" className="fl-dismissed-title" data-focus="dismissed" tabIndex={-1} ref={head}>
         Hidden by your verdicts: {plural(view.dismissed, 'finding')}
       </h3>
       <ul className="fl-dismissed-list">
         {view.dismissedKeys.map((key) => (
           <li key={`${key.rule}\u0000${key.repeatKey}`} className="fl-dismissed-row">
             <span className="fl-dismissed-text">
-              <span className="fl-rule-name">{key.rule}</span> <code>{key.repeatKey}</code>
+              <span className="fl-rule-name">{clean(key.rule)}</span> <code>{clean(key.repeatKey)}</code>
               <span className="pr-meta"> hides {plural(key.count, 'finding')}</span>
             </span>
             <button

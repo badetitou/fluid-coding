@@ -7,7 +7,7 @@ import type {
   Verdict,
   VerifyResponse,
 } from '@fluid-coding/contracts';
-import { plural } from '../model';
+import { clip, plural } from '../model';
 
 // Pure logic of the findings panel (ADR-0066, Finding Ledger and Finding verification). The rules of the
 // ledger (probation, dismissal, blind first, the cut) stay in Rust; this file only words them, builds the
@@ -48,6 +48,13 @@ export function verdictOf(ledger: LedgerResponse, findingId: string): Verdict | 
   return ledger.entries.find((e) => e.findingId === findingId)?.verdict ?? null;
 }
 
+/** The verdict of a finding: its own, else the one given to its (rule, repeat key), which hides or marks all repeats. */
+export function verdictFor(ledger: LedgerResponse, finding: Pick<Finding, 'id' | 'rule' | 'repeatKey'>): Verdict | null {
+  const own = ledger.entries.find((e) => e.findingId === finding.id);
+  if (own) return own.verdict;
+  return ledger.entries.find((e) => e.rule === finding.rule && e.repeatKey === finding.repeatKey)?.verdict ?? null;
+}
+
 /** Choosing the verdict a finding already has takes it back (`clear`); any other choice records it. */
 export function verdictOp(finding: Finding, current: Verdict | null, verdict: Verdict): LedgerOp {
   if (current === verdict) return { op: 'clear', findingId: finding.id };
@@ -81,8 +88,16 @@ export const undoOps = (key: DismissedKey): LedgerOp[] => key.findingIds.map((fi
 /** "3 of 30": what is listed of what the rule found; the rest stays counted. */
 export const ruleCount = (rule: RuleGroup): string => `${rule.shown.toLocaleString('en')} of ${rule.total.toLocaleString('en')}`;
 
-export function withheldLine(count: number): string {
-  return `${plural(count, 'finding')} withheld until you mark this file viewed`;
+/** `files` > 1 says "those files": the line then speaks of several files at once. */
+export function withheldLine(count: number, files = 1): string {
+  return `${plural(count, 'finding')} withheld until you mark ${files > 1 ? 'those files' : 'this file'} viewed`;
+}
+
+/** Why there is nothing to verify, or null when something is listed. */
+export function verifyEmpty(view: LedgerFindings): string | null {
+  if (view.findings.length > 0) return null;
+  const waiting = withheldTotal(view);
+  return waiting > 0 ? `Nothing listed to verify (${withheldLine(waiting, view.withheld.length)}).` : 'Nothing listed to verify.';
 }
 
 export const withheldTotal = (view: LedgerFindings): number => view.withheld.reduce((sum, w) => sum + w.count, 0);
@@ -131,11 +146,13 @@ export function summariseVerify(response: VerifyResponse): VerifySummary {
   const failed = response.results
     .filter((r) => r.error)
     .map((r) => ({ id: r.id, text: verifyCodeText(r.error?.code, r.error?.message ?? r.reason) }));
-  return {
-    scope: response.scope,
-    tested: `${response.attempted.toLocaleString('en')} tested, ${(response.results.length - response.attempted).toLocaleString('en')} not attempted`,
-    failed,
-  };
+  // Only a finished test run counts as tested; an attempt that errored could not run.
+  const tested = response.results.filter((r) => r.attempted && !r.error).length;
+  const parts = [`${tested.toLocaleString('en')} tested`];
+  if (failed.length > 0) parts.push(`${failed.length.toLocaleString('en')} could not run`);
+  const skipped = response.results.filter((r) => !r.attempted).length;
+  if (skipped > 0) parts.push(`${skipped.toLocaleString('en')} not attempted`);
+  return { scope: response.scope, tested: parts.join(', '), failed };
 }
 
 /** The ids of the first `n` listed findings that nobody has verified yet: the answer is already ranked. */
@@ -185,3 +202,105 @@ export function openRules(rules: readonly RuleGroup[], budget: number): Set<stri
 
 /** Findings of a rule as listed, in the order the server returned them. */
 export const findingsOf = (view: LedgerFindings, rule: string): Finding[] => view.findings.filter((f) => f.rule === rule);
+
+// ---------------------------------------------------------------- text from plugins
+
+const BIDI = /[\u202A-\u202E\u2066-\u2069]/g;
+
+/** Plugin text for display: Unicode bidi controls removed, so a finding cannot reorder the page around it. */
+export const clean = (text: string): string => text.replace(BIDI, '');
+
+export const LABEL_SHOWN = 80;
+
+/** A message cut at the contract's label length; `full` is what "Show more" reveals. */
+export function messageOf(label: string): { short: string; full: string; clipped: boolean } {
+  const full = clean(label);
+  const { text, clipped } = clip(full, LABEL_SHOWN);
+  return { short: text, full, clipped };
+}
+
+// ---------------------------------------------------------------- failures
+
+export interface Failure {
+  text: string;
+  /** The technical text, kept under "Details". */
+  details: string | null;
+}
+
+const OUTCOME = { save: 'Nothing was saved.', read: '', verify: 'Nothing was verified.' } as const;
+
+/**
+ * A failed call in plain English. A network failure or a 5xx is "could not reach the fluid server"; a typed
+ * code has its own words (`known`); anything else keeps the server's text as details.
+ */
+export function describeFailure(error: unknown, what: keyof typeof OUTCOME, known: string | null): Failure {
+  const raw = error instanceof Error ? error.message : String(error);
+  if (known) return { text: known, details: raw === known ? null : raw };
+  const status = /\b([1-5]\d\d)\b/.exec(raw)?.[1];
+  const unreachable = status === undefined ? /failed to fetch|networkerror|load failed/i.test(raw) : Number(status) >= 500;
+  const lead = unreachable
+    ? 'Could not reach the fluid server.'
+    : status
+      ? `The fluid server refused the request (${status}).`
+      : 'The fluid server could not complete the request.';
+  return { text: `${lead} ${OUTCOME[what]}`.trim(), details: raw };
+}
+
+// ---------------------------------------------------------------- repeats
+
+export interface Repeated {
+  lead: Finding;
+  /** The other findings of the same rule and repeat key, in order. */
+  repeats: Finding[];
+}
+
+/** One entry per (rule, repeat key): the first finding leads and the rest are its "x N repeats". */
+export function collapseByRepeat(findings: readonly Finding[]): Repeated[] {
+  const byKey = new Map<string, Repeated>();
+  const out: Repeated[] = [];
+  for (const finding of findings) {
+    const key = `${finding.rule}\u0000${finding.repeatKey}`;
+    const known = byKey.get(key);
+    if (known) {
+      known.repeats.push(finding);
+    } else {
+      const entry: Repeated = { lead: finding, repeats: [] };
+      byKey.set(key, entry);
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- focus after a change
+
+/** Where focus goes when the control that held it is about to leave the page. */
+export type FocusTarget =
+  | { kind: 'finding'; id: string }
+  | { kind: 'rule'; rule: string }
+  | { kind: 'repeat'; rule: string; repeatKey: string }
+  | { kind: 'head' };
+
+/**
+ * After a verdict that hides `finding` and every repeat of its key: the next listed card that stays
+ * visible (a repeat of the same key is hidden too), else the one before it, else the panel heading.
+ */
+export function focusAfterVerdict(listed: readonly Finding[], finding: Finding): FocusTarget {
+  const hidden = (f: Finding) => f.rule === finding.rule && f.repeatKey === finding.repeatKey;
+  const at = listed.findIndex((f) => f.id === finding.id);
+  const after = listed.slice(at + 1).find((f) => !hidden(f));
+  const before = listed.slice(0, Math.max(at, 0)).reverse().find((f) => !hidden(f));
+  const next = after ?? before;
+  return next ? { kind: 'finding', id: next.id } : { kind: 'head' };
+}
+
+/** What a target is once the new view is in: a finding still listed, a restored repeat, else a heading. */
+export function resolveFocus(target: FocusTarget, view: Pick<LedgerFindings, 'findings' | 'rules'>): FocusTarget {
+  if (target.kind === 'finding') return view.findings.some((f) => f.id === target.id) ? target : { kind: 'head' };
+  if (target.kind === 'rule') return view.rules.some((r) => r.rule === target.rule) ? target : { kind: 'head' };
+  if (target.kind === 'repeat') {
+    const back = view.findings.find((f) => f.rule === target.rule && f.repeatKey === target.repeatKey);
+    return back ? { kind: 'finding', id: back.id } : { kind: 'head' };
+  }
+  return target;
+}

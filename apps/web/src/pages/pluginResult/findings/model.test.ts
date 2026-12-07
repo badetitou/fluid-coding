@@ -5,6 +5,14 @@ import { ledgerFindingsSchema, ledgerResponseSchema, verifyResponseSchema, type 
 import { describe, expect, it } from 'vitest';
 import {
   applyOptimistic,
+  clean,
+  collapseByRepeat,
+  describeFailure,
+  focusAfterVerdict,
+  messageOf,
+  resolveFocus,
+  verdictFor,
+  verifyEmpty,
   diffLink,
   keyAction,
   ledgerCodeText,
@@ -117,6 +125,8 @@ describe('verification', () => {
   it('summarises the budget and lists the failed attempts in words', () => {
     const summary = summariseVerify(response);
     expect(summary.tested).toBe('1 tested, 1 not attempted');
+    const noAgent = summariseVerify({ ...response, results: [{ ...response.results[0]!, error: { code: 'agent_unavailable', message: 'x' } }, response.results[1]!] });
+    expect(noAgent.tested).toBe('0 tested, 1 could not run, 1 not attempted');
     expect(summary.failed).toEqual([]);
     const withError = summariseVerify({ ...response, results: [{ ...response.results[0]!, error: { code: 'timeout', message: 'x' } }] });
     expect(withError.failed[0]?.text).toContain('time limit');
@@ -154,5 +164,72 @@ describe('links and groups', () => {
     expect([...openRules(rules, 60)]).toEqual(['a']);
     expect([...openRules(rules, 100)]).toEqual(['a', 'b', 'd']);
     expect([...openRules([{ ...view.rules[0]!, shown: 500 }], 10)]).toHaveLength(1);
+  });
+});
+
+describe('plugin text, failures, repeats', () => {
+  it('strips bidi controls and cuts a long label at the contract length', () => {
+    expect(clean('a\u202Eb\u2066c\u2069d')).toBe('abcd');
+    const long = 'x'.repeat(3000);
+    const m = messageOf(long);
+    expect(m.clipped).toBe(true);
+    expect(m.short.length).toBeLessThanOrEqual(81);
+    expect(m.full).toHaveLength(3000);
+    expect(messageOf('short').clipped).toBe(false);
+  });
+
+  it('says a network failure or 5xx in plain English and keeps the raw text as details', () => {
+    const bad = describeFailure(new Error('/review/ledger failed: 502 Bad Gateway'), 'save', null);
+    expect(bad.text).toBe('Could not reach the fluid server. Nothing was saved.');
+    expect(bad.details).toContain('502');
+    expect(describeFailure(new TypeError('Failed to fetch'), 'save', null).text).toContain('Could not reach');
+    expect(describeFailure(new Error('/x failed: 422 Unprocessable'), 'save', null).text).toContain('(422)');
+    expect(describeFailure(new Error('raw'), 'save', 'Known words').details).toBe('raw');
+  });
+
+  it('collapses findings of one rule and repeat key into one with its repeats', () => {
+    const a = { ...finding, id: 'a' };
+    const b = { ...finding, id: 'b', path: 'other.ts' };
+    const c = { ...finding, id: 'c', repeatKey: 'other-key' };
+    const out = collapseByRepeat([a, c, b]);
+    expect(out.map((e) => e.lead.id)).toEqual(['a', 'c']);
+    expect(out[0]!.repeats.map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('finds a verdict given to the repeat key of another finding', () => {
+    expect(verdictFor(ledger, { id: 'other', rule: 'agent.correctness', repeatKey: 'agent.correctness:parse:empty-ok' })).toBe('notAProblem');
+    expect(verdictFor(ledger, { id: 'other', rule: 'agent.style', repeatKey: 'k' })).toBeNull();
+  });
+
+  it('says why nothing can be verified', () => {
+    expect(verifyEmpty(view)).toBeNull();
+    expect(verifyEmpty({ ...view, findings: [] })).toBe('Nothing listed to verify (2 findings withheld until you mark this file viewed).');
+    expect(verifyEmpty({ ...view, findings: [], withheld: [] })).toBe('Nothing listed to verify.');
+    expect(withheldLine(51, 4)).toBe('51 findings withheld until you mark those files viewed');
+  });
+});
+
+describe('focus after a change', () => {
+  const f = (id: string, repeatKey: string) => ({ ...finding, id, repeatKey });
+  const listed = [f('a', 'k1'), f('b', 'k2'), f('c', 'k2'), f('d', 'k3')];
+
+  it('skips the next cards hidden by the same repeat key', () => {
+    expect(focusAfterVerdict(listed, listed[1]!)).toEqual({ kind: 'finding', id: 'd' });
+  });
+
+  it('falls back to the card before, then to the heading', () => {
+    expect(focusAfterVerdict(listed, listed[3]!)).toEqual({ kind: 'finding', id: 'c' });
+    expect(focusAfterVerdict([f('a', 'k'), f('b', 'k')], f('a', 'k'))).toEqual({ kind: 'head' });
+    expect(focusAfterVerdict([], f('a', 'k'))).toEqual({ kind: 'head' });
+  });
+
+  it('resolves a target against the new view: a gone card, a restored repeat, a rule', () => {
+    const v = { findings: [f('a', 'k1')], rules: view.rules };
+    expect(resolveFocus({ kind: 'finding', id: 'a' }, v)).toEqual({ kind: 'finding', id: 'a' });
+    expect(resolveFocus({ kind: 'finding', id: 'gone' }, v)).toEqual({ kind: 'head' });
+    expect(resolveFocus({ kind: 'repeat', rule: finding.rule, repeatKey: 'k1' }, v)).toEqual({ kind: 'finding', id: 'a' });
+    expect(resolveFocus({ kind: 'repeat', rule: 'r', repeatKey: 'zz' }, v)).toEqual({ kind: 'head' });
+    expect(resolveFocus({ kind: 'rule', rule: 'agent.style' }, v)).toEqual({ kind: 'rule', rule: 'agent.style' });
+    expect(resolveFocus({ kind: 'rule', rule: 'nope' }, v)).toEqual({ kind: 'head' });
   });
 });

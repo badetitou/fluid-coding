@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LedgerFindings, LedgerOp, LedgerResponse, PluginFindings } from '@fluid-coding/contracts';
+import type { LedgerOp, PluginFindings } from '@fluid-coding/contracts';
 import { ledgerApi } from '../../../api/ledger';
-import { ApiRequestError } from '../../../api/client';
-import { applyOptimistic, ledgerCodeText } from './model';
+import { codeOf, readLedger, writeLedger, type Ledger } from './ledgerFlow';
+import { applyOptimistic, describeFailure, ledgerCodeText } from './model';
 
-export interface Ledger {
-  ledger: LedgerResponse;
-  view: LedgerFindings;
-}
+export type { Ledger } from './ledgerFlow';
 
-export type LedgerState = { phase: 'loading' } | { phase: 'error'; message: string } | ({ phase: 'ready' } & Ledger);
+export type LedgerState = { phase: 'loading' } | { phase: 'error'; message: string; details: string | null } | ({ phase: 'ready' } & Ledger);
 
 export interface Notice {
   tone: 'error' | 'info';
   text: string;
+  details?: string | null;
+  /** The list is stale after a successful write: offers "Refresh". */
+  refresh?: boolean;
 }
 
 export interface LedgerController {
@@ -21,43 +21,52 @@ export interface LedgerController {
   /** Writes pending: the controls stay usable, the status line says "Saving". */
   saving: boolean;
   notice: Notice | null;
+  /** The ledger file was unreadable and was set aside at the first read of this visit. */
+  recovered: boolean;
   apply: (ops: LedgerOp[], done?: string) => void;
+  refresh: () => void;
   reload: () => void;
   dismissNotice: () => void;
 }
 
-const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const codeOf = (error: unknown) => (error instanceof ApiRequestError ? error.code : null);
-
-async function fetchBoth(answer: PluginFindings): Promise<Ledger> {
-  const [ledger, view] = await Promise.all([ledgerApi.get(), ledgerApi.view(answer)]);
-  return { ledger, view };
-}
+const failure = (error: unknown, what: 'save' | 'read') => {
+  const code = codeOf(error);
+  return describeFailure(error, what, code ? ledgerCodeText(code, '') || null : null);
+};
 
 /**
  * The ledger of one `findings` answer: the ledger (verdicts, revision) and the view the server computes
  * from it. A write is optimistic (the verdict shows at once), guarded by `ifRevision`, and rolled back
- * with a message when refused; on a revision conflict both are read again. Writes are sent one at a time.
+ * with a message when refused; on a revision conflict both are read again. A write that succeeded keeps
+ * its mark even when the refresh of the list fails. Writes are sent one at a time.
  */
 export function useFindingsLedger(answer: PluginFindings): LedgerController {
   const [state, setState] = useState<LedgerState>({ phase: 'loading' });
   const [saving, setSaving] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [recovered, setRecovered] = useState(false);
   const [round, setRound] = useState(0);
   const confirmed = useRef<Ledger | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const live = useRef(true);
 
+  const adopt = useCallback((next: Ledger) => {
+    confirmed.current = next;
+    // Set aside once, then the file reads fine: the notice must outlive the later responses.
+    if (next.ledger.recovered) setRecovered(true);
+    setState({ phase: 'ready', ...next });
+  }, []);
+
   const load = useCallback(() => {
-    fetchBoth(answer).then(
-      (next) => {
+    readLedger(ledgerApi, answer).then(
+      (next) => live.current && adopt(next),
+      (error: unknown) => {
         if (!live.current) return;
-        confirmed.current = next;
-        setState({ phase: 'ready', ...next });
+        const f = failure(error, 'read');
+        setState({ phase: 'error', message: f.text, details: f.details });
       },
-      (error: unknown) => live.current && setState({ phase: 'error', message: ledgerCodeText(codeOf(error), reason(error)) }),
     );
-  }, [answer]);
+  }, [answer, adopt]);
 
   useEffect(() => {
     live.current = true;
@@ -68,26 +77,45 @@ export function useFindingsLedger(answer: PluginFindings): LedgerController {
     };
   }, [load, round]);
 
+  const refresh = useCallback(() => {
+    const base = confirmed.current;
+    if (!base) return;
+    ledgerApi.view(answer).then(
+      (view) => {
+        if (!live.current) return;
+        adopt({ ledger: base.ledger, view });
+        setNotice(null);
+      },
+      (error: unknown) => {
+        if (!live.current) return;
+        const f = failure(error, 'read');
+        setNotice({ tone: 'error', text: `The list could not be refreshed. ${f.text}`, details: f.details, refresh: true });
+      },
+    );
+  }, [answer, adopt]);
+
   const write = useCallback(
     async (ops: LedgerOp[], done: string | undefined) => {
       const base = confirmed.current;
       if (!base || !live.current) return;
-      try {
-        const ledger = await ledgerApi.put({ ifRevision: base.ledger.revision, ops });
-        const view = await ledgerApi.view(answer);
-        if (!live.current) return;
-        confirmed.current = { ledger, view };
-        setState({ phase: 'ready', ledger, view });
+      const outcome = await writeLedger(ledgerApi, answer, base.ledger.revision, ops);
+      if (!live.current) return;
+      if (outcome.kind === 'ok') {
+        adopt({ ledger: outcome.ledger, view: outcome.view });
         if (done) setNotice({ tone: 'info', text: done });
-      } catch (error) {
-        if (!live.current) return;
-        const code = codeOf(error);
-        setNotice({ tone: 'error', text: ledgerCodeText(code, `The change was not saved: ${reason(error)}`) });
-        if (code === 'revision_conflict') load();
+      } else if (outcome.kind === 'saved') {
+        // Saved: keep the mark and the new revision; only the list is stale.
+        adopt({ ledger: outcome.ledger, view: base.view });
+        const f = failure(outcome.error, 'read');
+        setNotice({ tone: 'error', text: `Saved, but the list could not be refreshed. ${f.text}`, details: f.details, refresh: true });
+      } else {
+        const f = failure(outcome.error, 'save');
+        setNotice({ tone: 'error', text: f.text, details: f.details });
+        if (outcome.code === 'revision_conflict') load();
         else setState({ phase: 'ready', ...base });
       }
     },
-    [answer, load],
+    [answer, load, adopt],
   );
 
   const apply = useCallback(
@@ -100,5 +128,5 @@ export function useFindingsLedger(answer: PluginFindings): LedgerController {
     [write],
   );
 
-  return { state, saving: saving > 0, notice, apply, reload: () => setRound((n) => n + 1), dismissNotice: () => setNotice(null) };
+  return { state, saving: saving > 0, notice, recovered, apply, refresh, reload: () => setRound((n) => n + 1), dismissNotice: () => setNotice(null) };
 }

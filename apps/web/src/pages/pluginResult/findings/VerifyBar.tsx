@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { VerifySummary } from './model';
+import { Details } from './LedgerNotice';
+import { clean, type Failure, type VerifySummary } from './model';
 
 interface VerifyBarProps {
   count: number;
   running: boolean;
   summary: VerifySummary | null;
-  error: string | null;
+  error: Failure | null;
+  /** Set when nothing is listed to verify: says why (for example, files not viewed yet). */
+  empty: string | null;
   onVerify: () => void;
   onDismissError: () => void;
 }
@@ -22,8 +25,9 @@ function useElapsed(running: boolean): number {
 }
 
 /** "Verify the top findings": busy with elapsed time, the outcome with its budget, or a plain-English error. */
-export function VerifyBar({ count, running, summary, error, onVerify, onDismissError }: VerifyBarProps) {
+export function VerifyBar({ count, running, summary, error, empty, onVerify, onDismissError }: VerifyBarProps) {
   const elapsed = useElapsed(running);
+  if (empty !== null && !running && !summary && !error) return <p className="pr-note fl-verify-empty">{empty}</p>;
   return (
     <div className="fl-verify" aria-busy={running}>
       <div className="fl-blind-row">
@@ -39,15 +43,18 @@ export function VerifyBar({ count, running, summary, error, onVerify, onDismissE
         </span>
       </div>
       {error ? (
-        <p className="fl-notice is-error" role="alert">
-          <span>{error}</span>
+        <div className="fl-notice is-error" role="alert">
+          <span>
+            {error.text}
+            <Details text={error.details} />
+          </span>
           <button type="button" className="btn btn-small" onClick={onDismissError}>Dismiss</button>
-        </p>
+        </div>
       ) : null}
       {summary && !running ? (
         <div className="pr-note" role="status">
-          <p>{summary.tested}. {summary.scope}.</p>
-          {summary.failed.length > 0 ? <p>{summary.failed.length} attempt(s) failed: {summary.failed.map((f) => f.text).join(' ')}</p> : null}
+          <p>{summary.tested}. {clean(summary.scope)}.</p>
+          {summary.failed.length > 0 ? <p>{summary.failed.map((f) => f.text).join(' ')}</p> : null}
         </div>
       ) : null}
     </div>

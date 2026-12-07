@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FindingVerification, PluginFindings } from '@fluid-coding/contracts';
 import { ApiRequestError } from '../../../api/client';
 import { ledgerApi } from '../../../api/ledger';
-import { summariseVerify, verifyCodeText, type VerifySummary } from './model';
+import { describeFailure, summariseVerify, verifyCodeText, type Failure, type VerifySummary } from './model';
 
 export interface VerificationController {
   /** Results of this page visit by finding id; nothing stores them on the server. */
@@ -10,7 +10,7 @@ export interface VerificationController {
   /** Ids being verified now (empty when idle). */
   running: ReadonlySet<string>;
   summary: VerifySummary | null;
-  error: string | null;
+  error: Failure | null;
   run: (ids: string[]) => void;
   clearError: () => void;
 }
@@ -22,7 +22,7 @@ export function useVerification(answer: PluginFindings): VerificationController 
   const [results, setResults] = useState<ReadonlyMap<string, FindingVerification>>(() => new Map());
   const [running, setRunning] = useState<ReadonlySet<string>>(NONE);
   const [summary, setSummary] = useState<VerifySummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
   const live = useRef(true);
   const busy = useRef(false);
 
@@ -48,7 +48,7 @@ export function useVerification(answer: PluginFindings): VerificationController 
         (cause: unknown) => {
           if (!live.current) return;
           const code = cause instanceof ApiRequestError ? cause.code : null;
-          setError(verifyCodeText(code, cause instanceof Error ? cause.message : String(cause)));
+          setError(describeFailure(cause, 'verify', code ? verifyCodeText(code, '') || null : null));
         },
       ).finally(() => {
         busy.current = false;

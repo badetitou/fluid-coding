@@ -35,7 +35,7 @@
 .fl-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 
 .fl-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
-.fl-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-md); background: var(--panel); content-visibility: auto; contain-intrinsic-size: auto 120px; animation: fl-in 200ms ease-out both; transition: opacity 200ms ease; }
+.fl-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-md); background: var(--panel); animation: fl-in 200ms ease-out both; transition: opacity 200ms ease; }
 .fl-card[data-state='verified'] { border-left-color: var(--green); }
 .fl-card[data-state='grounded'] { border-left-color: var(--teal); }
 .fl-card[data-state='unverified'] { border-left-color: var(--amber); border-left-style: dashed; }
@@ -44,6 +44,15 @@
 .fl-rule { color: var(--ink-3); font-family: var(--mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .fl-anchor { margin-left: auto; color: var(--teal); font-family: var(--mono); font-size: var(--fs-sm); overflow-wrap: anywhere; text-align: right; }
 .fl-anchor:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.fl-message[data-more] { max-height: 14em; overflow-y: auto; }
+.fl-more { align-self: flex-start; }
+.fl-repeats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.fl-repeat-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.fl-repeat-list .fl-anchor { margin-left: 0; text-align: left; }
+.fl-details { margin-top: 4px; font-size: var(--fs-sm); }
+.fl-details summary { cursor: pointer; color: var(--ink-3); }
+.fl-details code { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.fl-head:focus { outline: none; }
 .fl-message { margin: 0; color: var(--ink); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .fl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .fl-verdicts { display: flex; flex-wrap: wrap; gap: 6px; }

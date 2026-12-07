@@ -5,10 +5,12 @@ import { Pill } from '../../../components/Pill';
 import { FeedbackButtons } from './FeedbackButtons';
 import { FindingReason } from './FindingReason';
 import { StateBadge } from './StateBadge';
-import { diffLink, ruleTitle, verdictLabel, type Finding, type Shown } from './model';
+import { clean, diffLink, messageOf, ruleTitle, verdictLabel, type Finding, type Shown } from './model';
 
 interface FindingCardProps {
   finding: Finding;
+  /** Other findings of the same rule and repeat key: one verdict covers them all. */
+  repeats: Finding[];
   verdict: Verdict | null;
   shown: Shown;
   /** `running`: this one is being verified; `blocked`: another run is going. */
@@ -18,10 +20,14 @@ interface FindingCardProps {
 }
 
 /** One finding: its rule, anchor (opens the diff there), message, state with its reason, verdict and Verify. */
-export function FindingCard({ finding, verdict, shown, verify, onVerdict, onVerify }: FindingCardProps) {
+export function FindingCard({ finding, repeats, verdict, shown, verify, onVerdict, onVerify }: FindingCardProps) {
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const [repeatsOpen, setRepeatsOpen] = useState(false);
   const reasonId = useId();
+  const repeatsId = useId();
   const dim = verdict === 'notUseful' || verdict === 'notAProblem';
+  const message = messageOf(finding.label);
   return (
     <li
       className="fl-card"
@@ -29,18 +35,39 @@ export function FindingCard({ finding, verdict, shown, verify, onVerdict, onVeri
       data-state={shown.state}
       data-dim={dim || undefined}
       tabIndex={0}
-      aria-label={`${shown.state} finding: ${finding.label}`}
+      aria-label={`${shown.state} finding: ${message.short}`}
     >
       <div className="fl-top">
         <StateBadge state={shown.state} />
         {finding.approximate ? <Pill tone="warn">approximate</Pill> : null}
-        <span className="fl-rule" title={ruleTitle(finding.rule, finding.ruleSummary)}>{finding.rule}</span>
+        <span className="fl-rule" title={clean(ruleTitle(finding.rule, finding.ruleSummary))}>{clean(finding.rule)}</span>
         <Link className="fl-anchor" to={diffLink(finding)} title="Open the diff at this line (key O)">
-          {finding.path}:{finding.line}
+          {clean(finding.path)}:{finding.line}
           {finding.side === 'old' ? ' (old side)' : ''}
         </Link>
       </div>
-      <p className="fl-message">{finding.label}</p>
+      <p className="fl-message" data-more={more || undefined}>{more ? message.full : message.short}</p>
+      {message.clipped ? (
+        <button type="button" className="btn btn-small fl-more" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? 'Show less' : 'Show more'}
+        </button>
+      ) : null}
+      {repeats.length > 0 ? (
+        <div className="fl-repeats">
+          <button type="button" className="btn btn-small" aria-expanded={repeatsOpen} aria-controls={repeatsId} onClick={() => setRepeatsOpen(!repeatsOpen)}>
+            x {repeats.length + 1} repeats
+          </button>
+          {repeatsOpen ? (
+            <ul id={repeatsId} className="fl-repeat-list" aria-label="Other places with the same repeat key">
+              {repeats.map((r) => (
+                <li key={r.id}>
+                  <Link className="fl-anchor" to={diffLink(r)}>{clean(r.path)}:{r.line}</Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       <div className="fl-actions">
         <FeedbackButtons verdict={verdict} onVerdict={onVerdict} />
         <button
@@ -58,7 +85,7 @@ export function FindingCard({ finding, verdict, shown, verify, onVerdict, onVeri
           {open ? 'Hide why' : `Why ${shown.state}?`}
         </button>
       </div>
-      {verdict ? <p className="pr-meta fl-marked">Marked: {verdictLabel(verdict).toLowerCase()}</p> : null}
+      {verdict ? <p className="pr-meta fl-marked">Marked: {verdictLabel(verdict).toLowerCase()}{repeats.length > 0 ? ' (all repeats)' : ''}</p> : null}
       {shown.error ? <p className="fl-error-line" role="note">Test attempt failed: {shown.error}</p> : null}
       {open ? <FindingReason id={reasonId} finding={finding} shown={shown} /> : null}
     </li>
