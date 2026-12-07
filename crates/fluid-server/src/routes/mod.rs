@@ -6,6 +6,7 @@ mod chat;
 mod edit;
 mod forge;
 mod general;
+mod ledger;
 mod model;
 mod now;
 mod now_types;
@@ -86,6 +87,8 @@ pub(crate) fn api(state: AppState) -> Router {
             "/review/state",
             get(review_state::get).put(review_state::put),
         )
+        .route("/review/ledger", get(ledger::get).put(ledger::put))
+        .route("/review/ledger/view", post(ledger::view))
         .route("/review/tabs", get(review_tabs::list))
         .route("/plugins", get(plugins::list))
         .route("/tool-servers", get(plugins::tool_servers))

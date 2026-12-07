@@ -11,7 +11,7 @@ use std::{
 const FIXTURE: &str = include_str!("../../../../fixtures/contracts/review-state.json");
 
 /// A configured repo on `main` with a `1-first-task` branch that edits `a.txt` and adds `new.txt`.
-fn repo_with_branch() -> PathBuf {
+pub(in crate::routes) fn repo_with_branch() -> PathBuf {
     repo_of(
         &[("a.txt", "one\n")],
         &[("a.txt", "two\n"), ("new.txt", "fresh\n")],

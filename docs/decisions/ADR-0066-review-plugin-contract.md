@@ -363,3 +363,25 @@ Fixtures (`fixtures/contracts/`, read by the Rust and TypeScript tests):
 
 Also update `docs/contracts/process-plugins.md`, `docs/contracts/wasm-plugins.md` and
 `docs/contracts/structure.md`.
+
+## Finding Ledger store (issue #295)
+
+The ledger is the kernel-side store behind the `findings` shape. It is personal and per project:
+`.fluid-coding/ledger/feedback.json` (versioned, atomic write, gitignored like the review marks of ADR-0065;
+an unreadable file is set aside as `feedback.json.corrupt-<unix>`, a newer version is refused).
+
+- **Feedback.** Per finding: `useful`, `notUseful` or `notAProblem`, with the rule id and the `repeatKey`.
+  `GET` and `PUT /api/review/ledger` (ops `record`, `clear`, `setBlindFirst`; `ifRevision` guards writes,
+  409 `revision_conflict` carries the current state; times are stamped by the server).
+- **Rate and probation.** The not-useful rate of a rule is `notUseful / verdicts`. A rule goes on probation
+  at 5 or more verdicts and a rate of 60% or more (`PROBATION_MIN_VERDICTS`, `PROBATION_NOT_USEFUL_PERCENT`
+  in `fluid-core`; the issue states no threshold, so this is a conservative default). `notAProblem` does not
+  count as not useful: the rule was right to raise it. On probation a rule is collapsed: its findings are
+  counted in `rules` with `collapsedReason`, not listed. Nothing is dropped silently.
+- **Repeat key.** A finding whose `repeatKey` has a `notUseful` or `notAProblem` verdict is hidden and counted
+  in `dismissed`; a `useful` verdict never hides.
+- **Blind first.** When `blindFirst` is on, findings of a path are withheld (counted per file in `withheld`)
+  until the path is `viewed` or `skimmed` in the review state of ADR-0065; a `changed` file is withheld again.
+  Without an active review target no file is marked.
+- **Cut.** After the above, 30 findings per rule are listed in the producer order, the rest are counted.
+- `POST /api/review/ledger/view` takes a `findings` answer and returns the ledger view (`LedgerFindings`).
