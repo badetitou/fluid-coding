@@ -18,6 +18,7 @@ path = "src/main.rs"
 [dependencies]
 fluid-core = { path = "../fluid-core" }
 fluid-index = { path = "../fluid-index" }
+libc = "0.2"
 axum.workspace = true
 tokio = { workspace = true, features = ["process", "time", "sync", "io-util", "rt"] }
 # ACP client (ADR-0054). The token-usage feature is unstable: pin the version and re-check on upgrade.

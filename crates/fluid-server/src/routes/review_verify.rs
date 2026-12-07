@@ -136,9 +136,7 @@ async fn revisions(state: &AppState, project_dir: &Path) -> (std::path::PathBuf,
 }
 
 /// Verifications running at once across projects: each holds scratch worktrees and an agent turn.
-/// (Route tests run in parallel in one process, so they get a wider bound; the per-project lock is the
-/// same.)
-const MAX_CONCURRENT: usize = if cfg!(test) { 16 } else { 2 };
+pub(crate) const MAX_CONCURRENT: usize = 2;
 
 fn busy() -> ApiError {
     ApiError::conflict("a verification is already running").with_code("verification_busy")
@@ -148,7 +146,9 @@ pub(crate) async fn post(
     State(state): State<AppState>,
     Json(request): Json<VerifyRequest>,
 ) -> Result<Json<VerifyResponse>, ApiError> {
-    respond(&state, request, None).await.map(Json)
+    respond(&state, request, None, &state.inner.verify_gate)
+        .await
+        .map(Json)
 }
 
 /// The route's work. `agents` is `None` in production (the agent the project config names); tests pass a
@@ -157,6 +157,7 @@ pub(crate) async fn respond(
     state: &AppState,
     request: VerifyRequest,
     agents: Option<&dyn AgentSource>,
+    gate: &tokio::sync::Semaphore,
 ) -> Result<VerifyResponse, ApiError> {
     let selected = select_findings(&request).map_err(|error| {
         ApiError::unprocessable(error.to_string()).with_code("invalid_verify_request")
@@ -168,8 +169,7 @@ pub(crate) async fn respond(
     // Before any work: the per-project lock and the global bound.
     let lock = running(&scratch_dir);
     let _running = lock.try_lock().map_err(|_| busy())?;
-    static GLOBAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_CONCURRENT);
-    let _slot = GLOBAL.try_acquire().map_err(|_| busy())?;
+    let _slot = gate.try_acquire().map_err(|_| busy())?;
     let findings: Vec<Finding> = selected
         .iter()
         .map(|&index| request.answer.findings[index].clone())

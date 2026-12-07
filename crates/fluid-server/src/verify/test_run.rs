@@ -64,7 +64,9 @@ async fn tail(mut reader: impl AsyncRead + Unpin) -> String {
 }
 
 /// Ends the child's process group when dropped while armed: a timeout or a cancelled request. A command
-/// that exited by itself disarms it, so a pid that may already be reused is never signalled.
+/// that exited by itself disarms it, so a pid that may already be reused is never signalled. The kill
+/// spawns `kill` and waits for it (a few milliseconds) inside `drop`: accepted, since it only runs on a
+/// timeout or a cancelled request and must not be skipped.
 struct GroupKill {
     pid: u32,
     armed: bool,

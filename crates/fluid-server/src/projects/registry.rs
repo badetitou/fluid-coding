@@ -164,7 +164,14 @@ impl ProjectRegistry {
         let root = absolute_root(&request.root)?;
         let id = request.id.clone();
         let active_repo = request.active_repo.clone();
-        let manifest = request.into_manifest();
+        let mut manifest = request.into_manifest();
+        // A create or setup that does not mention `verification` must not wipe the one on file.
+        if manifest.settings.verification.is_none() {
+            manifest.settings.verification = self
+                .projects
+                .get(&id)
+                .and_then(|existing| existing.settings.verification.clone());
+        }
         let project =
             manifest.into_project(root.to_string_lossy().to_string(), active_repo.as_deref())?;
         write_project(&project)?;

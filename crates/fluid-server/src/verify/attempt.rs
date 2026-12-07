@@ -11,7 +11,7 @@ use fluid_core::{
     AgentRequest, Evidence, TestRun, TrustMode, VerifyError, VerifyErrorCode, looks_broken,
     plugins::result_shapes::Finding,
 };
-use fluid_index::{ScratchWorktree, changed_files};
+use fluid_index::ScratchWorktree;
 
 use super::{
     Ctx,
@@ -57,6 +57,17 @@ pub(super) async fn add_worktree(
         })
 }
 
+/// A directory name that does not say what it holds (`1-9f3c...`), random per process and call.
+fn opaque(n: usize) -> String {
+    use std::hash::{BuildHasher, Hasher};
+    static STATE: std::sync::LazyLock<std::collections::hash_map::RandomState> =
+        std::sync::LazyLock::new(std::collections::hash_map::RandomState::new);
+    static CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut hasher = STATE.build_hasher();
+    hasher.write_u64(CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    format!("{n}-{:016x}", hasher.finish())
+}
+
 /// Stops the agent's run when the attempt ends early, so no agent process outlives it.
 struct StopRun(String);
 
@@ -73,8 +84,9 @@ pub(super) async fn attempt(
     deadline: Instant,
 ) -> Evidence {
     let env = ctx.env;
-    let root = ctx.root.join(format!("{n}"));
-    let branch = match add_worktree(&env.repo_dir, root.join("branch"), &env.branch_rev).await {
+    // Opaque directory names: nothing the agent can read tells it where the other tree will be.
+    let root = ctx.root.join(opaque(n));
+    let branch = match add_worktree(&env.repo_dir, root.join(opaque(n)), &env.branch_rev).await {
         Ok(worktree) => worktree,
         Err(evidence) => return evidence,
     };
@@ -99,9 +111,21 @@ pub(super) async fn attempt(
         Ok(Err(error)) => return aborted(VerifyErrorCode::AgentUnavailable, error.to_string()),
         Ok(Ok(_)) => {}
     }
-    let dir = branch.path().to_path_buf();
-    let changed = match tokio::task::spawn_blocking(move || changed_files(&dir)).await {
-        Ok(Ok(changed)) => changed,
+    // The agent's turn is over and awaited; stop its process before anything reads what it left.
+    drop(_stop);
+    let reader = branch.reader();
+    let looked = tokio::task::spawn_blocking(move || {
+        let changed = reader.changed_files()?;
+        let files = check_written(&changed, reader.path());
+        let audit = match &files {
+            Ok(files) => reader.audit(files)?,
+            Err(_) => None,
+        };
+        Ok::<_, fluid_core::GitError>((files, audit))
+    })
+    .await;
+    let (files, audit) = match looked {
+        Ok(Ok(found)) => found,
         Ok(Err(error)) => {
             return aborted(
                 VerifyErrorCode::TestInfraError,
@@ -115,14 +139,16 @@ pub(super) async fn attempt(
             );
         }
     };
-    let files = match check_written(&changed, branch.path()) {
+    let files = match files {
         Ok(files) => files,
         Err(reason) => return Evidence::NoTest(reason),
     };
+    if let Some(reason) = audit {
+        return Evidence::NoTest(reason);
+    }
     // The base worktree exists only now: the agent's turn is over, so nothing it could write (its editor
     // tools are not path-checked) can reach a base that was not there yet.
-    drop(_stop);
-    let base = match add_worktree(&env.repo_dir, root.join("base"), &env.base_rev).await {
+    let base = match add_worktree(&env.repo_dir, root.join(opaque(n)), &env.base_rev).await {
         Ok(worktree) => worktree,
         Err(evidence) => return evidence,
     };

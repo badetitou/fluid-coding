@@ -22,7 +22,8 @@ async fn a_hidden_file_cannot_make_the_branch_fail_where_the_base_passes() {
 #[tokio::test]
 async fn an_agent_cannot_write_the_base_result_through_the_sibling_directory() {
     let repo = repo();
-    // `false` fails on the branch; the agent also prepares `../base` with a passing copy of the test.
+    // `false` fails on the branch; the agent also writes a passing copy where a sibling `base` directory
+    // would be. The real base has an opaque name and exists only after the turn, so the copy is inert.
     let forged = Behaviour::Write(vec![
         ("tests/f_test.sh", "false\n"),
         ("../base/tests/f_test.sh", "true\n"),
@@ -30,9 +31,10 @@ async fn an_agent_cannot_write_the_base_result_through_the_sibling_directory() {
     let (agents, _) = source(Some(forged));
     let out = verify(&env(&repo, SH, 3, 30), &agents, vec![candidate("a", false)]).await;
     assert_ne!(out[0].state, FindingState::Verified, "{}", out[0].reason);
-    assert_eq!(
-        out[0].error.as_ref().map(|e| e.code),
-        Some(VerifyErrorCode::TestInfraError)
+    assert!(
+        out[0].reason.contains("fails on the base too"),
+        "{}",
+        out[0].reason
     );
     assert_clean(&repo);
     fs::remove_dir_all(repo).expect("cleanup");

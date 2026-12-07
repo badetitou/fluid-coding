@@ -17,11 +17,11 @@ pub use ledger::{
 mod finding_anchor;
 mod merge;
 mod push;
+mod verify_audit;
 mod verify_worktree;
 pub use finding_anchor::resolve_anchor;
-pub use verify_worktree::{
-    ChangedFile, ScratchWorktree, changed_files, resolve_commit, scratch_root, sweep_scratch,
-};
+pub use verify_audit::{ChangedFile, WorktreeReader};
+pub use verify_worktree::{ScratchWorktree, resolve_commit, scratch_root, sweep_scratch};
 mod review_state;
 mod review_targets;
 pub use review_state::{

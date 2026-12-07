@@ -120,21 +120,53 @@ fn no_symlink_between(base: &Path, target: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Copies the checked files from the branch worktree into the base worktree, never over a file
-/// that is already there and never through a symlink.
+/// Opens with `O_NOFOLLOW` (unix), so a path that became a symlink after the check is refused, not followed.
+fn open_nofollow(options: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    options
+}
+
+/// Copies the checked files from the branch worktree into the base worktree: the source is opened
+/// without following links and measured on the open file (not on the path), the target is created new
+/// (never over a file) and never through a symlink.
 pub(super) fn copy_to_base(files: &[String], branch: &Path, base: &Path) -> Result<(), String> {
+    use std::io::{Read, Write};
     for file in files {
         let target = base.join(file);
         no_symlink_between(base, &target)?;
-        if std::fs::symlink_metadata(&target).is_ok() {
-            return Err(format!("{file} already exists on the base"));
-        }
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         no_symlink_between(base, &target)?;
-        std::fs::copy(branch.join(file), &target)
-            .map_err(|error| format!("{file} could not be copied to the base: {error}"))?;
+        let mut source = open_nofollow(std::fs::OpenOptions::new().read(true))
+            .open(branch.join(file))
+            .map_err(|error| {
+                format!("{file} could not be opened without following links: {error}")
+            })?;
+        let meta = source.metadata().map_err(|error| error.to_string())?;
+        if !meta.is_file() || meta.len() > MAX_TEST_BYTES {
+            return Err(format!(
+                "{file} is not a regular file under {MAX_TEST_BYTES} bytes"
+            ));
+        }
+        let mut bytes = Vec::new();
+        Read::by_ref(&mut source)
+            .take(MAX_TEST_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+        if bytes.len() as u64 > MAX_TEST_BYTES {
+            return Err(format!(
+                "{file} grew past {MAX_TEST_BYTES} bytes while it was copied"
+            ));
+        }
+        let mut out = open_nofollow(std::fs::OpenOptions::new().write(true).create_new(true))
+            .open(&target)
+            .map_err(|error| format!("{file} could not be created on the base: {error}"))?;
+        out.write_all(&bytes).map_err(|error| error.to_string())?;
     }
     Ok(())
 }

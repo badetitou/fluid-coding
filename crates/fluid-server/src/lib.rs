@@ -26,7 +26,6 @@ mod chat_sessions;
 mod demo;
 mod error;
 mod forge;
-mod lan_guard;
 mod linked_tests_plugin;
 mod marketplace;
 mod model_service;
@@ -79,8 +78,9 @@ fn secured_app(state: AppState, policy: security::Policy) -> Router {
     security::secure(app(state), policy)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Surface {
+/// Which listener a request came in on; handlers that must stay on this computer read it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Surface {
     Loopback,
     Lan,
 }
@@ -117,11 +117,11 @@ fn build(state: AppState, surface: Surface) -> Router {
         Router::new()
     };
 
-    let mut app = Router::new().nest("/api", api).merge(telemetry);
-    if surface == Surface::Lan {
-        app = app.layer(middleware::from_fn(lan_guard::forbid_verification_edits));
-    }
-    let mut app = app.layer(TraceLayer::new_for_http());
+    let mut app = Router::new()
+        .nest("/api", api)
+        .merge(telemetry)
+        .layer(axum::Extension(surface))
+        .layer(TraceLayer::new_for_http());
     if let Some(dist) = web_dist() {
         info!(dist = %dist.display(), "serving web assets");
         app = app.fallback_service(static_files(&dist));

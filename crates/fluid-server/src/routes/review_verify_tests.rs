@@ -233,7 +233,7 @@ async fn the_route_reaches_verified_for_a_test_that_fails_on_the_branch_and_pass
     assert_eq!(status, StatusCode::OK);
     let request: fluid_core::VerifyRequest =
         serde_json::from_value(json!({ "answer": answer(&["f1"]) })).expect("request");
-    let response = super::respond(&state, request, Some(&Writers))
+    let response = super::respond(&state, request, Some(&Writers), &state.inner.verify_gate)
         .await
         .expect("verified run");
     assert_eq!(
@@ -249,4 +249,24 @@ async fn the_route_reaches_verified_for_a_test_that_fails_on_the_branch_and_pass
         "main plus the reviewed branch worktree; no scratch left"
     );
     assert!(!path.join(".fluid-coding/ledger").exists());
+}
+
+#[tokio::test]
+async fn the_global_bound_answers_409_before_any_work() {
+    let (path, _) = app_with(Some(json!({ "testCommand": ["sh", "-c", "exit 0"] })));
+    let state = crate::AppState::try_new_in(path.clone()).expect("state");
+    let request: fluid_core::VerifyRequest =
+        serde_json::from_value(json!({ "answer": answer(&["f1"]) })).expect("request");
+    let full = tokio::sync::Semaphore::new(0);
+    let error = super::respond(&state, request, Some(&Writers), &full)
+        .await
+        .expect_err("no slot");
+    assert_eq!(
+        axum::response::IntoResponse::into_response(error).status(),
+        StatusCode::CONFLICT
+    );
+    assert!(
+        !path.join(".fluid-coding/verify").exists(),
+        "nothing was started"
+    );
 }

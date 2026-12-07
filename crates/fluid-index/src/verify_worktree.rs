@@ -40,6 +40,9 @@ pub fn resolve_commit(dir: &Path, rev: &str) -> Result<String, GitError> {
 pub struct ScratchWorktree {
     repo: PathBuf,
     path: PathBuf,
+    /// Git's own directory for this worktree, recorded before anyone else could touch the worktree's `.git`
+    /// file. Every later read of the worktree is pinned to it (`verify_audit`).
+    pub(crate) admin: PathBuf,
     removed: bool,
 }
 
@@ -65,11 +68,16 @@ impl ScratchWorktree {
             repo,
             &["worktree", "add", "--detach", "-q", &target, &commit],
         )?;
-        Ok(Self {
+        let mut created = Self {
             repo: repo.to_path_buf(),
             path: path.to_path_buf(),
+            admin: PathBuf::new(),
             removed: false,
-        })
+        };
+        // On failure `created` drops and removes the half-made worktree.
+        let admin = git::text(path, &["rev-parse", "--absolute-git-dir"])?;
+        created.admin = PathBuf::from(admin.trim());
+        Ok(created)
     }
 
     pub fn path(&self) -> &Path {
@@ -101,16 +109,23 @@ impl Drop for ScratchWorktree {
     }
 }
 
-/// Whether process `pid` is alive (`kill -0`; unix only, elsewhere assumed alive so nothing is swept).
+/// Whether process `pid` is alive (`kill(pid, 0)`; EPERM means it exists but is not ours, so alive;
+/// elsewhere than unix everything is assumed alive and nothing is swept).
 fn alive(pid: u32) -> bool {
-    if !cfg!(unix) {
-        return true;
+    #[cfg(unix)]
+    {
+        let Ok(pid) = libc::pid_t::try_from(pid) else {
+            return true;
+        };
+        // SAFETY: signal 0 only checks that the process exists; no signal is sent.
+        let ret = unsafe { libc::kill(pid, 0) };
+        ret == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
     }
-    std::process::Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        true
+    }
 }
 
 /// Removes the scratch directories a crashed run left: `run-<pid>` directories whose process is dead, or
@@ -118,18 +133,29 @@ fn alive(pid: u32) -> bool {
 /// flight), never those of another live server process. Then prunes git's records in `repo_dir`.
 pub fn sweep_scratch(scratch_dir: &Path, repo_dir: &Path) {
     let root = scratch_root(scratch_dir);
+    // A root that is a symlink is somebody's doing: never walk or delete through it.
+    match std::fs::symlink_metadata(&root) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            tracing::warn!(root = %root.display(), "verify: scratch root is a symlink, not swept");
+            return;
+        }
+        Err(_) => return,
+        Ok(_) => {}
+    }
     let own = std::process::id();
     if let Ok(entries) = std::fs::read_dir(&root) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let pid = name
+            // Only `run-<digits>`: anything else in there is not ours to delete.
+            let Some(pid) = name
                 .strip_prefix("run-")
-                .and_then(|n| n.parse::<u32>().ok());
-            let stale = match pid {
-                Some(pid) => pid == own || !alive(pid),
-                None => true,
+                .filter(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|digits| digits.parse::<u32>().ok())
+            else {
+                continue;
             };
-            if stale {
+            let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+            if is_dir && (pid == own || !alive(pid)) {
                 if let Err(error) = std::fs::remove_dir_all(entry.path()) {
                     tracing::warn!(%error, path = %entry.path().display(), "verify: stale scratch left behind");
                 }
@@ -137,45 +163,6 @@ pub fn sweep_scratch(scratch_dir: &Path, repo_dir: &Path) {
         }
     }
     let _ = git::run(repo_dir, &["worktree", "prune"]);
-}
-
-/// A file the working tree differs on, relative to the worktree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChangedFile {
-    pub path: String,
-    /// True for a file git already tracks (an edit), false for a new one.
-    pub tracked: bool,
-    /// True for a new file that `.gitignore` hides (or a directory of them): plain `git status` would
-    /// not show it, so the agent could smuggle it past a "new files" check.
-    pub ignored: bool,
-}
-
-/// What differs from HEAD in `dir`: new, edited, deleted and renamed files, and ignored ones.
-pub fn changed_files(dir: &Path) -> Result<Vec<ChangedFile>, GitError> {
-    let raw = git::text(
-        dir,
-        &[
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignored=matching",
-        ],
-    )?;
-    let mut found = Vec::new();
-    let mut parts = raw.split('\0').filter(|part| !part.is_empty());
-    while let Some(entry) = parts.next() {
-        let (status, path) = entry.split_at(entry.len().min(3));
-        if status.starts_with(['R', 'C']) || status[..status.len().min(2)].contains(['R', 'C']) {
-            parts.next(); // the old name of a rename or copy
-        }
-        found.push(ChangedFile {
-            path: path.to_string(),
-            tracked: !status.starts_with("??") && !status.starts_with("!!"),
-            ignored: status.starts_with("!!"),
-        });
-    }
-    Ok(found)
 }
 
 #[cfg(test)]

@@ -66,11 +66,27 @@ pub(crate) fn repo_for(project: &Project, file: &FilePatch) -> Result<String, Ed
     Ok(key.to_string())
 }
 
+/// Places an agent patch may never write: git internals (hooks run as the user) and the project's own
+/// config (`.fluid-coding/project.json` holds the test command). Compared case-insensitively.
+fn protected(relative: &str) -> bool {
+    let mut parts = relative.split('/').filter(|part| !part.is_empty());
+    let first = parts.next().map(str::to_ascii_lowercase);
+    first.as_deref() == Some(".fluid-coding")
+        || relative
+            .split('/')
+            .any(|part| part.eq_ignore_ascii_case(".git"))
+}
+
 pub(crate) fn scope(
     project: &Project,
     repo_key: &str,
     relative: &str,
 ) -> Result<ScopedPath, EditError> {
+    if protected(relative) {
+        return Err(EditError::bad(format!(
+            "`{relative}` is protected: edits never touch `.git/` or `.fluid-coding/`"
+        )));
+    }
     scope_path(&project.workspace_root, &project.repos, repo_key, relative).map_err(EditError::bad)
 }
 

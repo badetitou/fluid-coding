@@ -62,32 +62,6 @@ fn a_scratch_worktree_is_detached_and_removed_on_drop() {
 }
 
 #[test]
-fn changed_files_name_new_and_edited_files() {
-    let repo = repo();
-    fs::write(repo.join("a.txt"), "two\n").expect("edit");
-    fs::create_dir_all(repo.join("tests")).expect("dir");
-    fs::write(repo.join("tests/new_test.sh"), "true\n").expect("new");
-    let mut changed = changed_files(&repo).expect("status");
-    changed.sort_by(|a, b| a.path.cmp(&b.path));
-    assert_eq!(
-        changed,
-        vec![
-            ChangedFile {
-                path: "a.txt".into(),
-                tracked: true,
-                ignored: false
-            },
-            ChangedFile {
-                path: "tests/new_test.sh".into(),
-                tracked: false,
-                ignored: false
-            },
-        ]
-    );
-    fs::remove_dir_all(repo).expect("cleanup");
-}
-
-#[test]
 fn a_revision_that_looks_like_an_option_is_refused() {
     let repo = repo();
     assert!(resolve_commit(&repo, "--output=/tmp/x").is_err());
@@ -133,21 +107,35 @@ fn sweep_removes_dead_and_own_runs_and_spares_a_live_other_process() {
 }
 
 #[test]
-fn an_ignored_file_is_listed_not_hidden() {
+fn sweep_leaves_names_that_are_not_run_directories_and_a_symlinked_root() {
     let repo = repo();
-    fs::write(repo.join(".gitignore"), "tests/*_ignored.sh\n").expect("ignore");
-    git(&repo, &["add", ".gitignore"]);
-    git(&repo, &["commit", "-q", "-m", "ignore"]);
-    fs::create_dir_all(repo.join("tests")).expect("dir");
-    fs::write(repo.join("tests/x_ignored.sh"), "true\n").expect("ignored");
-    let changed = changed_files(&repo).expect("status");
-    assert_eq!(
-        changed,
-        vec![ChangedFile {
-            path: "tests/x_ignored.sh".into(),
-            tracked: false,
-            ignored: true
-        }]
-    );
+    let keep = scratch_root(&repo).join("notes");
+    fs::create_dir_all(&keep).expect("keep");
+    fs::create_dir_all(scratch_root(&repo).join("run-abc")).expect("not digits");
+    sweep_scratch(&repo, &repo);
+    assert!(keep.exists() && scratch_root(&repo).join("run-abc").exists());
+
+    let outside = repo.join("outside");
+    fs::create_dir_all(outside.join("run-1")).expect("outside");
+    fs::remove_dir_all(scratch_root(&repo)).expect("rm root");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&outside, scratch_root(&repo)).expect("link");
+        sweep_scratch(&repo, &repo);
+        assert!(
+            outside.join("run-1").exists(),
+            "nothing is deleted through a symlinked root"
+        );
+    }
+    fs::remove_dir_all(repo).expect("cleanup");
+}
+
+#[test]
+fn a_path_that_already_exists_is_never_adopted_as_the_worktree() {
+    let repo = repo();
+    let path = scratch_root(&repo).join("run-0").join("w");
+    fs::create_dir_all(&path).expect("prepared by someone else");
+    assert!(ScratchWorktree::add(&repo, &path, "main").is_err());
+    assert!(path.exists(), "and it is left as it was");
     fs::remove_dir_all(repo).expect("cleanup");
 }

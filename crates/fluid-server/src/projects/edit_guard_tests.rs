@@ -11,7 +11,14 @@ async fn rejects_unsafe_paths_task_trust_and_legacy_trust() {
     let workspace = Sandbox::new("reject");
     let state = AppState::try_new_in(workspace.0.clone()).expect("state");
     let router = Router::new().nest("/api", crate::routes::api(state));
-    for path in ["../escape.txt", "/tmp/absolute.txt"] {
+    for path in [
+        "../escape.txt",
+        "/tmp/absolute.txt",
+        ".git/hooks/pre-commit",
+        ".GIT/config",
+        "sub/.git/hooks/post-checkout",
+        ".fluid-coding/project.json",
+    ] {
         let (status, _) = call(
             &router,
             Method::POST,

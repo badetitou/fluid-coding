@@ -50,6 +50,7 @@ use axum::{
 
 use crate::AppState;
 
+pub(crate) use review_verify::MAX_CONCURRENT as MAX_CONCURRENT_VERIFICATIONS;
 pub(crate) use task_forge::refresh_for_queue;
 pub(crate) use task_local::mark_in_review;
 pub(crate) use task_pull_request::open_request;

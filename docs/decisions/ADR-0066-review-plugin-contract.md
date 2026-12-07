@@ -423,8 +423,9 @@ agent's own opinion is never an input.
   else the General default agent), `maxFindings` (default 5, max 25), `findingTimeoutSecs` (default 300, max
   1800), `totalTimeoutSecs` (default 900, max 3600). A `PATCH` of the settings without `verification` keeps it.
 - **Isolation.** Branch and base are scratch detached worktrees under `.fluid-coding/verify/run-<pid>/`
-  (git worktree, removed on drop; leftovers of a dead process are swept at the start of the next run, never
-  those of a live one; one run per project at a time and two in all, 409 `verification_busy`). Branch is the
+  (git worktree, removed on drop; leftovers of a dead process are swept at the start of the next run: only
+  `run-<pid>` directories of a dead pid or of this process, never through a symlinked root; one run per project
+  at a time and two per app, 409 `verification_busy`). Directory names inside a run are opaque and random. Branch is the
   commit `HEAD` of the reviewed checkout (committed state), base is the review base. The agent runs through the
   Agent port with its cwd in the branch scratch worktree at `ask` trust (edit only, no commands). What actually
   holds: ACP file methods are confined to that directory, but an agent's own editor tool is not path-checked,
@@ -432,11 +433,16 @@ agent's own opinion is never an input.
   created only after the agent's turn is over and its files are checked (an existing path there is refused), so
   the agent cannot write the base result. The agent can still write elsewhere on disk with its editor tool;
   that is the trust a user gives any agent they run, not something verification adds or removes.
-- **What leaves the agent's worktree.** `git status --ignored` is read, so hidden files count. Only NEW,
+- **What leaves the agent's worktree.** The worktree is read pinned to the admin directory recorded at
+  creation (the agent may rewrite its `.git` file), with a cleared environment and `core.fsmonitor` and
+  `core.hooksPath` off. `git status --ignored` is read, so hidden files count; the filesystem is walked too, and
+  any file git does not list (for example inside a submodule directory) or any skip-worktree or
+  assume-unchanged entry refuses the attempt. Only NEW,
   visible test files are accepted (test-path rule, relative, no `..` or `.git`, regular file, at most 10 files
   of 256 KiB); an edit of an existing file, an ignored file or a non-test file means "no usable test" and
   nothing runs. Copying to the base refuses any symlink in the target path and never overwrites; `{tests}`
-  paths are passed as `./path`.
+  paths are passed as `./path`; the source is opened without following links and measured on the open file,
+  the target is created new. The agent's run is stopped before anything is read.
 - **Evidence, not luck.** The branch test must fail twice in a row (a failure that passes on re-run is
   "flaky, not evidence"), and a failure whose output looks like a compile, import or syntax error is "does not
   build or load", not a failing test. The `reason` of a verified finding names the test files and a short,
@@ -449,9 +455,12 @@ agent's own opinion is never an input.
   child leads its process group (killed on timeout or cancellation, not after a normal exit) and gets only an
   allowlisted environment (`HOME`, `LANG`, `LC_*`, `TMPDIR`, a few toolchain variables).
 - **Trust model of `testCommand`.** It is a command the server runs as the user, so setting it is code
-  execution. It is edited in `.fluid-coding/project.json` or through `PATCH /api/projects/{id}` on the
-  loopback listener only: the paired-LAN surface (ADR-0049) refuses any project write carrying
-  `settings.verification` with 403 `loopback_only`, whatever the device is paired for. Neither the request
+  execution. It is edited in `.fluid-coding/project.json` or through `PATCH` or `POST /api/projects` on the
+  loopback listener only: each request carries the listener it came in on, and the handlers refuse a typed
+  `settings.verification` on the paired-LAN surface (ADR-0049) with 403 `loopback_only` (no second parse of
+  the body). A create or setup that omits `verification` keeps the one on file. Agent edits
+  (`/api/edits/*`) refuse any path under `.git/` or `.fluid-coding/`, so an agent or a paired device cannot
+  write the project file or a git hook that way. Neither the request
   body of `verify` nor a finding can name a command. Anyone who can write the project file already has code
   execution on the machine; verification adds nothing for them.
 - **Errors (`error.code`).** `timeout` (agent turn, test run, or total budget), `agent_unavailable`,
@@ -459,3 +468,7 @@ agent's own opinion is never an input.
 - **Limits.** Uncommitted work in the reviewed checkout is not tested. Scratch worktrees hold no installed
   dependencies: the test command must work from a clean checkout. Agent-written test code runs with the
   user's rights, like any test.
+- **What "verified" proves.** Only that a test an agent wrote, and that passed review of its shape (new,
+  visible, test-named files), fails twice on the branch tree and passes on the base tree. It does not prove
+  the finding is correct: an agent-authored test can encode a wrong expectation. The reason names the test so
+  a reviewer can read it.
