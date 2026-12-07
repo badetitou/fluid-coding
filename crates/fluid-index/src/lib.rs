@@ -12,7 +12,13 @@ mod branch_delete;
 mod git;
 mod merge;
 mod push;
+mod review_state;
 mod review_targets;
+pub use review_state::{
+    Loaded as LoadedReviewState, ReviewStateError, change_set as review_change_set,
+    head_commit as review_head_commit, load as load_review_state, save as save_review_state,
+    sha256_hex as review_sha256_hex, state_file as review_state_file,
+};
 mod workspace_git;
 mod worktree;
 mod worktree_list;
