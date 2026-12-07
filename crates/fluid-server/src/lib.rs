@@ -20,6 +20,7 @@ mod analysis_plugins;
 mod analysis_plugins_tests;
 mod app_state;
 mod autowork;
+mod blast_radius_plugin;
 mod change_shape_plugin;
 mod chat_history;
 mod chat_sessions;

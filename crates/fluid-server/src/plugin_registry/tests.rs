@@ -39,7 +39,13 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
     );
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "linked-tests", "change-shape"]
+        [
+            "model",
+            "structure",
+            "linked-tests",
+            "change-shape",
+            "blast-radius"
+        ]
     );
     assert_eq!(registry.ids(PluginKind::Tools), ["pharo"]);
     assert_eq!(registry.tool_servers().len(), 1, "pharo is bound");
@@ -69,7 +75,13 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
 fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
     let (registry, refused) = build(None, &[]);
     assert!(refused.is_empty(), "{refused:?}");
-    for id in ["model", "structure", "linked-tests", "change-shape"] {
+    for id in [
+        "model",
+        "structure",
+        "linked-tests",
+        "change-shape",
+        "blast-radius",
+    ] {
         assert!(registry.analysis(id).is_some(), "{id}");
     }
     let structure = registry.analysis("structure").expect("structure");
@@ -201,7 +213,14 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
     );
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "linked-tests", "change-shape", "lint"]
+        [
+            "model",
+            "structure",
+            "linked-tests",
+            "change-shape",
+            "blast-radius",
+            "lint"
+        ]
     );
     assert!(!registry.is_bound("lint"));
     assert_eq!(refused.len(), 1);
@@ -223,7 +242,7 @@ fn switching_linked_tests_off_removes_it_and_leaves_the_other_analyses() {
     assert!(refused.is_empty(), "{refused:?}");
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "change-shape"]
+        ["model", "structure", "change-shape", "blast-radius"]
     );
     assert!(registry.analysis("linked-tests").is_none());
 }

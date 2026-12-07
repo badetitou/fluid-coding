@@ -293,6 +293,7 @@ async fn a_project_without_a_catalog_has_an_empty_marketplace() {
         "structure",
         "linked-tests",
         "change-shape",
+        "blast-radius",
     ] {
         assert!(ids.contains(&id), "{id} listed in {ids:?}");
     }
