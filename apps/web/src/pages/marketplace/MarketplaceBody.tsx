@@ -1,4 +1,5 @@
 import { EmptyState } from '../../components/EmptyState';
+import { BuiltinList } from './BuiltinList';
 import { PluginRow } from './PluginRow';
 import { catalogLine, emptyReason } from './model';
 import type { MarketplaceState } from './useMarketplace';
@@ -23,12 +24,20 @@ export function MarketplaceBody({ market }: { market: MarketplaceState }) {
   const reason = emptyReason(view);
   return (
     <>
-      <p className="marketplace-catalog">{catalogLine(view)}</p>
       {market.actionError ? (
         <p className="marketplace-state is-error" role="alert">
           {market.actionError}
         </p>
       ) : null}
+      {view.builtins.length > 0 ? (
+        <>
+          <h2 className="marketplace-heading">Built-in</h2>
+          <p className="marketplace-catalog">Ship with fluid-coding. Switching one off removes it from this project.</p>
+          <BuiltinList builtins={view.builtins} busyId={market.busyId} onToggle={market.setEnabled} />
+        </>
+      ) : null}
+      <h2 className="marketplace-heading">Catalog</h2>
+      <p className="marketplace-catalog">{catalogLine(view)}</p>
       {reason ? (
         <EmptyState title="No plugins to show" detail={reason} />
       ) : (

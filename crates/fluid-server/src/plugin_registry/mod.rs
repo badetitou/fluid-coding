@@ -8,14 +8,15 @@ mod process;
 mod tests;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use fluid_core::{
-    AnalysisPort, ForgeKind, ForgePort, PluginRefusal, PluginRegistry, PluginSource, PortHandle,
-    Project, ReviewTabPluginFile, WorkspacePort, builtin_view_manifests, forge_manifest,
+    AnalysisPort, ForgeKind, ForgePort, PluginManifest, PluginRefusal, PluginRegistry,
+    PluginSource, PortHandle, Project, ReviewTabPluginFile, WorkspacePort, builtin_view_manifests,
+    forge_manifest,
 };
 
 #[cfg(test)]
@@ -153,15 +154,27 @@ pub(crate) struct PluginSnapshot {
 
 /// The installed manifests of a project, minus the plugins the user switched off (those are not
 /// read at all). Unreadable settings are logged and every plugin is read as if enabled.
-pub(crate) fn read_installed(root: &Path) -> Vec<ReviewTabPluginFile> {
-    let disabled = match fluid_index::read_plugin_settings(root) {
+pub(crate) fn read_installed(root: &Path, disabled: &BTreeSet<String>) -> Vec<ReviewTabPluginFile> {
+    fluid_index::read_review_tab_plugins_except(root, disabled)
+}
+
+/// The ids the user switched off in `.fluid/plugins.json`, built-in or installed. Unreadable
+/// settings are logged and nothing is treated as switched off.
+pub(crate) fn read_disabled(root: &Path) -> BTreeSet<String> {
+    match fluid_index::read_plugin_settings(root) {
         Ok(settings) => settings.disabled,
         Err(error) => {
             tracing::warn!("plugin settings not applied: {}", error.message);
-            Default::default()
+            BTreeSet::new()
         }
-    };
-    fluid_index::read_review_tab_plugins_except(root, &disabled)
+    }
+}
+
+/// The manifests of every built-in plugin, bound or not, for the marketplace listing.
+pub(crate) fn builtin_manifests() -> Vec<PluginManifest> {
+    builtin_registry_with(None, None, builtin_workspaces())
+        .0
+        .all_manifests()
 }
 
 /// Builds the registry for a project root (`None` before setup: built-ins only), without a Model
@@ -185,11 +198,15 @@ pub(crate) fn snapshot_with_model(
     root: Option<&Path>,
     model: Option<&Arc<ModelService>>,
 ) -> PluginSnapshot {
-    let files = root.map(read_installed).unwrap_or_default();
+    let disabled = root.map(read_disabled).unwrap_or_default();
+    let files = root
+        .map(|root| read_installed(root, &disabled))
+        .unwrap_or_default();
     let (registry, refused, plugin_dirs) = build_in(
         Some(forges),
         Some(analyses),
         workspaces,
+        &disabled,
         &files,
         root,
         model,

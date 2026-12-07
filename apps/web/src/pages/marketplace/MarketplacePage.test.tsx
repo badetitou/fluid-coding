@@ -34,6 +34,10 @@ const idle: MarketplaceState = {
         enabled: false,
       },
     ],
+    builtins: [
+      { id: 'workspace:git', label: 'Git workspace', kind: 'workspace', version: '1.0.0', enabled: true, required: true },
+      { id: 'forge:gitlab', label: 'GitLab', kind: 'forge', version: '1.0.0', enabled: false, required: false },
+    ],
   },
   loading: false,
   loadError: null,
@@ -68,7 +72,7 @@ describe('MarketplacePage', () => {
   });
 
   it('explains the empty state when the project names no catalog', () => {
-    const html = render({ view: { catalogUrl: null, plugins: [] } });
+    const html = render({ view: { catalogUrl: null, plugins: [], builtins: [] } });
     expect(html).toContain('No plugins to show');
     expect(html).toContain('catalogUrl');
   });
@@ -81,6 +85,21 @@ describe('MarketplacePage', () => {
     expect(html).toContain('aria-label="Install session-digest"');
     expect(html).toMatch(/aria-label="Enabled: session-digest"[^>]*disabled=""/);
     expect(html).toContain('<button type="button"');
+  });
+
+  it('lists built-ins by port with a switch each, the required one locked on', () => {
+    const html = render({});
+    expect(html).toContain('aria-label="Built-in Workspace"');
+    expect(html).toContain('aria-label="Built-in Forges"');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Enabled: workspace:git"[^>]*disabled=""/);
+    expect(html).toMatch(/aria-checked="false"[^>]*aria-label="Enabled: forge:gitlab"(?![^>]*disabled)/);
+    expect(html).toContain('Required');
+  });
+
+  it('still lists built-ins when the project names no catalog', () => {
+    const html = render({ view: { ...idle.view!, catalogUrl: null, plugins: [] } });
+    expect(html).toContain('Enabled: forge:gitlab');
+    expect(html).toContain('No plugins to show');
   });
 
   it('surfaces a failed action next to the list', () => {

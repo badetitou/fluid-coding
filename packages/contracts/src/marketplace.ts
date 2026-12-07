@@ -3,6 +3,9 @@ import { z } from 'zod';
 // Wire shapes owned by `fluid-core` (`plugins/marketplace/`); validated at the web boundary.
 
 const pluginIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
+/** A built-in plugin id: an installed-style id, optionally `kind:name` (`forge:github`). */
+const switchIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}(:[a-z0-9][a-z0-9-]{0,39})?$/);
+
 const versionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);
 
 /** One plugin in the catalog: the JSON index the project's `.fluid/plugins.json` points at. */
@@ -30,10 +33,22 @@ export const marketplacePluginSchema = pluginCatalogEntrySchema.extend({
 });
 export type MarketplacePlugin = z.infer<typeof marketplacePluginSchema>;
 
+/** A plugin that ships with fluid-coding. `required` ones (the Workspace port) cannot be switched off. */
+export const builtinPluginSchema = z.object({
+  id: switchIdSchema,
+  label: z.string(),
+  kind: z.enum(['workspace', 'analysis', 'view', 'agent', 'forge', 'tools']),
+  version: z.string(),
+  enabled: z.boolean(),
+  required: z.boolean(),
+});
+export type BuiltinPlugin = z.infer<typeof builtinPluginSchema>;
+
 /** `GET /api/plugins/marketplace`. `catalogUrl` is null when the project names no catalog. */
 export const marketplaceViewSchema = z.object({
   catalogUrl: z.string().nullable(),
   plugins: z.array(marketplacePluginSchema),
+  builtins: z.array(builtinPluginSchema).default([]),
 });
 export type MarketplaceView = z.infer<typeof marketplaceViewSchema>;
 
@@ -48,6 +63,7 @@ export const marketplaceErrorCodeSchema = z.enum([
   'invalidManifest',
   'manifestMismatch',
   'notInstalled',
+  'required',
   'invalidSettings',
   'io',
 ]);
@@ -55,7 +71,7 @@ export type MarketplaceErrorCode = z.infer<typeof marketplaceErrorCodeSchema>;
 
 /** `POST /api/plugins/{id}/enable|disable`: the plugin and its new state. */
 export const pluginToggleSchema = z.object({
-  id: pluginIdSchema,
+  id: switchIdSchema,
   enabled: z.boolean(),
 });
 export type PluginToggle = z.infer<typeof pluginToggleSchema>;

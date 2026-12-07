@@ -30,6 +30,9 @@ describe('plugin marketplace contract', () => {
     expect(view.plugins[0]).toMatchObject({ installed: true, enabled: true, installedVersion: '1.2.0' });
     expect(view.plugins[1]).toMatchObject({ installed: true, enabled: false });
     expect(view.plugins[2]).toMatchObject({ installed: false, installedVersion: null, enabled: false });
+    expect(view.builtins.map((plugin) => plugin.id)).toEqual(['workspace:git', 'forge:github', 'forge:gitlab']);
+    expect(view.builtins[0]).toMatchObject({ required: true, enabled: true });
+    expect(view.builtins[2]).toMatchObject({ required: false, enabled: false });
   });
 
   it('refuses a catalog it cannot trust: unknown format version, a bad checksum or a non-http source', () => {

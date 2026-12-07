@@ -144,7 +144,7 @@ impl From<MarketplaceError> for ApiError {
         let code = error.code.as_str();
         let message = error.message;
         let api = match error.code {
-            Code::NotConfigured => Self::conflict(message),
+            Code::NotConfigured | Code::Required => Self::conflict(message),
             Code::CatalogUnavailable | Code::DownloadFailed => Self::bad_gateway(message),
             Code::NotInCatalog | Code::NotInstalled => Self::not_found(message),
             Code::InvalidCatalog

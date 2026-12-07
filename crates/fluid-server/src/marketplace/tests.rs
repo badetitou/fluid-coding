@@ -281,7 +281,14 @@ async fn a_project_without_a_catalog_has_an_empty_marketplace() {
 
     let (status, view) = get_on(&app, "/api/plugins/marketplace").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(view, json!({ "catalogUrl": null, "plugins": [] }));
+    assert_eq!(view["catalogUrl"], Value::Null);
+    assert_eq!(view["plugins"], json!([]));
+    let builtins = view["builtins"].as_array().expect("builtins");
+    assert!(builtins.iter().all(|b| b["enabled"] == true), "{view}");
+    let ids: Vec<&str> = builtins.iter().filter_map(|b| b["id"].as_str()).collect();
+    for id in ["workspace:git", "forge:github", "model", "structure"] {
+        assert!(ids.contains(&id), "{id} listed in {ids:?}");
+    }
 
     let (status, body) = post(&app, "/api/plugins/core-structure/install").await;
     assert_eq!(status, StatusCode::CONFLICT, "{body}");
@@ -347,5 +354,60 @@ async fn enable_and_disable_refuse_a_plugin_that_is_not_installed() {
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}: {body}");
         assert_eq!(body["code"], "notInstalled", "{path}");
     }
+    let _ = fs::remove_dir_all(root);
+}
+
+fn builtin_state(view: &Value, id: &str) -> Value {
+    view["builtins"]
+        .as_array()
+        .and_then(|all| all.iter().find(|b| b["id"] == id))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+#[tokio::test]
+async fn a_builtin_can_be_switched_off_and_back_on_and_leaves_the_registry() {
+    let root = project("builtin-toggle");
+    set_catalog(&root, None);
+    let app = app_for(&root);
+    let registered =
+        |plugins: &Value, id: &str| plugins.to_string().contains(&format!("\"id\":\"{id}\""));
+    let (_, before) = get_on(&app, "/api/plugins").await;
+    assert!(registered(&before, "forge:gitlab"), "{before}");
+
+    let (status, body) = post(&app, "/api/plugins/forge:gitlab/disable").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body, json!({ "id": "forge:gitlab", "enabled": false }));
+    let settings = fs::read_to_string(root.join(".fluid/plugins.json")).expect("settings");
+    assert!(settings.contains("forge:gitlab"), "{settings}");
+    let (_, view) = get_on(&app, "/api/plugins/marketplace").await;
+    assert_eq!(builtin_state(&view, "forge:gitlab")["enabled"], false);
+    assert_eq!(builtin_state(&view, "forge:github")["enabled"], true);
+    let (_, after) = get_on(&app, "/api/plugins").await;
+    assert!(!registered(&after, "forge:gitlab"), "{after}");
+    assert!(registered(&after, "forge:github"), "{after}");
+
+    let (status, _) = post(&app, "/api/plugins/forge:gitlab/enable").await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, again) = get_on(&app, "/api/plugins").await;
+    assert!(registered(&again, "forge:gitlab"), "{again}");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn the_workspace_builtin_is_required_and_stays_on() {
+    let root = project("builtin-required");
+    set_catalog(&root, None);
+    let app = app_for(&root);
+
+    let (status, body) = post(&app, "/api/plugins/workspace:git/disable").await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "required");
+    let (_, view) = get_on(&app, "/api/plugins/marketplace").await;
+    let git = builtin_state(&view, "workspace:git");
+    assert_eq!(
+        (git["enabled"].clone(), git["required"].clone()),
+        (json!(true), json!(true))
+    );
     let _ = fs::remove_dir_all(root);
 }

@@ -1,4 +1,5 @@
 import type { MarketplacePlugin } from '@fluid-coding/contracts';
+import { PluginSwitch } from './PluginSwitch';
 import { pluginAction, pluginStatus } from './model';
 
 interface PluginRowProps {
@@ -36,18 +37,12 @@ export function PluginRow({ plugin, busy, onInstall, onToggle }: PluginRowProps)
         >
           {busy ? 'Working…' : action.label}
         </button>
-        <button
-          type="button"
-          role="switch"
-          className="plugin-switch"
-          aria-checked={plugin.enabled}
-          aria-label={`Enabled: ${plugin.id}`}
+        <PluginSwitch
+          id={plugin.id}
+          enabled={plugin.enabled}
           disabled={!plugin.installed || busy}
-          onClick={() => onToggle(plugin.id, !plugin.enabled)}
-        >
-          <span className="plugin-switch-track" aria-hidden="true" />
-          <span>{plugin.enabled ? 'Enabled' : 'Disabled'}</span>
-        </button>
+          onToggle={onToggle}
+        />
       </div>
     </li>
   );

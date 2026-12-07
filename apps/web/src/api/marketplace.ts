@@ -38,11 +38,16 @@ export function installPlugin(id: string): Promise<MarketplacePlugin> {
   );
 }
 
-/** Turns an installed plugin on or off. It does not need the catalog to be reachable. */
+/** Turns an installed plugin or a built-in on or off. It does not need the catalog to be reachable. */
 export function setPluginEnabled(id: string, enabled: boolean): Promise<PluginToggle> {
   if (apiMode === 'mock') {
-    const plugin = mockPlugin(id);
-    plugin.enabled = enabled;
+    const builtin = mockView.builtins.find((item) => item.id === id);
+    if (builtin) {
+      if (builtin.required) return Promise.reject(new Error(`\`${id}\` is required and cannot be switched off`));
+      builtin.enabled = enabled;
+      return Promise.resolve({ id, enabled });
+    }
+    mockPlugin(id).enabled = enabled;
     return Promise.resolve({ id, enabled });
   }
   const action = enabled ? 'enable' : 'disable';
