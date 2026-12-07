@@ -67,7 +67,10 @@ impl BlastRadiusPlugin {
         };
         let review = request.review_state;
         let shape = tokio::task::spawn_blocking(move || {
-            let index = index.lock().ok()?;
+            let index = index
+                .lock()
+                .inspect_err(|_| tracing::error!("blast-radius: the model lock is poisoned"))
+                .ok()?;
             Some(blast_radius(index.model(), &impact, review.as_ref()))
         })
         .await
@@ -142,6 +145,69 @@ mod tests {
             .await
             .expect_err("unknown");
         assert!(matches!(error, AnalysisError::UnknownResult { .. }));
+    }
+
+    fn git(root: &std::path::Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .status()
+            .expect("git")
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[tokio::test]
+    async fn a_ready_model_answers_the_annotations_shape_with_the_whole_scope() {
+        let root = std::env::temp_dir().join(format!("fluid-blast-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("src")).expect("dirs");
+        let source = "export function target(): number {\n  return 1;\n}\n";
+        std::fs::write(root.join("src/t.ts"), source).expect("t");
+        std::fs::write(
+            root.join("src/u.ts"),
+            "import { target } from './t';\nexport function user(): number {\n  return target();\n}\n",
+        )
+        .expect("u");
+        git(&root, &["init", "-q"]);
+        git(&root, &["add", "."]);
+        git(&root, &["commit", "-qm", "init"]);
+        std::fs::write(
+            root.join("src/t.ts"),
+            "export function target(): number {\n  return 2;\n}\n",
+        )
+        .expect("edit");
+        let plugin = plugin();
+        plugin
+            .model
+            .activate(root.clone(), Arc::new(fluid_index::GitWorkspace))
+            .await;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while plugin.model.status().await.state != fluid_core::ModelState::Ready {
+            assert!(std::time::Instant::now() < deadline, "model never ready");
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let out = plugin
+            .run(AnalysisRequest::new(result::BLAST_RADIUS_ANNOTATIONS))
+            .await
+            .expect("answer");
+        let AnalysisOutput::Plugin(answer) = out else {
+            panic!("a plugin answer");
+        };
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(answer.state, AnalysisState::Ready);
+        assert_eq!(answer.data["view"], "annotations");
+        let scope = answer.data["scope"].as_str().expect("scope");
+        assert!(
+            scope.contains("approximate") && scope.contains("stops at 200"),
+            "{scope}"
+        );
+        for chip in answer.data["annotations"].as_array().expect("list") {
+            assert_eq!(chip["approximate"], true);
+            assert_eq!(chip["source"], "blast-radius");
+        }
     }
 
     #[test]

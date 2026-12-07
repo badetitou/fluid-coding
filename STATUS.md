@@ -36,7 +36,7 @@ refused.
 - **Blast Radius** (ADR-0066, #294): built-in native analysis `blast-radius.annotations`, one chip per changed
   entity: "N reached, M unviewed (approximate)" or "none found (approximate)", never "no callers" or "safe".
   Every chip is approximate; the scope line says "N of M reached" when Structure cut its list and groups by
-  layer above 100 impacted cells. At most 200 entities are walked per changed entity ("200+").
+  layer above 100 impacted cells. At most 200 entities are walked per changed entity ("200+"), 2,000 chips and 900 KiB are listed (counted "N of M"). Callers in files outside the review are counted apart, not as unviewed. The review-tab binding for blast-radius, change-shape and linked-tests is a follow-up: no chip renders until it lands.
 - **Marketplace**: a plain-file catalog, checksum-verified installs into `.fluid/plugins/`, enable and
   disable. The page also lists the built-in plugins by port; each can be switched off per project (the
   Workspace port is required), recorded in `.fluid/plugins.json`.

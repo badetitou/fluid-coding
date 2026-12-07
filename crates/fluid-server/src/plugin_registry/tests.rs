@@ -246,3 +246,23 @@ fn switching_linked_tests_off_removes_it_and_leaves_the_other_analyses() {
     );
     assert!(registry.analysis("linked-tests").is_none());
 }
+
+#[test]
+fn switching_blast_radius_off_removes_it_and_leaves_the_other_analyses() {
+    let off = BTreeSet::from(["blast-radius".to_string()]);
+    let (registry, refused, _) = installed::build_in(
+        None,
+        Some(crate::analysis_plugins::standalone_analyses()),
+        builtin_workspaces(),
+        &off,
+        &[],
+        None,
+        None,
+    );
+    assert!(refused.is_empty(), "{refused:?}");
+    assert_eq!(
+        registry.ids(PluginKind::Analysis),
+        ["model", "structure", "linked-tests", "change-shape"]
+    );
+    assert!(registry.analysis("blast-radius").is_none());
+}

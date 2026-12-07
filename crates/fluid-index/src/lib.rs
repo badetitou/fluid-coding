@@ -32,6 +32,7 @@ pub use worktree_list::linked_task_key;
 mod blast_radius;
 #[cfg(test)]
 mod blast_radius_tests;
+mod blast_radius_text;
 mod error;
 mod linked_tests;
 mod linked_tests_report;
@@ -53,8 +54,8 @@ mod structure_tests;
 mod structure_wire;
 
 pub use blast_radius::{
-    AGGREGATE_CELLS, BLAST_RADIUS_SOURCE, MAX_CHIPS, MAX_CHIPS_PER_FILE, MAX_PER_ENTITY,
-    blast_radius,
+    AGGREGATE_CELLS, BLAST_RADIUS_SOURCE, MAX_CHIP_BYTES, MAX_CHIPS, MAX_CHIPS_PER_FILE,
+    MAX_PER_ENTITY, blast_radius,
 };
 pub use linked_tests::{MAX_TEST_HOPS, TEST_RULE, is_test_path};
 pub use linked_tests_report::{
