@@ -24,6 +24,7 @@ const builtin: BuiltinPlugin = {
 
 const view: MarketplaceView = {
   catalogUrl: 'https://plugins.example.com/catalog.json',
+  pluginSettings: { structure: { showAllNodes: false } },
   plugins: [
     { ...base, installed: true, installedVersion: '1.2.0', enabled: true },
     { ...base, id: 'session-digest', version: '0.3.1' },
@@ -71,14 +72,17 @@ describe('plugin status', () => {
 
 describe('marketplace view', () => {
   it('explains an empty list: no catalog, or a catalog with no plugins', () => {
-    expect(emptyReason({ catalogUrl: null, plugins: [], builtins: [] })).toContain('catalogUrl');
-    expect(emptyReason({ catalogUrl: 'https://x.test/c.json', plugins: [], builtins: [] })).toBe('The catalog lists no plugins yet.');
+    const empty = { catalogUrl: null, plugins: [], builtins: [], pluginSettings: { structure: { showAllNodes: false } } };
+    expect(emptyReason(empty)).toContain('catalogUrl');
+    expect(emptyReason({ ...empty, catalogUrl: 'https://x.test/c.json' })).toBe('The catalog lists no plugins yet.');
     expect(emptyReason(view)).toBeNull();
   });
 
   it('names the catalog or says there is none', () => {
     expect(catalogLine(view)).toBe('Catalog: https://plugins.example.com/catalog.json');
-    expect(catalogLine({ catalogUrl: null, plugins: [], builtins: [] })).toBe('This project names no catalog.');
+    expect(
+      catalogLine({ catalogUrl: null, plugins: [], builtins: [], pluginSettings: { structure: { showAllNodes: false } } }),
+    ).toBe('This project names no catalog.');
   });
 
   it('replaces the row of an installed plugin without touching the others', () => {

@@ -6,6 +6,8 @@ use crate::plugins::{PluginKind, PluginManifest};
 // Shared with the web contract tests (`packages/contracts/src/marketplace.test.ts`).
 const CATALOG: &str = include_str!("../../../../../fixtures/contracts/plugin-catalog.json");
 const VIEW: &str = include_str!("../../../../../fixtures/contracts/plugin-marketplace.json");
+const PLUGIN_SETTINGS: &str =
+    include_str!("../../../../../fixtures/contracts/plugin-settings.json");
 
 const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -108,7 +110,54 @@ fn settings_default_to_every_plugin_enabled() {
     let settings = parse_plugin_settings(r#"{"version":1}"#).expect("parses");
     assert!(settings.catalog_url.is_none());
     assert!(settings.is_enabled("anything"));
+    assert!(!settings.show_all_nodes());
     assert_eq!(settings, PluginSettings::default());
+}
+
+#[test]
+fn settings_round_trip_the_structure_show_all_choice() {
+    let mut settings = PluginSettings::default();
+    settings.set_show_all_nodes(true);
+    let text = serialize_plugin_settings(&settings).expect("serializes");
+    assert!(text.contains(r#""pluginSettings""#), "{text}");
+    assert!(text.contains(r#""showAllNodes": true"#), "{text}");
+    assert!(
+        parse_plugin_settings(&text)
+            .expect("re-parses")
+            .show_all_nodes()
+    );
+
+    settings.set_show_all_nodes(false);
+    let text = serialize_plugin_settings(&settings).expect("serializes");
+    assert!(!text.contains("pluginSettings"), "{text}");
+    assert!(
+        !parse_plugin_settings(&text)
+            .expect("re-parses")
+            .show_all_nodes()
+    );
+}
+
+#[test]
+fn plugin_settings_fixture_round_trips() {
+    let settings: PerPluginSettings =
+        serde_json::from_str(PLUGIN_SETTINGS).expect("fixture parses");
+    assert!(settings.structure.show_all_nodes);
+    let text = serde_json::to_string(&settings).expect("serializes");
+    let again: PerPluginSettings = serde_json::from_str(&text).expect("re-parses");
+    assert_eq!(again, settings);
+}
+
+#[test]
+fn refuses_unknown_or_invalid_per_plugin_settings() {
+    for text in [
+        r#"{"version":1,"pluginSettings":{"unknown":{}}}"#,
+        r#"{"version":1,"pluginSettings":{"structure":{"showEverything":true}}}"#,
+        r#"{"version":1,"pluginSettings":{"structure":{"showAllNodes":"yes"}}}"#,
+        r#"{"version":1,"pluginSettings":{"structure":true}}"#,
+    ] {
+        let error = parse_plugin_settings(text).expect_err(text);
+        assert_eq!(error.code, MarketplaceErrorCode::InvalidSettings, "{text}");
+    }
 }
 
 #[test]
@@ -155,6 +204,7 @@ fn view_merges_catalog_installs_and_switches() {
     let catalog = parse_plugin_catalog(CATALOG).expect("fixture parses");
     let mut settings = PluginSettings::default();
     settings.set_enabled("session-digest", false);
+    settings.set_show_all_nodes(true);
     let installed = BTreeMap::from([
         ("core-structure".to_string(), "1.2.0".to_string()),
         ("session-digest".to_string(), "0.3.1".to_string()),
@@ -170,6 +220,7 @@ fn view_merges_catalog_installs_and_switches() {
     assert!(view.plugins[0].installed && view.plugins[0].enabled);
     assert_eq!(view.plugins[1].installed_version.as_deref(), Some("0.3.1"));
     assert!(view.plugins[1].installed && !view.plugins[1].enabled);
+    assert!(view.plugin_settings.structure.show_all_nodes);
 
     let none_installed = build_marketplace_view(None, &catalog, &settings, &BTreeMap::new());
     assert!(
@@ -191,6 +242,7 @@ fn marketplace_view_fixture_round_trips() {
     assert_eq!(view.builtins.len(), 3);
     assert!(view.builtins[0].required && view.builtins[0].enabled);
     assert!(!view.builtins[2].enabled && !view.builtins[2].required);
+    assert!(view.plugin_settings.structure.show_all_nodes);
     let text = serde_json::to_string(&view).expect("serializes");
     let again: MarketplaceView = serde_json::from_str(&text).expect("re-parses");
     assert_eq!(again, view);

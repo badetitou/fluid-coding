@@ -30,11 +30,16 @@ write a plugin it has not verified.
 4. **Enable and disable.** `.fluid/plugins.json` (`disabled`, sorted ids) records the switch. A plugin is
    enabled unless listed there. Review tabs skip disabled plugins. Enable and disable need only the local
    install, so they work while the catalog is offline.
-5. **Typed errors.** Every refusal is a `MarketplaceErrorCode` (`notConfigured`, `catalogUnavailable`,
+5. **Per-plugin options.** `.fluid/plugins.json` (`pluginSettings`) holds each plugin's project options,
+   keyed by plugin id. Unknown ids or fields are refused like every other field of the file. Absent options
+   use their defaults, so an older file parses unchanged. Structure's `showAllNodes` (default `false`) is
+   the first entry; storing it does not change how the graph is computed yet.
+6. **Typed errors.** Every refusal is a `MarketplaceErrorCode` (`notConfigured`, `catalogUnavailable`,
    `invalidCatalog`, `notInCatalog`, `downloadFailed`, `checksumMismatch`, `invalidManifest`,
-   `manifestMismatch`, `notInstalled`, `invalidSettings`, `io`) with a status and the wire `code`.
-6. **Routes.** `GET /api/plugins/marketplace`, `POST /api/plugins/{id}/install|enable|disable`. The web page
-   at `/plugins` lists, installs and toggles plugins.
+   `manifestMismatch`, `notInstalled`, `required`, `invalidSettings`, `io`) with a status and the wire `code`.
+7. **Routes.** `GET /api/plugins/marketplace`, `GET|PUT /api/plugins/settings`,
+   `POST /api/plugins/{id}/install|enable|disable`. The web page at `/plugins` lists, installs and toggles
+   plugins; the marketplace view carries the per-plugin options.
 
 ## Consequences
 

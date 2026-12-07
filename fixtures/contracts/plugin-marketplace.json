@@ -1,5 +1,10 @@
 {
   "catalogUrl": "https://plugins.example.com/catalog.json",
+  "pluginSettings": {
+    "structure": {
+      "showAllNodes": true
+    }
+  },
   "plugins": [
     {
       "id": "core-structure",

@@ -403,6 +403,67 @@ async fn a_builtin_can_be_switched_off_and_back_on_and_leaves_the_registry() {
 }
 
 #[tokio::test]
+async fn plugin_settings_round_trip_and_keep_the_rest_of_the_file() {
+    let root = project("plugin-settings");
+    fs::create_dir_all(root.join(".fluid")).expect("fluid dir");
+    fs::write(
+        root.join(".fluid/plugins.json"),
+        json!({
+            "version": 1,
+            "catalogUrl": "https://plugins.example.com/catalog.json",
+            "disabled": ["model"]
+        })
+        .to_string(),
+    )
+    .expect("settings");
+    let app = app_for(&root);
+
+    let (status, body) = get_on(&app, "/api/plugins/settings").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body, json!({ "structure": { "showAllNodes": false } }));
+
+    let (status, body) = write_on(
+        &app,
+        Method::PUT,
+        "/api/plugins/settings",
+        json!({ "structure": { "showAllNodes": true } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body, json!({ "structure": { "showAllNodes": true } }));
+
+    let settings = fs::read_to_string(root.join(".fluid/plugins.json")).expect("settings");
+    assert!(
+        settings.contains("https://plugins.example.com/catalog.json"),
+        "{settings}"
+    );
+    assert!(settings.contains("\"model\""), "{settings}");
+    assert!(settings.contains("\"showAllNodes\": true"), "{settings}");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn the_marketplace_view_carries_the_plugin_settings_without_a_catalog() {
+    let root = project("plugin-settings-view");
+    set_catalog(&root, None);
+    let app = app_for(&root);
+
+    let (status, body) = write_on(
+        &app,
+        Method::PUT,
+        "/api/plugins/settings",
+        json!({ "structure": { "showAllNodes": true } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let (status, view) = get_on(&app, "/api/plugins/marketplace").await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["pluginSettings"]["structure"]["showAllNodes"], true);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn the_workspace_builtin_is_required_and_stays_on() {
     let root = project("builtin-required");
     set_catalog(&root, None);

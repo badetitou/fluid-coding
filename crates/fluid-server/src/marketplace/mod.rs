@@ -10,9 +10,9 @@ mod tests;
 use std::path::PathBuf;
 
 use fluid_core::{
-    MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PluginSettings,
-    PluginToggle, build_builtin_plugins, build_marketplace_view, is_required_builtin,
-    marketplace_plugin, parse_review_tab_manifest, verify_checksum,
+    MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PerPluginSettings,
+    PluginSettings, PluginToggle, build_builtin_plugins, build_marketplace_view,
+    is_required_builtin, marketplace_plugin, parse_review_tab_manifest, verify_checksum,
 };
 use fluid_index::{
     MAX_PLUGIN_MANIFEST_BYTES, install_manifest, installed_plugins, is_installed,
@@ -53,6 +53,7 @@ pub(crate) async fn view(root: PathBuf) -> Result<MarketplaceView, MarketplaceEr
             catalog_url: None,
             plugins: Vec::new(),
             builtins,
+            plugin_settings: settings.plugin_settings.clone(),
         });
     };
     let catalog = fetch_catalog(&url).await?;
@@ -60,6 +61,25 @@ pub(crate) async fn view(root: PathBuf) -> Result<MarketplaceView, MarketplaceEr
         builtins,
         ..build_marketplace_view(Some(url), &catalog, &settings, &installed)
     })
+}
+
+/// `GET /api/plugins/settings`: the per-plugin options this project persists.
+pub(crate) async fn plugin_settings(root: PathBuf) -> Result<PerPluginSettings, MarketplaceError> {
+    blocking(move || Ok(read_plugin_settings(&root)?.plugin_settings)).await
+}
+
+/// `PUT /api/plugins/settings`: replace the per-plugin options and keep the rest of the file intact.
+pub(crate) async fn update_plugin_settings(
+    root: PathBuf,
+    plugin_settings: PerPluginSettings,
+) -> Result<PerPluginSettings, MarketplaceError> {
+    blocking(move || {
+        let mut settings = read_plugin_settings(&root)?;
+        settings.plugin_settings = plugin_settings;
+        write_plugin_settings(&root, &settings)?;
+        Ok(settings.plugin_settings)
+    })
+    .await
 }
 
 /// `POST /api/plugins/{id}/install`: fetch the manifest the catalog names, check its checksum, check

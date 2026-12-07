@@ -1,6 +1,6 @@
-//! `.fluid/plugins.json`: the project's plugin settings. It names the catalog and lists the plugins
-//! the user turned off. A plugin is enabled unless it is listed in `disabled`, so an installed
-//! plugin works without an entry here.
+//! `.fluid/plugins.json`: the project's plugin settings. It names the catalog, lists the plugins the
+//! user turned off, and stores each plugin's options. A plugin is enabled unless it is listed in
+//! `disabled`, so an installed plugin works without an entry here.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -21,6 +21,39 @@ pub struct PluginSettings {
     /// Ids of installed plugins the user switched off. Sorted, so the file diffs cleanly.
     #[serde(default)]
     pub disabled: BTreeSet<String>,
+    /// Options of the plugins that have any. Absent means every plugin keeps its defaults.
+    #[serde(default, skip_serializing_if = "PerPluginSettings::is_default")]
+    pub plugin_settings: PerPluginSettings,
+}
+
+/// Per-plugin options, keyed by plugin id. Unknown ids and fields are refused, like every other
+/// field of this file.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PerPluginSettings {
+    #[serde(default)]
+    pub structure: StructureSettings,
+}
+
+impl PerPluginSettings {
+    fn is_default(&self) -> bool {
+        self.structure.is_default()
+    }
+}
+
+/// The Structure plugin's project options.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StructureSettings {
+    /// Graph the whole Model instead of the capped view. Absent means `false` (the cap applies).
+    #[serde(default)]
+    pub show_all_nodes: bool,
+}
+
+impl StructureSettings {
+    fn is_default(&self) -> bool {
+        !self.show_all_nodes
+    }
 }
 
 fn settings_version() -> u32 {
@@ -33,6 +66,7 @@ impl Default for PluginSettings {
             version: PLUGIN_SETTINGS_VERSION,
             catalog_url: None,
             disabled: BTreeSet::new(),
+            plugin_settings: PerPluginSettings::default(),
         }
     }
 }
@@ -49,6 +83,16 @@ impl PluginSettings {
         } else {
             self.disabled.insert(id.to_string());
         }
+    }
+
+    /// Whether the Structure graph shows every node; absent means capped.
+    pub fn show_all_nodes(&self) -> bool {
+        self.plugin_settings.structure.show_all_nodes
+    }
+
+    /// Records the Structure graph choice. `false` removes the entry, so the file keeps its default shape.
+    pub fn set_show_all_nodes(&mut self, show_all_nodes: bool) {
+        self.plugin_settings.structure.show_all_nodes = show_all_nodes;
     }
 }
 
