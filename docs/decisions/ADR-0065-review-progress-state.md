@@ -1,6 +1,6 @@
 # ADR-0065 — Review progress state: personal file per (project, repo, base, branch), marks tied to a content hash
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Deciders: Benoit
 - Builds on: ADR-0043 (review target), ADR-0056 (review starts on the task), ADR-0064 (kernel ports).
