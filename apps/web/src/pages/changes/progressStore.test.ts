@@ -3,8 +3,18 @@ import type { ReviewProgress } from '../../api/reviewProgress';
 import { isShortcutBlocked } from './model';
 import { createProgressStore, type ProgressApi, type ProgressSnapshot } from './progressStore';
 
-const file = (path: string) => ({ path, status: 'unviewed' as const, kind: null, markedAt: null, headAtMark: null });
-const state = (revision: number): ReviewProgress => ({ revision, recovered: false, files: [file('a'), file('b')] });
+type File = ReviewProgress['files'][number];
+const file = (path: string): File => ({ path, status: 'unviewed', kind: null, hash: null, markedAt: null, headAtMark: null });
+const state = (revision: number): ReviewProgress => ({
+  version: 1,
+  key: { project: 'p', repo: '.', base: 'main', branch: 'b' },
+  revision,
+  recovered: false,
+  totals: { files: 2, unviewed: 2, viewed: 0, skimmed: 0, changed: 0 },
+  files: [file('a'), file('b')],
+  orphans: [],
+  rollups: null,
+});
 const statusOf = (snap: ProgressSnapshot, path: string) => snap.state?.files.find((f) => f.path === path)?.status;
 
 function setup(api: Partial<ProgressApi>) {
@@ -37,7 +47,7 @@ describe('progress store', () => {
     const save = vi
       .fn<ProgressApi['save']>()
       .mockRejectedValueOnce(new Error('nope'))
-      .mockImplementation((_ops, rev) => Promise.resolve({ ...state(rev + 1), files: [file('a'), { ...file('b'), status: 'viewed' as const }] }));
+      .mockImplementation((_ops, rev) => Promise.resolve({ ...state(rev + 1), files: [file('a'), { ...file('b'), status: 'viewed' as const, kind: 'viewed' as const }] }));
     const { store, snap } = setup({ save });
     await store.load();
     store.apply([{ op: 'mark', path: 'a', kind: 'viewed' }]);
