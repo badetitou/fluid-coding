@@ -251,3 +251,137 @@ fn the_request_refuses_unknown_fields() {
     let bad = r#"{"ops":[{"op":"clear","findingId":"f","at":"now"}]}"#;
     assert!(serde_json::from_str::<LedgerRequest>(bad).is_err());
 }
+
+#[test]
+fn the_producer_total_is_kept_when_it_already_cut_the_list() {
+    let mut findings = answer(vec![
+        finding("1", "a.rs", "x.r", "k1"),
+        finding("2", "a.rs", "x.r", "k2"),
+    ]);
+    findings.rules = vec![fluid_core_rule_count("x.r", 2, 40)];
+    let view = ledger_view(&findings, &StoredLedger::empty(), None);
+    assert_eq!(
+        (view.rules[0].count.shown, view.rules[0].count.total),
+        (2, 40)
+    );
+    assert_eq!(view.total, 40);
+    // A finding the ledger dismisses leaves the kept count, not the producer's cut.
+    let mut ledger = StoredLedger::empty();
+    apply(
+        &mut ledger,
+        vec![record("old", "x.r", "k1", Verdict::NotUseful)],
+    )
+    .expect("applies");
+    let view = ledger_view(&findings, &ledger, None);
+    assert_eq!(view.rules[0].count.total, 39);
+}
+
+fn fluid_core_rule_count(
+    rule: &str,
+    shown: u32,
+    total: u32,
+) -> crate::plugins::result_shapes::RuleCount {
+    crate::plugins::result_shapes::RuleCount {
+        rule: rule.into(),
+        shown,
+        total,
+    }
+}
+
+#[test]
+fn a_collapsed_rule_shows_a_sample_and_clear_rule_lifts_probation() {
+    let mut ledger = StoredLedger::empty();
+    let ops = (0..5)
+        .map(|n| {
+            record(
+                &format!("v{n}"),
+                "bad.rule",
+                &format!("v{n}"),
+                Verdict::NotUseful,
+            )
+        })
+        .collect();
+    apply(&mut ledger, ops).expect("applies");
+    let findings = answer(
+        (0..5)
+            .map(|n| finding(&format!("{n}"), "a.rs", "bad.rule", &format!("n{n}")))
+            .collect(),
+    );
+    let view = ledger_view(&findings, &ledger, None);
+    assert_eq!(view.rules[0].sample.len(), 3);
+    assert_eq!(view.shown, 0);
+    apply(
+        &mut ledger,
+        vec![LedgerOp::ClearRule {
+            rule: "bad.rule".into(),
+        }],
+    )
+    .expect("clears");
+    assert!(ledger.entries.is_empty());
+    let view = ledger_view(&findings, &ledger, None);
+    assert!(view.rules[0].sample.is_empty());
+    assert_eq!(view.shown, 5);
+}
+
+#[test]
+fn dismissal_is_scoped_to_the_rule_and_a_newer_useful_overrides_it() {
+    let mut ledger = StoredLedger::empty();
+    let at = |ledger: &mut StoredLedger, id: &str, rule: &str, verdict, when: &str| {
+        apply_ledger_ops(
+            ledger,
+            &LedgerRequest {
+                if_revision: None,
+                ops: vec![record(id, rule, "same", verdict)],
+            },
+            when,
+        )
+        .expect("applies");
+    };
+    at(
+        &mut ledger,
+        "d1",
+        "x.r",
+        Verdict::NotUseful,
+        "2026-12-07T09:00:00Z",
+    );
+    let findings = answer(vec![
+        finding("1", "a.rs", "x.r", "same"),
+        finding("2", "a.rs", "other.r", "same"),
+    ]);
+    let view = ledger_view(&findings, &ledger, None);
+    assert_eq!(view.dismissed, 1, "the other rule's finding stays");
+    assert_eq!(view.findings[0].rule, "other.r");
+    assert_eq!(view.dismissed_keys.len(), 1);
+    assert_eq!(view.dismissed_keys[0].finding_ids, vec!["d1".to_string()]);
+    assert_eq!(view.dismissed_keys[0].repeat_key, "same");
+    at(
+        &mut ledger,
+        "u1",
+        "x.r",
+        Verdict::Useful,
+        "2026-12-07T10:00:00Z",
+    );
+    let view = ledger_view(&findings, &ledger, None);
+    assert_eq!((view.dismissed, view.shown), (0, 2));
+    assert!(view.dismissed_keys.is_empty());
+    // A newer dismissal wins over an older useful.
+    at(
+        &mut ledger,
+        "d2",
+        "x.r",
+        Verdict::NotAProblem,
+        "2026-12-07T11:00:00Z",
+    );
+    assert_eq!(ledger_view(&findings, &ledger, None).dismissed, 1);
+}
+
+#[test]
+fn the_entry_count_is_bounded_and_a_refused_request_changes_nothing() {
+    let mut ledger = StoredLedger::empty();
+    let ops = (0..=MAX_LEDGER_ENTRIES)
+        .map(|n| record(&format!("f{n}"), "r", "k", Verdict::Useful))
+        .collect();
+    let error = apply(&mut ledger, ops).expect_err("too many");
+    assert_eq!(error, LedgerOpError::TooMany(MAX_LEDGER_ENTRIES));
+    assert_eq!(ledger, StoredLedger::empty());
+}

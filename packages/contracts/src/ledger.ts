@@ -51,6 +51,7 @@ export const ledgerOpSchema = z.discriminatedUnion('op', [
     })
     .strict(),
   z.object({ op: z.literal('clear'), findingId: z.string().min(1) }).strict(),
+  z.object({ op: z.literal('clearRule'), rule: z.string().min(1) }).strict(),
   z.object({ op: z.literal('setBlindFirst'), on: z.boolean() }).strict(),
 ]);
 export type LedgerOp = z.infer<typeof ledgerOpSchema>;
@@ -74,10 +75,19 @@ export const ledgerFindingsSchema = z
         total: count,
         feedback: ruleFeedbackSchema,
         collapsedReason: z.string().nullable(),
+        sample: z.array(findingSchema),
       }),
     ),
     withheld: z.array(z.object({ path: z.string().min(1), count })),
     dismissed: count,
+    dismissedKeys: z.array(
+      z.object({
+        rule: z.string().min(1),
+        repeatKey: z.string().min(1),
+        count,
+        findingIds: z.array(z.string().min(1)),
+      }),
+    ),
   })
   .superRefine((view, ctx) => {
     if (view.findings.length !== view.shown) {
@@ -89,6 +99,9 @@ export const ledgerFindingsSchema = z
       }
       if (rule.collapsedReason !== null && rule.shown !== 0) {
         ctx.addIssue({ code: 'custom', message: `rule ${rule.rule}: collapsed rules list nothing` });
+      }
+      if (rule.sample.length > 3 || (rule.collapsedReason === null && rule.sample.length > 0)) {
+        ctx.addIssue({ code: 'custom', message: `rule ${rule.rule}: a sample is only for collapsed rules, at most 3` });
       }
     }
   });

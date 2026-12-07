@@ -44,3 +44,21 @@ describe('finding ledger contract', () => {
     expect(ledgerRequestSchema.safeParse({ ops: [{ op: 'clear', findingId: 'f', at: 'now' }] }).success).toBe(false);
   });
 });
+
+describe('finding ledger contract, probation and dismissal', () => {
+  it('accepts clearRule and lists the dismissed keys with their verdict ids', () => {
+    expect(ledgerRequestSchema.safeParse({ ops: [{ op: 'clearRule', rule: 'agent.style' }] }).success).toBe(true);
+    const view = ledgerFindingsSchema.parse(fixture.view);
+    expect(view.dismissedKeys[0]?.findingIds).toEqual(['f-9a02']);
+    expect(view.rules.find((rule) => rule.collapsedReason !== null)?.sample).toHaveLength(1);
+  });
+
+  it('rejects a sample on a rule that is not collapsed', () => {
+    const view = structuredClone(fixture.view) as { rules: { sample: unknown[]; collapsedReason: string | null }[] };
+    const open = view.rules.find((rule) => rule.collapsedReason === null);
+    const collapsed = view.rules.find((rule) => rule.collapsedReason !== null);
+    if (!open || !collapsed) throw new Error('fixture has both');
+    open.sample = collapsed.sample;
+    expect(ledgerFindingsSchema.safeParse(view).success).toBe(false);
+  });
+});

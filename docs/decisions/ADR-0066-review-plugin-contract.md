@@ -385,3 +385,21 @@ an unreadable file is set aside as `feedback.json.corrupt-<unix>`, a newer versi
   Without an active review target no file is marked.
 - **Cut.** After the above, 30 findings per rule are listed in the producer order, the rest are counted.
 - `POST /api/review/ledger/view` takes a `findings` answer and returns the ledger view (`LedgerFindings`).
+
+### Finding Ledger follow-ups (review of #308)
+
+- **Probation is not a trap.** A collapsed rule still returns up to 3 findings in `sample` (an expandable group);
+  the reviewer can record `useful` on them, or send `clearRule { rule }` to forget every verdict of the rule.
+- **Dismissal scope.** A dismissal is per `(rule, repeatKey)`. A `useful` verdict on the same pair that is newer
+  than the newest dismissal (a tie keeps the finding visible) overrides it. The view returns `dismissedKeys`
+  (rule, repeatKey, count, and the ids of the dismissing verdicts) so the UI can list and `clear` them.
+- **Counts.** A rule total is the kept findings plus what the producer already cut
+  (`producer total - findings of that rule in the answer`), so "N of M" never understates M.
+- **Untrusted fields.** `rule`, `repeatKey` and `findingId` from the client are not validated against a rule
+  registry (localhost, single user); they are only non-empty and at most 300 characters, and the ledger holds
+  at most 5000 verdicts (`MAX_LEDGER_ENTRIES`); a request beyond that is refused with 422 `invalid_op`.
+- **Errors.** A ledger file with a newer version answers 409 `ledger_unsupported`, not 500. A set-aside file is
+  named `feedback.json.corrupt-<unix>` with a `-<n>` suffix when that name is taken.
+- **Storage deviation (AGENTS rule 9), deliberate.** Feedback lives in gitignored `.fluid-coding/ledger/`, not in
+  a tracked repository file, like review marks (ADR-0065): verdicts are one reviewer judgement, not project
+  truth, and committing them would leak a person review habits into the team history.

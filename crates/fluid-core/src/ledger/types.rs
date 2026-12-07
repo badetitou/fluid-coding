@@ -20,6 +20,14 @@ pub const PROBATION_NOT_USEFUL_PERCENT: u32 = 60;
 /// Findings of one rule listed in a view; the rest are counted (ADR-0066 `findingsPerRule`).
 pub const FINDINGS_PER_RULE: usize = 30;
 
+/// Findings of a collapsed (probation) rule shown as an expandable sample, so the reviewer can still
+/// judge the rule and lift it with a `useful` verdict.
+pub const COLLAPSED_SAMPLE: usize = 3;
+
+/// Most verdicts one ledger keeps; `rule` and `repeatKey` come from the client unvalidated (localhost,
+/// single user), so the count is bounded instead.
+pub const MAX_LEDGER_ENTRIES: usize = 5000;
+
 /// The reviewer's verdict on one finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,6 +131,9 @@ pub enum LedgerOp {
     },
     #[serde(rename_all = "camelCase")]
     Clear { finding_id: String },
+    /// Forgets every verdict of the rule: the way off probation.
+    #[serde(rename_all = "camelCase")]
+    ClearRule { rule: String },
     #[serde(rename_all = "camelCase")]
     SetBlindFirst { on: bool },
 }
@@ -158,6 +169,21 @@ pub struct LedgerRuleView {
     pub feedback: RuleFeedback,
     /// Set when the rule's findings are collapsed (probation); they are counted, not listed.
     pub collapsed_reason: Option<String>,
+    /// Up to [`COLLAPSED_SAMPLE`] findings of a collapsed rule, for an expandable group; empty otherwise.
+    pub sample: Vec<Finding>,
+}
+
+/// A repeat key hidden by an earlier verdict, with the verdict ids to `clear` to undo it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct DismissedKey {
+    pub rule: String,
+    pub repeat_key: String,
+    /// Findings of this answer hidden by it.
+    pub count: u32,
+    /// Ids of the dismissing verdicts in the ledger.
+    pub finding_ids: Vec<String>,
 }
 
 /// `POST /api/review/ledger/view`: findings after blind first, dismissal and the per-rule cut.
@@ -175,6 +201,8 @@ pub struct LedgerFindings {
     pub rules: Vec<LedgerRuleView>,
     /// Withheld until the file has a review mark, by file.
     pub withheld: Vec<WithheldFile>,
-    /// Hidden because the reviewer dismissed the same repeat key before.
+    /// Hidden because the reviewer dismissed the same rule and repeat key before.
     pub dismissed: u32,
+    /// What was dismissed, so it can be shown and undone.
+    pub dismissed_keys: Vec<DismissedKey>,
 }

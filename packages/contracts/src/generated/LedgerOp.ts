@@ -4,4 +4,4 @@ import type { Verdict } from "./Verdict";
 /**
  * One operation of a `PUT`. The client never sends a time.
  */
-export type LedgerOp = { "op": "record", findingId: string, rule: string, repeatKey: string, verdict: Verdict, } | { "op": "clear", findingId: string, } | { "op": "setBlindFirst", on: boolean, };
+export type LedgerOp = { "op": "record", findingId: string, rule: string, repeatKey: string, verdict: Verdict, } | { "op": "clear", findingId: string, } | { "op": "clearRule", rule: string, } | { "op": "setBlindFirst", on: boolean, };

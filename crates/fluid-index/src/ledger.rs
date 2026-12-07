@@ -73,7 +73,13 @@ pub fn load(project_root: &Path, unix_seconds: u64) -> Result<Loaded, LedgerErro
 }
 
 fn set_aside(path: &Path, unix_seconds: u64, why: &str) -> Result<Loaded, LedgerError> {
-    let aside = path.with_file_name(format!("feedback.json.corrupt-{unix_seconds}"));
+    // Never overwrite an earlier set-aside file: add a sequence suffix until the name is free.
+    let mut aside = path.with_file_name(format!("feedback.json.corrupt-{unix_seconds}"));
+    let mut seq = 1u32;
+    while aside.exists() {
+        aside = path.with_file_name(format!("feedback.json.corrupt-{unix_seconds}-{seq}"));
+        seq += 1;
+    }
     fs::rename(path, &aside).map_err(|error| io(path, error))?;
     tracing::warn!(file = %path.display(), moved_to = %aside.display(), why, "ledger unreadable, set aside");
     Ok(Loaded {

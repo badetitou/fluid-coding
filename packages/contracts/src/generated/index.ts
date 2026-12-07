@@ -3,6 +3,7 @@ export * from './Annotation';
 export * from './AnnotationKind';
 export * from './AnnotationSide';
 export * from './Confidence';
+export * from './DismissedKey';
 export * from './FeedbackEntry';
 export * from './Finding';
 export * from './FindingState';

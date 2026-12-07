@@ -3,8 +3,9 @@
 use std::collections::BTreeMap;
 
 use super::{
-    FeedbackEntry, LedgerOp, LedgerRequest, LedgerResponse, PROBATION_MIN_VERDICTS,
-    PROBATION_NOT_USEFUL_PERCENT, Probation, RuleFeedback, StoredLedger, Verdict,
+    FeedbackEntry, LedgerOp, LedgerRequest, LedgerResponse, MAX_LEDGER_ENTRIES,
+    PROBATION_MIN_VERDICTS, PROBATION_NOT_USEFUL_PERCENT, Probation, RuleFeedback, StoredLedger,
+    Verdict,
 };
 
 /// An operation the ledger refuses.
@@ -14,6 +15,8 @@ pub enum LedgerOpError {
     Empty(&'static str),
     #[error("`{0}` is longer than {1} characters")]
     TooLong(&'static str, usize),
+    #[error("the ledger holds at most {0} verdicts")]
+    TooMany(usize),
 }
 
 const MAX_FIELD: usize = 300;
@@ -48,9 +51,11 @@ pub fn apply_ledger_ops(
                 check("repeatKey", repeat_key)?;
             }
             LedgerOp::Clear { finding_id } => check("findingId", finding_id)?,
+            LedgerOp::ClearRule { rule } => check("rule", rule)?,
             LedgerOp::SetBlindFirst { .. } => {}
         }
     }
+    let mut next = ledger.clone();
     for op in &request.ops {
         match op {
             LedgerOp::Record {
@@ -59,7 +64,7 @@ pub fn apply_ledger_ops(
                 repeat_key,
                 verdict,
             } => {
-                ledger.entries.insert(
+                next.entries.insert(
                     finding_id.clone(),
                     FeedbackEntry {
                         finding_id: finding_id.clone(),
@@ -71,14 +76,19 @@ pub fn apply_ledger_ops(
                 );
             }
             LedgerOp::Clear { finding_id } => {
-                ledger.entries.remove(finding_id);
+                next.entries.remove(finding_id);
             }
-            LedgerOp::SetBlindFirst { on } => ledger.blind_first = *on,
+            LedgerOp::ClearRule { rule } => next.entries.retain(|_, entry| entry.rule != *rule),
+            LedgerOp::SetBlindFirst { on } => next.blind_first = *on,
         }
     }
-    if !request.ops.is_empty() {
-        ledger.revision += 1;
+    if next.entries.len() > MAX_LEDGER_ENTRIES {
+        return Err(LedgerOpError::TooMany(MAX_LEDGER_ENTRIES));
     }
+    if !request.ops.is_empty() {
+        next.revision += 1;
+    }
+    *ledger = next;
     Ok(())
 }
 

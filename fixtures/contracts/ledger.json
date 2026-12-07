@@ -80,7 +80,8 @@
           "probation": "active",
           "reason": null
         },
-        "collapsedReason": null
+        "collapsedReason": null,
+        "sample": []
       },
       {
         "rule": "agent.style",
@@ -96,10 +97,35 @@
           "probation": "probation",
           "reason": "4 of 5 verdicts on this rule were \"not useful\" (probation from 60% over at least 5 verdicts)"
         },
-        "collapsedReason": "4 of 5 verdicts on this rule were \"not useful\" (probation from 60% over at least 5 verdicts)"
+        "collapsedReason": "4 of 5 verdicts on this rule were \"not useful\" (probation from 60% over at least 5 verdicts)",
+        "sample": [
+          {
+            "id": "f-3b10",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 12,
+            "kind": "chip",
+            "label": "Prefer a named constant",
+            "confidence": "low",
+            "approximate": false,
+            "source": "agent",
+            "rule": "agent.style",
+            "ruleSummary": "Style nit",
+            "state": "unverified",
+            "repeatKey": "agent.style:rotate:magic-number"
+          }
+        ]
       }
     ],
     "withheld": [{ "path": "src/auth/login.ts", "count": 2 }],
-    "dismissed": 1
+    "dismissed": 1,
+    "dismissedKeys": [
+      {
+        "rule": "agent.correctness",
+        "repeatKey": "agent.correctness:parse:empty-ok",
+        "count": 1,
+        "findingIds": ["f-9a02"]
+      }
+    ]
   }
 }

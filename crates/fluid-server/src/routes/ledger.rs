@@ -51,11 +51,10 @@ impl From<LedgerError> for ApiError {
     fn from(error: LedgerError) -> Self {
         let unsupported = matches!(error, LedgerError::Unsupported { .. });
         tracing::warn!(%error, "ledger failed");
-        let api = Self::internal(error.to_string());
         if unsupported {
-            api.with_code("ledger_unsupported")
+            Self::conflict(error.to_string()).with_code("ledger_unsupported")
         } else {
-            api
+            Self::internal(error.to_string())
         }
     }
 }

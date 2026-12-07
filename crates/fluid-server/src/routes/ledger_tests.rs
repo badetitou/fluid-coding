@@ -90,3 +90,15 @@ async fn blind_first_reads_the_review_marks_of_the_store() {
     assert_eq!(body["findings"][0]["id"], "1");
     assert_eq!(body["withheld"][0]["path"], "new.txt");
 }
+
+#[tokio::test]
+async fn a_newer_ledger_version_is_a_409_with_its_code() {
+    let path = repo_with_branch();
+    let file = path.join(".fluid-coding/ledger/feedback.json");
+    std::fs::create_dir_all(file.parent().expect("dir")).expect("dir");
+    std::fs::write(&file, r#"{"version":9,"revision":0,"entries":{}}"#).expect("write");
+    let app = crate::app(crate::AppState::try_new_in(path).expect("state"));
+    let (status, body) = get_on(&app, "/api/review/ledger").await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "ledger_unsupported");
+}

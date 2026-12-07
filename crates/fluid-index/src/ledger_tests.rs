@@ -69,3 +69,18 @@ fn an_unreadable_file_is_set_aside_and_a_newer_one_is_refused() {
     ));
     assert!(path.exists(), "a newer file is left alone");
 }
+
+#[test]
+fn a_second_set_aside_never_overwrites_the_first() {
+    let root = temp_dir();
+    let path = ledger_file(&root);
+    fs::create_dir_all(path.parent().expect("dir")).expect("dir");
+    fs::write(&path, "first").expect("write");
+    load(&root, 7).expect("recovers");
+    fs::write(&path, "second").expect("write");
+    load(&root, 7).expect("recovers again");
+    let first = fs::read_to_string(path.with_file_name("feedback.json.corrupt-7")).expect("first");
+    let second =
+        fs::read_to_string(path.with_file_name("feedback.json.corrupt-7-1")).expect("second");
+    assert_eq!((first.as_str(), second.as_str()), ("first", "second"));
+}
