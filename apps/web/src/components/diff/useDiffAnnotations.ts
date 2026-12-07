@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { pluginAnnotationsSchema, type PluginAnnotations } from '@fluid-coding/contracts';
 import { analysisApi } from '../../api/analysis';
-import { apiMode } from '../../api/client';
 import { reviewTabs } from '../../api/reviewTabs';
-import { mockAnnotations } from '../../mock/annotations';
-import { resultPath, targetOf } from '../../pages/pluginResult/model';
+import { annotationTargets, resultPath } from '../../pages/pluginResult/model';
 
 export type AnnotationSource =
   | { phase: 'none' }
@@ -14,12 +12,8 @@ export type AnnotationSource =
 
 /** Every plugin result bound to a review tab, read once; those that answer `annotations` are kept. */
 async function load(): Promise<AnnotationSource> {
-  if (apiMode === 'mock') return { phase: 'ready', answers: [mockAnnotations], unavailable: 0 };
   const catalog = await reviewTabs();
-  const targets = catalog.tabs.flatMap((tab) => {
-    const target = tab.renderer === 'plugin-result' ? targetOf(tab) : null;
-    return target ? [target] : [];
-  });
+  const targets = annotationTargets(catalog.tabs);
   if (targets.length === 0) return { phase: 'none' };
   const settled = await Promise.allSettled(targets.map((t) => analysisApi.result(resultPath(t))));
   const answers: PluginAnnotations[] = [];

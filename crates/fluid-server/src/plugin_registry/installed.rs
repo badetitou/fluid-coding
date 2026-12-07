@@ -9,8 +9,8 @@ use std::{
 
 use fluid_core::{
     AnalysisPort, ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry,
-    PortHandle, ReviewTabPluginFile, WorkspacePort, escapes_plugin_dir, is_required_builtin,
-    parse_installed_manifest,
+    PortHandle, ReviewTabPluginFile, WorkspacePort, builtin_views_reading, escapes_plugin_dir,
+    is_required_builtin, parse_installed_manifest,
 };
 
 use super::{
@@ -113,6 +113,10 @@ pub(super) fn build_in(
         if !required && registry.remove_builtin(id) {
             tracing::info!(plugin = %id, "built-in plugin switched off by the project");
             refused.retain(|refusal| refusal.path != format!("builtin:{id}"));
+            // Its built-in review tabs go with it.
+            for view in builtin_views_reading(id) {
+                registry.remove_builtin(&view);
+            }
         }
     }
     refused.extend(registry.load_installed(installed));

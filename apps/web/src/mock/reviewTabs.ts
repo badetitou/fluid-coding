@@ -39,6 +39,21 @@ export const mockReviewTabs: ReviewTabCatalog = {
       renderer: 'structure-graph',
       binding: { analysis: 'structure', result: 'graph' },
     },
+    ...(
+      [
+        ['change-shape-groups', 'Change shape', 'change-shape', 'groups'],
+        ['linked-tests-report', 'Linked tests', 'linked-tests', 'report'],
+        ['blast-radius-annotations', 'Blast radius', 'blast-radius', 'annotations'],
+      ] as const
+    ).map(([id, title, analysis, result]) => ({
+      id,
+      title,
+      version: '0.0.0',
+      source: 'builtin' as const,
+      bound: true,
+      renderer: 'plugin-result' as const,
+      binding: { analysis, result },
+    })),
   ],
   errors: [],
 };

@@ -143,6 +143,15 @@ pub struct ResolvedView {
 }
 
 fn builtin(id: &str, title: &str, renderer: ViewRenderer) -> PluginManifest {
+    builtin_reading(id, title, renderer, renderer.reads())
+}
+
+fn builtin_reading(
+    id: &str,
+    title: &str,
+    renderer: ViewRenderer,
+    binding: Option<ViewBinding>,
+) -> PluginManifest {
     PluginManifest {
         id: id.into(),
         label: title.into(),
@@ -151,7 +160,7 @@ fn builtin(id: &str, title: &str, renderer: ViewRenderer) -> PluginManifest {
         capabilities: vec![renderer.required_capability().to_string()],
         config: Some(serde_json::json!({
             "renderer": renderer,
-            "binding": renderer.reads(),
+            "binding": binding,
         })),
         runtime: PluginRuntime::Web,
         host: PluginHost::Web,
@@ -178,7 +187,46 @@ pub fn builtin_view_manifests() -> Vec<PluginManifest> {
             ReviewTabKind::StructureMatrix,
         ),
         builtin("structure-graph", "Graph", ReviewTabKind::StructureGraph),
+        // The built-in analyses without a typed renderer are drawn by `plugin-result` (#311): the
+        // groups, table and annotations shapes. Each id differs from its analysis id (one registry).
+        builtin_reading(
+            "change-shape-groups",
+            "Change shape",
+            ReviewTabKind::PluginResult,
+            Some(ViewBinding::analysis("change-shape", "groups")),
+        ),
+        builtin_reading(
+            "linked-tests-report",
+            "Linked tests",
+            ReviewTabKind::PluginResult,
+            Some(ViewBinding::analysis("linked-tests", "report")),
+        ),
+        builtin_reading(
+            "blast-radius-annotations",
+            "Blast radius",
+            ReviewTabKind::PluginResult,
+            Some(ViewBinding::analysis("blast-radius", "annotations")),
+        ),
     ]
+}
+
+/// Ids of the built-in review tabs that read a result of `analysis`: a project that switches the
+/// analysis off loses these tabs too, instead of keeping them listed and unbound.
+pub fn builtin_views_reading(analysis: &str) -> Vec<String> {
+    builtin_view_manifests()
+        .into_iter()
+        .filter(|manifest| {
+            let config: Option<ViewConfig> = manifest
+                .config
+                .clone()
+                .and_then(|value| serde_json::from_value(value).ok());
+            matches!(
+                config.and_then(|config| config.binding),
+                Some(ViewBinding::Analysis { analysis: name, .. }) if name == analysis
+            )
+        })
+        .map(|manifest| manifest.id)
+        .collect()
 }
 
 /// One tab of the review bar: a View plugin of slot `review.tab`. An unbound one is listed with the

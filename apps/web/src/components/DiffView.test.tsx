@@ -58,7 +58,10 @@ describe('DiffView', () => {
     expect(markup).toContain('show 4 unchanged lines');
     expect(markup).not.toContain('data-row="ctx:1"');
     expect(markup).toContain('data-row="ctx:4"');
-    expect(markup).toContain('2 chips, 1 fold');
+    expect(markup).toContain('3 chips, 1 fold');
+    // The chip on line 42 has no row in a 9-line diff: the header lists it.
+    expect(markup).toContain('1 chip outside the changed lines');
+    expect(markup).toContain('called by applyTagBatch');
   });
 
   it('shows every line of a file that changed since it was viewed', () => {

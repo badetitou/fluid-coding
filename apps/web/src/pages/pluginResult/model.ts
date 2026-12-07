@@ -272,3 +272,30 @@ export function describeData(data: unknown): Display {
   const tree = buildTree(data);
   return isEmptyTree(tree) ? NO_DATA : { kind: 'tree', tree };
 }
+
+// ---------------------------------------------------------------- review tabs (#311)
+
+/** Built-in results that are never `annotations`: the diff view does not ask for them. */
+const NOT_ANNOTATIONS: ReadonlySet<string> = new Set(['change-shape.groups', 'linked-tests.report']);
+
+/**
+ * The results the diff view reads annotations from: the bound `plugin-result` tabs of the review bar,
+ * minus the built-in ones known to answer another shape (asking would run an analysis for nothing).
+ */
+export function annotationTargets(tabs: readonly ReviewTabEntry[]): Target[] {
+  return tabs.flatMap((tab) => {
+    const target = tab.bound && tab.renderer === 'plugin-result' ? targetOf(tab) : null;
+    return target && !NOT_ANNOTATIONS.has(`${target.analysis}.${target.result}`) ? [target] : [];
+  });
+}
+
+/** "Linked tests found for 9 of 14 changed entities", from the counts of a `linked-tests.report`; else `null`. */
+export function linkedSummary(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { linkedFound, total } = data as { linkedFound?: unknown; total?: unknown };
+  if (!Number.isInteger(linkedFound) || !Number.isInteger(total)) return null;
+  const found = linkedFound as number;
+  const all = total as number;
+  if (found < 0 || found > all) return null;
+  return `Linked tests found for ${found.toLocaleString('en')} of ${plural(all, 'changed entity', 'changed entities')}; the others are none linked: unknown, not untested.`;
+}

@@ -133,6 +133,20 @@ export function noteRowIndices(rows: readonly DiffRow[]): number[] {
   return found;
 }
 
+/**
+ * Chips whose anchor is not on a line of this diff (outside the changed hunks, or no such line on that
+ * side): they cannot sit on a row, so the file header lists them instead.
+ */
+export function outsideChips(lines: readonly DiffLine[], chips: readonly Anno[]): Anno[] {
+  const shown = { new: new Set<number>(), old: new Set<number>() };
+  for (const line of lines) {
+    if (line.kind === 'hunk') continue;
+    if (line.new !== undefined) shown.new.add(line.new);
+    if (line.old !== undefined) shown.old.add(line.old);
+  }
+  return chips.filter((chip) => !shown[chip.side].has(chip.line));
+}
+
 // ---------------------------------------------------------------- window
 
 /** Top of each row (and the total at `[count]`); a row not measured yet counts as `estimate`. */
