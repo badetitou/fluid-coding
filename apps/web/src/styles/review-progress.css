@@ -1,0 +1,32 @@
+/* Review progress in the Changes file list: viewed checkbox, counters, amber "changed since viewed".
+   Tokens only. Motion is transform and opacity, and off under prefers-reduced-motion. */
+
+.file-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid var(--line-soft); }
+.file-row .file-item { border-bottom: 0; grid-template-columns: 18px minmax(0, 1fr) auto auto; min-width: 0; }
+.tree-list .file-row .file-item { grid-template-columns: 14px 18px minmax(0, 1fr) auto auto; }
+.file-row[data-progress='changed'] { box-shadow: inset 3px 0 0 var(--amber); background: color-mix(in srgb, var(--amber) 8%, transparent); }
+.file-row[data-progress='viewed'] .file-path, .file-row[data-progress='viewed'] .tree-label { color: var(--ink-3); }
+
+.viewed-check { display: grid; place-items: center; min-height: 32px; cursor: pointer; }
+.viewed-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--green); cursor: pointer; }
+
+.progress-tag { padding: 1px 6px; border-radius: var(--r-sm); background: var(--panel-3); color: var(--ink-2); font: var(--fs-xs) var(--font-ui); white-space: nowrap; }
+.progress-tag[data-progress='changed'] { background: var(--amber-dim); color: var(--amber); }
+.progress-tag[data-progress='skimmed'] { background: var(--violet-dim); color: var(--violet); }
+
+.progress-summary { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.progress-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.progress-head kbd { margin-left: 4px; padding: 0 5px; border: 1px solid currentcolor; border-radius: var(--r-sm); font: var(--fs-xs) var(--font-code); }
+.progress-bar { position: relative; height: 8px; border-radius: var(--r-sm); overflow: hidden; background: var(--line-soft); }
+.progress-bar i { position: absolute; inset: 0; transform-origin: left center; transition: transform 240ms ease-out; }
+.progress-bar i[data-tone='viewed'] { background: var(--green); }
+.progress-bar i[data-tone='skimmed'] { background: var(--violet); }
+.progress-bar i[data-tone='changed'] { background: var(--amber); }
+.progress-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--ink-3); font: var(--fs-xs) var(--font-ui); }
+.progress-legend [data-tone='changed'] { color: var(--amber); }
+.progress-note, .progress-error { margin: 0; font: var(--fs-sm) var(--font-ui); overflow-wrap: anywhere; }
+.progress-note { color: var(--ink-2); }
+
+.changed-since { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--amber-dim); color: var(--amber); font: var(--fs-sm) var(--font-ui); }
+
+@media (prefers-reduced-motion: reduce) { .progress-bar i { transition: none; } }
