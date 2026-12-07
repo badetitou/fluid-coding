@@ -7,6 +7,9 @@ pub mod edit;
 pub mod forge;
 pub mod marketplace;
 pub mod registry;
+pub mod result_shapes;
+#[cfg(test)]
+mod result_shapes_tests;
 pub mod review_tab;
 pub mod tool_servers;
 pub mod trust;
@@ -21,6 +24,7 @@ pub use edit::*;
 pub use forge::*;
 pub use marketplace::*;
 pub use registry::*;
+pub use result_shapes::*;
 pub use review_tab::*;
 pub use tool_servers::*;
 pub use trust::*;
