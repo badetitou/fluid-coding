@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use super::{CatalogEntry, PluginCatalog, PluginSettings};
+use super::{CatalogEntry, PerPluginSettings, PluginCatalog, PluginSettings};
 use crate::plugins::{PluginKind, PluginManifest};
 
 /// One catalog plugin with what this project has done about it.
@@ -38,6 +38,9 @@ pub struct MarketplaceView {
     /// The plugins that ship with fluid-coding, with the project's switch for each.
     #[serde(default)]
     pub builtins: Vec<BuiltinPlugin>,
+    /// Per-plugin options this project persists; absent options use their defaults.
+    #[serde(default)]
+    pub plugin_settings: PerPluginSettings,
 }
 
 /// One built-in plugin and whether this project keeps it on.
@@ -97,6 +100,7 @@ pub fn build_marketplace_view(
         catalog_url,
         plugins,
         builtins: Vec::new(),
+        plugin_settings: settings.plugin_settings.clone(),
     }
 }
 

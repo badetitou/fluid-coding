@@ -96,6 +96,10 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/plugins", get(plugins::list))
         .route("/tool-servers", get(plugins::tool_servers))
         .route("/plugins/marketplace", get(plugins::view))
+        .route(
+            "/plugins/settings",
+            get(plugins::settings).put(plugins::update_settings),
+        )
         .route("/plugins/{id}/install", post(plugins::install))
         .route("/plugins/{id}/enable", post(plugins::enable))
         .route("/plugins/{id}/disable", post(plugins::disable))

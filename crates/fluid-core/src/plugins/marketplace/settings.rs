@@ -31,7 +31,7 @@ pub struct PluginSettings {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PerPluginSettings {
-    #[serde(default, skip_serializing_if = "StructureSettings::is_default")]
+    #[serde(default)]
     pub structure: StructureSettings,
 }
 

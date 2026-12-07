@@ -7,8 +7,8 @@ use axum::{
 };
 
 use fluid_core::{
-    MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PluginRegistryView,
-    PluginToggle,
+    MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PerPluginSettings,
+    PluginRegistryView, PluginToggle,
 };
 
 use super::review_tabs::project_root;
@@ -47,6 +47,25 @@ async fn active_root(state: &AppState) -> Result<std::path::PathBuf, ApiError> {
 pub(super) async fn view(State(state): State<AppState>) -> Result<Json<MarketplaceView>, ApiError> {
     let root = active_root(&state).await?;
     Ok(Json(marketplace::view(root).await?))
+}
+
+/// `GET /api/plugins/settings`.
+pub(super) async fn settings(
+    State(state): State<AppState>,
+) -> Result<Json<PerPluginSettings>, ApiError> {
+    let root = active_root(&state).await?;
+    Ok(Json(marketplace::plugin_settings(root).await?))
+}
+
+/// `PUT /api/plugins/settings`.
+pub(super) async fn update_settings(
+    State(state): State<AppState>,
+    Json(settings): Json<PerPluginSettings>,
+) -> Result<Json<PerPluginSettings>, ApiError> {
+    let root = active_root(&state).await?;
+    Ok(Json(
+        marketplace::update_plugin_settings(root, settings).await?,
+    ))
 }
 
 /// `POST /api/plugins/{id}/install`.

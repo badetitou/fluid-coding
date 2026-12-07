@@ -184,6 +184,7 @@ fn view_merges_catalog_installs_and_switches() {
     let catalog = parse_plugin_catalog(CATALOG).expect("fixture parses");
     let mut settings = PluginSettings::default();
     settings.set_enabled("session-digest", false);
+    settings.set_show_all_nodes(true);
     let installed = BTreeMap::from([
         ("core-structure".to_string(), "1.2.0".to_string()),
         ("session-digest".to_string(), "0.3.1".to_string()),
@@ -199,6 +200,7 @@ fn view_merges_catalog_installs_and_switches() {
     assert!(view.plugins[0].installed && view.plugins[0].enabled);
     assert_eq!(view.plugins[1].installed_version.as_deref(), Some("0.3.1"));
     assert!(view.plugins[1].installed && !view.plugins[1].enabled);
+    assert!(view.plugin_settings.structure.show_all_nodes);
 
     let none_installed = build_marketplace_view(None, &catalog, &settings, &BTreeMap::new());
     assert!(
