@@ -29,4 +29,16 @@
 
 .changed-since { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--amber-dim); color: var(--amber); font: var(--fs-sm) var(--font-ui); }
 
+/* Narrow: one column, so the files panel gets the full width; the summary is one row, the legend is dropped
+   (the bar and the count stay) and the changed-again strip is a single line. */
+@media (max-width: 720px) {
+  .changes-layout { grid-template-columns: minmax(0, 1fr); }
+  .files-panel .file-list { max-height: 45vh; }
+  .progress-summary { gap: 6px; padding: 8px 12px; }
+  .progress-head { flex-wrap: nowrap; }
+  .progress-legend { display: none; }
+  .changed-since { flex-wrap: nowrap; padding: 4px 12px; }
+  .changed-since span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 @media (prefers-reduced-motion: reduce) { .progress-bar i { transition: none; } }

@@ -152,7 +152,11 @@ export function isShortcutBlocked(event: {
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
+  repeat?: boolean;
+  /** A dialog or menu is open: the key belongs to it. */
+  overlayOpen?: boolean;
 }): boolean {
+  if (event.repeat || event.overlayOpen) return true;
   if (event.metaKey || event.ctrlKey || event.altKey) return true;
   const target = event.target as { tagName?: string; type?: string; isContentEditable?: boolean } | null;
   const tag = target?.tagName?.toLowerCase();
