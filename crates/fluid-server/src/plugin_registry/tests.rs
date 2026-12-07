@@ -207,3 +207,20 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
     assert_eq!(refused.len(), 1);
     assert_eq!(refused[0].code, PluginRefusalCode::DuplicateId);
 }
+
+#[test]
+fn switching_linked_tests_off_removes_it_and_leaves_the_other_analyses() {
+    let off = BTreeSet::from(["linked-tests".to_string()]);
+    let (registry, refused, _) = installed::build_in(
+        None,
+        Some(crate::analysis_plugins::standalone_analyses()),
+        builtin_workspaces(),
+        &off,
+        &[],
+        None,
+        None,
+    );
+    assert!(refused.is_empty(), "{refused:?}");
+    assert_eq!(registry.ids(PluginKind::Analysis), ["model", "structure"]);
+    assert!(registry.analysis("linked-tests").is_none());
+}

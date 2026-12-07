@@ -2,13 +2,13 @@
 //! reviewer has seen (#290, ADR-0066). Wording is binding: "linked tests found", "none linked:
 //! unknown", never "untested"; a path that holds a name-matched edge is labelled "approximate".
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use fluid_core::{
     AnalysisState, CURRENT_CONTRACT_VERSION, PluginHost, PluginKind, PluginManifest,
     PluginPermission, PluginResult, PluginRuntime, ReviewState, ReviewStatus,
 };
-use model_factory::core::Model;
+use model_factory::core::{EntityId, Model};
 use serde_json::{Value, json};
 
 use crate::linked_tests::{
@@ -79,16 +79,28 @@ fn rank(linked: bool, status: Option<ReviewStatus>) -> u8 {
     }
 }
 
+/// Why a changed key has no row, so `total` is explained.
+enum Skip {
+    NotInModel,
+    TestCode,
+    /// A class or module whose own members are in the list: they carry the answer.
+    Container,
+}
+
 fn row(
     model: &Model,
     walk: &TestWalk,
     key: &str,
     status: &HashMap<&str, ReviewStatus>,
     reviewed: bool,
-) -> Option<Row> {
-    let entity = model.by_key(key)?;
+    containers: &HashSet<EntityId>,
+) -> Result<Row, Skip> {
+    let entity = model.by_key(key).ok_or(Skip::NotInModel)?;
     if in_tests(entity) {
-        return None;
+        return Err(Skip::TestCode);
+    }
+    if containers.contains(&entity.id()) {
+        return Err(Skip::Container);
     }
     let path = entity.file().unwrap_or_default().to_string();
     let seen = reviewed.then(|| {
@@ -100,13 +112,13 @@ fn row(
     let link: Option<&TestLink> = walk.link(model, key);
     let (found, test, hops, edges) = match link {
         Some(link) => (
-            "found",
+            "linked tests found",
             Value::from(format!("{} ({})", link.test, link.test_file)),
             Value::from(link.hops),
             Value::from(if link.approximate {
                 "approximate"
             } else {
-                "exact"
+                "resolved"
             }),
         ),
         None => (
@@ -125,7 +137,7 @@ fn row(
         edges,
         seen.map_or(Value::Null, |s| Value::from(status_word(s))),
     ];
-    Some(Row {
+    Ok(Row {
         rank: rank(link.is_some(), seen),
         path,
         name: entity.name().to_string(),
@@ -164,10 +176,30 @@ pub fn linked_tests_report(
                 .collect()
         })
         .unwrap_or_default();
-    let mut rows: Vec<Row> = changed
+    let containers: HashSet<EntityId> = changed
         .iter()
-        .filter_map(|key| row(model, &walk, key, &status, review.is_some()))
+        .filter_map(|key| model.by_key(key))
+        .flat_map(|entity| entity.ancestors().map(|ancestor| ancestor.id()))
         .collect();
+    let mut rows: Vec<Row> = Vec::new();
+    let (mut missing, mut tests, mut grouped) = (0usize, 0usize, 0usize);
+    for key in changed {
+        match row(model, &walk, key, &status, review.is_some(), &containers) {
+            Ok(row) => rows.push(row),
+            Err(Skip::NotInModel) => missing += 1,
+            Err(Skip::TestCode) => tests += 1,
+            Err(Skip::Container) => grouped += 1,
+        }
+    }
+    let skipped = missing + tests + grouped;
+    if skipped > 0 {
+        tracing::debug!(
+            missing,
+            tests,
+            grouped,
+            "linked tests: changed keys without a row"
+        );
+    }
     rows.sort_by(|a, b| (a.rank, &a.path, &a.name).cmp(&(b.rank, &b.path, &b.name)));
     let total = rows.len();
     let linked = rows.iter().filter(|r| r.rank >= 2).count();
@@ -189,6 +221,10 @@ pub fn linked_tests_report(
             "testFiles": walk.test_files,
             "shown": rows.len(),
             "total": total,
+            "skipped": skipped,
+            "skippedNotInModel": missing,
+            "skippedTestCode": tests,
+            "skippedContainers": grouped,
             "linkedFound": linked,
             "noneLinked": total - linked,
             "unviewedNoneLinked": if review.is_some() { Some(unseen_none) } else { None },

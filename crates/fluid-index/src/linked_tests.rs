@@ -17,7 +17,7 @@ use model_factory::{
 pub const MAX_TEST_HOPS: u32 = 3;
 
 /// The path rule, quoted in the result so a reader can see what "test code" meant.
-pub const TEST_RULE: &str = "a file is test code when a directory is test, tests, spec, specs, __tests__ or ends in -Test/-Tests, or its name is test_*, *_test, *_spec, *Test, *Tests, *.test.* or *.spec.*";
+pub const TEST_RULE: &str = "a file is test code when a directory is test, tests, testing, spec, specs, __tests__ or ends in -Test/-Tests (not under src/main), or its name is test_*, *_test, *_tests, *_spec, *Test, *Tests, *TestCase, *Spec, *IT, *ITCase, *.test.* or *.spec.*";
 
 /// Whether a repository-relative path (`/` separated) is test code under `TEST_RULE`.
 pub fn is_test_path(path: &str) -> bool {
@@ -29,11 +29,13 @@ pub fn is_test_path(path: &str) -> bool {
         let lower = part.to_ascii_lowercase();
         matches!(
             lower.as_str(),
-            "test" | "tests" | "spec" | "specs" | "__tests__"
+            "test" | "tests" | "testing" | "spec" | "specs" | "__tests__"
         ) || lower.ends_with("-test")
             || lower.ends_with("-tests")
     };
-    if parts.iter().any(directory) {
+    // Production code of a test library (`spring-boot-test/src/main/...`) is not test code.
+    let in_main = parts.windows(2).any(|pair| pair == ["src", "main"]);
+    if !in_main && parts.iter().any(directory) {
         return true;
     }
     let lower = name.to_ascii_lowercase();
@@ -44,8 +46,20 @@ pub fn is_test_path(path: &str) -> bool {
     let lower_stem = stem.to_ascii_lowercase();
     lower_stem.starts_with("test_")
         || lower_stem.ends_with("_test")
+        || lower_stem.ends_with("_tests")
         || lower_stem.ends_with("_spec")
-        || (stem.len() > 4 && (stem.ends_with("Test") || stem.ends_with("Tests")))
+        || (stem.len() > 4
+            && ["Test", "Tests", "TestCase", "ITCase", "Spec"]
+                .iter()
+                .any(|suffix| stem.ends_with(suffix) && stem.len() > suffix.len()))
+        || ends_in_it(stem)
+}
+
+/// `FooIT`: an upper-case `IT` right after a lower-case letter (not `EDIT`, not `IT`).
+fn ends_in_it(stem: &str) -> bool {
+    stem.strip_suffix("IT")
+        .and_then(|head| head.chars().last())
+        .is_some_and(|c| c.is_ascii_lowercase())
 }
 
 /// How a changed entity is reached by test code.

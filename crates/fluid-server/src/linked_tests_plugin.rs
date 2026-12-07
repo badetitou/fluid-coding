@@ -36,7 +36,10 @@ impl LinkedTestsPlugin {
         };
         let Some(changed) = impact.impact.map(|impact| impact.changed_entities) else {
             let problem = impact.header.problem;
-            let data = serde_json::to_value(problem).unwrap_or_default();
+            let data = serde_json::to_value(problem).unwrap_or_else(|error| {
+                tracing::warn!(%error, "linked-tests: the problem could not be serialized");
+                serde_json::Value::Null
+            });
             return Ok(PluginResult { state, data });
         };
         let Snapshot::Ready { index, .. } = self.model.snapshot().await else {
