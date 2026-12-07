@@ -1,0 +1,358 @@
+# ADR-0066 — Review plugin contract: result shapes, review input, built-in first
+
+- Status: accepted
+- Date: 2026-12-07
+- Deciders: Benoit
+- Builds on: ADR-0064 (kernel ports), ADR-0060 (marketplace), ADR-0065 (review progress state, see
+  `ADR-0065-review-progress-state.md`). Epic #283, plan `docs/plans/review-plugins.md`, mockup
+  `docs/design/review-plugins-mockup.html`.
+
+## Context
+
+The review page is to be built from small Analysis plugins (change shape by cell, blast radius, linked tests,
+noise filter, finding ledger). Today a plugin can answer a `metrics` card, a `table` or a JSON tree
+(`process-plugins.md`, "Display shapes"), and `analysis/run` carries only `result, base, root, changedPaths,
+modelSnapshot`. That is too little in four places:
+
+- nothing draws a partition of the change (by layer, then cell) with a progress roll-up;
+- nothing anchors a chip or a fold to a diff line, and nothing carries a finding with its source rule;
+- a plugin cannot see what the reviewer already viewed;
+- the impact answer drops the true total at its 1,000 cap, counts every entity of a delete-only file as
+  changed, and says nothing of how an edge was found.
+
+The Model is read through `modelSnapshot` by process and wasm plugins, but there is no permission for graph
+edges, relation kinds or the test layer (`model:read` does not exist).
+
+## Decision
+
+### 1. Three new display shapes
+
+They are optional, like `metrics` and `table`: the kernel does not read `data`, the web `plugin-result`
+renderer draws them, and a shape that breaks a rule is drawn as the JSON tree. Extra keys stay under "Raw
+data". Wire types are in Rust (`fluid-core`, ts-rs), zod in `packages/contracts`, fixtures in
+`fixtures/contracts/`.
+
+Common rules for all three:
+
+- **Truncation is always counted.** Every list that can be cut carries `shown` and `total` (`shown` is the
+  array length). The UI prints "N of M" whenever `shown < total`, and never a bare list.
+- **Absence is "none found"**, never "none". An empty list is a valid answer and states what was searched in
+  `scope` (a short string, for example `"3 hops, name-matched edges included"`); the UI prints
+  "none found" plus the scope. It must not claim "no callers", "untested" or "no problem".
+- **Approximate is a flag, not a tone.** Anything derived from name matching, a heuristic path rule or a
+  partial index sets `approximate: true`. `approximate: true` forbids `confidence: "exact"`.
+- Paths are repository-relative with `/`. Entity keys are Model entity keys (valid for `Model::by_key`).
+- Text is clipped by the renderer (labels 80 characters, `detail` 500).
+
+#### `groups`
+
+A partition of the changed entities: layer, then cell. A changed entity is in exactly one cell; a cell is in
+exactly one layer. Entities the Structure rules cannot place go in the cell `unplaced`, never dropped. Connected
+components are not a valid default grouping.
+
+```json
+{
+  "view": "groups",
+  "by": ["layer", "cell"],
+  "scope": "changed entities against main",
+  "counts": { "files": 4, "entities": 11 },
+  "progress": { "files": { "viewed": 2, "skimmed": 1, "changed": 0, "unviewed": 1, "total": 4 }, "entities": { "viewed": 6, "skimmed": 3, "changed": 0, "unviewed": 2, "total": 11 } },
+  "layers": [
+    {
+      "id": "domain",
+      "label": "domain",
+      "counts": { "files": 4, "entities": 11 },
+      "progress": { "files": { "viewed": 2, "skimmed": 1, "changed": 0, "unviewed": 1, "total": 4 }, "entities": { "viewed": 6, "skimmed": 3, "changed": 0, "unviewed": 2, "total": 11 } },
+      "cellsShown": 1,
+      "cellsTotal": 1,
+      "cells": [
+        {
+          "id": "domain:session",
+          "label": "session",
+          "counts": { "files": 4, "entities": 11 },
+          "progress": { "files": { "viewed": 2, "skimmed": 1, "changed": 0, "unviewed": 1, "total": 4 }, "entities": { "viewed": 6, "skimmed": 3, "changed": 0, "unviewed": 2, "total": 11 } },
+          "files": [
+            { "path": "src/session/rotate.ts", "entities": 4, "state": "viewed" }
+          ],
+          "filesShown": 1,
+          "filesTotal": 4
+        }
+      ]
+    }
+  ],
+  "layersTotal": 1
+}
+```
+
+Invariants:
+
+- `progress` (on the top level, each layer and each cell) carries two counts of the same statuses, `files` and
+  `entities`, each `{ viewed, skimmed, changed, unviewed, total }`. The status keys are exactly those of
+  ADR-0065 (`unviewed`, `viewed`, `skimmed`, `changed`, the last meaning "changed since viewed"); there is no
+  other spelling. An entity inherits the status of its file, as in ADR-0065's roll-ups, so the two ADRs agree.
+- Each of the two counts sums to its `total`; `progress.files.total == counts.files` and
+  `progress.entities.total == counts.entities`; a layer's progress is the sum of its cells' for both counts, and
+  the top level is the sum of its layers'. Without `review_state` the whole `progress` object is absent at every
+  level, not zero.
+- A file appears in one cell only: the cell owning most of its changed entities, ties to the lexicographically
+  first cell id. `files[].entities` counts the changed entities in that file.
+- Deleted files are not listed in `files`; they are reported apart by the impact answer (`deletedFiles`).
+- Order: layers in Structure layer order, cells by unviewed count descending then id, files by path.
+
+#### `annotations`
+
+Chips and fold ranges anchored on diff lines of one file each.
+
+```json
+{
+  "view": "annotations",
+  "scope": "callers within 3 hops",
+  "annotations": [
+    {
+      "id": "radius:rotate.ts:31",
+      "path": "src/session/rotate.ts",
+      "side": "new",
+      "line": 31,
+      "kind": "chip",
+      "label": "3 reached, 2 unviewed",
+      "detail": "routes.login, routes.refresh, jobs.sweep",
+      "confidence": "likely",
+      "approximate": true,
+      "source": "blast-radius"
+    },
+    {
+      "id": "noise:login.tsx:10",
+      "path": "src/login.tsx",
+      "side": "new",
+      "line": 10,
+      "endLine": 24,
+      "kind": "fold",
+      "label": "Rename SessionStore to SessionRepo",
+      "foldReason": "rename",
+      "confidence": "exact",
+      "approximate": false,
+      "source": "noise-filter"
+    }
+  ],
+  "shown": 2,
+  "total": 2
+}
+```
+
+- `kind` is `chip` (one line) or `fold` (`line..endLine` inclusive, `endLine >= line`, `foldReason` one of
+  `rename`, `move`, `deletion`, `format`). `side` is `new` or `old` (a deleted line has no new line number).
+- `confidence` is `exact`, `likely` or `low`. A fold is offered only when the plugin is certain the hunk is
+  noise; a mixed hunk stays unfolded. A `fold` with `confidence` other than `exact` is drawn open.
+- `source` is the plugin's own id for the annotation producer; the UI shows it on hover and groups by it.
+- `id` is unique inside the answer and stable across runs for the same anchor and kind, so the UI can keep
+  dismissals.
+- Anchors that fall outside the diff the UI shows are listed in the file's header, not dropped.
+
+#### `findings`
+
+An annotation plus its source rule, for AI and rule findings. It is what the Finding Ledger reads and writes.
+
+```json
+{
+  "view": "findings",
+  "scope": "agent review of 14 files, 3 rules",
+  "findings": [
+    {
+      "id": "f-7c1d",
+      "path": "src/session/rotate.ts",
+      "side": "new",
+      "line": 31,
+      "kind": "chip",
+      "label": "Expired session is rotated, not rejected",
+      "detail": "The agent wrote a failing test; it fails here and passes on main.",
+      "confidence": "exact",
+      "approximate": false,
+      "source": "agent",
+      "rule": "agent.correctness",
+      "ruleSummary": "Behaviour differs from the stated intent of the change",
+      "state": "verified",
+      "repeatKey": "agent.correctness:rotateSession:expired-rotated"
+    }
+  ],
+  "shown": 1,
+  "total": 38,
+  "rules": [
+    { "rule": "agent.correctness", "shown": 1, "total": 12 }
+  ]
+}
+```
+
+- `rule` is a stable id (`<producer>.<name>`); `ruleSummary` is one line, at most 120 characters, shown with
+  every finding so the reader knows what is being claimed.
+- `state`: `verified` (a test or a deterministic check reproduced it), `grounded` (it cites code or a graph
+  fact the kernel can check, such as an import edge), `unverified` (a model claim with neither). A producer
+  never upgrades its own state without the evidence; the label for `unverified` is "unverified", not "possible".
+- `repeatKey` identifies the same underlying problem across files and runs (same rule, same pattern). The UI
+  collapses findings with the same `repeatKey` into one with "x N repeats"; `total` counts all, `shown` the
+  distinct ones.
+- `rules` gives `shown` and `total` per rule, so "top 30 per rule are listed, the rest stay counted" is visible.
+- Order is by `state` (verified, grounded, unverified), then rule trust (ledger, not the plugin), then path.
+
+#### Size limits
+
+Added next to `PLUGIN_VIEW_LIMITS` in `packages/contracts/src/analysis-result.ts` (and mirrored in Rust where
+the kernel validates):
+
+| Limit | Value |
+| --- | --- |
+| `groupLayers` | 20 |
+| `groupCells` (all layers) | 500 |
+| `groupFiles` (per cell) | 200 |
+| `annotations` (per answer) | 5,000 |
+| `annotationsPerFile` | 200 |
+| `findings` (per answer) | 2,000 |
+| `findingsPerRule` | 30 |
+| `labelChars` / `detailChars` / `ruleSummaryChars` | 80 / 500 / 120 |
+
+Beyond the limit the renderer cuts and prints "Showing the first N of M"; the plugin should cut first and
+send `total`. The whole `data` still has to fit `maxOutputBytes`. Paging of lists over 100 rows is a later
+contract, not part of this ADR.
+
+### 2. `review_state` input
+
+`AnalysisRequest` gains `review_state: Option<ReviewState>`, built by `.with_review(...)`. The type is the one
+defined by ADR-0065 (`ADR-0065-review-progress-state.md`); this ADR does not restate its fields, only how it
+travels.
+
+- **Read-only.** A plugin never writes review state. There is no method for it; marks are changed by the web
+  through the kernel's review-state API. A plugin that wants to record something (a finding verdict) writes
+  its own repository file through the permissions it already has.
+- **`None` means no review.** The working tree against `HEAD` has no review key, so `review_state` is absent
+  and plugins must still answer.
+- **Process runtime**: `analysis/run` params gain `reviewState` (camelCase, JSON, inline), omitted when
+  there is none:
+
+  ```json
+  {"jsonrpc":"2.0","id":2,"method":"analysis/run","params":{
+    "result":"linked-tests.report","root":"/work/repo","base":"main",
+    "changedPaths":["src/a.rs"],"modelSnapshot":"/work/repo/.fluid-coding/cache/model/snapshot-...json",
+    "reviewState":{ "...": "shape of ADR-0065" }}}
+  ```
+- **Wasm runtime**: `RunParams` gains `review_state: Option<&RawValue>` (`skip_serializing_if` none), inline
+  like `modelSnapshot`. It counts toward `maxInputBytes`; a review over the cap makes the call fail with
+  `wasm_input`, as a large snapshot does, and is logged. The kernel does not truncate it silently.
+- **Cache key**: a built-in or process answer that depends on `review_state` must not be served from a cache
+  keyed on `base` alone. The kernel includes `revision`, the integer ADR-0065 puts in the
+  `GET /api/review/state` answer (it rises by one per accepted `PUT`; the same number is the `ifRevision` of a
+  `PUT`), in the key. If ADR-0065 renames it, this follows.
+- The kernel does not interpret a plugin's use of the input; a plugin that ignores it still works.
+
+### 3. Impact answer additions
+
+`structure.impact` (`docs/contracts/structure.md`) gains, in the `impact` object:
+
+```json
+{
+  "impact": {
+    "base": "HEAD",
+    "changedFiles": 2,
+    "changedEntities": ["..."],
+    "changedCells": ["domain:diff"],
+    "impactedCells": [{ "id": "infrastructure:fluid-index.changes", "distance": 1 }],
+    "reached": [{ "key": "...", "name": "detects_added_files", "cell": "domain:diff", "distance": 1 }],
+    "reachedTotal": 1840,
+    "deletedFiles": ["src/old/session_store.rs"],
+    "unplacedKeys": []
+  }
+}
+```
+
+- `reachedTotal`: the true count of reached entities before the 1,000 cap. `reached.length <= 1000` and
+  `reached.length <= reachedTotal`; the UI says "1,000 of 1,840 reached". It is optional on read for old
+  fixtures only; the kernel always sends it.
+- `deletedFiles`: repository-relative paths of files in the change that only lost lines or were removed.
+  Their entities are no longer put in `changedEntities` (today every entity of a file that only lost lines
+  counts as changed, up to 17% of changed entities on large changes). A file with both added and removed
+  lines keeps its added-line entities as changed and is not listed.
+- **Future field, upstream ask to `structure-model`**: the relation kind per reached entity (`calls`,
+  `typeUse`, `fieldAccess`, ...). It is not returned today and is recorded as `reached[].relation`, optional.
+  Until it exists, no UI says "caller" with certainty: the label is "reached" with the distance. Adding the
+  field later is additive and needs a fixture update only.
+- **Edge precision flag** (`reached[].approximate`, optional, default false) is the same upstream family: it
+  is set once Structure reports that an edge came from name matching. Until then the kernel cannot know, so
+  the blast-radius plugin sets `approximate: true` on every chip it derives from `reached` (labelling rule 1).
+
+Rust: `StructureImpact` in `crates/fluid-core/src/structure_view.rs`; regenerate with `pnpm contracts:gen`.
+
+### 4. First plugins are built-in native analyses
+
+The first review plugins are **built-in native Analysis plugins** (runtime `native`, ADR-0064), registered
+through the same registry call as `model` and `structure`. Reason: they need the Model's graph, relation data
+and test layer, and no permission grants that to a process or wasm plugin yet (`model:read` does not exist;
+the permissions are `workspace:read`, `workspace:write`, `tasks:read`, `network:out`, `process:spawn`).
+
+- A built-in answers the same `{ state, data }` with the same display shapes, so moving it is mechanical.
+- A built-in must not use a private channel a plugin could not use later: it takes `AnalysisRequest`
+  (including `review_state`) and returns `AnalysisOutput::Plugin`-shaped data.
+- Once `model:read` exists (its own ADR: what it exposes, how the snapshot is bounded), each built-in may be
+  extracted to a process or wasm plugin without changing its result names or shapes.
+- Built-ins are listed in the marketplace and can be switched off per project (ADR-0060, PR #282).
+
+### 5. Labelling rules (binding for every review plugin and its UI)
+
+1. An edge from name matching is `approximate: true` and drawn with the label "approximate". An edge from an
+   import, a SCIP index or a resolved symbol is exact.
+2. Truncation is shown as "N of M", never as a silent cut (shown and total on every list).
+3. Absence is "none found" (with `scope`), never "none". "No linked test" reads "none found: unknown, not
+   untested".
+4. A finding shows its state (`verified`, `grounded`, `unverified`) and rule summary every time.
+5. `indexing`, `failed` and `unsupported` are handled by the kernel before the plugin runs; a plugin never
+   fills them with an empty result.
+
+## Consequences
+
+- **Process runtime** (`process_plugin/analysis.rs`): `analysis/run` params gain `reviewState`;
+  `docs/contracts/process-plugins.md` documents it and the three shapes. Plugins that ignore both still work.
+- **Wasm runtime** (`wasm_plugin/analysis.rs`): `RunParams` gains `review_state`; counts toward
+  `maxInputBytes`; `docs/contracts/wasm-plugins.md` documents it. The reference module `ref-analysis` is not
+  required to use it.
+- **Web**: the `plugin-result` renderer learns three shapes through lazy views under `pages/pluginResult/`
+  (bundle budget applies). Diff chips and folds change the diff view and go through the designer and the
+  adversarial reviewer.
+- **Kernel**: the review-state service (ADR-0065) feeds `AnalysisRequest`; the impact fix (#287) lands the
+  `reachedTotal` and `deletedFiles` fields.
+- **Upstream (not blocking)**: relation kind and a name-matching flag per reached entity in `structure-model`;
+  the `test` layer for Java and Pharo.
+- Deferred: `model:read`, paging, long jobs with progress over SSE.
+
+## What issue #289 must add
+
+Rust (`crates/fluid-core`, camelCase serde, ts-rs, wasm32-clean):
+
+- `PluginGroups`, `GroupLayer`, `GroupCell`, `GroupFile`, `GroupCounts`, `GroupProgress` (shape `groups`; `GroupProgress` has `files` and `entities`, each a
+  `StatusCounts { viewed, skimmed, changed, unviewed, total }`, keys as ADR-0065's `FileStatus`).
+- `PluginAnnotations`, `Annotation`, `AnnotationKind` (`chip`, `fold`), `AnnotationSide` (`new`, `old`),
+  `FoldReason`, `Confidence` (`exact`, `likely`, `low`).
+- `PluginFindings`, `Finding` (annotation fields flattened plus `rule`, `rule_summary`, `state`,
+  `repeat_key`), `FindingState` (`verified`, `grounded`, `unverified`), `RuleCount`.
+- `AnalysisRequest.review_state: Option<ReviewState>` and `with_review`; `ReviewState` is imported from the
+  ADR-0065 issue (#286), not redefined.
+- `StructureImpact` additions: `reached_total`, `deleted_files` (and optional `relation`, `approximate` on a
+  reached entity, unused until upstream).
+- Runtimes: `review_state` in `process_plugin/analysis.rs` params and `wasm_plugin/analysis.rs` `RunParams`,
+  with tests that it is sent when present and omitted when absent.
+
+TypeScript (`packages/contracts/src`):
+
+- Zod: `pluginGroupsSchema`, `pluginAnnotationsSchema`, `pluginFindingsSchema` (with the invariants above:
+  `progress` sums for both `files` and `entities`, `endLine >= line`, `approximate` implies not `exact`, `shown <= total`), and `reached`
+  additions in `structure.ts`.
+- `PLUGIN_VIEW_LIMITS` extended with the limits table.
+- Generated types via `pnpm contracts:gen`; CI rejects drift.
+
+Fixtures (`fixtures/contracts/`, read by the Rust and TypeScript tests):
+
+- extend `plugin-result-views.json` with valid and invalid cases for each new shape (a group whose progress
+  does not add up, a fold with `endLine < line`, an approximate `exact` annotation, an unknown `state`,
+  `shown > total`, an empty list with `scope`);
+- extend `structure-impact.json` with `reachedTotal` over `reached.length` and a non-empty `deletedFiles`;
+- an `analysis-run-review.json` request fixture for the process and wasm params with and without
+  `reviewState`.
+
+Also update `docs/contracts/process-plugins.md`, `docs/contracts/wasm-plugins.md` and
+`docs/contracts/structure.md`.
