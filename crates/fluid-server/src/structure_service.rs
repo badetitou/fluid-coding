@@ -4,14 +4,14 @@
 //! generation from the same `Model` `ModelService` holds, and the impact once per generation and base.
 //! A Model that is still indexing or failed answers a typed state instead of an error.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use fluid_core::{
     StructureGraphResponse, StructureHeader, StructureImpactResponse, StructureMatrixResponse,
     StructureProblem, StructureState,
 };
-use fluid_index::{ChangeSet, StructureAnalysis, structure_header};
-use tokio::sync::Mutex;
+use fluid_index::{ChangeSet, StructureAnalysis, read_plugin_settings, structure_header};
+use tokio::sync::{Mutex, RwLock};
 
 use crate::{
     AppState,
@@ -21,11 +21,15 @@ use crate::{
 #[derive(Default)]
 pub(crate) struct StructureService {
     cache: Mutex<Cache>,
+    /// The workspace whose `.fluid/plugins.json` holds the show-all choice. `None` keeps the caps.
+    settings_root: RwLock<Option<PathBuf>>,
 }
 
 #[derive(Default)]
 struct Cache {
     generation: String,
+    /// The graph mode the cached analysis was computed in.
+    show_all_nodes: bool,
     analysis: Option<Arc<StructureAnalysis>>,
     impacts: HashMap<String, Arc<StructureImpactResponse>>,
 }
@@ -50,6 +54,30 @@ fn poisoned(generation: &str) -> StructureHeader {
 }
 
 impl StructureService {
+    /// Points Structure at the workspace whose settings hold the show-all choice; `None` keeps the caps.
+    pub(crate) async fn follow(&self, workspace: Option<PathBuf>) {
+        *self.settings_root.write().await = workspace;
+    }
+
+    /// The project's show-all choice, read from `.fluid/plugins.json` on every request, so a change
+    /// takes effect at the next answer. An unreadable file keeps the caps and is logged.
+    async fn show_all_nodes(&self) -> bool {
+        let Some(root) = self.settings_root.read().await.clone() else {
+            return false;
+        };
+        match tokio::task::spawn_blocking(move || read_plugin_settings(&root)).await {
+            Ok(Ok(settings)) => settings.show_all_nodes(),
+            Ok(Err(error)) => {
+                tracing::warn!(message = %error.message, "structure show-all setting unreadable; keeping the cap");
+                false
+            }
+            Err(error) => {
+                tracing::error!(%error, "structure show-all setting read stopped; keeping the cap");
+                false
+            }
+        }
+    }
+
     async fn ready(&self, model: &ModelService) -> Result<Ready, Box<StructureHeader>> {
         let (generation, index) = match model.snapshot().await {
             Snapshot::Indexing { generation } => {
@@ -74,9 +102,11 @@ impl StructureService {
             }
             Snapshot::Ready { generation, index } => (generation, index),
         };
+        let show_all = self.show_all_nodes().await;
         {
             let cache = self.cache.lock().await;
             if cache.generation == generation
+                && cache.show_all_nodes == show_all
                 && let Some(analysis) = &cache.analysis
             {
                 return Ok(Ready {
@@ -89,7 +119,7 @@ impl StructureService {
         let (wanted, shared) = (generation.clone(), index.clone());
         let computed = tokio::task::spawn_blocking(move || {
             let index = shared.lock().ok()?;
-            Some(StructureAnalysis::compute(&index, &wanted, false))
+            Some(StructureAnalysis::compute(&index, &wanted, show_all))
         })
         .await;
         let Ok(Some(analysis)) = computed else {
@@ -100,6 +130,7 @@ impl StructureService {
         let mut cache = self.cache.lock().await;
         *cache = Cache {
             generation: generation.clone(),
+            show_all_nodes: show_all,
             analysis: Some(analysis.clone()),
             impacts: HashMap::new(),
         };
@@ -187,6 +218,7 @@ pub(crate) async fn review_base(state: &AppState) -> Option<String> {
 
 impl StructureService {
     /// The cached analysis of the current Model generation with its Model, without computing anything.
+    /// The graph mode is not checked: the placement it serves is the same in either mode.
     async fn cached(&self, model: &ModelService) -> Option<(Shared, Arc<StructureAnalysis>)> {
         let Snapshot::Ready { generation, index } = model.snapshot().await else {
             return None;
