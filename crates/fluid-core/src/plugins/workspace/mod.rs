@@ -86,7 +86,8 @@ pub struct CheckoutState {
 pub trait WorkspacePort: Send + Sync {
     fn manifest(&self) -> PluginManifest;
 
-    /// Repo-prefixed changed paths of every repo of the project. With `base`, committed work since
+    /// Changed paths of every repo of the project, in the legacy key-prefixed form (`<key>/<path>`);
+    /// only counts read it. `diffs` is the form that matches the Model (active repo unprefixed). With `base`, committed work since
     /// that ref is included. Problems become warnings, never files.
     fn changed_files(
         &self,

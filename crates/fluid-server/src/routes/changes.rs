@@ -72,8 +72,8 @@ mod tests {
     fn shared_changes_response_fixture_matches_the_rust_contract() {
         let response: ChangesResponse = serde_json::from_str(RESPONSE_FIXTURE).expect("fixture");
         assert_eq!(response.files.len(), 1);
-        assert_eq!(response.files[0].path, "repo/src/a/b/one.ts");
-        assert_eq!(response.tree[0].label, "repo/src/a/b/");
+        assert_eq!(response.files[0].path, "src/a/b/one.ts");
+        assert_eq!(response.tree[0].label, "src/a/b/");
         assert_eq!(
             response.tree[0].children[0].status,
             Some(fluid_core::DiffStatus::Modified)

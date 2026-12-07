@@ -47,8 +47,8 @@ describe('change brief fixture', () => {
 describe('changes response fixture', () => {
   it('parses both modes from the same shared answer as the Rust contract', () => {
     const response = changesResponseSchema.parse(loadFixture('changes-response.json'));
-    expect(response.files[0]?.path).toBe('repo/src/a/b/one.ts');
-    expect(response.tree[0]?.label).toBe('repo/src/a/b/');
+    expect(response.files[0]?.path).toBe('src/a/b/one.ts');
+    expect(response.tree[0]?.label).toBe('src/a/b/');
     expect(response.tree[0]?.children[0]?.status).toBe('modified');
     expect(response.files).toHaveLength(response.tree[0]?.files ?? 0);
   });

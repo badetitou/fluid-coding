@@ -60,6 +60,16 @@ Every wire field is camelCase. Enums are lower-camel strings:
 
 Facts are deterministic; `intent` is an optional enrichment and never replaces evidence.
 
+## File paths
+
+One path form joins the diff, the Model, the review state and the analyses (#311): paths relative to the
+ACTIVE repo, the root of the Model and of the review worktree, with `/` separators and no prefix.
+`GET /api/changes` follows it (`src/a.ts`, not `app/src/a.ts`), so a chip, a mark or a progress row keyed by
+a Model path lands on the same file. Files of the other repos of a multi-repo project are
+`<repo key>/<path>` (outside the Model root, so nothing joins them); repos without a local checkout add no
+files. `/api/health` `changedFiles` and `WorkspacePort::changed_files` keep the older `<repo key>/<path>`
+form: they only count.
+
 ## MCP tools
 
 Every advertised tool is in `packages/contracts/src/mcp-tools.ts` (`mcpTools`). A test asserts that the

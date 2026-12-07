@@ -41,9 +41,9 @@ pub struct FileDiff {
     pub lines: Vec<DiffLine>,
 }
 
-/// Parses `git diff` output. `prefix` is prepended to each path: the repo's directory in the workspace
-/// root, so paths match the Model, the review state and every analysis (the one path form, #311). An
-/// empty prefix (a repo at the root) leaves the git path as it is.
+/// Parses `git diff` output. `prefix` is prepended to each path: empty for the active repo (the Model,
+/// the review state and every analysis are rooted there, #311), the repo key for any other repo. An
+/// empty prefix leaves the git path as it is.
 pub fn parse_unified_diff(patch: &str, prefix: &str) -> Vec<FileDiff> {
     let mut files: Vec<FileDiff> = Vec::new();
     let mut old_line = 0u32;
