@@ -230,6 +230,12 @@ function isEmptyTree(tree: TreeNode): boolean {
   return (tree.kind === 'object' || tree.kind === 'array') && tree.children.length === 0 && tree.hidden === 0;
 }
 
+/** The `total` a plugin sent beside a cut list (ADR-0066), when it is a sane count; else the rows held. */
+function declaredTotal(data: unknown, held: number): number {
+  const total = (data as { total?: unknown }).total;
+  return typeof total === 'number' && Number.isInteger(total) && total >= held ? total : held;
+}
+
 /**
  * Which shape `data` is drawn as: a valid `metrics` or `table` as such, nothing at all as empty, and
  * anything else (an unknown `view`, a malformed shape, free data) as a JSON tree. The result holds at
@@ -259,7 +265,7 @@ export function describeData(data: unknown): Display {
       kind: 'table',
       columns: columns.slice(0, width).map((column) => clip(column, CELL_LIMIT).text),
       rows: rows.slice(0, PLUGIN_VIEW_LIMITS.tableRows).map((row) => (width < row.length ? row.slice(0, width) : row)),
-      totalRows: rows.length,
+      totalRows: declaredTotal(data, rows.length),
       totalColumns: columns.length,
     };
   }

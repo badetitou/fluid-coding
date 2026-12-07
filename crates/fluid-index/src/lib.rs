@@ -30,6 +30,10 @@ pub use push::DEFAULT_BASE;
 pub use workspace_git::{GIT_WORKSPACE_ID, GitWorkspace, git_workspace_manifest};
 pub use worktree_list::linked_task_key;
 mod error;
+mod linked_tests;
+mod linked_tests_report;
+#[cfg(test)]
+mod linked_tests_tests;
 mod model_analysis;
 mod model_git;
 mod model_index;
@@ -45,6 +49,10 @@ mod structure_rules;
 mod structure_tests;
 mod structure_wire;
 
+pub use linked_tests::{MAX_TEST_HOPS, TEST_RULE, is_test_path};
+pub use linked_tests_report::{
+    LINKED_TESTS_PLUGIN_ID, MAX_LINKED_ROWS, linked_tests_plugin_manifest, linked_tests_report,
+};
 pub use structure_analysis::{
     STRUCTURE_PLUGIN_ID, StructureAnalysis, header as structure_header, structure_plugin_manifest,
 };

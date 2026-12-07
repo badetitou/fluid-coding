@@ -286,7 +286,14 @@ async fn a_project_without_a_catalog_has_an_empty_marketplace() {
     let builtins = view["builtins"].as_array().expect("builtins");
     assert!(builtins.iter().all(|b| b["enabled"] == true), "{view}");
     let ids: Vec<&str> = builtins.iter().filter_map(|b| b["id"].as_str()).collect();
-    for id in ["workspace:git", "forge:github", "model", "structure"] {
+    for id in [
+        "workspace:git",
+        "forge:github",
+        "model",
+        "structure",
+        "linked-tests",
+        "change-shape",
+    ] {
         assert!(ids.contains(&id), "{id} listed in {ids:?}");
     }
 

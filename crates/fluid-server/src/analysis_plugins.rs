@@ -141,6 +141,10 @@ pub(crate) fn builtin_analyses(
     vec![
         Arc::new(ModelPlugin::new(model.clone())),
         Arc::new(StructurePlugin::new(model.clone(), structure.clone())),
+        Arc::new(crate::linked_tests_plugin::LinkedTestsPlugin::new(
+            model.clone(),
+            structure.clone(),
+        )),
         Arc::new(crate::change_shape_plugin::ChangeShapePlugin::new(
             model.clone(),
             structure.clone(),
