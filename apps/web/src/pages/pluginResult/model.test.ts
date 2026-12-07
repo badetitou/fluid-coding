@@ -67,6 +67,18 @@ describe('describeData bounds', () => {
     expect(display.totalColumns).toBe(45);
   });
 
+  it('reads N of M from a table that carries its own total', () => {
+    const base = { view: 'table', columns: ['a'], rows: [['x'], ['y']] };
+    const cut = describeData({ ...base, shown: 2, total: 9 });
+    if (cut.kind !== 'table') throw new Error('a table');
+    expect(cut.totalRows).toBe(9);
+    for (const total of [1, 2.5, 'many', -3]) {
+      const odd = describeData({ ...base, total });
+      if (odd.kind !== 'table') throw new Error('a table');
+      expect(odd.totalRows).toBe(2);
+    }
+  });
+
   it('cuts long labels, values and cells', () => {
     const long = 'x'.repeat(5000);
     const metrics = describeData({ view: 'metrics', items: [{ label: long, value: long, unit: long }] });

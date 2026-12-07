@@ -37,7 +37,10 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
         registry.ids(PluginKind::Forge),
         ["forge:github", "forge:gitlab"]
     );
-    assert_eq!(registry.ids(PluginKind::Analysis), ["model", "structure"]);
+    assert_eq!(
+        registry.ids(PluginKind::Analysis),
+        ["model", "structure", "linked-tests"]
+    );
     assert_eq!(registry.ids(PluginKind::Tools), ["pharo"]);
     assert_eq!(registry.tool_servers().len(), 1, "pharo is bound");
     assert!(registry.agent("fake").is_some());
@@ -198,9 +201,26 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
     );
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "lint"]
+        ["model", "structure", "linked-tests", "lint"]
     );
     assert!(!registry.is_bound("lint"));
     assert_eq!(refused.len(), 1);
     assert_eq!(refused[0].code, PluginRefusalCode::DuplicateId);
+}
+
+#[test]
+fn switching_linked_tests_off_removes_it_and_leaves_the_other_analyses() {
+    let off = BTreeSet::from(["linked-tests".to_string()]);
+    let (registry, refused, _) = installed::build_in(
+        None,
+        Some(crate::analysis_plugins::standalone_analyses()),
+        builtin_workspaces(),
+        &off,
+        &[],
+        None,
+        None,
+    );
+    assert!(refused.is_empty(), "{refused:?}");
+    assert_eq!(registry.ids(PluginKind::Analysis), ["model", "structure"]);
+    assert!(registry.analysis("linked-tests").is_none());
 }
