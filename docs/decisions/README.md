@@ -41,6 +41,8 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0040](./ADR-0040-agents-edit-task-worktree.md) | Agents edit and run checks inside the task worktree | proposed |
 | [0043](./ADR-0043-review-target-branch.md) | Review a task branch from the topbar; finished tasks move to In Review | proposed |
 | [0056](./ADR-0056-review-starts-on-the-task.md) | Review starts on the task | accepted |
+| [0065](./ADR-0065-review-progress-state.md) | Review progress state: a personal file per (project, repo, base, branch), marks tied to a content hash | proposed |
+| [0066](./ADR-0066-review-plugin-contract.md) | Review plugin contract: result shapes, review input, built-in first | proposed |
 | [0035](./ADR-0035-task-intake-chat.md) | Task intake: explain an issue to the agent, then create it | accepted |
 | [0045](./ADR-0045-streamed-task-intake.md) | Task intake runs durably in the background and streams | accepted |
 | [0051](./ADR-0051-intake-questions-in-contract.md) | Task intake asks questions in the reply contract | proposed |
