@@ -217,6 +217,174 @@
       }
     },
     {
+      "name": "groups from change shape with delete-only files",
+      "shape": "groups",
+      "data": {
+        "by": [
+          "layer",
+          "cell"
+        ],
+        "counts": {
+          "entities": 4,
+          "files": 3
+        },
+        "deletedFiles": [
+          "src/old/store.ts"
+        ],
+        "deletedShown": 1,
+        "deletedTotal": 1,
+        "layers": [
+          {
+            "cells": [
+              {
+                "counts": {
+                  "entities": 3,
+                  "files": 2
+                },
+                "files": [
+                  {
+                    "entities": 2,
+                    "path": "src/session/a.ts",
+                    "state": "viewed"
+                  },
+                  {
+                    "entities": 1,
+                    "path": "src/session/b.ts",
+                    "state": "unviewed"
+                  }
+                ],
+                "filesShown": 2,
+                "filesTotal": 2,
+                "id": "domain:session",
+                "label": "session",
+                "progress": {
+                  "entities": {
+                    "changed": 0,
+                    "skimmed": 0,
+                    "total": 3,
+                    "unviewed": 1,
+                    "viewed": 2
+                  },
+                  "files": {
+                    "changed": 0,
+                    "skimmed": 0,
+                    "total": 2,
+                    "unviewed": 1,
+                    "viewed": 1
+                  }
+                }
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1,
+            "counts": {
+              "entities": 3,
+              "files": 2
+            },
+            "id": "domain",
+            "label": "DOMAIN",
+            "progress": {
+              "entities": {
+                "changed": 0,
+                "skimmed": 0,
+                "total": 3,
+                "unviewed": 1,
+                "viewed": 2
+              },
+              "files": {
+                "changed": 0,
+                "skimmed": 0,
+                "total": 2,
+                "unviewed": 1,
+                "viewed": 1
+              }
+            }
+          },
+          {
+            "cells": [
+              {
+                "counts": {
+                  "entities": 1,
+                  "files": 1
+                },
+                "files": [
+                  {
+                    "entities": 1,
+                    "path": "src/api/c.ts",
+                    "state": "changed"
+                  }
+                ],
+                "filesShown": 1,
+                "filesTotal": 1,
+                "id": "application:api",
+                "label": "api",
+                "progress": {
+                  "entities": {
+                    "changed": 1,
+                    "skimmed": 0,
+                    "total": 1,
+                    "unviewed": 0,
+                    "viewed": 0
+                  },
+                  "files": {
+                    "changed": 1,
+                    "skimmed": 0,
+                    "total": 1,
+                    "unviewed": 0,
+                    "viewed": 0
+                  }
+                }
+              }
+            ],
+            "cellsShown": 1,
+            "cellsTotal": 1,
+            "counts": {
+              "entities": 1,
+              "files": 1
+            },
+            "id": "application",
+            "label": "APPLICATION",
+            "progress": {
+              "entities": {
+                "changed": 1,
+                "skimmed": 0,
+                "total": 1,
+                "unviewed": 0,
+                "viewed": 0
+              },
+              "files": {
+                "changed": 1,
+                "skimmed": 0,
+                "total": 1,
+                "unviewed": 0,
+                "viewed": 0
+              }
+            }
+          }
+        ],
+        "layersTotal": 2,
+        "progress": {
+          "entities": {
+            "changed": 1,
+            "skimmed": 0,
+            "total": 4,
+            "unviewed": 1,
+            "viewed": 2
+          },
+          "files": {
+            "changed": 1,
+            "skimmed": 0,
+            "total": 3,
+            "unviewed": 1,
+            "viewed": 1
+          }
+        },
+        "scope": "changed entities against main",
+        "unplacedFiles": 1,
+        "view": "groups"
+      }
+    },
+    {
       "name": "groups of an empty change",
       "shape": "groups",
       "data": {

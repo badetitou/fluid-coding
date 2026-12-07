@@ -89,9 +89,17 @@ export const pluginGroupsSchema = z
     progress: progressSchema.optional(),
     layers: z.array(layerSchema),
     layersTotal: count,
+    // Delete-only files and changed files in no cell (Change Shape, #291); both absent when not reported.
+    deletedFiles: z.array(z.string().min(1)).optional(),
+    deletedShown: count.optional(),
+    deletedTotal: count.optional(),
+    unplacedFiles: count.optional(),
   })
   .superRefine((groups, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (groups.deletedFiles && (groups.deletedShown !== groups.deletedFiles.length || (groups.deletedTotal ?? 0) < groups.deletedShown)) {
+      issue('deleted files: bad shown or total');
+    }
     if (groups.layers.length > groups.layersTotal) issue('layers exceed layersTotal');
     if (!addsUp(groups, groups.layers, groups.layers.length === groups.layersTotal)) issue('layers do not add up');
     for (const layer of groups.layers) {

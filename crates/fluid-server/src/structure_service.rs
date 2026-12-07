@@ -10,7 +10,7 @@ use fluid_core::{
     StructureGraphResponse, StructureHeader, StructureImpactResponse, StructureMatrixResponse,
     StructureProblem, StructureState,
 };
-use fluid_index::{StructureAnalysis, structure_header};
+use fluid_index::{ChangeSet, StructureAnalysis, structure_header};
 use tokio::sync::Mutex;
 
 use crate::{
@@ -205,30 +205,45 @@ impl StructureService {
         base: Option<String>,
     ) -> Option<Vec<fluid_core::ReviewedEntity>> {
         let (index, analysis) = self.cached(model).await?;
-        let changed = self.impact(model, base).await.impact?.changed_entities;
-        tokio::task::spawn_blocking(move || {
-            let mut owner = HashMap::new();
-            for cell in analysis.cells() {
-                for member in &cell.members {
-                    owner.insert(member.as_str(), (cell.layer.as_str(), cell.domain.as_str()));
-                }
-            }
-            let index = index.lock().ok()?;
-            let entities = changed
-                .iter()
-                .filter_map(|key| {
-                    let (layer, cell) = owner.get(key.as_str())?;
-                    let path = index.model().by_key(key)?.file()?.to_string();
-                    Some(fluid_core::ReviewedEntity {
-                        layer: layer.to_string(),
-                        cell: cell.to_string(),
-                        path,
-                    })
-                })
-                .collect();
-            Some(entities)
-        })
-        .await
-        .ok()?
+        let impact = self.impact(model, base).await.impact?;
+        place(index, analysis, impact, false)
+            .await
+            .map(|set| set.entities)
     }
+
+    /// The change set Change Shape groups: placed entities (plus the unplaced ones, in the `unplaced`
+    /// cell), the delete-only files and Structure's layers. Computes Structure when it is not cached
+    /// yet; a Model that is indexing or failed is the header that says so.
+    pub(crate) async fn change_set(
+        &self,
+        model: &ModelService,
+        base: Option<String>,
+    ) -> Result<ChangeSet, Box<StructureHeader>> {
+        let Ready {
+            index, analysis, ..
+        } = self.ready(model).await?;
+        let response = self.impact(model, base).await;
+        let Some(impact) = response.impact else {
+            return Err(Box::new(response.header));
+        };
+        let generation = response.header.generation.clone();
+        place(index, analysis, impact, true)
+            .await
+            .ok_or_else(|| Box::new(poisoned(&generation)))
+    }
+}
+
+/// Puts each changed key in its cell and file. Blocking Model reads run off the async threads.
+async fn place(
+    index: Shared,
+    analysis: Arc<StructureAnalysis>,
+    impact: fluid_core::StructureImpact,
+    with_unplaced: bool,
+) -> Option<ChangeSet> {
+    tokio::task::spawn_blocking(move || {
+        let index = index.lock().ok()?;
+        Some(analysis.change_set(&index, impact, with_unplaced))
+    })
+    .await
+    .ok()?
 }

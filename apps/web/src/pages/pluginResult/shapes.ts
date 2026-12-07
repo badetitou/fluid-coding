@@ -129,6 +129,14 @@ export function describeGroups(groups: PluginGroups): GroupsDisplay {
   });
   const layersNote = capNote(layers.length, groups.layersTotal, 'layer');
   if (layersNote) notes.push(layersNote);
+  if (groups.deletedFiles && groups.deletedFiles.length > 0) {
+    const total = groups.deletedTotal ?? groups.deletedFiles.length;
+    const cut = groups.deletedFiles.length < total ? `${groups.deletedFiles.length.toLocaleString('en')} of ${total.toLocaleString('en')}` : `${total.toLocaleString('en')}`;
+    notes.push(`Only deleted or trimmed, in no cell (${cut}): ${groups.deletedFiles.join(', ')}`);
+  }
+  if (groups.unplacedFiles) {
+    notes.push(`${groups.unplacedFiles.toLocaleString('en')} changed files hold no placed entity and are in no cell.`);
+  }
   const empty = groups.counts.entities === 0 && groups.counts.files === 0 ? noneFound(groups.scope) : null;
   return {
     kind: 'groups',

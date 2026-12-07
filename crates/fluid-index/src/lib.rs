@@ -42,6 +42,7 @@ mod model_index_tests;
 mod model_snapshot;
 mod plugin_store;
 mod structure_analysis;
+mod structure_change;
 mod structure_impact;
 mod structure_rules;
 #[cfg(test)]
@@ -55,6 +56,7 @@ pub use linked_tests_report::{
 pub use structure_analysis::{
     STRUCTURE_PLUGIN_ID, StructureAnalysis, header as structure_header, structure_plugin_manifest,
 };
+pub use structure_change::ChangeSet;
 pub use structure_impact::{MAX_IMPACT_DEPTH, MAX_REACHED};
 pub use structure_rules::{LANGUAGE_UNSUPPORTED, RULES_FILE};
 pub use structure_wire::{MAX_GRAPH_EDGES, MAX_GRAPH_NODES};

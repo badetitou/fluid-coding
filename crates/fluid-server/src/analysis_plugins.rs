@@ -145,6 +145,10 @@ pub(crate) fn builtin_analyses(
             model.clone(),
             structure.clone(),
         )),
+        Arc::new(crate::change_shape_plugin::ChangeShapePlugin::new(
+            model.clone(),
+            structure.clone(),
+        )),
     ]
 }
 

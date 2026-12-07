@@ -111,6 +111,22 @@ pub struct PluginGroups {
     pub progress: Option<GroupProgress>,
     pub layers: Vec<GroupLayer>,
     pub layers_total: u32,
+    /// Files the change only trimmed or deleted: in no cell. Absent when the plugin does not report them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub deleted_files: Option<Vec<String>>,
+    /// `deleted_files.len()`; `deleted_total` is how many there were before the cut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub deleted_shown: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub deleted_total: Option<u32>,
+    /// Changed files with an added line but no placed entity (docs, config, unowned code): counted, in
+    /// no cell, so the cell file totals never read as the whole change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub unplaced_files: Option<u32>,
 }
 
 /// One chip (a line) or one fold (a line range).

@@ -39,6 +39,13 @@ describe('groups', () => {
     expect(html).toContain('aria-expanded="false"');
   });
 
+  it('lists delete-only files and counts changed files in no cell', () => {
+    const display = describeReviewShape(data('groups from change shape with delete-only files'));
+    const html = renderToStaticMarkup(<GroupsView display={display as never} />);
+    expect(html).toContain('src/old/store.ts');
+    expect(html).toContain('1 changed files hold no placed entity');
+  });
+
   it('draws no progress without review state', () => {
     const display = describeReviewShape(data('groups without review state have no progress at any level'));
     expect(display?.kind === 'groups' && display.progress).toBeNull();
