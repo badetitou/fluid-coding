@@ -142,6 +142,11 @@ export function offsetsOf(keys: readonly string[], heights: ReadonlyMap<string, 
   return out;
 }
 
+/** Rows kept on each side of the view: more while the reviewer scrolls fast, so no frame is blank. */
+export function overscanFor(pixelsPerEvent: number, rowHeight: number, base = 12, max = 160): number {
+  return Math.min(max, base + Math.ceil(Math.abs(pixelsPerEvent) / Math.max(1, rowHeight)) * 4);
+}
+
 /** First and one-past-last row in view, with `overscan` rows on each side. */
 export function windowOf(offsets: Float64Array, scrollTop: number, viewport: number, overscan: number): [number, number] {
   const count = offsets.length - 1;

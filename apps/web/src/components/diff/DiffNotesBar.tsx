@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { AnnotationSource } from './useDiffAnnotations';
 import type { FileNotes } from './model';
 
@@ -10,10 +11,19 @@ interface DiffNotesBarProps {
 
 /** One line under the header: annotation loading, failure, absence ("none found"), counts and the jump button. */
 export function DiffNotesBar({ source, notes, onNext, onRetry }: DiffNotesBarProps) {
+  // "Try again" unmounts with the error: hand focus to the status line that replaces it.
+  const status = useRef<HTMLParagraphElement>(null);
+  const retried = useRef(false);
+  useEffect(() => {
+    if (source.phase === 'loading' && retried.current) {
+      retried.current = false;
+      status.current?.focus();
+    }
+  }, [source.phase]);
   if (source.phase === 'none') return null;
   if (source.phase === 'loading') {
     return (
-      <p className="diff-notes" role="status">
+      <p className="diff-notes" role="status" ref={status} tabIndex={-1}>
         Loading annotations…
       </p>
     );
@@ -22,7 +32,10 @@ export function DiffNotesBar({ source, notes, onNext, onRetry }: DiffNotesBarPro
     return (
       <p className="diff-notes is-error" role="alert">
         <span>Annotations unavailable: {source.message}</span>
-        <button type="button" className="btn btn-small" onClick={onRetry}>
+        <button type="button" className="btn btn-small" onClick={() => {
+            retried.current = true;
+            onRetry();
+          }}>
           Try again
         </button>
       </p>

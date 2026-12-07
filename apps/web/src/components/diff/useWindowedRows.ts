@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { offsetsOf, windowOf } from './model';
+import { flushSync } from 'react-dom';
+import { offsetsOf, overscanFor, windowOf } from './model';
 
 const FALLBACK_VIEWPORT = 640;
 const DEFAULT_ROW = 22;
-const OVERSCAN = 12;
+const IDLE_MS = 150;
 
 export interface RowWindow {
   box: RefObject<HTMLDivElement | null>;
@@ -25,7 +26,8 @@ export function useWindowedRows(keys: readonly string[], wrap: boolean): RowWind
   const heights = useRef(new Map<string, number>());
   const width = useRef(0);
   const [version, setVersion] = useState(0);
-  const [view, setView] = useState({ top: 0, height: FALLBACK_VIEWPORT });
+  const [view, setView] = useState({ top: 0, height: FALLBACK_VIEWPORT, speed: 0 });
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const offsets = useMemo(() => {
     void version; // the change signal of the mutable height map
@@ -34,7 +36,8 @@ export function useWindowedRows(keys: readonly string[], wrap: boolean): RowWind
     const estimate = heights.current.size > 0 ? sum / heights.current.size : DEFAULT_ROW;
     return offsetsOf(keys, heights.current, estimate);
   }, [keys, version]);
-  const [first, last] = windowOf(offsets, view.top, view.height, OVERSCAN);
+  const mean = offsets[keys.length] === undefined || keys.length === 0 ? DEFAULT_ROW : (offsets[keys.length] as number) / keys.length;
+  const [first, last] = windowOf(offsets, view.top, view.height, overscanFor(view.speed, mean));
 
   // Soft wrapping changes every height, and so does the box width: forget them.
   useEffect(() => {
@@ -72,10 +75,16 @@ export function useWindowedRows(keys: readonly string[], wrap: boolean): RowWind
     if (changed) setVersion((v) => v + 1);
   });
 
+  // Synchronous from the scroll event (no blank frame), with more rows around the view the faster it moves.
   const onScroll = useCallback(() => {
     const element = box.current;
-    if (element) setView((v) => (v.top === element.scrollTop ? v : { ...v, top: element.scrollTop }));
+    if (!element) return;
+    const top = element.scrollTop;
+    flushSync(() => setView((v) => (v.top === top ? v : { ...v, top, speed: Math.abs(top - v.top) })));
+    clearTimeout(idle.current);
+    idle.current = setTimeout(() => setView((v) => ({ ...v, speed: 0 })), IDLE_MS);
   }, []);
+  useEffect(() => () => clearTimeout(idle.current), []);
   const scrollToRow = useCallback(
     (index: number) => {
       const element = box.current;

@@ -5,13 +5,15 @@
 .diff-line { grid-template-columns: 42px 42px 16px minmax(0, 1fr) auto; }
 .diff-line[data-noted] { box-shadow: inset 3px 0 0 var(--violet); }
 
-.diff-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 0 10px; align-items: center; }
+.diff-body { container-type: inline-size; }
+.diff-chips { position: sticky; right: 0; z-index: 1; background: var(--bg-2); display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 0 10px; align-items: center; }
 .diff-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 28ch; min-height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-3); color: var(--ink-2); font: var(--fs-xs) var(--font-ui); cursor: pointer; }
 .diff-chip:hover, .diff-chip[aria-expanded='true'] { border-color: var(--violet); color: var(--violet); background: var(--violet-dim); }
 .diff-chip[data-confidence='low'] { border-style: dashed; }
 .diff-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .diff-chip-flag { color: var(--amber); }
 
+.diff-fold, .diff-detail { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; }
 .diff-fold { border-block: 1px solid var(--line-soft); background: var(--violet-dim); color: var(--violet); font: var(--fs-sm) var(--font-ui); }
 .diff-fold-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 4px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .diff-fold-toggle:hover { background: color-mix(in srgb, var(--violet) 12%, transparent); }
@@ -27,6 +29,7 @@
 
 .diff-notes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); font: var(--fs-sm) var(--font-ui); overflow-wrap: anywhere; }
 .diff-notes.is-error { color: var(--red); }
+.diff-notes:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 
 /* Narrow: chips drop under their line, folds stack their meta under the label. */
 @media (max-width: 720px) {

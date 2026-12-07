@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { DiffRowView } from './DiffRows';
 import type { DiffRow } from './model';
+import { retryOnFrames } from './retry';
 import { useWindowedRows } from './useWindowedRows';
+
+const FOCUS_FRAMES = 40;
 
 export interface Jump {
   /** Index in `rows`. */
@@ -28,16 +31,25 @@ export function DiffContent({ rows, opened, wrap, onToggle, jump }: DiffContentP
   const win = useWindowedRows(keys, wrap);
   const { box, scrollToRow } = win;
 
-  // "Next annotation": scroll the row in, then (once it is rendered) put focus on its button.
+  // "Next annotation": scroll the row in; until it is mounted keep scrolling (the offsets sharpen as rows
+  // are measured), then put focus on its button. Bounded, so a row that never comes ends quietly.
+  const latest = useRef({ rows, scrollToRow });
+  latest.current = { rows, scrollToRow };
   useEffect(() => {
-    if (!jump) return;
-    scrollToRow(jump.row);
-    const frame = requestAnimationFrame(() => {
-      const key = rows[jump.row]?.key;
+    if (!jump) return undefined;
+    const target = jump.row;
+    latest.current.scrollToRow(target);
+    return retryOnFrames(() => {
+      const key = latest.current.rows[target]?.key;
       const node = [...(box.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])].find((el) => el.dataset['row'] === key);
-      node?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
+      const button = node?.querySelector<HTMLElement>('button');
+      if (!button) {
+        latest.current.scrollToRow(target);
+        return false;
+      }
+      button.focus();
+      return true;
+    }, FOCUS_FRAMES);
     // Only a new request moves; `rows` changing under an old one must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump?.nonce]);
