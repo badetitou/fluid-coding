@@ -9,6 +9,9 @@ use tower::ServiceExt;
 
 use crate::routes::review_state::tests::repo_with_branch;
 use crate::routes::test_support::write_on;
+use crate::verify::{AgentFuture, AgentSource};
+use fluid_core::{AgentPort, AgentRequest, AgentResponse, PluginError, PluginManifest};
+use std::{pin::Pin, sync::Arc};
 
 const URI: &str = "/api/review/verify";
 
@@ -156,4 +159,94 @@ async fn the_request_cannot_carry_a_command_and_refuses_unknown_ids() {
     let (status, body) = write_on(&app, Method::POST, URI, unknown).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
     assert_eq!(body["code"], "invalid_verify_request");
+}
+
+#[tokio::test]
+async fn a_second_run_on_the_same_project_is_a_409_verification_busy() {
+    let slow = json!({ "testCommand": ["sh", "-c", "sleep 2"], "agent": "fake" });
+    let (_path, app) = app_with(Some(slow));
+    let body = json!({ "answer": answer(&["f1"]) });
+    let (first, second) = tokio::join!(
+        write_on(&app, Method::POST, URI, body.clone()),
+        write_on(&app, Method::POST, URI, body),
+    );
+    let mut statuses = [first.0, second.0];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
+    let busy = if first.0 == StatusCode::CONFLICT {
+        first.1
+    } else {
+        second.1
+    };
+    assert_eq!(busy["code"], "verification_busy");
+}
+
+/// Writes a test file into its worktree, like an agent with edit access would.
+struct Writer(std::path::PathBuf);
+
+impl AgentPort for Writer {
+    fn manifest(&self) -> PluginManifest {
+        crate::agents::FakeAgent.manifest()
+    }
+
+    fn run<'a>(
+        &'a self,
+        _request: &'a AgentRequest,
+    ) -> Pin<Box<dyn std::future::Future<Output = Result<AgentResponse, PluginError>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            fs::create_dir_all(self.0.join("tests")).expect("dir");
+            fs::write(self.0.join("tests/f_test.sh"), "grep -q one a.txt\n").expect("test");
+            Ok(AgentResponse {
+                agent: "fake".into(),
+                session: "s".into(),
+                patches: Vec::new(),
+                messages: Vec::new(),
+                narrative: None,
+            })
+        })
+    }
+}
+
+struct Writers;
+
+impl AgentSource for Writers {
+    fn agent_in<'a>(&'a self, worktree: &'a Path) -> AgentFuture<'a> {
+        Box::pin(async move { Ok(Arc::new(Writer(worktree.to_path_buf())) as Arc<dyn AgentPort>) })
+    }
+}
+
+#[tokio::test]
+async fn the_route_reaches_verified_for_a_test_that_fails_on_the_branch_and_passes_on_the_base() {
+    let suite = "for f in tests/*_test.sh; do [ -e \"$f\" ] || continue; sh \"$f\" || exit 1; done";
+    let (path, _) = app_with(Some(json!({ "testCommand": ["sh", "-c", suite] })));
+    // Review the branch: a.txt is `two` there and `one` on main, so `grep -q one a.txt` separates them.
+    let state = crate::AppState::try_new_in(path.clone()).expect("state");
+    let review = crate::routes::test_support::app_for(&state);
+    let (status, _) = write_on(
+        &review,
+        Method::POST,
+        "/api/review",
+        json!({ "branch": "1-first-task" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let request: fluid_core::VerifyRequest =
+        serde_json::from_value(json!({ "answer": answer(&["f1"]) })).expect("request");
+    let response = super::respond(&state, request, Some(&Writers))
+        .await
+        .expect("verified run");
+    assert_eq!(
+        serde_json::to_value(response.results[0].state).expect("state"),
+        "verified",
+        "{}",
+        response.results[0].reason
+    );
+    assert!(response.results[0].reason.contains("tests/f_test.sh"));
+    assert_eq!(
+        worktrees(&path),
+        2,
+        "main plus the reviewed branch worktree; no scratch left"
+    );
+    assert!(!path.join(".fluid-coding/ledger").exists());
 }

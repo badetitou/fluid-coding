@@ -422,18 +422,38 @@ agent's own opinion is never an input.
   `testCommand` (argv, no shell; an element `{tests}` becomes the files the agent wrote), `agent` (plugin id,
   else the General default agent), `maxFindings` (default 5, max 25), `findingTimeoutSecs` (default 300, max
   1800), `totalTimeoutSecs` (default 900, max 3600). A `PATCH` of the settings without `verification` keeps it.
-- **Isolation.** Branch and base are scratch detached worktrees under `.fluid-coding/verify/` (git worktree,
-  removed on drop; leftovers of a crash are swept at the start of the next run; one run per project at a time,
-  409 `verification_busy`). Branch is the commit `HEAD` of the reviewed checkout (committed state), base is the
-  review base. The agent runs through the Agent port with its cwd in the branch scratch worktree at `ask` trust
-  (edit only, no commands, writes confined to that worktree). Only NEW test files (path matches the test-path
-  rule, relative, no `..` or `.git`, regular file, at most 10 files of 256 KiB) are accepted and copied to the
-  base worktree; any edit of an existing file or a non-test file means "no usable test" and nothing runs.
-- **Test run.** Branch first; the base only when it failed on the branch. Without `{tests}` the suite runs once
-  clean on the branch before any finding: a suite that already fails proves nothing. Exit 0 is pass; 126, 127,
-  a launch failure or a signal is `test_infra_error`; any other non-zero exit is a failing test. The child
-  leads its process group (killed on timeout or cancellation) and gets only an allowlisted environment
-  (`HOME`, `LANG`, `LC_*`, `TMPDIR`, a few toolchain variables).
+- **Isolation.** Branch and base are scratch detached worktrees under `.fluid-coding/verify/run-<pid>/`
+  (git worktree, removed on drop; leftovers of a dead process are swept at the start of the next run, never
+  those of a live one; one run per project at a time and two in all, 409 `verification_busy`). Branch is the
+  commit `HEAD` of the reviewed checkout (committed state), base is the review base. The agent runs through the
+  Agent port with its cwd in the branch scratch worktree at `ask` trust (edit only, no commands). What actually
+  holds: ACP file methods are confined to that directory, but an agent's own editor tool is not path-checked,
+  so "confined to the worktree" is NOT a guarantee. The design does not rely on it: the base worktree is
+  created only after the agent's turn is over and its files are checked (an existing path there is refused), so
+  the agent cannot write the base result. The agent can still write elsewhere on disk with its editor tool;
+  that is the trust a user gives any agent they run, not something verification adds or removes.
+- **What leaves the agent's worktree.** `git status --ignored` is read, so hidden files count. Only NEW,
+  visible test files are accepted (test-path rule, relative, no `..` or `.git`, regular file, at most 10 files
+  of 256 KiB); an edit of an existing file, an ignored file or a non-test file means "no usable test" and
+  nothing runs. Copying to the base refuses any symlink in the target path and never overwrites; `{tests}`
+  paths are passed as `./path`.
+- **Evidence, not luck.** The branch test must fail twice in a row (a failure that passes on re-run is
+  "flaky, not evidence"), and a failure whose output looks like a compile, import or syntax error is "does not
+  build or load", not a failing test. The `reason` of a verified finding names the test files and a short,
+  sanitised tail of the branch output (control characters removed, 300 characters) so a reviewer can open and
+  audit it. The base must pass. A raw output tail of the project's own suite is never put in a reason for a
+  failing baseline.
+- **Test run.** Branch first; the base only when it failed (twice) on the branch. Without `{tests}` the suite
+  runs once clean on the branch before any finding: a suite that already fails proves nothing. Exit 0 is pass;
+  126, 127, a launch failure or a signal is `test_infra_error`; any other non-zero exit is a failing test. The
+  child leads its process group (killed on timeout or cancellation, not after a normal exit) and gets only an
+  allowlisted environment (`HOME`, `LANG`, `LC_*`, `TMPDIR`, a few toolchain variables).
+- **Trust model of `testCommand`.** It is a command the server runs as the user, so setting it is code
+  execution. It is edited in `.fluid-coding/project.json` or through `PATCH /api/projects/{id}` on the
+  loopback listener only: the paired-LAN surface (ADR-0049) refuses any project write carrying
+  `settings.verification` with 403 `loopback_only`, whatever the device is paired for. Neither the request
+  body of `verify` nor a finding can name a command. Anyone who can write the project file already has code
+  execution on the machine; verification adds nothing for them.
 - **Errors (`error.code`).** `timeout` (agent turn, test run, or total budget), `agent_unavailable`,
   `no_test_command`, `test_infra_error`.
 - **Limits.** Uncommitted work in the reviewed checkout is not tested. Scratch worktrees hold no installed

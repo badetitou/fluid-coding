@@ -41,6 +41,11 @@ pub(crate) fn app() -> Router {
     crate::app(state)
 }
 
+/// A router over an existing state, so a test can use the router and the state together.
+pub(crate) fn app_for(state: &AppState) -> Router {
+    crate::app(state.clone())
+}
+
 pub(crate) async fn get(uri: &str) -> (StatusCode, Value) {
     get_on(&app(), uri).await
 }

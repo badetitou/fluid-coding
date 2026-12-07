@@ -8,7 +8,7 @@ use std::{
 };
 
 use fluid_core::{
-    AgentRequest, Evidence, TestRun, TrustMode, VerifyError, VerifyErrorCode,
+    AgentRequest, Evidence, TestRun, TrustMode, VerifyError, VerifyErrorCode, looks_broken,
     plugins::result_shapes::Finding,
 };
 use fluid_index::{ScratchWorktree, changed_files};
@@ -16,7 +16,7 @@ use fluid_index::{ScratchWorktree, changed_files};
 use super::{
     Ctx,
     test_run::run_tests,
-    written::{check_written, copy_to_base, prompt},
+    written::{check_written, copy_to_base, one_line, prompt},
 };
 
 pub(super) fn aborted(code: VerifyErrorCode, message: impl Into<String>) -> Evidence {
@@ -78,10 +78,6 @@ pub(super) async fn attempt(
         Ok(worktree) => worktree,
         Err(evidence) => return evidence,
     };
-    let base = match add_worktree(&env.repo_dir, root.join("base"), &env.base_rev).await {
-        Ok(worktree) => worktree,
-        Err(evidence) => return evidence,
-    };
     let agent = match ctx.agents.agent_in(branch.path()).await {
         Ok(agent) => agent,
         Err(why) => return aborted(VerifyErrorCode::AgentUnavailable, why),
@@ -92,7 +88,7 @@ pub(super) async fn attempt(
         task_key: format!("verify:{}", finding.annotation.id),
         prompt: prompt(finding, ctx.targeted),
         trust: TrustMode::Ask,
-        files: vec![finding.annotation.path.clone()],
+        files: vec![one_line(&finding.annotation.path, 200)],
         brief: None,
         model: None,
         attachments: Vec::new(),
@@ -123,19 +119,53 @@ pub(super) async fn attempt(
         Ok(files) => files,
         Err(reason) => return Evidence::NoTest(reason),
     };
+    // The base worktree exists only now: the agent's turn is over, so nothing it could write (its editor
+    // tools are not path-checked) can reach a base that was not there yet.
+    drop(_stop);
+    let base = match add_worktree(&env.repo_dir, root.join("base"), &env.base_rev).await {
+        Ok(worktree) => worktree,
+        Err(evidence) => return evidence,
+    };
     if let Err(reason) = copy_to_base(&files, branch.path(), base.path()) {
         return Evidence::NoTest(reason);
     }
-    let (branch_run, _) = run_tests(&env.test_command, branch.path(), &files, left(deadline)).await;
-    if branch_run != TestRun::Failed {
-        return Evidence::Ran {
-            branch: branch_run,
-            base: None,
-        };
+    let on_branch = || run_branch(&env.test_command, branch.path(), &files, deadline);
+    let (first, tail) = on_branch().await;
+    let ran = |branch, base, tail| Evidence::Ran {
+        branch,
+        base,
+        tests: files.clone(),
+        tail,
+    };
+    if first != TestRun::Failed {
+        return ran(first, None, tail);
+    }
+    // A failure must repeat: one flaky or environmental failure is not evidence.
+    let (second, tail) = on_branch().await;
+    match second {
+        TestRun::Passed => {
+            return Evidence::NoTest(
+                "the test failed once and passed on re-run on the branch: flaky, not evidence"
+                    .into(),
+            );
+        }
+        TestRun::Failed => {}
+        other => return ran(other, None, tail),
     }
     let (base_run, _) = run_tests(&env.test_command, base.path(), &files, left(deadline)).await;
-    Evidence::Ran {
-        branch: branch_run,
-        base: Some(base_run),
+    ran(TestRun::Failed, Some(base_run), tail)
+}
+
+/// One test run on the branch; a failure whose output is a build, import or syntax error is `Broken`.
+async fn run_branch(
+    command: &[String],
+    dir: &Path,
+    files: &[String],
+    deadline: Instant,
+) -> (TestRun, String) {
+    let (run, tail) = run_tests(command, dir, files, left(deadline)).await;
+    match (&run, looks_broken(&tail)) {
+        (TestRun::Failed, Some(pattern)) => (TestRun::Broken(pattern.into()), tail),
+        _ => (run, tail),
     }
 }

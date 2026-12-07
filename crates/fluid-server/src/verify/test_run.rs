@@ -30,13 +30,14 @@ const OUTPUT_TAIL: usize = 2_000;
 const NOT_EXECUTABLE: i32 = 126;
 const NOT_FOUND: i32 = 127;
 
-/// The argv with `{tests}` replaced by `files` (one argument each).
+/// The argv with `{tests}` replaced by `files` (one argument each, prefixed `./` so a name that starts
+/// with `-` is a path, never an option).
 pub(super) fn argv(command: &[String], files: &[String]) -> Vec<String> {
     command
         .iter()
         .flat_map(|part| {
             if part == TEST_FILES_TOKEN {
-                files.to_vec()
+                files.iter().map(|file| format!("./{file}")).collect()
             } else {
                 vec![part.clone()]
             }
@@ -62,12 +63,18 @@ async fn tail(mut reader: impl AsyncRead + Unpin) -> String {
     String::from_utf8_lossy(&kept).trim().to_string()
 }
 
-/// Ends the child's process group when dropped, whatever ended the wait (timeout, cancelled request).
-struct GroupKill(u32);
+/// Ends the child's process group when dropped while armed: a timeout or a cancelled request. A command
+/// that exited by itself disarms it, so a pid that may already be reused is never signalled.
+struct GroupKill {
+    pid: u32,
+    armed: bool,
+}
 
 impl Drop for GroupKill {
     fn drop(&mut self) {
-        kill_group(self.0);
+        if self.armed {
+            kill_group(self.pid);
+        }
     }
 }
 
@@ -106,24 +113,16 @@ pub(super) async fn run_tests(
             );
         }
     };
-    let _group = child.id().map(GroupKill);
+    let mut group = child.id().map(|pid| GroupKill { pid, armed: true });
     let out = child.stdout.take().map(|pipe| tokio::spawn(tail(pipe)));
     let err = child.stderr.take().map(|pipe| tokio::spawn(tail(pipe)));
-    let waited = tokio::time::timeout(timeout, child.wait()).await;
-    let output = async {
-        let mut text = String::new();
-        for handle in [out, err].into_iter().flatten() {
-            if let Ok(part) = handle.await {
-                text.push_str(&part);
-                text.push('\n');
-            }
-        }
-        text.trim().to_string()
-    };
-    match waited {
+    match tokio::time::timeout(timeout, child.wait()).await {
         Err(_) => {
-            // The group guard kills the tools the command started; `kill_on_drop` ends the child.
+            // The armed guard kills the tools the command started; the readers must not outlive it.
             let _ = child.start_kill();
+            for handle in [&out, &err].into_iter().flatten() {
+                handle.abort();
+            }
             (TestRun::Timeout, String::new())
         }
         Ok(Err(error)) => (
@@ -131,9 +130,20 @@ pub(super) async fn run_tests(
             String::new(),
         ),
         Ok(Ok(status)) => {
-            let text = tokio::time::timeout(Duration::from_secs(2), output)
-                .await
-                .unwrap_or_default();
+            if let Some(group) = group.as_mut() {
+                group.armed = false;
+            }
+            let mut text = String::new();
+            for mut handle in [out, err].into_iter().flatten() {
+                match tokio::time::timeout(Duration::from_secs(2), &mut handle).await {
+                    Ok(Ok(part)) => {
+                        text.push_str(&part);
+                        text.push('\n');
+                    }
+                    // A background process still holds the pipe: stop reading, keep what we have.
+                    _ => handle.abort(),
+                }
+            }
             let run = match status.code() {
                 Some(0) => TestRun::Passed,
                 Some(code @ (NOT_EXECUTABLE | NOT_FOUND)) => TestRun::Infra(format!(
@@ -142,7 +152,7 @@ pub(super) async fn run_tests(
                 Some(_) => TestRun::Failed,
                 None => TestRun::Infra(format!("`{program}` was ended by a signal")),
             };
-            (run, text)
+            (run, text.trim().to_string())
         }
     }
 }

@@ -88,6 +88,58 @@ pub enum TestRun {
     Timeout,
     /// The command could not run at all.
     Infra(String),
+    /// A non-zero exit whose output looks like a build, import or syntax error, not a failed
+    /// assertion: the test never really ran, so it says nothing about the finding. Holds the pattern.
+    Broken(String),
+}
+
+/// Output patterns of a test that did not build or load (compile, import, syntax), as opposed to one that
+/// ran and failed. Best effort: a match demotes a failure to "not evidence", never the other way round.
+const BROKEN_PATTERNS: &[&str] = &[
+    "could not compile",
+    "error[E",
+    "SyntaxError",
+    "IndentationError",
+    "ModuleNotFoundError",
+    "ImportError",
+    "Cannot find module",
+    "error TS",
+    "cannot find symbol",
+    "compilation failed",
+    "COMPILATION ERROR",
+    "syntax error",
+    "undefined reference",
+    "command not found",
+    "No such file or directory",
+    "ReferenceError",
+];
+
+/// The first build-failure pattern found in a test's output tail.
+pub fn looks_broken(output: &str) -> Option<&'static str> {
+    BROKEN_PATTERNS
+        .iter()
+        .find(|pattern| output.contains(**pattern))
+        .copied()
+}
+
+/// An output tail made safe to show: control characters dropped, lines joined with ` | `, clipped.
+pub fn sanitize_tail(text: &str, max_chars: usize) -> String {
+    let joined = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let clean: String = joined
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let count = clean.chars().count();
+    if count <= max_chars {
+        return clean;
+    }
+    let tail: String = clean.chars().skip(count - max_chars).collect();
+    format!("...{tail}")
 }
 
 /// Whether the finding's anchor resolves in the Model, with the fact or the reason.
@@ -110,6 +162,10 @@ pub enum Evidence {
     Ran {
         branch: TestRun,
         base: Option<TestRun>,
+        /// The test files that ran, for the reviewer to open.
+        tests: Vec<String>,
+        /// The end of the branch run's output, so a reviewer can audit the label.
+        tail: String,
     },
 }
 
@@ -120,7 +176,26 @@ pub fn conclude(id: &str, anchor: &Anchor, evidence: Evidence) -> FindingVerific
         Evidence::NotAttempted(reason) => (false, reason, None, false),
         Evidence::Aborted(error) => (true, error.message.clone(), Some(error), false),
         Evidence::NoTest(reason) => (true, reason, None, false),
-        Evidence::Ran { branch, base } => run_outcome(branch, base),
+        Evidence::Ran {
+            branch,
+            base,
+            tests,
+            tail,
+        } => {
+            let (attempted, why, error, proven) = run_outcome(branch, base);
+            let tail = sanitize_tail(&tail, 300);
+            let shown = if tail.is_empty() {
+                String::new()
+            } else {
+                format!("; branch output: {tail}")
+            };
+            (
+                attempted,
+                format!("{why} (tests: {}{shown})", tests.join(", ")),
+                error,
+                proven,
+            )
+        }
     };
     let (state, note) = match (proven, anchor) {
         (true, Anchor::Resolved(note) | Anchor::Unresolved(note)) => (FindingState::Verified, note),
@@ -159,6 +234,9 @@ fn run_outcome(branch: TestRun, base: Option<TestRun>) -> Outcome {
             TestInfraError,
             format!("the test could not run on the branch: {why}"),
         ),
+        (TestRun::Broken(pattern), _) => not_proven(&format!(
+            "the test does not build or load on the branch (`{pattern}`), so it is not evidence"
+        )),
         (TestRun::Passed, _) => not_proven(
             "the test written for this finding passes on the branch, so it was not reproduced",
         ),
@@ -168,7 +246,7 @@ fn run_outcome(branch: TestRun, base: Option<TestRun>) -> Outcome {
             None,
             true,
         ),
-        (TestRun::Failed, Some(TestRun::Failed)) => not_proven(
+        (TestRun::Failed, Some(TestRun::Failed | TestRun::Broken(_))) => not_proven(
             "the test fails on the base too, so it does not tell the branch from the base",
         ),
         (TestRun::Failed, Some(TestRun::Timeout)) => {

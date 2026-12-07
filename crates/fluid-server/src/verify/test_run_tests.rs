@@ -17,9 +17,10 @@ fn the_tests_token_is_replaced_by_one_argument_per_file() {
     let command = vec!["run".to_string(), "{tests}".into(), "--x".into()];
     assert_eq!(
         argv(&command, &["a_test.sh".into(), "b_test.sh".into()]),
-        ["run", "a_test.sh", "b_test.sh", "--x"]
+        ["run", "./a_test.sh", "./b_test.sh", "--x"]
     );
     assert_eq!(argv(&command, &[]), ["run", "--x"]);
+    assert_eq!(argv(&command, &["-rf_test.sh".into()])[1], "./-rf_test.sh");
 }
 
 #[tokio::test]

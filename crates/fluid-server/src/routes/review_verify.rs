@@ -116,38 +116,66 @@ async fn revisions(state: &AppState, project_dir: &Path) -> (std::path::PathBuf,
     let resolved = tokio::task::spawn_blocking({
         let (dir, base) = (dir.clone(), base.clone());
         move || {
-            let branch =
-                fluid_index::resolve_commit(&dir, "HEAD").unwrap_or_else(|_| "HEAD".into());
-            let base = fluid_index::resolve_commit(&dir, &base).unwrap_or(base);
-            (branch, base)
+            let pin = |rev: &str| {
+                fluid_index::resolve_commit(&dir, rev).unwrap_or_else(|error| {
+                    // Unpinned, the revision is resolved again per finding; a bad one fails each attempt
+                    // with a typed `test_infra_error` instead of testing something else.
+                    tracing::warn!(%error, rev, dir = %dir.display(), "verify: revision not pinned");
+                    rev.to_string()
+                })
+            };
+            (pin("HEAD"), pin(&base))
         }
     })
     .await
-    .unwrap_or_else(|_| ("HEAD".into(), "main".into()));
+    .unwrap_or_else(|error| {
+        tracing::warn!(%error, "verify: revision task stopped, using HEAD and the review base unpinned");
+        ("HEAD".into(), base.clone())
+    });
     (dir, resolved.0, resolved.1)
+}
+
+/// Verifications running at once across projects: each holds scratch worktrees and an agent turn.
+/// (Route tests run in parallel in one process, so they get a wider bound; the per-project lock is the
+/// same.)
+const MAX_CONCURRENT: usize = if cfg!(test) { 16 } else { 2 };
+
+fn busy() -> ApiError {
+    ApiError::conflict("a verification is already running").with_code("verification_busy")
 }
 
 pub(crate) async fn post(
     State(state): State<AppState>,
     Json(request): Json<VerifyRequest>,
 ) -> Result<Json<VerifyResponse>, ApiError> {
+    respond(&state, request, None).await.map(Json)
+}
+
+/// The route's work. `agents` is `None` in production (the agent the project config names); tests pass a
+/// double that writes files.
+pub(crate) async fn respond(
+    state: &AppState,
+    request: VerifyRequest,
+    agents: Option<&dyn AgentSource>,
+) -> Result<VerifyResponse, ApiError> {
     let selected = select_findings(&request).map_err(|error| {
         ApiError::unprocessable(error.to_string()).with_code("invalid_verify_request")
     })?;
-    let project = configured_project(&state).await?;
+    let project = configured_project(state).await?;
     let settings = project.settings.verification.clone().unwrap_or_default();
     let budget = settings.budget();
+    let scratch_dir = project_root(&project);
+    // Before any work: the per-project lock and the global bound.
+    let lock = running(&scratch_dir);
+    let _running = lock.try_lock().map_err(|_| busy())?;
+    static GLOBAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_CONCURRENT);
+    let _slot = GLOBAL.try_acquire().map_err(|_| busy())?;
     let findings: Vec<Finding> = selected
         .iter()
         .map(|&index| request.answer.findings[index].clone())
         .collect();
-    let anchors = anchors(&state, &findings).await;
-    let scratch_dir = project_root(&project);
-    let lock = running(&scratch_dir);
-    let _running = lock.try_lock().map_err(|_| {
-        ApiError::conflict("a verification is already running").with_code("verification_busy")
-    })?;
-    let (repo_dir, branch_rev, base_rev) = revisions(&state, &scratch_dir).await;
+    let anchors = anchors(state, &findings).await;
+    let (repo_dir, branch_rev, base_rev) = revisions(state, &scratch_dir).await;
     let env = VerifyEnv {
         repo_dir,
         scratch_dir,
@@ -156,23 +184,24 @@ pub(crate) async fn post(
         test_command: settings.test_command.clone(),
         budget,
     };
-    let agents = RouteAgents {
+    let routed = RouteAgents {
         state: state.clone(),
         agent: settings.agent.clone(),
     };
+    let agents = agents.unwrap_or(&routed);
     let candidates: Vec<Candidate> = findings
         .into_iter()
         .zip(anchors)
         .map(|(finding, anchor)| Candidate { finding, anchor })
         .collect();
     let considered = candidates.len();
-    let results = verify(&env, &agents, candidates).await;
-    Ok(Json(VerifyResponse {
+    let results = verify(&env, agents, candidates).await;
+    Ok(VerifyResponse {
         scope: scope_of(&request.answer, considered, &budget),
         budget,
         attempted: results.iter().filter(|result| result.attempted).count() as u32,
         results,
-    }))
+    })
 }
 
 #[cfg(test)]

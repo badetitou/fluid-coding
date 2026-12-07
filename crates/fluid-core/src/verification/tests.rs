@@ -135,7 +135,12 @@ fn unresolved() -> Anchor {
 }
 
 fn ran(branch: TestRun, base: Option<TestRun>) -> Evidence {
-    Evidence::Ran { branch, base }
+    Evidence::Ran {
+        branch,
+        base,
+        tests: vec!["tests/f_test.sh".into()],
+        tail: "assertion failed\nleft: 1\x1b[31m".into(),
+    }
 }
 
 #[test]
@@ -202,4 +207,41 @@ fn timeouts_and_infrastructure_failures_are_typed_never_silent() {
     );
     assert!(aborted.attempted);
     assert!(!conclude("f", &resolved(), Evidence::NotAttempted("b".into())).attempted);
+}
+
+#[test]
+fn a_verified_reason_names_the_test_and_a_sanitised_output_tail() {
+    let done = conclude(
+        "f",
+        &unresolved(),
+        ran(TestRun::Failed, Some(TestRun::Passed)),
+    );
+    assert!(done.reason.contains("tests/f_test.sh"), "{}", done.reason);
+    assert!(
+        done.reason.contains("assertion failed | left: 1"),
+        "{}",
+        done.reason
+    );
+    assert!(!done.reason.contains('\x1b') && !done.reason.contains('\n'));
+}
+
+#[test]
+fn a_build_error_is_not_evidence_and_the_tail_is_clipped_from_the_front() {
+    assert_eq!(
+        looks_broken("error[E0425]: cannot find value"),
+        Some("error[E")
+    );
+    assert_eq!(looks_broken("assertion `left == right` failed"), None);
+    let broken = conclude(
+        "f",
+        &resolved(),
+        ran(TestRun::Broken("SyntaxError".into()), None),
+    );
+    assert_eq!(broken.state, FindingState::Grounded);
+    assert!(broken.reason.contains("does not build or load") && broken.error.is_none());
+    let long = "x".repeat(1000);
+    let clipped = sanitize_tail(&format!("first\n{long}end"), 50);
+    assert!(
+        clipped.starts_with("...") && clipped.ends_with("end") && clipped.chars().count() <= 53
+    );
 }

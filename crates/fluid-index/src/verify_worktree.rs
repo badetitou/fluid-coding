@@ -47,6 +47,16 @@ impl ScratchWorktree {
     /// Adds a detached worktree of the commit `rev` at `path` (its parent is created).
     pub fn add(repo: &Path, path: &Path, rev: &str) -> Result<Self, GitError> {
         let commit = resolve_commit(repo, rev)?;
+        // Fail closed: whatever is already at the path (a directory or link an agent prepared) is
+        // never adopted as the worktree.
+        if std::fs::symlink_metadata(path).is_ok() {
+            return Err(GitError::Failed {
+                args: "worktree add".into(),
+                code: None,
+                stderr: format!("{} already exists", path.display()),
+                stdout: String::new(),
+            });
+        }
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| GitError::Spawn(error.to_string()))?;
         }
@@ -91,13 +101,39 @@ impl Drop for ScratchWorktree {
     }
 }
 
-/// Removes every scratch worktree a crashed run left under the repo's scratch root, then prunes git's
-/// records. The caller holds the "one verification at a time" lock.
-pub fn sweep_scratch(repo_dir: &Path) {
-    let root = scratch_root(repo_dir);
-    if root.is_dir() {
-        if let Err(error) = std::fs::remove_dir_all(&root) {
-            tracing::warn!(%error, root = %root.display(), "verify: stale scratch left behind");
+/// Whether process `pid` is alive (`kill -0`; unix only, elsewhere assumed alive so nothing is swept).
+fn alive(pid: u32) -> bool {
+    if !cfg!(unix) {
+        return true;
+    }
+    std::process::Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// Removes the scratch directories a crashed run left: `run-<pid>` directories whose process is dead, or
+/// is this one (the caller holds the project's "one verification at a time" lock, so none of ours is in
+/// flight), never those of another live server process. Then prunes git's records in `repo_dir`.
+pub fn sweep_scratch(scratch_dir: &Path, repo_dir: &Path) {
+    let root = scratch_root(scratch_dir);
+    let own = std::process::id();
+    if let Ok(entries) = std::fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let pid = name
+                .strip_prefix("run-")
+                .and_then(|n| n.parse::<u32>().ok());
+            let stale = match pid {
+                Some(pid) => pid == own || !alive(pid),
+                None => true,
+            };
+            if stale {
+                if let Err(error) = std::fs::remove_dir_all(entry.path()) {
+                    tracing::warn!(%error, path = %entry.path().display(), "verify: stale scratch left behind");
+                }
+            }
         }
     }
     let _ = git::run(repo_dir, &["worktree", "prune"]);
@@ -109,13 +145,22 @@ pub struct ChangedFile {
     pub path: String,
     /// True for a file git already tracks (an edit), false for a new one.
     pub tracked: bool,
+    /// True for a new file that `.gitignore` hides (or a directory of them): plain `git status` would
+    /// not show it, so the agent could smuggle it past a "new files" check.
+    pub ignored: bool,
 }
 
-/// What differs from HEAD in `dir`: new, edited, deleted and renamed files (ignored files excluded).
+/// What differs from HEAD in `dir`: new, edited, deleted and renamed files, and ignored ones.
 pub fn changed_files(dir: &Path) -> Result<Vec<ChangedFile>, GitError> {
     let raw = git::text(
         dir,
-        &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignored=matching",
+        ],
     )?;
     let mut found = Vec::new();
     let mut parts = raw.split('\0').filter(|part| !part.is_empty());
@@ -126,7 +171,8 @@ pub fn changed_files(dir: &Path) -> Result<Vec<ChangedFile>, GitError> {
         }
         found.push(ChangedFile {
             path: path.to_string(),
-            tracked: !status.starts_with("??"),
+            tracked: !status.starts_with("??") && !status.starts_with("!!"),
+            ignored: status.starts_with("!!"),
         });
     }
     Ok(found)

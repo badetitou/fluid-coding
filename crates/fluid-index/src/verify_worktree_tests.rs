@@ -74,11 +74,13 @@ fn changed_files_name_new_and_edited_files() {
         vec![
             ChangedFile {
                 path: "a.txt".into(),
-                tracked: true
+                tracked: true,
+                ignored: false
             },
             ChangedFile {
                 path: "tests/new_test.sh".into(),
-                tracked: false
+                tracked: false,
+                ignored: false
             },
         ]
     );
@@ -95,13 +97,57 @@ fn a_revision_that_looks_like_an_option_is_refused() {
 }
 
 #[test]
-fn sweep_removes_what_a_crash_left() {
+fn sweep_removes_dead_and_own_runs_and_spares_a_live_other_process() {
     let repo = repo();
-    let path = scratch_root(&repo).join("old").join("branch");
-    let worktree = ScratchWorktree::add(&repo, &path, "main").expect("add");
+    let mut dead = Command::new("true").spawn().expect("spawn");
+    let dead_pid = dead.id();
+    dead.wait().expect("wait");
+    let live_pid = std::os::unix::process::parent_id();
+    let crashed = scratch_root(&repo)
+        .join(format!("run-{dead_pid}"))
+        .join("branch");
+    let worktree = ScratchWorktree::add(&repo, &crashed, "main").expect("add");
     std::mem::forget(worktree); // a crash: the guard never runs
-    assert!(path.exists());
-    sweep_scratch(&repo);
-    assert!(!scratch_root(&repo).exists());
+    let own = scratch_root(&repo).join(format!("run-{}", std::process::id()));
+    let other = scratch_root(&repo).join(format!("run-{live_pid}"));
+    fs::create_dir_all(&own).expect("own");
+    fs::create_dir_all(&other).expect("other");
+    sweep_scratch(&repo, &repo);
+    assert!(
+        !crashed.exists() && !own.exists(),
+        "dead and own runs are swept"
+    );
+    assert!(other.exists(), "a live process's run is spared");
+    let listed = Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["worktree", "list"])
+        .output()
+        .expect("list");
+    assert_eq!(
+        String::from_utf8_lossy(&listed.stdout).lines().count(),
+        1,
+        "git's record is pruned"
+    );
+    fs::remove_dir_all(repo).expect("cleanup");
+}
+
+#[test]
+fn an_ignored_file_is_listed_not_hidden() {
+    let repo = repo();
+    fs::write(repo.join(".gitignore"), "tests/*_ignored.sh\n").expect("ignore");
+    git(&repo, &["add", ".gitignore"]);
+    git(&repo, &["commit", "-q", "-m", "ignore"]);
+    fs::create_dir_all(repo.join("tests")).expect("dir");
+    fs::write(repo.join("tests/x_ignored.sh"), "true\n").expect("ignored");
+    let changed = changed_files(&repo).expect("status");
+    assert_eq!(
+        changed,
+        vec![ChangedFile {
+            path: "tests/x_ignored.sh".into(),
+            tracked: false,
+            ignored: true
+        }]
+    );
     fs::remove_dir_all(repo).expect("cleanup");
 }

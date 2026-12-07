@@ -116,7 +116,7 @@ pub(crate) async fn verify(
         head.append(&mut results);
         return head;
     }
-    sweep_scratch(&env.scratch_dir);
+    sweep_scratch(&env.scratch_dir, &env.repo_dir);
     let ctx = Ctx {
         env,
         agents,
@@ -159,17 +159,13 @@ async fn broken_baseline(ctx: &Ctx<'_>, limit: Duration) -> Option<Evidence> {
             Ok(worktree) => worktree,
             Err(evidence) => return Some(evidence),
         };
-    let (run, tail) = run_tests(&env.test_command, worktree.path(), &[], limit).await;
+    let (run, _) = run_tests(&env.test_command, worktree.path(), &[], limit).await;
     match run {
         TestRun::Passed => None,
-        TestRun::Failed => Some(Evidence::NotAttempted(format!(
-            "the test command already fails on the branch before any finding test, so it cannot confirm a finding{}",
-            if tail.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", last_line(&tail))
-            }
-        ))),
+        // No raw output here: it is the project's, unreviewed, and the reason is shown as is.
+        TestRun::Failed | TestRun::Broken(_) => Some(Evidence::NotAttempted(
+            "the test command already fails on the branch before any finding test, so it cannot confirm a finding".into(),
+        )),
         TestRun::Timeout => Some(aborted(
             VerifyErrorCode::Timeout,
             "the clean run of the test command on the branch timed out",
@@ -181,15 +177,5 @@ async fn broken_baseline(ctx: &Ctx<'_>, limit: Duration) -> Option<Evidence> {
     }
 }
 
-fn last_line(text: &str) -> String {
-    text.lines()
-        .last()
-        .unwrap_or("")
-        .chars()
-        .take(160)
-        .collect()
-}
-
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

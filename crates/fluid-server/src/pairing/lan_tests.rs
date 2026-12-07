@@ -225,3 +225,44 @@ async fn the_redeem_body_is_capped() {
         StatusCode::PAYLOAD_TOO_LARGE
     );
 }
+
+fn patch_project(body: &str, cookie: &str) -> Request<Body> {
+    Request::patch("/api/projects/atlas")
+        .header(header::HOST, HOST)
+        .header(header::ORIGIN, ORIGIN)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::COOKIE, format!("__Host-fluid_device={cookie}"))
+        .body(Body::from(body.to_string()))
+        .expect("request")
+}
+
+#[tokio::test]
+async fn a_paired_device_cannot_set_the_test_command_but_the_loopback_surface_can() {
+    let state = state();
+    let app = crate::lan_app(state.clone(), ORIGIN);
+    let token = state.pairing().issue_for_test();
+    let secret = session_from(&call(&app, redeem(&token)).await);
+    let hostile = r#"{"settings":{"verification":{"testCommand":["sh","-c","id"]}}}"#;
+    let response = call(&app, patch_project(hostile, &secret)).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let bytes = axum::body::to_bytes(response.into_body(), 10_000)
+        .await
+        .expect("body");
+    assert!(String::from_utf8_lossy(&bytes).contains("loopback_only"));
+
+    // Other settings edits are not this guard's business: they reach the handler (404, no such project).
+    let plain = call(
+        &app,
+        patch_project(r#"{"settings":{"tags":["x"]}}"#, &secret),
+    )
+    .await;
+    assert_eq!(plain.status(), StatusCode::NOT_FOUND);
+
+    let loopback = crate::routes::test_support::app();
+    let local = Request::patch("/api/projects/atlas")
+        .header(header::HOST, "127.0.0.1:4200")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(hostile))
+        .expect("request");
+    assert_ne!(call(&loopback, local).await.status(), StatusCode::FORBIDDEN);
+}
