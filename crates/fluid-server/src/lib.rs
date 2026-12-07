@@ -25,6 +25,7 @@ mod chat_sessions;
 mod demo;
 mod error;
 mod forge;
+mod linked_tests_plugin;
 mod marketplace;
 mod model_service;
 mod pairing;
