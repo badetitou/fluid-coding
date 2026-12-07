@@ -108,7 +108,36 @@ fn settings_default_to_every_plugin_enabled() {
     let settings = parse_plugin_settings(r#"{"version":1}"#).expect("parses");
     assert!(settings.catalog_url.is_none());
     assert!(settings.is_enabled("anything"));
+    assert!(!settings.show_all_nodes());
     assert_eq!(settings, PluginSettings::default());
+}
+
+#[test]
+fn settings_round_trip_the_structure_show_all_choice() {
+    let mut settings = PluginSettings::default();
+    settings.set_show_all_nodes(true);
+    let text = serialize_plugin_settings(&settings).expect("serializes");
+    assert!(text.contains(r#""pluginSettings""#), "{text}");
+    assert!(text.contains(r#""showAllNodes": true"#), "{text}");
+    assert!(parse_plugin_settings(&text).expect("re-parses").show_all_nodes());
+
+    settings.set_show_all_nodes(false);
+    let text = serialize_plugin_settings(&settings).expect("serializes");
+    assert!(!text.contains("pluginSettings"), "{text}");
+    assert!(!parse_plugin_settings(&text).expect("re-parses").show_all_nodes());
+}
+
+#[test]
+fn refuses_unknown_or_invalid_per_plugin_settings() {
+    for text in [
+        r#"{"version":1,"pluginSettings":{"unknown":{}}}"#,
+        r#"{"version":1,"pluginSettings":{"structure":{"showEverything":true}}}"#,
+        r#"{"version":1,"pluginSettings":{"structure":{"showAllNodes":"yes"}}}"#,
+        r#"{"version":1,"pluginSettings":{"structure":true}}"#,
+    ] {
+        let error = parse_plugin_settings(text).expect_err(text);
+        assert_eq!(error.code, MarketplaceErrorCode::InvalidSettings, "{text}");
+    }
 }
 
 #[test]
