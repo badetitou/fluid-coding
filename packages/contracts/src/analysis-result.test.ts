@@ -55,7 +55,7 @@ describe('process plugin analysis result', () => {
 // unchanged; the web reads the ones whose `shape` is `metrics` or `table` through these schemas.
 interface ViewCase {
   name: string;
-  shape: 'metrics' | 'table' | 'tree';
+  shape: 'metrics' | 'table' | 'groups' | 'annotations' | 'findings' | 'tree';
   data: unknown;
 }
 const views = JSON.parse(readFileSync(resolve(fixtureDir, 'plugin-result-views.json'), 'utf8')) as {

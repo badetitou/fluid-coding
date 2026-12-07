@@ -141,7 +141,7 @@ pub fn build_review_response(
     }
 }
 
-fn count(counts: &mut StatusCounts, status: ReviewStatus) {
+fn count(counts: &mut ReviewCounts, status: ReviewStatus) {
     counts.total += 1;
     match status {
         ReviewStatus::Unviewed => counts.unviewed += 1,
@@ -157,8 +157,8 @@ pub fn review_rollup(
     entities: &[ReviewedEntity],
     statuses: &BTreeMap<String, ReviewStatus>,
 ) -> ReviewRollups {
-    let mut cells: BTreeMap<(&str, &str), StatusCounts> = BTreeMap::new();
-    let mut layers: BTreeMap<&str, StatusCounts> = BTreeMap::new();
+    let mut cells: BTreeMap<(&str, &str), ReviewCounts> = BTreeMap::new();
+    let mut layers: BTreeMap<&str, ReviewCounts> = BTreeMap::new();
     for entity in entities {
         let Some(&status) = statuses.get(&entity.path) else {
             continue;

@@ -88,7 +88,7 @@ pub enum ReviewStatus {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct StatusCounts {
+pub struct ReviewCounts {
     pub total: u32,
     pub unviewed: u32,
     pub viewed: u32,
@@ -141,7 +141,7 @@ pub struct ReviewLayerRollup {
     pub layer: String,
     #[serde(flatten)]
     #[cfg_attr(feature = "ts", ts(flatten))]
-    pub counts: StatusCounts,
+    pub counts: ReviewCounts,
 }
 
 /// Changed entities of one Structure cell by file status.
@@ -154,7 +154,7 @@ pub struct ReviewCellRollup {
     pub cell: String,
     #[serde(flatten)]
     #[cfg_attr(feature = "ts", ts(flatten))]
-    pub counts: StatusCounts,
+    pub counts: ReviewCounts,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

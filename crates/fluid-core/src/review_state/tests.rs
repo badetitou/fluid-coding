@@ -164,7 +164,7 @@ fn rollups_count_changed_entities_by_the_status_of_their_file() {
     assert_eq!(rollups.layers[1].layer, "domain");
     assert_eq!(
         rollups.layers[1].counts,
-        StatusCounts {
+        ReviewCounts {
             total: 3,
             viewed: 2,
             changed: 1,
@@ -174,7 +174,7 @@ fn rollups_count_changed_entities_by_the_status_of_their_file() {
     assert_eq!(rollups.cells.len(), 3);
     assert_eq!(
         rollups.cells[0].counts,
-        StatusCounts {
+        ReviewCounts {
             total: 1,
             unviewed: 1,
             ..Default::default()
