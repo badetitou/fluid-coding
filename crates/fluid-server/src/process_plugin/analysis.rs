@@ -91,6 +91,9 @@ impl AnalysisPort for ProcessAnalysis {
             if let (Some(base), Some(object)) = (&request.base, params.as_object_mut()) {
                 object.insert("base".into(), json!(base));
             }
+            if let (Some(review), Some(object)) = (&request.review_state, params.as_object_mut()) {
+                object.insert("reviewState".into(), json!(review));
+            }
             let reply = call(&self.spec, "analysis/run", params, &[])
                 .await
                 .map_err(|error| self.fail(error))?;

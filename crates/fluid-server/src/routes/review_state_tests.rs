@@ -252,3 +252,30 @@ fn the_shared_fixture_is_a_valid_response() {
     assert_eq!(response.version, 1);
     assert!(response.rollups.is_none());
 }
+
+#[tokio::test]
+async fn analysis_gets_the_review_state_of_the_target_and_none_without_one() {
+    use fluid_core::ReviewStatus;
+    let path = repo_with_branch();
+    let state = crate::AppState::try_new_in(path).expect("state");
+    assert_eq!(super::for_analysis(&state).await, None);
+
+    let app = crate::app(state.clone());
+    let select = json!({ "branch": "1-first-task" });
+    write_on(&app, Method::POST, "/api/review", select).await;
+    let mark = json!({ "ops": [{ "op": "mark", "path": "a.txt", "kind": "viewed" }] });
+    write_on(&app, Method::PUT, "/api/review/state", mark).await;
+
+    let review = super::for_analysis(&state).await.expect("review state");
+    assert_eq!(review.revision, 1);
+    assert_eq!((review.totals.files, review.totals.viewed), (2, 1));
+    let status = |name: &str| {
+        review
+            .files
+            .iter()
+            .find(|f| f.path == name)
+            .map(|f| f.status)
+    };
+    assert_eq!(status("a.txt"), Some(ReviewStatus::Viewed));
+    assert_eq!(status("new.txt"), Some(ReviewStatus::Unviewed));
+}

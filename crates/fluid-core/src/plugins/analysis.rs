@@ -8,7 +8,7 @@ use std::{fmt, future::Future, pin::Pin};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ModelAnalysis, ModelState, ModelStatus, PluginManifest, StructureGraphResponse,
+    ModelAnalysis, ModelState, ModelStatus, PluginManifest, ReviewState, StructureGraphResponse,
     StructureImpactResponse, StructureMatrixResponse, StructureState,
 };
 
@@ -32,11 +32,13 @@ pub enum AnalysisState {
 }
 
 /// One question to an analysis: the result wanted, and the change set it is measured against
-/// (`None`: the working tree against `HEAD`).
+/// (`None`: the working tree against `HEAD`). `review_state` is the reviewer's progress on that change,
+/// read-only and absent without a review target (ADR-0066).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnalysisRequest {
     pub result: String,
     pub base: Option<String>,
+    pub review_state: Option<ReviewState>,
 }
 
 impl AnalysisRequest {
@@ -44,7 +46,27 @@ impl AnalysisRequest {
         Self {
             result: result.to_string(),
             base: None,
+            review_state: None,
         }
+    }
+
+    /// Attaches the review state; `None` means no review.
+    pub fn with_review(mut self, review_state: Option<ReviewState>) -> Self {
+        self.review_state = review_state;
+        self
+    }
+
+    /// What an answer may be cached under: the result, the base and the review `revision`, so a new
+    /// mark never serves an answer computed before it (ADR-0066).
+    pub fn cache_key(&self) -> String {
+        format!(
+            "{}\0{}\0{}",
+            self.result,
+            self.base.as_deref().unwrap_or(""),
+            self.review_state
+                .as_ref()
+                .map_or(String::new(), |review| review.revision.to_string())
+        )
     }
 
     pub fn against(mut self, base: Option<String>) -> Self {
@@ -164,6 +186,19 @@ pub trait AnalysisPort: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cache_key_changes_with_the_review_revision() {
+        let state = |revision| ReviewState {
+            revision,
+            totals: crate::ReviewTotals::default(),
+            files: vec![],
+        };
+        let key = |review| AnalysisRequest::new("a.b").with_review(review).cache_key();
+        assert_ne!(key(None), key(Some(state(0))));
+        assert_ne!(key(Some(state(1))), key(Some(state(2))));
+        assert_eq!(key(Some(state(2))), key(Some(state(2))));
+    }
 
     #[test]
     fn a_plugin_result_without_data_reads_as_null() {

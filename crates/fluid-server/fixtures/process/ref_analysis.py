@@ -69,7 +69,7 @@ def initialize(request):
 def report(params):
     with open(params["modelSnapshot"]) as snapshot:
         model = json.load(snapshot)
-    return {
+    out = {
         "state": "ready",
         "data": {
             # The `metrics` display shape of the contract: the web draws these as cards; the keys
@@ -90,6 +90,9 @@ def report(params):
             "modelSnapshot": params["modelSnapshot"],
         },
     }
+    if "reviewState" in params:
+        out["data"]["reviewState"] = params["reviewState"]
+    return out
 
 
 def display(mode):

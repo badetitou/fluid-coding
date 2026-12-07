@@ -76,7 +76,7 @@ fn report(params: &Value) -> Value {
         params["result"],
         count("entities")
     ));
-    json!({
+    let mut answer = json!({
         "state": "ready",
         "data": {
             // The `table` display shape of docs/contracts/process-plugins.md: the web draws it
@@ -91,7 +91,12 @@ fn report(params: &Value) -> Value {
             "base": params.get("base"),
             "changedPaths": params["changedPaths"],
         },
-    })
+    });
+    // The read-only review state of the kernel, echoed back only when it was sent.
+    if let Some(review) = params.get("reviewState") {
+        answer["data"]["reviewState"] = review.clone();
+    }
+    answer
 }
 
 /// One `[kind, count]` row per entity kind, the most common first, ties by name.

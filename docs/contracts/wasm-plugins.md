@@ -75,6 +75,9 @@ that is not JSON, not JSON-RPC 2.0 or for another id is `process_protocol_error`
   cannot open files, so `modelSnapshot` is the snapshot's JSON itself (`{ entities, relations }`,
   `model-core`'s serialization), not a path. The kernel reads the file it already writes per Model version
   and copies it, byte for byte, into the request.
+- `reviewState` (optional) is sent inline as in `process-plugins.md` (same shape, omitted when there is no
+  review target). It counts toward `maxInputBytes`; over the cap the call fails with `wasm_input`. It is
+  read-only and the kernel does not truncate it.
 
 ```json
 {"jsonrpc":"2.0","id":2,"method":"analysis/run","params":{

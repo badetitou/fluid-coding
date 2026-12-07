@@ -139,6 +139,32 @@ pub(crate) async fn get(
     Ok(Json(respond(&state, &target, &loaded, &current).await))
 }
 
+/// The read-only review state analysis plugins receive (ADR-0066), for the active review target.
+/// `None` without a review target, and when the state cannot be read (logged): a plugin must still
+/// answer without it.
+pub(crate) async fn for_analysis(state: &AppState) -> Option<fluid_core::ReviewState> {
+    let target = target(state).await.ok()?;
+    let loaded = {
+        let lock = lock_for(&target.key);
+        let _guard = lock.lock().await;
+        snapshot(&target).await
+    };
+    match loaded {
+        Ok(Snapshot {
+            loaded, current, ..
+        }) => Some(fluid_core::ReviewState::from(&build_review_response(
+            &loaded.state,
+            loaded.recovered,
+            &current,
+            None,
+        ))),
+        Err(error) => {
+            tracing::warn!(?error, "analysis runs without review state");
+            None
+        }
+    }
+}
+
 /// Load, check, apply and save under the key's lock; the response (which may ask Structure) is built
 /// after the lock is released. The flag says the `ifRevision` did not match.
 async fn write(
