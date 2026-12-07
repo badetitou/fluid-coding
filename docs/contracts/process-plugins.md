@@ -86,7 +86,7 @@ The kernel serves it at `GET /api/analysis/{id}/{result}` as that `{ state, data
 
 ### Display shapes (optional)
 
-`data` is yours. To get a good rendering without shipping code, answer one of two shapes; the web's
+`data` is yours. To get a good rendering without shipping code, answer one of these shapes; the web's
 `plugin-result` renderer (a View whose `config` is `{ "renderer": "plugin-result", "binding": { "analysis":
 "<id>", "result": "<result>" } }`, or just the binding) draws them, and anything else as a JSON tree. The
 kernel does not read `data`, so a plugin that ignores this section still works. Extra keys beside the shape
@@ -104,6 +104,40 @@ are allowed and stay visible under "Raw data". Wire fixture and edge cases:
   column; a cell is a string, number, boolean or `null`. Drawn as a scrollable, virtualised table.
 - Anything else, and any shape that breaks a rule above (an item with no label, a row of the wrong length, a
   nested cell, an unknown `view`), is drawn as a collapsible JSON tree. Nothing is dropped silently.
+
+#### Review shapes: `groups`, `annotations`, `findings`
+
+ADR-0066. Rust: `PluginGroups`, `PluginAnnotations`, `PluginFindings` (`fluid-core`,
+`plugins/result_shapes.rs`); zod: `pluginGroupsSchema`, `pluginAnnotationsSchema`, `pluginFindingsSchema`.
+Examples of each, valid and invalid, are in `fixtures/contracts/plugin-result-views.json`. Drawn by lazy views
+under `apps/web/src/pages/pluginResult/`. Rules common to all three:
+
+- **Truncation is counted.** A list that can be cut carries `shown` (the array length) and `total`; the page
+  prints "N of M" when `shown < total`. `groups` uses `layersTotal`, `cellsShown/cellsTotal`,
+  `filesShown/filesTotal`.
+- **Absence is "none found"**, with `scope` (what was searched), never "none".
+- **Approximate is a flag.** `approximate: true` forbids `confidence: "exact"`.
+- Paths are repository-relative with `/`. A label is cut at 80 characters, `detail` at 500, `ruleSummary` at 120.
+
+`groups`: `{ view, by, scope, counts: { files, entities }, progress?, layers: [{ id, label, counts, progress?,
+cells: [{ id, label, counts, progress?, files: [{ path, entities, state? }], filesShown, filesTotal }],
+cellsShown, cellsTotal }], layersTotal }`. `progress` is `{ files, entities }`, each `{ viewed, skimmed, changed,
+unviewed, total }` (exactly these keys, ADR-0065) summing to `total`; `progress.files.total == counts.files`,
+`progress.entities.total == counts.entities`; a parent's counts and progress are the sum of its children's when
+the children are all listed. `progress` is absent at every level or at none (no review state), never zero.
+
+`annotations`: `{ view, scope, annotations: [{ id, path, side: "new"|"old", line, endLine?, kind:
+"chip"|"fold", label, detail?, foldReason?, confidence: "exact"|"likely"|"low", approximate, source }], shown,
+total }`. A fold has `endLine >= line` and a `foldReason` (`rename`, `move`, `deletion`, `format`); a chip has
+neither. A fold that is not `exact` is drawn open. `id` is unique in the answer.
+
+`findings`: `{ view, scope, findings: [annotation fields plus rule, ruleSummary, state:
+"verified"|"grounded"|"unverified", repeatKey], shown, total, rules: [{ rule, shown, total }] }`. Findings with
+one `repeatKey` collapse into one row "x N repeats"; every row shows its `state` and `ruleSummary`.
+
+Limits (`PLUGIN_VIEW_LIMITS`): 20 layers, 500 cells, 200 files per cell, 5,000 annotations (200 per file),
+2,000 findings (30 per rule). The `review_state` analysis input (ADR-0066 section 2) is not part of these
+shapes; it lands separately.
 
 The renderer bounds what it draws: 100 metric items, 5000 table rows, 30 table columns, a JSON tree 6 levels
 deep and 200 entries in all, and text cut at a few hundred characters. What is left out is counted on the page

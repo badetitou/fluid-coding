@@ -25,6 +25,17 @@ export const PLUGIN_VIEW_LIMITS = {
   tableColumns: 30,
   treeDepth: 6,
   treeEntries: 200,
+  // ADR-0066 review shapes; beyond them the renderer cuts and says "Showing the first N of M".
+  groupLayers: 20,
+  groupCells: 500,
+  groupFiles: 200,
+  annotations: 5000,
+  annotationsPerFile: 200,
+  findings: 2000,
+  findingsPerRule: 30,
+  labelChars: 80,
+  detailChars: 500,
+  ruleSummaryChars: 120,
 } as const;
 
 /** One table cell: a scalar. Nested values belong in the JSON tree. */
