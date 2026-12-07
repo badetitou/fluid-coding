@@ -55,12 +55,14 @@ components are not a valid default grouping.
   "view": "groups",
   "by": ["layer", "cell"],
   "scope": "changed entities against main",
+  "counts": { "files": 4, "entities": 11 },
+  "progress": { "files": { "viewed": 2, "skimmed": 1, "changed": 0, "unviewed": 1, "total": 4 }, "entities": { "viewed": 6, "skimmed": 3, "changed": 0, "unviewed": 2, "total": 11 } },
   "layers": [
     {
       "id": "domain",
       "label": "domain",
       "counts": { "files": 4, "entities": 11 },
-      "progress": { "viewed": 2, "skimmed": 1, "changedSince": 0, "unviewed": 1, "total": 4 },
+      "progress": { "files": { "viewed": 2, "skimmed": 1, "changed": 0, "unviewed": 1, "total": 4 }, "entities": { "viewed": 6, "skimmed": 3, "changed": 0, "unviewed": 2, "total": 11 } },
       "cellsShown": 1,
       "cellsTotal": 1,
       "cells": [
@@ -68,7 +70,7 @@ components are not a valid default grouping.
           "id": "domain:session",
           "label": "session",
           "counts": { "files": 4, "entities": 11 },
-          "progress": { "viewed": 2, "skimmed": 1, "changedSince": 0, "unviewed": 1, "total": 4 },
+          "progress": { "files": { "viewed": 2, "skimmed": 1, "changed": 0, "unviewed": 1, "total": 4 }, "entities": { "viewed": 6, "skimmed": 3, "changed": 0, "unviewed": 2, "total": 11 } },
           "files": [
             { "path": "src/session/rotate.ts", "entities": 4, "state": "viewed" }
           ],
@@ -84,9 +86,14 @@ components are not a valid default grouping.
 
 Invariants:
 
-- `progress` counts files and `viewed + skimmed + changedSince + unviewed == total == counts.files`; a layer's
-  progress is the sum of its cells'. The states are those of ADR-0065 (`viewed`, `skimmed`, `unviewed`, and
-  "changed since viewed"). Without `review_state`, `progress` is absent, not zero.
+- `progress` (on the top level, each layer and each cell) carries two counts of the same statuses, `files` and
+  `entities`, each `{ viewed, skimmed, changed, unviewed, total }`. The status keys are exactly those of
+  ADR-0065 (`unviewed`, `viewed`, `skimmed`, `changed`, the last meaning "changed since viewed"); there is no
+  other spelling. An entity inherits the status of its file, as in ADR-0065's roll-ups, so the two ADRs agree.
+- Each of the two counts sums to its `total`; `progress.files.total == counts.files` and
+  `progress.entities.total == counts.entities`; a layer's progress is the sum of its cells' for both counts, and
+  the top level is the sum of its layers'. Without `review_state` the whole `progress` object is absent at every
+  level, not zero.
 - A file appears in one cell only: the cell owning most of its changed entities, ties to the lexicographically
   first cell id. `files[].entities` counts the changed entities in that file.
 - Deleted files are not listed in `files`; they are reported apart by the impact answer (`deletedFiles`).
@@ -230,7 +237,9 @@ travels.
   like `modelSnapshot`. It counts toward `maxInputBytes`; a review over the cap makes the call fail with
   `wasm_input`, as a large snapshot does, and is logged. The kernel does not truncate it silently.
 - **Cache key**: a built-in or process answer that depends on `review_state` must not be served from a cache
-  keyed on `base` alone. The kernel includes the review state's revision (ADR-0065) in the key.
+  keyed on `base` alone. The kernel includes `revision`, the integer ADR-0065 puts in the
+  `GET /api/review/state` answer (it rises by one per accepted `PUT`; the same number is the `ifRevision` of a
+  `PUT`), in the key. If ADR-0065 renames it, this follows.
 - The kernel does not interpret a plugin's use of the input; a plugin that ignores it still works.
 
 ### 3. Impact answer additions
@@ -315,7 +324,8 @@ the permissions are `workspace:read`, `workspace:write`, `tasks:read`, `network:
 
 Rust (`crates/fluid-core`, camelCase serde, ts-rs, wasm32-clean):
 
-- `PluginGroups`, `GroupLayer`, `GroupCell`, `GroupFile`, `GroupCounts`, `GroupProgress` (shape `groups`).
+- `PluginGroups`, `GroupLayer`, `GroupCell`, `GroupFile`, `GroupCounts`, `GroupProgress` (shape `groups`; `GroupProgress` has `files` and `entities`, each a
+  `StatusCounts { viewed, skimmed, changed, unviewed, total }`, keys as ADR-0065's `FileStatus`).
 - `PluginAnnotations`, `Annotation`, `AnnotationKind` (`chip`, `fold`), `AnnotationSide` (`new`, `old`),
   `FoldReason`, `Confidence` (`exact`, `likely`, `low`).
 - `PluginFindings`, `Finding` (annotation fields flattened plus `rule`, `rule_summary`, `state`,
@@ -330,7 +340,7 @@ Rust (`crates/fluid-core`, camelCase serde, ts-rs, wasm32-clean):
 TypeScript (`packages/contracts/src`):
 
 - Zod: `pluginGroupsSchema`, `pluginAnnotationsSchema`, `pluginFindingsSchema` (with the invariants above:
-  `progress` sums, `endLine >= line`, `approximate` implies not `exact`, `shown <= total`), and `reached`
+  `progress` sums for both `files` and `entities`, `endLine >= line`, `approximate` implies not `exact`, `shown <= total`), and `reached`
   additions in `structure.ts`.
 - `PLUGIN_VIEW_LIMITS` extended with the limits table.
 - Generated types via `pnpm contracts:gen`; CI rejects drift.
