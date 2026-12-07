@@ -43,7 +43,7 @@ before any change. Boundary changes become an ADR in `docs/decisions/`.
 5. Performance-sensitive paths carry a benchmark or budget check; a regression is a bug.
 6. Repository files are the source of truth: `.fluid/` (tags, views) and `.claude/issues/`; caches go in `.fluid-coding/`.
 7. Agents connect through `AgentPort` and MCP tools; never add a private tool loop.
-8. Issues and PRs in English. No Claude attribution in commits or PRs.
+8. Issues and PRs in English.
 
 ## Workflow
 

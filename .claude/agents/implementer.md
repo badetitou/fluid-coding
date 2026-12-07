@@ -25,7 +25,7 @@ You implement exactly one brief. Scope is the brief; anything else becomes a not
    Fix what you broke; report pre-existing failures as such, with the failing lines.
 5. Add the behaviour's test at the lowest layer that can hold it. Add a benchmark or budget check if the path is
    listed in `docs/quality/performance.md`.
-6. Finish with a PR, every time. When the change is done, commit it (no Claude attribution in commits or PRs),
+6. Finish with a PR, every time. When the change is done, commit it,
    push the branch to `origin`, and open a draft PR against `main` with `gh pr create --draft`. The body has
    `Closes #<issue>` and the dogfood note. Do not mark it ready for review. Never end a run with uncommitted
    work or an unpushed branch, and never report "done" without a PR URL. If the commit, push or PR creation
