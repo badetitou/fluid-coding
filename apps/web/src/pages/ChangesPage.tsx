@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import '../styles/diff-notes.css';
 import '../styles/review-progress.css';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
-import { DiffView } from '../components/DiffView';
+import { useDiffAnnotations } from '../components/diff/useDiffAnnotations';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
@@ -10,6 +11,7 @@ import { formatSigned } from '../lib/format';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { ChangedSince } from './changes/ChangedSince';
 import { ChangesTree } from './changes/ChangesTree';
+import { SelectedDiff } from './changes/SelectedDiff';
 import { FileList } from './changes/FileList';
 import {
   expandedFor,
@@ -33,6 +35,7 @@ export function ChangesPage() {
   const selected = fileChanges.find((file) => file.path === selectedPath) ?? fileChanges[0];
   const paths = useMemo(() => fileChanges.map((file) => file.path), [fileChanges]);
   const progress = useReviewProgress(paths);
+  const [annotations, retryAnnotations] = useDiffAnnotations();
   const counts = useMemo(() => progressCounts(paths, progress.statuses), [paths, progress.statuses]);
   const changedSince = useMemo(
     () => paths.filter((path) => statusOf(progress.statuses, path) === 'changed'),
@@ -128,11 +131,7 @@ export function ChangesPage() {
         </Panel>
 
         <div className="diff-column">
-          {selected ? (
-            <DiffView file={selected} />
-          ) : (
-            <EmptyState title="No diff" detail="The working tree matches the base ref." />
-          )}
+          <SelectedDiff file={selected} statuses={progress.statuses} source={annotations} onRetry={retryAnnotations} />
         </div>
 
         <aside className="brief-column" aria-label="Change brief">

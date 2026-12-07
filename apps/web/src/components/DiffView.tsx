@@ -1,78 +1,64 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { FileChange } from '../mock/data';
-import { tokenizeLine } from '../lib/codeTokens';
-import type { PillTone } from './Pill';
-import { Pill } from './Pill';
+import { DiffContent, type Jump } from './diff/DiffContent';
+import { DiffHeader } from './diff/DiffHeader';
+import { DiffNotesBar } from './diff/DiffNotesBar';
+import { buildRows, noteRowIndices, notesFor } from './diff/model';
+import type { AnnotationSource } from './diff/useDiffAnnotations';
 
-const statusTone: Record<FileChange['status'], PillTone> = {
-  added: 'good',
-  modified: 'warn',
-  deleted: 'danger',
-};
-
-/** Pure line rendering: `wrap` switches the shared scroll width to soft-wrapped lines. */
-export function DiffContent({ file, wrap }: { file: FileChange; wrap: boolean }) {
-  return (
-    <div className={wrap ? 'diff-content is-wrapped' : 'diff-content'}>
-      {file.lines.map((line, index) => {
-        if (line.kind === 'hunk') {
-          return (
-            <div key={`hunk:${index}`} className="diff-hunk">
-              {line.text}
-            </div>
-          );
-        }
-        return (
-          <div key={`${line.kind}:${index}`} className={`diff-line ${line.kind}`}>
-            <span className="diff-num" aria-hidden="true">
-              {line.old ?? ''}
-            </span>
-            <span className="diff-num" aria-hidden="true">
-              {line.new ?? ''}
-            </span>
-            <span className="diff-sign" aria-hidden="true">
-              {line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}
-            </span>
-            <code className="diff-code">
-              {tokenizeLine(line.text).map((token, tokenIndex) => (
-                <span key={tokenIndex} className={`tok tok-${token.kind}`}>
-                  {token.text}
-                </span>
-              ))}
-            </code>
-          </div>
-        );
-      })}
-    </div>
-  );
+interface DiffViewProps {
+  file: FileChange;
+  /** Annotation answers of the review plugins; absent means the page shows none. */
+  source?: AnnotationSource;
+  /** The file changed since it was marked viewed: no fold may hide any of it. */
+  changedSinceViewed?: boolean;
+  onRetry?: () => void;
 }
 
-export function DiffView({ file }: { file: FileChange }) {
+const NO_SOURCE: AnnotationSource = { phase: 'none' };
+const noop = () => undefined;
+
+/** One file's unified diff: header, annotation status, and the virtualised lines with chips and folds. */
+export function DiffView({ file, source = NO_SOURCE, changedSinceViewed = false, onRetry = noop }: DiffViewProps) {
   const [wrap, setWrap] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [jump, setJump] = useState<Jump | null>(null);
+  const [cursor, setCursor] = useState(-1);
+
+  const notes = useMemo(() => (source.phase === 'ready' ? notesFor(file.path, source.answers) : null), [source, file.path]);
+  const empty = useMemo(() => notesFor(file.path, []), [file.path]);
+  const rows = useMemo(
+    () => buildRows(file.lines, notes ?? empty, { opened, protectAll: changedSinceViewed }),
+    [file.lines, notes, empty, opened, changedSinceViewed],
+  );
+  const toggle = useCallback(
+    (key: string) =>
+      setOpened((current) => {
+        const next = new Set(current);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+    [],
+  );
+  const next = useCallback(() => {
+    const targets = noteRowIndices(rows);
+    if (targets.length === 0) return;
+    const at = targets.find((index) => index > cursor) ?? (targets[0] as number);
+    setCursor(at);
+    setJump((current) => ({ row: at, nonce: (current?.nonce ?? 0) + 1 }));
+  }, [rows, cursor]);
 
   return (
     <section className="diff" aria-label={`Unified diff for ${file.path}`}>
-      <header className="diff-head">
-        <div className="diff-path">
-          <code>{file.path}</code>
-          <Pill tone={statusTone[file.status]}>{file.status}</Pill>
-        </div>
-        <div className="diff-totals">
-          <span className="diff-add">+{file.additions}</span>
-          <span className="diff-del">−{file.deletions}</span>
-        </div>
-        <div className="segmented diff-layout" role="group" aria-label="Diff line layout">
-          <button type="button" aria-pressed={!wrap} onClick={() => setWrap(false)}>
-            Scroll
-          </button>
-          <button type="button" aria-pressed={wrap} onClick={() => setWrap(true)}>
-            Wrap
-          </button>
-        </div>
-      </header>
-      <div className="diff-body">
-        <DiffContent file={file} wrap={wrap} />
-      </div>
+      <DiffHeader file={file} wrap={wrap} onWrap={setWrap} />
+      <DiffNotesBar source={source} notes={notes} onNext={next} onRetry={onRetry} />
+      {file.lines.length === 0 ? (
+        <p className="diff-notes" role="status">
+          No lines to show for this file.
+        </p>
+      ) : (
+        <DiffContent rows={rows} opened={opened} wrap={wrap} onToggle={toggle} jump={jump} />
+      )}
     </section>
   );
 }

@@ -1,0 +1,45 @@
+/* Diff annotations (ADR-0066): chips on lines, folds of collapsed ranges, the status bar, the window spacers.
+   Tokens only. Motion is the fold caret (transform), and off under prefers-reduced-motion. */
+
+.diff-body:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.diff-line { grid-template-columns: 42px 42px 16px minmax(0, 1fr) auto; }
+.diff-line[data-noted] { box-shadow: inset 3px 0 0 var(--violet); }
+
+.diff-body { container-type: inline-size; }
+.diff-chips { position: sticky; right: 0; z-index: 1; background: var(--bg-2); display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 0 10px; align-items: center; }
+.diff-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 28ch; min-height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-3); color: var(--ink-2); font: var(--fs-xs) var(--font-ui); cursor: pointer; }
+.diff-chip:hover, .diff-chip[aria-expanded='true'] { border-color: var(--violet); color: var(--violet); background: var(--violet-dim); }
+.diff-chip[data-confidence='low'] { border-style: dashed; }
+.diff-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diff-chip-flag { color: var(--amber); }
+
+.diff-fold, .diff-detail { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; }
+.diff-fold { border-block: 1px solid var(--line-soft); background: var(--violet-dim); color: var(--violet); font: var(--fs-sm) var(--font-ui); }
+.diff-fold-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 4px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.diff-fold-toggle:hover { background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.diff-fold.is-locked { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 14px; }
+.diff-fold-caret { width: 6px; height: 6px; border-right: 2px solid currentcolor; border-bottom: 2px solid currentcolor; transform: rotate(-45deg); transition: transform 160ms ease-out; flex: none; }
+.diff-fold[data-open] .diff-fold-caret { transform: rotate(45deg); }
+.diff-fold-label { min-width: 0; overflow-wrap: anywhere; }
+.diff-fold-meta { color: var(--ink-3); }
+.diff-fold-toggle .diff-fold-meta { margin-left: auto; text-align: right; }
+
+.diff-detail { padding: 4px 14px 4px 100px; border-bottom: 1px solid var(--line-soft); background: var(--panel-3); color: var(--ink-2); font: var(--fs-sm) var(--font-ui); overflow-wrap: anywhere; }
+.diff-detail-text { display: block; color: var(--ink-3); }
+
+.diff-notes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); font: var(--fs-sm) var(--font-ui); overflow-wrap: anywhere; }
+.diff-notes.is-error { color: var(--red); }
+.diff-notes:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
+/* Narrow: chips drop under their line, folds stack their meta under the label. */
+@media (max-width: 720px) {
+  .diff-line { grid-template-columns: 34px 34px 14px minmax(0, 1fr); }
+  .diff-chips { grid-column: 4; padding: 2px 0 4px; }
+  .diff-detail { padding-left: 14px; }
+  .diff-fold-toggle { flex-wrap: wrap; }
+  .diff-fold-toggle .diff-fold-meta { margin-left: 0; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diff-fold-caret { transition: none; }
+}
