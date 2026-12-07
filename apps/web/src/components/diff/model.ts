@@ -177,3 +177,24 @@ export function windowOf(offsets: Float64Array, scrollTop: number, viewport: num
   const top = Math.max(0, scrollTop);
   return [Math.max(0, search(top) - overscan), Math.min(count, search(top + viewport) + 1 + overscan)];
 }
+
+/** Where a link into the diff points (a finding's anchor); `nonce` changes with every request. */
+export interface DiffFocus {
+  path: string;
+  line: number;
+  side: 'new' | 'old';
+  nonce: string;
+}
+
+/** Index of the code row that holds `line` on `side`, or -1 when the diff has no such line (outside its context). */
+export function rowOfLine(rows: readonly DiffRow[], side: DiffFocus['side'], line: number): number {
+  return rows.findIndex((row) => row.kind === 'line' && (side === 'new' ? row.line.new : row.line.old) === line);
+}
+
+/** The focus a URL asks for (`?file=&line=&side=`), or null when it names no file and line. */
+export function focusFromSearch(search: URLSearchParams, nonce: string): DiffFocus | null {
+  const path = search.get('file');
+  const line = Number(search.get('line'));
+  if (!path || !Number.isInteger(line) || line < 1) return null;
+  return { path, line, side: search.get('side') === 'old' ? 'old' : 'new', nonce };
+}

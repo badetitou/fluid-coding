@@ -21,6 +21,7 @@ import {
   toggledFolder,
   toggleOp,
 } from './changes/model';
+import { useDiffFocus } from './changes/useDiffFocus';
 import { ProgressSummary } from './changes/ProgressSummary';
 import { useChangesViewMode } from './changes/useChangesViewMode';
 import { useNextUnviewedKey } from './changes/useNextUnviewedKey';
@@ -51,6 +52,7 @@ export function ChangesPage() {
     setSelectedPath(path);
     setCollapsed((current) => expandedFor(current, path));
   }, []);
+  const focus = useDiffFocus(paths, select);
   const toggle = useCallback(
     (path: string) => progress.apply([toggleOp(path, statusOf(progress.statuses, path))]),
     [progress],
@@ -131,7 +133,7 @@ export function ChangesPage() {
         </Panel>
 
         <div className="diff-column">
-          <SelectedDiff file={selected} statuses={progress.statuses} source={annotations} onRetry={retryAnnotations} />
+          <SelectedDiff focus={focus} file={selected} statuses={progress.statuses} source={annotations} onRetry={retryAnnotations} />
         </div>
 
         <aside className="brief-column" aria-label="Change brief">
