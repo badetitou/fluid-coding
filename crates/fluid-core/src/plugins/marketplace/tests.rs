@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::plugins::{PluginKind, PluginManifest};
 
 // Shared with the web contract tests (`packages/contracts/src/marketplace.test.ts`).
 const CATALOG: &str = include_str!("../../../../../fixtures/contracts/plugin-catalog.json");
@@ -187,7 +188,62 @@ fn marketplace_view_fixture_round_trips() {
     assert!(view.plugins[0].enabled);
     assert!(!view.plugins[1].enabled && view.plugins[1].installed);
     assert!(!view.plugins[2].installed && view.plugins[2].installed_version.is_none());
+    assert_eq!(view.builtins.len(), 3);
+    assert!(view.builtins[0].required && view.builtins[0].enabled);
+    assert!(!view.builtins[2].enabled && !view.builtins[2].required);
     let text = serde_json::to_string(&view).expect("serializes");
     let again: MarketplaceView = serde_json::from_str(&text).expect("re-parses");
     assert_eq!(again, view);
+}
+
+fn manifest(id: &str, kind: PluginKind) -> PluginManifest {
+    PluginManifest {
+        id: id.into(),
+        label: id.into(),
+        kind,
+        version: "1.0.0".into(),
+        capabilities: Vec::new(),
+        config: None,
+        runtime: Default::default(),
+        host: Default::default(),
+        entry: String::new(),
+        permissions: Vec::new(),
+        slots: Vec::new(),
+        contract_version: 1,
+    }
+}
+
+#[test]
+fn builtins_follow_the_switches_but_the_workspace_stays_on() {
+    let manifests = [
+        manifest("workspace:git", PluginKind::Workspace),
+        manifest("forge:github", PluginKind::Forge),
+        manifest("model", PluginKind::Analysis),
+    ];
+    let mut settings = PluginSettings::default();
+    settings.set_enabled("forge:github", false);
+    settings.set_enabled("workspace:git", false);
+    let builtins = build_builtin_plugins(&manifests, &settings);
+    let state: Vec<(&str, bool, bool)> = builtins
+        .iter()
+        .map(|b| (b.id.as_str(), b.enabled, b.required))
+        .collect();
+    assert_eq!(
+        state,
+        [
+            ("workspace:git", true, true),
+            ("forge:github", false, false),
+            ("model", true, false)
+        ]
+    );
+}
+
+#[test]
+fn settings_accept_builtin_ids_with_a_kind_prefix_and_refuse_paths() {
+    let ok = parse_plugin_settings(r#"{"version":1,"disabled":["forge:github","model"]}"#);
+    assert!(ok.is_ok(), "{ok:?}");
+    for bad in ["a:b:c", ":x", "x:", "../x", "forge:Git", "a/b"] {
+        let text = format!(r#"{{"version":1,"disabled":["{bad}"]}}"#);
+        assert!(parse_plugin_settings(&text).is_err(), "{bad}");
+    }
 }

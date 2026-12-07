@@ -1,6 +1,6 @@
-import type { MarketplacePlugin, MarketplaceView } from '@fluid-coding/contracts';
+import type { BuiltinPlugin, MarketplacePlugin, MarketplaceView } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
-import { catalogLine, emptyReason, pluginAction, pluginStatus, withEnabled, withInstalled } from './model';
+import { builtinGroups, catalogLine, emptyReason, pluginAction, pluginStatus, withEnabled, withInstalled } from './model';
 
 const base: MarketplacePlugin = {
   id: 'core-structure',
@@ -13,11 +13,25 @@ const base: MarketplacePlugin = {
   enabled: false,
 };
 
+const builtin: BuiltinPlugin = {
+  id: 'forge:github',
+  label: 'GitHub',
+  kind: 'forge',
+  version: '1.0.0',
+  enabled: true,
+  required: false,
+};
+
 const view: MarketplaceView = {
   catalogUrl: 'https://plugins.example.com/catalog.json',
   plugins: [
     { ...base, installed: true, installedVersion: '1.2.0', enabled: true },
     { ...base, id: 'session-digest', version: '0.3.1' },
+  ],
+  builtins: [
+    { ...builtin, id: 'workspace:git', label: 'Git workspace', kind: 'workspace', required: true },
+    builtin,
+    { ...builtin, id: 'model', label: 'Model', kind: 'analysis' },
   ],
 };
 
@@ -57,14 +71,14 @@ describe('plugin status', () => {
 
 describe('marketplace view', () => {
   it('explains an empty list: no catalog, or a catalog with no plugins', () => {
-    expect(emptyReason({ catalogUrl: null, plugins: [] })).toContain('catalogUrl');
-    expect(emptyReason({ catalogUrl: 'https://x.test/c.json', plugins: [] })).toBe('The catalog lists no plugins yet.');
+    expect(emptyReason({ catalogUrl: null, plugins: [], builtins: [] })).toContain('catalogUrl');
+    expect(emptyReason({ catalogUrl: 'https://x.test/c.json', plugins: [], builtins: [] })).toBe('The catalog lists no plugins yet.');
     expect(emptyReason(view)).toBeNull();
   });
 
   it('names the catalog or says there is none', () => {
     expect(catalogLine(view)).toBe('Catalog: https://plugins.example.com/catalog.json');
-    expect(catalogLine({ catalogUrl: null, plugins: [] })).toBe('This project names no catalog.');
+    expect(catalogLine({ catalogUrl: null, plugins: [], builtins: [] })).toBe('This project names no catalog.');
   });
 
   it('replaces the row of an installed plugin without touching the others', () => {
@@ -80,5 +94,20 @@ describe('marketplace view', () => {
     expect(off.plugins[0]?.enabled).toBe(false);
     expect(off.plugins[1]).toBe(view.plugins[1]);
     expect(withEnabled(view, 'session-digest', true).plugins[1]?.enabled).toBe(false);
+  });
+
+  it('switches a built-in off but never a required one', () => {
+    const off = withEnabled(view, 'forge:github', false);
+    expect(off.builtins.find((item) => item.id === 'forge:github')?.enabled).toBe(false);
+    expect(off.builtins.find((item) => item.id === 'model')?.enabled).toBe(true);
+    const locked = withEnabled(view, 'workspace:git', false);
+    expect(locked.builtins.find((item) => item.id === 'workspace:git')?.enabled).toBe(true);
+  });
+
+  it('groups built-ins by port in a fixed order and skips empty ports', () => {
+    const groups = builtinGroups(view.builtins);
+    expect(groups.map((group) => group.title)).toEqual(['Workspace', 'Analyses', 'Forges']);
+    expect(groups[2]?.plugins.map((plugin) => plugin.id)).toEqual(['forge:github']);
+    expect(builtinGroups([])).toEqual([]);
   });
 });

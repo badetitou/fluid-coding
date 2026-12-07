@@ -52,6 +52,15 @@ impl PluginSettings {
     }
 }
 
+/// An id the user may switch off: an installed plugin's id, or a built-in's, which may carry a
+/// `kind:` prefix (`forge:github`). Never a path: no slash, dot or uppercase.
+pub(crate) fn valid_switch_id(id: &str) -> bool {
+    match id.split_once(':') {
+        Some((kind, name)) => valid_id(kind) && valid_id(name) && !name.contains(':'),
+        None => valid_id(id),
+    }
+}
+
 fn invalid(message: impl Into<String>) -> MarketplaceError {
     MarketplaceError::new(MarketplaceErrorCode::InvalidSettings, message)
 }
@@ -73,7 +82,7 @@ pub fn parse_plugin_settings(text: &str) -> Result<PluginSettings, MarketplaceEr
             return Err(invalid("catalogUrl must be an http(s) URL without spaces"));
         }
     }
-    if let Some(id) = settings.disabled.iter().find(|id| !valid_id(id)) {
+    if let Some(id) = settings.disabled.iter().find(|id| !valid_switch_id(id)) {
         return Err(invalid(format!("disabled plugin id `{id}` is not valid")));
     }
     Ok(settings)

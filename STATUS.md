@@ -27,7 +27,8 @@ refused.
 - **Task workflow**: chat intake, Board (local, GitHub, GitLab), sub-task nesting, Start Work in a per-task
   worktree, autowork, Changes review with Merge, Pull request and Discard, drag-to-column actions.
 - **Marketplace**: a plain-file catalog, checksum-verified installs into `.fluid/plugins/`, enable and
-  disable.
+  disable. The page also lists the built-in plugins by port; each can be switched off per project (the
+  Workspace port is required), recorded in `.fluid/plugins.json`.
 - **Session analysis** from loopback OTLP traces or the chat transcript; device pairing by QR code; the
   macOS shell (WKWebView) and the web shell with six themes.
 

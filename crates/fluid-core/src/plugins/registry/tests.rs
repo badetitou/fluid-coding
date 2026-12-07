@@ -471,3 +471,21 @@ fn forge_manifests_register_on_the_forge_port_only() {
             .contains(&PluginPermission::ForgeWrite)
     );
 }
+
+#[test]
+fn remove_builtin_drops_only_builtins() {
+    let mut registry = PluginRegistry::default();
+    registry
+        .register(builtin(), PluginSource::Builtin)
+        .expect("builtin");
+    registry
+        .register(
+            of("extra", PluginKind::Analysis, PluginRuntime::Process),
+            PluginSource::Installed,
+        )
+        .expect("installed");
+    assert!(registry.remove_builtin("opencode"));
+    assert!(!registry.remove_builtin("opencode"), "already gone");
+    assert!(!registry.remove_builtin("extra"), "installed stays");
+    assert_eq!(registry.ids(PluginKind::Analysis), ["extra"]);
+}

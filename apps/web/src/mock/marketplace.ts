@@ -25,4 +25,10 @@ export const mockMarketplace: MarketplaceView = {
       enabled: false,
     },
   ],
+  builtins: [
+    { id: 'workspace:git', label: 'Git workspace', kind: 'workspace', version: '1.0.0', enabled: true, required: true },
+    { id: 'forge:github', label: 'GitHub', kind: 'forge', version: '1.0.0', enabled: true, required: false },
+    { id: 'forge:gitlab', label: 'GitLab', kind: 'forge', version: '1.0.0', enabled: true, required: false },
+    { id: 'model', label: 'Model', kind: 'analysis', version: '1.0.0', enabled: true, required: false },
+  ],
 };

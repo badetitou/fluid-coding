@@ -156,6 +156,15 @@ impl PluginRegistry {
         refused
     }
 
+    /// Drops a built-in plugin the user switched off. Installed plugins are never read when off, so
+    /// only built-ins need this. Returns whether one was removed.
+    pub fn remove_builtin(&mut self, id: &str) -> bool {
+        let before = self.entries.len();
+        self.entries
+            .retain(|entry| !(entry.manifest.id == id && entry.source == PluginSource::Builtin));
+        self.entries.len() != before
+    }
+
     pub fn manifest(&self, id: &str) -> Option<&PluginManifest> {
         self.entries
             .iter()

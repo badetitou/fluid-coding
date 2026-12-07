@@ -2,14 +2,15 @@
 //! command-based implementation (Agent, Tools) are bound, with each plugin's directory by id.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use fluid_core::{
     AnalysisPort, ESCAPES_PLUGIN_DIR, ForgePort, PluginKind, PluginRefusal, PluginRegistry,
-    PortHandle, ReviewTabPluginFile, WorkspacePort, escapes_plugin_dir, parse_installed_manifest,
+    PortHandle, ReviewTabPluginFile, WorkspacePort, escapes_plugin_dir, is_required_builtin,
+    parse_installed_manifest,
 };
 
 use super::{
@@ -79,6 +80,7 @@ pub(crate) fn build(
         forges,
         analyses,
         super::builtin_workspaces(),
+        &BTreeSet::new(),
         installed,
         None,
         None,
@@ -93,6 +95,7 @@ pub(super) fn build_in(
     forges: Option<Vec<Arc<dyn ForgePort>>>,
     analyses: Option<Vec<Arc<dyn AnalysisPort>>>,
     workspaces: Vec<Arc<dyn WorkspacePort>>,
+    disabled: &BTreeSet<String>,
     installed: &[ReviewTabPluginFile],
     root: Option<&Path>,
     model: Option<&Arc<ModelService>>,
@@ -102,6 +105,16 @@ pub(super) fn build_in(
     BTreeMap<String, PathBuf>,
 ) {
     let (mut registry, mut refused) = builtin_registry_with(forges, analyses, workspaces);
+    // A switched-off built-in is not registered, so nothing looks it up; the Workspace port stays.
+    for id in disabled {
+        let required = registry
+            .manifest(id)
+            .is_some_and(|manifest| is_required_builtin(manifest.kind));
+        if !required && registry.remove_builtin(id) {
+            tracing::info!(plugin = %id, "built-in plugin switched off by the project");
+            refused.retain(|refusal| refusal.path != format!("builtin:{id}"));
+        }
+    }
     refused.extend(registry.load_installed(installed));
     let mut dirs = BTreeMap::new();
     for file in installed {

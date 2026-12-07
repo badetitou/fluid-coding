@@ -11,14 +11,15 @@ use std::path::PathBuf;
 
 use fluid_core::{
     MarketplaceError, MarketplaceErrorCode, MarketplacePlugin, MarketplaceView, PluginSettings,
-    PluginToggle, build_marketplace_view, marketplace_plugin, parse_review_tab_manifest,
-    verify_checksum,
+    PluginToggle, build_builtin_plugins, build_marketplace_view, is_required_builtin,
+    marketplace_plugin, parse_review_tab_manifest, verify_checksum,
 };
 use fluid_index::{
     MAX_PLUGIN_MANIFEST_BYTES, install_manifest, installed_plugins, is_installed,
     read_plugin_settings, write_plugin_settings,
 };
 
+use crate::plugin_registry::builtin_manifests;
 use fetch::{fetch_bytes, fetch_catalog};
 
 fn not_configured() -> MarketplaceError {
@@ -46,19 +47,19 @@ where
 pub(crate) async fn view(root: PathBuf) -> Result<MarketplaceView, MarketplaceError> {
     let (settings, installed) =
         blocking(move || Ok((read_plugin_settings(&root)?, installed_plugins(&root)?))).await?;
+    let builtins = build_builtin_plugins(&builtin_manifests(), &settings);
     let Some(url) = settings.catalog_url.clone() else {
         return Ok(MarketplaceView {
             catalog_url: None,
             plugins: Vec::new(),
+            builtins,
         });
     };
     let catalog = fetch_catalog(&url).await?;
-    Ok(build_marketplace_view(
-        Some(url),
-        &catalog,
-        &settings,
-        &installed,
-    ))
+    Ok(MarketplaceView {
+        builtins,
+        ..build_marketplace_view(Some(url), &catalog, &settings, &installed)
+    })
 }
 
 /// `POST /api/plugins/{id}/install`: fetch the manifest the catalog names, check its checksum, check
@@ -113,15 +114,26 @@ pub(crate) async fn install(
     ))
 }
 
-/// `POST /api/plugins/{id}/enable|disable`. Needs only the local install, not the catalog, so a
-/// switch still works while the catalog is offline.
+/// `POST /api/plugins/{id}/enable|disable`. Needs only the local install (or a built-in), not the
+/// catalog, so a switch still works while the catalog is offline.
 pub(crate) async fn set_enabled(
     root: PathBuf,
     id: String,
     enabled: bool,
 ) -> Result<PluginToggle, MarketplaceError> {
     blocking(move || {
-        if !is_installed(&root, &id) {
+        let builtin = builtin_manifests()
+            .into_iter()
+            .find(|manifest| manifest.id == id);
+        if let Some(manifest) = &builtin
+            && is_required_builtin(manifest.kind)
+        {
+            return Err(MarketplaceError::new(
+                MarketplaceErrorCode::Required,
+                format!("`{id}` is required and cannot be switched off"),
+            ));
+        }
+        if builtin.is_none() && !is_installed(&root, &id) {
             return Err(MarketplaceError::new(
                 MarketplaceErrorCode::NotInstalled,
                 format!("plugin `{id}` is not installed"),

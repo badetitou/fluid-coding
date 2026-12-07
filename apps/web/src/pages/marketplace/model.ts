@@ -1,4 +1,4 @@
-import type { MarketplacePlugin, MarketplaceView } from '@fluid-coding/contracts';
+import type { BuiltinPlugin, MarketplacePlugin, MarketplaceView } from '@fluid-coding/contracts';
 
 export interface PluginAction {
   label: string;
@@ -43,12 +43,38 @@ export function withInstalled(view: MarketplaceView, installed: MarketplacePlugi
   };
 }
 
-/** Sets the enabled flag of one installed plugin; a plugin that is not installed stays off. */
+/** Sets the enabled flag of one installed plugin or built-in; a plugin that is not installed stays
+ *  off, and a required built-in stays on. */
 export function withEnabled(view: MarketplaceView, id: string, enabled: boolean): MarketplaceView {
   return {
     ...view,
     plugins: view.plugins.map((plugin) =>
       plugin.id === id && plugin.installed ? { ...plugin, enabled } : plugin,
     ),
+    builtins: view.builtins.map((plugin) =>
+      plugin.id === id && !plugin.required ? { ...plugin, enabled } : plugin,
+    ),
   };
+}
+
+const KIND_TITLES: Record<BuiltinPlugin['kind'], string> = {
+  workspace: 'Workspace',
+  analysis: 'Analyses',
+  view: 'Review tabs',
+  agent: 'Agents',
+  forge: 'Forges',
+  tools: 'Tool servers',
+};
+
+export interface BuiltinGroup {
+  kind: BuiltinPlugin['kind'];
+  title: string;
+  plugins: BuiltinPlugin[];
+}
+
+/** The built-ins grouped by port, in the order of `KIND_TITLES`; a port with none is left out. */
+export function builtinGroups(builtins: BuiltinPlugin[]): BuiltinGroup[] {
+  return (Object.keys(KIND_TITLES) as BuiltinPlugin['kind'][])
+    .map((kind) => ({ kind, title: KIND_TITLES[kind], plugins: builtins.filter((plugin) => plugin.kind === kind) }))
+    .filter((group) => group.plugins.length > 0);
 }

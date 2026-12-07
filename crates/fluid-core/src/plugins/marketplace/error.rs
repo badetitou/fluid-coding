@@ -24,6 +24,8 @@ pub enum MarketplaceErrorCode {
     ManifestMismatch,
     /// The action needs an installed plugin, and this one is not installed.
     NotInstalled,
+    /// A built-in plugin the kernel cannot run without (the Workspace port) cannot be switched off.
+    Required,
     /// `.fluid/plugins.json` is not a valid settings file.
     InvalidSettings,
     /// Reading or writing a file under `.fluid/` failed.
@@ -43,6 +45,7 @@ impl MarketplaceErrorCode {
             Self::InvalidManifest => "invalidManifest",
             Self::ManifestMismatch => "manifestMismatch",
             Self::NotInstalled => "notInstalled",
+            Self::Required => "required",
             Self::InvalidSettings => "invalidSettings",
             Self::Io => "io",
         }

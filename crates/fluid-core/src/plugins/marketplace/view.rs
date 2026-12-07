@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use super::{CatalogEntry, PluginCatalog, PluginSettings};
+use crate::plugins::{PluginKind, PluginManifest};
 
 /// One catalog plugin with what this project has done about it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -34,6 +35,49 @@ pub struct MarketplaceView {
     /// `None` when `.fluid/plugins.json` names no catalog.
     pub catalog_url: Option<String>,
     pub plugins: Vec<MarketplacePlugin>,
+    /// The plugins that ship with fluid-coding, with the project's switch for each.
+    #[serde(default)]
+    pub builtins: Vec<BuiltinPlugin>,
+}
+
+/// One built-in plugin and whether this project keeps it on.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BuiltinPlugin {
+    pub id: String,
+    pub label: String,
+    pub kind: PluginKind,
+    pub version: String,
+    /// Not switched off in `.fluid/plugins.json`.
+    pub enabled: bool,
+    /// The kernel cannot run without it, so it cannot be switched off.
+    pub required: bool,
+}
+
+/// A built-in the user may not switch off: the Workspace port is the checkout every other port reads.
+pub fn is_required_builtin(kind: PluginKind) -> bool {
+    kind == PluginKind::Workspace
+}
+
+/// The built-in manifests merged with the project's switches, in the order given. Pure.
+pub fn build_builtin_plugins(
+    manifests: &[PluginManifest],
+    settings: &PluginSettings,
+) -> Vec<BuiltinPlugin> {
+    manifests
+        .iter()
+        .map(|manifest| {
+            let required = is_required_builtin(manifest.kind);
+            BuiltinPlugin {
+                id: manifest.id.clone(),
+                label: manifest.label.clone(),
+                kind: manifest.kind,
+                version: manifest.version.clone(),
+                enabled: required || settings.is_enabled(&manifest.id),
+                required,
+            }
+        })
+        .collect()
 }
 
 /// `installed` maps each installed plugin id to its manifest version. Pure: the server reads the
@@ -52,6 +96,7 @@ pub fn build_marketplace_view(
     MarketplaceView {
         catalog_url,
         plugins,
+        builtins: Vec::new(),
     }
 }
 
