@@ -11,6 +11,8 @@ export interface Jump {
   row: number;
   /** Changes on every request, so asking for the same row twice still moves. */
   nonce: number;
+  /** A row without a button (a code line) takes focus itself. */
+  plain?: boolean;
 }
 
 interface DiffContentProps {
@@ -43,6 +45,11 @@ export function DiffContent({ rows, opened, wrap, onToggle, jump }: DiffContentP
       const key = latest.current.rows[target]?.key;
       const node = [...(box.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])].find((el) => el.dataset['row'] === key);
       const button = node?.querySelector<HTMLElement>('button');
+      if (!button && node && jump.plain) {
+        node.tabIndex = -1;
+        node.focus();
+        return true;
+      }
       if (!button) {
         latest.current.scrollToRow(target);
         return false;

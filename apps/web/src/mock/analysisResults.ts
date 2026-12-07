@@ -1,5 +1,6 @@
 import type { PluginGroups, PluginResult } from '@fluid-coding/contracts';
 import { mockAnnotations } from './annotations';
+import { mockFindingsResult } from './findings';
 
 // Mock-mode stand-ins for the three built-in analyses that have a review tab (#311), anchored on the
 // mock diffs. The server computes the real ones; these only carry the same wire shape.
@@ -90,6 +91,8 @@ export function mockAnalysisResult(path: string): PluginResult | null {
       return { state: 'ready', data: linkedTests };
     case '/analysis/blast-radius/annotations':
       return { state: 'ready', data: mockAnnotations };
+    case '/analysis/review/findings':
+      return mockFindingsResult();
     default:
       return null;
   }

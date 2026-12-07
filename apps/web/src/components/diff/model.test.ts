@@ -1,7 +1,7 @@
 import type { PluginAnnotations } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DiffLine } from '../../mock/data';
-import { buildRows, noteRowIndices, notesFor, offsetsOf, windowOf, type Anno } from './model';
+import { buildRows, focusFromSearch, noteRowIndices, notesFor, offsetsOf, rowOfLine, windowOf, type Anno } from './model';
 
 const lines: DiffLine[] = Array.from({ length: 10 }, (_, i) => ({ kind: 'ctx', old: i + 1, new: i + 1, text: `l${i + 1}` }));
 const base = { path: 'a.ts', side: 'new', approximate: false, source: 't' } as const;
@@ -110,5 +110,30 @@ describe('window', () => {
 
   it('gives an empty window for no rows', () => {
     expect(windowOf(offsetsOf([], new Map(), 22), 0, 640, 12)).toEqual([0, 0]);
+  });
+});
+
+describe('a link into the diff', () => {
+  it('finds the row of a line on either side, and none outside the diff', () => {
+    const rows = buildRows(lines, notesFor('a.ts', []), { opened: open });
+    expect(rowOfLine(rows, 'new', 4)).toBe(3);
+    expect(rowOfLine(rows, 'old', 10)).toBe(9);
+    expect(rowOfLine(rows, 'new', 99)).toBe(-1);
+  });
+
+  it('keeps the asked line out of a fold', () => {
+    const notes = notesFor('a.ts', [answer([fold()])]);
+    const hidden = buildRows(lines, notes, { opened: open });
+    expect(rowOfLine(hidden, 'new', 5)).toBe(-1);
+    const shown = buildRows(lines, notes, { opened: open, markedNew: new Set([5]) });
+    expect(rowOfLine(shown, 'new', 5)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('reads file, line and side from the URL, and refuses anything else', () => {
+    expect(focusFromSearch(new URLSearchParams('file=src/a.ts&line=31&side=old'), 'k')).toEqual({ path: 'src/a.ts', line: 31, side: 'old', nonce: 'k' });
+    expect(focusFromSearch(new URLSearchParams('file=a&line=3'), 'k')?.side).toBe('new');
+    expect(focusFromSearch(new URLSearchParams('file=a&line=0'), 'k')).toBeNull();
+    expect(focusFromSearch(new URLSearchParams('file=a&line=x'), 'k')).toBeNull();
+    expect(focusFromSearch(new URLSearchParams('line=3'), 'k')).toBeNull();
   });
 });
