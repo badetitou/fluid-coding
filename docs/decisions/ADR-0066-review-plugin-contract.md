@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-07
+- Amended 2026-12-08: the built-in Change Shape, Blast Radius and Linked tests plugins were removed (wrong
+  results, to be rethought). The shapes and the contract below stay; the plugins are named as examples.
 - Deciders: Benoit
 - Builds on: ADR-0064 (kernel ports), ADR-0060 (marketplace), ADR-0065 (review progress state, see
   `ADR-0065-review-progress-state.md`). Epic #283, plan `docs/plans/review-plugins.md`, mockup

@@ -19,9 +19,6 @@ pub mod analysis_result {
     pub const STRUCTURE_MATRIX: &str = "structure.matrix";
     pub const STRUCTURE_GRAPH: &str = "structure.graph";
     pub const STRUCTURE_IMPACT: &str = "structure.impact";
-    pub const CHANGE_SHAPE_GROUPS: &str = "change-shape.groups";
-    pub const BLAST_RADIUS_ANNOTATIONS: &str = "blast-radius.annotations";
-    pub const LINKED_TESTS_REPORT: &str = "linked-tests.report";
     pub const AI_REVIEW_FINDINGS: &str = "ai-review.findings";
 }
 

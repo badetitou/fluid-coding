@@ -39,14 +39,7 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
     );
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        [
-            "model",
-            "structure",
-            "linked-tests",
-            "change-shape",
-            "blast-radius",
-            "ai-review"
-        ]
+        ["model", "structure", "ai-review"]
     );
     assert_eq!(registry.ids(PluginKind::Tools), ["pharo"]);
     assert_eq!(registry.tool_servers().len(), 1, "pharo is bound");
@@ -60,18 +53,12 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
             "analysis",
             "structure-matrix",
             "structure-graph",
-            "change-shape-groups",
-            "linked-tests-report",
-            "blast-radius-annotations",
             "ai-review-findings"
         ]
     );
     for (id, analysis) in [
         ("structure-matrix", "structure"),
         ("structure-graph", "structure"),
-        ("change-shape-groups", "change-shape"),
-        ("linked-tests-report", "linked-tests"),
-        ("blast-radius-annotations", "blast-radius"),
         ("ai-review-findings", "ai-review"),
     ] {
         assert!(!registry.is_bound(id), "{id} reads an unbound analysis");
@@ -92,14 +79,7 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
 fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
     let (registry, refused) = build(None, &[]);
     assert!(refused.is_empty(), "{refused:?}");
-    for id in [
-        "model",
-        "structure",
-        "linked-tests",
-        "change-shape",
-        "blast-radius",
-        "ai-review",
-    ] {
+    for id in ["model", "structure", "ai-review"] {
         assert!(registry.analysis(id).is_some(), "{id}");
     }
     let structure = registry.analysis("structure").expect("structure");
@@ -114,9 +94,6 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
             "analysis",
             "structure-matrix",
             "structure-graph",
-            "change-shape-groups",
-            "linked-tests-report",
-            "blast-radius-annotations",
             "ai-review-findings"
         ]
     );
@@ -240,15 +217,7 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
     );
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        [
-            "model",
-            "structure",
-            "linked-tests",
-            "change-shape",
-            "blast-radius",
-            "ai-review",
-            "lint"
-        ]
+        ["model", "structure", "ai-review", "lint"]
     );
     assert!(!registry.is_bound("lint"));
     assert_eq!(refused.len(), 1);

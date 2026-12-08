@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { notesFor } from '../../components/diff/model';
 import { describeData } from './model';
 import { describeGroups } from './shapes';
-import { mockAnalysisResult } from '../../mock/analysisResults';
+import { mockGroups } from '../../mock/analysisResults';
 import { pluginGroupsSchema } from '@fluid-coding/contracts';
 
 describe('an empty table', () => {
@@ -14,7 +14,7 @@ describe('an empty table', () => {
 
 describe('the groups progress line', () => {
   it('writes "1 file" and "1 entity" for a single one', () => {
-    const parsed = pluginGroupsSchema.parse(mockAnalysisResult('/analysis/change-shape/groups')?.data);
+    const parsed = pluginGroupsSchema.parse(mockGroups);
     const infra = describeGroups(parsed).layers[1];
     expect(infra?.progress?.text).toBe('1 file: 1 changed since viewed; 4 entities: 4 changed since viewed');
   });

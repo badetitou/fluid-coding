@@ -242,27 +242,6 @@ impl StructureService {
             .await
             .map(|set| set.entities)
     }
-
-    /// The change set Change Shape groups: placed entities (plus the unplaced ones, in the `unplaced`
-    /// cell), the delete-only files and Structure's layers. Computes Structure when it is not cached
-    /// yet; a Model that is indexing or failed is the header that says so.
-    pub(crate) async fn change_set(
-        &self,
-        model: &ModelService,
-        base: Option<String>,
-    ) -> Result<ChangeSet, Box<StructureHeader>> {
-        let Ready {
-            index, analysis, ..
-        } = self.ready(model).await?;
-        let response = self.impact(model, base).await;
-        let Some(impact) = response.impact else {
-            return Err(Box::new(response.header));
-        };
-        let generation = response.header.generation.clone();
-        place(index, analysis, impact, true)
-            .await
-            .ok_or_else(|| Box::new(poisoned(&generation)))
-    }
 }
 
 /// Puts each changed key in its cell and file. Blocking Model reads run off the async threads.

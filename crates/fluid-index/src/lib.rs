@@ -39,15 +39,7 @@ pub use attachments::{
 pub use push::DEFAULT_BASE;
 pub use workspace_git::{GIT_WORKSPACE_ID, GitWorkspace, git_workspace_manifest};
 pub use worktree_list::linked_task_key;
-mod blast_radius;
-#[cfg(test)]
-mod blast_radius_tests;
-mod blast_radius_text;
 mod error;
-mod linked_tests;
-mod linked_tests_report;
-#[cfg(test)]
-mod linked_tests_tests;
 mod model_analysis;
 mod model_git;
 mod model_index;
@@ -64,15 +56,8 @@ mod structure_rules;
 #[cfg(test)]
 mod structure_tests;
 mod structure_wire;
+mod test_path;
 
-pub use blast_radius::{
-    AGGREGATE_CELLS, BLAST_RADIUS_SOURCE, MAX_CHIP_BYTES, MAX_CHIPS, MAX_CHIPS_PER_FILE,
-    MAX_PER_ENTITY, blast_radius,
-};
-pub use linked_tests::{MAX_TEST_HOPS, TEST_RULE, is_test_path};
-pub use linked_tests_report::{
-    LINKED_TESTS_PLUGIN_ID, MAX_LINKED_ROWS, linked_tests_plugin_manifest, linked_tests_report,
-};
 pub use structure_analysis::{
     STRUCTURE_PLUGIN_ID, StructureAnalysis, header as structure_header, structure_plugin_manifest,
 };
@@ -80,6 +65,7 @@ pub use structure_change::ChangeSet;
 pub use structure_impact::{MAX_IMPACT_DEPTH, MAX_REACHED};
 pub use structure_rules::{LANGUAGE_UNSUPPORTED, RULES_FILE};
 pub use structure_wire::{MAX_GRAPH_EDGES, MAX_GRAPH_NODES};
+pub use test_path::is_test_path;
 
 pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES};
 pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};

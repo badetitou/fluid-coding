@@ -304,19 +304,7 @@ fn the_shared_review_tabs_fixture_matches_the_rust_wire_types_and_the_builtins()
 }
 
 #[test]
-fn the_built_in_analyses_without_a_typed_renderer_have_a_plugin_result_tab() {
-    let ids: Vec<_> = builtin_view_manifests().into_iter().map(|m| m.id).collect();
-    for id in [
-        "change-shape-groups",
-        "linked-tests-report",
-        "blast-radius-annotations",
-    ] {
-        assert!(ids.iter().any(|known| known == id), "{id}");
-    }
-    assert_eq!(
-        builtin_views_reading("linked-tests"),
-        ["linked-tests-report"]
-    );
+fn the_built_in_tabs_name_the_analysis_they_read() {
     assert_eq!(
         builtin_views_reading("structure"),
         ["structure-matrix", "structure-graph"]

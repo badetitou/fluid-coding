@@ -253,7 +253,7 @@ async fn only_an_on_demand_analysis_can_be_started() {
     let (status, body) = write_on(
         &app,
         Method::POST,
-        "/api/analysis/linked-tests/report/run",
+        "/api/analysis/structure/matrix/run",
         json!({}),
     )
     .await;

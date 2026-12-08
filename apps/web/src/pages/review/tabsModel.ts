@@ -24,9 +24,6 @@ const BUILTIN_TAB_IDS: ReadonlySet<string> = new Set([
   'analysis',
   'structure-matrix',
   'structure-graph',
-  'change-shape-groups',
-  'linked-tests-report',
-  'blast-radius-annotations',
 ]);
 
 /** URLs the built-in tabs had before R4e; they keep working when the new id exists. */
