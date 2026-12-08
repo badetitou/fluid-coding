@@ -92,17 +92,14 @@ mod tests {
                 "analysis",
                 "structure-matrix",
                 "structure-graph",
-                "change-shape-groups",
-                "linked-tests-report",
-                "blast-radius-annotations",
                 "ai-review-findings",
                 "core-structure"
             ]
         );
         assert_eq!(body["tabs"][1]["renderer"], "session-analysis");
         assert_eq!(body["tabs"][1]["binding"]["source"], "sessions");
-        assert_eq!(body["tabs"][8]["source"], "installed");
-        assert_eq!(body["tabs"][8]["bound"], true);
+        assert_eq!(body["tabs"][5]["source"], "installed");
+        assert_eq!(body["tabs"][5]["bound"], true);
         assert_eq!(
             body["errors"][0]["path"],
             ".fluid/plugins/broken/plugin.json"
@@ -117,7 +114,7 @@ mod tests {
         let binding = r#"{"analysis":"structure","result":"graph"}"#;
         plugin(&root, "mine", &view("my-graph", binding));
         let body = tabs(&root).await;
-        let tab = &body["tabs"][8];
+        let tab = &body["tabs"][5];
         assert_eq!(tab["id"], "my-graph");
         assert_eq!(tab["bound"], true);
         assert_eq!(tab["renderer"], "structure-graph");
@@ -139,7 +136,7 @@ mod tests {
             &view("model-view", r#"{"analysis":"model","result":"status"}"#),
         );
         let body = tabs(&root).await;
-        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(10));
+        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(7));
         let by_id = |id: &str| {
             body["tabs"]
                 .as_array()
@@ -166,17 +163,17 @@ mod tests {
             r#"{"id":"structure","label":"Dup","kind":"analysis","version":"1.0.0","runtime":"wasm"}"#,
         );
         let body = tabs(&root).await;
-        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(8));
+        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(5));
         assert_eq!(body["errors"][0]["path"], ".fluid/plugins/dup/plugin.json");
         assert_eq!(body["errors"][0]["code"], "duplicateId");
         let _ = fs::remove_dir_all(root);
     }
 
     #[tokio::test]
-    async fn a_project_without_plugins_gets_the_eight_builtin_tabs() {
+    async fn a_project_without_plugins_gets_the_five_builtin_tabs() {
         let root = project("none");
         let body = tabs(&root).await;
-        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(8));
+        assert_eq!(body["tabs"].as_array().map(Vec::len), Some(5));
         assert!(
             body["tabs"]
                 .as_array()

@@ -47,42 +47,6 @@
       }
     },
     {
-      "id": "change-shape-groups",
-      "title": "Change shape",
-      "version": "0.0.0",
-      "source": "builtin",
-      "bound": true,
-      "renderer": "plugin-result",
-      "binding": {
-        "analysis": "change-shape",
-        "result": "groups"
-      }
-    },
-    {
-      "id": "linked-tests-report",
-      "title": "Linked tests",
-      "version": "0.0.0",
-      "source": "builtin",
-      "bound": true,
-      "renderer": "plugin-result",
-      "binding": {
-        "analysis": "linked-tests",
-        "result": "report"
-      }
-    },
-    {
-      "id": "blast-radius-annotations",
-      "title": "Blast radius",
-      "version": "0.0.0",
-      "source": "builtin",
-      "bound": true,
-      "renderer": "plugin-result",
-      "binding": {
-        "analysis": "blast-radius",
-        "result": "annotations"
-      }
-    },
-    {
       "id": "ai-review-findings",
       "title": "AI review",
       "version": "0.0.0",

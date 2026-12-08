@@ -36,7 +36,6 @@ pub use ledger::*;
 pub use model_view::*;
 pub use plugins::agent::*;
 pub use plugins::analysis::*;
-pub use plugins::change_shape::{UNPLACED, change_shape};
 pub use plugins::edit::*;
 pub use plugins::forge::*;
 pub use plugins::marketplace::*;

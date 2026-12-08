@@ -29,14 +29,9 @@ refused.
 - **Review progress** (ADR-0065, #286): `GET` and `PUT /api/review/state` keep the reviewer's `viewed` and
   `skimmed` marks per (project, repo, base, branch) in `.fluid-coding/reviews/<key>.json`, tied to a sha256
   of each file; an edited file reads `changed`. Roll-ups per Structure cell and layer. No UI yet.
-- **Change Shape** (ADR-0066, #291): built-in native analysis `change-shape.groups`, the changed entities
-  grouped by Structure layer then cell (never connected components) as the `groups` shape, with files and
-  entities progress when a review is active, an `unplaced` cell, and delete-only files in `deletedFiles`.
-  Capped at 20 layers, 500 cells, 200 files per cell, always counted "N of M".
-- **Blast Radius** (ADR-0066, #294): built-in native analysis `blast-radius.annotations`, one chip per changed
-  entity: "N reached, M unviewed (approximate)" or "none found (approximate)", never "no callers" or "safe".
-  Every chip is approximate; the scope line says "N of M reached" when Structure cut its list and groups by
-  layer above 100 impacted cells. At most 200 entities are walked per changed entity ("200+"), 2,000 chips and 900 KiB are listed (counted "N of M"). Callers in files outside the review are counted apart, not as unviewed. The review-tab binding for blast-radius, change-shape and linked-tests is a follow-up: no chip renders until it lands.
+- **Removed, to rethink**: the built-in Change Shape, Blast Radius and Linked tests plugins (ADR-0066 #291, #294,
+  #290), their analyses and their review tabs, were removed because their results were wrong. The `groups`,
+  `table` and `annotations` shapes and the plugin contract stay.
 - **AI review** (ADR-0066, #319): built-in on-demand analysis `ai-review.findings`. The review tab "AI review"
   is idle until "Run AI review"; a bounded diff (secret-looking files left out) goes to the default agent,
   which runs in an empty scratch directory with an allowlisted environment and is refused

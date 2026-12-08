@@ -1,6 +1,5 @@
 import type { PluginGroups, PluginResult } from '@fluid-coding/contracts';
 import { mockAiReviewResult } from './aiReview';
-import { mockAnnotations } from './annotations';
 import { mockFindingsResult } from './findings';
 
 // Mock-mode stand-ins for the three built-in analyses that have a review tab (#311), anchored on the
@@ -14,7 +13,8 @@ const status = (viewed: number, skimmed: number, changed: number, unviewed: numb
   total: viewed + skimmed + changed + unviewed,
 });
 
-const groups: PluginGroups = {
+/** A `groups` answer, kept as a fixture of the shape (no built-in analysis serves it). */
+export const mockGroups: PluginGroups = {
   view: 'groups',
   by: ['layer', 'cell'],
   scope: 'Structure layers and cells of the changed entities',
@@ -66,32 +66,9 @@ const groups: PluginGroups = {
   ],
 };
 
-const linkedTests = {
-  view: 'table',
-  columns: ['changed entity', 'linked tests', 'viewed', 'nearest test', 'hops', 'edges', 'file'],
-  rows: [
-    ['applyTag', 'linked tests found', 'viewed', 'applyTag.test', 1, 'resolved', 'src/tags/applyTag.ts'],
-    ['SymbolLinker.link', 'linked tests found', 'changed since viewed', 'linker.test', 2, 'approximate', 'src/codegraph/SymbolLinker.ts'],
-    ['pruneOrphans', 'none linked: unknown', 'unviewed', null, null, null, 'src/tags/orphans.ts'],
-  ],
-  scope: '3 hops forward from test code over calls and references; no link means unknown, not untested',
-  approximate: true,
-  shown: 3,
-  total: 14,
-  linkedFound: 9,
-  noneLinked: 5,
-  reviewed: true,
-};
-
 /** The answer of `GET /api/analysis/{id}/{result}` for a built-in result with a mock; `null` otherwise. */
 export function mockAnalysisResult(path: string): PluginResult | null {
   switch (path) {
-    case '/analysis/change-shape/groups':
-      return { state: 'ready', data: groups };
-    case '/analysis/linked-tests/report':
-      return { state: 'ready', data: linkedTests };
-    case '/analysis/blast-radius/annotations':
-      return { state: 'ready', data: mockAnnotations };
     case '/analysis/ai-review/findings':
       return mockAiReviewResult();
     case '/analysis/review/findings':

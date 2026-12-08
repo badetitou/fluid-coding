@@ -41,9 +41,6 @@ export const mockReviewTabs: ReviewTabCatalog = {
     },
     ...(
       [
-        ['change-shape-groups', 'Change shape', 'change-shape', 'groups'],
-        ['linked-tests-report', 'Linked tests', 'linked-tests', 'report'],
-        ['blast-radius-annotations', 'Blast radius', 'blast-radius', 'annotations'],
         // Mock only: a stand-in for an installed review plugin that answers `findings` all at once.
         ['review-findings', 'Findings', 'review', 'findings'],
       ] as const

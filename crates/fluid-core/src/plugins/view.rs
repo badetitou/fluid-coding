@@ -187,26 +187,7 @@ pub fn builtin_view_manifests() -> Vec<PluginManifest> {
             ReviewTabKind::StructureMatrix,
         ),
         builtin("structure-graph", "Graph", ReviewTabKind::StructureGraph),
-        // The built-in analyses without a typed renderer are drawn by `plugin-result` (#311): the
-        // groups, table and annotations shapes. Each id differs from its analysis id (one registry).
-        builtin_reading(
-            "change-shape-groups",
-            "Change shape",
-            ReviewTabKind::PluginResult,
-            Some(ViewBinding::analysis("change-shape", "groups")),
-        ),
-        builtin_reading(
-            "linked-tests-report",
-            "Linked tests",
-            ReviewTabKind::PluginResult,
-            Some(ViewBinding::analysis("linked-tests", "report")),
-        ),
-        builtin_reading(
-            "blast-radius-annotations",
-            "Blast radius",
-            ReviewTabKind::PluginResult,
-            Some(ViewBinding::analysis("blast-radius", "annotations")),
-        ),
+        // The built-in analyses without a typed renderer are drawn by `plugin-result` (#311).
         // On demand (#319): the tab shows an idle state and runs the agent only on a click.
         builtin_reading(
             "ai-review-findings",

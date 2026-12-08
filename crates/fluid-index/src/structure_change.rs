@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use fluid_core::{ReviewedEntity, StructureImpact, StructureLayer, UNPLACED};
+use fluid_core::{ReviewedEntity, StructureImpact, StructureLayer};
+
+/// Layer and cell of the changed entities Structure could not place.
+const UNPLACED: &str = "unplaced";
 
 use crate::{ModelIndex, StructureAnalysis};
 
