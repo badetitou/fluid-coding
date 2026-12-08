@@ -83,6 +83,19 @@
       }
     },
     {
+      "id": "ai-review-findings",
+      "title": "AI review",
+      "version": "0.0.0",
+      "source": "builtin",
+      "bound": true,
+      "onDemand": true,
+      "renderer": "plugin-result",
+      "binding": {
+        "analysis": "ai-review",
+        "result": "findings"
+      }
+    },
+    {
       "id": "my-graph",
       "title": "My graph",
       "version": "1.0.0",

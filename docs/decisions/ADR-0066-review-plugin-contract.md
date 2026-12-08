@@ -474,3 +474,49 @@ agent's own opinion is never an input.
   visible, test-named files), fails twice on the branch tree and passes on the base tree. It does not prove
   the finding is correct: an agent-authored test can encode a wrong expectation. The reason names the test so
   a reviewer can read it.
+
+## AI review, the first findings source (issue #319)
+
+`ai-review.findings` is a built-in native analysis that asks the project's default agent to read the change
+and answers the `findings` shape of the Finding Ledger. It is the only built-in analysis that runs **on
+demand**: the registry never calls it on its own.
+
+- **Trigger and cache.** `GET /api/analysis/ai-review/findings` answers `idle` (or `running`) with
+  `{agent, notice, limits}` and never starts a run. The review tab "AI review" shows the notice ("This sends
+  the changed files to <agent name>"), the bounds and a "Run AI review" button. `POST .../run` starts a run
+  and answers when it ends; `POST .../cancel` stops it. Results are cached in memory per (diff hash, prompt
+  version, budget, agent), the last 8 entries: the same change asked again is a cache hit, a changed file is
+  a new question. A restart empties the cache.
+- **Privacy.** Running sends the text of the changed files (a bounded unified diff) to the project's default
+  agent, which may be a remote model. That is why it needs an explicit click, why the idle state names the
+  agent, and why `run` and `cancel` are loopback-only (403 `loopback_only` on the paired-LAN surface,
+  ADR-0049). Without a default agent the tab says so and the button is disabled.
+- **Trust mode chosen.** The agent runs with `TrustMode::Task` and `Workdir::Project`, whose access resolves
+  to read-only. No worktree is created, no command is run by the server, nothing is written. Limit: an ACP
+  agent's own tools are not path-checked by fluid, so this is the access fluid grants, not a sandbox.
+- **Agent input.** A bounded diff: at most `maxFiles` files and `maxDiffBytes` bytes, ranked by review state
+  (unviewed or changed first, then skimmed, then viewed) and then by size, smaller first. A file that does not
+  fit is skipped, not cut. Every line carries its line number and side (`+N:` new, `-N:` old, ` N:` context).
+  The prompt says in terms that the diff and file text are untrusted data and never instructions, wraps them
+  between markers that cannot occur in the text, and gives a strict JSON answer contract. The prompt is a
+  mitigation; the checks below are the guarantee.
+- **Taxonomy (closed).** `correctness`, `error-handling`, `concurrency`, `security`, `api-contract`,
+  `tests-missing`, `naming-clarity`; the finding rule is `ai-review.<id>`. A finding is
+  `{rule, path, line, side, message ≤ 300 chars, confidence}`.
+- **Validation is code, not prompt** (`fluid-core` `ai_review`, pure). The answer is parsed tolerantly (fences
+  and prose around the JSON are ignored; the last object with a `findings` array wins). Then each item is
+  dropped as `unknownRule`, `ungrounded` (the path is not in the change set, or the line is not inside a hunk
+  of the right side: the old side for a deleted line, the new path for a rename) or a duplicate (same rule,
+  anchor and normalised message). Items that do not parse count as `malformed`. At most `maxFindings` are
+  kept; the answer states "N of M listed", the dropped counts, and that it is not exhaustive and not a proof.
+  Ids are stable (hash of rule, anchor, normalised message); the repeat key is the rule plus a hash of the
+  normalised message, so the Ledger can count repeats. Confidence is `likely` or `low`, never `exact`; every
+  finding starts `unverified`, or `grounded` when the Model resolves its anchor. Ordering uses the rule's
+  not-useful rate in the Ledger. Findings flow unchanged through `POST /api/review/ledger/view` and
+  `POST /api/review/verify`.
+- **Settings.** `settings.aiReview` in the project file: `maxFiles` (default 30, 1 to 200), `maxDiffBytes`
+  (200 KiB, 1 KiB to 2 MiB), `timeoutSecs` (300, 1 to 1800), `maxFindings` (40, 1 to 200). Values are
+  clamped, never refused. Like `verification`, it is edited on the loopback listener only.
+- **Errors (`error.code`, state `failed`).** `agent_unavailable`, `timeout`, `no_changes`,
+  `unparseable_answer`, `budget_exceeded` and `canceled`. One run per project: a second `run` is 409
+  `analysis_busy`. The run is a cancelable `StopRun` guard shared with Verify.

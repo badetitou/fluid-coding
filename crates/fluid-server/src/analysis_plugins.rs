@@ -137,6 +137,7 @@ fn unknown(plugin: &str, request: AnalysisRequest) -> AnalysisError {
 pub(crate) fn builtin_analyses(
     model: &Arc<ModelService>,
     structure: &Arc<StructureService>,
+    ai_review: &Arc<crate::ai_review::AiReviewService>,
 ) -> Vec<Arc<dyn AnalysisPort>> {
     vec![
         Arc::new(ModelPlugin::new(model.clone())),
@@ -153,6 +154,7 @@ pub(crate) fn builtin_analyses(
             model.clone(),
             structure.clone(),
         )),
+        Arc::new(crate::ai_review::AiReviewPlugin::new(ai_review.clone())),
     ]
 }
 
@@ -162,6 +164,7 @@ pub(crate) fn standalone_analyses() -> Vec<Arc<dyn AnalysisPort>> {
     builtin_analyses(
         &Arc::new(ModelService::default()),
         &Arc::new(StructureService::default()),
+        &Arc::new(crate::ai_review::AiReviewService::default()),
     )
 }
 
@@ -172,6 +175,7 @@ impl From<AnalysisError> for ApiError {
             AnalysisError::UnknownResult { .. } => Self::not_found(message),
             AnalysisError::Unsupported { .. } => Self::unprocessable(message),
             AnalysisError::NotReady { .. } => Self::conflict(message),
+            AnalysisError::Busy { .. } => Self::conflict(message).with_code("analysis_busy"),
             AnalysisError::Unavailable { code, .. } => Self::unavailable(message).with_code(code),
             AnalysisError::Internal {
                 code: Some(code), ..
@@ -190,6 +194,27 @@ pub(crate) async fn answer(
 ) -> Result<Response, ApiError> {
     let port = bound(state, id).await?;
     Ok(axum::Json(port.run(request).await?).into_response())
+}
+
+/// Starts the on-demand analysis `id` (the reviewer asked) and answers when it ends. An analysis that is
+/// not on demand refuses: nothing but an explicit request reaches an agent.
+pub(crate) async fn start(
+    state: &AppState,
+    id: &str,
+    request: AnalysisRequest,
+) -> Result<Response, ApiError> {
+    let port = bound(state, id).await?;
+    if !port.on_demand() {
+        return Err(ApiError::unprocessable(format!(
+            "analysis `{id}` runs by itself; there is nothing to start"
+        )));
+    }
+    Ok(axum::Json(port.start(request).await?).into_response())
+}
+
+/// Stops the on-demand analysis `id`; `false` when it was not running.
+pub(crate) async fn cancel(state: &AppState, id: &str) -> Result<bool, ApiError> {
+    Ok(bound(state, id).await?.cancel())
 }
 
 /// Refreshes the analysis plugin `id` and answers its new status.

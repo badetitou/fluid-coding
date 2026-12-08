@@ -22,9 +22,11 @@ pub mod analysis_result {
     pub const CHANGE_SHAPE_GROUPS: &str = "change-shape.groups";
     pub const BLAST_RADIUS_ANNOTATIONS: &str = "blast-radius.annotations";
     pub const LINKED_TESTS_REPORT: &str = "linked-tests.report";
+    pub const AI_REVIEW_FINDINGS: &str = "ai-review.findings";
 }
 
-/// Where a result stands. Every analysis reports the same four states.
+/// Where a result stands. Every analysis reports the first four states; `idle` and `running` are only
+/// those of an on-demand analysis (see [`AnalysisPort::on_demand`]): it runs when the reviewer asks.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum AnalysisState {
@@ -32,6 +34,30 @@ pub enum AnalysisState {
     Ready,
     Unsupported,
     Failed,
+    /// An on-demand analysis that has not run for this change; `data` is an [`OnDemandIdle`].
+    Idle,
+    /// An on-demand analysis that is running now; `data` is an [`OnDemandIdle`].
+    Running,
+}
+
+/// The `data` of an `idle` or `running` result: what the reviewer needs to know before asking.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnDemandIdle {
+    /// The agent the run would use, by name; `None` when none can run.
+    pub agent: Option<String>,
+    /// What running sends, and where, in one sentence the tab shows before the click.
+    pub notice: String,
+    /// The bounds of a run, in display order.
+    pub limits: Vec<OnDemandLimit>,
+}
+
+/// One bound of an on-demand run, as the tab shows it ("Files", "30").
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnDemandLimit {
+    pub label: String,
+    pub value: String,
 }
 
 /// One question to an analysis: the result wanted, and the change set it is measured against
@@ -137,6 +163,8 @@ pub enum AnalysisError {
     NotReady { message: String },
     /// The Model failed, so the question has no answer.
     Unavailable { code: &'static str, message: String },
+    /// An on-demand analysis is already running for this project.
+    Busy { message: String },
     /// The analysis stopped.
     Internal {
         code: Option<&'static str>,
@@ -153,7 +181,9 @@ impl fmt::Display for AnalysisError {
             Self::Unsupported { plugin, operation } => {
                 write!(f, "analysis `{plugin}` does not offer `{operation}`")
             }
-            Self::NotReady { message } | Self::Internal { message, .. } => f.write_str(message),
+            Self::NotReady { message }
+            | Self::Busy { message }
+            | Self::Internal { message, .. } => f.write_str(message),
             Self::Unavailable { message, .. } => f.write_str(message),
         }
     }
@@ -175,6 +205,27 @@ pub trait AnalysisPort: Send + Sync {
 
     /// Answers one result. A Model that is still indexing or failed is a typed state, not an error.
     fn run<'a>(&'a self, request: AnalysisRequest) -> AnalysisFuture<'a>;
+
+    /// Whether the analysis runs only when the reviewer asks. `run` then answers from what was computed
+    /// (or `idle`), never starts work; `start` does the work.
+    fn on_demand(&self) -> bool {
+        false
+    }
+
+    /// Starts an on-demand analysis and answers when it ends. Only the reviewer's explicit request
+    /// reaches it; the default refuses, since an ordinary analysis has nothing to start.
+    fn start<'a>(&'a self, request: AnalysisRequest) -> AnalysisFuture<'a> {
+        let error = AnalysisError::Unsupported {
+            plugin: self.manifest().id,
+            operation: format!("start {}", request.result),
+        };
+        Box::pin(async move { Err(error) })
+    }
+
+    /// Stops a run of an on-demand analysis; `false` when none was running.
+    fn cancel(&self) -> bool {
+        false
+    }
 
     /// Brings the plugin's view of the checkout up to date; a new generation only when it changed.
     fn refresh(&self) -> AnalysisFuture<'_> {

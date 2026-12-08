@@ -55,6 +55,14 @@ mod tests {
         assert_eq!(verification.test_command, ["cargo", "test", "--workspace"]);
         assert_eq!(verification.budget().max_findings, 3);
         assert_eq!(verification.budget().finding_timeout_secs, 240);
+        let ai_review = project.settings.ai_review.as_ref().expect("aiReview");
+        assert_eq!(ai_review.budget().max_files, 20);
+        assert_eq!(ai_review.budget().timeout_secs, 120);
+        assert_eq!(
+            ai_review.budget().max_findings,
+            40,
+            "absent takes the default"
+        );
         assert_eq!(project.relations.len(), 1);
         assert_eq!(project.relations[0].kind, RepoRelationKind::Dependency);
         assert_eq!(project.relations[0].evidence, "package.json");

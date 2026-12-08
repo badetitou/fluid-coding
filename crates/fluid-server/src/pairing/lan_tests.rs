@@ -10,6 +10,9 @@ use tower::ServiceExt;
 
 use crate::routes::test_support::state;
 
+#[path = "lan_ai_review_tests.rs"]
+mod ai_review;
+
 const ORIGIN: &str = "https://192.168.1.24:4301";
 const HOST: &str = "192.168.1.24:4301";
 

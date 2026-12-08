@@ -129,6 +129,11 @@ impl ApiError {
         }
     }
 
+    /// The message the response carries.
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
     /// Attaches the machine-readable `code` the client matches on.
     pub(crate) fn with_code(mut self, code: &'static str) -> Self {
         self.code = Some(code);

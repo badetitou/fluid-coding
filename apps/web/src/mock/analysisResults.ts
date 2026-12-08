@@ -1,4 +1,5 @@
 import type { PluginGroups, PluginResult } from '@fluid-coding/contracts';
+import { mockAiReviewResult } from './aiReview';
 import { mockAnnotations } from './annotations';
 import { mockFindingsResult } from './findings';
 
@@ -91,6 +92,8 @@ export function mockAnalysisResult(path: string): PluginResult | null {
       return { state: 'ready', data: linkedTests };
     case '/analysis/blast-radius/annotations':
       return { state: 'ready', data: mockAnnotations };
+    case '/analysis/ai-review/findings':
+      return mockAiReviewResult();
     case '/analysis/review/findings':
       return mockFindingsResult();
     default:

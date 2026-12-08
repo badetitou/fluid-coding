@@ -13,7 +13,7 @@ mod now_types;
 mod plugins;
 mod projects;
 mod repo;
-mod review;
+pub(crate) mod review;
 mod review_state;
 mod review_tabs;
 mod review_verify;
@@ -119,6 +119,8 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/model/analysis", get(model::analysis))
         .route("/model/refresh", post(model::refresh))
         .route("/analysis/{id}/{result}", get(analysis::result))
+        .route("/analysis/{id}/{result}/run", post(analysis::start))
+        .route("/analysis/{id}/{result}/cancel", post(analysis::cancel))
         .route("/structure/matrix", get(structure::matrix))
         .route("/structure/graph", get(structure::graph))
         .route("/structure/impact", get(structure::impact))

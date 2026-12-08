@@ -31,6 +31,10 @@
       "testCommand": ["cargo", "test", "--workspace"],
       "maxFindings": 3,
       "findingTimeoutSecs": 240
+    },
+    "aiReview": {
+      "maxFiles": 20,
+      "timeoutSecs": 120
     }
   },
   "relations": [

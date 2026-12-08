@@ -4,8 +4,18 @@ import { z } from 'zod';
 // docs/contracts/process-plugins.md). The Rust struct is `PluginResult` in fluid-core. `data` is the
 // plugin's own; the kernel does not interpret it.
 
-export const analysisStateSchema = z.enum(['indexing', 'ready', 'unsupported', 'failed']);
+// `idle` and `running` are only the states of an on-demand analysis (the AI review of #319): it runs when
+// the reviewer asks, so until then its answer is `idle` with an `onDemandIdleSchema` as data.
+export const analysisStateSchema = z.enum(['indexing', 'ready', 'unsupported', 'failed', 'idle', 'running']);
 export type AnalysisState = z.infer<typeof analysisStateSchema>;
+
+/** The `data` of an `idle` or `running` result: what the reviewer needs to know before asking. */
+export const onDemandIdleSchema = z.object({
+  agent: z.string().nullable(),
+  notice: z.string().min(1),
+  limits: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })),
+});
+export type OnDemandIdle = z.infer<typeof onDemandIdleSchema>;
 
 export const pluginResultSchema = z.object({
   state: analysisStateSchema,

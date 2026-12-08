@@ -44,7 +44,8 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
             "structure",
             "linked-tests",
             "change-shape",
-            "blast-radius"
+            "blast-radius",
+            "ai-review"
         ]
     );
     assert_eq!(registry.ids(PluginKind::Tools), ["pharo"]);
@@ -61,7 +62,8 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
             "structure-graph",
             "change-shape-groups",
             "linked-tests-report",
-            "blast-radius-annotations"
+            "blast-radius-annotations",
+            "ai-review-findings"
         ]
     );
     for (id, analysis) in [
@@ -70,6 +72,7 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
         ("change-shape-groups", "change-shape"),
         ("linked-tests-report", "linked-tests"),
         ("blast-radius-annotations", "blast-radius"),
+        ("ai-review-findings", "ai-review"),
     ] {
         assert!(!registry.is_bound(id), "{id} reads an unbound analysis");
         assert_eq!(
@@ -95,6 +98,7 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
         "linked-tests",
         "change-shape",
         "blast-radius",
+        "ai-review",
     ] {
         assert!(registry.analysis(id).is_some(), "{id}");
     }
@@ -112,7 +116,8 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
             "structure-graph",
             "change-shape-groups",
             "linked-tests-report",
-            "blast-radius-annotations"
+            "blast-radius-annotations",
+            "ai-review-findings"
         ]
     );
     for id in registry.ids(PluginKind::View) {
@@ -241,6 +246,7 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
             "linked-tests",
             "change-shape",
             "blast-radius",
+            "ai-review",
             "lint"
         ]
     );
@@ -264,7 +270,13 @@ fn switching_linked_tests_off_removes_it_and_leaves_the_other_analyses() {
     assert!(refused.is_empty(), "{refused:?}");
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "change-shape", "blast-radius"]
+        [
+            "model",
+            "structure",
+            "change-shape",
+            "blast-radius",
+            "ai-review"
+        ]
     );
     assert!(registry.analysis("linked-tests").is_none());
     assert!(
@@ -294,7 +306,13 @@ fn switching_blast_radius_off_removes_it_and_leaves_the_other_analyses() {
     assert!(refused.is_empty(), "{refused:?}");
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "linked-tests", "change-shape"]
+        [
+            "model",
+            "structure",
+            "linked-tests",
+            "change-shape",
+            "ai-review"
+        ]
     );
     assert!(registry.analysis("blast-radius").is_none());
 }

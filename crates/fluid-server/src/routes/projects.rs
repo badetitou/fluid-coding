@@ -2,25 +2,34 @@ use axum::{
     Extension, Json,
     extract::{Path, State},
 };
-use fluid_core::{Project, Repo, VerificationSettings};
+use fluid_core::{Project, ProjectSettings, Repo};
 use std::path::Path as FsPath;
 
 use crate::{AppState, CreateProjectRequest, ProjectPatch, Surface, error::ApiError, workspace};
 
-/// `settings.verification.testCommand` is a command the server runs as the user: only a loopback caller
-/// may set it (ADR-0066). Checked on the typed request, so no parser difference can slip past it.
-fn loopback_only(
-    surface: Surface,
-    verification: Option<&VerificationSettings>,
-) -> Result<(), ApiError> {
-    if surface == Surface::Lan && verification.is_some() {
-        tracing::warn!("a paired device tried to set settings.verification");
-        return Err(ApiError::forbidden(
-            "settings.verification (the test command) can only be edited from this computer",
+/// `settings.verification.testCommand` is a command the server runs as the user, and `settings.aiReview`
+/// sets how much of the change leaves for an agent: only a loopback caller may set either (ADR-0066).
+/// Checked on the typed request, so no parser difference can slip past it.
+fn loopback_only(surface: Surface, settings: Option<&ProjectSettings>) -> Result<(), ApiError> {
+    let Some(settings) = settings.filter(|_| surface == Surface::Lan) else {
+        return Ok(());
+    };
+    let (what, set) = if settings.verification.is_some() {
+        ("settings.verification (the test command)", true)
+    } else {
+        (
+            "settings.aiReview (the AI review budget)",
+            settings.ai_review.is_some(),
         )
-        .with_code("loopback_only"));
+    };
+    if !set {
+        return Ok(());
     }
-    Ok(())
+    tracing::warn!("a paired device tried to set {what}");
+    Err(
+        ApiError::forbidden(format!("{what} can only be edited from this computer"))
+            .with_code("loopback_only"),
+    )
 }
 
 pub(crate) async fn list(State(state): State<AppState>) -> Json<Vec<Project>> {
@@ -48,7 +57,7 @@ pub(crate) async fn create(
 ) -> Result<Json<Project>, ApiError> {
     // No surface marker (a router built without `build`) is treated as the network: fail closed.
     let surface = surface.map_or(Surface::Lan, |Extension(surface)| surface);
-    loopback_only(surface, request.settings.verification.as_ref())?;
+    loopback_only(surface, Some(&request.settings))?;
     let project = {
         let mut registry = state.inner.projects.write().await;
         registry.upsert(request)?
@@ -65,13 +74,7 @@ pub(crate) async fn update(
     Json(patch): Json<ProjectPatch>,
 ) -> Result<Json<Project>, ApiError> {
     let surface = surface.map_or(Surface::Lan, |Extension(surface)| surface);
-    loopback_only(
-        surface,
-        patch
-            .settings
-            .as_ref()
-            .and_then(|settings| settings.verification.as_ref()),
-    )?;
+    loopback_only(surface, patch.settings.as_ref())?;
     let project = state.inner.projects.write().await.patch(&id, patch)?;
     Ok(Json(project))
 }

@@ -22,6 +22,7 @@ use fluid_core::{
 };
 use fluid_index::{ScratchWorktree, scratch_root, sweep_scratch};
 
+pub(crate) use attempt::StopRun;
 use attempt::{aborted, add_worktree, attempt};
 use test_run::run_tests;
 

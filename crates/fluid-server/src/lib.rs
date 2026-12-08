@@ -15,6 +15,7 @@ use tower_http::{
 use tracing::info;
 
 mod agents;
+mod ai_review;
 mod analysis_plugins;
 #[cfg(test)]
 mod analysis_plugins_tests;

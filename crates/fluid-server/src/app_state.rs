@@ -59,6 +59,8 @@ pub(crate) struct Inner {
     pub(crate) model: Arc<crate::model_service::ModelService>,
     /// Structure over that Model: matrix, graph and impact per generation (ADR-0063 R3).
     pub(crate) structure: Arc<crate::structure_service::StructureService>,
+    /// The on-demand AI review (#319): its cache, run slot and cancel switch.
+    pub(crate) ai_review: Arc<crate::ai_review::AiReviewService>,
 }
 
 impl AppState {
@@ -135,9 +137,10 @@ impl AppState {
             .map(|project| crate::plugin_registry::plugin_root(&project));
         let model = Arc::new(crate::model_service::ModelService::default());
         let structure = Arc::new(crate::structure_service::StructureService::default());
+        let ai_review = Arc::new(crate::ai_review::AiReviewService::default());
         let plugins = Arc::new(crate::plugin_registry::snapshot_with_model(
             forge.plugins(),
-            crate::analysis_plugins::builtin_analyses(&model, &structure),
+            crate::analysis_plugins::builtin_analyses(&model, &structure, &ai_review),
             crate::plugin_registry::builtin_workspaces(),
             plugin_root.as_deref(),
             Some(&model),
@@ -171,35 +174,32 @@ impl AppState {
             )
         };
         let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source, base));
-        Ok(Self {
-            inner: Arc::new(Inner {
-                workspace: RwLock::new(workspace),
-                patches: RwLock::new(BTreeMap::new()),
-                applied_patches: RwLock::new(BTreeSet::new()),
-                patch_roots: RwLock::new(BTreeMap::new()),
-                checkpoints: RwLock::new(CheckpointStore::default()),
-                checkpoint_roots: RwLock::new(BTreeMap::new()),
-                projects: RwLock::new(registry),
-                review: RwLock::new(None),
-                setup,
-                forge,
-                plugins: RwLock::new(plugins),
-                plugins_refresh: Mutex::new(()),
-                settings_path,
-                settings_write: Mutex::new(()),
-                sessions: RwLock::new(Vec::new()),
-                chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(
-                    &session_root,
-                )),
-                traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
-                pairing: Arc::new(crate::pairing::PairingService::default()),
-                verify_gate: tokio::sync::Semaphore::new(
-                    crate::routes::MAX_CONCURRENT_VERIFICATIONS,
-                ),
-                model,
-                structure,
-            }),
-        })
+        let inner = Arc::new(Inner {
+            workspace: RwLock::new(workspace),
+            patches: RwLock::new(BTreeMap::new()),
+            applied_patches: RwLock::new(BTreeSet::new()),
+            patch_roots: RwLock::new(BTreeMap::new()),
+            checkpoints: RwLock::new(CheckpointStore::default()),
+            checkpoint_roots: RwLock::new(BTreeMap::new()),
+            projects: RwLock::new(registry),
+            review: RwLock::new(None),
+            setup,
+            forge,
+            plugins: RwLock::new(plugins),
+            plugins_refresh: Mutex::new(()),
+            settings_path,
+            settings_write: Mutex::new(()),
+            sessions: RwLock::new(Vec::new()),
+            chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(&session_root)),
+            traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
+            pairing: Arc::new(crate::pairing::PairingService::default()),
+            verify_gate: tokio::sync::Semaphore::new(crate::routes::MAX_CONCURRENT_VERIFICATIONS),
+            model,
+            structure,
+            ai_review: ai_review.clone(),
+        });
+        ai_review.attach(Arc::downgrade(&inner));
+        Ok(Self { inner })
     }
 }
 

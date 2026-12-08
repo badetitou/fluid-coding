@@ -80,8 +80,11 @@ async fn state_with(fake: FakeForge) -> (AppState, std::path::PathBuf) {
         std::env::temp_dir().join(format!("fluid-forge-plugin-{nanos}-{}", std::process::id()));
     fs::create_dir_all(&workspace).expect("workspace");
     let state = AppState::try_new_in(workspace.clone()).expect("state");
-    let analyses =
-        crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
+    let analyses = crate::analysis_plugins::builtin_analyses(
+        &state.inner.model,
+        &state.inner.structure,
+        &state.inner.ai_review,
+    );
     let snapshot = plugin_registry::snapshot(
         vec![Arc::new(fake)],
         analyses,
