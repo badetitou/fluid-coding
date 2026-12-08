@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fluid - inspect a symbol (floating window, contributed sections)</title>
+<style>
+/* Static mockup, no build, no network. Token names follow apps/web/src/themes; values are approximations. */
+:root{--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--r-sm:6px;--r-md:10px;--r-lg:14px;--r-pill:999px;
+--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;
+--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
+--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+[data-theme=dark]{color-scheme:dark;--bg:#0a1018;--panel:#121d2b;--panel-2:#172436;--panel-3:#1c2b3f;--line:#26374d;--ink:#e7eef8;--ink-2:#adbdcf;--ink-3:#7d90a8;--teal:#2dd4bf;--teal-dim:#12353a;--amber:#f5b942;--amber-dim:#3a2f14;--violet:#a78bfa;--violet-dim:#2a2347;--red:#f87171;--on-accent:#06201d;--shadow:0 12px 40px rgba(0,0,0,.55)}
+[data-theme=light]{color-scheme:light;--bg:#f9fafb;--panel:#fff;--panel-2:#f3f4f6;--panel-3:#e5e7eb;--line:#d1d5db;--ink:#111827;--ink-2:#374151;--ink-3:#6b7280;--teal:#0d9488;--teal-dim:#ccfbf1;--amber:#b45309;--amber-dim:#fef3c7;--violet:#6d28d9;--violet-dim:#ede9fe;--red:#dc2626;--on-accent:#fff;--shadow:0 12px 40px rgba(0,0,0,.18)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-md)/1.5 var(--sans)}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+code,.mono{font-family:var(--mono);font-size:.92em}
+.muted{color:var(--ink-3)}
+header.top{padding:var(--sp-3) var(--sp-5);border-bottom:1px solid var(--line);display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap}
+header.top h1{font-size:var(--fs-lg)}
+header.top button{margin-left:auto;border:1px solid var(--line);background:var(--panel-2);border-radius:var(--r-md);padding:4px 12px}
+main{padding:var(--sp-5);max-width:1280px;margin:0 auto;display:grid;gap:var(--sp-5)}
+.brief{max-width:90ch;color:var(--ink-2)}
+.scene h2{font-size:var(--fs-lg);margin-bottom:var(--sp-1)}
+.scene>p{color:var(--ink-2);max-width:90ch;margin-bottom:var(--sp-3)}
+.stage{position:relative;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);overflow:hidden;min-height:430px}
+.canvas{position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,var(--line) 1px,transparent 0) 0 0/24px 24px}
+.node{position:absolute;border:1px solid var(--line);background:var(--panel-3);border-radius:var(--r-md);padding:4px 10px;font-size:var(--fs-sm);white-space:nowrap}
+.node.sel{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-dim)}
+.node small{color:var(--ink-3);margin-left:6px}
+svg.edges{position:absolute;inset:0;width:100%;height:100%;stroke:var(--line);fill:none}
+/* context menu */
+.menu{position:absolute;z-index:3;min-width:190px;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);padding:4px}
+.menu button{display:flex;width:100%;gap:var(--sp-2);justify-content:space-between;border:0;background:none;text-align:left;padding:6px 10px;border-radius:var(--r-sm);font-size:var(--fs-sm)}
+.menu button.on{background:var(--teal-dim)}
+.menu kbd{color:var(--ink-3);font:var(--fs-xs) var(--mono)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+/* inspector window */
+.win{position:absolute;z-index:4;width:360px;max-height:400px;display:flex;flex-direction:column;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
+.win-head{display:flex;gap:var(--sp-2);align-items:flex-start;padding:var(--sp-3);border-bottom:1px solid var(--line);cursor:grab}
+.win-head h3{font-size:var(--fs-md);overflow-wrap:anywhere}
+.win-head .path{font-size:var(--fs-xs);color:var(--ink-3);overflow-wrap:anywhere}
+.x{margin-left:auto;border:0;background:none;color:var(--ink-3);font-size:16px;line-height:1}
+.win-body{overflow:auto;padding:var(--sp-3);display:grid;gap:var(--sp-3)}
+.sec h4{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);display:flex;gap:var(--sp-2);align-items:center;margin:0 0 var(--sp-1)}
+.sec h4 span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+.pill{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:var(--r-pill);padding:1px 9px;font-size:var(--fs-xs);background:var(--panel-3);color:var(--ink-2)}
+.pill.tag{border-color:var(--teal);background:var(--teal-dim);color:var(--ink)}
+.pill.inh{border-style:dashed;border-color:var(--violet);background:var(--violet-dim)}
+.pill.rule{border-color:var(--amber);background:var(--amber-dim)}
+.pill.add{border-style:dashed;color:var(--ink-3);background:none}
+.pill.warn{border-color:var(--amber);background:var(--amber-dim)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.sec li{display:flex;gap:var(--sp-2);justify-content:space-between;font-size:var(--fs-sm);padding:2px 0}
+.skel{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--panel-3),var(--line),var(--panel-3));background-size:200% 100%;animation:sh 1.2s linear infinite;margin:6px 0}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.note{font-size:var(--fs-xs);color:var(--ink-3)}
+.retry{border:1px solid var(--line);background:none;border-radius:var(--r-sm);padding:1px 8px;font-size:var(--fs-xs)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}
+.legend div{border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);padding:var(--sp-3);font-size:var(--fs-sm);color:var(--ink-2)}
+.legend b{display:block;color:var(--ink);margin-bottom:2px}
+.tagform{display:flex;gap:var(--sp-1);margin-top:var(--sp-2)}
+.tagform input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--teal);border-radius:var(--r-sm);color:var(--ink);padding:3px 8px;font:var(--fs-sm) var(--sans)}
+.tagform button{border:1px solid var(--line);background:var(--panel-3);border-radius:var(--r-sm);padding:3px 10px;font-size:var(--fs-sm)}
+</style>
+</head>
+<body>
+<header class="top"><h1>Inspect a symbol</h1><span class="muted">Option A: one kernel endpoint, sections contributed by plugins</span>
+<button type="button" id="theme" aria-pressed="false">Light / dark</button></header>
+<main>
+<p class="brief">Right-click an entity in any view (Graph, matrix, review diff chip, finding) and choose <b>Inspect</b>. A floating window opens
+with what the kernel and the plugins know about that entity key. The window is the same everywhere; only the sections change.
+Tag editing is a kernel action in the header section, not a plugin.</p>
+
+<section class="scene" aria-labelledby="s1"><h2 id="s1">1. Right-click on a node</h2>
+<p>The menu is the same in every view. "Inspect" is first. "Tag…" opens the window with the tag field focused.</p>
+<div class="stage"><div class="canvas"></div>
+<svg class="edges" aria-hidden="true"><path d="M170 120 C 260 120 260 200 330 200"/><path d="M330 200 C 420 200 420 300 500 300"/><path d="M170 120 C 280 120 330 300 500 300"/></svg>
+<div class="node" style="left:40px;top:100px">routes.agents<small>module</small></div>
+<div class="node sel" style="left:330px;top:180px">AgentRun::start<small>method</small></div>
+<div class="node" style="left:500px;top:280px">AcpClient<small>struct</small></div>
+<div class="menu" style="left:480px;top:190px" role="menu" aria-label="Entity actions">
+<button role="menuitem" class="on">Inspect <kbd>I</kbd></button>
+<button role="menuitem">Tag… <kbd>T</kbd></button><hr>
+<button role="menuitem">Copy entity key</button>
+<button role="menuitem">Show in graph</button></div></div></section>
+
+<section class="scene" aria-labelledby="s2"><h2 id="s2">2. The window, everything answered</h2>
+<p>Header owned by the kernel (name, kind, container path, key). Tags are a kernel section. The other sections are contributed by plugins, in manifest order, each with its source.</p>
+<div class="stage" style="min-height:470px"><div class="canvas"></div>
+<div class="node sel" style="left:40px;top:60px">AgentRun::start<small>method</small></div>
+<div class="win" style="left:260px;top:20px" role="dialog" aria-label="Inspect AgentRun::start">
+<div class="win-head"><div><h3>AgentRun::start <span class="pill">method</span></h3>
+<div class="path mono">fluid_server › agents › AgentRun</div>
+<div class="path mono" title="rust-analyzer cargo fluid-server 0.1 agents/AgentRun#start().">rust-analyzer cargo fluid-server 0.1 …#start().</div></div>
+<button class="x" aria-label="Close">×</button></div>
+<div class="win-body">
+<div class="sec"><h4>Tags <span>kernel</span></h4>
+<div class="chips"><span class="pill tag">server-core ×</span><span class="pill inh" title="Inherited from AgentRun">agents ← AgentRun</span><span class="pill rule" title="Rule: crate = fluid-server">crate:fluid-server (rule)</span><span class="pill add">+ tag</span></div></div>
+<div class="sec"><h4>Structure <span>structure</span></h4><ul><li><span>Layer</span><code>server</code></li><li><span>Domain</span><code>agents</code></li><li><span>Cell</span><code>server:agents</code></li></ul></div>
+<div class="sec"><h4>Edges <span>model · 7</span></h4><ul><li><span>→ AcpClient::spawn</span><span class="pill">calls</span></li><li><span>→ SessionStore::open</span><span class="pill">calls</span></li><li><span>← routes::start_agent</span><span class="pill">calls</span></li></ul><p class="note">+4 more</p></div>
+<div class="sec"><h4>Review <span>review-state</span></h4><div class="chips"><span class="pill warn">changed since viewed</span></div></div>
+<div class="sec"><h4>AI review <span>ai-review.findings</span></h4><p class="note">Run AI review to see findings for this entity.</p></div>
+</div></div></div></section>
+
+<section class="scene" aria-labelledby="s3"><h2 id="s3">3. Adding a tag, and sections that do not answer</h2>
+<p>The endpoint answers with what it has: sections arrive independently. A slow plugin shows a skeleton; a failed one shows a typed reason and Retry. Nothing blocks the header or tags.</p>
+<div class="stage" style="min-height:430px"><div class="canvas"></div>
+<div class="win" style="left:260px;top:20px" role="dialog" aria-label="Inspect AcpClient">
+<div class="win-head"><div><h3>AcpClient <span class="pill">struct</span></h3><div class="path mono">fluid_server › agents</div></div><button class="x" aria-label="Close">×</button></div>
+<div class="win-body">
+<div class="sec"><h4>Tags <span>kernel</span></h4>
+<div class="chips"><span class="pill add">+ tag</span></div>
+<div class="tagform"><input aria-label="Tag name" value="acp-bridge"><button type="button">Add</button></div>
+<p class="note">Applies to this struct and, by inheritance, its 9 methods and 3 fields.</p></div>
+<div class="sec"><h4>Edges <span>model</span></h4><div class="skel" style="width:90%"></div><div class="skel" style="width:70%"></div></div>
+<div class="sec"><h4>Process plugin “coverage” <span>process</span></h4><p class="note"><span class="pill warn">timeout 5 s</span> <button class="retry" type="button">Retry</button></p></div>
+<div class="sec"><h4>Review <span>review-state</span></h4><p class="note">No review open for this task.</p></div>
+</div></div></div></section>
+
+<section class="legend" aria-label="Legend">
+<div><b>Solid teal chip</b>Tag set directly on this entity.</div>
+<div><b>Dashed violet chip</b>Inherited from the container (class to method).</div>
+<div><b>Amber chip “(rule)”</b>Derived by a tagging rule, so it follows renames; not editable here, the chip links to the rule.</div>
+<div><b>Section footer label</b>Which plugin answered, so a wrong answer is traceable to its source.</div>
+</section>
+</main>
+<script>
+document.getElementById('theme').addEventListener('click',function(){var r=document.documentElement;var d=r.dataset.theme==='dark';r.dataset.theme=d?'light':'dark';this.setAttribute('aria-pressed',String(d))});
+</script>
+</body>
+</html>
