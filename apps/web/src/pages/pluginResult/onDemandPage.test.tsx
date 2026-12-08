@@ -28,9 +28,10 @@ describe('OnDemandStatus', () => {
     expect(html({ phase: 'idle', idle: { ...idle, agent: null } })).toContain('disabled');
   });
 
-  it('running announces itself and offers to cancel', () => {
+  it('running announces itself, claims no more than it enforces and offers to cancel', () => {
     const out = html({ phase: 'running', idle });
     expect(out).toContain('role="status"');
+    expect(out).not.toContain('Nothing in the project is written');
     expect(out).toContain('Cancel');
     expect(out).not.toContain('Run AI review');
   });

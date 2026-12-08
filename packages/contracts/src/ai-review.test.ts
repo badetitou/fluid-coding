@@ -24,13 +24,13 @@ describe('on-demand analysis states', () => {
       expect(['idle', 'running']).toContain(result.state);
       expect(onDemandIdleSchema.safeParse(result.data).success, name).toBe(true);
     }
-    expect(onDemandIdleSchema.parse(fixture['idle'].data).notice).toBe('This sends the changed files to Claude Code.');
+    expect(onDemandIdleSchema.parse(fixture['idle'].data).notice).toBe('This sends the diff of the changed files (secret-looking files are left out) to Claude Code.');
     expect(onDemandIdleSchema.parse(fixture['idleWithoutAgent'].data).agent).toBeNull();
   });
 
   it('parse every typed failure as a failed result with its code', () => {
     const codes = fixture['failures'].map((failure: { code: string }) => failure.code);
-    expect(codes).toEqual(['agent_unavailable', 'timeout', 'no_changes', 'unparseable_answer', 'budget_exceeded', 'canceled']);
+    expect(codes).toEqual(['agent_unavailable', 'timeout', 'no_changes', 'unparseable_answer', 'budget_exceeded', 'canceled', 'agent_not_confinable']);
     for (const data of fixture['failures']) expect(pluginResultSchema.parse({ state: 'failed', data }).state).toBe('failed');
   });
 

@@ -7,15 +7,15 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak,
+        Mutex, MutexGuard, OnceLock, PoisonError, Weak,
         atomic::{AtomicU64, Ordering},
     },
     time::Duration,
 };
 
 use fluid_core::{
-    AgentPort, AnalysisError, AnalysisOutput, AnalysisRequest, AnalysisState, OnDemandIdle,
-    OnDemandLimit, PluginResult,
+    AnalysisError, AnalysisOutput, AnalysisRequest, AnalysisState, OnDemandIdle, OnDemandLimit,
+    PluginResult,
     ai_review::{AiReviewBudget, AiReviewError, flag_viewed},
     plugins::result_shapes::PluginFindings,
 };
@@ -23,10 +23,11 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     cache::Cache,
-    inputs::{Inputs, default_agent, gather, ground_in_model, rule_rates},
+    inputs::{Inputs, ReviewAgent, default_agent, gather, ground_in_model, rule_rates},
     run::{Run, review},
+    scratch::Scratch,
 };
-use crate::{AppState, app_state::Inner};
+use crate::{AppState, app_state::Inner, projects::configured_project};
 
 struct Slot {
     token: CancellationToken,
@@ -40,11 +41,14 @@ pub(crate) struct AiReviewService {
     runs: Mutex<HashMap<PathBuf, Slot>>,
     /// A test double that stands in for the project's default agent.
     #[cfg(test)]
-    pub(crate) agent: Mutex<Option<Arc<dyn AgentPort>>>,
+    pub(crate) agent: Mutex<Option<std::sync::Arc<dyn fluid_core::AgentPort>>>,
+    /// The scratch directories runs were given, in order (tests check they are empty and removed).
+    #[cfg(test)]
+    pub(crate) scratch_dirs: Mutex<Vec<PathBuf>>,
 }
 
 /// Frees the project's run slot when the run ends, however it ends.
-struct SlotGuard<'a> {
+pub(super) struct SlotGuard<'a> {
     service: &'a AiReviewService,
     root: PathBuf,
 }
@@ -109,24 +113,26 @@ impl AiReviewService {
             .ok_or_else(|| unavailable("AI review is not available in this kernel"))
     }
 
-    async fn agent(&self, state: &AppState, dir: &Path) -> Result<Arc<dyn AgentPort>, String> {
+    async fn agent(&self, state: &AppState, scratch: Option<&Path>) -> Result<ReviewAgent, String> {
         #[cfg(test)]
-        if let Some(agent) = locked(&self.agent).clone() {
-            return Ok(agent);
+        if let Some(port) = locked(&self.agent).clone() {
+            return Ok(super::inputs::review_agent(state, port));
         }
-        default_agent(state, dir).await
+        default_agent(state, scratch).await
     }
 
     /// What the tab shows before the click, or while a run is going.
     fn waiting(
         &self,
         inputs: &Inputs,
-        agent: &Result<Arc<dyn AgentPort>, String>,
+        agent: &Result<ReviewAgent, String>,
     ) -> Result<AnalysisOutput, AnalysisError> {
         let (name, notice) = match agent {
             Ok(agent) => {
-                let label = agent.manifest().label;
-                let notice = format!("This sends the changed files to {label}.");
+                let label = agent.port.manifest().label;
+                let notice = format!(
+                    "This sends the diff of the changed files (secret-looking files are left out) to {label}."
+                );
                 (Some(label), notice)
             }
             Err(why) => (
@@ -160,17 +166,13 @@ impl AiReviewService {
         request: &AnalysisRequest,
     ) -> Result<AnalysisOutput, AnalysisError> {
         let state = self.app()?;
-        let inputs = gather(&state)
-            .await
-            .map_err(|error| AnalysisError::NotReady {
-                message: error.message().to_string(),
-            })?;
-        let agent = self.agent(&state, &inputs.dir).await;
-        let id = agent
+        let inputs = gather(&state).await?;
+        let agent = self.agent(&state, None).await;
+        let identity = agent
             .as_ref()
-            .map(|agent| agent.manifest().id)
+            .map(|agent| agent.identity.clone())
             .unwrap_or_default();
-        let hit = locked(&self.cache).get(&inputs.key(&id));
+        let hit = locked(&self.cache).get(&inputs.key(&identity));
         match hit {
             Some(hit) if agent.is_ok() => {
                 let mut answer = hit.as_ref().clone();
@@ -181,7 +183,7 @@ impl AiReviewService {
         }
     }
 
-    fn claim(
+    pub(super) fn claim(
         &self,
         root: &Path,
     ) -> Result<(SlotGuard<'_>, CancellationToken, String), AnalysisError> {
@@ -219,22 +221,29 @@ impl AiReviewService {
         request: &AnalysisRequest,
     ) -> Result<AnalysisOutput, AnalysisError> {
         let state = self.app()?;
-        let inputs = gather(&state)
-            .await
-            .map_err(|error| AnalysisError::NotReady {
-                message: error.message().to_string(),
-            })?;
+        let inputs = gather(&state).await?;
         let (_slot, cancel, conversation) = self.claim(&inputs.root)?;
         let failed =
             |error: AiReviewError| Ok(AnalysisOutput::Plugin(Box::new(error.into_result())));
-        let agent = match self.agent(&state, &inputs.dir).await {
+        // The agent runs in an empty directory of its own, removed when this run ends however it ends.
+        let scratch = match Scratch::create() {
+            Ok(scratch) => scratch,
+            Err(error) => {
+                return failed(AiReviewError::AgentUnavailable(format!(
+                    "no scratch directory for the agent: {error}"
+                )));
+            }
+        };
+        #[cfg(test)]
+        locked(&self.scratch_dirs).push(scratch.path().to_path_buf());
+        let agent = match self.agent(&state, Some(scratch.path())).await {
             Ok(agent) => agent,
             Err(why) => return failed(AiReviewError::AgentUnavailable(why)),
         };
-        let key = inputs.key(&agent.manifest().id);
+        let key = inputs.key(&agent.identity);
         let rates = rule_rates(inputs.root.clone()).await;
         let outcome = review(Run {
-            agent,
+            agent: agent.port,
             files: &inputs.files,
             review: request.review_state.as_ref(),
             budget: inputs.budget,
@@ -258,13 +267,19 @@ impl AiReviewService {
         }
     }
 
-    /// Stops the runs in flight (one per project at most); `false` when none was running.
-    pub(crate) fn cancel(&self) -> bool {
+    /// Stops the run of the project that is active now, and no other project's; `false` when it has none.
+    pub(crate) async fn cancel(&self) -> bool {
+        let Ok(state) = self.app() else { return false };
+        let Ok(project) = configured_project(&state).await else {
+            return false;
+        };
+        let root = crate::model_service::project_root(&project);
         let runs = self.runs();
-        for slot in runs.values() {
-            slot.token.cancel();
-            crate::agents::stop_run(&slot.conversation);
-        }
-        !runs.is_empty()
+        let Some(slot) = runs.get(&root) else {
+            return false;
+        };
+        slot.token.cancel();
+        crate::agents::stop_run(&slot.conversation);
+        true
     }
 }

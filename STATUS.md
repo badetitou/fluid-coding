@@ -38,9 +38,12 @@ refused.
   Every chip is approximate; the scope line says "N of M reached" when Structure cut its list and groups by
   layer above 100 impacted cells. At most 200 entities are walked per changed entity ("200+"), 2,000 chips and 900 KiB are listed (counted "N of M"). Callers in files outside the review are counted apart, not as unviewed. The review-tab binding for blast-radius, change-shape and linked-tests is a follow-up: no chip renders until it lands.
 - **AI review** (ADR-0066, #319): built-in on-demand analysis `ai-review.findings`. The review tab "AI review"
-  is idle until "Run AI review"; the changed files (bounded diff) go to the default agent, whose JSON answer
-  is parsed, grounded in the diff hunks, deduplicated and capped in `fluid-core` before it reaches the
-  Finding Ledger. Typed errors, one run per project, cancelable, loopback-only. Tested with a fake agent only.
+  is idle until "Run AI review"; a bounded diff (secret-looking files left out) goes to the default agent,
+  which runs in an empty scratch directory with an allowlisted environment and is refused
+  (`agent_not_confinable`) unless it has a mode that asks fluid first (Claude Code yes, opencode no). Its JSON
+  answer is parsed, grounded in the diff hunks, deduplicated and capped in `fluid-core` before it reaches the
+  Finding Ledger. Typed errors, one run per project, cancelable, loopback-only. Not a sandbox: the agent's own
+  tools are not path-checked. Tested with a scripted agent only; no real agent has run it.
 - **Marketplace**: a plain-file catalog, checksum-verified installs into `.fluid/plugins/`, enable and
   disable. The page also lists the built-in plugins by port; each can be switched off per project (the
   Workspace port is required), recorded in `.fluid/plugins.json`. Per-plugin options live in the same

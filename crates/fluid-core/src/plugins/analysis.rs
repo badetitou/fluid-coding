@@ -196,6 +196,9 @@ impl std::error::Error for AnalysisError {}
 pub type AnalysisFuture<'a> =
     Pin<Box<dyn Future<Output = Result<AnalysisOutput, AnalysisError>> + Send + 'a>>;
 
+/// The boxed future of `AnalysisPort::cancel`: whether a run was stopped.
+pub type CancelFuture<'a> = Pin<Box<dyn Future<Output = bool> + Send + 'a>>;
+
 /// An analysis plugin. `manifest().id` is the analysis id a View binds to.
 pub trait AnalysisPort: Send + Sync {
     fn manifest(&self) -> PluginManifest;
@@ -222,9 +225,10 @@ pub trait AnalysisPort: Send + Sync {
         Box::pin(async move { Err(error) })
     }
 
-    /// Stops a run of an on-demand analysis; `false` when none was running.
-    fn cancel(&self) -> bool {
-        false
+    /// Stops the run of an on-demand analysis for the project that is active now (never another
+    /// project's); `false` when none was running.
+    fn cancel(&self) -> CancelFuture<'_> {
+        Box::pin(async { false })
     }
 
     /// Brings the plugin's view of the checkout up to date; a new generation only when it changed.

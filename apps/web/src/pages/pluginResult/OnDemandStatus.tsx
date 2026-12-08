@@ -31,7 +31,7 @@ export function OnDemandStatus({ view, onRun, onCancel }: StatusProps) {
         <EmptyState
           role="status"
           title="The agent is reading the change"
-          detail="This can take a few minutes. Nothing in the project is written."
+          detail="This can take a few minutes. The agent works from the diff, in an empty folder of its own; fluid writes nothing to your project."
           action={<button type="button" className="btn btn-small" onClick={onCancel}>Cancel</button>}
         />
       );

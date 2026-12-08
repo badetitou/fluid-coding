@@ -104,6 +104,7 @@ impl ConfiguredAgent {
             telemetry: RunTelemetry::disabled(),
             run_key: None,
             tool_servers: Vec::new(),
+            must_be_gated: false,
         };
         Some(Self::new(manifest, config))
     }

@@ -4,7 +4,7 @@
     "state": "idle",
     "data": {
       "agent": "Claude Code",
-      "notice": "This sends the changed files to Claude Code.",
+      "notice": "This sends the diff of the changed files (secret-looking files are left out) to Claude Code.",
       "limits": [
         { "label": "Files", "value": "30" },
         { "label": "Diff", "value": "200 KiB" },
@@ -25,17 +25,18 @@
     "state": "running",
     "data": {
       "agent": "Claude Code",
-      "notice": "This sends the changed files to Claude Code.",
+      "notice": "This sends the diff of the changed files (secret-looking files are left out) to Claude Code.",
       "limits": [{ "label": "Timeout", "value": "300 s" }]
     }
   },
   "failures": [
     { "code": "agent_unavailable", "message": "The agent could not run: no network" },
     { "code": "timeout", "message": "The agent did not answer within 300 seconds." },
-    { "code": "no_changes", "message": "There are no changed lines to review." },
+    { "code": "no_changes", "message": "There are no changed lines to review (files that look like secrets are never sent)." },
     { "code": "unparseable_answer", "message": "The agent's answer could not be read: no JSON object with a `findings` list was found in it" },
     { "code": "budget_exceeded", "message": "The smallest changed file is 5000 bytes of diff, over the budget of 1024 bytes." },
-    { "code": "canceled", "message": "The review was stopped." }
+    { "code": "canceled", "message": "The review was stopped." },
+    { "code": "agent_not_confinable", "message": "This agent cannot be confined for review; choose another agent in Settings → General. Nothing was sent." }
   ],
   "settings": {
     "valid": [

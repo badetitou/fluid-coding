@@ -5,6 +5,8 @@ mod bind;
 mod installed;
 mod process;
 #[cfg(test)]
+mod switch_tests;
+#[cfg(test)]
 mod tests;
 
 use std::{

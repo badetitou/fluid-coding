@@ -10,6 +10,15 @@ use super::AiReviewError;
 /// make the server hold or hash an unbounded list. The rest count as malformed.
 const MAX_ITEMS: usize = 500;
 
+/// How many openers of one kind are tried per answer. Each failing try is a few steps (serde stops at the
+/// first syntax error and at its depth limit of 128), so this bounds the whole scan; prose with more
+/// than this many unparseable braces is not an answer.
+const MAX_STARTS: usize = 10_000;
+
+/// The longest answer text read, in bytes. A longer one is `unparseable_answer` before any parsing:
+/// the cost of reading is bounded by this, not by what the agent sends.
+pub const MAX_ANSWER_BYTES: usize = 256 * 1024;
+
 /// One finding as the model wrote it, before any check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawFinding {
@@ -28,54 +37,27 @@ pub struct Parsed {
     pub malformed: u32,
 }
 
-/// End index (exclusive) of the balanced `{...}` or `[...]` that starts at `start`, honouring strings.
-fn balanced_end(bytes: &[u8], start: usize) -> Option<usize> {
-    let (mut depth, mut in_string, mut escaped) = (0usize, false, false);
-    for (offset, byte) in bytes[start..].iter().enumerate() {
-        if in_string {
-            match (escaped, *byte) {
-                (true, _) => escaped = false,
-                (false, b'\\') => escaped = true,
-                (false, b'"') => in_string = false,
-                _ => {}
-            }
-            continue;
-        }
-        match byte {
-            b'"' => in_string = true,
-            b'{' | b'[' => depth += 1,
-            b'}' | b']' => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(start + offset + 1);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-/// The values of the text that are balanced JSON starting with `open`, outermost first, in order.
+/// The values of the text that are JSON starting with `open`, outermost first, in order. Each start is
+/// read by `serde_json`, which stops at the first syntax error and at its nesting limit, so a text of
+/// 100 KB of `{` or `[` costs a few steps per byte, not a scan to the end of the text for each one.
 fn candidates(text: &str, open: u8) -> Vec<Value> {
     let bytes = text.as_bytes();
     let mut found = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] != open {
-            at += 1;
-            continue;
+    let (mut at, mut tried) = (0, 0);
+    while let Some(offset) = bytes[at..].iter().position(|byte| *byte == open) {
+        tried += 1;
+        if tried > MAX_STARTS {
+            break;
         }
-        match balanced_end(bytes, at).and_then(|end| {
-            serde_json::from_str::<Value>(&text[at..end])
-                .ok()
-                .map(|value| (end, value))
-        }) {
-            Some((end, value)) => {
+        let start = at + offset;
+        // `open` is an ASCII byte: `start` is a character boundary.
+        let mut stream = serde_json::Deserializer::from_str(&text[start..]).into_iter::<Value>();
+        match stream.next() {
+            Some(Ok(value)) => {
                 found.push(value);
-                at = end;
+                at = start + stream.byte_offset().max(1);
             }
-            None => at += 1,
+            _ => at = start + 1,
         }
     }
     found
@@ -114,6 +96,13 @@ fn read_list(list: &[Value]) -> Parsed {
 /// No such value is `unparseable_answer`, never an empty answer: "no findings" has to be said as
 /// `{"findings":[]}`.
 pub fn parse_answer(text: &str) -> Result<Parsed, AiReviewError> {
+    if text.len() > MAX_ANSWER_BYTES {
+        return Err(AiReviewError::UnparseableAnswer(format!(
+            "the answer is {} KiB, over the {} KiB it is read up to",
+            text.len() / 1024,
+            MAX_ANSWER_BYTES / 1024
+        )));
+    }
     let listed = candidates(text, b'{')
         .into_iter()
         .rev()

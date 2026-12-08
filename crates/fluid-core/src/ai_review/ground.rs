@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::secret::is_secret_path;
 use crate::{FileDiff, plugins::result_shapes::AnnotationSide};
 
 #[derive(Default)]
@@ -29,6 +30,10 @@ impl DiffIndex {
     pub fn new(files: &[FileDiff]) -> Self {
         let mut index = BTreeMap::new();
         for (order, file) in files.iter().enumerate() {
+            // A secret-looking file was never sent: a finding on it is a guess, not a reading.
+            if is_secret_path(&file.path) {
+                continue;
+            }
             let lines: &mut Lines = index.entry(file.path.clone()).or_default();
             lines.order = order;
             for line in &file.lines {

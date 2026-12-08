@@ -21,6 +21,7 @@ const TITLES: Record<string, string> = {
   unparseable_answer: 'The agent’s answer could not be read',
   budget_exceeded: 'The change is too large for the budget',
   canceled: 'The review was stopped',
+  agent_not_confinable: 'This agent cannot be confined for review',
   loopback_only: 'Only this computer can run it',
 };
 
@@ -68,7 +69,7 @@ export function limitsLine(idle: OnDemandIdle | null): string {
 
 /** The sentence under the heading: where the diff goes, as the server worded it. */
 export function noticeOf(idle: OnDemandIdle | null): string {
-  return idle?.notice ?? 'Running sends the changed files to your default agent.';
+  return idle?.notice ?? 'Running sends the diff of the changed files (secret-looking files are left out) to your default agent.';
 }
 
 /** Whether the agent can run at all: without one the Run action would only fail. */

@@ -35,11 +35,22 @@ pub(super) fn select(state: Option<&SessionModeState>, access: Access) -> Option
     (wanted != state.current_mode_id).then_some(wanted)
 }
 
+/// Whether the session sends tool use through fluid's permission answers at this access: it is already
+/// in a mode that asks before each change, or advertises one it can be switched to. An agent that
+/// offers none (opencode) decides by itself, and fluid's table never sees its requests.
+pub(super) fn is_gated(state: Option<&SessionModeState>, access: Access) -> bool {
+    let Some(state) = state else { return false };
+    preferred(access)
+        .iter()
+        .any(|id| &*state.current_mode_id.0 == *id)
+        || select(Some(state), access).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use agent_client_protocol::v1::schema::{SessionMode, SessionModeState};
 
-    use super::select;
+    use super::{is_gated, select};
     use crate::agents::access::Access;
 
     fn state(current: &str, ids: &[&str]) -> SessionModeState {
@@ -88,5 +99,24 @@ mod tests {
         assert!(select(Some(&state("default", &["default", "auto"])), Access::Edit).is_none());
         assert!(select(Some(&state("build", &["build", "plan"])), Access::ReadOnly).is_none());
         assert!(select(None, Access::ReadOnly).is_none());
+    }
+
+    #[test]
+    fn only_an_agent_with_a_mode_that_asks_first_can_be_gated() {
+        assert!(is_gated(Some(&claude()), Access::ReadOnly));
+        assert!(is_gated(
+            Some(&state("default", &["default", "auto"])),
+            Access::ReadOnly
+        ));
+        assert!(is_gated(
+            Some(&state("read-only", &["read-only", "build"])),
+            Access::ReadOnly
+        ));
+        // opencode: its own modes, none of them asks fluid first.
+        assert!(!is_gated(
+            Some(&state("build", &["build", "plan"])),
+            Access::ReadOnly
+        ));
+        assert!(!is_gated(None, Access::ReadOnly));
     }
 }

@@ -2,7 +2,11 @@
 //! would run, the Finding Ledger's per-rule trust and the Model for the "grounded" state. Everything
 //! here only reads; the run itself is `run::review`.
 
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use fluid_core::{
     AgentPort, Anchor, FileDiff,
@@ -15,23 +19,35 @@ use crate::{
     agents::{self, RunContext, Workdir},
     error::ApiError,
     model_service::{Snapshot, project_root},
-    routes::review::configured_project,
+    projects::configured_project,
+    settings,
 };
 
 /// The change under review and how a run over it is bounded.
 pub(super) struct Inputs {
     /// The project's root, where the ledger lives and the per-project run slot is keyed.
     pub(super) root: PathBuf,
-    /// The checkout the agent reads (the review target's worktree, else the project).
-    pub(super) dir: PathBuf,
     pub(super) files: Vec<FileDiff>,
     pub(super) budget: AiReviewBudget,
 }
 
 impl Inputs {
+    /// What the answer is cached under: the change, the bounds, this project, and the agent as it runs.
     pub(super) fn key(&self, agent: &str) -> String {
-        cache_key(&self.files, &self.budget, agent)
+        cache_key(
+            &self.files,
+            &self.budget,
+            &self.root.to_string_lossy(),
+            agent,
+        )
     }
+}
+
+/// An agent that can run the review, with what makes its answers different from another agent's.
+pub(super) struct ReviewAgent {
+    pub(super) port: Arc<dyn AgentPort>,
+    /// The agent's id and its saved command and model choices: part of the cache key.
+    pub(super) identity: String,
 }
 
 /// The change as the Changes tab shows it: the review target against its base, else the working tree
@@ -46,13 +62,12 @@ pub(super) async fn gather(state: &AppState) -> Result<Inputs, ApiError> {
         .budget();
     let root = project_root(&project);
     let review = state.inner.review.read().await.clone();
-    let (diff_project, base, dir) = match review {
+    let (diff_project, base) = match review {
         Some(target) => (
             crate::review::reviewed_project(&project, &target.path)?,
             Some(target.base),
-            target.path,
         ),
-        None => (project, None, root.clone()),
+        None => (project, None),
     };
     let repository = state.repository().await?;
     let files = tokio::task::spawn_blocking(move || {
@@ -67,27 +82,42 @@ pub(super) async fn gather(state: &AppState) -> Result<Inputs, ApiError> {
     .map_err(|error| ApiError::internal(format!("diff task stopped: {error}")))?;
     Ok(Inputs {
         root,
-        dir,
         files,
         budget,
     })
 }
 
-/// The default agent, with its cwd in the reviewed checkout. `Workdir::Project` never gets write
-/// access (`Access::resolve`), whatever the trust mode.
+/// The default agent for a review run, confined: its cwd is `scratch` (an empty directory, never a
+/// checkout), it gets an allowlisted environment, and it is refused at run time unless it can be gated
+/// (`must_be_gated`). `scratch` is `None` only to read its name and identity without running it.
 pub(super) async fn default_agent(
     state: &AppState,
-    dir: &std::path::Path,
-) -> Result<Arc<dyn AgentPort>, String> {
+    scratch: Option<&Path>,
+) -> Result<ReviewAgent, String> {
     let context = RunContext {
-        cwd: Some(Workdir::Project(dir.to_path_buf())),
+        cwd: scratch.map(|dir| Workdir::Project(dir.to_path_buf())),
         tools: Vec::new(),
         telemetry_key: "ai-review",
         model: None,
+        must_be_gated: true,
     };
-    agents::for_run(state, None, context)
+    let port = agents::for_run(state, None, context)
         .await
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    Ok(review_agent(state, port))
+}
+
+/// The agent with its identity: its id and the saved commands and model choices, so a changed model or
+/// command is a new question for the cache.
+pub(super) fn review_agent(state: &AppState, port: Arc<dyn AgentPort>) -> ReviewAgent {
+    let settings = settings::read(&state.inner.settings_path);
+    let identity = format!(
+        "{}\0{}\0{}",
+        port.manifest().id,
+        serde_json::to_string(&settings.commands).unwrap_or_default(),
+        serde_json::to_string(&settings.model_choices).unwrap_or_default(),
+    );
+    ReviewAgent { port, identity }
 }
 
 /// Not-useful rate per rule from the ledger; a missing or unreadable ledger is "no data", logged.

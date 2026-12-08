@@ -109,3 +109,44 @@ fn a_runaway_list_is_cut_and_counted() {
     assert_eq!(parsed.items.len(), MAX_ITEMS);
     assert_eq!(parsed.malformed, 10);
 }
+
+/// Each of these cost seconds to minutes with a scan to the end of the text from every opener (80 KB of
+/// `{` took 20 s). The bound is generous for a debug build on a slow machine; it still catches a regression.
+#[test]
+fn hostile_text_is_read_in_linear_time() {
+    let start = std::time::Instant::now();
+    for hostile in [
+        "{".repeat(100_000),
+        "[".repeat(100_000),
+        format!("{}{}", "[".repeat(100), "1,".repeat(100_000)),
+        "[{".repeat(50_000),
+        format!("{}{}", r#"{"a":"#.repeat(20_000), "1"),
+    ] {
+        assert!(matches!(
+            parse_answer(&hostile),
+            Err(AiReviewError::UnparseableAnswer(_))
+        ));
+    }
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(10),
+        "took {:?}",
+        start.elapsed()
+    );
+}
+
+#[test]
+fn an_answer_over_the_cap_is_refused_before_it_is_read() {
+    let padding = " ".repeat(MAX_ANSWER_BYTES);
+    let text = format!("{}{padding}", wrap(ONE));
+    let Err(AiReviewError::UnparseableAnswer(why)) = parse_answer(&text) else {
+        panic!("over the cap must be refused");
+    };
+    assert!(why.contains("KiB"), "{why}");
+    assert!(parse_answer(&wrap(ONE)).is_ok());
+}
+
+#[test]
+fn a_real_answer_after_hostile_openers_is_still_found() {
+    let text = format!("{}\n{}", "{[".repeat(5_000), wrap(ONE));
+    assert_eq!(parse_answer(&text).expect("parsed").items.len(), 1);
+}

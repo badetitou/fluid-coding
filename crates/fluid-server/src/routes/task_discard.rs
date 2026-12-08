@@ -30,7 +30,7 @@ pub(crate) async fn discard(
         ));
     }
     if let Some(branch) = &task.branch {
-        let project = super::review::configured_project(&state).await?;
+        let project = crate::projects::configured_project(&state).await?;
         remove_branch_or_gone(&state, &project, branch).await?;
     }
     let workspace = state.workspace().await;

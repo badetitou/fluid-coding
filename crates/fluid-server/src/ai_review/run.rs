@@ -1,6 +1,14 @@
 //! One AI review run (#319, ADR-0066): select what of the change to send, ask the agent through the
-//! Agent port, read and check its answer. No process of its own, no worktree, no file written, no
-//! command: the agent is asked at `task` trust, the most restrictive mode the port has.
+//! Agent port, read and check its answer.
+//!
+//! What this run enforces, and what it does not. Enforced: the agent starts in an empty scratch directory
+//! (no checkout, so no `.env`, no project settings, no MCP config to read or to pre-approve anything), with
+//! an allowlisted environment (no server tokens); it is refused outright unless it offers a session mode
+//! that sends its tool use through fluid's permission answers, and fluid answers those read-only; the
+//! server itself writes nothing, runs no command, creates no worktree. Not enforced: the agent's own
+//! tools are not path-checked by fluid, so they can still read any file the user can read by an absolute
+//! path, user-level allow rules (for example in `~/.claude/settings.json`) still apply, and the diff goes
+//! to whatever model the agent talks to.
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
@@ -14,7 +22,7 @@ use fluid_core::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::verify::StopRun;
+use crate::{agents::NOT_CONFINABLE, verify::StopRun};
 
 /// What one run needs. `conversation` names the agent run so a stop can find it.
 pub(super) struct Run<'a> {
@@ -41,7 +49,8 @@ pub(super) async fn review(run: Run<'_>) -> Result<PluginFindings, AiReviewError
         conversation_id: Some(run.conversation.clone()),
         task_key: SOURCE.into(),
         prompt: build_prompt(&selection, run.budget.max_findings),
-        // The most restrictive trust the Agent port has: no file writes, no patches, no commands.
+        // `task` never proposes patches; with `Workdir::Project` the access is read-only whatever the
+        // trust. It is the trust that asks for no edit, not a sandbox (see the module doc).
         trust: TrustMode::Task,
         files: Vec::new(),
         brief: None,
@@ -57,10 +66,19 @@ pub(super) async fn review(run: Run<'_>) -> Result<PluginFindings, AiReviewError
     let response = match turn {
         Err(_) => return Err(AiReviewError::Timeout(run.budget.timeout_secs)),
         Ok(_) if run.cancel.is_cancelled() => return Err(AiReviewError::Canceled),
+        Ok(Err(error)) if error.message == NOT_CONFINABLE => {
+            return Err(AiReviewError::AgentNotConfinable);
+        }
         Ok(Err(error)) => return Err(AiReviewError::AgentUnavailable(error.to_string())),
         Ok(Ok(response)) => response,
     };
-    let parsed = parse_answer(&answer_text(&response.messages))?;
+    // The scan is bounded (256 KiB, a capped number of openers) but is CPU work: off the async workers.
+    let text = answer_text(&response.messages);
+    let parsed = tokio::task::spawn_blocking(move || parse_answer(&text))
+        .await
+        .map_err(|error| {
+            AiReviewError::UnparseableAnswer(format!("reading the answer stopped: {error}"))
+        })??;
     let input = AssembleInput {
         files: run.files,
         selection: &selection,

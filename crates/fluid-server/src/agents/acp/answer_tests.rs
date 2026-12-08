@@ -19,6 +19,7 @@ fn request(trust: TrustMode) -> AgentRequest {
 
 fn config(command: &str) -> AcpConfig {
     AcpConfig {
+        must_be_gated: false,
         plugin_id: "claude-code".into(),
         provider_id: "claude".into(),
         label: "Claude".into(),

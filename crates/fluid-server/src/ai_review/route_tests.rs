@@ -13,7 +13,7 @@ use crate::{
 
 const RESULT: &str = "/api/analysis/ai-review/findings";
 
-fn app_with(agent: &Arc<Scripted>, settings: Value) -> (PathBuf, AppState, Router) {
+pub(super) fn app_with(agent: &Arc<Scripted>, settings: Value) -> (PathBuf, AppState, Router) {
     let path = project(settings);
     let state = AppState::try_new_in(path.clone()).expect("state");
     *state.inner.ai_review.agent.lock().expect("agent") = Some(agent.clone());
@@ -21,7 +21,7 @@ fn app_with(agent: &Arc<Scripted>, settings: Value) -> (PathBuf, AppState, Route
     (path, state, app)
 }
 
-async fn run(app: &Router) -> (StatusCode, Value) {
+pub(super) async fn run(app: &Router) -> (StatusCode, Value) {
     write_on(app, Method::POST, &format!("{RESULT}/run"), json!({})).await
 }
 
@@ -64,7 +64,7 @@ async fn opening_the_tab_asks_nothing_and_says_where_the_diff_would_go() {
     assert_eq!(body["data"]["agent"], "Fake agent (offline)");
     assert_eq!(
         body["data"]["notice"],
-        "This sends the changed files to Fake agent (offline)."
+        "This sends the diff of the changed files (secret-looking files are left out) to Fake agent (offline)."
     );
     assert_eq!(
         body["data"]["limits"][0],

@@ -16,7 +16,7 @@ describe('interpret', () => {
   it('shows idle with the notice the server worded, and running with the same data', () => {
     const idle = interpret(result('idle'));
     expect(idle).toMatchObject({ phase: 'idle' });
-    expect(noticeOf(idle.phase === 'idle' ? idle.idle : null)).toBe('This sends the changed files to Claude Code.');
+    expect(noticeOf(idle.phase === 'idle' ? idle.idle : null)).toBe('This sends the diff of the changed files (secret-looking files are left out) to Claude Code.');
     expect(interpret(result('running')).phase).toBe('running');
   });
 
@@ -55,7 +55,7 @@ describe('what the idle state tells the reviewer', () => {
   });
 
   it('falls back on a generic privacy sentence', () => {
-    expect(noticeOf(null)).toContain('sends the changed files');
+    expect(noticeOf(null)).toContain('secret-looking files are left out');
   });
 });
 

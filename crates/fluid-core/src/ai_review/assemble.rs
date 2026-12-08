@@ -33,9 +33,30 @@ pub struct AssembleInput<'a> {
     pub rule_rates: &'a BTreeMap<String, f64>,
 }
 
-/// Control characters become spaces, runs of white space one space, the text at most [`MESSAGE_CHARS`].
+/// Invisible format characters (Unicode `Cf`) that can reorder or hide text on screen: bidi controls,
+/// zero-width spaces and joiners, the byte order mark, soft hyphen, invisible operators.
+fn is_format(c: char) -> bool {
+    matches!(
+        c,
+        '\u{00AD}'
+            | '\u{061C}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0001}'
+            | '\u{E0020}'..='\u{E007F}'
+    )
+}
+
+/// Format characters are removed, control characters become spaces, runs of white space one space, the
+/// text at most [`MESSAGE_CHARS`]. What the model wrote is shown to a reviewer: it must not be able to
+/// hide or reorder part of it.
 fn clean_message(raw: &str) -> String {
-    let words: Vec<&str> = raw
+    let visible: String = raw.chars().filter(|c| !is_format(*c)).collect();
+    let words: Vec<&str> = visible
         .split(|c: char| c.is_whitespace() || c.is_control())
         .filter(|word| !word.is_empty())
         .collect();
@@ -143,8 +164,13 @@ fn scope(input: &AssembleInput, shown: usize, total: usize, dropped: &FindingsDr
     } else {
         format!("{sent} of {readable} changed files (the rest did not fit the budget)")
     };
+    let secret = match input.selection.secret_left_out {
+        0 => String::new(),
+        1 => " 1 secret-looking file left out.".to_string(),
+        n => format!(" {n} secret-looking files left out."),
+    };
     format!(
-        "AI review of {files}: {shown} of {total} findings listed. Dropped: {} ungrounded, {} unknown rule, \
+        "AI review of {files}:{secret} {shown} of {total} findings listed. Dropped: {} ungrounded, {} unknown rule, \
          {} duplicates, {} malformed. A model's reading of the diff: not exhaustive, not a proof.",
         dropped.ungrounded, dropped.unknown_rule, dropped.duplicates, dropped.malformed
     )
@@ -220,3 +246,7 @@ pub fn assemble(parsed: Parsed, input: &AssembleInput) -> PluginFindings {
 #[cfg(test)]
 #[path = "assemble_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "assemble_order_tests.rs"]
+mod order_tests;

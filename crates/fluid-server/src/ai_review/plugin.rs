@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use fluid_core::{
     AnalysisError, AnalysisFuture, AnalysisPort, AnalysisRequest, CURRENT_CONTRACT_VERSION,
-    PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
+    CancelFuture, PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime,
     ai_review::ANALYSIS_ID, analysis_result as result,
 };
 
@@ -77,8 +77,8 @@ impl AnalysisPort for AiReviewPlugin {
         })
     }
 
-    fn cancel(&self) -> bool {
-        self.service.cancel()
+    fn cancel(&self) -> CancelFuture<'_> {
+        Box::pin(self.service.cancel())
     }
 }
 
@@ -123,6 +123,6 @@ mod tests {
             .await
             .expect_err("unattached");
         assert!(matches!(error, AnalysisError::Unavailable { .. }));
-        assert!(!plugin().cancel());
+        assert!(!plugin().cancel().await);
     }
 }

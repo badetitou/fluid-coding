@@ -1,5 +1,6 @@
 //! File-backed local project registry. No network, no hosted service.
 
+mod configured;
 mod edits;
 mod files;
 mod registry;
@@ -12,6 +13,8 @@ mod edit_test_support;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod registry_ai_review_tests;
+#[cfg(test)]
 mod registry_tests;
 
 use fluid_core::{
@@ -19,6 +22,7 @@ use fluid_core::{
 };
 use serde::{Deserialize, Serialize};
 
+pub(crate) use configured::configured_project;
 pub(crate) use edits::{
     ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, scope, write_atomic,
 };

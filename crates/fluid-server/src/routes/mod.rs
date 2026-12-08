@@ -13,7 +13,7 @@ mod now_types;
 mod plugins;
 mod projects;
 mod repo;
-pub(crate) mod review;
+mod review;
 mod review_state;
 mod review_tabs;
 mod review_verify;

@@ -1,7 +1,7 @@
 //! What of the change the agent gets (#319): the changed files, ranked by review state then size, cut by
 //! the budget (files, bytes), rendered as one text with line numbers the answer can refer to.
 
-use super::{AiReviewBudget, AiReviewError};
+use super::{AiReviewBudget, AiReviewError, secret::is_secret_path};
 use crate::{DiffLineKind, DiffStatus, FileDiff, ReviewState, ReviewStatus};
 
 /// The diff text to send and what was left out, so the answer can say "N of M files".
@@ -12,6 +12,8 @@ pub struct Selection {
     pub sent_files: u32,
     /// Changed files that have lines the agent could read (renames without edits and binaries have none).
     pub readable_files: u32,
+    /// Changed files that look like secrets (`.env*`, keys, credentials) and are never sent; not in `readable_files`.
+    pub secret_left_out: u32,
     /// Paths sent, in the order sent.
     pub sent_paths: Vec<String>,
 }
@@ -60,7 +62,13 @@ pub fn select_diff(
     review: Option<&ReviewState>,
     budget: &AiReviewBudget,
 ) -> Result<Selection, AiReviewError> {
-    let mut readable: Vec<&FileDiff> = files.iter().filter(|file| !file.lines.is_empty()).collect();
+    let with_lines = || files.iter().filter(|file| !file.lines.is_empty());
+    let secret_left_out = with_lines()
+        .filter(|file| is_secret_path(&file.path))
+        .count() as u32;
+    let mut readable: Vec<&FileDiff> = with_lines()
+        .filter(|file| !is_secret_path(&file.path))
+        .collect();
     if readable.is_empty() {
         return Err(AiReviewError::NoChanges);
     }
@@ -98,6 +106,7 @@ pub fn select_diff(
     Ok(Selection {
         sent_files: sent_paths.len() as u32,
         readable_files,
+        secret_left_out,
         text,
         sent_paths,
     })

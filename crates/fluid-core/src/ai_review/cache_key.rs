@@ -29,10 +29,18 @@ pub fn diff_fingerprint(files: &[FileDiff]) -> String {
     sha256_hex(text.as_bytes())
 }
 
-/// The cache key of one question: the change, the prompt version, the bounds and the agent.
-pub fn cache_key(files: &[FileDiff], budget: &AiReviewBudget, agent: &str) -> String {
+/// The cache key of one question: the change, the prompt version, the bounds, the project and the agent
+/// as it runs (its id, command and model: a model change is a new question). The cache lives across
+/// projects, so the same diff in two projects is two questions. What the key leaves out, an answer keeps
+/// as computed: the order by the Finding Ledger and the `grounded` marks of that moment; "Run again" asks anew.
+pub fn cache_key(
+    files: &[FileDiff],
+    budget: &AiReviewBudget,
+    project: &str,
+    agent: &str,
+) -> String {
     format!(
-        "v{PROMPT_VERSION}\0{}\0{}\0{}\0{}\0{agent}",
+        "v{PROMPT_VERSION}\0{}\0{}\0{}\0{}\0{project}\0{agent}",
         diff_fingerprint(files),
         budget.max_files,
         budget.max_diff_bytes,
@@ -77,23 +85,29 @@ mod tests {
         let budget = AiReviewBudget::default();
         let one = files(&[modified("src/a.rs")]);
         let edited = files(&[modified("src/a.rs").replace("new one", "new uno")]);
-        let key = cache_key(&one, &budget, "claude");
+        let key = cache_key(&one, &budget, "/p", "claude");
         assert_eq!(
             key,
-            cache_key(&one, &budget, "claude"),
+            cache_key(&one, &budget, "/p", "claude"),
             "same question, same key"
         );
-        assert_ne!(key, cache_key(&edited, &budget, "claude"));
+        assert_ne!(key, cache_key(&edited, &budget, "/p", "claude"));
         assert_ne!(
             key,
-            cache_key(&files(&[modified("src/b.rs")]), &budget, "claude")
+            cache_key(&files(&[modified("src/b.rs")]), &budget, "/p", "claude")
         );
-        assert_ne!(key, cache_key(&one, &budget, "codex"));
+        assert_ne!(key, cache_key(&one, &budget, "/p", "codex"));
+        assert_ne!(key, cache_key(&one, &budget, "/p", "claude\0--model\0opus"));
+        assert_ne!(
+            key,
+            cache_key(&one, &budget, "/other", "claude"),
+            "same diff, other project"
+        );
         let smaller = AiReviewBudget {
             max_files: 1,
             ..budget
         };
-        assert_ne!(key, cache_key(&one, &smaller, "claude"));
+        assert_ne!(key, cache_key(&one, &smaller, "/p", "claude"));
         assert!(key.starts_with(&format!("v{PROMPT_VERSION}\0")));
     }
 

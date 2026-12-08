@@ -46,6 +46,8 @@ mod update;
 #[cfg(test)]
 mod answer_tests;
 #[cfg(test)]
+mod confined_tests;
+#[cfg(test)]
 mod live_tests;
 #[cfg(test)]
 mod run_stop_tests;
@@ -55,6 +57,10 @@ mod run_tests;
 mod servers_tests;
 
 pub(crate) use questions::answer_question;
+
+/// The `PluginError` message of a confined run that was refused because the agent cannot be gated.
+/// Nothing was sent: the refusal comes before the prompt.
+pub(crate) const NOT_CONFINABLE: &str = "agent_not_confinable";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AcpConfig {
@@ -72,6 +78,11 @@ pub(crate) struct AcpConfig {
     pub(crate) run_key: Option<String>,
     /// The project's own MCP servers (a pharo project's PLexus server), declared in `session/new`.
     pub(crate) tool_servers: Vec<McpServerSpec>,
+    /// A confined review run (#319). The agent must offer a mode that sends its tool use through
+    /// fluid's permission answers (`read-only` or `default`), else the run is refused with
+    /// `NOT_CONFINABLE` before the prompt is sent. The agent also gets only an allowlisted environment
+    /// (no server tokens) and the caller's prompt without the chat framing.
+    pub(crate) must_be_gated: bool,
 }
 
 /// Runs the agent command as one ACP session and returns its final answer. Progress, when given,
@@ -109,16 +120,27 @@ async fn execute(
         .clone()
         .or_else(|| request.model.clone())
         .filter(|model| !model.trim().is_empty());
+    // A confined run sends the caller's prompt alone: the chat framing ("shape the work into issues,
+    // return `agent`, `session`, `messages`") would contradict the caller's own answer contract.
+    let prompt = if config.must_be_gated {
+        request.prompt.clone()
+    } else {
+        build_prompt(&request, access)
+    };
     let outcome = client::converse(
         pipes,
         shared.clone(),
-        build_prompt(&request, access),
+        prompt,
         model,
         servers,
+        config.must_be_gated,
     )
     .await;
     let stopped = spawned.handle.was_stopped();
     let (status, stderr) = spawned.finish().await;
+    if shared.was_unconfined() {
+        return Err(fail(NOT_CONFINABLE.into()));
+    }
     if stopped {
         return Err(fail(STOPPED_BY_USER.into()));
     }

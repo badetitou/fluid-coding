@@ -214,7 +214,7 @@ pub(crate) async fn start(
 
 /// Stops the on-demand analysis `id`; `false` when it was not running.
 pub(crate) async fn cancel(state: &AppState, id: &str) -> Result<bool, ApiError> {
-    Ok(bound(state, id).await?.cancel())
+    Ok(bound(state, id).await?.cancel().await)
 }
 
 /// Refreshes the analysis plugin `id` and answers its new status.

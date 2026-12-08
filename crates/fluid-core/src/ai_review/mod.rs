@@ -10,8 +10,11 @@ mod error;
 #[cfg(test)]
 mod fixture_tests;
 mod ground;
+#[cfg(test)]
+mod hardening_tests;
 mod parse;
 mod prompt;
+mod secret;
 mod select;
 mod settings;
 mod taxonomy;
@@ -22,8 +25,9 @@ pub use assemble::{AssembleInput, MESSAGE_CHARS, SOURCE, assemble};
 pub use cache_key::{VIEWED_NOTE, cache_key, diff_fingerprint, flag_viewed};
 pub use error::AiReviewError;
 pub use ground::{DiffIndex, clean_path};
-pub use parse::{Parsed, RawFinding, parse_answer};
+pub use parse::{MAX_ANSWER_BYTES, Parsed, RawFinding, parse_answer};
 pub use prompt::build_prompt;
+pub use secret::is_secret_path;
 pub use select::{Selection, render_file, select_diff};
 pub use settings::*;
 pub use taxonomy::{RULE_PREFIX, RULES, lookup_rule};

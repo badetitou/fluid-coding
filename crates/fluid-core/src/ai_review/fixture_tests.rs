@@ -42,6 +42,7 @@ fn every_failure_code_of_the_fixture_is_one_the_kernel_serves() {
         AiReviewError::UnparseableAnswer(String::new()),
         AiReviewError::BudgetExceeded(String::new()),
         AiReviewError::Canceled,
+        AiReviewError::AgentNotConfinable,
     ];
     let codes: Vec<&str> = kernel.iter().map(AiReviewError::code).collect();
     let fixture = fixture();

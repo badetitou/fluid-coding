@@ -14,7 +14,7 @@ const TESTS = 'Changed behaviour has no test that would catch a regression';
 
 const idle = {
   agent: 'Claude Code',
-  notice: 'This sends the changed files to Claude Code.',
+  notice: 'This sends the diff of the changed files (secret-looking files are left out) to Claude Code.',
   limits: [
     { label: 'Files', value: '30' },
     { label: 'Diff', value: '200 KiB' },
@@ -45,7 +45,7 @@ const finding = (n: number, path: string, line: number, rule: string, ruleSummar
 const answer: PluginFindings = {
   view: 'findings',
   scope:
-    'AI review of 5 changed files: 5 of 7 findings listed. Dropped: 3 ungrounded, 1 unknown rule, 2 duplicates, 0 malformed. A model’s reading of the diff: not exhaustive, not a proof.',
+    'AI review of 5 changed files: 1 secret-looking file left out. 5 of 7 findings listed. Dropped: 3 ungrounded, 1 unknown rule, 2 duplicates, 0 malformed. A model’s reading of the diff: not exhaustive, not a proof.',
   findings: [
     finding(1, 'src/tags/applyTag.ts', 5, 'correctness', CORRECTNESS, 'Applying a tag twice keeps the first assignment', 'The change says the latest tag wins, but applyTag returns early when the key exists, so the second call is ignored.'),
     finding(2, 'src/tags/applyTag.ts', 7, 'error-handling', ERRORS, 'An empty tag name is accepted without an error'),

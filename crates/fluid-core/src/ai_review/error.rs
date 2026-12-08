@@ -19,6 +19,9 @@ pub enum AiReviewError {
     BudgetExceeded(String),
     /// The reviewer stopped the run.
     Canceled,
+    /// The agent offers no mode that sends its tool use through fluid's permission answers, so a
+    /// read-only run cannot be enforced: refused before anything is sent.
+    AgentNotConfinable,
 }
 
 impl AiReviewError {
@@ -31,6 +34,7 @@ impl AiReviewError {
             Self::UnparseableAnswer(_) => "unparseable_answer",
             Self::BudgetExceeded(_) => "budget_exceeded",
             Self::Canceled => "canceled",
+            Self::AgentNotConfinable => "agent_not_confinable",
         }
     }
 
@@ -38,10 +42,11 @@ impl AiReviewError {
         match self {
             Self::AgentUnavailable(why) => format!("The agent could not run: {why}"),
             Self::Timeout(secs) => format!("The agent did not answer within {secs} seconds."),
-            Self::NoChanges => "There are no changed lines to review.".into(),
+            Self::NoChanges => "There are no changed lines to review (files that look like secrets are never sent).".into(),
             Self::UnparseableAnswer(why) => format!("The agent's answer could not be read: {why}"),
             Self::BudgetExceeded(why) => why.clone(),
             Self::Canceled => "The review was stopped.".into(),
+            Self::AgentNotConfinable => "This agent cannot be confined for review; choose another agent in Settings → General. Nothing was sent.".into(),
         }
     }
 
@@ -80,6 +85,7 @@ mod tests {
             AiReviewError::UnparseableAnswer("no JSON".into()),
             AiReviewError::BudgetExceeded("too big".into()),
             AiReviewError::Canceled,
+            AiReviewError::AgentNotConfinable,
         ];
         let codes: Vec<_> = all.iter().map(AiReviewError::code).collect();
         assert_eq!(
@@ -90,7 +96,8 @@ mod tests {
                 "no_changes",
                 "unparseable_answer",
                 "budget_exceeded",
-                "canceled"
+                "canceled",
+                "agent_not_confinable"
             ]
         );
         for error in all {
