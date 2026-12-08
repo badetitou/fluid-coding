@@ -74,7 +74,6 @@ flowchart TD
 | 2.6 | Created | "See it on the board" | Notice with link, `TaskComposer.tsx:60-64` | "Created local:14 in the local board." + "Open the board" | Follow the link | 0023 | Key "local:14" vs card "#14" on the board (`TaskCard.tsx:68`); the source mark is a glyph with a `title` only. |
 | 2.7 | Board path (agent-driven) | "I know exactly what I want" | `/tasks` header button "New task" `pages/TasksPage.tsx:71-73` | Opens the dock's "Create a task" intake mode, focused | Describe the task | 0035 | None after #225: the Board's manual form is gone and creation stays agent-driven. |
 | 2.8 | Ask a plain question (no issue) | "How does X work?" | Dock composer; welcome copy "What are we building?" (`components/agent/ChatWelcome.tsx:7`) | Answer streams in the Chat tab | None | 0041, 0024 | HIDDEN/WRONG PLACE: nothing on Home says that questions belong in the dock; Home's bar only proposes issues (`TaskComposer.tsx:96`). A user who types a question into Home gets an issue proposal. |
-| 2.9 | Attach context | "Look at this file" | `AttachControl.tsx:34-45` | Input "Attach: paste an absolute file path" | Paste a path | 0049-attachments | CHOICES: always shown under the prompt; browsers hide paths, so the user must know one. |
 
 ### W3. It gets worked (start work, autowork, agent questions, streaming, failure)
 
