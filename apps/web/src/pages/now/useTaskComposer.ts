@@ -1,5 +1,5 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
-import type { ChatSession } from '@fluid-coding/contracts';
+import type { AttachmentRef, ChatSession } from '@fluid-coding/contracts';
 import { api } from '../../api/tasks';
 import { usePendingTurnPolling } from '../../hooks/usePendingTurnPolling';
 import type { ComposerState } from './taskComposer';
@@ -15,9 +15,10 @@ export interface TaskComposerController extends ComposerState {
 }
 
 /** React binding of the composer runner: the state lives outside React, the hook only subscribes. */
-export function useTaskComposer(onCreated: () => void, client: TaskApi = api): TaskComposerController {
+export function useTaskComposer(onCreated: () => void, client: TaskApi = api, attachments: AttachmentRef[] = []): TaskComposerController {
   const [runner] = useState(() => createComposerRunner(client, onCreated));
   runner.onCreated = onCreated;
+  runner.attachments = attachments;
   const state = useSyncExternalStore(runner.subscribe, runner.getState, runner.getState);
 
   // The same timer the dock uses follows this conversation: the turn is shown while it streams,

@@ -141,24 +141,23 @@ pub(crate) fn read_source(relative: &str, path: &std::path::Path) -> Result<Stri
     }
 }
 
-/// Return the exact prior contents and the intended update. `after` is a full replacement; hunks are
-/// applied only when `after` is absent. A missing file is treated as empty so new files can be created.
+/// Return the intended update. `after` is a full replacement; hunks are applied only when `after` is
+/// absent. A missing file is treated as empty so new files can be created.
 pub(crate) fn resolve_update(
     relative: &str,
     path: &std::path::Path,
     file: &FilePatch,
-) -> Result<(String, String), EditError> {
+) -> Result<String, EditError> {
     if file.after.is_none() && file.hunks.is_empty() {
         return Err(EditError::bad(format!(
             "`{relative}` needs hunks or full `after` content"
         )));
     }
     let source = read_source(relative, path)?;
-    let updated = match &file.after {
-        Some(after) => after.clone(),
-        None => apply_hunks(relative, &source, &file.hunks)?,
-    };
-    Ok((source, updated))
+    match &file.after {
+        Some(after) => Ok(after.clone()),
+        None => apply_hunks(relative, &source, &file.hunks).map_err(EditError::from),
+    }
 }
 
 pub(crate) fn write_atomic(
@@ -189,8 +188,6 @@ pub(crate) fn write_atomic(
 }
 
 pub(crate) struct Prepared {
-    pub(crate) before: BTreeMap<String, String>,
-    pub(crate) repos: BTreeMap<String, String>,
     pub(crate) shared_repo: Option<String>,
     pub(crate) updates: Vec<(String, PathBuf, String)>,
 }
@@ -201,29 +198,22 @@ pub(crate) fn prepare(project: &Project, files: &[FilePatch]) -> Result<Prepared
         return Err(EditError::bad("a proposal needs at least one file patch"));
     }
     let mut prepared = Prepared {
-        before: BTreeMap::new(),
-        repos: BTreeMap::new(),
         shared_repo: None,
         updates: Vec::new(),
     };
+    let mut repos = BTreeMap::new();
     for file in files {
         let key = repo_for(project, file)?;
         let scoped = scope(project, &key, &file.path)?;
-        let (source, updated) = resolve_update(&file.path, &scoped.absolute_path, file)?;
-        prepared.before.insert(file.path.clone(), source);
-        prepared.repos.insert(file.path.clone(), key);
+        let updated = resolve_update(&file.path, &scoped.absolute_path, file)?;
+        repos.insert(file.path.clone(), key);
         prepared
             .updates
             .push((file.path.clone(), scoped.absolute_path, updated));
     }
-    let first = prepared.repos.values().next().cloned();
-    if prepared
-        .repos
-        .values()
-        .all(|key| Some(key) == first.as_ref())
-    {
+    let first = repos.values().next().cloned();
+    if repos.values().all(|key| Some(key) == first.as_ref()) {
         prepared.shared_repo = first;
-        prepared.repos.clear();
     }
     Ok(prepared)
 }

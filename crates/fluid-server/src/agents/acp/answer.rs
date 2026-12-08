@@ -183,11 +183,6 @@ pub(super) fn to_agent_response(
     } else {
         patches
     };
-    if matches!(request.trust, TrustMode::Ask | TrustMode::Auto)
-        && value.get("checkpoint").and_then(Value::as_bool) == Some(true)
-    {
-        messages.push(crate::agents::checkpoint_notice());
-    }
     Ok(AgentResponse {
         agent: string_field(value, &["agent"]).unwrap_or_else(|| provider_id.to_string()),
         session: string_field(value, &["session", "sessionID", "session_id"])

@@ -14,7 +14,7 @@ interface DockModeController {
 /**
  * The dock's one mode. It opens on Create a task, then on the project's default trust once the project
  * settings load, unless a mode was chosen meanwhile. Every mode sets the workbench's run trust, so the
- * agent chat and the Changes tab always act at the trust the selector shows.
+ * agent chat always acts at the trust the selector shows.
  */
 export function useDockMode(setTrust: (value: AgentTrustMode) => void): DockModeController {
   const [mode, setMode] = useState<DockMode>(DEFAULT_DOCK_MODE);

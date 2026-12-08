@@ -34,7 +34,7 @@ fn config(command: &str) -> AcpConfig {
 
 fn output() -> Value {
     serde_json::json!({
-        "agent": "opencode", "session": "session-7", "messages": ["done"], "checkpoint": true,
+        "agent": "opencode", "session": "session-7", "messages": ["done"],
         "patches": [{ "id": "p1", "taskKey": "local:12", "summary": "parser fix",
             "files": [{ "path": "src/parser.ts", "after": null,
                 "hunks": [{ "oldStart": 1, "oldLines": ["old"], "newLines": ["new"] }] }] }]
@@ -54,19 +54,6 @@ fn task_mode_drops_patches_and_says_so() {
             super::answer::TASK_PATCHES_DROPPED.to_string()
         ]
     );
-}
-
-#[test]
-fn checkpoint_flag_is_only_an_advisory_message_in_ask_mode() {
-    let response =
-        to_agent_response(&output(), &request(TrustMode::Ask), "opencode").expect("valid");
-    assert_eq!(response.patches.len(), 1);
-    assert!(
-        response
-            .messages
-            .contains(&crate::agents::checkpoint_notice())
-    );
-    assert!(response.patches[0].base_checkpoint.is_none());
 }
 
 #[test]

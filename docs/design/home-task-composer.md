@@ -163,7 +163,7 @@ Contract: `taskIntakeSetItemSchema`, `set` on the reply and `currentSet` on the 
   durable sessions (ADR-0038).
 - Changing trust mode or attaching files from Home: the intake endpoint fixes both, so those chips are
   visible but disabled.
-- Changes tab with patches: the dock owns patch review.
+- Reviewing proposed patches in the dock: Home lists and applies them; the Changes page reviews diffs.
 - Starting work from the composer.
 - Asking timeout (Discard is the escape).
 

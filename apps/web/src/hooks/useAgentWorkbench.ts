@@ -4,7 +4,6 @@ import {
   type AgentTrustMode,
   type ChatSession,
   type ChatTurn,
-  type CheckpointSummary,
   type GeneralSettingsPatch,
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
@@ -17,14 +16,12 @@ import {
   type AgentWorkbenchAction,
   errorMessage,
   initialAgentWorkbenchState,
-  patchesFromResponse,
   runTaskKey,
 } from '../lib/agentWorkbench';
-import type { ApplicablePatch } from '../lib/patches';
 import { newConversationId, runPreflightError } from '../lib/agentRun';
 import { useAgentBootstrap } from './useAgentBootstrap';
-import { useAttachments, type AttachmentsController } from './useAttachments';
-import { useCheckpointActions } from './useCheckpointActions';
+import { useAttachmentsContext } from '../components/agent/AttachmentsProvider';
+import type { AttachmentsController } from './useAttachments';
 import { useChatSessions } from './useChatSessions';
 import { usePendingTurnPolling } from './usePendingTurnPolling';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
@@ -45,8 +42,6 @@ export interface AgentWorkbenchController {
   deleteSession(id: string): Promise<void>;
   run(): Promise<void>;
   stop(): Promise<void>;
-  apply(patch: ApplicablePatch): Promise<void>;
-  restore(checkpoint: CheckpointSummary): Promise<void>;
 }
 
 /** Tells the user a run ended: the notice names the patch count, and the page's live region hears it. */
@@ -63,7 +58,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
   // The run trust follows the dock's mode selector, which opens on the project default.
   const [state, dispatch] = useReducer(agentWorkbenchReducer, initialAgentWorkbenchState);
   const workspace = useWorkspaceFiles();
-  const chips = useAttachments();
+  const chips = useAttachmentsContext();
   const { now } = useNow();
   // A run belongs to the task Home is on; a chat with no active task keeps the generic key.
   const taskKey = runTaskKey(now);
@@ -73,7 +68,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     state.activeConversationId,
   );
 
-  const reloadCheckpoints = useAgentBootstrap(dispatch, reloadSessions);
+  useAgentBootstrap(dispatch, reloadSessions);
 
   // A background run (dock, Start work or task intake) fills its pending turn while it goes. The
   // shared polling hook owns the timer; this hook only stores what it reads and announces the end.
@@ -176,14 +171,6 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     }
   }, [state.activeConversationId]);
 
-  const { apply, restore } = useCheckpointActions(
-    dispatch,
-    state.trust,
-    state.checkpoints,
-    workspace,
-    reloadCheckpoints,
-  );
-
   return {
     state,
     attachments: { attachments: chips.attachments, busy: chips.busy, error: chips.error },
@@ -199,7 +186,5 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     deleteSession,
     run,
     stop,
-    apply,
-    restore,
   };
 }

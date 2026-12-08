@@ -1,5 +1,4 @@
 import type { Now } from '@fluid-coding/contracts';
-import { announceShowChanges } from '../../lib/agentEvents';
 import { taskNumber } from '../../layout/reviewScope';
 import { groupByTask } from '../../pages/now/reviewGroups';
 
@@ -23,12 +22,9 @@ function PatchRow({ patch, applyingId, onApply }: Omit<PatchListProps, 'patches'
       <p className="now-patch-summary">{patch.summary}</p>
       <p className="muted">{plural(patch.fileCount, 'file')}</p>
       <div className="now-actions">
-        <button type="button" className="btn btn-primary btn-small" onClick={announceShowChanges}>
-          Review
-        </button>
         <button
           type="button"
-          className="btn btn-small"
+          className="btn btn-primary btn-small"
           disabled={applying}
           onClick={() => onApply(patch.id)}
         >

@@ -104,11 +104,12 @@ export const api = {
     messages: TaskIntakeMessage[],
     conversationId?: string,
     currentSet: TaskIntakeSetItem[] = [],
+    attachments: import('@fluid-coding/contracts').AttachmentRef[] = [],
   ): Promise<TaskIntakeStart> {
     if (apiMode === 'mock') {
       return Promise.reject(new Error('The task intake needs the server: run with VITE_API_MODE=server.'));
     }
-    const valid = taskIntakeRequestSchema.parse({ messages, conversationId, currentSet });
+    const valid = taskIntakeRequestSchema.parse({ messages, conversationId, currentSet, attachments });
     return sendJson<unknown>('/tasks/intake', 'POST', valid).then((value) =>
       taskIntakeStartSchema.parse(value),
     );

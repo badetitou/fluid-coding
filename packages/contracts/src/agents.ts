@@ -84,7 +84,6 @@ const patchProposalSchema = z.object({
   taskKey: nonBlank,
   files: z.array(filePatchSchema),
   summary: z.string(),
-  baseCheckpoint: z.string().nullable().optional(),
 });
 
 /** Mirrors fluid_core::attachments::AttachmentRef (ADR-0049): a reference, never a copy. */
@@ -274,9 +273,7 @@ export const deleteChatSessionResultSchema = z.object({ deleted: nonBlank });
 export const clearChatSessionsResultSchema = z.object({ cleared: z.number().int().nonnegative() });
 
 /** CLI output is untrusted before the adapter maps it to an AgentResponse. */
-export const agentCliOutputSchema = agentResponseSchema.extend({
-  checkpoint: z.boolean().default(false),
-});
+export const agentCliOutputSchema = agentResponseSchema;
 export type AgentCliOutput = z.infer<typeof agentCliOutputSchema>;
 
 /** Answer of `POST /api/agents/{id}/start`: the conversation the run writes into, at once. */

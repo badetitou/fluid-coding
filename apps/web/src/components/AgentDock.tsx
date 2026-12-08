@@ -9,7 +9,6 @@ import {
   takePendingTaskWork,
   newTaskEvent,
   takePendingNewTask,
-  showChangesEvent, takePendingShowChanges,
   type ConversationHandoff,
   type TaskWorkStarted,
 } from '../lib/agentEvents';
@@ -22,11 +21,9 @@ import { useDockMode } from './agent/useDockMode';
 import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
 import { ChatHistory } from './agent/ChatHistory';
-import { CheckpointPanel } from './agent/CheckpointPanel';
-import { PatchList } from './agent/PatchList';
 
 interface AgentDockProps { onClose(): void; }
-type DockTab = 'chat' | 'changes' | 'history';
+type DockTab = 'chat' | 'history';
 
 export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
@@ -39,7 +36,6 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const intake = useIntake();
   const dockWidth = useDockWidth();
   const { state } = workbench;
-  const patches = state.response?.patches ?? [];
   const identity = agentIdentity(state.settings);
   // A Start work run keeps its conversation pending after the request returned: that is still work.
   const running = state.busy || Boolean(state.turns.at(-1)?.pending);
@@ -74,10 +70,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
       setSheet('full');
       setFocusRequest((count) => count + 1);
     };
-    const showChanges = () => { takePendingShowChanges(); setTab('changes'); setSheet('full'); };
     if (takePendingNewTask()) showNewTask();
-    else if (takePendingShowChanges()) showChanges();
-    window.addEventListener(showChangesEvent, showChanges);
     window.addEventListener(newTaskEvent, showNewTask);
     const waitingWork = takePendingTaskWork();
     const waitingConversation = takePendingConversationHandoff();
@@ -89,7 +82,6 @@ export function AgentDock({ onClose }: AgentDockProps) {
       window.removeEventListener(taskWorkStartedEvent, onTaskWorkStarted);
       window.removeEventListener(conversationHandoffEvent, onConversationHandoff);
       window.removeEventListener(newTaskEvent, showNewTask);
-      window.removeEventListener(showChangesEvent, showChanges);
     };
   }, [workbench.openSession, chooseMode, showConversation]);
 
@@ -107,10 +99,9 @@ export function AgentDock({ onClose }: AgentDockProps) {
         onToggleSheet={() => setSheet(toggledSheet)} onClose={onClose} />
 
       <nav className="dock-tabs" aria-label="Agent views">
-        {(['chat', 'changes', 'history'] as DockTab[]).map((item) => (
+        {(['chat', 'history'] as DockTab[]).map((item) => (
           <button key={item} type="button" data-active={tab === item} onClick={() => setTab(item)}>
-            {item === 'chat' ? 'Chat' : item === 'changes' ? 'Changes' : 'History'}
-            {item === 'changes' && patches.length > 0 ? <b>{patches.length}</b> : null}
+            {item === 'chat' ? 'Chat' : 'History'}
             {item === 'history' && state.sessions.length > 0 ? <b>{state.sessions.length}</b> : null}
           </button>
         ))}
@@ -121,16 +112,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
 
       {tab === 'chat' ? (
         <DockChat workbench={workbench} intake={intake} mode={dockMode.mode} onMode={chooseMode}
-          inputRef={intakeInput} onShowChanges={() => setTab('changes')} />
-      ) : null}
-
-      {tab === 'changes' ? (
-        <div className="dock-scroll">
-          <PatchList patches={patches} trust={state.trust} applied={state.applied}
-            onApply={(patch) => void workbench.apply(patch)} />
-          <CheckpointPanel checkpoints={state.checkpoints}
-            onRestore={(checkpoint) => void workbench.restore(checkpoint)} />
-        </div>
+          inputRef={intakeInput} />
       ) : null}
 
       {tab === 'history' ? (

@@ -19,9 +19,9 @@ interface AgentRunFormActions {
   onStop(): void;
 }
 
-interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attach?: ReactNode; }
+interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attachments?: ReactNode; attach?: ReactNode; }
 
-export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
+export function AgentRunForm({ state, actions, attachments, attach }: AgentRunFormProps) {
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (shouldSendOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
@@ -31,6 +31,7 @@ export function AgentRunForm({ state, actions, attach }: AgentRunFormProps) {
 
   return (
     <ChatField
+      attachments={attachments}
       attach={attach}
       view={{ value: state.prompt, label: 'Message to agent (Enter to send, Shift+Enter for a newline)',
         placeholder: 'Ask about the codebase, fix an issue, or review your changes…', describedBy: MODE_HINT_ID,

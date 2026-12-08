@@ -24,19 +24,21 @@ interface ChatFieldProps {
   view: ChatFieldView;
   actions: ChatFieldActions;
   controls: ChatFieldControls;
-  /** Attachment control shown under the prompt line (the dock passes it; Home intake does not). */
+  /** Attachment chips shown above the controls (read-only list). */
+  attachments?: ReactNode;
+  /** Attach action placed on the controls row, same level as agent/model/send. */
   attach?: ReactNode;
 }
 
 /** The full terminal-style chat field: prompt line, context popover and agent chips. */
-export function ChatField({ view, actions, controls, attach }: ChatFieldProps) {
+export function ChatField({ view, actions, controls, attachments, attach }: ChatFieldProps) {
   const [showContext, setShowContext] = useState(false);
   const { contextDisabled, sendTitle, sendAriaLabel, ...composerView } = view;
 
   return (
     <ChatComposer
       view={composerView}
-      attach={attach}
+      attachments={attachments}
       actions={{ onChange: actions.onChange, onSubmit: actions.onSubmit, onKeyDown: actions.onKeyDown }}
       meta={<>
         {showContext && !contextDisabled ? (
@@ -50,6 +52,7 @@ export function ChatField({ view, actions, controls, attach }: ChatFieldProps) {
           </div>
         ) : null}
         <AgentControls
+          attach={attach}
           state={{ settings: controls.settings, files: controls.files.length,
             busy: Boolean(view.busy), canSend: view.canSend ?? true,
             contextOpen: showContext,

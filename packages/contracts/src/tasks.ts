@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { agentQuestionSchema } from './agents';
+import { agentQuestionSchema, attachmentRefSchema } from './agents';
 
 // Tasks are the bridge between code, agents and the project board. The wire shape is owned by
 // Rust (`fluid-core`); these schemas validate it at the web/MCP boundary.
@@ -268,6 +268,7 @@ export const taskIntakeRequestSchema = z.object({
   messages: z.array(taskIntakeMessageSchema).min(1),
   conversationId: z.string().min(1).optional(),
   currentSet: z.array(taskIntakeSetItemSchema).default([]),
+  attachments: z.array(attachmentRefSchema).max(10).default([]),
 });
 export type TaskIntakeRequest = z.infer<typeof taskIntakeRequestSchema>;
 

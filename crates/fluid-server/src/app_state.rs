@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use fluid_core::{CheckpointStore, PatchProposal};
+use fluid_core::PatchProposal;
 use serde::ser::Error as _;
 use tokio::sync::{Mutex, RwLock};
 
@@ -25,9 +25,6 @@ pub(crate) struct Inner {
     /// Ids of proposals applied by `apply_patch`, recorded after every file write succeeded.
     pub(crate) applied_patches: RwLock<BTreeSet<String>>,
     pub(crate) patch_roots: RwLock<BTreeMap<String, PathBuf>>,
-    pub(crate) checkpoints: RwLock<CheckpointStore>,
-    /// Worktree root for checkpoints created from a task run, so restore targets the same tree.
-    pub(crate) checkpoint_roots: RwLock<BTreeMap<String, PathBuf>>,
     pub(crate) projects: RwLock<crate::ProjectRegistry>,
     /// The branch whose checkout the views read instead of the main one; `None` means main.
     pub(crate) review: RwLock<Option<crate::review::ReviewTarget>>,
@@ -179,8 +176,6 @@ impl AppState {
             patches: RwLock::new(BTreeMap::new()),
             applied_patches: RwLock::new(BTreeSet::new()),
             patch_roots: RwLock::new(BTreeMap::new()),
-            checkpoints: RwLock::new(CheckpointStore::default()),
-            checkpoint_roots: RwLock::new(BTreeMap::new()),
             projects: RwLock::new(registry),
             review: RwLock::new(None),
             setup,

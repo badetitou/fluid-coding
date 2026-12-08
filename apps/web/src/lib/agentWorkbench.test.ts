@@ -4,7 +4,6 @@ import {
   agentWorkbenchReducer,
   errorMessage,
   initialAgentWorkbenchState,
-  patchesFromResponse,
   runTaskKey,
 } from './agentWorkbench';
 import { mockAgentResponse } from './mockCoding';
@@ -28,21 +27,13 @@ describe('runTaskKey', () => {
 });
 
 describe('agentWorkbenchReducer', () => {
-  it('stores an agent run and tracks applied patches', () => {
+  it('stores an agent run', () => {
     const running = agentWorkbenchReducer(initialAgentWorkbenchState, {
       type: 'run',
       value: response,
     });
     expect(running.response?.agent).toBe('claude-code');
-    expect(running.applied).toEqual([]);
-
-    const patch = patchesFromResponse(running.response)[0];
-    if (!patch) throw new Error('test response must include a patch');
-    const applied = agentWorkbenchReducer(running, { type: 'applied', value: patch.id });
-    expect(applied.applied).toEqual([patch.id]);
-    expect(
-      agentWorkbenchReducer(applied, { type: 'applied', value: patch.id }).applied,
-    ).toHaveLength(1);
+    expect(running.response?.patches).toEqual(response.patches);
   });
 
   it('normalizes errors', () => {
@@ -91,18 +82,16 @@ describe('agentWorkbenchReducer', () => {
     expect(initialAgentWorkbenchState.trust).toBe('task');
   });
 
-  it('starts a clean conversation without losing settings or checkpoints', () => {
+  it('starts a clean conversation without losing settings', () => {
     const settings = mockGeneralView();
     const configured = {
       ...initialAgentWorkbenchState,
       settings,
-      checkpoints: [{ id: 'cp-1', label: 'before edit', createdAt: '2026-01-01', files: ['a.ts'], fileRepos: {} }],
       submittedPrompt: 'old request',
     };
     const reset = agentWorkbenchReducer(configured, { type: 'reset' });
     expect(reset.submittedPrompt).toBeNull();
     expect(reset.settings).toEqual(settings);
-    expect(reset.checkpoints).toEqual(configured.checkpoints);
   });
 });
 

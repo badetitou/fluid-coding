@@ -8,7 +8,7 @@ use fluid_core::{AgentRequest, AgentResponse, PatchProposal, TrustMode};
 use serde_json::{Value, json};
 
 #[tokio::test]
-async fn propose_apply_and_restore_a_patch() {
+async fn propose_and_apply_a_patch() {
     let workspace = Sandbox::new("round-trip");
     let file = workspace.0.join("src/hello.txt");
     std::fs::create_dir_all(file.parent().expect("parent")).expect("directory");
@@ -38,33 +38,14 @@ async fn propose_apply_and_restore_a_patch() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let checkpoint = applied["checkpointId"].as_str().expect("checkpoint id");
     assert_eq!(applied["files"][0], "src/hello.txt");
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\nTWO\n");
     let (_, now) = call(&router, Method::GET, "/api/now", Value::Null).await;
     assert_eq!(now["toReview"]["patches"]["count"], 0, "applied");
-
-    let (status, checkpoints) = call(&router, Method::GET, "/api/checkpoints", Value::Null).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(checkpoints.as_array().expect("checkpoints").len(), 1);
-    assert_eq!(checkpoints[0]["id"], checkpoint);
-
-    let (status, restored) = call(
-        &router,
-        Method::POST,
-        &format!("/api/checkpoints/{checkpoint}/restore"),
-        Value::Null,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(restored["restored"][0], "src/hello.txt");
-    assert_eq!(std::fs::read_to_string(&file).expect("read"), "one\ntwo\n");
-    let (_, now) = call(&router, Method::GET, "/api/now", Value::Null).await;
-    assert_eq!(now["toReview"]["patches"]["count"], 1, "restored");
 }
 
 #[tokio::test]
-async fn proposes_applies_and_restores_across_repositories() {
+async fn applies_across_repositories() {
     let workspace = Sandbox::new("multi-repo");
     write_project(
         &workspace.0,
@@ -108,27 +89,10 @@ async fn proposes_applies_and_restores_across_repositories() {
     assert_eq!(applied["repos"]["lib/b.txt"], "core");
     assert_eq!(std::fs::read_to_string(&web).expect("web"), "one\nTWO\n");
     assert_eq!(std::fs::read_to_string(&core).expect("core"), "one\nTWO\n");
-    let checkpoint = applied["checkpointId"].as_str().expect("checkpoint id");
-
-    let (status, list) = call(&router, Method::GET, "/api/checkpoints", Value::Null).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(list[0]["fileRepos"]["lib/b.txt"], "core");
-
-    let (status, restored) = call(
-        &router,
-        Method::POST,
-        &format!("/api/checkpoints/{checkpoint}/restore"),
-        Value::Null,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(restored["repos"]["lib/b.txt"], "core");
-    assert_eq!(std::fs::read_to_string(&web).expect("web"), "one\ntwo\n");
-    assert_eq!(std::fs::read_to_string(&core).expect("core"), "one\ntwo\n");
 }
 
 #[tokio::test]
-async fn task_patches_apply_and_restore_in_their_worktree() {
+async fn task_patches_apply_in_their_worktree() {
     let workspace = Sandbox::new("task-worktree");
     write_project(
         &workspace.0,
@@ -191,24 +155,10 @@ async fn task_patches_apply_and_restore_in_their_worktree() {
         std::fs::read_to_string(&main).expect("main file"),
         "one\ntwo\n"
     );
-
-    let checkpoint = applied["checkpointId"].as_str().expect("checkpoint");
-    let (status, _) = call(
-        &router,
-        Method::POST,
-        &format!("/api/checkpoints/{checkpoint}/restore"),
-        Value::Null,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(
-        std::fs::read_to_string(&worktree_file).expect("restored worktree"),
-        "one\ntwo\n"
-    );
 }
 
 #[tokio::test]
-async fn full_replacement_creates_a_file_and_a_checkpoint() {
+async fn full_replacement_creates_a_file() {
     let workspace = Sandbox::new("full");
     let state = AppState::try_new_in(workspace.0.clone()).expect("state");
     let router = Router::new().nest("/api", crate::routes::api(state));
@@ -225,7 +175,7 @@ async fn full_replacement_creates_a_file_and_a_checkpoint() {
     let (status, proposed) = call(&router, Method::POST, "/api/edits/propose", proposal).await;
     assert_eq!(status, StatusCode::OK);
     let id = proposed["id"].as_str().expect("id");
-    let (status, applied) = call(
+    let (status, _applied) = call(
         &router,
         Method::POST,
         &format!("/api/edits/{id}/apply"),
@@ -238,15 +188,4 @@ async fn full_replacement_creates_a_file_and_a_checkpoint() {
         std::fs::read_to_string(&file).expect("new file"),
         "first\nsecond\n"
     );
-    let checkpoint = applied["checkpointId"].as_str().expect("checkpoint id");
-    let (status, restored) = call(
-        &router,
-        Method::POST,
-        &format!("/api/checkpoints/{checkpoint}/restore"),
-        Value::Null,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(restored["restored"][0], "notes/new.txt");
-    assert_eq!(std::fs::read_to_string(&file).expect("restored file"), "");
 }

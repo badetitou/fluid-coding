@@ -87,22 +87,13 @@ describe('agent response contracts', () => {
     expect(response.messages).toEqual([]);
   });
 
-  it('validates one hunk and an optional checkpoint request from CLI output', () => {
+  it('validates one hunk from CLI output', () => {
     const parsed = agentCliOutputSchema.parse({
       agent: 'opencode',
       session: 's1',
       patches: [patch],
     });
     expect(parsed.patches[0]?.files[0]?.hunks[0]?.oldStart).toBe(1);
-
-    const output = agentCliOutputSchema.parse({
-      agent: 'opencode',
-      session: 's2',
-      patches: [patch],
-      checkpoint: true,
-    });
-    expect(output.checkpoint).toBe(true);
-    expect(agentCliOutputSchema.parse({ agent: 'fake', session: 's3' }).checkpoint).toBe(false);
   });
 
   it('rejects a patch whose hunk starts at line zero', () => {
@@ -161,7 +152,7 @@ describe('plugin manifest contracts', () => {
     label: 'opencode CLI',
     kind: 'agent' as const,
     version: '0.1.0',
-    capabilities: ['run', 'patch', 'checkpoint-request'],
+    capabilities: ['run', 'patch'],
     config: { command: 'opencode', args: ['run', '--format', 'json'] },
     runtime: 'process' as const,
     host: 'server' as const,

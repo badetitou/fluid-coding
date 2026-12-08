@@ -2,7 +2,7 @@
 //!
 //! Every agent run is one Agent Client Protocol session over a local agent command (ADR-0054).
 //! In the main checkout an agent never writes repository files: it returns patch proposals, and the
-//! edit plugin applies patches and creates checkpoints. Only in a task worktree, in `ask` or
+//! edit plugin applies patches. Only in a task worktree, in `ask` or
 //! `auto` trust, may the agent edit files and run checks there (ADR-0040).
 
 mod access;
@@ -45,13 +45,8 @@ pub(crate) fn scripted_agent_command(mode: &str) -> String {
     )
 }
 
-/// Advisory text in `AgentResponse.messages`; it never grants write permission by itself.
-pub(crate) fn checkpoint_notice() -> String {
-    "checkpoint requested; the edit plugin enforces checkpoints".to_string()
-}
-
 /// Registers proposed patches with the edit plugin, then records the run in the durable transcript
-/// and the session index. A worktree root makes apply/checkpoint restore target the task worktree.
+/// and the session index. A worktree root makes apply target the task worktree.
 pub(crate) async fn record_run(
     state: &crate::AppState,
     agent_id: &str,
@@ -100,8 +95,8 @@ impl AgentProgress for ChannelProgress {
 
 /// Runs an agent turn that no request awaits: the conversation id is returned before the run
 /// starts, and the pending turn fills in as the agent reports progress. The turn is settled with the
-/// response, or with the failure, so the transcript never stays pending. `root` makes apply and
-/// checkpoint restore target a task worktree; `None` is the active project.
+/// response, or with the failure, so the transcript never stays pending. `root` makes apply target a
+/// task worktree; `None` is the active project.
 pub(crate) async fn settle_background_run(
     state: crate::AppState,
     agent: Arc<dyn AgentPort>,

@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -38,8 +37,6 @@ pub struct PatchProposal {
     pub task_key: String,
     pub files: Vec<FilePatch>,
     pub summary: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub base_checkpoint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,75 +114,6 @@ pub fn apply_hunks(path: &str, source: &str, hunks: &[PatchHunk]) -> Result<Stri
     Ok(result)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct Checkpoint {
-    pub id: String,
-    pub label: String,
-    pub created_at: String,
-    /// Original contents keyed by repo-relative path.
-    pub files: BTreeMap<String, String>,
-    /// Repo shared by all files, or `None` when the checkpoint spans several repos.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub repo: Option<String>,
-    /// Per-file repo overrides, keyed like `files`. Absent entries use `repo` or the active repo.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub file_repos: BTreeMap<String, String>,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct CheckpointStore {
-    by_id: BTreeMap<String, Checkpoint>,
-    sequence: usize,
-}
-
-impl CheckpointStore {
-    pub fn create(
-        &mut self,
-        label: impl Into<String>,
-        files: BTreeMap<String, String>,
-        now: &str,
-    ) -> Checkpoint {
-        self.create_scoped(label, files, now, None, BTreeMap::new())
-    }
-
-    /// Record the repo of every captured file so a restore writes back to the original checkout.
-    pub fn create_scoped(
-        &mut self,
-        label: impl Into<String>,
-        files: BTreeMap<String, String>,
-        now: &str,
-        repo: Option<String>,
-        file_repos: BTreeMap<String, String>,
-    ) -> Checkpoint {
-        self.sequence += 1;
-        let checkpoint = Checkpoint {
-            id: format!("checkpoint-{}", self.sequence),
-            label: label.into(),
-            created_at: now.to_string(),
-            files,
-            repo,
-            file_repos,
-        };
-        self.by_id.insert(checkpoint.id.clone(), checkpoint.clone());
-        checkpoint
-    }
-
-    pub fn get(&self, id: &str) -> Option<&Checkpoint> {
-        self.by_id.get(id)
-    }
-
-    pub fn list(&self) -> impl Iterator<Item = &Checkpoint> {
-        self.by_id.values()
-    }
-
-    pub fn restore(&self, id: &str) -> Option<BTreeMap<String, String>> {
-        self.by_id
-            .get(id)
-            .map(|checkpoint| checkpoint.files.clone())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,38 +173,6 @@ mod tests {
             ),
             Err(PatchError::OverlappingHunks { .. })
         ));
-    }
-
-    #[test]
-    fn checkpoints_restore_exact_files() {
-        let mut store = CheckpointStore::default();
-        let files = BTreeMap::from([("a.ts".to_string(), "old".to_string())]);
-        let checkpoint = store.create("before patch", files.clone(), "2026-11-25T12:00:00Z");
-        assert_eq!(store.restore(&checkpoint.id), Some(files));
-        assert_eq!(store.list().count(), 1);
-        assert_eq!(checkpoint.repo, None);
-    }
-
-    #[test]
-    fn checkpoints_record_repo_per_file() {
-        let mut store = CheckpointStore::default();
-        let files = BTreeMap::from([
-            ("src/a.ts".to_string(), "old".to_string()),
-            ("lib/b.rs".to_string(), "old".to_string()),
-        ]);
-        let repos = BTreeMap::from([
-            ("src/a.ts".to_string(), "web".to_string()),
-            ("lib/b.rs".to_string(), "core".to_string()),
-        ]);
-        let checkpoint = store.create_scoped(
-            "before multi-repo patch",
-            files,
-            "2026-11-25T12:00:00Z",
-            None,
-            repos.clone(),
-        );
-        assert_eq!(checkpoint.file_repos, repos);
-        assert_eq!(store.restore(&checkpoint.id).expect("restore").len(), 2);
     }
 
     #[test]

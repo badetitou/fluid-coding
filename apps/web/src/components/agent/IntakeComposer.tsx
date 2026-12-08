@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
 import type { ChatSettingsController } from '../../hooks/useChatSettings';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
@@ -10,16 +10,17 @@ interface IntakeComposerProps {
   controller: TaskComposerController;
   chat: ChatSettingsController;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  attachments?: ReactNode;
+  attach?: ReactNode;
 }
 
 /** The panel field while Create a task is selected: it sends to the intake, not to a coding run. */
-export function IntakeComposer({ controller, chat, inputRef }: IntakeComposerProps) {
+export function IntakeComposer({ controller, chat, inputRef, attachments, attach }: IntakeComposerProps) {
   const { phase, offline, draft, set } = controller;
   const questions = controller.questions ?? [];
   const workspace = useWorkspaceFiles();
   const proposed = hasProposal(draft, set);
   const hadDraft = useRef(false);
-  // The intake endpoint sends no attached files; keep the context chip honest.
 
   // When the proposal leaves (created or discarded) its card unmounts: send focus back to the field.
   useEffect(() => {
@@ -43,6 +44,8 @@ export function IntakeComposer({ controller, chat, inputRef }: IntakeComposerPro
     <>
       {chat.error ? <p className="dock-notice" role="alert">{chat.error}</p> : null}
       <ChatField
+        attachments={attachments}
+        attach={attach}
         view={{ value: controller.input, label: 'Describe a task (Cmd or Ctrl Enter to send)',
           placeholder: offline ? 'Connect to the fluid-coding server to use this' : 'Describe a task for this project…',
           disabled: offline, busy: phase === 'asking',

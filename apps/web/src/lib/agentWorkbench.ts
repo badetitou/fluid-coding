@@ -4,11 +4,9 @@ import type {
   ChatSession,
   ChatSessionSummary,
   ChatTurn,
-  CheckpointList,
   GeneralSettingsView,
   Now,
 } from '@fluid-coding/contracts';
-import type { ApplicablePatch } from './patches';
 import { clearSentText } from './chatInput';
 
 interface AgentWorkbenchState {
@@ -21,8 +19,6 @@ interface AgentWorkbenchState {
   sessions: ChatSessionSummary[];
   trust: AgentTrustMode;
   response: AgentResponse | null;
-  checkpoints: CheckpointList;
-  applied: string[];
   busy: boolean;
   error: string | null;
   notice: string | null;
@@ -38,8 +34,6 @@ export const initialAgentWorkbenchState: AgentWorkbenchState = {
   // Create a task, the dock's opening mode; the dock sets it from its mode selector after that.
   trust: 'task',
   response: null,
-  checkpoints: [],
-  applied: [],
   busy: false,
   error: null,
   notice: null,
@@ -66,8 +60,6 @@ export type AgentWorkbenchAction =
   | { type: 'run'; value: AgentResponse }
   | { type: 'loadSession'; value: ChatSession }
   | { type: 'sessions'; value: ChatSessionSummary[] }
-  | { type: 'checkpoints'; value: CheckpointList }
-  | { type: 'applied'; value: string }
   | { type: 'reset' };
 
 export function agentWorkbenchReducer(
@@ -87,7 +79,6 @@ export function agentWorkbenchReducer(
         submittedPrompt: action.value.prompt,
         activeConversationId: action.value.conversationId,
         response: null,
-        applied: [],
         notice: null,
       };
     case 'sessions':
@@ -109,7 +100,6 @@ export function agentWorkbenchReducer(
         submittedPrompt: turn?.prompt ?? null,
         turns: action.value.turns,
         response,
-        applied: [],
         error: null,
         notice: null,
       };
@@ -126,34 +116,19 @@ export function agentWorkbenchReducer(
       return {
         ...state,
         response: action.value,
-        applied: [],
         error: null,
         notice: `${action.value.agent} returned ${action.value.patches.length} patch(es).`,
-      };
-    case 'checkpoints':
-      return { ...state, checkpoints: action.value };
-    case 'applied':
-      return {
-        ...state,
-        applied: state.applied.includes(action.value)
-          ? state.applied
-          : [...state.applied, action.value],
       };
     case 'reset':
       return {
         ...initialAgentWorkbenchState,
         trust: state.trust,
         settings: state.settings,
-        checkpoints: state.checkpoints,
         sessions: state.sessions,
       };
     default:
       return state;
   }
-}
-
-export function patchesFromResponse(response: AgentResponse | null): ApplicablePatch[] {
-  return response?.patches ?? [];
 }
 
 export function errorMessage(error: unknown): string {

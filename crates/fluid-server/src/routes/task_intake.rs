@@ -9,7 +9,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use fluid_core::{AgentPort, AgentQuestion, AgentRequest, TrustMode};
+use fluid_core::{AgentPort, AgentQuestion, AgentRequest, AttachmentRef, TrustMode};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppState, agents, error::ApiError};
@@ -42,6 +42,9 @@ pub(crate) struct IntakeRequest {
     /// The set the user is looking at, so the agent can edit it on this round (#99).
     #[serde(default)]
     pub current_set: Vec<IntakeSetItem>,
+    /// Files attached to the latest user message (resolved by `/agents/attachments`).
+    #[serde(default)]
+    pub attachments: Vec<AttachmentRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,9 +102,9 @@ pub(crate) async fn intake(
         .last()
         .map(|message| message.content.clone())
         .unwrap_or_default();
-    let agent_request = AgentRequest {
+    let mut agent_request = AgentRequest {
         model: None,
-        attachments: Vec::new(),
+        attachments: request.attachments,
         conversation_id: request.conversation_id,
         task_key: INTAKE_TASK_KEY.into(),
         prompt,
@@ -109,6 +112,7 @@ pub(crate) async fn intake(
         files: Vec::new(),
         brief: None,
     };
+    super::agents::prepare_attachments(&mut agent_request)?;
     start_intake(&state, agent, agent_request, &words)
         .await
         .map(Json)

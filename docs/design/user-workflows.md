@@ -98,7 +98,7 @@ flowchart TD
 | 3.4 | Streaming | "Is it doing something?" | `components/agent/AgentActivity.tsx`, `ToolCalls.tsx`; dock header status `AgentDock.tsx:43` | Collapsible tool calls, streamed text, header "Working · <provider>" | Stop if wrong | 0041, 0042 | The status words "Working / Ready / Setup needed" live only in the dock; Home's Current agent card shows `running|waiting|done` pill only from data it can derive (`docs/design/home-now.md`, data table); `failed` is documented as not derivable. Not verified in code. |
 | 3.5 | Agent asks a question | "Answer so it can continue" | `components/agent/ToolCalls.tsx:18,44`; `QuestionCard.tsx:35-46` | Card "The agent asks a question" under the running call, "Submit answer" | Answer | 0044 | WRONG PLACE: the question appears only in the dock, nothing on Home or the Board says "an agent is waiting for you". Works for opencode runs only; Claude Code runs cannot be answered (ADR-0044 consequence 6). |
 | 3.6 | Run fails | "What went wrong, what now?" | `AgentDock.tsx:95` (`state.error`); ADR-0043: failed runs leave the task In Progress | A red line at the top of the dock; the board card is unchanged | Retry or inspect | 0043, 0047 | DEAD: no Retry on the card; the failure is invisible from Home and Board unless the dock is open. Provider-missing errors point to Settings only through text. |
-| 3.7 | Run settles | "It is ready for me" | Local task moves to In Review automatically (ADR-0043); dock shows "N proposed change(s)" and tab badge (`AgentDock.tsx:105-111`) | Card in the In Review column; Home "Review queue" count; rail Changes badge | Go review | 0043 | No notification besides counters. Two meanings of "Changes" (dock tab, rail page) and of "review" (see section 3). |
+| 3.7 | Run settles | "It is ready for me" | Local task moves to In Review automatically (ADR-0043); dock shows an "N patch(es) proposed" notice and Home lists them to apply | Card in the In Review column; Home "Review queue" count; rail Changes badge | Go review | 0043 | No notification besides counters. Two meanings of "Changes" (rail page, patch list) and of "review" (see section 3). |
 | 3.8 | Comment back | "Not quite, fix X" | `components/TaskReviewComment.tsx:22-34` inside the detail panel; `lib/taskComment.ts:7-9` | Label "Review comment", placeholder "Ask for a change. The agent runs again in this worktree and the task goes back to In Progress.", "Send to agent" | Write | `docs/workflow.md` step 5.1 | WRONG PLACE: lives on the Board detail, not next to the diff in Changes. Local tasks only. |
 
 ### W4. I review it (scope, Changes, Structure, analysis, comment, merge or PR)
@@ -211,7 +211,7 @@ Blocks: **4** (topbar, rail, dock, status bar). About **40 controls** on first v
 | R1 | Rail Now / Structure / Changes (red count) / Tags (violet count) / Tasks (`NavRail.tsx:19-34`) | nav | keep Now, Tasks, Changes, Structure; hide Tags until used (Tags only matters with proposals) |
 | R2 | Rail bottom Teams, Settings, and text "v0 · local" (`NavRail.tsx:37-40,71-73`) | rare | hide Teams (no workflow uses it); keep Settings; remove "v0 · local" |
 | D1 | Dock header: "Fluid Agent" + "Ready · <label>", New conversation, Expand, Close (`DockHeader.tsx:16-33`) | W2, W3 | keep |
-| D2 | Dock tabs Chat / Changes (count) / History (count) (`AgentDock.tsx:85-93`) | W3, W4 | keep Chat and History; merge dock "Changes" into the Changes page |
+| D2 | Dock tabs Chat / History (count) | W3, W4 | done: the dock Changes tab is gone; Home applies patches, the Changes page reviews diffs |
 | D3 | Welcome "What are we building?" (`ChatWelcome.tsx`) | W2.8 | keep, make it the "ask a question" home |
 | D4 | Dock composer: textarea, attach input + button, mode, provider, model, context chip, send (`AgentRunForm.tsx`, `AttachControl.tsx:33-45`) | W2.8 | keep textarea + send; hide attach and chips behind a control |
 | D5 | Dock footer "Context stays in this workspace" + "Configure" (links to `/agents`, which redirects to `/settings/agents`, `App.tsx:56`, `AgentDock.tsx:141`) | rare | remove (Settings stays in the navigation) |
@@ -229,7 +229,7 @@ Blocks: **4** (topbar, rail, dock, status bar). About **40 controls** on first v
 | Isolated copy of the code for a task | "worktree" (Current task, Start work notice), "branch" ("Copy branch", `TaskDetailActions.tsx:34`), "task branch", "checkout" ("Main checkout") | Workspace copy only if user testing shows "worktree" is opaque; otherwise "worktree" in details and "branch" in headlines; never both in one sentence |
 | What the topbar selector does | Aria "Review target", menu "Compare a branch" (`ReviewSelector.tsx:77,85`), badge "review", state "Reviewing", `ADR-0043` "review target" | Reviewing: <branch> (label), menu "Review a branch" |
 | Looking at a task's result | "Review" (card), "Review changes" (detail), "Open change review" (Home), "Open full review", "To review", "Review queue", "Tasks in review", "Review comment", "Analyse run", "Analyser" | Review (verb, one button on every surface); "Needs review" for the list; "Comment" for feedback |
-| The code diff page | Rail "Changes", dock tab "Changes", Home card "To review", "Change brief" | Changes (page); dock tab renamed "Proposed edits" or removed |
+| The code diff page | Rail "Changes", Home card "To review", "Change brief" | Changes (page) |
 | The matrix page | Rail "Structure", title "The shape of the change", "Structure matrix", setup copy "the map" (`ApplyBar.tsx:22`) | Structure; never "map" |
 | The agent | "Fluid Agent" (dock, chat labels), "AI coding assistant" (aria, `AgentDock.tsx:78`), "AI chat panel" (`DockToggle.tsx:8`), "Agents are guests" page, "agent" vs provider names | Agent (UI), "Fluid Agent" only in the dock header |
 | The side panel | "dock" (code, docs), "AI chat panel" (toggle), "assistant" (aria) | Agent panel |
@@ -319,7 +319,7 @@ todo.", `CurrentAgentCard.tsx:46`, `NextTaskCard.tsx:35`); Welcome says "Welcome
 ### 6. Review decisions are spread across Board, Changes and the dock
 
 Evidence: comment on the Board detail (`TaskReviewComment.tsx`), merge icon on the card
-(`TaskCardButtons.tsx:49-66`), patch apply in the dock (`AgentDock.tsx:123-131`), disabled stubs on Changes
+(`TaskCardButtons.tsx:49-66`), disabled stubs on Changes
 (`BriefActions.tsx`), PR as a link in the detail (`TaskDetail.tsx:69-73`). A single decision ("accept this work")
 has four homes.
 

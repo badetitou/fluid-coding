@@ -10,14 +10,12 @@ import {
   type LayoutDirection,
   applyEditRequestSchema,
   applyEditResultSchema,
-  checkpointListSchema,
   chatSessionListSchema,
   chatSessionSchema,
   clearAgentSessionsResultSchema,
   deleteAgentSessionResultSchema,
   clearChatSessionsResultSchema,
   deleteChatSessionResultSchema,
-  restoreCheckpointResultSchema,
   renameChatSessionSchema,
   sessionGraphSchema,
   type AgentRequest,
@@ -28,11 +26,9 @@ import {
   agentStartResponseSchema,
   type AgentTrustMode,
   type ApplyEditResult,
-  type CheckpointList,
   type ChatSession,
   type ChatSessionSummary,
   type PluginManifest,
-  type RestoreCheckpointResult,
   type SessionGraph,
   type ToolDescriptor,
   toolCatalogSchema,
@@ -42,8 +38,6 @@ import {
   mockAgentPlugins,
   mockAgentResponse,
   mockApplyEdit,
-  mockCheckpoints,
-  mockRestoreCheckpoint,
   mockChatSessions,
   mockDeleteChatSession,
   mockGetChatSession,
@@ -201,18 +195,6 @@ export const codingApi = {
     if (apiMode === 'mock') return Promise.resolve(mockApplyEdit(id, body.trust));
     return sendJson<unknown>(`/edits/${segment(id)}/apply`, 'POST', body).then((value) =>
       applyEditResultSchema.parse(value),
-    );
-  },
-
-  checkpoints(): Promise<CheckpointList> {
-    if (apiMode === 'mock') return Promise.resolve(mockCheckpoints());
-    return getJson<unknown>('/checkpoints').then((value) => checkpointListSchema.parse(value));
-  },
-
-  restoreCheckpoint(id: string): Promise<RestoreCheckpointResult> {
-    if (apiMode === 'mock') return Promise.resolve(mockRestoreCheckpoint(id));
-    return sendJson<unknown>(`/checkpoints/${segment(id)}/restore`, 'POST', {}).then((value) =>
-      restoreCheckpointResultSchema.parse(value),
     );
   },
 

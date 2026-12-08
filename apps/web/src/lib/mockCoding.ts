@@ -4,13 +4,11 @@ import {
   agentRequestSchema,
   applyEditRequestSchema,
   applyEditResultSchema,
-  checkpointListSchema,
   chatSessionListSchema,
   chatSessionSchema,
   filePatchSchema,
   patchHunkSchema,
   patchProposalSchema,
-  restoreCheckpointResultSchema,
   type AgentRequest,
   type AgentResponse,
   type AgentTrustMode,
@@ -57,7 +55,6 @@ export function mockAgentResponse(input: AgentRequest): AgentResponse {
     taskKey: request.taskKey,
     summary: `Deterministic update: ${note}`,
     files: [file],
-    baseCheckpoint: 'cp-demo',
   });
   return agentResponseSchema.parse({
     agent: 'claude-code',
@@ -122,23 +119,6 @@ export function mockApplyEdit(id: string, trust: AgentTrustMode) {
     throw new Error('trust `task` cannot apply edits; choose `ask` or `auto`');
   }
   return applyEditResultSchema.parse({
-    checkpointId: stableId('cp', id),
     files: [mockEditorFiles[0]?.path ?? 'src/review/parse.ts'],
   });
-}
-
-export function mockCheckpoints() {
-  return checkpointListSchema.parse([
-    {
-      id: 'cp-demo',
-      label: 'before demo',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      files: mockEditorFiles.map((file) => file.path),
-    },
-  ]);
-}
-
-export function mockRestoreCheckpoint(id: string) {
-  if (!id.startsWith('cp-')) throw new Error(`checkpoint ${id} not found`);
-  return restoreCheckpointResultSchema.parse({ restored: mockEditorFiles.map((file) => file.path) });
 }
