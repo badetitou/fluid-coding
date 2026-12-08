@@ -22,11 +22,13 @@ export function usePluginResult(target: Target | null): [PluginResource, () => v
     if (analysis === undefined || result === undefined) {
       return Promise.reject(new Error('This view is not bound to an analysis result.'));
     }
-    return analysisApi.result(resultPath({ analysis, result })).then((answer) => ({
-      state: answer.state,
-      data: answer.data,
-      problem: answer.state === 'ready' ? undefined : problemOf(answer.data),
-    }));
+    return analysisApi.result(resultPath({ analysis, result })).then((answer): Answer => {
+      // `idle` and `running` belong to an on-demand analysis, which has its own tab page.
+      if (answer.state === 'idle' || answer.state === 'running') {
+        throw new Error('This analysis runs on demand: use its Run action.');
+      }
+      return { state: answer.state, data: answer.data, problem: answer.state === 'ready' ? undefined : problemOf(answer.data) };
+    });
   }, [analysis, result]);
   return useStructureResource(load);
 }

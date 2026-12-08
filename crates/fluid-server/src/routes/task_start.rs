@@ -121,6 +121,7 @@ pub(crate) async fn start_run_with(
         brief: serde_json::to_value(&brief).ok(),
     };
     let context = agents::RunContext {
+        must_be_gated: false,
         cwd: Some(agents::Workdir::TaskWorktree(worktree.path.clone())),
         tools,
         telemetry_key: &conversation_id,

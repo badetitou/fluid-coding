@@ -50,6 +50,7 @@ fn registry() -> (PluginRegistry, Vec<PluginRefusal>) {
 
 fn context(model: Option<&str>) -> RunContext<'_> {
     RunContext {
+        must_be_gated: false,
         cwd: None,
         tools: Vec::new(),
         telemetry_key: "chat-1",
@@ -249,6 +250,7 @@ async fn an_installed_agent_runs_through_acp_from_its_own_directory() {
     };
     let run = |model| {
         let context = RunContext {
+            must_be_gated: false,
             cwd: Some(super::Workdir::Project(elsewhere.clone())),
             tools: Vec::new(),
             telemetry_key: "chat-1",

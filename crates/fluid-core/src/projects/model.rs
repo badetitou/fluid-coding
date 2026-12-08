@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::kind::{ProjectKind, ProjectPharoConfig};
-use crate::verification::VerificationSettings;
+use crate::{ai_review::AiReviewSettings, verification::VerificationSettings};
 
 /// Relative location of a project definition inside its root.
 pub const PROJECT_CONFIG_PATH: &str = ".fluid-coding/project.json";
@@ -64,6 +64,10 @@ pub struct ProjectSettings {
     /// when a `PATCH` replaces the settings without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification: Option<VerificationSettings>,
+    /// The AI review budget (#319). Edited from this computer only, like `verification`; `None` keeps
+    /// what the file has when a `PATCH` replaces the settings without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_review: Option<AiReviewSettings>,
 }
 
 /// Kind of a typed cross-repo relation. No inference is implemented here: a producer must supply

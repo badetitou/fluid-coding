@@ -289,6 +289,7 @@ pub(crate) async fn run(
     let root = patch_root(workdir.as_ref());
     let tools = agents::tool_servers::for_active_project(&state).await?;
     let context = agents::RunContext {
+        must_be_gated: false,
         cwd: workdir,
         tools,
         telemetry_key: request
@@ -324,6 +325,7 @@ pub(crate) async fn start(
         .unwrap_or_else(agents::new_conversation_id);
     request.conversation_id = Some(conversation_id.clone());
     let context = agents::RunContext {
+        must_be_gated: false,
         cwd: workdir,
         tools,
         telemetry_key: &conversation_id,

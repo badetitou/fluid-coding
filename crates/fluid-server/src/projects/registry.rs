@@ -176,6 +176,14 @@ impl ProjectRegistry {
                 .filter(|existing| existing.workspace_root == same_root)
                 .and_then(|existing| existing.settings.verification.clone());
         }
+        if manifest.settings.ai_review.is_none() {
+            let same_root = root.to_string_lossy();
+            manifest.settings.ai_review = self
+                .projects
+                .get(&id)
+                .filter(|existing| existing.workspace_root == same_root)
+                .and_then(|existing| existing.settings.ai_review.clone());
+        }
         let project =
             manifest.into_project(root.to_string_lossy().to_string(), active_repo.as_deref())?;
         write_project(&project)?;
@@ -214,6 +222,9 @@ impl ProjectRegistry {
             // The settings panel does not know the verification block: a patch without it keeps it.
             if settings.verification.is_none() {
                 settings.verification = project.settings.verification.take();
+            }
+            if settings.ai_review.is_none() {
+                settings.ai_review = project.settings.ai_review.take();
             }
             project.settings = settings;
         }

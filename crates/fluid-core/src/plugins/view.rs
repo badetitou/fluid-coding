@@ -207,6 +207,13 @@ pub fn builtin_view_manifests() -> Vec<PluginManifest> {
             ReviewTabKind::PluginResult,
             Some(ViewBinding::analysis("blast-radius", "annotations")),
         ),
+        // On demand (#319): the tab shows an idle state and runs the agent only on a click.
+        builtin_reading(
+            "ai-review-findings",
+            "AI review",
+            ReviewTabKind::PluginResult,
+            Some(ViewBinding::analysis("ai-review", "findings")),
+        ),
     ]
 }
 
@@ -239,6 +246,10 @@ pub struct ReviewTabEntry {
     pub version: String,
     pub source: PluginSource,
     pub bound: bool,
+    /// The analysis this tab reads runs only when the reviewer asks (`AnalysisPort::on_demand`): the
+    /// tab shows an idle state with a "Run" action instead of loading the result.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_demand: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub renderer: Option<ViewRenderer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -334,7 +345,14 @@ impl PluginRegistry {
             .filter(|manifest| manifest.slots.iter().any(|slot| slot == REVIEW_TAB_SLOT))
             .map(|manifest| {
                 let resolved = self.resolved_view(&manifest.id);
+                let on_demand = resolved.as_ref().is_some_and(|view| match &view.binding {
+                    ViewBinding::Analysis { analysis, .. } => {
+                        self.analysis(analysis).is_some_and(|port| port.on_demand())
+                    }
+                    ViewBinding::Source { .. } => false,
+                });
                 ReviewTabEntry {
+                    on_demand,
                     id: manifest.id.clone(),
                     title: manifest.label.clone(),
                     version: manifest.version.clone(),

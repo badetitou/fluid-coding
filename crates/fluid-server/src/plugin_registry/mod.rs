@@ -5,6 +5,8 @@ mod bind;
 mod installed;
 mod process;
 #[cfg(test)]
+mod switch_tests;
+#[cfg(test)]
 mod tests;
 
 use std::{
@@ -134,6 +136,7 @@ pub(crate) fn builtin_registry_with(
                 fluid_index::linked_tests_plugin_manifest(),
                 crate::change_shape_plugin::change_shape_manifest(),
                 crate::blast_radius_plugin::blast_radius_manifest(),
+                crate::ai_review::ai_review_manifest(),
             ] {
                 let id = manifest.id.clone();
                 note(&id, registry.register(manifest, PluginSource::Builtin));
@@ -251,8 +254,11 @@ pub(crate) async fn reload_active(state: &AppState) {
 
 async fn swap(state: &AppState, root: Option<PathBuf>) {
     let forges = state.forge().plugins();
-    let analyses =
-        crate::analysis_plugins::builtin_analyses(&state.inner.model, &state.inner.structure);
+    let analyses = crate::analysis_plugins::builtin_analyses(
+        &state.inner.model,
+        &state.inner.structure,
+        &state.inner.ai_review,
+    );
     let workspaces = builtin_workspaces();
     let model = state.inner.model.clone();
     let built = tokio::task::spawn_blocking(move || {

@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { EmptyState } from '../../components/EmptyState';
 import { Pill, type PillTone } from '../../components/Pill';
+import { OnDemandPage } from './OnDemandPage';
 import { PluginResultStatus } from './PluginResultStatus';
 import { ResultBody } from './ResultBody';
 import { targetOf } from './model';
@@ -11,7 +12,7 @@ import { usePluginResult } from './usePluginResult';
 const TONES: Record<string, PillTone> = { ready: 'good', indexing: 'warn', failed: 'danger', unsupported: 'muted' };
 
 /** Lazy `plugin-result` review tab, in its own chunk: draws one result of a plugin Analysis. */
-function PluginResultPage({ tab }: { tab: ReviewTabEntry }) {
+function ResultPage({ tab }: { tab: ReviewTabEntry }) {
   const target = targetOf(tab);
   const [resource, reload] = usePluginResult(target);
   // The body is never remounted, so it can take focus when the button that was focused goes away.
@@ -53,6 +54,12 @@ function PluginResultPage({ tab }: { tab: ReviewTabEntry }) {
       </div>
     </section>
   );
+}
+
+/** An analysis that runs only when asked (#319) has its own page; every other result loads at once. */
+function PluginResultPage({ tab }: { tab: ReviewTabEntry }) {
+  const target = targetOf(tab);
+  return tab.onDemand && target ? <OnDemandPage tab={tab} target={target} /> : <ResultPage tab={tab} />;
 }
 
 export default PluginResultPage;

@@ -23,7 +23,7 @@ use crate::{
     agents::{self, RunContext, Workdir},
     error::ApiError,
     model_service::{Snapshot, project_root},
-    routes::review::configured_project,
+    projects::configured_project,
     verify::{AgentSource, Candidate, VerifyEnv, verify},
 };
 
@@ -52,6 +52,7 @@ impl AgentSource for RouteAgents {
     {
         Box::pin(async move {
             let context = RunContext {
+                must_be_gated: false,
                 cwd: Some(Workdir::TaskWorktree(worktree.to_path_buf())),
                 tools: Vec::new(),
                 telemetry_key: "verify",

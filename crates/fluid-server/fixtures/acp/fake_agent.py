@@ -16,6 +16,12 @@ Modes:
             file exists (answers) or session/cancel arrives (writes the marker, cancels). The test
             plays the MCP bridge by calling the delegate route itself.
   mcp       answers with the `mcpServers` its session/new declared, as JSON in the one message
+  review    an AI review agent that advertises the session modes `default` and `auto` (like Claude, it
+            starts in `auto`); it answers `{"findings": [], "probe": {...}}` where the probe says what it
+            saw: its cwd, whether CARGO_MANIFEST_DIR reached its environment, the mode it was left in and
+            the prompt it received
+  review-bare   the same agent without any session mode (like opencode)
+            Both take an optional ARG1: a marker file that gets a line when a prompt reaches the agent.
   hold      a team member: ARG1 is a gate file, ARG2 a log file, ARG3 a cancel marker file. It logs
             `start`, waits for the gate file or session/cancel, then logs `end` (or `cancelled`).
 
@@ -32,6 +38,8 @@ SESSION = "sess-1"
 model_set = None
 session_new = {}
 next_id = [100]
+current_mode = ["auto"]
+last_prompt = [""]
 
 
 def send(message):
@@ -207,7 +215,16 @@ def prompt_hold(request_id):
     finish(request_id, answer_json("held ok"))
 
 
-PROMPTS = {"mcp": prompt_mcp, "lead": prompt_lead, "hold": prompt_hold, "full": prompt_full, "fs": prompt_fs, "question": prompt_question,
+def prompt_review(request_id):
+    if args:  # ARG1 is a marker file: a prompt that reached the agent leaves a line in it
+        with open(args[0], "a") as handle:
+            handle.write("prompt\n")
+    probe = {"cwd": os.path.realpath(os.getcwd()), "secret": os.environ.get("CARGO_MANIFEST_DIR"),
+             "mode": current_mode[0], "prompt": last_prompt[0]}
+    finish(request_id, json.dumps({"findings": [], "probe": probe}))
+
+
+PROMPTS = {"review": prompt_review, "review-bare": prompt_review, "mcp": prompt_mcp, "lead": prompt_lead, "hold": prompt_hold, "full": prompt_full, "fs": prompt_fs, "question": prompt_question,
            "cancel": prompt_cancel}
 
 for line in sys.stdin:
@@ -223,13 +240,21 @@ for line in sys.stdin:
         if mode == "silent":
             sys.exit(0)
         session_new = message["params"]
-        reply(request_id, {"sessionId": SESSION, "configOptions": [{
+        modes = {}
+        if mode == "review":
+            modes = {"modes": {"currentModeId": "auto", "availableModes": [
+                {"id": "default", "name": "Manual"}, {"id": "auto", "name": "Auto"}]}}
+        reply(request_id, {**modes, "sessionId": SESSION, "configOptions": [{
             "id": "model", "name": "Model", "category": "model", "type": "select",
             "currentValue": "default-model",
             "options": [{"value": "default-model", "name": "Default"},
                         {"value": "opus-id", "name": "Opus"}]}]})
+    elif method == "session/set_mode":
+        current_mode[0] = message["params"]["modeId"]
+        reply(request_id, {})
     elif method == "session/set_config_option":
         model_set = message["params"]["value"]
         reply(request_id, {"configOptions": []})
     elif method == "session/prompt":
+        last_prompt[0] = "".join(block.get("text", "") for block in message["params"].get("prompt", []))
         PROMPTS[mode](request_id)

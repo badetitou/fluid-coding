@@ -189,6 +189,8 @@ export const pluginFindingsSchema = z
     shown: count,
     total: count,
     rules: z.array(z.object({ rule: z.string().min(1), shown: count, total: count })),
+    // What the producer dropped before the answer (the AI review states every drop).
+    dropped: z.object({ ungrounded: count, unknownRule: count, duplicates: count, malformed: count }).optional(),
   })
   .superRefine((answer, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: 'custom', message });

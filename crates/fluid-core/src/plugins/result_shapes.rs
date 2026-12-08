@@ -245,6 +245,22 @@ pub struct RuleCount {
     pub total: u32,
 }
 
+/// What a producer left out of a `findings` answer and why. Nothing is dropped silently: every
+/// finding the producer got is either listed, counted in `total`, or counted here.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct FindingsDropped {
+    /// The anchor is not on a line of the change.
+    pub ungrounded: u32,
+    /// The rule is not in the producer's closed taxonomy.
+    pub unknown_rule: u32,
+    /// Same rule, anchor and message as a finding already kept.
+    pub duplicates: u32,
+    /// Not a finding at all: a missing or mistyped field, or an empty message.
+    pub malformed: u32,
+}
+
 /// Shape `findings`: annotations with their source rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -257,4 +273,8 @@ pub struct PluginFindings {
     pub shown: u32,
     pub total: u32,
     pub rules: Vec<RuleCount>,
+    /// What the producer dropped before the answer. Absent when the producer does not report it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub dropped: Option<FindingsDropped>,
 }

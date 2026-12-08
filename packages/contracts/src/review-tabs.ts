@@ -28,6 +28,8 @@ export const reviewTabSchema = z.object({
   version: z.string().min(1),
   source: pluginSourceSchema,
   bound: z.boolean(),
+  /** The analysis it reads runs only when the reviewer asks: the tab shows an idle state and a Run action. */
+  onDemand: z.boolean().optional(),
   renderer: reviewTabKindSchema.optional(),
   binding: viewBindingSchema.optional(),
   unboundReason: z.string().optional(),

@@ -82,6 +82,7 @@ pub(crate) async fn intake(
     normalize_set(&mut request.current_set).map_err(ApiError::bad_request)?;
     let tools = agents::tool_servers::for_active_project(&state).await?;
     let context = agents::RunContext {
+        must_be_gated: false,
         cwd: active_workspace(&state).await.map(agents::Workdir::Project),
         tools,
         telemetry_key: request

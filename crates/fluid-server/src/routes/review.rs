@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     error::ApiError,
+    projects::configured_project,
     review::{self, ReviewTarget},
     workspace,
 };
@@ -134,16 +135,6 @@ fn resolve(
         .review_worktree(project, branch)
         .map(Resolved::Worktree)
         .map_err(ApiError::bad_request)
-}
-
-pub(crate) async fn configured_project(state: &AppState) -> Result<fluid_core::Project, ApiError> {
-    let registry = state.inner.projects.read().await;
-    if !registry.is_configured() {
-        return Err(ApiError::bad_request("no configured project to review"));
-    }
-    registry
-        .active()
-        .ok_or_else(|| ApiError::internal("configured project has no active entry"))
 }
 
 async fn current_state(state: &AppState) -> Result<ReviewStateView, ApiError> {

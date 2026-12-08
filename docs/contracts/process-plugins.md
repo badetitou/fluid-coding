@@ -88,6 +88,11 @@ the process once); a plugin that does not answer stays unbound. These are the na
 - The answer is `{ state, data }`: `state` is `indexing`, `ready`, `unsupported` or `failed`; `data` is
   the plugin's own JSON. While the Model is indexing or failed, the kernel answers the state itself
   (`data` null, or `{ code, message }` when failed) and does not start the plugin.
+- Two more states exist for an analysis that runs only when the reviewer asks (`on-demand`, built-in only
+  today: `ai-review.findings`, ADR-0066 "AI review"): `idle` (nothing computed yet) and `running` (a run
+  is going), both with `data` `{ agent, notice, limits }`. A `process` or `wasm` plugin does not answer
+  them: the kernel never starts one on its own request, and `POST .../run` and `POST .../cancel` are
+  refused for a plugin that is not on demand (422).
 
 The kernel serves it at `GET /api/analysis/{id}/{result}` as that `{ state, data }` object.
 

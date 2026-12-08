@@ -22,7 +22,7 @@ use fluid_core::{
 use fluid_index::{LoadedReviewState, ReviewStateError};
 use serde_json::json;
 
-use crate::{AppState, error::ApiError, routes::review::configured_project, time};
+use crate::{AppState, error::ApiError, projects::configured_project, time};
 
 /// The active review target as the state sees it.
 struct Target {

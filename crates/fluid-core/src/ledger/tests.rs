@@ -55,6 +55,7 @@ fn answer(findings: Vec<Finding>) -> PluginFindings {
         total,
         rules: vec![],
         findings,
+        dropped: None,
     }
 }
 

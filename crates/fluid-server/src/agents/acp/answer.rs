@@ -137,6 +137,9 @@ pub(in crate::agents) fn answer_response(
     config: &AcpConfig,
 ) -> AgentResponse {
     if let Ok(value) = parse_json(answer, &config.plugin_id)
+        // A `findings` list (the AI review's answer, #319) is the caller's own contract: the text goes
+        // to it whole, whether the agent wrapped it in `messages` fields or not.
+        && value.get("findings").is_none()
         && (value.get("messages").is_some() || value.get("patches").is_some())
         && let Ok(response) = to_agent_response(&value, request, &config.provider_id)
     {

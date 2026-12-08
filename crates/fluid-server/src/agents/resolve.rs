@@ -33,6 +33,8 @@ pub(crate) struct RunContext<'a> {
     pub(crate) telemetry_key: &'a str,
     /// A model chosen in the chat applies to this run only; the saved choice is the fallback.
     pub(crate) model: Option<&'a str>,
+    /// A review run: the agent must be confined, or the run is refused (see `AcpConfig::must_be_gated`).
+    pub(crate) must_be_gated: bool,
 }
 
 /// Why no agent could be resolved. Each is a refusal before anything spawns, never a panic.
@@ -148,6 +150,7 @@ pub(crate) fn resolve(
         telemetry: RunTelemetry::new(settings, endpoint_port(), context.telemetry_key),
         run_key: None,
         tool_servers: context.tools,
+        must_be_gated: context.must_be_gated,
     };
     Ok(Arc::new(ConfiguredAgent::new(manifest, config)))
 }
@@ -189,6 +192,7 @@ pub(crate) async fn for_run(
 /// worktree. The agent itself is resolved again, with its cwd, once the worktree exists.
 pub(crate) async fn check_default(state: &crate::AppState) -> Result<(), AgentError> {
     let context = RunContext {
+        must_be_gated: false,
         cwd: None,
         tools: Vec::new(),
         telemetry_key: "",

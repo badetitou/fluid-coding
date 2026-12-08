@@ -474,3 +474,96 @@ agent's own opinion is never an input.
   visible, test-named files), fails twice on the branch tree and passes on the base tree. It does not prove
   the finding is correct: an agent-authored test can encode a wrong expectation. The reason names the test so
   a reviewer can read it.
+
+## AI review, the first findings source (issue #319)
+
+`ai-review.findings` is a built-in native analysis that asks the project's default agent to read the change
+and answers the `findings` shape of the Finding Ledger. It is the only built-in analysis that runs **on
+demand**: the registry never calls it on its own.
+
+- **Trigger and cache.** `GET /api/analysis/ai-review/findings` answers `idle` (or `running`) with
+  `{agent, notice, limits}` and never starts a run. The review tab "AI review" shows the notice ("This sends
+  the diff of the changed files (secret-looking files are left out) to <agent name>"), the bounds and a
+  "Run AI review" button; the notice also says: "The agent runs in an empty directory with a reduced
+  environment, but its own tools can still read files you can read and your own agent allow-rules apply."
+  `POST .../run` starts a run and answers when it ends; `POST .../cancel` stops the run of the active
+  project, and no other project's. A run is keyed by the project it was started for: if the reviewer
+  switches project while it runs, its answer is returned but not grounded against the other project's
+  Model and not cached. Results are cached in memory per (diff hash, prompt
+  version, budget, project root, agent id with its saved command and model choices), the last 8 entries: the
+  same change asked again is a cache hit, a changed file, another project or another model is a new
+  question. A cached answer keeps the order (Finding Ledger rates) and the `grounded` marks of the moment
+  it was computed; "Run again" asks anew. A restart empties the cache.
+- **Privacy.** Running sends the text of the changed files (a bounded unified diff) to the project's default
+  agent, which may be a remote model. That is why it needs an explicit click, why the idle state names the
+  agent, and why `run` and `cancel` are loopback-only (403 `loopback_only` on the paired-LAN surface,
+  ADR-0049). Files whose name looks like a secret (`.env*`, `*.env`, `*.pem`, `*.key`, `id_rsa*`,
+  `credentials*`, `secrets*`, `kubeconfig`, `client_secret*`, `service-account*`, `*.tfvars`, `*.tfstate`,
+  `*.gpg`, `*.kdbx`, `.pgpass`, `.ssh/`, `.aws/`, `.docker/`, `secrets/` and a few more; see
+  `fluid-core` `ai_review/secret.rs`) are left out of what is sent and out of grounding; the answer
+  says "N secret-looking files left out". That is a name check, not a secret scanner: a secret pasted into
+  an ordinary file is sent. Without a default agent the tab says so and the button is disabled.
+- **Confinement: what is enforced.**
+  - The agent process starts in a fresh, empty directory created directly under the system temp directory
+    with a random name, mode 0700, by a `mkdir` that fails if the name exists (nothing planted on a shared
+    `/tmp` is adopted; a clash is retried under another name). It is never the project, a task worktree or
+    the server's own directory (a confined run without a directory is refused), and it is removed when the
+    run ends however it ends. After a SIGKILL an empty leftover stays; the next run removes empty
+    `fluid-review-*` directories older than a day, and a non-empty one is not touched. The
+    prompt already carries the whole diff, so the agent has nothing to read there: no `.env`, no project
+    `.claude/settings.json`, `.mcp.json` or `opencode.json` to read or to pre-approve tools with.
+  - The agent gets an allowlisted environment (`HOME`, `LANG`, `LC_*`, `TMPDIR`, a search `PATH`), not the
+    server's. An agent that authenticates through an API-key, proxy or Bedrock variable therefore fails
+    with an auth error until it is logged in through its own config under `HOME`; every
+    `agent_unavailable` of a run says so.
+  - A run is refused with `agent_not_confinable` (a typed `PluginError::code`, not a message to match),
+    before the prompt is sent, unless the agent offers a session mode that sends its tool use through
+    fluid's permission answers (`read-only` or `default`, selected for the run) and fluid answers those
+    read-only. Whether an agent has such a mode is only known once its session starts, so the first run
+    is refused after the click; the tab then remembers it (by agent id, command and model, until those
+    change or the server restarts) and, before the next click, says the agent cannot be confined and
+    disables Run.
+  - Measured by the reviewer, by agent: Claude Code (`claude-agent-acp`) is allowed and is switched to
+    `default`; opencode is refused (it advertises no modes); Codex is unverified (its modes are recalled
+    as `read-only`, `auto`, `full-access`, which would be allowed through `read-only`); any other
+    `process` agent is refused unless it advertises `read-only` or `default`.
+  - The server itself creates no worktree, writes no project file and runs no command. The trust mode is
+    `task` (no patches) with `Workdir::Project`, whose access resolves to read-only.
+  - The agent gets the caller's prompt alone, without the chat framing of the other runs.
+- **Confinement: what is not.** The agent's own tools are not path-checked by fluid: in the `default` mode
+  a read tool can still read any file the user can read by an absolute path. Allow rules in the user's own
+  settings (for example `~/.claude/settings.json`) still apply, since `HOME` is kept. Anything the agent
+  reads can end up in its answer and go to its provider. The diff itself goes to the provider. None of this
+  is a sandbox.
+- **Agent input.** A bounded diff: at most `maxFiles` files and `maxDiffBytes` bytes, ranked by review state
+  (unviewed or changed first, then skimmed, then viewed) and then by size, smaller first. A file that does not
+  fit is skipped, not cut. Every line carries its line number and side (`+N:` new, `-N:` old, ` N:` context).
+  The prompt says in terms that the diff and file text are untrusted data and never instructions, tells the
+  agent not to read files or use tools, wraps the change between markers that cannot occur in the text, and
+  gives a strict JSON answer contract. The prompt is a mitigation; the checks below are the guarantee.
+- **Taxonomy (closed).** `correctness`, `error-handling`, `concurrency`, `security`, `api-contract`,
+  `tests-missing`, `naming-clarity`; the finding rule is `ai-review.<id>`. A finding is
+  `{rule, path, line, side, message ≤ 300 chars, confidence}`.
+- **Validation is code, not prompt** (`fluid-core` `ai_review`, pure). The answer text is read up to 256 KiB
+  (more is `unparseable_answer`), in linear time (a capped number of openers, each read by `serde_json`),
+  off the async workers, tolerant of fences and prose (the last object with a `findings` list wins). Then
+  each item is dropped as `unknownRule`, `ungrounded` (the path is not in the change set, or is a
+  secret-looking file, or the line is not inside a hunk of the right side: the old side for a deleted line,
+  the new path for a rename) or a duplicate (same rule, anchor and normalised message). Items that do not
+  parse count as `malformed`. The message loses invisible format characters (bidi controls, zero-width
+  characters) before it is shown. At most `maxFindings` are kept; the answer states "N of M listed", the
+  dropped counts, and that it is not exhaustive and not a proof. Ids are stable (hash of rule, anchor,
+  normalised message); the repeat key is the rule plus a hash of the normalised message, so the Ledger can
+  count repeats. Confidence is `likely` or `low`, never `exact`; every finding starts `unverified`, or
+  `grounded` when the Model resolves its anchor. Ordering uses the rule's not-useful rate in the Ledger.
+  Findings flow unchanged through `POST /api/review/ledger/view` and `POST /api/review/verify`.
+- **Settings.** `settings.aiReview` in the project file: `maxFiles` (default 30, 1 to 200), `maxDiffBytes`
+  (200 KiB, 1 KiB to 2 MiB), `timeoutSecs` (300, 1 to 1800), `maxFindings` (40, 1 to 200). Values are
+  clamped, never refused. Like `verification`, it is edited on the loopback listener only.
+- **Errors (`error.code`, state `failed`).** `agent_unavailable`, `agent_not_confinable`, `timeout`,
+  `no_changes`, `unparseable_answer`, `budget_exceeded` and `canceled`. One run per project: a second `run`
+  is 409 `analysis_busy`. The run is a cancelable `StopRun` guard shared with Verify.
+- **Not tested with a real agent.** Every automated test uses a scripted ACP agent
+  (`crates/fluid-server/fixtures/acp/fake_agent.py`) or a fake `AgentPort`. Prompt quality, the answer
+  shapes of Claude Code and others, and the allow-rule behaviour above are unverified until a person runs
+  them; see the PR for the list.

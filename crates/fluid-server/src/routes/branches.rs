@@ -8,7 +8,6 @@ use axum::{
 use fluid_core::{BranchDeleted, DeletePreview};
 use serde::{Deserialize, Serialize};
 
-use super::review;
 use crate::{AppState, error::ApiError, workspace};
 
 #[derive(Debug, Deserialize)]
@@ -68,7 +67,7 @@ pub(crate) async fn preview(
     State(state): State<AppState>,
     Query(query): Query<BranchQuery>,
 ) -> Result<Json<DeletePreviewView>, ApiError> {
-    let project = review::configured_project(&state).await?;
+    let project = crate::projects::configured_project(&state).await?;
     let base = state.workspace().await.base.clone();
     let repository = state.repository().await?;
     let preview = tokio::task::spawn_blocking(move || {
@@ -84,7 +83,7 @@ pub(crate) async fn delete(
     State(state): State<AppState>,
     Json(request): Json<DeleteRequest>,
 ) -> Result<Json<DeletedView>, ApiError> {
-    let project = review::configured_project(&state).await?;
+    let project = crate::projects::configured_project(&state).await?;
     Ok(Json(
         remove_branch(&state, &project, &request.branch)
             .await?

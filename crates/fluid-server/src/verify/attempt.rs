@@ -68,8 +68,9 @@ fn opaque(n: usize) -> String {
     format!("{n}-{:016x}", hasher.finish())
 }
 
-/// Stops the agent's run when the attempt ends early, so no agent process outlives it.
-struct StopRun(String);
+/// Stops the agent's run when the attempt ends early, so no agent process outlives it. The AI review
+/// (#319) uses it too: the same guard, the same stop, the same "no process outlives the request".
+pub(crate) struct StopRun(pub(crate) String);
 
 impl Drop for StopRun {
     fn drop(&mut self) {

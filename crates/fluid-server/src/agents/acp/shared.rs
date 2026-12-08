@@ -3,7 +3,10 @@
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, PoisonError, atomic::AtomicU64},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
 };
 
 use agent_client_protocol::v1::schema::StopReason;
@@ -25,6 +28,8 @@ pub(super) struct Shared {
     pub(super) inbox: Arc<AsyncMutex<questions::Inbox>>,
     pub(super) cancelled: watch::Receiver<bool>,
     pub(super) next_question: Arc<AtomicU64>,
+    /// Set when a run that must be gated met an agent that cannot be (see `AcpConfig::must_be_gated`).
+    pub(super) unconfined: Arc<AtomicBool>,
 }
 
 impl Shared {
@@ -44,7 +49,16 @@ impl Shared {
             inbox: Arc::new(AsyncMutex::new(inbox)),
             cancelled,
             next_question: Arc::default(),
+            unconfined: Arc::default(),
         }
+    }
+
+    pub(super) fn refuse_unconfined(&self) {
+        self.unconfined.store(true, Ordering::SeqCst);
+    }
+
+    pub(super) fn was_unconfined(&self) -> bool {
+        self.unconfined.load(Ordering::SeqCst)
     }
 
     pub(super) fn emit(&self, event: AgentEvent) {

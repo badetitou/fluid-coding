@@ -27,7 +27,7 @@ use super::{
     process::Pipes,
     shared::{Shared, Turn},
 };
-use crate::agents::tool_servers::McpServerSpec;
+use crate::agents::{access::Access, tool_servers::McpServerSpec};
 
 /// The capabilities fluid declares: file reads and writes it serves itself, and form questions. No
 /// terminal: shell execution stays with the agent.
@@ -48,6 +48,7 @@ pub(super) async fn converse(
     prompt: String,
     model_wanted: Option<String>,
     servers: Vec<McpServerSpec>,
+    must_be_gated: bool,
 ) -> Result<Turn, agent_client_protocol::Error> {
     let transport = ByteStreams::new(stdin.compat_write(), stdout.compat());
     let on_update = shared.clone();
@@ -133,6 +134,15 @@ pub(super) async fn converse(
                 .await?;
             let id = session.session_id.clone();
             main.emit(AgentEvent::Session(id.to_string()));
+            // A run that must be gated is refused, before any prompt, by an agent that cannot be.
+            if must_be_gated
+                && !(main.access == Access::ReadOnly
+                    && mode::is_gated(session.modes.as_ref(), main.access))
+            {
+                main.refuse_unconfined();
+                return Err(agent_client_protocol::Error::invalid_params()
+                    .data("the agent offers no mode that asks fluid before it acts"));
+            }
             // Before any prompt: an agent in a self-deciding mode must ask fluid first (ADR-0040).
             if let Some(mode) = mode::select(session.modes.as_ref(), main.access) {
                 cx.send_request(SetSessionModeRequest::new(id.clone(), mode))

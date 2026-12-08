@@ -129,12 +129,23 @@ export const verificationSettingsSchema = z.object({
 });
 export type VerificationSettings = z.infer<typeof verificationSettingsSchema>;
 
+// AI review (#319): the budget of one run, in the project config only (loopback edits). Bounds mirror
+// fluid_core::ai_review (`MAX_*`); the server clamps again.
+export const aiReviewSettingsSchema = z.object({
+  maxFiles: z.number().int().min(1).max(200).optional(),
+  maxDiffBytes: z.number().int().min(1024).max(2097152).optional(),
+  timeoutSecs: z.number().int().min(1).max(1800).optional(),
+  maxFindings: z.number().int().min(1).max(200).optional(),
+});
+export type AiReviewSettings = z.infer<typeof aiReviewSettingsSchema>;
+
 export const projectSettingsSchema = z.object({
   defaultTrust: projectTrustSchema.default('task'),
   plugins: z.array(nonBlank).default([]),
   tags: z.array(nonBlank).default([]),
   taskProviders: z.array(nonBlank).default([]),
   verification: verificationSettingsSchema.optional(),
+  aiReview: aiReviewSettingsSchema.optional(),
 });
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 

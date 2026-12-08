@@ -69,6 +69,7 @@ pub(super) fn request(trust: TrustMode, conversation: Option<&str>) -> AgentRequ
 pub(super) fn config(mode: &str, extra: &[&str], dir: Option<Workdir>) -> AcpConfig {
     let command = [&["python3", FAKE, mode][..], extra].concat().join(" ");
     AcpConfig {
+        must_be_gated: false,
         plugin_id: "fluid".into(),
         provider_id: "fake-acp".into(),
         label: "Fake ACP".into(),

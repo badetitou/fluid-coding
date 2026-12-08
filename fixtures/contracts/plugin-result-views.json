@@ -871,6 +871,50 @@
       }
     },
     {
+      "name": "findings from the AI review with dropped counts",
+      "shape": "findings",
+      "data": {
+        "view": "findings",
+        "scope": "AI review of 12 of 30 changed files (the rest did not fit the budget): 1 of 3 findings listed. Dropped: 4 ungrounded, 2 unknown rule, 1 duplicates, 0 malformed. A model's reading of the diff: not exhaustive, not a proof.",
+        "findings": [
+          {
+            "id": "ai-review:3f9a1c0b7d2e4a55",
+            "path": "src/session/rotate.ts",
+            "side": "new",
+            "line": 31,
+            "kind": "chip",
+            "label": "Expired session is rotated, not rejected",
+            "confidence": "likely",
+            "approximate": false,
+            "source": "ai-review",
+            "rule": "ai-review.correctness",
+            "ruleSummary": "The code does not do what it appears meant to do",
+            "state": "unverified",
+            "repeatKey": "ai-review.correctness:9b2e51c07a44d3f1"
+          }
+        ],
+        "shown": 1,
+        "total": 3,
+        "rules": [
+          { "rule": "ai-review.correctness", "shown": 1, "total": 3 }
+        ],
+        "dropped": { "ungrounded": 4, "unknownRule": 2, "duplicates": 1, "malformed": 0 }
+      }
+    },
+    {
+      "name": "findings with a negative dropped count",
+      "shape": "tree",
+      "data": {
+        "view": "findings",
+        "scope": "AI review",
+        "findings": [],
+        "shown": 0,
+        "total": 0,
+        "rules": [],
+        "dropped": { "ungrounded": -1, "unknownRule": 0, "duplicates": 0, "malformed": 0 }
+      }
+    },
+    {
       "name": "findings none found",
       "shape": "findings",
       "data": {

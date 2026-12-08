@@ -41,7 +41,13 @@ pub(super) fn spawn(
     // A run leads its own process group, so stopping it can end the tools the agent started as well.
     let args: Vec<String> = argv.iter().skip(1).cloned().collect();
     let cwd = config.cwd.as_ref().map(|workdir| workdir.path());
-    let mut command = piped_command(program, &args, cwd, Env::Inherit);
+    // A confined review run never hands the server's environment (tokens, keys) to the agent's own tools.
+    let env = if config.must_be_gated {
+        Env::Allowlist
+    } else {
+        Env::Inherit
+    };
+    let mut command = piped_command(program, &args, cwd, env);
     let telemetry = crate::telemetry::RunTelemetry {
         traceparent: crate::telemetry::traceparent(&super::run_seed(request)),
         ..config

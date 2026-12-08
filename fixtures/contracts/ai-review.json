@@ -1,0 +1,60 @@
+{
+  "note": "The on-demand AI review (#319, ADR-0066 'AI review'): the idle and running states of an on-demand analysis, its typed failures, and the `aiReview` project settings. Read by fluid-core (`ai_review/fixture_tests.rs`) and by packages/contracts (`ai-review.test.ts`). The findings answer itself is the 'findings from the AI review with dropped counts' case of plugin-result-views.json.",
+  "idle": {
+    "state": "idle",
+    "data": {
+      "agent": "Claude Code",
+      "notice": "This sends the diff of the changed files (secret-looking files are left out) to Claude Code. The agent runs in an empty directory with a reduced environment, but its own tools can still read files you can read and your own agent allow-rules apply.",
+      "limits": [
+        { "label": "Files", "value": "30" },
+        { "label": "Diff", "value": "200 KiB" },
+        { "label": "Timeout", "value": "300 s" },
+        { "label": "Findings", "value": "40" }
+      ]
+    }
+  },
+  "idleWithoutAgent": {
+    "state": "idle",
+    "data": {
+      "agent": null,
+      "notice": "No agent can run, so the review cannot start: No default agent. Choose one in Settings → General, then save.",
+      "limits": [{ "label": "Files", "value": "30" }]
+    }
+  },
+  "running": {
+    "state": "running",
+    "data": {
+      "agent": "Claude Code",
+      "notice": "This sends the diff of the changed files (secret-looking files are left out) to Claude Code. The agent runs in an empty directory with a reduced environment, but its own tools can still read files you can read and your own agent allow-rules apply.",
+      "limits": [{ "label": "Timeout", "value": "300 s" }]
+    }
+  },
+  "failures": [
+    { "code": "agent_unavailable", "message": "The agent could not run: no network" },
+    { "code": "timeout", "message": "The agent did not answer within 300 seconds." },
+    { "code": "no_changes", "message": "There are no changed lines to review (files that look like secrets are never sent)." },
+    { "code": "unparseable_answer", "message": "The agent's answer could not be read: no JSON object with a `findings` list was found in it" },
+    { "code": "budget_exceeded", "message": "The smallest changed file is 5000 bytes of diff, over the budget of 1024 bytes." },
+    { "code": "canceled", "message": "The review was stopped." },
+    { "code": "agent_not_confinable", "message": "This agent cannot be confined for review; choose another agent in Settings → General. Nothing was sent." }
+  ],
+  "settings": {
+    "valid": [
+      {},
+      { "maxFiles": 5 },
+      { "maxFiles": 200, "maxDiffBytes": 2097152, "timeoutSecs": 1800, "maxFindings": 200 }
+    ],
+    "invalid": [
+      { "maxFiles": 0 },
+      { "maxFiles": 201 },
+      { "maxDiffBytes": 10 },
+      { "timeoutSecs": 1801 },
+      { "maxFindings": 1.5 }
+    ],
+    "defaults": { "maxFiles": 30, "maxDiffBytes": 204800, "timeoutSecs": 300, "maxFindings": 40 },
+    "clamped": {
+      "input": { "maxFiles": 9999, "maxDiffBytes": 5, "timeoutSecs": 0, "maxFindings": 7 },
+      "budget": { "maxFiles": 200, "maxDiffBytes": 1024, "timeoutSecs": 1, "maxFindings": 7 }
+    }
+  }
+}
