@@ -8,6 +8,7 @@
 mod cache;
 #[cfg(test)]
 mod confinement_tests;
+mod idle;
 mod inputs;
 mod plugin;
 #[cfg(test)]
@@ -18,7 +19,11 @@ mod run_tests;
 mod scratch;
 mod service;
 #[cfg(test)]
+mod switch_tests;
+#[cfg(test)]
 mod test_agent;
+#[cfg(test)]
+mod wiring_tests;
 
 pub(crate) use plugin::{AiReviewPlugin, ai_review_manifest};
 pub(crate) use service::AiReviewService;

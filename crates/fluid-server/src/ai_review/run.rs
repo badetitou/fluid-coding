@@ -36,6 +36,10 @@ pub(super) struct Run<'a> {
     pub(super) cancel: CancellationToken,
 }
 
+/// Said with every failure of the agent turn: the likeliest cause of a login problem is the environment
+/// the review gives it.
+const MINIMAL_ENVIRONMENT: &str = "The review runs the agent with a minimal environment (HOME, LANG, TMPDIR, PATH); log in through the agent's own config (API-key, proxy and Bedrock environment variables are not passed).";
+
 /// The agent's answer as one text: its messages, in order.
 fn answer_text(messages: &[String]) -> String {
     messages.join("\n")
@@ -66,10 +70,14 @@ pub(super) async fn review(run: Run<'_>) -> Result<PluginFindings, AiReviewError
     let response = match turn {
         Err(_) => return Err(AiReviewError::Timeout(run.budget.timeout_secs)),
         Ok(_) if run.cancel.is_cancelled() => return Err(AiReviewError::Canceled),
-        Ok(Err(error)) if error.message == NOT_CONFINABLE => {
+        Ok(Err(error)) if error.code == Some(NOT_CONFINABLE) => {
             return Err(AiReviewError::AgentNotConfinable);
         }
-        Ok(Err(error)) => return Err(AiReviewError::AgentUnavailable(error.to_string())),
+        Ok(Err(error)) => {
+            return Err(AiReviewError::AgentUnavailable(format!(
+                "{error}. {MINIMAL_ENVIRONMENT}"
+            )));
+        }
         Ok(Ok(response)) => response,
     };
     // The scan is bounded (256 KiB, a capped number of openers) but is CPU work: off the async workers.

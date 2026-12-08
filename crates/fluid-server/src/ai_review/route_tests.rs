@@ -64,7 +64,7 @@ async fn opening_the_tab_asks_nothing_and_says_where_the_diff_would_go() {
     assert_eq!(body["data"]["agent"], "Fake agent (offline)");
     assert_eq!(
         body["data"]["notice"],
-        "This sends the diff of the changed files (secret-looking files are left out) to Fake agent (offline)."
+        "This sends the diff of the changed files (secret-looking files are left out) to Fake agent (offline). The agent runs in an empty directory with a reduced environment, but its own tools can still read files you can read and your own agent allow-rules apply."
     );
     assert_eq!(
         body["data"]["limits"][0],

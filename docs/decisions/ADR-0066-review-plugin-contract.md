@@ -484,8 +484,12 @@ demand**: the registry never calls it on its own.
 - **Trigger and cache.** `GET /api/analysis/ai-review/findings` answers `idle` (or `running`) with
   `{agent, notice, limits}` and never starts a run. The review tab "AI review" shows the notice ("This sends
   the diff of the changed files (secret-looking files are left out) to <agent name>"), the bounds and a
-  "Run AI review" button. `POST .../run` starts a run and answers when it ends; `POST .../cancel` stops the
-  run of the active project, and no other project's. Results are cached in memory per (diff hash, prompt
+  "Run AI review" button; the notice also says: "The agent runs in an empty directory with a reduced
+  environment, but its own tools can still read files you can read and your own agent allow-rules apply."
+  `POST .../run` starts a run and answers when it ends; `POST .../cancel` stops the run of the active
+  project, and no other project's. A run is keyed by the project it was started for: if the reviewer
+  switches project while it runs, its answer is returned but not grounded against the other project's
+  Model and not cached. Results are cached in memory per (diff hash, prompt
   version, budget, project root, agent id with its saved command and model choices), the last 8 entries: the
   same change asked again is a cache hit, a changed file, another project or another model is a new
   question. A cached answer keeps the order (Finding Ledger rates) and the `grounded` marks of the moment
@@ -493,22 +497,36 @@ demand**: the registry never calls it on its own.
 - **Privacy.** Running sends the text of the changed files (a bounded unified diff) to the project's default
   agent, which may be a remote model. That is why it needs an explicit click, why the idle state names the
   agent, and why `run` and `cancel` are loopback-only (403 `loopback_only` on the paired-LAN surface,
-  ADR-0049). Files whose name looks like a secret (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `credentials*`,
-  `secrets*`, `.ssh/`, `.aws/` and a few more) are left out of what is sent and out of grounding; the answer
+  ADR-0049). Files whose name looks like a secret (`.env*`, `*.env`, `*.pem`, `*.key`, `id_rsa*`,
+  `credentials*`, `secrets*`, `kubeconfig`, `client_secret*`, `service-account*`, `*.tfvars`, `*.tfstate`,
+  `*.gpg`, `*.kdbx`, `.pgpass`, `.ssh/`, `.aws/`, `.docker/`, `secrets/` and a few more; see
+  `fluid-core` `ai_review/secret.rs`) are left out of what is sent and out of grounding; the answer
   says "N secret-looking files left out". That is a name check, not a secret scanner: a secret pasted into
   an ordinary file is sent. Without a default agent the tab says so and the button is disabled.
 - **Confinement: what is enforced.**
-  - The agent process starts in a fresh, empty, private directory under the system temp directory, never in
-    the project or a task worktree, and the directory is removed when the run ends however it ends. The
+  - The agent process starts in a fresh, empty directory created directly under the system temp directory
+    with a random name, mode 0700, by a `mkdir` that fails if the name exists (nothing planted on a shared
+    `/tmp` is adopted; a clash is retried under another name). It is never the project, a task worktree or
+    the server's own directory (a confined run without a directory is refused), and it is removed when the
+    run ends however it ends. After a SIGKILL an empty leftover stays; the next run removes empty
+    `fluid-review-*` directories older than a day, and a non-empty one is not touched. The
     prompt already carries the whole diff, so the agent has nothing to read there: no `.env`, no project
     `.claude/settings.json`, `.mcp.json` or `opencode.json` to read or to pre-approve tools with.
   - The agent gets an allowlisted environment (`HOME`, `LANG`, `LC_*`, `TMPDIR`, a search `PATH`), not the
-    server's. An agent that authenticates through an API-key variable therefore fails with an auth error
-    until it is logged in through its own config under `HOME`.
-  - A run is refused with `agent_not_confinable`, before the prompt is sent, unless the agent offers a
-    session mode that sends its tool use through fluid's permission answers (`read-only` or `default`,
-    selected for the run) and fluid answers those read-only. Claude Code offers `default`. An agent
-    without such a mode (opencode today) cannot be used for the review; the tab says so and nothing is sent.
+    server's. An agent that authenticates through an API-key, proxy or Bedrock variable therefore fails
+    with an auth error until it is logged in through its own config under `HOME`; every
+    `agent_unavailable` of a run says so.
+  - A run is refused with `agent_not_confinable` (a typed `PluginError::code`, not a message to match),
+    before the prompt is sent, unless the agent offers a session mode that sends its tool use through
+    fluid's permission answers (`read-only` or `default`, selected for the run) and fluid answers those
+    read-only. Whether an agent has such a mode is only known once its session starts, so the first run
+    is refused after the click; the tab then remembers it (by agent id, command and model, until those
+    change or the server restarts) and, before the next click, says the agent cannot be confined and
+    disables Run.
+  - Measured by the reviewer, by agent: Claude Code (`claude-agent-acp`) is allowed and is switched to
+    `default`; opencode is refused (it advertises no modes); Codex is unverified (its modes are recalled
+    as `read-only`, `auto`, `full-access`, which would be allowed through `read-only`); any other
+    `process` agent is refused unless it advertises `read-only` or `default`.
   - The server itself creates no worktree, writes no project file and runs no command. The trust mode is
     `task` (no patches) with `Workdir::Project`, whose access resolves to read-only.
   - The agent gets the caller's prompt alone, without the chat framing of the other runs.

@@ -183,6 +183,9 @@ impl PluginManifest {
 pub struct PluginError {
     pub plugin: String,
     pub message: String,
+    /// A stable machine-readable cause, for a caller that must tell this refusal from any other failure
+    /// without reading the message. Most errors have none.
+    pub code: Option<&'static str>,
 }
 
 impl PluginError {
@@ -190,7 +193,13 @@ impl PluginError {
         Self {
             plugin: plugin.into(),
             message: message.into(),
+            code: None,
         }
+    }
+
+    pub fn with_code(mut self, code: &'static str) -> Self {
+        self.code = Some(code);
+        self
     }
 }
 

@@ -14,7 +14,7 @@ const TESTS = 'Changed behaviour has no test that would catch a regression';
 
 const idle = {
   agent: 'Claude Code',
-  notice: 'This sends the diff of the changed files (secret-looking files are left out) to Claude Code.',
+  notice: 'This sends the diff of the changed files (secret-looking files are left out) to Claude Code. The agent runs in an empty directory with a reduced environment, but its own tools can still read files you can read and your own agent allow-rules apply.',
   limits: [
     { label: 'Files', value: '30' },
     { label: 'Diff', value: '200 KiB' },

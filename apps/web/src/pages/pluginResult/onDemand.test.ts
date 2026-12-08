@@ -16,7 +16,7 @@ describe('interpret', () => {
   it('shows idle with the notice the server worded, and running with the same data', () => {
     const idle = interpret(result('idle'));
     expect(idle).toMatchObject({ phase: 'idle' });
-    expect(noticeOf(idle.phase === 'idle' ? idle.idle : null)).toBe('This sends the diff of the changed files (secret-looking files are left out) to Claude Code.');
+    expect(noticeOf(idle.phase === 'idle' ? idle.idle : null)).toBe('This sends the diff of the changed files (secret-looking files are left out) to Claude Code. The agent runs in an empty directory with a reduced environment, but its own tools can still read files you can read and your own agent allow-rules apply.');
     expect(interpret(result('running')).phase).toBe('running');
   });
 

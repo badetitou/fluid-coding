@@ -22,6 +22,8 @@ pub(super) enum Script {
     Hang,
     /// Fails the turn.
     Fail(String),
+    /// Waits for the signal, then answers with this text.
+    Gated(Arc<tokio::sync::Notify>, String),
 }
 
 pub(super) struct Scripted {
@@ -78,6 +80,16 @@ impl AgentPort for Scripted {
             match script {
                 Script::Hang => std::future::pending().await,
                 Script::Fail(why) => Err(PluginError::new("fake", why)),
+                Script::Gated(gate, text) => {
+                    gate.notified().await;
+                    Ok(AgentResponse {
+                        agent: "fake".into(),
+                        session: "s".into(),
+                        patches: Vec::new(),
+                        messages: vec![text],
+                        narrative: None,
+                    })
+                }
                 Script::Answer(text) => Ok(AgentResponse {
                     agent: "fake".into(),
                     session: "s".into(),

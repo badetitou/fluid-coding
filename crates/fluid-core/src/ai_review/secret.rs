@@ -3,8 +3,10 @@
 //! what is sent, and the answer counts how many were. A name heuristic, not a secret scanner: a secret
 //! pasted into an ordinary file still goes, which is why the idle notice says "looking".
 
-/// Directory names whose whole content is credentials.
-const SECRET_DIRS: &[&str] = &[".ssh", ".aws", ".gnupg", ".kube"];
+/// Directory names whose whole content is credentials (`.env/` is a directory some tools keep keys in).
+const SECRET_DIRS: &[&str] = &[
+    ".ssh", ".aws", ".gnupg", ".kube", ".docker", "secrets", ".env",
+];
 
 /// File names (lower case) that are credentials by themselves.
 const SECRET_NAMES: &[&str] = &[
@@ -13,6 +15,9 @@ const SECRET_NAMES: &[&str] = &[
     ".pypirc",
     ".htpasswd",
     ".git-credentials",
+    ".pgpass",
+    ".dockercfg",
+    "application_default_credentials.json",
 ];
 
 /// Prefixes of a lower-cased file name.
@@ -25,10 +30,30 @@ const SECRET_PREFIXES: &[&str] = &[
     "credentials",
     "secrets",
     "secret.",
+    "kubeconfig",
+    "client_secret",
+    "service-account",
+    "service_account",
 ];
 
-/// Extensions of a lower-cased file name.
-const SECRET_EXTENSIONS: &[&str] = &[".pem", ".key", ".p12", ".pfx", ".keystore", ".jks"];
+/// Suffixes of a lower-cased file name.
+const SECRET_EXTENSIONS: &[&str] = &[
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".keystore",
+    ".jks",
+    ".env",
+    ".kubeconfig",
+    ".tfvars",
+    ".tfstate",
+    ".tfstate.backup",
+    ".gpg",
+    ".asc",
+    ".kdbx",
+    ".ppk",
+];
 
 /// Whether `path` (the diff's own, `/` separated) looks like a file of secrets.
 pub fn is_secret_path(path: &str) -> bool {
@@ -66,6 +91,24 @@ mod tests {
             "ops/secret.toml",
             ".npmrc",
             "store.p12",
+            "kubeconfig",
+            "ops/prod.kubeconfig",
+            "deploy/prod.env",
+            "gcloud/application_default_credentials.json",
+            "auth/client_secret_123.json",
+            "auth/service-account-prod.json",
+            "infra/prod.tfvars",
+            "infra/terraform.tfstate",
+            "infra/terraform.tfstate.backup",
+            "home/.pgpass",
+            "home/.dockercfg",
+            "home/.docker/config.json",
+            "keys/release.gpg",
+            "keys/team.asc",
+            "vault/team.kdbx",
+            "keys/putty.ppk",
+            "secrets/anything.txt",
+            "app/.env/keys.json",
         ] {
             assert!(is_secret_path(path), "{path}");
         }

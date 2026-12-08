@@ -88,12 +88,19 @@ pub(super) async fn gather(state: &AppState) -> Result<Inputs, ApiError> {
 }
 
 /// The default agent for a review run, confined: its cwd is `scratch` (an empty directory, never a
-/// checkout), it gets an allowlisted environment, and it is refused at run time unless it can be gated
-/// (`must_be_gated`). `scratch` is `None` only to read its name and identity without running it.
-pub(super) async fn default_agent(
-    state: &AppState,
-    scratch: Option<&Path>,
-) -> Result<ReviewAgent, String> {
+/// checkout and never the server's own directory), it gets an allowlisted environment, and it is refused
+/// at run time unless it can be gated (`must_be_gated`).
+pub(super) async fn run_agent(state: &AppState, scratch: &Path) -> Result<ReviewAgent, String> {
+    resolve(state, Some(scratch)).await
+}
+
+/// The same agent, resolved only to read its name and identity (the idle state, the cache key): it is
+/// never run, so it has no directory.
+pub(super) async fn named_agent(state: &AppState) -> Result<ReviewAgent, String> {
+    resolve(state, None).await
+}
+
+async fn resolve(state: &AppState, scratch: Option<&Path>) -> Result<ReviewAgent, String> {
     let context = RunContext {
         cwd: scratch.map(|dir| Workdir::Project(dir.to_path_buf())),
         tools: Vec::new(),

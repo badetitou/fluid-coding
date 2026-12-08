@@ -24,7 +24,7 @@ describe('on-demand analysis states', () => {
       expect(['idle', 'running']).toContain(result.state);
       expect(onDemandIdleSchema.safeParse(result.data).success, name).toBe(true);
     }
-    expect(onDemandIdleSchema.parse(fixture['idle'].data).notice).toBe('This sends the diff of the changed files (secret-looking files are left out) to Claude Code.');
+    expect(onDemandIdleSchema.parse(fixture['idle'].data).notice).toBe('This sends the diff of the changed files (secret-looking files are left out) to Claude Code. The agent runs in an empty directory with a reduced environment, but its own tools can still read files you can read and your own agent allow-rules apply.');
     expect(onDemandIdleSchema.parse(fixture['idleWithoutAgent'].data).agent).toBeNull();
   });
 

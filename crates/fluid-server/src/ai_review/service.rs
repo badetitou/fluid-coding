@@ -4,7 +4,7 @@
 //! holds no state of its own and the registry never keeps the app alive.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{
         Mutex, MutexGuard, OnceLock, PoisonError, Weak,
@@ -14,16 +14,15 @@ use std::{
 };
 
 use fluid_core::{
-    AnalysisError, AnalysisOutput, AnalysisRequest, AnalysisState, OnDemandIdle, OnDemandLimit,
-    PluginResult,
-    ai_review::{AiReviewBudget, AiReviewError, flag_viewed},
-    plugins::result_shapes::PluginFindings,
+    AnalysisError, AnalysisOutput, AnalysisRequest,
+    ai_review::{AiReviewError, flag_viewed},
 };
 use tokio_util::sync::CancellationToken;
 
 use super::{
     cache::Cache,
-    inputs::{Inputs, ReviewAgent, default_agent, gather, ground_in_model, rule_rates},
+    idle::{Agent, ready, waiting},
+    inputs::{ReviewAgent, gather, ground_in_model, named_agent, rule_rates, run_agent},
     run::{Run, review},
     scratch::Scratch,
 };
@@ -39,6 +38,9 @@ pub(crate) struct AiReviewService {
     host: OnceLock<Weak<Inner>>,
     cache: Mutex<Cache>,
     runs: Mutex<HashMap<PathBuf, Slot>>,
+    /// Agents (by identity: id, command, model) a run was refused for with `agent_not_confinable`. The
+    /// tab then says so before the click, until the agent's settings change or the server restarts.
+    refused: Mutex<HashSet<String>>,
     /// A test double that stands in for the project's default agent.
     #[cfg(test)]
     pub(crate) agent: Mutex<Option<std::sync::Arc<dyn fluid_core::AgentPort>>>,
@@ -59,6 +61,12 @@ impl Drop for SlotGuard<'_> {
     }
 }
 
+/// The root of the project that is active now, which is what keys a run.
+async fn active_root(state: &AppState) -> Option<PathBuf> {
+    let project = configured_project(state).await.ok()?;
+    Some(crate::model_service::project_root(&project))
+}
+
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -68,30 +76,6 @@ fn unavailable(message: &str) -> AnalysisError {
         code: "ai_review_unavailable",
         message: message.into(),
     }
-}
-
-fn limits(budget: &AiReviewBudget) -> Vec<OnDemandLimit> {
-    let limit = |label: &str, value: String| OnDemandLimit {
-        label: label.into(),
-        value,
-    };
-    vec![
-        limit("Files", budget.max_files.to_string()),
-        limit("Diff", format!("{} KiB", budget.max_diff_bytes / 1024)),
-        limit("Timeout", format!("{} s", budget.timeout_secs)),
-        limit("Findings", budget.max_findings.to_string()),
-    ]
-}
-
-fn ready(answer: &PluginFindings) -> Result<AnalysisOutput, AnalysisError> {
-    let data = serde_json::to_value(answer).map_err(|error| AnalysisError::Internal {
-        code: None,
-        message: format!("the AI review answer could not be written: {error}"),
-    })?;
-    Ok(AnalysisOutput::Plugin(Box::new(PluginResult {
-        state: AnalysisState::Ready,
-        data,
-    })))
 }
 
 impl AiReviewService {
@@ -113,51 +97,16 @@ impl AiReviewService {
             .ok_or_else(|| unavailable("AI review is not available in this kernel"))
     }
 
+    /// The agent to run in `scratch`, or, without one, only to name (never run).
     async fn agent(&self, state: &AppState, scratch: Option<&Path>) -> Result<ReviewAgent, String> {
         #[cfg(test)]
         if let Some(port) = locked(&self.agent).clone() {
             return Ok(super::inputs::review_agent(state, port));
         }
-        default_agent(state, scratch).await
-    }
-
-    /// What the tab shows before the click, or while a run is going.
-    fn waiting(
-        &self,
-        inputs: &Inputs,
-        agent: &Result<ReviewAgent, String>,
-    ) -> Result<AnalysisOutput, AnalysisError> {
-        let (name, notice) = match agent {
-            Ok(agent) => {
-                let label = agent.port.manifest().label;
-                let notice = format!(
-                    "This sends the diff of the changed files (secret-looking files are left out) to {label}."
-                );
-                (Some(label), notice)
-            }
-            Err(why) => (
-                None,
-                format!("No agent can run, so the review cannot start: {why}"),
-            ),
-        };
-        let state = if self.runs().contains_key(&inputs.root) {
-            AnalysisState::Running
-        } else {
-            AnalysisState::Idle
-        };
-        let idle = OnDemandIdle {
-            agent: name,
-            notice,
-            limits: limits(&inputs.budget),
-        };
-        let data = serde_json::to_value(idle).map_err(|error| AnalysisError::Internal {
-            code: None,
-            message: format!("the AI review state could not be written: {error}"),
-        })?;
-        Ok(AnalysisOutput::Plugin(Box::new(PluginResult {
-            state,
-            data,
-        })))
+        match scratch {
+            Some(dir) => run_agent(state, dir).await,
+            None => named_agent(state).await,
+        }
     }
 
     /// The answer for the current change if one was computed, else `idle` or `running`. Never starts a run.
@@ -179,7 +128,18 @@ impl AiReviewService {
                 flag_viewed(&mut answer, request.review_state.as_ref());
                 ready(&answer)
             }
-            _ => self.waiting(&inputs, &agent),
+            _ => {
+                let running = self.runs().contains_key(&inputs.root);
+                let refused = agent
+                    .as_ref()
+                    .is_ok_and(|agent| locked(&self.refused).contains(&agent.identity));
+                let known = match &agent {
+                    Ok(agent) if refused => Agent::NotConfinable(agent),
+                    Ok(agent) => Agent::Ready(agent),
+                    Err(why) => Agent::Missing(why),
+                };
+                waiting(&inputs.budget, running, known)
+            }
         }
     }
 
@@ -241,6 +201,7 @@ impl AiReviewService {
             Err(why) => return failed(AiReviewError::AgentUnavailable(why)),
         };
         let key = inputs.key(&agent.identity);
+        let identity = agent.identity.clone();
         let rates = rule_rates(inputs.root.clone()).await;
         let outcome = review(Run {
             agent: agent.port,
@@ -255,12 +216,24 @@ impl AiReviewService {
         .await;
         match outcome {
             Ok(mut answer) => {
-                ground_in_model(&state, &mut answer).await;
-                locked(&self.cache).put(key, answer.clone());
+                // The Model and the cache belong to the project the run was started for. If the
+                // reviewer switched project meanwhile, grounding against the other one's Model would
+                // be wrong: the findings stay unverified and are not cached.
+                if active_root(&state).await.as_deref() == Some(inputs.root.as_path()) {
+                    ground_in_model(&state, &mut answer).await;
+                    locked(&self.cache).put(key, answer.clone());
+                } else {
+                    tracing::info!(
+                        "ai review: the project changed during the run; not grounded, not cached"
+                    );
+                }
                 flag_viewed(&mut answer, request.review_state.as_ref());
                 ready(&answer)
             }
             Err(error) => {
+                if error == AiReviewError::AgentNotConfinable {
+                    locked(&self.refused).insert(identity);
+                }
                 tracing::info!(code = error.code(), "ai review ended without findings");
                 failed(error)
             }
@@ -270,10 +243,9 @@ impl AiReviewService {
     /// Stops the run of the project that is active now, and no other project's; `false` when it has none.
     pub(crate) async fn cancel(&self) -> bool {
         let Ok(state) = self.app() else { return false };
-        let Ok(project) = configured_project(&state).await else {
+        let Some(root) = active_root(&state).await else {
             return false;
         };
-        let root = crate::model_service::project_root(&project);
         let runs = self.runs();
         let Some(slot) = runs.get(&root) else {
             return false;

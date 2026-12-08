@@ -21,6 +21,7 @@ Modes:
             saw: its cwd, whether CARGO_MANIFEST_DIR reached its environment, the mode it was left in and
             the prompt it received
   review-bare   the same agent without any session mode (like opencode)
+            Both take an optional ARG1: a marker file that gets a line when a prompt reaches the agent.
   hold      a team member: ARG1 is a gate file, ARG2 a log file, ARG3 a cancel marker file. It logs
             `start`, waits for the gate file or session/cancel, then logs `end` (or `cancelled`).
 
@@ -215,6 +216,9 @@ def prompt_hold(request_id):
 
 
 def prompt_review(request_id):
+    if args:  # ARG1 is a marker file: a prompt that reached the agent leaves a line in it
+        with open(args[0], "a") as handle:
+            handle.write("prompt\n")
     probe = {"cwd": os.path.realpath(os.getcwd()), "secret": os.environ.get("CARGO_MANIFEST_DIR"),
              "mode": current_mode[0], "prompt": last_prompt[0]}
     finish(request_id, json.dumps({"findings": [], "probe": probe}))

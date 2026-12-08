@@ -58,7 +58,7 @@ mod servers_tests;
 
 pub(crate) use questions::answer_question;
 
-/// The `PluginError` message of a confined run that was refused because the agent cannot be gated.
+/// The `PluginError::code` of a confined run that was refused because the agent cannot be gated.
 /// Nothing was sent: the refusal comes before the prompt.
 pub(crate) const NOT_CONFINABLE: &str = "agent_not_confinable";
 
@@ -104,6 +104,10 @@ async fn execute(
     if request.task_key.trim().is_empty() {
         return Err(fail("taskKey must not be empty".into()));
     }
+    // A confined run never falls back on the server's own directory: it must be told where to run.
+    if config.must_be_gated && config.cwd.is_none() {
+        return Err(fail("a confined run needs a working directory".into()));
+    }
     let access = Access::resolve(request.trust, config.cwd.as_ref());
     let root = working_directory(&config).map_err(&fail)?;
     let (spawned, pipes) = process::spawn(&config, &request)?;
@@ -139,7 +143,10 @@ async fn execute(
     let stopped = spawned.handle.was_stopped();
     let (status, stderr) = spawned.finish().await;
     if shared.was_unconfined() {
-        return Err(fail(NOT_CONFINABLE.into()));
+        return Err(
+            fail("this agent offers no mode that asks fluid before it acts".into())
+                .with_code(NOT_CONFINABLE),
+        );
     }
     if stopped {
         return Err(fail(STOPPED_BY_USER.into()));

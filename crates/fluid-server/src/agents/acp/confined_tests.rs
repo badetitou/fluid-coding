@@ -5,7 +5,7 @@
 
 use std::{path::Path, time::Duration};
 
-use fluid_core::{TrustMode, ai_review::parse_answer};
+use fluid_core::{PluginError, TrustMode, ai_review::parse_answer};
 use serde_json::{Value, json};
 
 use super::answer::answer_response;
@@ -21,14 +21,13 @@ fn confined(mode: &str, dir: &Path) -> AcpConfig {
 }
 
 /// The probe the scripted `review` agent put in its answer.
-async fn probe(config: AcpConfig, prompt: &str) -> Result<Value, String> {
+async fn probe(config: AcpConfig, prompt: &str) -> Result<Value, PluginError> {
     let mut asked = request(TrustMode::Task, None);
     asked.prompt = prompt.into();
     let run = run(asked, config, None);
     let response = tokio::time::timeout(Duration::from_secs(30), run)
         .await
-        .expect("the run ends")
-        .map_err(|error| error.message)?;
+        .expect("the run ends")?;
     let answer: Value = serde_json::from_str(&response.messages.join("\n")).expect("json answer");
     Ok(answer["probe"].clone())
 }
@@ -90,7 +89,23 @@ async fn an_agent_with_no_mode_that_asks_first_is_refused_before_anything_is_sen
     let error = probe(confined("review-bare", &dir), "REVIEW THIS")
         .await
         .expect_err("opencode-like agents cannot be confined");
-    assert_eq!(error, NOT_CONFINABLE);
+    assert_eq!(
+        error.code,
+        Some(NOT_CONFINABLE),
+        "a typed refusal, not a message to match"
+    );
+}
+
+#[tokio::test]
+async fn a_confined_run_without_a_directory_never_falls_back_on_the_servers_own() {
+    let mut blind = config("review", &[], None);
+    blind.must_be_gated = true;
+    let error = probe(blind, "REVIEW THIS").await.expect_err("refused");
+    assert!(
+        error.message.contains("working directory"),
+        "{}",
+        error.message
+    );
 }
 
 const ONE: &str = r#"{"rule":"correctness","path":"src/a.rs","line":2,"message":"m"}"#;
