@@ -27,4 +27,12 @@ describe('ChatHistory', () => {
   it('beams nothing once the turn settles', () => {
     expect(render('b', false)).not.toContain('data-running="true"');
   });
+
+  it('lists titles only, with actions behind a hover button', () => {
+    const html = render(null, false);
+    expect(html).toContain('>Chat a</button>');
+    expect(html).not.toContain('turn');
+    expect(html).not.toContain('Rename');
+    expect(html).toContain('aria-label="Actions for Chat a"');
+  });
 });

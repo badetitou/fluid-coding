@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
-import { analysisHref } from '../../lib/analysisUrl';
-import { Icon } from '../Icon';
+import { HistoryMenu, type HistoryMenuState } from './HistoryMenu';
 import { historyBeamRuns } from './historyModel';
 import '../../styles/chat-beam.css';
 
@@ -16,35 +14,47 @@ interface ChatHistoryProps {
   onDelete(id: string): void;
 }
 
+/** Plain list of conversation titles; actions live in a hover "⋯" button and the right-click menu. */
 export function ChatHistory({ sessions, activeId, running, onOpen, onRename, onDelete }: ChatHistoryProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [menu, setMenu] = useState<HistoryMenuState | null>(null);
+  const startRename = (id: string) => {
+    setEditing(id);
+    setTitle(sessions.find((session) => session.id === id)?.title ?? '');
+  };
   return (
     <div className="dock-scroll history-view">
-      <div className="history-head"><strong>Conversations</strong><span>{sessions.length} saved locally</span></div>
       {sessions.length === 0 ? <p className="history-empty">No saved conversations yet.</p> : null}
       {sessions.map((session) => (
-        <article key={session.id} className="history-item chat-beam" data-active={activeId === session.id}
-          data-running={historyBeamRuns(session.id, activeId, running)}>
-          <button type="button" className="history-open" onClick={() => onOpen(session.id)}>
-            <span className="history-icon"><Icon name="sparkle" size={14} /></span><span><strong>{session.title}</strong>
-              <small>{session.turnCount} turn{session.turnCount === 1 ? '' : 's'} · {session.agent}</small></span>
-          </button>
-          {editing === session.id ? <form className="history-edit" onSubmit={(event) => {
-            event.preventDefault(); onRename(session.id, title); setEditing(null);
-          }}><input aria-label="Conversation title" value={title} onChange={(event) => setTitle(event.target.value)} />
-            <button type="submit" disabled={!title.trim()}>Save</button></form> : null}
-          <div className="history-actions">
-            <Link className="history-analyse" to={analysisHref([session.id])}>Analyze</Link>
-            <button type="button" onClick={() => { setEditing(session.id); setTitle(session.title); }}>Rename</button>
-            {confirmDelete === session.id ? <><span>Delete?</span>
-              <button type="button" className="is-danger" onClick={() => { onDelete(session.id); setConfirmDelete(null); }}>Confirm</button>
-              <button type="button" onClick={() => setConfirmDelete(null)}>Cancel</button></> :
-              <button type="button" onClick={() => setConfirmDelete(session.id)}>Delete</button>}
-          </div>
-        </article>
+        <div key={session.id} className="history-row chat-beam" data-active={activeId === session.id}
+          data-menu={menu?.id === session.id || undefined}
+          data-running={historyBeamRuns(session.id, activeId, running)}
+          onContextMenu={(event) => { event.preventDefault(); setMenu({ id: session.id, x: event.clientX, y: event.clientY }); }}>
+          {editing === session.id ? (
+            <form className="history-edit" onSubmit={(event) => {
+              event.preventDefault();
+              if (title.trim()) onRename(session.id, title);
+              setEditing(null);
+            }}>
+              <input aria-label="Conversation title" autoFocus value={title} onChange={(event) => setTitle(event.target.value)}
+                onBlur={() => setEditing(null)} onKeyDown={(event) => event.key === 'Escape' && setEditing(null)} />
+            </form>
+          ) : (
+            <>
+              <button type="button" className="history-open" title={session.title} onClick={() => onOpen(session.id)}>
+                {session.title}
+              </button>
+              <button type="button" className="history-more" aria-label={`Actions for ${session.title}`} aria-haspopup="menu"
+                onClick={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  setMenu({ id: session.id, x: box.right - 140, y: box.bottom + 2 });
+                }}>⋯</button>
+            </>
+          )}
+        </div>
       ))}
+      {menu ? <HistoryMenu menu={menu} onRename={startRename} onDelete={onDelete} onClose={() => setMenu(null)} /> : null}
     </div>
   );
 }
