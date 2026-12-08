@@ -130,16 +130,16 @@ code, pre, kbd { font-family: var(--font-code); font-size: 0.92em; }
 .nav-badge { position: absolute; top: 1px; right: 0; min-width: 16px; padding: 0 3px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/16px var(--font-ui); text-align: center; background: var(--red-dim); color: var(--red); }
 .nav-badge.is-violet { background: var(--violet-dim); color: var(--violet); }
 .rail-spacer { flex: 1; }
-.topbar { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 24px; border-bottom: 1px solid var(--line); background: var(--topbar-bg); }
+.topbar { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; max-height: 32px; padding: 8px 24px; border-bottom: 1px solid var(--line); background: var(--topbar-bg); }
 .topbar-repo, .topbar-meta, .status-group, .header-pills { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .repo-mark { width: 12px; height: 12px; border: 2px solid var(--teal); border-radius: var(--r-sm); transform: rotate(45deg); }
 .repo-owner { color: var(--ink-3); font: var(--fs-sm) var(--font-ui); }
 .repo-name { font-size: var(--fs-lg); }
-.forge-link { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--ink-2); }
+.forge-link { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--ink-2); }
 .forge-link svg { width: 15px; height: 15px; fill: currentColor; }
 .forge-link:hover { border-color: var(--teal); color: var(--teal); }
-.project-switcher { position: relative; }
-.project-switcher-trigger { display: flex; align-items: center; gap: 10px; padding: 5px 7px; margin-left: -7px; border-radius: var(--r-md); cursor: pointer; list-style: none; }
+.project-switcher { position: relative }
+.project-switcher-trigger { display: flex; align-items: center; gap: 10px; padding: 5px 7px; margin-left: -7px; border-radius: var(--r-md); cursor: pointer; list-style: none; height: 24px; }
 .project-switcher-trigger::-webkit-details-marker { display: none; }
 .project-switcher-trigger:hover, .project-switcher[open] .project-switcher-trigger { background: var(--panel); }
 .project-chevron { width: 7px; height: 7px; margin: -3px 2px 0 1px; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3); transform: rotate(45deg); transition: transform 0.15s ease; }
@@ -158,7 +158,7 @@ code, pre, kbd { font-family: var(--font-code); font-size: 0.92em; }
 .project-menu-error { color: var(--red); }
 .project-create { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 10px; border-top: 1px solid var(--line-soft); color: var(--teal); font-size: var(--fs-sm); font-weight: 700; }
 .project-create:hover { background: var(--panel-2); border-radius: var(--r-md); }
-.branch-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--panel); font: var(--fs-sm) var(--font-code); }
+.branch-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--panel); font: var(--fs-sm) var(--font-code); height: 24px; }
 .branch-ahead { color: var(--amber); }
 .dock-toggle { width: 28px; height: 28px; color: var(--ink-2); }
 .dock-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
