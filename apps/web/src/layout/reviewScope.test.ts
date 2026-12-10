@@ -5,7 +5,6 @@ import {
   parseReviewIntent,
   resolveIntent,
   reviewHref,
-  scopeBar,
   taskNumber,
   withoutReviewIntent,
 } from './reviewScope';
@@ -66,14 +65,6 @@ describe('scope labels', () => {
     expect(taskNumber('local:14')).toBe('#14');
     expect(taskNumber('github:o/r#7')).toBe('#7');
     expect(taskNumber('odd')).toBe('odd');
-  });
-  it('names the task, a bare branch or the main checkout', () => {
-    expect(scopeBar(active('local:14'), 'Fix login').label).toBe('Reviewing #14 Fix login');
-    expect(scopeBar(active('local:14'), null).label).toBe('Reviewing #14');
-    expect(scopeBar(active(null), null).label).toBe('Reviewing branch 14-fix');
-    expect(scopeBar({ active: null, options }, null)).toEqual({
-      reviewing: false, label: 'Reviewing the main checkout', detail: null,
-    });
   });
   it('shows the scope in the topbar only while reviewing', () => {
     expect(menuTrigger({ active: null, options })).toEqual({ label: 'Review a branch', reviewing: false });

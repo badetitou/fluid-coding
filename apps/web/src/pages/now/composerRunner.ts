@@ -1,4 +1,4 @@
-import type { ChatSession, ChatTurn } from '@fluid-coding/contracts';
+import type { AttachmentRef, ChatSession, ChatTurn } from '@fluid-coding/contracts';
 import { createTaskSet, createTaskWithSubtasks, SetCreationError, SubtaskCreationError } from '../../lib/taskCreation';
 import { errorMessage } from '../../lib/agentWorkbench';
 import { creationNotice } from '../../lib/tasks';
@@ -18,6 +18,8 @@ interface ComposerRunner {
   readonly offline: boolean;
   /** Replaced on each render by the hook, so the latest callback runs after a create. */
   onCreated: () => void;
+  /** Latest attachments from the composer UI; read when a run starts. */
+  attachments: AttachmentRef[];
   setInput(value: string): void;
   send(): void;
   /** Sends a formatted question answer in the same durable conversation (#111). */
@@ -81,7 +83,8 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
     const request = state.request;
     const messages = state.messages;
     const thread = state.thread;
-    client.intakeTask(messages, thread ?? undefined, state.set).then(
+    const attachments = runner.attachments;
+    client.intakeTask(messages, thread ?? undefined, state.set, attachments).then(
       (started) => dispatch({ type: 'intake-start', request, conversationId: started.conversationId }),
       (cause: unknown) => dispatch({ type: 'intake-fail', request, message: errorMessage(cause) }),
     );
@@ -95,6 +98,7 @@ export function createComposerRunner(client: TaskApi, initialOnCreated: () => vo
     },
     offline,
     onCreated: initialOnCreated,
+    attachments: [],
     setInput: (value) => dispatch({ type: 'input', value }),
     send() {
       if (!canSend(state.input, state.phase, offline, state.questions.length)) return;

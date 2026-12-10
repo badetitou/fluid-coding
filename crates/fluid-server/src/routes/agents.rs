@@ -86,7 +86,7 @@ pub(crate) async fn plugins(
 /// Checks the attachment references of a message and records each file's status (ADR-0049). A
 /// malformed reference is refused; a missing or unsupported file is not: its status goes to the agent
 /// so the reply can say so.
-fn prepare_attachments(request: &mut AgentRequest) -> Result<(), ApiError> {
+pub(crate) fn prepare_attachments(request: &mut AgentRequest) -> Result<(), ApiError> {
     if request.attachments.len() > MAX_ATTACHMENTS {
         return Err(ApiError::bad_request("too many attachments in one message"));
     }
@@ -265,7 +265,7 @@ async fn task_worktree(
     Ok(Some(agents::Workdir::TaskWorktree(worktree.path)))
 }
 
-/// Patches and checkpoints of a worktree run target that worktree; a project run targets the project.
+/// Patches of a worktree run target that worktree; a project run targets the project.
 fn patch_root(workdir: Option<&agents::Workdir>) -> Option<PathBuf> {
     match workdir {
         Some(agents::Workdir::TaskWorktree(path)) => Some(path.clone()),

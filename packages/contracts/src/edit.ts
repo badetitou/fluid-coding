@@ -28,7 +28,6 @@ export const patchProposalSchema = z.object({
   taskKey: z.string().min(1),
   summary: z.string().min(1),
   files: z.array(filePatchSchema).min(1),
-  baseCheckpoint: z.string().optional(),
 });
 export type PatchProposal = z.infer<typeof patchProposalSchema>;
 
@@ -41,31 +40,11 @@ export const applyEditRequestSchema = z.object({
 export type ApplyEditRequest = z.infer<typeof applyEditRequestSchema>;
 
 export const applyEditResultSchema = z.object({
-  checkpointId: z.string().min(1),
   files: z.array(z.string().min(1)),
   repo: repoKeySchema.optional(),
   repos: z.record(z.string(), repoKeySchema).default({}),
 });
 export type ApplyEditResult = z.infer<typeof applyEditResultSchema>;
-
-export const checkpointSummarySchema = z.object({
-  id: z.string().min(1),
-  label: z.string().min(1),
-  createdAt: z.string().min(1),
-  files: z.array(z.string().min(1)),
-  repo: repoKeySchema.optional(),
-  fileRepos: z.record(z.string(), repoKeySchema).default({}),
-});
-export type CheckpointSummary = z.infer<typeof checkpointSummarySchema>;
-
-export const checkpointListSchema = z.array(checkpointSummarySchema);
-export type CheckpointList = z.infer<typeof checkpointListSchema>;
-
-export const restoreCheckpointResultSchema = z.object({
-  restored: z.array(z.string().min(1)),
-  repos: z.record(z.string(), repoKeySchema).default({}),
-});
-export type RestoreCheckpointResult = z.infer<typeof restoreCheckpointResultSchema>;
 
 export const editErrorSchema = z.object({ error: z.string() });
 export type EditError = z.infer<typeof editErrorSchema>;

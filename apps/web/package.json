@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "lint:css": "stylelint src/styles.css \"src/styles/*.css\" --ignore-pattern src/styles/icons.css",
+    "lint:css": "stylelint src/styles.css \"src/styles/*.css\" \"src/components/**/*.css\" --ignore-pattern src/styles/icons.css",
     "test": "vitest run && pnpm run lint:css"
   },
   "dependencies": {

@@ -105,7 +105,7 @@ fn open_external(url: &str) -> bool {
 
 /// Runs the tao event loop on the calling (main) thread while axum serves on the runtime.
 pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Result<(), AppError> {
-    let mut event_loop = EventLoop::new();
+    let mut event_loop: EventLoop<()> = EventLoop::new();
     // A bare tao window has no Edit menu, so AppKit never sends paste:/copy: to the webview.
     crate::menu::install();
     let window = WindowBuilder::new()
@@ -118,16 +118,21 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
         .build(&event_loop)?;
     let local_origin = url.to_string();
     let navigation_origin = local_origin.clone();
+    // The page cannot read a file path; these two proxies let it ask the shell instead.
+    let ipc_proxy = event_loop.create_proxy();
+    let drop_proxy = event_loop.create_proxy();
     let webview = WebViewBuilder::new()
         .with_url(url)
         .with_transparent(true)
         .with_initialization_script(format!("{SHELL_MARKER_JS}\n{DRAG_EXCLUSIONS_JS}"))
         .with_ipc_handler(move |request| {
-            let Some(rects) = crate::drag::parse_exclusions(request.body()) else {
+            if let Some(rects) = crate::drag::parse_exclusions(request.body()) {
+                crate::drag::set_exclusions(rects);
                 return;
-            };
-            crate::drag::set_exclusions(rects);
+            }
+            crate::attachments::on_ipc(request.body(), &ipc_proxy);
         })
+        .with_drag_drop_handler(move |event| crate::attachments::on_drag_drop(&event, &drop_proxy))
         .with_navigation_handler(move |candidate| {
             if is_external(&candidate, &navigation_origin) {
                 open_external(&candidate);
@@ -202,6 +207,10 @@ pub(crate) fn run(url: &str, app: Router, bound: Bound, runtime: &Runtime) -> Re
                     let _ = tx.send(());
                 }
                 *control_flow = ControlFlow::Exit;
+            }
+            // An attach request queued by the page: the panel and the pasteboard are main-thread only.
+            if let Event::UserEvent(()) = event {
+                crate::attachments::flush(&webview);
             }
         },
     );

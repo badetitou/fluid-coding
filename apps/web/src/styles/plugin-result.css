@@ -3,9 +3,6 @@
    virtual list classes (.vlist, .vlist-row) come from structure.css, which TableView loads. */
 
 .plugin-result-page { max-width: none; gap: 14px; min-width: 0; }
-.pr-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-width: 0; }
-.pr-heading { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 240px; }
-.pr-title { font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .pr-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .pr-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .pr-body:focus { outline: none; }

@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   applyEditRequestSchema,
   applyEditResultSchema,
-  checkpointListSchema,
   editListSchema,
   filePatchSchema,
   patchProposalSchema,
-  restoreCheckpointResultSchema,
   trustModeSchema,
 } from './index';
 
@@ -33,7 +31,6 @@ describe('patchProposalSchema', () => {
     expect(parsed.files[0]?.hunks[0]?.oldLines).toEqual([]);
     expect(parsed.files[0]?.hunks[0]?.newLines).toEqual([]);
     expect(parsed.files[0]?.after).toBeUndefined();
-    expect(parsed.baseCheckpoint).toBeUndefined();
   });
 
   it('rejects a blank summary, path or empty file list', () => {
@@ -55,17 +52,9 @@ describe('edit request and response schemas', () => {
     expect(applyEditRequestSchema.safeParse({ trust: 'Edit' }).success).toBe(false);
   });
 
-  it('parses apply, checkpoint and restore responses', () => {
+  it('parses an apply response', () => {
     expect(
-      applyEditResultSchema.parse({ checkpointId: 'checkpoint-1', files: ['src/model.ts'] }).files,
+      applyEditResultSchema.parse({ files: ['src/model.ts'] }).files,
     ).toEqual(['src/model.ts']);
-    expect(
-      checkpointListSchema.parse([
-        { id: 'checkpoint-1', label: 'before edit-1', createdAt: '2026-11-25T12:00:00Z', files: ['src/model.ts'] },
-      ])[0]?.label,
-    ).toBe('before edit-1');
-    expect(restoreCheckpointResultSchema.parse({ restored: ['src/model.ts'] }).restored).toEqual([
-      'src/model.ts',
-    ]);
   });
 });

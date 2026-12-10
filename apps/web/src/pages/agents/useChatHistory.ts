@@ -3,7 +3,7 @@ import type { ChatSessionSummary } from '@fluid-coding/contracts';
 import { codingApi } from '../../api/coding';
 import { PENDING_POLL_MS } from '../../hooks/usePendingTurnPolling';
 import { agentTurnFinishedEvent } from '../../lib/agentEvents';
-import { hasRunningConversation } from './chatHistoryModel';
+import { anySessionRunning } from '../../lib/agentWorkbench';
 
 /**
  * Chat conversations stored under `.fluid-coding/sessions`, listed here so they can be forgotten.
@@ -45,7 +45,7 @@ export function useChatHistory() {
     return () => window.removeEventListener(agentTurnFinishedEvent, onTurnFinished);
   }, [reload]);
 
-  const running = hasRunningConversation(conversations ?? []);
+  const running = anySessionRunning(conversations ?? []);
   useEffect(() => {
     if (!running) return undefined;
     const timer = window.setInterval(() => {

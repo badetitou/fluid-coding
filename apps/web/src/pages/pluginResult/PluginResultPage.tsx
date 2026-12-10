@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { EmptyState } from '../../components/EmptyState';
 import { Pill, type PillTone } from '../../components/Pill';
+import { ViewShell } from '../../components/view/ViewShell';
 import { OnDemandPage } from './OnDemandPage';
 import { PluginResultStatus } from './PluginResultStatus';
 import { ResultBody } from './ResultBody';
@@ -21,9 +22,9 @@ function ResultPage({ tab }: { tab: ReviewTabEntry }) {
   const loading = resource.phase === 'loading';
   if (!target) {
     return (
-      <section className="page plugin-result-page">
+      <ViewShell className="plugin-result-page">
         <EmptyState role="alert" title={`${tab.title} is not available`} detail="This view is not bound to an analysis result." />
-      </section>
+      </ViewShell>
     );
   }
   // "Run again" stays a focusable button while loading (aria-disabled and a guard, not `disabled`).
@@ -36,23 +37,22 @@ function ResultPage({ tab }: { tab: ReviewTabEntry }) {
     body.current?.focus({ preventScroll: true });
   };
   return (
-    <section className="page plugin-result-page" aria-busy={loading || resource.phase === 'indexing'}>
-      <header className="pr-head">
-        <div className="pr-heading">
-          <h2 className="pr-title">{tab.title}</h2>
-          <ul className="structure-facts" aria-label="Analysis details">
-            <li><Pill tone="accent" title="The plugin analysis result this tab reads">{target.analysis}.{target.result}</Pill></li>
-            {state ? <li><Pill tone={TONES[state] ?? 'neutral'} dot>{state}</Pill></li> : null}
-          </ul>
-        </div>
-        <button type="button" className="btn btn-small" onClick={runAgain} aria-disabled={loading}>
-          Run again
-        </button>
-      </header>
+    <ViewShell
+      className="plugin-result-page"
+      busy={loading || resource.phase === 'indexing'}
+      actions={
+        <>
+          {state ? <Pill tone={TONES[state] ?? 'neutral'} dot>{state}</Pill> : null}
+          <button type="button" className="btn btn-small" onClick={runAgain} aria-disabled={loading}>
+            Run again
+          </button>
+        </>
+      }
+    >
       <div className="pr-body" ref={body} tabIndex={-1} role="region" aria-label="Result">
         {resource.phase === 'ready' ? <ResultBody data={resource.data.data} /> : <PluginResultStatus resource={resource} onRetry={retry} />}
       </div>
-    </section>
+    </ViewShell>
   );
 }
 

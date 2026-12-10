@@ -1,4 +1,5 @@
 import type {
+  AttachmentRef,
   ChatTurn, TaskIntakeDraft, TaskIntakeMessage, TaskIntakeQuestion, TaskIntakeReply, TaskIntakeSetItem,
 } from '@fluid-coding/contracts';
 import { appendTurn } from '../../lib/taskIntake';
@@ -25,6 +26,7 @@ export interface ComposerState {
   draft: TaskIntakeDraft | null;
   /** A proposed set of linked issues (#99); the agent replaces it whole on each round. Empty when none. */
   set: TaskIntakeSetItem[];
+  attachments: AttachmentRef[];
   phase: ComposerPhase;
   error: string | null;
   notice: { text: string; key: string } | null;
@@ -34,6 +36,8 @@ export interface ComposerState {
 
 export type ComposerEvent =
   | { type: 'input'; value: string }
+  | { type: 'attach'; ref: AttachmentRef }
+  | { type: 'detach'; id: string }
   | { type: 'send'; offline: boolean }
   | { type: 'answer'; content: string; offline: boolean }
   | { type: 'intake-start'; request: number; conversationId: string }
@@ -57,6 +61,7 @@ export const initialComposerState: ComposerState = {
   answering: false,
   draft: null,
   set: [],
+  attachments: [],
   phase: 'idle',
   error: null,
   notice: null,
@@ -115,6 +120,12 @@ export function composerReducer(state: ComposerState, event: ComposerEvent): Com
   switch (event.type) {
     case 'input':
       return { ...state, input: event.value };
+    case 'attach': {
+      if (state.attachments.some((item) => item.id === event.ref.id)) return state;
+      return { ...state, attachments: [...state.attachments, event.ref] };
+    }
+    case 'detach':
+      return { ...state, attachments: state.attachments.filter((item) => item.id !== event.id) };
     case 'send': {
       if (!canSend(state.input, state.phase, event.offline, state.questions.length)) return state;
       const content = state.input.trim();

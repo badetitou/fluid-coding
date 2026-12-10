@@ -1,4 +1,5 @@
 import '../../styles/structure.css';
+import { ViewShell } from '../../components/view/ViewShell';
 import { structureApi } from '../../api/structure';
 import { MatrixView } from './MatrixView';
 import { StructureStatus } from './StructureStatus';
@@ -14,21 +15,12 @@ function MatrixPage() {
   const ready = matrix.phase === 'ready' ? matrix.data : null;
   if (!ready?.matrix) {
     return (
-      <section className="page structure-page">
+      <ViewShell className="structure-page">
         <StructureStatus resource={matrix} onRetry={reload} subject="matrix" />
-      </section>
+      </ViewShell>
     );
   }
-  return (
-    <section className="page structure-page">
-      <MatrixView
-        matrix={ready.matrix}
-        generation={ready.generation}
-        rulesSource={ready.rulesSource}
-        impact={impact.phase === 'ready' ? (impact.data.impact ?? null) : null}
-      />
-    </section>
-  );
+  return <MatrixView matrix={ready.matrix} impact={impact.phase === 'ready' ? (impact.data.impact ?? null) : null} />;
 }
 
 export default MatrixPage;

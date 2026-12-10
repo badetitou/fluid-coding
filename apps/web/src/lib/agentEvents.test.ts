@@ -31,13 +31,3 @@ describe('conversation handoff', () => {
     }
   });
 });
-
-import { announceShowChanges, takePendingShowChanges } from './agentEvents';
-import { expect as e3, it as i3, vi as vi3 } from 'vitest';
-
-i3('keeps a Changes request until the dock takes it, once', () => {
-  vi3.stubGlobal('window', new EventTarget());
-  announceShowChanges();
-  e3(takePendingShowChanges()).toBe(true);
-  e3(takePendingShowChanges()).toBe(false);
-});

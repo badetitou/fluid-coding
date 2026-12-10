@@ -2,7 +2,7 @@
 .icon-dots { stroke-width: 2.6; }
 .icon-btn .icon, .send-button .icon, .action-notice-close .icon { display: block; }
 .send-button .icon { stroke-width: 1.8; }
-.change-summary-icon .icon, .history-icon .icon, .assistant-mark .icon, .welcome-orb .icon, .chat-avatar .icon { display: block; }
+.history-icon .icon, .assistant-mark .icon, .welcome-orb .icon, .chat-avatar .icon { display: block; }
 .composer-chip-context .icon { vertical-align: -0.2em; }
 .task-advance .icon, .task-card-expand .icon, .tree-caret .icon { display: block; }
 .attachment-remove .icon, .team-chip-remove .icon { display: block; }

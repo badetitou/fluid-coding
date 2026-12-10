@@ -263,7 +263,6 @@ mod tests {
                     })
                     .collect(),
                 summary: String::new(),
-                base_checkpoint: None,
             }],
             messages: vec!["first message".into()],
             narrative: None,

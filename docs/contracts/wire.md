@@ -183,9 +183,9 @@ worktree at `.fluid-coding/worktrees/<sanitized-key>-<fingerprint>/`, and runs t
 General settings with that worktree as its working directory. It returns `{ branch, created, reused, worktree,
 conversationId, agent, messages }`; the conversation is also stored under
 `.fluid-coding/sessions/`, so the dock can reopen it. Patch proposals from that run are registered
-with the edit plugin and apply/restore inside the same worktree, never in the dirty main checkout.
+with the edit plugin and apply inside the same worktree, never in the dirty main checkout.
 
-## Edits and checkpoints
+## Edits
 
 `packages/contracts/src/edit.ts` mirrors `fluid_core::plugins::edit`. A `PatchProposal` has an
 optional blank `id` (assigned by the server), a `taskKey`, a summary and at least one `FilePatch`. A
@@ -201,15 +201,12 @@ Routes under `/api`:
 | `POST /edits/propose` | validates and stores a proposal; assigns `edit-N` when `id` is blank |
 | `GET /edits` | lists stored proposals |
 | `GET /edits/{id}` | one proposal |
-| `POST /edits/{id}/apply` | `{ "trust": "ask" | "auto" }`; `task` is rejected |
-| `GET /checkpoints` | summaries: `id`, `label`, `createdAt`, `files` |
-| `POST /checkpoints/{id}/restore` | `{ "restored": [paths] }` |
+| `POST /edits/{id}/apply` | `{ "trust": "ask" | "auto" }`; `task` is rejected; answers `{ files, repo?, repos }` |
 
 `TrustMode` is `task`, `ask`, `auto` on the wire (ADR-0058); legacy `propose` and `edit` are refused
-with a typed error naming the value and the accepted values. Before every write the
-server creates a checkpoint with the exact prior contents; apply uses a temp sibling plus rename, and
-restore writes checkpoint contents back. Restoring a checkpoint for a previously missing file leaves
-an empty file in this first slice. Checkpoints and proposals are in-memory until persistence lands.
+with a typed error naming the value and the accepted values. Apply validates every patch against its
+declared repo before the first write, then writes through a temp sibling plus rename. Proposals are
+in-memory until persistence lands.
 
 ## Agents and plugins
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AttachmentRef } from '@fluid-coding/contracts';
 import {
-  MAX_ATTACHMENTS, addAttachment, canAttach, cleanPath, limitHint, removeAttachment, statusKind, statusLabel,
+  MAX_ATTACHMENTS, addAttachment, canAttach, cleanPath, clipboardHoldsFile, limitHint, removeAttachment,
+  statusKind, statusLabel,
 } from './attachmentModel';
 
 const ref = (n: number): AttachmentRef => ({
@@ -35,6 +36,12 @@ describe('attachment model', () => {
     const full = Array.from({ length: MAX_ATTACHMENTS }, (_, i) => ref(i));
     expect(addAttachment(full, ref(99))).toHaveLength(MAX_ATTACHMENTS);
     expect(addAttachment([ref(1)], ref(2)).map((r) => r.id)).toEqual(['a1', 'a2']);
+  });
+
+  it('sees a file on the clipboard through its type or its entries', () => {
+    expect(clipboardHoldsFile({ types: ['Files'], files: { length: 0 } })).toBe(true);
+    expect(clipboardHoldsFile({ types: [], files: { length: 1 } })).toBe(true);
+    expect(clipboardHoldsFile({ types: ['text/plain', 'text/html'], files: { length: 0 } })).toBe(false);
   });
 
   it('removes by id and words the limit hint', () => {

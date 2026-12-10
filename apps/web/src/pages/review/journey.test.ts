@@ -1,6 +1,6 @@
 import type { ChatRunState, ChatSessionSummary, ReviewOption, ReviewState, Task } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
-import { parseReviewIntent, resolveIntent, reviewHref, scopeBar } from '../../layout/reviewScope';
+import { parseReviewIntent, resolveIntent, reviewHref } from '../../layout/reviewScope';
 import { taskRuns } from '../../lib/taskRun';
 import { decisionPlan } from './model';
 
@@ -52,12 +52,11 @@ describe('Board → Review → Changes → decision', () => {
     expect(taskRuns([summary('idle')])).toEqual({});
   });
 
-  it('opens Review on the task link and names the reviewed task on Changes', () => {
+  it('opens Review on the task link', () => {
     const href = reviewHref({ kind: 'task', value: task.key });
     expect(href).toBe('/review/changes?task=local%3A14');
     const intent = parseReviewIntent(href.slice(href.indexOf('?')));
     expect(resolveIntent(intent!, reviewState.options)).toEqual(taskOption);
-    expect(scopeBar(reviewState, task.title).label).toBe('Reviewing #14 Fix login redirect');
   });
 
   it('decides next to the diff: merge locally or open the pull request on a forge project', () => {

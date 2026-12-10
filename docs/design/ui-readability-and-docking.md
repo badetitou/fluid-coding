@@ -137,8 +137,8 @@ Rules:
 7. **Keyboard:** Cmd/Ctrl+J toggles and focuses the composer; Escape in overlay/sheet closes and returns
    focus to the top-bar toggle; arrow keys move the divider in the direction pressed.
 
-Components: `AgentDock.tsx` is 156 lines (over the 150 rule) — extract `agent/DockHeader.tsx` (identity,
-side menu, collapse, close) first. `Shell.tsx` reads `useDockLayout()` and sets `data-dock-mode`,
+Components: `AgentDock.tsx` is 128 lines, under the 150 rule (the header lives in `agent/DockHeader.tsx`).
+`Shell.tsx` reads `useDockLayout()` and sets `data-dock-mode`,
 `data-dock-side` on `.shell-body`; CSS does the rest.
 
 ### 4.4 Mobile and tablet

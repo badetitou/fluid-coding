@@ -352,12 +352,6 @@ export function cellLinks(matrix: Matrix, cellId: string): { outgoing: CellLink[
   return { outgoing: outgoing.sort(byWeight), incoming: incoming.sort(byWeight) };
 }
 
-/** `generic` languages use containers as units: say it plainly next to the skipped count. */
-export function languageSummary(report: Matrix['languages'][number]): string {
-  const skipped = report.skipped > 0 ? `, ${report.skipped} skipped` : '';
-  return `${report.language} (${report.tier}${skipped})`;
-}
-
 /** Milliseconds to wait before asking again while the Model builds: 1 s, 2, 4, 8, then 10 s. */
 export function backoffDelay(attempt: number): number {
   return Math.min(10_000, 1_000 * 2 ** Math.max(0, attempt));

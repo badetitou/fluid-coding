@@ -42,7 +42,7 @@ export function dockModeFromTrust(trust: ProjectTrust | AgentTrustMode): DockMod
 
 /**
  * The trust a mode stands for: the settings selects store it, and the dock keeps the workbench's run
- * trust on it, so Apply in the Changes tab follows the mode on screen (Create a task never applies).
+ * trust on it, so a run always acts at the trust the selector shows (Create a task never applies).
  */
 export function trustOfMode(mode: DockMode): AgentTrustMode {
   return TRUST_OF_MODE[mode];

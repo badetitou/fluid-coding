@@ -71,12 +71,12 @@ fn mode_line(trust: TrustMode, access: Access) -> &'static str {
         }
         (Access::ReadOnly, TrustMode::Ask) => {
             "Mode: ask (this directory is not a task worktree). Read the repository with your own \
-             read-only tools; return patches only and you may request a checkpoint. Do not write files."
+             read-only tools; return patches only. Do not write files."
         }
         (Access::ReadOnly, TrustMode::Auto) => {
             "Mode: auto. This chat runs in the project directory, not a task worktree, so file writes \
              and commands are disabled for this run. Read the repository with your own read-only tools; \
-             return patches only and you may request a checkpoint. Do not write files."
+             return patches only. Do not write files."
         }
     }
 }
@@ -91,7 +91,7 @@ fn answer_contract(trust: TrustMode, access: Access) -> &'static str {
             "Return one JSON object with `agent`, `session`, `patches`, `messages` (plain strings: your \
              answer to the user) and optional `narrative`.\n\
              Each patch has `id`, `taskKey`, `files` (`path`, `hunks` with `oldStart`, `oldLines`, `newLines`), `summary`.\n\
-             You may set `checkpoint: true`; the edit plugin enforces checkpoints. Never write files yourself."
+             Never write files yourself."
         }
         (Access::Edit | Access::EditAndRun, _) => {
             "When you are done, return one JSON object with `agent`, `session`, `messages` (what you \

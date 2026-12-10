@@ -23,9 +23,8 @@ server source that fills it, read once per request.
 | `currentTask` | `currentAgent.taskKey` â†’ task store (`project_tasks.rs`), accepted only when `in_progress` or `in_review`, else the lowest-numbered `in_progress` task | yes |
 | `currentTask.worktree` | `fluid_index::existing_task_worktree` (read-only, ADR-0029 path); branch = `task.branch`, else the derived `branch_name` when the worktree exists | yes |
 | `currentTask.changedFiles` | `git status --porcelain` run **in the worktree** (fluid-index) | **deferred**, not served |
-| `currentTask.lastCheckpoint` | checkpoint store; checkpoints carry no repo field, only `checkpoint_roots` maps them to a worktree | **deferred**, not served |
 | `nextTask` | task store: first `todo`, sorted by milestone (lexical string order, tasks without a milestone last), then number, then key. `Task` has no priority field, so priority is not in the order | yes, without priority |
-| `toReview.patches` | patch store minus `AppState.applied_patches` (written by `apply_patch` after all writes succeed, cleared when the matching `before <id>` checkpoint is restored). Serves id, taskKey, summary, file count; no age or +/- counts (proposals have no timestamp) | yes |
+| `toReview.patches` | patch store minus `AppState.applied_patches` (written by `apply_patch` after all writes succeed). Serves id, taskKey, summary, file count; no age or +/- counts (proposals have no timestamp) | yes |
 | `toReview.checks` | checks for the current worktree | **deferred**, not served |
 | `reviewQueue` | tasks `in_review` (counts + first 5). Proposed and orphaned tags were removed by the reset (ADR-0063) | yes |
 | `modelHealth` | **removed by the reset (ADR-0063)**; index / task-parse warnings stay in the separate `warnings` queue and are replaced on project switch | no |
@@ -49,8 +48,8 @@ The aggregate `/api/now` is unchanged: one request, one Rust aggregate; the clie
 - A folded block is one dashed row (title, sentence, optional action), not a panel. The `#now-to-review`
   anchor stays on Needs you, folded or not, so the "waiting on you" pill still scrolls to it.
 - The source error for `currentAgent` keeps the Working panel open with the message and **Retry**.
-- No "not available yet" line is rendered. `currentTask.changedFiles`, `currentTask.lastCheckpoint`,
-  `toReview.checks` stay out of the page until the server serves them.
+- No "not available yet" line is rendered. `currentTask.changedFiles` and `toReview.checks` stay out of
+  the page until the server serves them.
 - Left out of Home: model health (it stays on Structure, which reads `/api/model/analysis`; the
   `modelHealth` and `warnings` fields remain in the aggregate for now, unused by Home) and the header links
   to change review and the Tasks board, which duplicate the rail.
@@ -77,7 +76,7 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 â
 ### 2. Current task
 - Fields: key (`local:1`), title, status pill, milestone, branch (`1-record-demo-videos-in-demo`),
   worktree path (shortened, copyable), changed files *in the worktree* with +/âˆ’ counts (max 6, then
-  "+N more"), last checkpoint (label + age).
+  "+N more").
 - Actions: **Open worktree diff** (`/changes?worktree=â€¦`), **Reveal in Finder**, **Mark in review**
   (after W2).
 - Empty: "No task in progress." + the next-task card's **Start work** button is promoted.
@@ -130,7 +129,7 @@ Narrow (< 1180 px content, or 375 px phone): one column in the numeric order 1 â
 - **Until W2 (task persistence + status vocabulary):** `nextTask` ordering by priority, **Mark in
   review**, a `parked`/`blocked` status. `currentTask`, `nextTask` and the `in_review` queue are served
   now: they only use `todo`, `in_progress` and `in_review`, which survive ADR-0032.
-- **Not served yet:** `currentTask.changedFiles`, `currentTask.lastCheckpoint`, `toReview.checks`.
+- **Not served yet:** `currentTask.changedFiles`, `toReview.checks`.
 - Worktree-scoped checks: shown when the checks runner accepts a root; until then the card says
   "checks: main checkout".
 

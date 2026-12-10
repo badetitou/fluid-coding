@@ -164,8 +164,6 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/edits/propose", post(edit::propose_patch))
         .route("/edits/{id}", get(edit::get_patch))
         .route("/edits/{id}/apply", post(edit::apply_patch))
-        .route("/checkpoints", get(edit::list_checkpoints))
-        .route("/checkpoints/{id}/restore", post(edit::restore_checkpoint))
         .nest("/agents", agents::api())
         .nest("/setup", setup::api())
         .nest("/settings", settings::api())

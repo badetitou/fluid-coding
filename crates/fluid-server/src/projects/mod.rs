@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use configured::configured_project;
 pub(crate) use edits::{
-    ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, scope, write_atomic,
+    ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, write_atomic,
 };
 pub(crate) use registry::{ProjectRegistry, RegistryError};
 

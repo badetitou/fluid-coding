@@ -60,15 +60,22 @@ const matrix: Matrix = {
   placed: 1204,
 };
 const impact: Impact = { base: 'HEAD', changedFiles: 1, deletedFiles: [], changedEntities: [], changedCells: ['web:routes.agents'], impactedCells: [{ id: 'domain:a.very.long.domain.name.that.must.wrap.instead.of.overflowing/and/more', distance: 2 }], reached: [], reachedTotal: 0, unplacedKeys: [] };
-const view = (m: Matrix, i: Impact | null) => renderToStaticMarkup(<MatrixView matrix={m} generation="model:2" rulesSource="builtin" impact={i} />);
+const view = (m: Matrix, i: Impact | null) => renderToStaticMarkup(<MatrixView matrix={m} impact={i} />);
 
 describe('MatrixView', () => {
-  it('shows the header facts: rules source, language tiers with skipped counts, generation', () => {
+  it('has no title and no facts row: the review bar names the tab', () => {
     const html = view(matrix, null);
-    expect(html).toContain('rules: builtin');
-    expect(html).toContain('rust (dedicated)');
-    expect(html).toContain('python (generic, 4 skipped)');
-    expect(html).toContain('model:2');
+    expect(html).not.toContain('<h2');
+    expect(html).not.toContain('rules: builtin');
+    expect(html).not.toContain('model:2');
+    expect(html).not.toContain('placed');
+  });
+
+  it('declares the impact overlay as a header switch, since it is the only one', () => {
+    const html = view(matrix, impact);
+    expect(html).toContain('aria-label="View settings"');
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('Impact overlay');
   });
 
   it('renders a grid with group columns collapsed and a language filter from the report', () => {
@@ -105,7 +112,8 @@ describe('MatrixView', () => {
   });
 
   it('disables the overlay switch when nothing changed', () => {
-    expect(view(matrix, { ...impact, changedCells: [], impactedCells: [], changedFiles: 0 })).toMatch(/<input type="checkbox" disabled=""/);
+    const html = view(matrix, { ...impact, changedCells: [], impactedCells: [], changedFiles: 0 });
+    expect(html).toMatch(/<input type="checkbox" role="switch" disabled=""/);
   });
 });
 

@@ -31,9 +31,17 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSEvent",
   "NSMenu",
   "NSMenuItem",
+  "NSOpenPanel",
+  "NSPanel",
+  "NSPasteboard",
   "NSResponder",
+  "NSSavePanel",
   "NSView",
   "NSWindow",
 ] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "NSArray",
+  "NSString",
+  "NSURL",
+] }
 raw-window-handle = "0.6"

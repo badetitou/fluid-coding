@@ -7,7 +7,7 @@ use fluid_core::{
     PatchProposal, PluginError, PluginHost, PluginKind, PluginManifest, PluginRuntime, TrustMode,
 };
 
-use super::{FAKE_ID, checkpoint_notice};
+use super::FAKE_ID;
 
 /// Demo file path: deliberately never created. The patch is a proposal, not a write.
 const DEMO_PATH: &str = "__fluid_fake_agent_demo__.ts";
@@ -94,12 +94,8 @@ impl AgentPort for FakeAgent {
                     repo: None,
                 }],
                 summary: "Deterministic demo patch".into(),
-                base_checkpoint: None,
             };
-            let messages = vec![
-                "Review the proposed hunk before applying.".to_string(),
-                checkpoint_notice(),
-            ];
+            let messages = vec!["Review the proposed hunk before applying.".to_string()];
             Ok(AgentResponse {
                 agent: FAKE_ID.into(),
                 session: format!("fake-session-{}", request.task_key),
@@ -148,12 +144,11 @@ mod tests {
             .expect("fake agent succeeds");
         assert_eq!(response.agent, FAKE_ID);
         assert!(response.patches.is_empty());
-        assert!(response.messages.iter().all(|m| !m.contains("checkpoint")));
         assert!(!std::path::Path::new(DEMO_PATH).exists());
     }
 
     #[tokio::test]
-    async fn ask_and_auto_return_one_hunk_and_a_checkpoint_message_without_writes() {
+    async fn ask_and_auto_return_one_hunk_without_writes() {
         for trust in [TrustMode::Ask, TrustMode::Auto] {
             let response = FakeAgent
                 .run(&request(trust))
@@ -161,8 +156,6 @@ mod tests {
                 .expect("fake agent succeeds");
             assert_eq!(response.patches.len(), 1);
             assert_eq!(response.patches[0].files[0].hunks.len(), 1);
-            assert!(response.messages.contains(&checkpoint_notice()));
-            assert!(response.patches[0].base_checkpoint.is_none());
             assert!(!std::path::Path::new(DEMO_PATH).exists());
         }
     }

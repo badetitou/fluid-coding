@@ -25,10 +25,10 @@ interface AgentControlsActions {
   onStop?(): void;
 }
 
-interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; }
+interface AgentControlsProps { state: AgentControlsState; actions: AgentControlsActions; attach?: ReactNode; }
 
-/** Compact terminal-style status row: provider, model, context and send. The dock's mode selector sits above. */
-export function AgentControls({ state, actions }: AgentControlsProps) {
+/** Compact terminal-style status row: provider, model, context, attach and send. The dock's mode selector sits above. */
+export function AgentControls({ state, actions, attach }: AgentControlsProps) {
   const {
     settings, files, busy, canSend, contextOpen,
     contextDisabled, sendTitle, sendAriaLabel,
@@ -72,6 +72,7 @@ export function AgentControls({ state, actions }: AgentControlsProps) {
           onClick={actions.onToggleContext}>
           <span aria-hidden="true"><Icon name="context" size={14} /></span> {files}
         </button>
+        {attach}
       </div>
       <div className="composer-meta-actions">
         {busy && actions.onStop ? (

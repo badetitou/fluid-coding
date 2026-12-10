@@ -1,4 +1,4 @@
-import { DOCK_MODES, MODE_HINT_ID, modeHint, type DockMode } from './modeModel';
+import { DOCK_MODES, type DockMode } from './modeModel';
 
 interface ModeSelectorProps {
   mode: DockMode;
@@ -18,7 +18,6 @@ export function ModeSelector({ mode, projectName, onChange }: ModeSelectorProps)
           </button>
         ))}
       </div>
-      <p className="dock-mode-hint" id={MODE_HINT_ID}>{modeHint(mode, projectName)}</p>
     </div>
   );
 }

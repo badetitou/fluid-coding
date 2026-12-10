@@ -60,7 +60,7 @@ FLUID_GITLAB_CLIENT_ID=... FLUID_GITLAB_URL=https://gitlab.example.com cargo run
 Agents are ACP commands behind the Agent port: pick a default agent in Settings (`opencode`, `claude-code`
 or `codex` are built in). Open a task and use Start Work: it creates a worktree under
 `.fluid-coding/worktrees/` and runs the agent there, never in your dirty checkout. Review the result in
-Changes, then merge, open a pull request or discard. Every write an agent proposes is checkpointed first.
+Changes, then merge, open a pull request or discard. Proposed patches are applied deliberately from Home.
 
 ## Current limitations
 

@@ -8,11 +8,7 @@ use std::{collections::BTreeMap, path::Path as FsPath};
 
 use crate::{
     AppState,
-    projects::{
-        ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, scope,
-        write_atomic,
-    },
-    time::now_iso,
+    projects::{ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, write_atomic},
 };
 
 /// Rebase the active repo onto a task worktree. A worktree is a checkout of one member repo, so its
@@ -102,87 +98,16 @@ pub(crate) async fn apply_patch(
         .iter()
         .map(|file| Ok((file.path.clone(), repo_for(&project, file)?)))
         .collect::<Result<BTreeMap<_, _>, EditError>>()?;
-    let checkpoint = state.inner.checkpoints.write().await.create_scoped(
-        format!("before {id}"),
-        prepared.before,
-        &now_iso(),
-        prepared.shared_repo,
-        prepared.repos,
-    );
-    if let Some(root) = worktree_root {
-        state
-            .inner
-            .checkpoint_roots
-            .write()
-            .await
-            .insert(checkpoint.id.clone(), root);
-    }
+    let shared_repo = prepared.shared_repo.clone();
     for (relative, path, contents) in &prepared.updates {
         write_atomic(relative, path, contents)?;
     }
     state.inner.applied_patches.write().await.insert(id.clone());
     Ok(Json(json!({
-        "checkpointId": checkpoint.id,
         "files": proposal.files.iter().map(|file| &file.path).collect::<Vec<_>>(),
-        "repo": checkpoint.repo,
+        "repo": shared_repo,
         "repos": repos,
     })))
-}
-
-pub(crate) async fn list_checkpoints(State(state): State<AppState>) -> Json<Value> {
-    let checkpoints = state.inner.checkpoints.read().await;
-    Json(json!(
-        checkpoints
-            .list()
-            .map(|checkpoint| json!({
-                "id": checkpoint.id,
-                "label": checkpoint.label,
-                "createdAt": checkpoint.created_at,
-                "files": checkpoint.files.keys().collect::<Vec<_>>(),
-                "repo": checkpoint.repo,
-                "fileRepos": checkpoint.file_repos,
-            }))
-            .collect::<Vec<_>>()
-    ))
-}
-
-pub(crate) async fn restore_checkpoint(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Result<Json<Value>, EditError> {
-    let checkpoint = state
-        .inner
-        .checkpoints
-        .read()
-        .await
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| EditError::not_found("checkpoint not found"))?;
-    let project = active_project(&state).await?;
-    let worktree_root = state.inner.checkpoint_roots.read().await.get(&id).cloned();
-    let project = match &worktree_root {
-        Some(root) => project_at(&project, root),
-        None => project,
-    };
-    let mut restored = Vec::new();
-    let mut repos = BTreeMap::new();
-    for (relative, contents) in &checkpoint.files {
-        let key = checkpoint
-            .file_repos
-            .get(relative)
-            .or(checkpoint.repo.as_ref())
-            .cloned()
-            .unwrap_or_else(|| project.active_repo.clone());
-        let scoped = scope(&project, &key, relative)?;
-        write_atomic(relative, &scoped.absolute_path, contents)?;
-        restored.push(relative.clone());
-        repos.insert(relative.clone(), key);
-    }
-    // Apply labels its checkpoint `before <patch id>`; restoring it makes that proposal pending again.
-    if let Some(patch_id) = checkpoint.label.strip_prefix("before ") {
-        state.inner.applied_patches.write().await.remove(patch_id);
-    }
-    Ok(Json(json!({ "restored": restored, "repos": repos })))
 }
 
 #[cfg(test)]

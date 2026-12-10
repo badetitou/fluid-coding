@@ -11,7 +11,7 @@ changed, and session analysis — with the agents you already use plugged in, no
   worktree, review the result, then merge, open a pull request or discard. One board for local Markdown
   issues, GitHub issues and GitLab work items.
 - **Agents over ACP**: `opencode`, Claude Code and Codex are built-in; any ACP command is an agent. Explicit
-  trust modes gate writes, and every apply has a checkpoint you can restore.
+  trust modes gate writes.
 - **Review**: Changes, session analysis, and the Structure matrix and graph, computed in Rust from one
   [`badetitou/model`](https://github.com/badetitou/model) Model. Review tabs are plugins.
 - **Plugins**: a kernel with six ports (Workspace, Analysis, View, Agent, Forge, Tools). Add an agent, an

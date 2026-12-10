@@ -1,8 +1,8 @@
-/* Shared beam for the one active chat. A rotating conic gradient shows through a 2px frame, so a
-   running conversation can announce itself without changing the content it frames. Now, the dock
-   History and the Agents history import this sheet instead of copying the animation. A card that
-   needs its own background (the dock History keeps its violet active fill) layers
-   `--chat-beam-fill` on its border box instead of taking the default background. */
+/* Shared beam for every conversation a run is writing in, selected or not. A rotating conic
+   gradient shows through a 2px frame, so a running conversation can announce itself without
+   changing the content it frames. The dock History and the Agents history import this sheet instead
+   of copying the animation. A card that needs its own background (the dock History keeps its violet
+   active fill) layers `--chat-beam-fill` on its border box instead of taking the default background. */
 
 @property --chat-beam-angle {
   syntax: '<angle>';

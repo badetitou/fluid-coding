@@ -1,6 +1,8 @@
 mod args;
 mod assets;
 #[cfg(target_os = "macos")]
+mod attachments;
+#[cfg(target_os = "macos")]
 mod drag;
 mod error;
 mod extract;
