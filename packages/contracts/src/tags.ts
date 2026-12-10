@@ -166,6 +166,9 @@ export const tagInvalidSchema = z.object({
 }) satisfies z.ZodType<TagInvalid>;
 
 export type {
+  ConceptReport,
+  PreviewEntity,
+  RuleOutcome,
   RulePreview,
   Tag,
   TagAdoptRequest,
