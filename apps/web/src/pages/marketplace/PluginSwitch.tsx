@@ -1,3 +1,5 @@
+import { Switch } from '@/components/ui/switch';
+
 interface PluginSwitchProps {
   id: string;
   enabled: boolean;
@@ -5,20 +7,19 @@ interface PluginSwitchProps {
   onToggle: (id: string, enabled: boolean) => void;
 }
 
-/** The on/off switch of one plugin: a native button, so the keyboard reaches it. */
+/** The on/off switch of one plugin: a Radix switch, so the keyboard reaches it. The word beside it
+ *  says the state in text as well. */
 export function PluginSwitch({ id, enabled, disabled, onToggle }: PluginSwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      className="plugin-switch"
-      aria-checked={enabled}
-      aria-label={`Enabled: ${id}`}
-      disabled={disabled}
-      onClick={() => onToggle(id, !enabled)}
-    >
-      <span className="plugin-switch-track" aria-hidden="true" />
-      <span>{enabled ? 'Enabled' : 'Disabled'}</span>
-    </button>
+    <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+      <Switch
+        size="sm"
+        checked={enabled}
+        disabled={disabled}
+        aria-label={`Enabled: ${id}`}
+        onCheckedChange={(next) => onToggle(id, next)}
+      />
+      <span aria-hidden="true">{enabled ? 'Enabled' : 'Disabled'}</span>
+    </span>
   );
 }

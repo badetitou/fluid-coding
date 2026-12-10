@@ -1,3 +1,5 @@
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
 import { DOCK_MODES, type DockMode } from './modeModel';
 
 interface ModeSelectorProps {
@@ -6,18 +8,21 @@ interface ModeSelectorProps {
   onChange(mode: DockMode): void;
 }
 
-/** auto · Ask · Create a task: the dock's one mode control. Tab reaches each button. */
-export function ModeSelector({ mode, projectName, onChange }: ModeSelectorProps) {
+/** auto · Ask · Create a task: the dock's one mode control. Arrow keys move between the choices. */
+export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
   return (
-    <div className="dock-mode">
-      <div className="segmented dock-mode-switch" role="group" aria-label="Agent mode">
+    <div className="min-w-0 px-3 pt-2">
+      <ToggleGroup type="single" value={mode} aria-label="Agent mode" size="sm"
+        className="w-full gap-0.5 rounded-md border bg-background p-0.5"
+        onValueChange={(next) => { if (next) onChange(next as DockMode); }}>
         {DOCK_MODES.map((item) => (
-          <button key={item.id} type="button" className="filter-btn" data-mode={item.id}
-            data-active={mode === item.id} aria-pressed={mode === item.id} onClick={() => onChange(item.id)}>
+          <ToggleGroupItem key={item.id} value={item.id}
+            className={cn('h-auto min-w-0 flex-auto rounded-sm px-2.5 py-1.5 whitespace-normal break-words text-muted-foreground data-[state=on]:bg-primary/15 data-[state=on]:text-primary',
+              item.id === 'task' && 'grow-[2]')}>
             {item.label}
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
     </div>
   );
 }

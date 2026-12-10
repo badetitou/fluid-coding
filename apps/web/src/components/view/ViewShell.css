@@ -1,9 +1,0 @@
-/* The shared shell every review tab renders in. Tokens only.
-   A tab has no title of its own: the review bar names it, and the shell only carries the actions,
-   one summary line, an optional toolbar and the settings the view declares, in its header. */
-.view-page { position: relative; gap: 14px; min-width: 0; }
-.view-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; }
-.view-summary { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
-.view-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
-.view-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.view-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }

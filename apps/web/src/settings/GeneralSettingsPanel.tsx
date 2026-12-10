@@ -1,11 +1,12 @@
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { DEFAULT_THEME_ID } from '../themes/applyTheme';
-import { ThemeSelect } from '../themes/ThemeSelect';
+import { AppearancePanel } from './AppearancePanel';
 import { DefaultAgentPicker } from './DefaultAgentPicker';
 import { ForgePluginPicker } from './ForgePluginPicker';
 import { LlmProviderRow } from './LlmProviderRow';
-import { SegmentedRow } from './SegmentedRow';
+import { SettingsError, SettingsNote } from './parts';
+import { BranchesPanel, SessionAnalysisPanel } from './PrivacyPanels';
 import type { GeneralSettingsController } from './useGeneralSettings';
 
 interface GeneralSettingsPanelProps {
@@ -35,73 +36,20 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setCommand,
   } = controller;
   if (!view) {
-    return <p className="settings-note">Reading machine-level LLM settings…</p>;
+    return <SettingsNote>Reading machine-level LLM settings…</SettingsNote>;
   }
   return (
-    <div className="settings-panel-stack">
-      <Panel title="Appearance" subtitle="machine-level · applied as you change it">
-        <ThemeSelect value={theme ?? view.theme ?? DEFAULT_THEME_ID} onChange={setTheme} />
-        <SegmentedRow
-          label="Navigation bar"
-          ariaLabel="Navigation bar position"
-          options={[
-            { value: 'left', label: 'Left', title: 'Put the navigation rail on the left' },
-            { value: 'right', label: 'Right', title: 'Put the navigation rail on the right' },
-          ]}
-          value={railPosition}
-          onChange={setRailPosition}
-        />
-        <SegmentedRow
-          label="Changes view"
-          ariaLabel="Changes view mode"
-          options={[
-            { value: 'list', label: 'List', title: 'One row per changed file' },
-            { value: 'tree', label: 'Tree', title: 'Group files by folder' },
-          ]}
-          value={changesViewMode}
-          onChange={setChangesViewMode}
-        />
-        <p className="settings-note">
-          Theme tokens come from fluid’s design system, including both badetitou modes. The choice
-          applies immediately and is stored outside the project.
-        </p>
-      </Panel>
-      <Panel title="Session analysis" subtitle="machine-level · applied as you change it">
-        <label className="tracing-setting">
-          <input
-            type="checkbox"
-            checked={tracing.sessionTracing}
-            onChange={(event) => setTracing({ sessionTracing: event.target.checked })}
-          />
-          <span>Record local agent traces</span>
-        </label>
-        <label className="tracing-setting">
-          <input
-            type="checkbox"
-            checked={tracing.captureGenAiContent}
-            onChange={(event) => setTracing({ captureGenAiContent: event.target.checked })}
-          />
-          <span>Capture prompts and tool content</span>
-        </label>
-        <p className="settings-note">
-          Traces are stored in <code>.fluid-coding/traces/</code> and never leave the machine. Prompt
-          and tool payloads stay off unless you opt in.
-        </p>
-      </Panel>
-      <Panel title="Branches" subtitle="machine-level · applied as you change it">
-        <label className="tracing-setting">
-          <input
-            type="checkbox"
-            checked={confirmBranchDelete}
-            onChange={(event) => setConfirmBranchDelete(event.target.checked)}
-          />
-          <span>Do you want to confirm each time</span>
-        </label>
-        <p className="settings-note">
-          Deleting a branch from the branch selector removes its local branch and worktree
-          permanently. The remote branch is never touched.
-        </p>
-      </Panel>
+    <div className="grid gap-4">
+      <AppearancePanel
+        theme={theme ?? view.theme ?? DEFAULT_THEME_ID}
+        onTheme={setTheme}
+        railPosition={railPosition}
+        onRailPosition={setRailPosition}
+        changesViewMode={changesViewMode}
+        onChangesViewMode={setChangesViewMode}
+      />
+      <SessionAnalysisPanel tracing={tracing} onTracing={setTracing} />
+      <BranchesPanel confirm={confirmBranchDelete} onConfirm={setConfirmBranchDelete} />
       <DefaultAgentPicker
         agents={view.agents}
         value={defaultAgent}
@@ -110,7 +58,7 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
       />
       <ForgePluginPicker choices={view.forgePlugins} onChange={setForgePlugin} />
       <Panel title="LLM providers" subtitle="machine-level · detected from PATH">
-        <ul className="llm-provider-list">
+        <ul className="m-0 grid list-none p-0">
           {view.providers.map((provider) => (
             <LlmProviderRow
               key={provider.id}
@@ -120,20 +68,16 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
             />
           ))}
         </ul>
-        <p className="settings-note">
+        <SettingsNote className="mt-1.5">
           Overrides are stored outside the project and never write to the repository.
-        </p>
+        </SettingsNote>
       </Panel>
 
-      <div className="settings-status-bar" role="status" aria-live="polite">
+      <div className="flex min-h-6 items-center gap-2" role="status" aria-live="polite">
         {saving ? <Pill tone="accent">Applying…</Pill> : null}
         {!saving && saved ? <Pill tone="good">Applied</Pill> : null}
       </div>
-      {error ? (
-        <p className="task-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <SettingsError>{error}</SettingsError> : null}
     </div>
   );
 }

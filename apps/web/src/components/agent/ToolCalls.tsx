@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { ToolActivity } from '@fluid-coding/contracts';
 import { QuestionCard } from './QuestionCard';
 import { canOpenTool, toolRowText, toolStatusLabel, toolSummary } from './activityModel';
@@ -35,9 +36,9 @@ export function ToolCalls({ tools, onOpen, conversationId }: ToolCallsProps) {
               {tool.output ? <pre>{tool.output}</pre> : <p className="tool-empty">No output yet.</p>}
             </details>
             {onOpen && canOpenTool(tool) ? (
-              <button type="button" className="tool-open" onClick={() => onOpen(tool.id)}>
+              <Button type="button" variant="outline" size="xs" className="mt-1 text-info" onClick={() => onOpen(tool.id)}>
                 Open sub-agent
-              </button>
+              </Button>
             ) : null}
           </li>
           );

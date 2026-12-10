@@ -1,3 +1,7 @@
+import { Plus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field } from './Field';
 import type { ProjectKind, SetupRepoProposal } from '@fluid-coding/contracts';
 
 interface RepoProposalRowsProps {
@@ -12,44 +16,36 @@ export function RepoProposalRows({ repos, kind, onChange }: RepoProposalRowsProp
 
   return (
     <div role="group" aria-label="Proposed repositories">
-      <p className="eyebrow">Repositories</p>
+      <p className="mb-2 text-sm text-muted-foreground">Repositories</p>
       {repos.map((repo, index) => (
-        <div className="run-row" key={index}>
-          <label className="field">
-            Key
-            <input
-              className="search-input"
-              aria-label={`Proposed repository ${index + 1} key`}
+        <div className="mb-2 flex flex-wrap items-end gap-2 max-sm:flex-col max-sm:items-stretch" key={index}>
+          <Field label="Key">
+            <Input
+                aria-label={`Proposed repository ${index + 1} key`}
               value={repo.repoKey}
               onChange={(event) => update(index, { repoKey: event.target.value })}
             />
-          </label>
+          </Field>
           {repo.remoteUrl ? (
-            <label className="field">
-              Remote URL
-              <input
-                className="search-input"
+            <Field label="Remote URL">
+              <Input
                 aria-label={`Proposed repository ${index + 1} remote URL`}
                 value={repo.remoteUrl}
                 readOnly
               />
-            </label>
+            </Field>
           ) : (
-            <label className="field">
-              Path
-              <input
-                className="search-input"
+            <Field label="Path">
+              <Input
                 aria-label={`Proposed repository ${index + 1} path`}
                 value={repo.path ?? ''}
                 onChange={(event) => update(index, { path: event.target.value })}
               />
-            </label>
+            </Field>
           )}
-          <label className="field">
-            Languages
-            <input
-              className="search-input"
-              aria-label={`Proposed repository ${index + 1} languages`}
+          <Field label="Languages">
+            <Input
+                aria-label={`Proposed repository ${index + 1} languages`}
               value={repo.languages.join(', ')}
               onChange={(event) =>
                 update(index, {
@@ -60,25 +56,30 @@ export function RepoProposalRows({ repos, kind, onChange }: RepoProposalRowsProp
                 })
               }
             />
-          </label>
-          <button
+          </Field>
+          <Button
             type="button"
-            className="btn btn-small"
+            variant="outline"
+            size="sm"
+            aria-label={`Remove repository ${index + 1}`}
             disabled={repos.length === 1}
             onClick={() => onChange(repos.filter((_, position) => position !== index))}
           >
+            <Trash2 aria-hidden="true" />
             Remove
-          </button>
+          </Button>
         </div>
       ))}
-      <button
+      <Button
         type="button"
-        className="btn btn-small"
+        variant="outline"
+        size="sm"
         disabled={kind === 'pharo'}
         onClick={() => onChange([...repos, { repoKey: '', path: '.', languages: [] }])}
       >
+        <Plus aria-hidden="true" />
         Add repository
-      </button>
+      </Button>
     </div>
   );
 }

@@ -1,4 +1,5 @@
-import { Icon } from '../Icon';
+import { ChevronDown, ChevronUp, Plus, Sparkles, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface DockHeaderProps {
   configured: boolean;
@@ -15,20 +16,20 @@ export function DockHeader({ configured, label, status, sheetFull, onNewConversa
   return (
     <header className="dock-head">
       <div className="dock-identity">
-        <span className="assistant-mark" aria-hidden="true"><Icon name="sparkle" size={18} /></span>
+        <span className="assistant-mark" aria-hidden="true"><Sparkles className="size-[18px]" /></span>
         <div><strong>Fluid Agent</strong><span>
           <i data-state={configured ? 'ready' : 'idle'} /> {status} · {label}
         </span></div>
       </div>
       <div className="dock-head-actions">
-        <button type="button" className="icon-btn" onClick={onNewConversation}
-          aria-label="New conversation" title="New conversation"><Icon name="plus" size={16} /></button>
-        <button type="button" className="icon-btn dock-sheet-toggle" onClick={onToggleSheet}
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onNewConversation}
+          aria-label="New conversation" title="New conversation"><Plus /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" className="dock-sheet-toggle" onClick={onToggleSheet}
           aria-pressed={sheetFull} title={sheetFull ? 'Show the page' : 'Expand'}
           aria-label={sheetFull ? 'Show the page behind the agent' : 'Expand the agent'}>
-          <Icon name={sheetFull ? 'chevron-down' : 'chevron-up'} size={16} /></button>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close agent dock">
-          <Icon name="close" size={16} /></button>
+          {sheetFull ? <ChevronDown /> : <ChevronUp />}</Button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close agent dock">
+          <X /></Button>
       </div>
     </header>
   );

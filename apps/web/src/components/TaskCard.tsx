@@ -4,7 +4,10 @@ import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting
 import { sourceMark, taskDescription, taskOpenUrl } from '../lib/tasks';
 import type { TaskRun } from '../lib/taskRun';
 import { TaskCardButtons, type TaskCardActions } from './TaskCardButtons';
-import { Icon } from './Icon';
+import { ChevronRight, ExternalLink } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
 import { TaskChecksIcon } from './TaskChecksIcon';
 import { TaskChildList } from './TaskChildList';
 import { TaskRunPill } from './TaskRunPill';
@@ -38,7 +41,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
   // A press on a child row must not start a drag of the parent card: the card is not draggable until release.
   const [childPress, setChildPress] = useState(false);
   const onPressChild = (event: MouseEvent<HTMLLIElement>) => {
-    if (!(event.target instanceof Element) || !event.target.closest('.task-children')) return;
+    if (!(event.target instanceof Element) || !event.target.closest('[data-slot="task-children"]')) return;
     setChildPress(true);
     window.addEventListener('mouseup', () => setChildPress(false), { once: true });
   };
@@ -47,7 +50,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
 
   // Right and Left work on the card's main button only, so they never fight a child row or a field.
   const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
-    if (!toggle || !(event.target instanceof HTMLElement) || !event.target.classList.contains('task-card-main')) return;
+    if (!toggle || !(event.target instanceof HTMLElement) || event.target.dataset.slot !== 'task-card-main') return;
     const next = expansionForKey(event.key, expanded);
     if (next === null) return;
     event.preventDefault();
@@ -56,9 +59,13 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
 
   return (
     <li
-      className={`task-card${selected ? ' is-selected' : ''}`}
+      className={cn(
+        'grid min-w-0 gap-2 rounded-md border border-l-[3px] border-l-primary bg-secondary/40 p-3 transition-[border-color,box-shadow] data-[source=gitlab]:border-l-warning motion-reduce:transition-none [&[draggable=true]]:cursor-grab',
+        selected && 'border-primary ring-1 ring-primary/40',
+      )}
       data-source={task.source}
       data-parent={total > 0}
+      aria-current={selected ? 'true' : undefined}
       draggable={!childPress}
       onMouseDown={onPressChild}
       onKeyDown={onKeyDown}
@@ -67,33 +74,40 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
         event.dataTransfer.setData('text/plain', task.key);
       }}
     >
-      <div className="task-card-top">
-        <span className="task-card-id">
-          <span className="task-source-mark" title={task.source}>
+      <div className="-order-2 flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2 font-mono text-sm text-muted-foreground">
+          <span className="text-base text-primary" title={task.source}>
             {sourceMark(task.source)}
           </span>
           #{task.number ?? '?'}
-          {task.autowork && task.status === 'todo' ? <span className="task-sub" title="Autowork queued">auto</span> : null}
+          {task.autowork && task.status === 'todo' ? (
+            <Badge variant="outline" className="px-1.5 py-0 font-normal" title="Autowork queued">auto</Badge>
+          ) : null}
         </span>
         {task.source === 'github' ? <TaskChecksIcon state={signals.checks} /> : null}
         {openUrl ? (
-          <a className="task-card-open" href={openUrl} target="_blank" rel="noreferrer" aria-label={openLabel} title={openLabel}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M15 3h6v6" />
-              <path d="M10 14 21 3" />
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-            </svg>
-          </a>
+          <Button asChild variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground hover:text-primary">
+            <a href={openUrl} target="_blank" rel="noreferrer" aria-label={openLabel} title={openLabel}>
+              <ExternalLink />
+            </a>
+          </Button>
         ) : null}
       </div>
-      <button type="button" className="task-card-main" onClick={() => onSelect(task.key)}>
-        <span className="task-card-title" title={task.title}>{task.title}</span>
-        {description ? <span className="task-card-desc">{description}</span> : null}
-        <span className="task-card-labels">
+      <button
+        type="button"
+        data-slot="task-card-main"
+        className="grid w-full min-w-0 gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        onClick={() => onSelect(task.key)}
+      >
+        <span className="line-clamp-2 text-base leading-snug font-semibold [overflow-wrap:anywhere]" title={task.title}>{task.title}</span>
+        {description ? (
+          <span className="line-clamp-2 text-sm leading-normal text-muted-foreground [overflow-wrap:anywhere]">{description}</span>
+        ) : null}
+        <span className="flex min-w-0 flex-wrap gap-1">
           {task.labels.map((label) => (
-            <span key={label} className="chip">
+            <Badge key={label} variant="outline" className="max-w-full truncate font-normal">
               {label}
-            </span>
+            </Badge>
           ))}
         </span>
       </button>
@@ -102,16 +116,18 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
       {task.childCounts && total > 0 ? (
         <>
           <TaskProgress counts={task.childCounts} />
-          <button
+          <Button
             type="button"
             ref={chevron}
-            className="task-card-expand"
+            variant="outline"
+            size="icon-xs"
+            className="justify-self-start text-muted-foreground hover:border-primary hover:text-primary"
             aria-expanded={expanded}
             aria-label={toggleLabel(total, expanded)}
             onClick={toggle ?? undefined}
           >
-            <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />
-          </button>
+            <ChevronRight className={cn('transition-transform motion-reduce:transition-none', expanded && 'rotate-90')} />
+          </Button>
           {expanded ? (
             <TaskChildList
               items={task.childItems ?? []}

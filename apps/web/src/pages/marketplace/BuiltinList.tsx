@@ -1,4 +1,5 @@
 import type { BuiltinPlugin } from '@fluid-coding/contracts';
+import { Badge } from '@/components/ui/badge';
 import { PluginSwitch } from './PluginSwitch';
 import { builtinGroups } from './model';
 
@@ -12,21 +13,19 @@ interface BuiltinListProps {
  *  (the Workspace) shows its switch locked on. */
 export function BuiltinList({ builtins, busyId, onToggle }: BuiltinListProps) {
   return (
-    <div className="builtin-groups">
+    <div className="grid gap-3">
       {builtinGroups(builtins).map((group) => (
         <section key={group.kind} aria-label={`Built-in ${group.title}`}>
-          <h3 className="builtin-group-title">{group.title}</h3>
-          <ul className="plugin-list">
+          <h3 className="mt-3 text-sm font-medium text-muted-foreground">{group.title}</h3>
+          <ul className="m-0 mt-3 grid list-none gap-2.5 p-0">
             {group.plugins.map((plugin) => (
-              <li key={plugin.id} className="plugin-row">
-                <div className="plugin-main">
-                  <div className="plugin-title">
-                    <strong>{plugin.label}</strong>
-                    <code className="plugin-version">{plugin.id}</code>
-                    {plugin.required ? <span className="plugin-status is-none">Required</span> : null}
-                  </div>
+              <li key={plugin.id} className="flex items-center justify-between gap-4 rounded-lg border bg-card p-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <strong>{plugin.label}</strong>
+                  <code className="break-all text-sm text-muted-foreground">{plugin.id}</code>
+                  {plugin.required ? <Badge variant="outline" className="text-muted-foreground">Required</Badge> : null}
                 </div>
-                <div className="plugin-actions">
+                <div className="flex shrink-0 items-center gap-2">
                   <PluginSwitch
                     id={plugin.id}
                     enabled={plugin.enabled}

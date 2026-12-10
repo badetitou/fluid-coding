@@ -1,4 +1,4 @@
-import '../../styles/plugin-result.css';
+import { Button } from '@/components/ui/button';
 import { useRef } from 'react';
 import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { EmptyState } from '../../components/EmptyState';
@@ -8,6 +8,7 @@ import { OnDemandPage } from './OnDemandPage';
 import { PluginResultStatus } from './PluginResultStatus';
 import { ResultBody } from './ResultBody';
 import { targetOf } from './model';
+import { BODY, DISABLED } from './styles';
 import { usePluginResult } from './usePluginResult';
 
 const TONES: Record<string, PillTone> = { ready: 'good', indexing: 'warn', failed: 'danger', unsupported: 'muted' };
@@ -22,7 +23,7 @@ function ResultPage({ tab }: { tab: ReviewTabEntry }) {
   const loading = resource.phase === 'loading';
   if (!target) {
     return (
-      <ViewShell className="plugin-result-page">
+      <ViewShell className="max-w-none">
         <EmptyState role="alert" title={`${tab.title} is not available`} detail="This view is not bound to an analysis result." />
       </ViewShell>
     );
@@ -38,18 +39,18 @@ function ResultPage({ tab }: { tab: ReviewTabEntry }) {
   };
   return (
     <ViewShell
-      className="plugin-result-page"
+      className="max-w-none"
       busy={loading || resource.phase === 'indexing'}
       actions={
         <>
           {state ? <Pill tone={TONES[state] ?? 'neutral'} dot>{state}</Pill> : null}
-          <button type="button" className="btn btn-small" onClick={runAgain} aria-disabled={loading}>
+          <Button type="button" variant="outline" size="xs" onClick={runAgain} aria-disabled={loading} className={DISABLED}>
             Run again
-          </button>
+          </Button>
         </>
       }
     >
-      <div className="pr-body" ref={body} tabIndex={-1} role="region" aria-label="Result">
+      <div className={BODY} ref={body} tabIndex={-1} role="region" aria-label="Result">
         {resource.phase === 'ready' ? <ResultBody data={resource.data.data} /> : <PluginResultStatus resource={resource} onRetry={retry} />}
       </div>
     </ViewShell>

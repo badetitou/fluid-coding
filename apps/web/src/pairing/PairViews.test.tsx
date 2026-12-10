@@ -11,7 +11,7 @@ const end = Date.parse(offer.expiresAt);
 describe('PairOfferView', () => {
   it('renders the QR as an image, never as inline markup', () => {
     const html = renderToStaticMarkup(<PairOfferView offer={offer} now={end - 90_000} onNewCode={() => {}} />);
-    expect(html).toContain('<img src="data:image/svg+xml');
+    expect(html).toMatch(/<img [^>]*src="data:image\/svg\+xml/);
     expect(html).not.toContain('<svg');
     expect(html).toContain('Code valid for 1:30');
     expect(html).toContain(offer.fingerprint);
@@ -20,7 +20,7 @@ describe('PairOfferView', () => {
   it('offers a new code once expired', () => {
     const html = renderToStaticMarkup(<PairOfferView offer={offer} now={end + 1} onNewCode={() => {}} />);
     expect(html).toContain('This code expired.');
-    expect(html).toContain('pair-qr-renew');
+    expect(html).toContain('>New code<');
   });
 });
 

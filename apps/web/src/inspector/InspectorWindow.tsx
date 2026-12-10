@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef } from 'react';
-import './../styles/inspector.css';
 import { InspectError, InspectSkeleton } from './InspectStatus';
 import { SectionView } from './SectionView';
 import { WindowHeader } from './WindowHeader';
@@ -44,7 +43,7 @@ export function InspectorWindow({ request, onClose }: { request: Request; onClos
   return (
     <div
       ref={box}
-      className="insp-window"
+      className="fixed top-0 left-0 z-70 flex max-h-[min(400px,calc(100dvh-16px))] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
       role="dialog"
       aria-labelledby={titleId}
       aria-busy={result.phase === 'loading'}
@@ -52,11 +51,11 @@ export function InspectorWindow({ request, onClose }: { request: Request; onClos
       style={{ transform: `translate(${at.x}px, ${at.y}px)`, width: windowWidth({ width: window.innerWidth, height: window.innerHeight }) }}
     >
       <WindowHeader entityKey={request.key} header={header} titleId={titleId} onClose={onClose} handle={handle} />
-      <div className="insp-body">
+      <div className="grid min-h-0 min-w-0 flex-auto content-start gap-3 overflow-auto overscroll-contain p-3">
         {result.phase === 'loading' ? <InspectSkeleton /> : null}
         {result.phase === 'error' ? <InspectError info={result.info} onRetry={retry} /> : null}
         {result.phase === 'ready' ? result.data.sections.map((section) => <SectionView key={sectionKey(section)} section={section} />) : null}
-        {result.phase === 'ready' && result.data.sections.length === 0 ? <p className="insp-problem">No section applies to this entity.</p> : null}
+        {result.phase === 'ready' && result.data.sections.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No section applies to this entity.</p> : null}
       </div>
     </div>
   );

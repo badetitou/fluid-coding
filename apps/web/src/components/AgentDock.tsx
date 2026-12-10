@@ -21,6 +21,9 @@ import { useDockMode } from './agent/useDockMode';
 import { DockResizer } from './agent/DockResizer';
 import { useDockWidth } from './agent/useDockWidth';
 import { ChatHistory } from './agent/ChatHistory';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+const noticeClass = 'mx-3.5 mt-2.5 rounded-md border border-primary/45 bg-primary/10 px-2.5 py-2 text-sm text-primary';
 
 interface AgentDockProps { onClose(): void; }
 type DockTab = 'chat' | 'history';
@@ -98,17 +101,23 @@ export function AgentDock({ onClose }: AgentDockProps) {
         sheetFull={sheet === 'full'} onNewConversation={() => { workbench.reset(); setTab('chat'); }}
         onToggleSheet={() => setSheet(toggledSheet)} onClose={onClose} />
 
-      <nav className="dock-tabs" aria-label="Agent views">
-        {(['chat', 'history'] as DockTab[]).map((item) => (
-          <button key={item} type="button" data-active={tab === item} onClick={() => setTab(item)}>
-            {item === 'chat' ? 'Chat' : 'History'}
-            {item === 'history' && state.sessions.length > 0 ? <b>{state.sessions.length}</b> : null}
-          </button>
-        ))}
-      </nav>
+      <Tabs value={tab} onValueChange={(next) => setTab(next as DockTab)} className="gap-0 border-b px-3 pt-1.5">
+        <TabsList variant="line" aria-label="Agent views" className="h-auto w-full justify-start">
+          {(['chat', 'history'] as DockTab[]).map((item) => (
+            <TabsTrigger key={item} value={item} className="h-auto flex-none px-2.5 py-2 text-sm">
+              {item === 'chat' ? 'Chat' : 'History'}
+              {item === 'history' && state.sessions.length > 0 ? (
+                <b className="min-w-4 rounded-full bg-info/15 px-1 text-xs leading-4 font-normal text-info">{state.sessions.length}</b>
+              ) : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      {state.error ? <p className="task-error dock-error">{state.error}</p> : null}
-      {state.notice ? <p className="dock-notice">{state.notice}</p> : null}
+      {state.error ? (
+        <p role="alert" className="mx-3.5 mt-2.5 rounded-md border border-destructive/45 bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>
+      ) : null}
+      {state.notice ? <p className={noticeClass}>{state.notice}</p> : null}
 
       {tab === 'chat' ? (
         <DockChat workbench={workbench} intake={intake} mode={dockMode.mode} onMode={chooseMode}
@@ -123,7 +132,10 @@ export function AgentDock({ onClose }: AgentDockProps) {
           onDelete={(id) => void workbench.deleteSession(id)} />
       ) : null}
 
-      <footer className="dock-foot"><span>Context stays in this workspace</span><Link to="/agents">Configure</Link></footer>
+      <footer className="flex justify-between gap-2 border-t border-line-soft px-3.5 py-2 text-sm text-muted-foreground">
+        <span>Context stays in this workspace</span>
+        <Link to="/agents" className="text-primary hover:underline">Configure</Link>
+      </footer>
     </aside>
   );
 }

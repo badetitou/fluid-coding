@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
 import { DiffRowView } from './DiffRows';
 import type { DiffRow } from './model';
 import { retryOnFrames } from './retry';
@@ -64,14 +65,14 @@ export function DiffContent({ rows, opened, wrap, onToggle, jump }: DiffContentP
   return (
     <div
       ref={box}
-      className="diff-body"
+      className="@container max-h-160 overflow-auto py-2 font-mono text-sm leading-[1.65] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       role="region"
       tabIndex={0}
       aria-label="Diff lines, scrollable"
       aria-rowcount={rows.length}
       onScroll={win.onScroll}
     >
-      <div className={wrap ? 'diff-content is-wrapped' : 'diff-content'} style={{ paddingTop: win.before, paddingBottom: win.after }}>
+      <div className={cn('group/diff w-full', wrap ? 'min-w-0' : 'min-w-max')} data-wrapped={wrap || undefined} style={{ paddingTop: win.before, paddingBottom: win.after }}>
         {rows.slice(win.first, win.last).map((row) => (
           <DiffRowView key={row.key} row={row} opened={opened} onToggle={onToggle} />
         ))}

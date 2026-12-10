@@ -1,6 +1,9 @@
 import type { Task } from '@fluid-coding/contracts';
 import { panelChildLimit, parentIsOnBoard, progressLabel, type SubtasksState } from '../lib/taskNesting';
 import { statusLabel } from '../lib/tasks';
+import { Button } from './ui/button';
+import { Skeleton } from './ui/skeleton';
+import { TaskSectionTitle } from './TaskSectionTitle';
 import { TaskChildList } from './TaskChildList';
 import { TaskProgress } from './TaskProgress';
 
@@ -26,23 +29,25 @@ export function TaskNestingPanel({ task, nesting }: TaskNestingPanelProps) {
   if (state === 'hidden') return null;
   if (state === 'loading') {
     return (
-      <section className="task-subtasks-panel" aria-busy="true" aria-label="Sub-tasks">
-        <h3 className="task-detail-subtitle">Sub-tasks</h3>
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="task-skeleton-row" />
-        ))}
+      <section aria-busy="true" aria-label="Sub-tasks">
+        <TaskSectionTitle>Sub-tasks</TaskSectionTitle>
+        <div className="grid gap-1">
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-6.5" />
+          ))}
+        </div>
       </section>
     );
   }
   if (state === 'error') {
     return (
-      <section className="task-subtasks-panel" aria-label="Sub-tasks">
-        <h3 className="task-detail-subtitle">Sub-tasks</h3>
-        <p className="task-subtasks-error" role="alert">
+      <section aria-label="Sub-tasks">
+        <TaskSectionTitle>Sub-tasks</TaskSectionTitle>
+        <p className="flex items-center justify-between gap-2 text-sm text-destructive" role="alert">
           Sub-tasks unavailable
-          <button type="button" className="btn btn-small" onClick={nesting.onRetry}>
+          <Button variant="outline" size="sm" onClick={nesting.onRetry}>
             Retry
-          </button>
+          </Button>
         </p>
       </section>
     );
@@ -50,19 +55,23 @@ export function TaskNestingPanel({ task, nesting }: TaskNestingPanelProps) {
   const source = task.childCounts ? task : parent;
   const counts = source?.childCounts;
   return (
-    <section className="task-subtasks-panel" aria-label="Sub-tasks">
+    <section aria-label="Sub-tasks">
       {parent && !task.childCounts ? (
-        <button type="button" className="task-parent-row" onClick={() => nesting.onOpen(parent.key)}>
-          <span className="task-parent-row-label">Parent</span>
-          <span className="task-child-title" title={parent.title}>{parent.title}</span>
-          <span className="task-child-status">{parent.childCounts ? progressLabel(parent.childCounts) : statusLabel(parent.status)}</span>
-        </button>
+        <Button
+          variant="outline"
+          className="mt-3.5 grid h-auto min-h-8 w-full grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-2 py-1.5 text-left text-sm font-normal text-muted-foreground hover:border-primary"
+          onClick={() => nesting.onOpen(parent.key)}
+        >
+          <span className="text-info">Parent</span>
+          <span className="truncate" title={parent.title}>{parent.title}</span>
+          <span className="whitespace-nowrap">{parent.childCounts ? progressLabel(parent.childCounts) : statusLabel(parent.status)}</span>
+        </Button>
       ) : null}
       {counts && source ? (
         <>
-          <h3 className="task-detail-subtitle">
-            {task.childCounts ? 'Sub-tasks' : 'Siblings'} <span className="task-subtasks-count">{counts.done}/{counts.total}</span>
-          </h3>
+          <TaskSectionTitle>
+            {task.childCounts ? 'Sub-tasks' : 'Siblings'} <span className="text-muted-foreground">{counts.done}/{counts.total}</span>
+          </TaskSectionTitle>
           <TaskProgress counts={counts} />
           <TaskChildList
             key={task.key}
@@ -75,7 +84,7 @@ export function TaskNestingPanel({ task, nesting }: TaskNestingPanelProps) {
           />
         </>
       ) : parent === null && task.parent && !parentIsOnBoard(task) ? (
-        <p className="muted">Parent {task.parent} is not on this board.</p>
+        <p className="mt-3.5 text-sm text-muted-foreground">Parent {task.parent} is not on this board.</p>
       ) : null}
     </section>
   );

@@ -75,6 +75,12 @@
   --text-base: var(--fs-md);
   --text-lg: var(--fs-lg);
   --text-xl: var(--fs-xl);
+  /* A block of a result page easing in (transform and opacity only). */
+  --animate-pr-in: pr-in 200ms ease-out both;
+  @keyframes pr-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
 @layer base {

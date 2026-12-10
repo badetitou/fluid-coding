@@ -1,8 +1,9 @@
-import { useRef } from 'react';
-import '../styles/pairing.css';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
 import { PairDevices } from './PairDevices';
 import { PairOfferView } from './PairOffer';
-import { useDialogFocus } from './useDialogFocus';
 import { usePairing } from './usePairing';
 
 interface PairDialogProps {
@@ -11,9 +12,7 @@ interface PairDialogProps {
 
 /** Closing only hides the dialog; the network listener keeps running until "Stop pairing". */
 export function PairDialog({ onClose }: PairDialogProps) {
-  const root = useRef<HTMLDivElement>(null);
   const { offer, status, loading, error, now, newCode, stop, revoke } = usePairing();
-  useDialogFocus(root, onClose);
 
   const stopAndClose = () => {
     void stop().then((ok) => {
@@ -22,20 +21,28 @@ export function PairDialog({ onClose }: PairDialogProps) {
   };
 
   return (
-    <div className="confirm-backdrop pair-backdrop" onClick={onClose}>
-      <div
-        ref={root}
-        className="confirm-dialog pair-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pair-title"
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent
+        showCloseButton={false}
         aria-busy={loading}
-        onClick={(event) => event.stopPropagation()}
+        className="max-h-[calc(100dvh-2rem)] max-w-[min(440px,calc(100vw-2rem))] overflow-y-auto sm:max-w-[440px]"
       >
-        <h2 id="pair-title">Pair other device</h2>
-        {loading && !offer ? <p className="pair-note" role="status">Starting a secure local listener...</p> : null}
+        <DialogHeader>
+          <DialogTitle>Pair other device</DialogTitle>
+          <DialogDescription className="sr-only">
+            Scan the QR code with your phone to open this app on it.
+          </DialogDescription>
+        </DialogHeader>
+        {loading && !offer ? (
+          <p className="m-0 text-sm text-muted-foreground" role="status">
+            Starting a secure local listener...
+          </p>
+        ) : null}
         {error ? (
-          <p className="pair-error" role="alert">
+          <p
+            className="m-0 rounded-md border border-destructive bg-destructive/10 px-2.5 py-2 text-sm break-words text-destructive"
+            role="alert"
+          >
             {error}
           </p>
         ) : null}
@@ -43,22 +50,22 @@ export function PairDialog({ onClose }: PairDialogProps) {
         {status && (offer || status.devices.length > 0) ? (
           <PairDevices devices={status.devices} onRevoke={revoke} />
         ) : null}
-        <div className="confirm-actions">
+        <DialogFooter className="flex-wrap">
           {error && !offer ? (
-            <button type="button" className="btn btn-small" onClick={newCode}>
+            <Button type="button" variant="outline" size="sm" onClick={newCode}>
               Try again
-            </button>
+            </Button>
           ) : null}
-          <button type="button" className="btn btn-small" autoFocus onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" autoFocus onClick={onClose}>
             Close
-          </button>
+          </Button>
           {status?.active ? (
-            <button type="button" className="btn btn-small btn-danger" onClick={stopAndClose}>
+            <Button type="button" variant="destructive" size="sm" onClick={stopAndClose}>
               Stop pairing
-            </button>
+            </Button>
           ) : null}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

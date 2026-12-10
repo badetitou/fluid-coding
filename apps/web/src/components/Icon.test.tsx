@@ -13,7 +13,7 @@ describe('Icon', () => {
     expect(markup).toContain('aria-hidden="true"');
     expect(markup).toContain('viewBox="0 0 24 24"');
     expect(markup).toContain(`data-icon="${name}"`);
-    expect(markup).toMatch(/ d="[^"]+"/);
+    expect(markup).toMatch(/<(path|circle|line|rect|polyline)\b/);
   });
 
   it('defaults to 16px and honours a custom size', () => {

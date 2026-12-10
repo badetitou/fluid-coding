@@ -4,6 +4,8 @@ import { setAttachmentDrops } from '../../lib/nativeShell';
 import { AgentControls } from './AgentControls';
 import { ChatComposer, type ChatComposerActions, type ChatComposerView } from './ChatComposer';
 
+const fileChip = 'max-w-full truncate rounded-sm bg-card px-1.5 py-0.5 text-primary';
+
 export interface ChatFieldView extends ChatComposerView {
   contextDisabled?: boolean;
   sendTitle?: string;
@@ -52,12 +54,12 @@ export function ChatField({ view, actions, controls, attachments, attach, onPast
         onPaste }}
       meta={<>
         {showContext && !contextDisabled ? (
-          <div className="composer-popover" aria-label="Attached context">
-            <strong>Workspace context</strong>
+          <div className="grid gap-1 rounded-md border bg-muted p-2.5 text-sm text-muted-foreground" aria-label="Attached context">
+            <strong className="text-foreground">Workspace context</strong>
             <span>{controls.files.length} indexed files are available to the agent.</span>
-            <div className="context-file-list">
-              {controls.files.length === 0 ? <code>no indexed files</code> : null}
-              {controls.files.slice(0, 4).map((file) => <code key={file}>{file}</code>)}
+            <div className="mt-1 flex flex-wrap gap-1">
+              {controls.files.length === 0 ? <code className={fileChip}>no indexed files</code> : null}
+              {controls.files.slice(0, 4).map((file) => <code key={file} className={fileChip}>{file}</code>)}
             </div>
           </div>
         ) : null}

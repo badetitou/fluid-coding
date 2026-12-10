@@ -69,7 +69,7 @@ describe('FindingCard repeats and long text', () => {
     const out = html(<FindingCard {...base} finding={long} repeats={[]} />);
     expect(out).toContain('Show more');
     expect(out).not.toContain('\u202E');
-    expect(out.length).toBeLessThan(6000);
+    expect(out.replace(/<[^>]*>/g, '').length).toBeLessThan(6000);
   });
 });
 

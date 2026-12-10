@@ -64,7 +64,7 @@ describe('MetricsView', () => {
     const html = renderToStaticMarkup(<MetricsView items={items} total={2} />);
     expect(html).toContain('Entities');
     expect(html).toContain('1,240');
-    expect(html).toContain('<span class="pr-unit"> s</span>');
+    expect(html).toContain(' s</span>');
     expect(html).not.toContain('Showing the first');
   });
 
@@ -80,7 +80,7 @@ describe('TableView', () => {
   it('keeps only the visible rows in the DOM and names the table', () => {
     expect(html).toContain('role="listbox"');
     expect(html).toContain('aria-label="Table of 12,000 rows, columns Path, Lines, Changed, Owner"');
-    expect((html.match(/class="pr-tr"/g) ?? []).length).toBeLessThan(40);
+    expect((html.match(/role="option"/g) ?? []).length).toBeLessThan(40);
     expect(html).toContain('src/file0.rs');
     expect(html).not.toContain('src/file4999.rs');
   });
@@ -104,9 +104,10 @@ describe('TableView', () => {
 describe('TreeView', () => {
   it('draws objects as details, open for the first two levels, and scalars as text', () => {
     const html = renderToStaticMarkup(<TreeView tree={buildTree({ name: 'x', nested: { a: [1, 2] } })} />);
-    expect(html).toMatch(/<details open=""><summary><span class="pr-key">data<\/span>/);
-    expect(html).toContain('<details open=""><summary><span class="pr-key">nested</span>');
-    expect(html).toContain('<details><summary><span class="pr-key">a</span>');
+    expect(html.match(/<details open=""/g)).toHaveLength(2);
+    expect(html.match(/<details /g)).toHaveLength(3);
+    expect(html).toMatch(/<summary[^>]*>.*?>data<\/span>/);
+    expect(html).toMatch(/<summary[^>]*>.*?>a<\/span>/);
     expect(html).toContain('&quot;x&quot;');
   });
 
@@ -140,13 +141,13 @@ describe('PluginResultPage focus', () => {
   const html = renderToStaticMarkup(<PluginResultPage tab={tab} />);
 
   it('has a body that can take programmatic focus', () => {
-    expect(html).toMatch(/<div class="pr-body" tabindex="-1" role="region" aria-label="Result">/);
+    expect(html).toMatch(/<div class="[^"]*" tabindex="-1" role="region" aria-label="Result">/);
   });
 
   it('keeps "Run again" focusable while loading', () => {
     const button = html.match(/<button[^>]*>Run again<\/button>/)?.[0] ?? '';
     expect(button).toContain('aria-disabled="true"');
-    expect(button).not.toContain(' disabled');
+    expect(button).not.toMatch(/ disabled[ =>]/);
   });
 
   it('does not key the body by phase', () => {
@@ -160,7 +161,8 @@ describe('ResultBody', () => {
     const html = renderToStaticMarkup(<ResultBody data={{ view: 'metrics', items: [{ label: 'Files', value: 12 }], root: '/work/repo' }} />);
     expect(html).toContain('Files');
     expect(html).toContain('Raw data');
-    expect(html).toContain('/work/repo');
+    // The raw tree mounts when the disclosure opens, so the root path is not in the closed markup.
+    expect(html).not.toContain('/work/repo');
   });
 
   it('draws a table shape', () => {
@@ -171,9 +173,9 @@ describe('ResultBody', () => {
 
   it('falls back on the tree for a malformed shape and for free data', () => {
     const bad = renderToStaticMarkup(<ResultBody data={{ view: 'table', columns: ['a', 'b'], rows: [[1]] }} />);
-    expect(bad).toContain('pr-tree');
+    expect(bad).toContain('aria-label="Plugin data"');
     expect(bad).not.toContain('role="listbox"');
-    expect(renderToStaticMarkup(<ResultBody data={{ entities: 2 }} />)).toContain('pr-tree');
+    expect(renderToStaticMarkup(<ResultBody data={{ entities: 2 }} />)).toContain('aria-label="Plugin data"');
   });
 
   it('says so when the data is empty', () => {

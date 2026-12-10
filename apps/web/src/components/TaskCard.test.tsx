@@ -120,11 +120,12 @@ describe('TaskCard', () => {
 
   it('puts a parent chip on a sub-task: a button on the board, plain text off it', () => {
     const child = task({ parent: 'local:3', parentTitle: 'Export orders', parentStatus: 'todo' });
-    expect(render(child)).toContain('<button type="button" class="task-parent-chip"');
+    expect(render(child)).toContain('title="Sub-task of local:3: Export orders"');
+    expect(render(child)).not.toContain('data-plain');
     expect(render(child)).toContain('↳ local:3 Export orders');
     expect(render(child)).not.toContain('sub of');
     const orphan = task({ parent: 'github:o/r#9' });
-    expect(render(orphan)).toContain('<span class="task-parent-chip" data-plain="true"');
+    expect(render(orphan)).toContain('data-plain="true"');
     expect(render(orphan)).toContain('↳ #9');
   });
 });

@@ -34,8 +34,8 @@ describe('IntakeQuestionCard', () => {
     expect(html).toContain('type="radio"');
     expect(html).toContain('Near the filters');
     expect(html.match(/type="text"/g)).toHaveLength(1);
-    expect(html.match(/class="question-submit"/g)).toHaveLength(1);
-    expect(html).toMatch(/<button type="submit" class="question-submit" disabled/);
+    expect(html.match(/type="submit"/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
   });
 
   it('hides itself when there is no question and freezes the fields while sending', () => {

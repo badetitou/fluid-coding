@@ -30,7 +30,9 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (apiMode === 'server' && status === null) {
-    return <div className="launch-loading" role="status">Opening fluid-coding…</div>;
+    return <div className="grid min-h-dvh place-items-center bg-background text-sm text-muted-foreground" role="status">
+        Opening fluid-coding…
+      </div>;
   }
   if (shouldOpenWelcome(location.pathname, status)) {
     return <Navigate to="/welcome" replace />;

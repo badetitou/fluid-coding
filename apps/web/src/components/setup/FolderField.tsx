@@ -1,4 +1,7 @@
 import { useEffect, useRef, type ClipboardEvent, type DragEvent } from 'react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Note } from './Field';
 import { normalizeFolder, pathFromDrop, type FolderPhase } from '../../lib/setupFolder';
 import { looksLikeRemoteUrl } from '../../lib/setupRemote';
 
@@ -55,7 +58,7 @@ export function FolderField({ value, phase, onChange, onDetect, onRemoteUrl }: F
 
   return (
     <form
-      className="setup-folder"
+      className="flex min-w-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         submitted.current = true;
@@ -64,12 +67,11 @@ export function FolderField({ value, phase, onChange, onDetect, onRemoteUrl }: F
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
-      <label className="field" htmlFor="setup-folder-input">
+      <Label htmlFor="setup-folder-input" className="text-muted-foreground">
         Project folder or GitHub URL
-      </label>
-      <input
+      </Label>
+      <Input
         id="setup-folder-input"
-        className="search-input"
         value={value}
         placeholder="~/dev/my-project or https://github.com/owner/repo.git"
         autoComplete="off"
@@ -84,17 +86,17 @@ export function FolderField({ value, phase, onChange, onDetect, onRemoteUrl }: F
         onBlur={() => onDetect()}
       />
       {phase.kind === 'detecting' ? (
-        <p className="panel-note setup-folder-status" role="status">
-          Looking at the folder…
-        </p>
+        <Note>
+          <span role="status">Looking at the folder…</span>
+        </Note>
       ) : (
-        <p className="panel-note setup-folder-status">
+        <Note>
           Paste a folder or a remote Pharo URL, then press Enter. Nothing is written until you create
           the project.
-        </p>
+        </Note>
       )}
       {failed ? (
-        <p id={alertId} ref={alertRef} tabIndex={-1} className="task-error" role="alert">
+        <p id={alertId} ref={alertRef} tabIndex={-1} className="rounded-md border border-destructive/45 bg-destructive/15 px-3 py-2 text-sm text-destructive outline-none [overflow-wrap:anywhere] focus-visible:ring-[3px] focus-visible:ring-ring/50" role="alert">
           {phase.message}
         </p>
       ) : null}

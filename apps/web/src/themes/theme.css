@@ -277,8 +277,6 @@ body { background: radial-gradient(1200px 600px at 65% -10%, var(--glow) 0%, var
 .skip-link { background: var(--teal); color: var(--on-accent); }
 .btn-primary { border-color: var(--teal); background: var(--teal); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { border-color: var(--teal); background: var(--teal); filter: brightness(1.12); }
-.nav-rail { background: var(--rail-bg); }
-.topbar { background: var(--topbar-bg); }
 .task-column { background: var(--column-bg); }
 .editor-surface { background: var(--editor-bg); }
 .hero { background: linear-gradient(120deg, var(--hero-start), var(--panel) 60%); }

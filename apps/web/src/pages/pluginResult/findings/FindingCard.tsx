@@ -1,11 +1,16 @@
+import { Button } from '@/components/ui/button';
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Verdict } from '@fluid-coding/contracts';
+import { cn } from '@/lib/utils';
+import { DISABLED, FOCUS, NOTE } from '../styles';
 import { Pill } from '../../../components/Pill';
 import { FeedbackButtons } from './FeedbackButtons';
 import { FindingReason } from './FindingReason';
 import { StateBadge } from './StateBadge';
 import { clean, diffLink, messageOf, ruleTitle, verdictLabel, type Finding, type Shown } from './model';
+
+const ANCHOR = 'font-mono text-sm text-primary [overflow-wrap:anywhere] hover:underline';
 
 interface FindingCardProps {
   finding: Finding;
@@ -30,63 +35,71 @@ export function FindingCard({ finding, repeats, verdict, shown, verify, onVerdic
   const message = messageOf(finding.label);
   return (
     <li
-      className="fl-card"
+      className={cn(
+        'flex min-w-0 flex-col gap-1.5 rounded-lg border border-l-[3px] bg-card px-3 py-2.5 transition-opacity motion-reduce:transition-none',
+        FOCUS,
+        shown.state === 'verified' && 'border-l-success',
+        shown.state === 'grounded' && 'border-l-primary',
+        shown.state === 'unverified' && 'border-l-warning border-l-dashed',
+        dim && 'opacity-55',
+      )}
       data-finding={finding.id}
       data-state={shown.state}
       data-dim={dim || undefined}
       tabIndex={0}
       aria-label={`${shown.state} finding: ${message.short}`}
     >
-      <div className="fl-top">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <StateBadge state={shown.state} />
         {finding.approximate ? <Pill tone="warn">approximate</Pill> : null}
-        <span className="fl-rule" title={clean(ruleTitle(finding.rule, finding.ruleSummary))}>{clean(finding.rule)}</span>
-        <Link className="fl-anchor" to={diffLink(finding)} title="Open the diff at this line (key O)">
+        <span className="font-mono text-sm text-muted-foreground [overflow-wrap:anywhere]" title={clean(ruleTitle(finding.rule, finding.ruleSummary))}>{clean(finding.rule)}</span>
+        <Link className={cn(ANCHOR, 'sm:ml-auto sm:text-right', FOCUS)} to={diffLink(finding)} title="Open the diff at this line (key O)">
           {clean(finding.path)}:{finding.line}
           {finding.side === 'old' ? ' (old side)' : ''}
         </Link>
       </div>
-      <p className="fl-message" data-more={more || undefined}>{more ? message.full : message.short}</p>
+      <p className="m-0 leading-normal text-foreground [overflow-wrap:anywhere] data-[more]:max-h-[14em] data-[more]:overflow-y-auto" data-more={more || undefined}>{more ? message.full : message.short}</p>
       {message.clipped ? (
-        <button type="button" className="btn btn-small fl-more" aria-expanded={more} onClick={() => setMore(!more)}>
+        <Button type="button" variant="outline" size="xs" className="self-start" aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? 'Show less' : 'Show more'}
-        </button>
+        </Button>
       ) : null}
       {repeats.length > 0 ? (
-        <div className="fl-repeats">
-          <button type="button" className="btn btn-small" aria-expanded={repeatsOpen} aria-controls={repeatsId} onClick={() => setRepeatsOpen(!repeatsOpen)}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Button type="button" variant="outline" size="xs" aria-expanded={repeatsOpen} aria-controls={repeatsId} onClick={() => setRepeatsOpen(!repeatsOpen)}>
             x {repeats.length + 1} repeats
-          </button>
+          </Button>
           {repeatsOpen ? (
-            <ul id={repeatsId} className="fl-repeat-list" aria-label="Other places with the same repeat key">
+            <ul id={repeatsId} className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label="Other places with the same repeat key">
               {repeats.map((r) => (
                 <li key={r.id}>
-                  <Link className="fl-anchor" to={diffLink(r)}>{clean(r.path)}:{r.line}</Link>
+                  <Link className={ANCHOR} to={diffLink(r)}>{clean(r.path)}:{r.line}</Link>
                 </li>
               ))}
             </ul>
           ) : null}
         </div>
       ) : null}
-      <div className="fl-actions">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <FeedbackButtons verdict={verdict} onVerdict={onVerdict} />
-        <button
+        <Button
           type="button"
-          className="btn btn-small"
+          variant="outline" size="xs"
           aria-disabled={verify !== 'idle'}
+          className={DISABLED}
           aria-keyshortcuts="V"
           title="Write and run a test for this finding (key V). Only from this computer."
           onClick={() => verify === 'idle' && onVerify()}
         >
           {verify === 'running' ? 'Verifying…' : shown.attempted ? 'Verify again' : 'Verify'}
-          <kbd className="fl-key" aria-hidden="true">V</kbd>
-        </button>
-        <button type="button" className="btn btn-small fl-why" aria-expanded={open} aria-controls={reasonId} onClick={() => setOpen(!open)}>
+          <kbd className="ml-1 rounded-sm border px-1 font-mono text-xs text-muted-foreground max-sm:hidden" aria-hidden="true">V</kbd>
+        </Button>
+        <Button type="button" variant="outline" size="xs" aria-expanded={open} aria-controls={reasonId} onClick={() => setOpen(!open)}>
           {open ? 'Hide why' : `Why ${shown.state}?`}
-        </button>
+        </Button>
       </div>
-      {verdict ? <p className="pr-meta fl-marked">Marked: {verdictLabel(verdict).toLowerCase()}{repeats.length > 0 ? ' (all repeats)' : ''}</p> : null}
-      {shown.error ? <p className="fl-error-line" role="note">Test attempt failed: {shown.error}</p> : null}
+      {verdict ? <p className={NOTE}>Marked: {verdictLabel(verdict).toLowerCase()}{repeats.length > 0 ? ' (all repeats)' : ''}</p> : null}
+      {shown.error ? <p className="m-0 text-sm text-destructive [overflow-wrap:anywhere]" role="note">Test attempt failed: {shown.error}</p> : null}
       {open ? <FindingReason id={reasonId} finding={finding} shown={shown} /> : null}
     </li>
   );

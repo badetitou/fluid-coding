@@ -6,26 +6,25 @@ const render = (mode: 'auto' | 'ask' | 'task') =>
   renderToStaticMarkup(<ModeSelector mode={mode} projectName="demo" onChange={() => undefined} />);
 
 describe('ModeSelector', () => {
-  it('shows auto, Ask and Create a task as one group of pressed-state buttons', () => {
+  it('shows auto, Ask and Create a task as one group with a single selected choice', () => {
     const html = render('task');
-    expect(html).toContain('role="group" aria-label="Agent mode"');
+    expect(html).toContain('aria-label="Agent mode"');
     const labels = [...html.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((match) => match[1]);
     expect(labels).toEqual(['auto', 'Ask', 'Create a task']);
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Create a task</);
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-checked="true"[^>]*>Create a task</);
   });
 
-  it('presses the chosen agent chat mode', () => {
-    expect(render('ask')).toMatch(/aria-pressed="true"[^>]*>Ask</);
-    expect(render('auto')).toMatch(/aria-pressed="true"[^>]*>auto</);
+  it('selects the chosen agent chat mode', () => {
+    expect(render('ask')).toMatch(/aria-checked="true"[^>]*>Ask</);
+    expect(render('auto')).toMatch(/aria-checked="true"[^>]*>auto</);
   });
 
-  it('reports the clicked mode', () => {
+  it('reports the chosen mode and ignores a deselect', () => {
     const onChange = vi.fn();
     const tree = ModeSelector({ mode: 'task', projectName: 'demo', onChange });
-    const group = tree.props.children;
-    const buttons = group.props.children as Array<{ props: { onClick(): void } }>;
-    buttons.forEach((button) => button.props.onClick());
+    const group = tree.props.children as { props: { onValueChange(value: string): void } };
+    ['auto', 'ask', '', 'task'].forEach((value) => group.props.onValueChange(value));
     expect(onChange.mock.calls).toEqual([['auto'], ['ask'], ['task']]);
   });
 });

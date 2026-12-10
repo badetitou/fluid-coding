@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { listWindow } from './model';
 
 interface VirtualListProps<T> {
@@ -10,6 +11,8 @@ interface VirtualListProps<T> {
   onActivate?: (item: T, index: number) => void;
   /** Index of the row that is selected (not the keyboard cursor). */
   selected?: number;
+  /** Extra classes of the scrolling box (its height, border). */
+  className?: string;
 }
 
 const FALLBACK_HEIGHT = 320;
@@ -18,7 +21,7 @@ const FALLBACK_HEIGHT = 320;
  * A fixed-row-height list that renders only the rows in view. It is one tab stop: the keyboard cursor
  * lives in `aria-activedescendant`, so rows outside the window never need DOM focus.
  */
-export function VirtualList<T>({ items, rowHeight, label, renderRow, onActivate, selected }: VirtualListProps<T>) {
+export function VirtualList<T>({ items, rowHeight, label, renderRow, onActivate, selected, className }: VirtualListProps<T>) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -61,7 +64,7 @@ export function VirtualList<T>({ items, rowHeight, label, renderRow, onActivate,
   return (
     <div
       ref={box}
-      className="vlist"
+      className={cn('vlist', className)}
       role="listbox"
       tabIndex={0}
       aria-label={label}

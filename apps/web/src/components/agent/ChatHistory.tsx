@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
-import { HistoryMenu, type HistoryMenuState } from './HistoryMenu';
+import { HistoryMenu } from './HistoryMenu';
 import { historyBeamRuns, historyNeedsRefresh } from './historyModel';
 import { PENDING_POLL_MS } from '../../hooks/usePendingTurnPolling';
+import { Input } from '@/components/ui/input';
 import '../../styles/chat-beam.css';
 
 interface ChatHistoryProps {
@@ -21,7 +22,7 @@ interface ChatHistoryProps {
 export function ChatHistory({ sessions, activeId, activeRunning, onRefresh, onOpen, onRename, onDelete }: ChatHistoryProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [menu, setMenu] = useState<HistoryMenuState | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
   const startRename = (id: string) => {
     setEditing(id);
     setTitle(sessions.find((session) => session.id === id)?.title ?? '');
@@ -34,36 +35,41 @@ export function ChatHistory({ sessions, activeId, activeRunning, onRefresh, onOp
   }, [refreshing, onRefresh]);
   return (
     <div className="dock-scroll history-view">
-      {sessions.length === 0 ? <p className="history-empty">No saved conversations yet.</p> : null}
+      {sessions.length === 0 ? <p className="text-sm text-muted-foreground">No saved conversations yet.</p> : null}
       {sessions.map((session) => (
-        <div key={session.id} className="history-row chat-beam" data-active={activeId === session.id}
-          data-menu={menu?.id === session.id || undefined}
+        <div key={session.id} className="history-row chat-beam group" data-active={activeId === session.id}
+          data-menu={menuId === session.id || undefined}
           data-running={historyBeamRuns(session, activeId, activeRunning)}
-          onContextMenu={(event) => { event.preventDefault(); setMenu({ id: session.id, x: event.clientX, y: event.clientY }); }}>
+          onContextMenu={(event) => { event.preventDefault(); setMenuId(session.id); }}>
           {editing === session.id ? (
-            <form className="history-edit" onSubmit={(event) => {
+            <form className="flex flex-1 py-1" onSubmit={(event) => {
               event.preventDefault();
               if (title.trim()) onRename(session.id, title);
               setEditing(null);
             }}>
-              <input aria-label="Conversation title" autoFocus value={title} onChange={(event) => setTitle(event.target.value)}
+              <Input aria-label="Conversation title" autoFocus value={title} className="h-8 text-sm"
+                onChange={(event) => setTitle(event.target.value)}
                 onBlur={() => setEditing(null)} onKeyDown={(event) => event.key === 'Escape' && setEditing(null)} />
             </form>
           ) : (
             <>
-              <button type="button" className="history-open" title={session.title} onClick={() => onOpen(session.id)}>
+              <button type="button" title={session.title} onClick={() => onOpen(session.id)}
+                className="min-w-0 flex-1 truncate bg-transparent py-1.5 text-left text-sm text-inherit outline-none focus-visible:underline">
                 {session.title}
               </button>
-              <button type="button" className="history-more" aria-label={`Actions for ${session.title}`} aria-haspopup="menu"
-                onClick={(event) => {
-                  const box = event.currentTarget.getBoundingClientRect();
-                  setMenu({ id: session.id, x: box.right - 140, y: box.bottom + 2 });
-                }}>⋯</button>
+              <HistoryMenu id={session.id} open={menuId === session.id}
+                onOpenChange={(open) => setMenuId(open ? session.id : null)}
+                onRename={startRename} onDelete={onDelete}
+                trigger={
+                  <button type="button" aria-label={`Actions for ${session.title}`}
+                    className="rounded-sm px-1.5 py-0.5 text-muted-foreground opacity-0 hover:bg-card hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100">
+                    ⋯
+                  </button>
+                } />
             </>
           )}
         </div>
       ))}
-      {menu ? <HistoryMenu menu={menu} onRename={startRename} onDelete={onDelete} onClose={() => setMenu(null)} /> : null}
     </div>
   );
 }

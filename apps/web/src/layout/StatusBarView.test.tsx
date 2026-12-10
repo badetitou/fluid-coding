@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { HealthSnapshot } from '../app/health';
 import { mockWorkspace } from '../data/mockWorkspace';
 import { StatusBarView } from './StatusBarView';
+import { StatusPanel } from './StatusPanel';
 
 const health: HealthSnapshot = {
   status: 'ok',
@@ -19,13 +20,17 @@ const health: HealthSnapshot = {
   changedFileCount: 2,
 };
 
+function workspaceFor(snapshot: HealthSnapshot | null) {
+  return { ...mockWorkspace, source: snapshot ? ('real' as const) : ('mock' as const), health: snapshot, warnings: snapshot ? snapshot.warnings : [] };
+}
+
+/** The bar (trigger and warning button) plus the panel body, which the popover only mounts when open. */
 function markup(mode: 'mock' | 'server', snapshot: HealthSnapshot | null = health): string {
+  const workspace = workspaceFor(snapshot);
   return renderToStaticMarkup(
     <MemoryRouter>
-      <StatusBarView
-        workspace={{ ...mockWorkspace, source: snapshot ? 'real' : 'mock', health: snapshot, warnings: snapshot ? snapshot.warnings : [] }}
-        mode={mode}
-      />
+      <StatusBarView workspace={workspace} mode={mode} />
+      <StatusPanel workspace={workspace} mode={mode} onNavigate={() => undefined} />
     </MemoryRouter>,
   );
 }
@@ -34,8 +39,8 @@ describe('status bar', () => {
   it('keeps the index warning beside fluid-server on the left', () => {
     const html = markup('server');
 
-    expect(html).toContain('<details class="status-details"');
-    expect([...html.matchAll(/class="status-group"/g)]).toHaveLength(1);
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect([...html.matchAll(/aria-label="Workspace status"/g)]).toHaveLength(1);
     expect(html.indexOf('fluid-server · ok')).toBeLessThan(html.indexOf('index warning · 1'));
     expect(html).toContain('href="/setup"');
     expect(html).toContain('git not found');
@@ -65,7 +70,8 @@ describe('status bar', () => {
     const html = markup('mock', null);
 
     expect(html).toContain('no server · local demo');
-    expect(html).toContain('demo fixtures, no server connected');
+    // The facts sit in the collapsed Details section; their text is covered by statusModel.test.ts.
+    expect(html).toContain('No index warnings.');
     expect(html).not.toContain('href="/changes"');
     expect(html).not.toContain('href="/tags"');
     expect(html).not.toContain('href="/tasks"');

@@ -10,11 +10,14 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, detail, action, role }: EmptyStateProps) {
   return (
-    <div className="empty-state" role={role}>
-      <span className="empty-mark" aria-hidden="true" />
-      <strong>{title}</strong>
-      {detail ? <p>{detail}</p> : null}
-      {action ? <div className="empty-action">{action}</div> : null}
+    <div
+      className="grid place-items-center gap-2.5 px-5 py-12 text-center text-muted-foreground max-sm:py-8"
+      role={role}
+    >
+      <span aria-hidden="true" className="size-[34px] rounded-md border border-dashed border-border" />
+      <strong className="text-foreground [overflow-wrap:anywhere]">{title}</strong>
+      {detail ? <p className="max-w-prose [overflow-wrap:anywhere]">{detail}</p> : null}
+      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }

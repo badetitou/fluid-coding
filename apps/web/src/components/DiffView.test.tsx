@@ -32,14 +32,13 @@ describe('DiffView', () => {
   it('puts the lines in one focusable scroll region and starts in scroll mode', () => {
     const markup = renderToStaticMarkup(<DiffView file={file} />);
 
-    expect(markup).toContain('class="diff-body"');
+    expect(markup).toContain('role="region"');
     expect(markup).toContain('tabindex="0"');
-    expect(markup).toContain('<div class="diff-content"');
-    expect(markup).not.toContain('is-wrapped');
-    expect(markup.match(/class="diff-code"/g)).toHaveLength(3);
+    expect(markup).not.toContain('data-wrapped');
+    expect(markup.match(/<code/g)).toHaveLength(4);
     expect(markup).toContain('aria-label="Diff line layout"');
-    expect(markup).toContain('aria-pressed="true">Scroll</button>');
-    expect(markup).not.toContain('class="diff-notes');
+    expect(markup).toMatch(/aria-checked="true"[^>]*>Scroll</);
+    expect(markup).not.toContain('Loading annotations');
   });
 
   it('keeps the tokens of a line', () => {

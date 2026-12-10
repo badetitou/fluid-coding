@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useMemo } from 'react';
 import { Pill } from '../../components/Pill';
 import { cellLinks, impactLabel, memberLabel, memberLanguage, type CellLink, type ImpactMark, type Matrix } from './model';
@@ -45,7 +47,7 @@ export function CellInspector({ matrix, cellId, mark, onClose, onSelect }: Inspe
           <h2 className="inspector-title" title={cell.domain}>{cell.domain}</h2>
           <p className="structure-note">{cell.layer} layer, {cell.size} entities</p>
         </div>
-        <button type="button" className="icon-btn" aria-label="Close inspector" onClick={onClose}>×</button>
+        <Button type="button" variant="ghost" size="icon-xs" aria-label="Close inspector" onClick={onClose}><X /></Button>
       </header>
       {mark ? <Pill tone={mark.status === 'changed' ? 'warn' : 'violet'}>{impactLabel(mark)}</Pill> : null}
       <Links title="Outgoing" links={links.outgoing} onSelect={onSelect} />

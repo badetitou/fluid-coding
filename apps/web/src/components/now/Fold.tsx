@@ -11,10 +11,15 @@ interface FoldProps {
 /** An empty block folds to a single line: title, short sentence, optional action. */
 export function Fold({ title, text, action, id }: FoldProps) {
   return (
-    <section className="now-fold" id={id} aria-label={title}>
-      <h2 className="now-fold-title">{title}</h2>
-      <span className="now-fold-text">{text}</span>
-      {action ? <span className="now-fold-action">{action}</span> : null}
+    <section
+      data-slot="now-fold"
+      className="flex min-w-0 scroll-mt-3 flex-wrap items-baseline gap-3 rounded-lg border border-dashed px-4 py-2.5"
+      id={id}
+      aria-label={title}
+    >
+      <h2 className="text-base font-bold text-muted-foreground">{title}</h2>
+      <span className="min-w-0 text-base text-muted-foreground [overflow-wrap:anywhere]">{text}</span>
+      {action ? <span className="ml-auto">{action}</span> : null}
     </section>
   );
 }

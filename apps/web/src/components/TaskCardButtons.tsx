@@ -1,6 +1,7 @@
 import type { Task } from '@fluid-coding/contracts';
 import { statusLabel } from '../lib/tasks';
-import { Icon } from './Icon';
+import { ArrowRight } from 'lucide-react';
+import { Button } from './ui/button';
 
 /** What a card's buttons do. Each one runs the same action as dropping the card on that column. */
 export interface TaskCardActions {
@@ -15,45 +16,36 @@ interface TaskCardButtonsProps {
   actions: TaskCardActions;
 }
 
+const quiet = 'text-muted-foreground';
+
 export function TaskCardButtons({ task, actions }: TaskCardButtonsProps) {
   const done = task.status === 'done';
   const advanceLabel = `Move from ${statusLabel(task.status)} and run its action`;
   return (
-    <div className="task-card-actions">
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
       {done ? (
         <>
-          <button type="button" className="task-archive" onClick={() => actions.onArchive(task.key)}>
+          <Button variant="outline" size="xs" className={`${quiet} hover:border-success hover:text-success`} onClick={() => actions.onArchive(task.key)}>
             Archive
-          </button>
-          <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
+          </Button>
+          <Button variant="outline" size="xs" className={`${quiet} hover:border-destructive hover:text-destructive`} onClick={() => actions.onDelete(task.key)}>
             Trash
-          </button>
+          </Button>
         </>
       ) : (
-        <button type="button" className="task-delete" onClick={() => actions.onDelete(task.key)}>
+        <Button variant="outline" size="xs" className={`${quiet} hover:border-destructive hover:text-destructive`} onClick={() => actions.onDelete(task.key)}>
           Delete
-        </button>
+        </Button>
       )}
       {task.status === 'in_review' && task.branch ? (
-        <button
-          type="button"
-          className="task-advance"
-          onClick={() => actions.onReview(task)}
-          title="Open Review scoped to this task's worktree"
-        >
+        <Button variant="secondary" size="xs" onClick={() => actions.onReview(task)} title="Open Review scoped to this task's worktree">
           Review
-        </button>
+        </Button>
       ) : null}
       {task.source === 'local' && !done ? (
-        <button
-          type="button"
-          className="task-advance"
-          onClick={() => actions.onAdvance(task)}
-          aria-label={advanceLabel}
-          title={advanceLabel}
-        >
-          <Icon name="arrow-right" size={14} />
-        </button>
+        <Button variant="secondary" size="icon-xs" onClick={() => actions.onAdvance(task)} aria-label={advanceLabel} title={advanceLabel}>
+          <ArrowRight />
+        </Button>
       ) : null}
     </div>
   );

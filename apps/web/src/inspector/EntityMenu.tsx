@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import '../styles/inspector.css';
 import { copyText } from './copyKey';
 import { MENU_ITEMS, clampToViewport, menuTarget, type MenuItem } from './model';
 import { inspect, type Request } from './store';
@@ -51,19 +50,19 @@ export function EntityMenu({ request, onClose }: { request: Request; onClose: ()
   };
 
   return (
-    <div ref={box} className="insp-menu" role="menu" aria-label="Entity actions" style={{ left: at.x, top: at.y }} onKeyDown={onKeyDown} onContextMenu={(event) => event.preventDefault()}>
+    <div ref={box} className="fixed z-75 min-w-[200px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-100" role="menu" aria-label="Entity actions" style={{ left: at.x, top: at.y }} onKeyDown={onKeyDown} onContextMenu={(event) => event.preventDefault()}>
       {MENU_ITEMS.map((item) => (
         <button
           key={item.id}
           type="button"
           role="menuitem"
-          className="insp-menu-item"
+          className="flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none hover:not-aria-disabled:bg-accent focus-visible:bg-accent aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground"
           aria-disabled={item.disabled ? true : undefined}
           title={item.disabled}
           onClick={() => run(item)}
         >
           {item.id === 'copy' && copy === 'failed' ? 'Copy failed: clipboard blocked' : item.label}
-          {item.hint ? <kbd>{item.hint}</kbd> : null}
+          {item.hint ? <kbd className="font-mono text-xs text-muted-foreground">{item.hint}</kbd> : null}
         </button>
       ))}
     </div>

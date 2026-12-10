@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { Send } from 'lucide-react';
+import { Button } from './ui/button';
+import { Label } from './ui/label';
+import { Textarea } from './ui/textarea';
 import { canSendComment } from '../lib/taskComment';
 
 interface TaskReviewCommentProps {
@@ -11,7 +15,7 @@ export function TaskReviewComment({ onSend }: TaskReviewCommentProps) {
   const ready = canSendComment(text);
   return (
     <form
-      className="task-comment"
+      className="mt-3 grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
@@ -19,20 +23,20 @@ export function TaskReviewComment({ onSend }: TaskReviewCommentProps) {
         setText('');
       }}
     >
-      <label className="task-detail-subtitle" htmlFor="task-review-comment">
+      <Label className="text-sm font-semibold text-info" htmlFor="task-review-comment">
         Review comment
-      </label>
-      <textarea
+      </Label>
+      <Textarea
         id="task-review-comment"
-        className="task-body-input"
+        className="min-h-22 resize-y leading-relaxed"
         rows={3}
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder="Ask for a change. The agent runs again in this worktree and the task goes back to In Progress."
       />
-      <button type="submit" className="btn btn-primary btn-small" disabled={!ready}>
-        Send to agent
-      </button>
+      <Button type="submit" size="sm" className="justify-self-start" disabled={!ready}>
+        <Send /> Send to agent
+      </Button>
     </form>
   );
 }

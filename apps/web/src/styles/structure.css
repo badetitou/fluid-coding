@@ -4,8 +4,6 @@
 .structure { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .structure-note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .structure-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.structure-filter { flex: 1 1 200px; width: auto; max-width: 320px; }
-.structure-select { flex: 0 0 auto; width: auto; }
 .structure-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .structure-summary { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 
@@ -74,7 +72,6 @@
 @media (max-width: 900px) {
   .structure-body[data-inspector='open'], .graph-body { grid-template-columns: minmax(0, 1fr); }
   .graph-canvas { height: 56vh; min-height: 300px; }
-  .structure-filter { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .inspector { animation: none; }

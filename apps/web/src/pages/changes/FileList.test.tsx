@@ -22,7 +22,7 @@ describe('FileList', () => {
     expect(html).toContain(`title="${longPath}"`);
     expect(html).toContain('data-progress="changed"');
     expect(html).toContain('>changed<');
-    expect(html.match(/checked=""/g)).toHaveLength(1);
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
   });
 });
 
@@ -36,7 +36,7 @@ describe('ProgressSummary', () => {
   it('shows counters and the n shortcut', () => {
     const html = render({});
     expect(html).toContain('2 / 4 viewed');
-    expect(html).toContain('<kbd>n</kbd>');
+    expect(html).toMatch(/<kbd[^>]*>n<\/kbd>/);
   });
 
   it('shows loading, error with retry, and a recovered note', () => {

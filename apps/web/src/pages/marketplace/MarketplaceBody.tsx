@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '../../components/EmptyState';
 import { BuiltinList } from './BuiltinList';
 import { PluginRow } from './PluginRow';
@@ -7,15 +9,21 @@ import type { MarketplaceState } from './useMarketplace';
 /** The loading, error, empty and list states of the marketplace. */
 export function MarketplaceBody({ market }: { market: MarketplaceState }) {
   if (market.loading && !market.view) {
-    return <p className="marketplace-state" role="status">Loading plugins…</p>;
+    return (
+      <div className="mt-3 grid gap-2" role="status">
+        <span className="sr-only">Loading plugins…</span>
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
   }
   if (market.loadError) {
     return (
-      <div className="marketplace-state is-error" role="alert">
-        <p>Could not load the plugin catalog: {market.loadError}</p>
-        <button type="button" className="btn btn-small" onClick={market.reload}>
+      <div className="mt-3 grid justify-items-start gap-2 text-destructive" role="alert">
+        <p className="m-0">Could not load the plugin catalog: {market.loadError}</p>
+        <Button type="button" size="sm" variant="outline" onClick={market.reload}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -25,23 +33,23 @@ export function MarketplaceBody({ market }: { market: MarketplaceState }) {
   return (
     <>
       {market.actionError ? (
-        <p className="marketplace-state is-error" role="alert">
+        <p className="mt-3 text-destructive" role="alert">
           {market.actionError}
         </p>
       ) : null}
       {view.builtins.length > 0 ? (
         <>
-          <h2 className="marketplace-heading">Built-in</h2>
-          <p className="marketplace-catalog">Ship with fluid-coding. Switching one off removes it from this project.</p>
+          <h2 className="mt-4 text-base">Built-in</h2>
+          <p className="m-0 text-sm text-muted-foreground">Ship with fluid-coding. Switching one off removes it from this project.</p>
           <BuiltinList builtins={view.builtins} busyId={market.busyId} onToggle={market.setEnabled} />
         </>
       ) : null}
-      <h2 className="marketplace-heading">Catalog</h2>
-      <p className="marketplace-catalog">{catalogLine(view)}</p>
+      <h2 className="mt-4 text-base">Catalog</h2>
+      <p className="m-0 text-sm text-muted-foreground">{catalogLine(view)}</p>
       {reason ? (
         <EmptyState title="No plugins to show" detail={reason} />
       ) : (
-        <ul className="plugin-list" aria-label="Plugins">
+        <ul className="m-0 mt-3 grid list-none gap-2.5 p-0" aria-label="Plugins">
           {view.plugins.map((plugin) => (
             <PluginRow
               key={plugin.id}

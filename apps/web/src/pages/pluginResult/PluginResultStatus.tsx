@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '../../components/EmptyState';
 import { problemLine } from './model';
 import type { PluginResource } from './usePluginResult';
@@ -9,9 +10,9 @@ interface StatusProps {
 
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
-    <button type="button" className="btn btn-small" onClick={onRetry}>
+    <Button type="button" variant="outline" size="xs" onClick={onRetry}>
       Try again
-    </button>
+    </Button>
   );
 }
 

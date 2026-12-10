@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '../../components/EmptyState';
 import { canRun, limitsLine, noticeOf, type OnDemandView } from './onDemand';
 
@@ -19,9 +20,9 @@ export function OnDemandStatus({ view, onRun, onCancel }: StatusProps) {
           title="Not run yet"
           detail={`${noticeOf(view.idle)} It never runs on its own.${limits ? ` Bounds: ${limits}.` : ''}`}
           action={
-            <button type="button" className="btn btn-small" onClick={onRun} disabled={!canRun(view.idle)}>
+            <Button type="button" variant="outline" size="xs" onClick={onRun} disabled={!canRun(view.idle)}>
               Run AI review
-            </button>
+            </Button>
           }
         />
       );
@@ -32,7 +33,7 @@ export function OnDemandStatus({ view, onRun, onCancel }: StatusProps) {
           role="status"
           title="The agent is reading the change"
           detail="This can take a few minutes. The agent works from the diff, in an empty folder of its own; fluid writes nothing to your project."
-          action={<button type="button" className="btn btn-small" onClick={onCancel}>Cancel</button>}
+          action={<Button type="button" variant="outline" size="xs" onClick={onCancel}>Cancel</Button>}
         />
       );
     case 'failed':
@@ -41,7 +42,7 @@ export function OnDemandStatus({ view, onRun, onCancel }: StatusProps) {
           role="alert"
           title={view.title}
           detail={view.message}
-          action={<button type="button" className="btn btn-small" onClick={onRun}>Try again</button>}
+          action={<Button type="button" variant="outline" size="xs" onClick={onRun}>Try again</Button>}
         />
       );
   }

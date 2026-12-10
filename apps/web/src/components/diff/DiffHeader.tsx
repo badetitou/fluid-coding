@@ -1,6 +1,7 @@
 import type { FileChange } from '../../mock/data';
 import type { PillTone } from '../Pill';
 import { Pill } from '../Pill';
+import { Segmented, type SegmentedOption } from '@/components/ui/segmented';
 
 const statusTone: Record<FileChange['status'], PillTone> = {
   added: 'good',
@@ -14,26 +15,26 @@ interface DiffHeaderProps {
   onWrap: (wrap: boolean) => void;
 }
 
+const layouts: SegmentedOption<'scroll' | 'wrap'>[] = [
+  { value: 'scroll', label: 'Scroll' },
+  { value: 'wrap', label: 'Wrap' },
+];
+
 /** Path, status, +/- totals and the scroll/wrap switch. */
 export function DiffHeader({ file, wrap, onWrap }: DiffHeaderProps) {
   return (
-    <header className="diff-head">
-      <div className="diff-path">
-        <code title={file.path}>{file.path}</code>
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-3.5 py-2.5">
+      <div className="flex min-w-0 items-center gap-2 font-mono">
+        <code className="truncate" title={file.path}>
+          {file.path}
+        </code>
         <Pill tone={statusTone[file.status]}>{file.status}</Pill>
       </div>
-      <div className="diff-totals">
-        <span className="diff-add">+{file.additions}</span>
-        <span className="diff-del">−{file.deletions}</span>
+      <div className="flex gap-2.5 text-sm">
+        <span className="text-success">+{file.additions}</span>
+        <span className="text-destructive">−{file.deletions}</span>
       </div>
-      <div className="segmented diff-layout" role="group" aria-label="Diff line layout">
-        <button type="button" aria-pressed={!wrap} onClick={() => onWrap(false)}>
-          Scroll
-        </button>
-        <button type="button" aria-pressed={wrap} onClick={() => onWrap(true)}>
-          Wrap
-        </button>
-      </div>
+      <Segmented value={wrap ? 'wrap' : 'scroll'} options={layouts} label="Diff line layout" onChange={(value) => onWrap(value === 'wrap')} />
     </header>
   );
 }

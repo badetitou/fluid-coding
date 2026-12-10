@@ -1,5 +1,6 @@
 import type { Now } from '@fluid-coding/contracts';
 import { needsYouCount, needsYouEmpty } from '../../pages/now/model';
+import { Panel } from '../Panel';
 import { Fold } from './Fold';
 import { PatchList } from './PatchList';
 import { QueueRows } from './QueueRows';
@@ -19,17 +20,13 @@ export function NeedsYouBlock({ now, applyingId, onApply }: NeedsYouBlockProps) 
   }
   const count = needsYouCount(now);
   return (
-    <section id={ANCHOR} className="panel now-block" aria-labelledby="now-needs-title">
-      <header className="panel-head">
-        <div className="panel-heading">
-          <h2 className="panel-title" id="now-needs-title">Needs you</h2>
-          <p className="panel-subtitle">{count} to review</p>
+    <div id={ANCHOR} className="scroll-mt-3">
+      <Panel title="Needs you" subtitle={`${count} to review`} className="min-w-0">
+        <div className="flex flex-col gap-4">
+          <PatchList patches={now.toReview.patches} applyingId={applyingId} onApply={onApply} />
+          <QueueRows queue={now.reviewQueue} />
         </div>
-      </header>
-      <div className="panel-body now-needs">
-        <PatchList patches={now.toReview.patches} applyingId={applyingId} onApply={onApply} />
-        <QueueRows queue={now.reviewQueue} />
-      </div>
-    </section>
+      </Panel>
+    </div>
   );
 }

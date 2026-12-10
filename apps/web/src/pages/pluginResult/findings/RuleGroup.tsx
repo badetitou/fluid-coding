@@ -1,8 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { Pill } from '../../../components/Pill';
+import { ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { FOCUS, NOTE } from '../styles';
 import { plural } from '../model';
 import { ResetRule } from './ResetRule';
 import { clean, collapseByRepeat, rateText, ruleCount, type Finding, type RuleGroup as Group } from './model';
+
+const BOX_GROUP = 'flex min-w-0 flex-col gap-1.5 rounded-lg border bg-secondary/40 px-3 py-2.5';
 
 interface RuleGroupProps {
   rule: Group;
@@ -25,24 +30,24 @@ export function RuleGroup({ rule, findings, open, onToggle, onReset, renderFindi
   const summary = clean(shown[0]?.ruleSummary ?? '');
   const entries = collapseByRepeat(shown);
   return (
-    <section className="fl-group" data-probation={onProbation || undefined} aria-label={`Rule ${rule.rule}`}>
-      <div className="fl-group-head">
-        <button type="button" className="fl-group-toggle" data-rule={rule.rule} aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
-          <span className="fl-caret" aria-hidden="true" />
-          <span className="fl-rule-name">{clean(rule.rule)}</span>
+    <section className={cn(BOX_GROUP, onProbation && 'border-dashed border-destructive')} data-probation={onProbation || undefined} aria-label={`Rule ${rule.rule}`}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <button type="button" className={cn('group flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-sm p-1 text-left hover:bg-accent', FOCUS)} data-rule={rule.rule} aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
+          <ChevronRight className="size-4 text-muted-foreground transition-transform group-aria-expanded:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+          <span className="font-mono font-bold [overflow-wrap:anywhere]">{clean(rule.rule)}</span>
           <Pill tone="neutral" title="Findings listed of all the rule found; the rest stay counted">{ruleCount(rule)}</Pill>
           {onProbation ? <Pill tone="danger">on probation: collapsed</Pill> : null}
         </button>
         <ResetRule rule={rule.rule} verdicts={rule.feedback.total} onReset={onReset} />
       </div>
-      {summary ? <p className="pr-meta fl-summary">{summary}</p> : null}
-      <p className="pr-meta fl-rate">Your verdicts: {rateText(rule)}.</p>
-      {onProbation ? <p className="pr-note fl-reason-line" role="note">{clean(rule.collapsedReason ?? '')}. Its findings are counted, not listed; a sample is below.</p> : null}
+      {summary ? <p className={NOTE}>{summary}</p> : null}
+      <p className={NOTE}>Your verdicts: {rateText(rule)}.</p>
+      {onProbation ? <p className={NOTE} role="note">{clean(rule.collapsedReason ?? '')}. Its findings are counted, not listed; a sample is below.</p> : null}
       {open ? (
         <div id={bodyId}>
-          {onProbation ? <p className="pr-meta">Sample: {plural(shown.length, 'finding')} of {rule.total.toLocaleString('en')}</p> : null}
-          {shown.length === 0 ? <p className="pr-note">{rule.total === 0 ? 'Nothing from this rule.' : 'Nothing listed: the rest is hidden by your verdicts or withheld until you view the file.'}</p> : null}
-          <ul className="fl-list">{entries.map((e) => renderFinding(e.lead, e.repeats))}</ul>
+          {onProbation ? <p className={NOTE}>Sample: {plural(shown.length, 'finding')} of {rule.total.toLocaleString('en')}</p> : null}
+          {shown.length === 0 ? <p className={NOTE}>{rule.total === 0 ? 'Nothing from this rule.' : 'Nothing listed: the rest is hidden by your verdicts or withheld until you view the file.'}</p> : null}
+          <ul className="m-0 mt-1.5 flex list-none flex-col gap-2 p-0">{entries.map((e) => renderFinding(e.lead, e.repeats))}</ul>
         </div>
       ) : null}
     </section>

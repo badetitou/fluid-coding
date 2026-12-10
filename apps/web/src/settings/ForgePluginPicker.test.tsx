@@ -21,7 +21,6 @@ describe('forge plugin picker', () => {
       <ForgePluginPicker choices={[served, gitlab]} onChange={noop} />,
     );
     expect(html).toContain('Forge plugin for GitHub');
-    expect(html).toContain('Ref forge');
     expect(html).not.toContain('Forge plugin for GitLab');
   });
 
@@ -30,6 +29,7 @@ describe('forge plugin picker', () => {
     if (!github) throw new Error('mock provider missing');
     const broken = { ...github, selected: 'gone', error: 'the forge plugin gone is not installed' };
     const html = renderToStaticMarkup(<ForgePluginPicker choices={[broken]} onChange={noop} />);
+    // The selected value is shown in the trigger even when the registry no longer lists it.
     expect(html).toContain('gone (not available)');
     expect(html).toContain('is not installed');
   });

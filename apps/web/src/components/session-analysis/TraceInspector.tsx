@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useNodesData } from '@xyflow/react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../EmptyState';
@@ -86,9 +87,9 @@ export function TraceInspector({ selectedId, captureContent }: TraceInspectorPro
         )}
       </div>
       {data.expandable && spanId ? (
-        <button type="button" className="btn btn-small" onClick={() => onToggleExpand(spanId)}>
+        <Button type="button" variant="outline" size="xs" onClick={() => onToggleExpand(spanId)}>
           {data.expanded ? 'Collapse nested spans' : 'Expand nested spans'}
-        </button>
+        </Button>
       ) : null}
     </aside>
   );

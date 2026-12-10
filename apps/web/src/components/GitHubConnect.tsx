@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ForgeAccountResponse, ForgeKind, GitHubDeviceStart } from '@fluid-coding/contracts';
+import { ExternalLink, LoaderCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Pill } from './Pill';
 import { forgeApi } from '../api/forge';
 import { oauthAccount, nextPollDelay } from '../lib/githubConnect';
 
@@ -72,32 +75,41 @@ export function GitHubConnect({ kind, onConnected }: GitHubConnectProps) {
   };
 
   if (phase.status === 'connected') {
-    return <span className="pill">{label} connected as {phase.account.username}</span>;
+    return <Pill tone="good" dot>{label} connected as {phase.account.username}</Pill>;
   }
   if (phase.status === 'waiting') {
     return (
-      <div className="github-connect" role="status">
+      <div className="flex flex-wrap items-center gap-2" role="status">
         <span>
-          Enter <code>{phase.start.userCode}</code> on {label}
+          Enter <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono">{phase.start.userCode}</code> on {label}
         </span>
-        <a className="btn btn-small" href={phase.start.verificationUri} target="_blank" rel="noreferrer">
-          Open {label}
-        </a>
-        <span className="muted">Waiting for approval…</span>
+        <Button asChild variant="outline" size="sm">
+          <a href={phase.start.verificationUri} target="_blank" rel="noreferrer">
+            Open {label}
+            <ExternalLink aria-hidden="true" />
+          </a>
+        </Button>
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          Waiting for approval…
+        </span>
       </div>
     );
   }
   return (
-    <div className="github-connect">
-      {phase.status === 'error' ? <span className="task-error">{phase.message}</span> : null}
-      <button
-        type="button"
-        className="btn btn-small"
-        onClick={connect}
-        disabled={phase.status === 'starting'}
-      >
+    <div className="flex flex-wrap items-center gap-2">
+      {phase.status === 'error' ? (
+        <span
+          role="alert"
+          className="rounded-md border border-destructive/45 bg-destructive/15 px-3 py-2 text-sm text-destructive [overflow-wrap:anywhere]"
+        >
+          {phase.message}
+        </span>
+      ) : null}
+      <Button type="button" variant="outline" size="sm" onClick={connect} disabled={phase.status === 'starting'}>
+        {phase.status === 'starting' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
         Connect {label}
-      </button>
+      </Button>
     </div>
   );
 }

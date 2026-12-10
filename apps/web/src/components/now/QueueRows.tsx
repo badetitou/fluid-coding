@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
 import { reviewHref } from '../../layout/reviewScope';
-import { Icon } from '../Icon';
+import { ArrowRight, ChevronRight } from 'lucide-react';
+import { Button } from '../ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 
 type Queue = Now['reviewQueue'];
 type TaskItem = Queue['inReviewTasks']['items'][number];
@@ -13,7 +15,7 @@ interface QueueRowsProps {
 
 /** "+N more" when the server capped the list below the full count. */
 function MoreLine({ count, shown }: { count: number; shown: number }) {
-  return count > shown ? <li className="now-more">+{count - shown} more</li> : null;
+  return count > shown ? <li className="pt-1 text-sm text-muted-foreground">+{count - shown} more</li> : null;
 }
 
 function QueueRow({
@@ -30,29 +32,32 @@ function QueueRow({
   children: ReactNode;
 }) {
   return (
-    <li className="now-queue-group">
-      <details>
-        <summary className="now-queue-summary">
+    <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
+      <Collapsible className="group/queue min-w-0">
+        <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-sm py-1.5 text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span>{label}</span>
-          <span className="now-queue-count">{count}</span>
-        </summary>
-        {children}
-      </details>
-      <Link className="text-link" to={to}>
-        {linkLabel} <Icon name="arrow-right" size={12} />
-      </Link>
+          <span className="ml-auto text-sm font-normal text-muted-foreground">{count}</span>
+          <ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]/queue:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>{children}</CollapsibleContent>
+      </Collapsible>
+      <Button asChild variant="link" size="sm">
+        <Link to={to}>
+          {linkLabel} <ArrowRight />
+        </Link>
+      </Button>
     </li>
   );
 }
 
 function TaskRow({ task }: { task: TaskItem }) {
   return (
-    <li className="now-queue-item">
-      <span className="now-queue-target">{task.key}</span>
-      <span>{task.title}</span>
-      <Link className="btn btn-small" to={reviewHref({ kind: 'task', value: task.key })}>
-        Review
-      </Link>
+    <li className="flex min-w-0 items-center justify-between gap-2.5 border-t border-line-soft py-1.5 text-sm">
+      <span className="font-mono [overflow-wrap:anywhere]">{task.key}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{task.title}</span>
+      <Button asChild variant="outline" size="sm">
+        <Link to={reviewHref({ kind: 'task', value: task.key })}>Review</Link>
+      </Button>
     </li>
   );
 }
@@ -62,10 +67,10 @@ export function QueueRows({ queue }: QueueRowsProps) {
   const { inReviewTasks } = queue;
   if (inReviewTasks.count === 0) return null;
   return (
-    <ul className="now-queue-groups">
+    <ul className="flex flex-col gap-1.5">
       {inReviewTasks.count > 0 ? (
         <QueueRow label="Tasks in review" count={inReviewTasks.count} to="/tasks" linkLabel="Open tasks">
-          <ul className="now-queue-list">
+          <ul className="flex flex-col pb-1.5">
             {inReviewTasks.items.map((task) => (
               <TaskRow key={task.key} task={task} />
             ))}

@@ -1,4 +1,7 @@
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { Panel } from '../../components/Panel';
 import { Pill } from '../../components/Pill';
 import '../../styles/chat-beam.css';
@@ -25,41 +28,54 @@ export function ChatHistoryPanelView({
       subtitle=".fluid-coding/sessions · stored on disk"
       actions={
         conversations.length > 0 ? (
-          <button type="button" className="text-link session-clear" onClick={onClear}>
+          <Button type="button" variant="link" size="sm" onClick={onClear}>
             Clear all
-          </button>
+          </Button>
         ) : null
       }
       flush
     >
-      {error ? <p className="task-error">{error}</p> : null}
-      {loading ? <p className="panel-note">Loading conversations…</p> : null}
+      {error ? <p className="m-0 px-3.5 py-2 text-sm text-destructive" role="alert">{error}</p> : null}
+      {loading ? <div className="grid gap-2 p-3" role="status">
+          <span className="sr-only">Loading conversations…</span>
+          <Skeleton className="h-12 w-full" />
+        </div> : null}
       {!loading && conversations.length === 0 ? (
-        <p className="panel-note">No stored conversation.</p>
+        <p className="m-0 px-3.5 py-3 text-sm text-muted-foreground">No stored conversation.</p>
       ) : null}
-      <ul className="session-list">
+      <ul className="m-0 grid list-none gap-2 p-3">
         {conversations.map((conversation) => {
           const running = conversation.running;
           return (
             <li
               key={conversation.id}
-              className={running ? 'session chat-beam' : 'session'}
+              className={cn(
+                'rounded-lg border bg-card',
+                running && 'chat-beam border-transparent p-0.5',
+              )}
               data-running={running ? 'true' : undefined}
             >
-              <div className="session-body">
-                <div className="session-top">
+              <div
+                className={cn(
+                  'grid min-w-0 gap-1.5 px-2.5 py-2',
+                  running && 'rounded-md border-l-[3px] border-l-primary bg-card',
+                )}
+              >
+                <div className="flex items-center gap-2">
                   <Pill tone="muted">{conversation.agent}</Pill>
-                  <span className="session-model">{conversation.turnCount} turns</span>
+                  <span className="text-xs text-muted-foreground">{conversation.turnCount} turns</span>
                 </div>
-                <span className="session-title">{conversation.title}</span>
-                <button
+                <span className="break-words font-medium">{conversation.title}</span>
+                <Button
                   type="button"
-                  className="session-delete text-link"
+                  variant="link"
+                  size="xs"
+                  className="justify-self-start px-0"
                   onClick={() => onDelete(conversation.id)}
                   aria-label={`Delete conversation ${conversation.title}`}
                 >
                   Delete
-                </button>
+                </Button>
               </div>
             </li>
           );

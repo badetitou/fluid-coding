@@ -1,4 +1,4 @@
-import '../../styles/plugin-result.css';
+import { Button } from '@/components/ui/button';
 import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { EmptyState } from '../../components/EmptyState';
 import { Pill } from '../../components/Pill';
@@ -6,6 +6,7 @@ import { ViewShell } from '../../components/view/ViewShell';
 import { OnDemandStatus } from './OnDemandStatus';
 import { ResultBody } from './ResultBody';
 import type { Target } from './model';
+import { BODY } from './styles';
 import { useOnDemand } from './useOnDemand';
 
 /**
@@ -18,18 +19,18 @@ export function OnDemandPage({ tab, target }: { tab: ReviewTabEntry; target: Tar
   const tone = view.phase === 'ready' ? 'good' : view.phase === 'failed' ? 'danger' : 'muted';
   return (
     <ViewShell
-      className="plugin-result-page"
+      className="max-w-none"
       busy={busy}
       actions={
         <>
           <Pill tone={tone} dot>{view.phase}</Pill>
           {view.phase === 'ready' ? (
-            <button type="button" className="btn btn-small" onClick={run}>Run again</button>
+            <Button type="button" variant="outline" size="xs" onClick={run}>Run again</Button>
           ) : null}
         </>
       }
     >
-      <div className="pr-body" tabIndex={-1} role="region" aria-label="Result">
+      <div className={BODY} tabIndex={-1} role="region" aria-label="Result">
         {view.phase === 'ready' ? (
           <ResultBody data={view.data} />
         ) : view.phase === 'unsupported' ? (

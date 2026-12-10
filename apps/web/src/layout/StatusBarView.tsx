@@ -1,90 +1,54 @@
-import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import { apiMode, type ApiMode } from '../api/client';
+import { useState } from 'react';
+import type { ApiMode } from '../api/client';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import type { WorkspaceData } from '../data/workspace';
-import { Disclosure } from '../components/Disclosure';
 import { PairButton } from './PairButton';
-import { dotClass, serviceLabel, shouldClosePanel, statusFacts, warningLabel } from './statusModel';
+import { statusBar, statusGroup } from './shellStyles';
+import { StatusPanel } from './StatusPanel';
+import { dotClass, serviceLabel, warningLabel } from './statusModel';
 
 interface StatusBarViewProps {
   workspace: WorkspaceData;
   mode: ApiMode;
 }
 
+const dotTone: Record<string, string> = {
+  'is-online': 'text-success',
+  'is-offline': 'text-warning',
+};
+
+const item =
+  'inline-flex items-center gap-1.5 rounded-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50';
+
 /** Presentational status bar: every item either navigates or expands the facts reported by the server. */
 export function StatusBarView({ workspace, mode }: StatusBarViewProps) {
-  const panel = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
   const { health, warnings } = workspace;
-  const facts = statusFacts({ health, source: workspace.source, mode });
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      const details = panel.current;
-      if (!details) return;
-      const inside = event.target instanceof Node && details.contains(event.target);
-      if (shouldClosePanel(details.open, inside)) details.open = false;
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, []);
-
-  const openPanel = () => {
-    if (panel.current) panel.current.open = true;
-  };
-  const closePanel = () => {
-    if (panel.current) panel.current.open = false;
-  };
-
   return (
-    <footer className="status-bar" aria-label="Workspace status">
-      <div className="status-group">
-        <details className="status-details" ref={panel}>
-          <summary className="status-item status-trigger" title="Show the workspace status">
-            <span className={`status-dot ${dotClass(health)}`} aria-hidden="true" />
+    <footer className={statusBar} aria-label="Workspace status">
+      <div className={statusGroup}>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger className={item} title="Show the workspace status">
+            <span
+              className={cn('inline-block size-[7px] rounded-full bg-current text-muted-foreground', dotTone[dotClass(health)])}
+              aria-hidden="true"
+            />
             {serviceLabel(health, mode)}
-          </summary>
-          <div className="status-panel">
-            <Disclosure className="status-facts-details">
-              <p className="status-panel-source">
-                {health
-                  ? `Reported by the server, contract ${health.contract}`
-                  : apiMode === 'mock' && mode === 'mock'
-                    ? 'No server in local demo mode'
-                    : 'Waiting for the server'}
-              </p>
-              <dl className="status-facts">
-                {facts.map((fact) => (
-                  <div className="status-fact" key={fact.label}>
-                    <dt>{fact.label}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Disclosure>
-            {warnings.length > 0 ? (
-              <>
-                <p className="status-panel-label">Index warnings</p>
-                <ul className="status-warnings">
-                  {warnings.map((warning, index) => (
-                    <li key={`${index}-${warning}`}>{warning}</li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="status-panel-empty">No index warnings.</p>
-            )}
-            <div className="status-panel-actions">
-              <Link to="/setup" onClick={closePanel}>
-                Reconfigure this project
-              </Link>
-            </div>
-          </div>
-        </details>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            side="top"
+            className="max-h-[min(70vh,520px)] w-[min(420px,calc(100vw-2rem))] overflow-auto p-3.5"
+          >
+            <StatusPanel workspace={workspace} mode={mode} onNavigate={() => setOpen(false)} />
+          </PopoverContent>
+        </Popover>
         {warnings.length > 0 ? (
           <button
             type="button"
-            className="status-item status-link status-warning"
-            onClick={openPanel}
+            className={cn(item, 'text-warning')}
+            onClick={() => setOpen(true)}
             title="Show the index warnings"
           >
             {warningLabel(warnings.length)}

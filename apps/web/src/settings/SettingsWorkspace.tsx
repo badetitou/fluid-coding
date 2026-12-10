@@ -1,36 +1,30 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import { apiMode } from '../api/client';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
 import { AgentsPage } from '../pages/AgentsPage';
 import { GeneralSettingsPanel } from './GeneralSettingsPanel';
 import { settingsHealthPill } from './healthState';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
-import { nextSettingsTab, settingsTabs, type SettingsTab } from './model';
+import { settingsTabs, type SettingsTab } from './model';
+import { SettingsError } from './parts';
 import { useGeneralSettings } from './useGeneralSettings';
 import { useProjectSettings } from './useProjectSettings';
 import { useSettingsHealth } from './useSettingsHealth';
-import './settings.css';
 
 interface SettingsWorkspaceProps {
   initialTab?: SettingsTab;
 }
 
+const tabLabels: Record<SettingsTab, string> = { general: 'General', project: 'Project', agents: 'Agents' };
+
 export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
-  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const general = useGeneralSettings();
   const project = useProjectSettings();
   const health = useSettingsHealth();
   const healthPill = settingsHealthPill(health, apiMode);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const next = nextSettingsTab(tab, event.key);
-    if (!next) return;
-    event.preventDefault();
-    setTab(next);
-    buttons.current[settingsTabs.indexOf(next)]?.focus();
-  };
 
   return (
     <div className="page settings-workspace">
@@ -38,11 +32,7 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         title="Settings"
         actions={
           <>
-            {health.kind === 'error' ? (
-              <span className="task-error" role="alert">
-                {health.message}
-              </span>
-            ) : null}
+            {health.kind === 'error' ? <SettingsError>{health.message}</SettingsError> : null}
             <Pill tone={healthPill.tone} mono={false} title={healthPill.title}>
               {healthPill.label}
             </Pill>
@@ -50,45 +40,26 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         }
       />
 
-      <div className="settings-tabs" role="tablist" aria-label="Settings sections">
-        {settingsTabs.map((item, index) => (
-          <button
-            key={item}
-            ref={(node) => {
-              buttons.current[index] = node;
-            }}
-            type="button"
-            role="tab"
-            id={`settings-tab-${item}`}
-            aria-controls={`settings-panel-${item}`}
-            aria-selected={tab === item}
-            tabIndex={tab === item ? 0 : -1}
-            className="settings-tab"
-            data-active={tab === item}
-            onClick={() => setTab(item)}
-            onKeyDown={onKeyDown}
-          >
-            {item === 'general' ? 'General' : item === 'project' ? 'Project' : 'Agents'}
-          </button>
-        ))}
-      </div>
-
-      <div
-        role="tabpanel"
-        id={`settings-panel-${tab}`}
-        aria-labelledby={`settings-tab-${tab}`}
-        className="settings-tabpanel"
-      >
-        {tab === 'general' ? (
+      <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="gap-4">
+        <TabsList variant="line" aria-label="Settings sections" className="w-full justify-start overflow-x-auto border-b">
+          {settingsTabs.map((item) => (
+            <TabsTrigger key={item} value={item} className="flex-none px-4">
+              {tabLabels[item]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="general">
           <GeneralSettingsPanel controller={general} />
-        ) : tab === 'project' ? (
+        </TabsContent>
+        <TabsContent value="project">
           <ProjectSettingsPanel controller={project} />
-        ) : (
-          <div className="settings-panel-stack">
+        </TabsContent>
+        <TabsContent value="agents">
+          <div className="grid gap-4">
             <AgentsPage embedded />
           </div>
-        )}
-      </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

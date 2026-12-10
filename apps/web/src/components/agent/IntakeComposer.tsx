@@ -43,7 +43,7 @@ export function IntakeComposer({ controller, chat, inputRef, attachments, attach
 
   return (
     <>
-      {chat.error ? <p className="dock-notice" role="alert">{chat.error}</p> : null}
+      {chat.error ? <p className="mx-3.5 mt-2.5 rounded-md border border-destructive/45 bg-destructive/10 px-2.5 py-2 text-sm text-destructive" role="alert">{chat.error}</p> : null}
       <ChatField
         attachments={attachments}
         attach={attach}

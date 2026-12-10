@@ -1,46 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { analysisHref } from '../../lib/analysisUrl';
-
-export interface HistoryMenuState {
-  id: string;
-  x: number;
-  y: number;
-}
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface HistoryMenuProps {
-  menu: HistoryMenuState;
+  id: string;
+  open: boolean;
+  /** The "⋯" button: the menu anchors to it, whether opened by click, keyboard or right-click. */
+  trigger: ReactNode;
+  onOpenChange(open: boolean): void;
   onRename(id: string): void;
   onDelete(id: string): void;
-  onClose(): void;
 }
 
-/** Floating action menu for one conversation row; closes on Escape or any outside click. */
-export function HistoryMenu({ menu, onRename, onDelete, onClose }: HistoryMenuProps) {
+/** Action menu for one conversation row (Radix: Escape, outside click, arrows and focus return built in). */
+export function HistoryMenu({ id, open, trigger, onOpenChange, onRename, onDelete }: HistoryMenuProps) {
   const [confirming, setConfirming] = useState(false);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
-    const onPointer = (event: MouseEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest('.history-menu')) onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onPointer);
-    };
-  }, [onClose]);
   return (
-    <div className="history-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-      <Link role="menuitem" to={analysisHref([menu.id])} onClick={onClose}>Analyze</Link>
-      <button type="button" role="menuitem" onClick={() => { onRename(menu.id); onClose(); }}>Rename</button>
-      {confirming ? (
-        <button type="button" role="menuitem" className="is-danger" onClick={() => { onDelete(menu.id); onClose(); }}>
-          Confirm delete
-        </button>
-      ) : (
-        <button type="button" role="menuitem" className="is-danger" onClick={() => setConfirming(true)}>Delete</button>
-      )}
-    </div>
+    <DropdownMenu open={open} onOpenChange={(next) => { if (!next) setConfirming(false); onOpenChange(next); }}>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-36">
+        <DropdownMenuItem asChild><Link to={analysisHref([id])}>Analyze</Link></DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onRename(id)}>Rename</DropdownMenuItem>
+        {confirming ? (
+          <DropdownMenuItem variant="destructive" onSelect={() => onDelete(id)}>Confirm delete</DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem variant="destructive" onSelect={(event) => { event.preventDefault(); setConfirming(true); }}>
+            Delete
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

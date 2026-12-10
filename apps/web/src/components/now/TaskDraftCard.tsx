@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { TaskIntakeDraft } from '@fluid-coding/contracts';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
 import { draftPreview } from '../../pages/now/taskComposer';
 
 interface TaskDraftCardProps {
@@ -19,34 +21,34 @@ export function TaskDraftCard({ draft, busy, onCreate, onDiscard }: TaskDraftCar
     heading.current?.focus();
   }, []);
   return (
-    <section className="home-draft" aria-label="Proposed task">
-      <h3 ref={heading} tabIndex={-1} className="home-draft-title">{preview.title}</h3>
+    <Card role="region" aria-label="Proposed task" className="min-w-0 gap-2 border-primary/45 px-3.5 py-3 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none">
+      <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none [overflow-wrap:anywhere]">{preview.title}</h3>
       {preview.bodyLines.length > 0 ? (
-        <div className="home-draft-body">
+        <div className="grid gap-0.5 text-sm text-muted-foreground [&_p]:[overflow-wrap:anywhere]">
           {preview.bodyLines.map((line, index) => (
             <p key={`${index}-${line}`}>{line}</p>
           ))}
         </div>
       ) : null}
       {preview.subtasks.length > 0 ? (
-        <ul className="home-draft-subtasks" aria-label="Sub-tasks">
+        <ul className="list-disc pl-[18px] text-sm text-muted-foreground" aria-label="Sub-tasks">
           {preview.subtasks.map((subtask, index) => (
             <li key={`${index}-${subtask}`}>{subtask}</li>
           ))}
-          {preview.moreSubtasks > 0 ? <li className="home-draft-more">+{preview.moreSubtasks} more</li> : null}
+          {preview.moreSubtasks > 0 ? <li className="-ml-[18px] list-none">+{preview.moreSubtasks} more</li> : null}
         </ul>
       ) : null}
-      <div className="home-draft-actions">
-        <small>Target: connected forge, else local board</small>
-        <div className="panel-actions">
-          <button type="button" className="btn btn-small" disabled={busy} onClick={onDiscard}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <small className="text-sm text-muted-foreground">Target: connected forge, else local board</small>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" disabled={busy} onClick={onDiscard}>
             Discard
-          </button>
-          <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={onCreate}>
+          </Button>
+          <Button size="sm" disabled={busy} onClick={onCreate}>
             {busy ? 'Creating…' : 'Create task'}
-          </button>
+          </Button>
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

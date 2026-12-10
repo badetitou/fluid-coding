@@ -31,9 +31,9 @@ function working(agent: Now['currentAgent'], task: Now['currentTask'], error: st
 describe('WorkingBlock', () => {
   it('folds to one line with no panel when there is no agent and no task', () => {
     const out = working(null, null);
-    expect(out).toContain('now-fold');
+    expect(out).toContain('data-slot="now-fold"');
     expect(out).toContain('No agent run and no task in progress.');
-    expect(out).not.toContain('panel-body');
+    expect(out).not.toContain('data-slot="card"');
     expect(out).not.toContain('not available yet');
   });
 
@@ -66,7 +66,7 @@ describe('NeedsYouBlock', () => {
     const out = render(emptyNow);
     expect(out).toContain('id="now-to-review"');
     expect(out).toContain('Nothing waiting for review.');
-    expect(out).not.toContain('panel-body');
+    expect(out).not.toContain('data-slot="card"');
   });
 
   it('shows patches and tasks in review under one heading', () => {
@@ -113,8 +113,8 @@ describe('NextBlock', () => {
   });
 
   it('shows Start work, primary only when nothing is in progress', () => {
-    expect(render({ promote: true })).toContain('btn btn-primary');
-    expect(render()).not.toContain('btn-primary');
+    expect(render({ promote: true })).toMatch(/data-slot="button" data-variant="default"/);
+    expect(render()).not.toMatch(/data-slot="button" data-variant="default"/);
     expect(render()).toContain('Start work');
   });
 
@@ -128,6 +128,6 @@ describe('NowSkeleton', () => {
   it('renders three placeholder panels in a busy region', () => {
     const out = renderToStaticMarkup(<NowSkeleton />);
     expect(out).toContain('aria-busy="true"');
-    expect(out.split('class="panel now-skel"')).toHaveLength(4);
+    expect(out.split('data-slot="now-skel"')).toHaveLength(4);
   });
 });

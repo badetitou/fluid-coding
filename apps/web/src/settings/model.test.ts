@@ -6,21 +6,11 @@ import {
   applyPatchToView,
   buildGeneralPatch,
   modelPatch,
-  nextSettingsTab,
   providerModel,
   selectedModel,
 } from './model';
 
 describe('settings workspace model', () => {
-  it('switches tabs with arrows, Home and End', () => {
-    expect(nextSettingsTab('general', 'ArrowRight')).toBe('project');
-    expect(nextSettingsTab('project', 'ArrowRight')).toBe('agents');
-    expect(nextSettingsTab('general', 'ArrowLeft')).toBe('agents');
-    expect(nextSettingsTab('project', 'End')).toBe('agents');
-    expect(nextSettingsTab('project', 'Home')).toBe('general');
-    expect(nextSettingsTab('general', 'Enter')).toBeNull();
-  });
-
   it('builds a minimal patch with only explicit changes', () => {
     const view = mockGeneralView();
     expect(buildGeneralPatch(view, view.defaultAgent, {})).toEqual({});

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cn } from '@/lib/utils';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
@@ -13,7 +14,6 @@ import { useAgentFacts } from './agents/useAgentFacts';
 import { ChatHistoryPanel } from './agents/ChatHistoryPanel';
 import { SessionsActions } from './agents/SessionsActions';
 import { useSessionRemoval } from './agents/useSessionRemoval';
-import './agents/agents.css';
 
 interface AgentsPageProps {
   embedded?: boolean;
@@ -50,10 +50,10 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
         />
       )}
 
-      {facts.error ? <p className="task-error">{facts.error}</p> : null}
-      {toolsError ? <p className="task-error">Tool catalogue unavailable: {toolsError}</p> : null}
+      {facts.error ? <p className="m-0 text-sm text-destructive" role="alert">{facts.error}</p> : null}
+      {toolsError ? <p className="m-0 text-sm text-destructive" role="alert">Tool catalogue unavailable: {toolsError}</p> : null}
 
-      <div className="metric-strip">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />
         <Metric label="agents" value={facts.agents.length} detail="manifests from the server" />
         <Metric
@@ -64,8 +64,8 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
         <Metric label="tools" value={tools.length} detail={`${writeTools} write · /api/tools`} />
       </div>
 
-      <div className="agents-layout">
-        <div className="agents-main">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(270px,0.8fr)]">
+        <div className="grid min-w-0 gap-3.5">
           <Panel
             title="Sessions"
             subtitle="review queue · working tree"
@@ -78,7 +78,7 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             }
             flush
           >
-            {removalError ? <p className="task-error">{removalError}</p> : null}
+            {removalError ? <p className="m-0 px-3.5 py-2 text-sm text-destructive" role="alert">{removalError}</p> : null}
             <SessionList
               sessions={sessions}
               selectedIds={selectedIds}
@@ -96,17 +96,24 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
             flush
           >
             {!toolsError && tools.length === 0 ? (
-              <p className="panel-note">No tools are served by this server.</p>
+              <p className="m-0 px-3.5 py-3 text-sm text-muted-foreground">No tools are served by this server.</p>
             ) : null}
-            <ul className="tool-grid">
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-2.5 p-3">
               {tools.map((tool) => (
-                <li key={tool.name} className="tool-card" data-access={tool.access}>
-                  <div className="tool-title">
-                    <code className="tool-name">{tool.name}</code>
+                <li
+                  key={tool.name}
+                  className={cn(
+                    'grid gap-1.5 rounded-lg border border-l-[3px] bg-card px-3.5 py-3',
+                    tool.access === 'write' ? 'border-l-warning' : 'border-l-primary',
+                  )}
+                  data-access={tool.access}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="break-all font-bold text-primary">{tool.name}</code>
                     <Pill tone={tool.access === 'write' ? 'violet' : 'muted'}>{tool.access}</Pill>
                   </div>
-                  <p className="tool-summary">{tool.summary}</p>
-                  {tool.params ? <code className="tool-params">{tool.params}</code> : null}
+                  <p className="m-0 text-sm text-foreground/80">{tool.summary}</p>
+                  {tool.params ? <code className="break-words text-sm text-muted-foreground">{tool.params}</code> : null}
                 </li>
               ))}
             </ul>
@@ -121,7 +128,7 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
           />
         </div>
 
-        <aside className="agents-side">
+        <aside className="grid min-w-0 gap-3.5">
           <ProviderList
             title="LLM providers"
             subtitle="General settings · detected and path"

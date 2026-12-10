@@ -68,7 +68,7 @@ export function DockResizer({
 
   return (
     <div
-      className="dock-resizer"
+      className="group absolute inset-y-0 left-0 z-[3] w-2 cursor-col-resize touch-none outline-none max-[900px]:hidden"
       role="separator"
       aria-label="Resize the Fluid Agent panel"
       aria-orientation="vertical"
@@ -83,6 +83,9 @@ export function DockResizer({
       onPointerCancel={endDrag}
       onDoubleClick={onReset}
       onKeyDown={onKeyDown}
-    />
+    >
+      <span aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-0.5 bg-transparent transition-colors group-hover:bg-primary group-focus-visible:bg-primary motion-reduce:transition-none" />
+    </div>
   );
 }

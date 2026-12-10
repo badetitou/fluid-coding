@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthSnapshot } from '../app/health';
-import { dotClass, serviceLabel, shouldClosePanel, sourceLabel, statusFacts, warningLabel } from './statusModel';
+import { dotClass, serviceLabel, sourceLabel, statusFacts, warningLabel } from './statusModel';
 
 const health: HealthSnapshot = {
   status: 'ok',
@@ -27,12 +27,6 @@ describe('status bar model', () => {
     expect(sourceLabel('mock', 'mock')).toBe('local demo');
     expect(warningLabel(1)).toBe('index warning · 1');
     expect(warningLabel(3)).toBe('index warnings · 3');
-  });
-
-  it('closes the open status panel only for clicks outside it', () => {
-    expect(shouldClosePanel(true, false)).toBe(true);
-    expect(shouldClosePanel(true, true)).toBe(false);
-    expect(shouldClosePanel(false, false)).toBe(false);
   });
 
   it('lists only facts the server actually reported', () => {

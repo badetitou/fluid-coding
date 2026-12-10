@@ -30,7 +30,7 @@ describe('ViewShell', () => {
   });
 
   it('draws nothing above the body when a view has no summary or actions', () => {
-    expect(renderToStaticMarkup(<ViewShell><p>body</p></ViewShell>)).not.toContain('view-head');
+    expect(renderToStaticMarkup(<ViewShell><p>body</p></ViewShell>)).not.toContain('<header');
   });
 
   it('lists the declared settings inline in the header while they are few', () => {
@@ -39,14 +39,14 @@ describe('ViewShell', () => {
         <p>body</p>
       </ViewShell>,
     );
-    expect(html).toContain('view-head');
+    expect(html).toContain('<header');
     expect(html).toContain('role="group" aria-label="View settings"');
     expect(html.indexOf('Edges')).toBeLessThan(html.indexOf('view-body'));
     expect(html).not.toContain('View options');
     expect(html).toContain('role="switch"');
     expect(html).toContain('Edges');
     expect(html).toContain('Impact overlay');
-    expect(html).toContain('checked=""');
+    expect(html).toContain('aria-checked="true"');
   });
 
   it('folds too many settings into the View options dropdown', () => {
@@ -57,10 +57,10 @@ describe('ViewShell', () => {
       </ViewShell>,
     );
     expect(html).toContain('View options');
-    expect(html).toContain('view-settings-count');
+    expect(html).toContain('>3<');
     expect(html).not.toContain('aria-label="View settings"');
-    expect(html.match(/role="switch"/g)).toHaveLength(4);
-    expect(html).toContain('D');
+    // The switches live in a popover that is closed (and not rendered) until opened.
+    expect(html).not.toContain('role="switch"');
   });
 
   it('disables a setting it is told to, with the reason', () => {
@@ -70,6 +70,7 @@ describe('ViewShell', () => {
       </ViewShell>,
     );
     expect(html).toContain('disabled=""');
+    expect(html).toContain('aria-checked="false"');
     expect(html).toContain('title="Nothing changed to overlay"');
   });
 

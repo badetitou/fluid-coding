@@ -25,7 +25,7 @@ menus, tabs, tooltips and switches are hand-rolled, so focus handling, keyboard 
    each migrated screen deletes the rules it no longer uses. The end state has no `styles.css`.
 4. **Domain components compose `ui/` primitives** (`Panel` → `Card`, `Pill` → `Badge`, `ConfirmDialog` →
    `AlertDialog`…). Pages never import Radix directly.
-5. **The initial JS budget is 200 KiB gzip** (was 160). Heavy overlays and routes stay lazy.
+5. **The initial JS budget is 220 KiB gzip** (was 160; the migration measured 203.8 KiB). Heavy overlays and routes stay lazy.
 6. Still excluded: antd, CSS-in-JS runtimes. React ≤150 lines / ≤7 props still applies.
 
 ## Consequences

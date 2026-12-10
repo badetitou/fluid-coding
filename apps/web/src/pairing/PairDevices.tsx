@@ -1,4 +1,5 @@
 import type { PairedDevice } from '@fluid-coding/contracts';
+import { Button } from '@/components/ui/button';
 import { deviceRows } from './model';
 
 interface PairDevicesProps {
@@ -9,26 +10,27 @@ interface PairDevicesProps {
 export function PairDevices({ devices, onRevoke }: PairDevicesProps) {
   const rows = deviceRows(devices);
   return (
-    <section className="pair-devices" aria-label="Paired devices">
-      <h3>Paired devices</h3>
+    <section className="grid gap-1.5" aria-label="Paired devices">
+      <h3 className="m-0 text-sm font-semibold text-muted-foreground">Paired devices</h3>
       {rows.length === 0 ? (
-        <p className="pair-note">No device paired yet.</p>
+        <p className="m-0 text-sm text-muted-foreground">No device paired yet.</p>
       ) : (
-        <ul>
+        <ul className="m-0 grid list-none gap-1.5 p-0">
           {rows.map((row) => (
-            <li key={row.id}>
-              <span className="pair-device-name">
-                <strong>{row.label}</strong>
-                <small>{row.pairedLabel}</small>
+            <li key={row.id} className="flex items-center justify-between gap-2.5">
+              <span className="grid min-w-0 text-sm">
+                <strong className="break-words">{row.label}</strong>
+                <small className="break-words text-muted-foreground">{row.pairedLabel}</small>
               </span>
-              <button
+              <Button
                 type="button"
-                className="btn btn-small btn-danger"
+                variant="destructive"
+                size="xs"
                 aria-label={`Revoke ${row.label}`}
                 onClick={() => onRevoke(row.id)}
               >
                 Revoke
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import '../styles/diff-notes.css';
-import '../styles/review-progress.css';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
 import { useDiffAnnotations } from '../components/diff/useDiffAnnotations';
 import { EmptyState } from '../components/EmptyState';
 import { Panel } from '../components/Panel';
 import { ViewShell } from '../components/view/ViewShell';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Pill } from '../components/Pill';
 import { formatSigned } from '../lib/format';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
@@ -73,7 +72,7 @@ export function ChangesPage() {
   return (
     <ViewShell
       actions={
-        <div className="header-pills">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Pill tone="warn" dot>
             {fileChanges.length} files
           </Pill>
@@ -83,15 +82,19 @@ export function ChangesPage() {
       }
     >
 
-      <div className="changes-layout">
+      <div className="grid grid-cols-1 items-start gap-4 min-[721px]:grid-cols-[minmax(200px,0.7fr)_minmax(0,1.3fr)] min-[1401px]:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.35fr)_minmax(280px,0.9fr)]">
         <Panel
-          className="files-panel"
+          className="files-panel min-[721px]:sticky min-[721px]:top-0 [&>[data-slot=card-header]]:flex-wrap"
           title="Files"
           subtitle={`${fileChanges.length} changed · ${formatSigned(totals.additions - totals.deletions)} net`}
           actions={<ViewModeToggle mode={mode} onChange={setMode} />}
           flush
         >
-          {error ? <p className="settings-error" role="alert">{error}</p> : null}
+          {error ? (
+            <Alert variant="destructive" role="alert" className="rounded-none border-x-0 px-3 py-2">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
           {empty ? null : (
             <ProgressSummary
               counts={counts}
@@ -124,18 +127,18 @@ export function ChangesPage() {
               onToggle={toggle}
             />
           )}
-          <div className="file-list-foot">
+          <div className="flex justify-between gap-2 border-t px-3 py-2.5 text-sm text-muted-foreground">
             <span>base · {repo.base ?? '—'}</span>
             <span>head · working tree</span>
           </div>
         </Panel>
 
-        <div className="diff-column">
+        <div className="min-w-0">
           <SelectedDiff focus={focus} file={selected} statuses={progress.statuses} source={annotations} onRetry={retryAnnotations} />
         </div>
 
-        <aside className="brief-column" aria-label="Change brief">
-          <div className="brief-sticky">
+        <aside className="min-w-0 min-[1401px]:col-auto max-[1400px]:min-[721px]:col-span-full" aria-label="Change brief">
+          <div className="min-[1401px]:sticky min-[1401px]:top-0">
             <Panel title="Change brief" subtitle="facts before narrative" flush>
               <ChangeBriefPanel />
             </Panel>

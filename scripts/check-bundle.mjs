@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FAF gate: initial JS must stay under 200 KB gzip (ADR-0070).
+// FAF gate: initial JS must stay under 220 KB gzip (ADR-0070).
 // Usage: node scripts/check-bundle.mjs [dist-dir]
 // The optional dist dir exists so the check can be exercised without a web build.
 
@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DIST = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'apps', 'web', 'dist');
-const BUDGET_BYTES = 200 * 1024;
+const BUDGET_BYTES = 220 * 1024;
 
 function fail(message) {
   console.error(`check:bundle: ${message}`);

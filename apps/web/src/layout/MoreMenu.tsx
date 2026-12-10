@@ -1,64 +1,59 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { NavMark } from './NavMark';
+import { navCell, navItem, navLabel } from './navStyles';
 import { isMoreRoute, moreItems, settingsItem } from './navModel';
+import { useNarrowRail } from './useNarrowRail';
 
-/** Disclosure item in the rail: Plugins (plus Settings on phones, where the bar has four slots). */
-export function MoreMenu() {
+interface MoreMenuProps {
+  /** Which side the rail sits on, so the menu opens towards the content. */
+  railPosition?: 'left' | 'right';
+}
+
+/** Menu item in the rail: Plugins (plus Settings on phones, where the bar has four slots). */
+export function MoreMenu({ railPosition = 'left' }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLLIElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
+  const narrow = useNarrowRail();
 
   useEffect(() => setOpen(false), [pathname]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const items = moreItems();
-  const entries = [...items.map((item) => ({ item, phoneOnly: false })), { item: settingsItem, phoneOnly: true }];
+  const items = narrow ? [...moreItems(), settingsItem] : moreItems();
   return (
-    <li className="nav-more" ref={root}>
-      <button
-        ref={button}
-        type="button"
-        className={`nav-item nav-more-button${isMoreRoute(pathname) ? ' active' : ''}`}
-        aria-expanded={open}
-        aria-controls="nav-more-list"
-        title="More"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <NavMark name="more" />
-        <span className="nav-label">More</span>
-      </button>
-      {open ? (
-        <ul id="nav-more-list" className="nav-more-list">
-          {entries.map(({ item, phoneOnly }, index) => (
-            <li key={item.to} className={phoneOnly ? 'nav-more-phone' : undefined}>
-              <Link className="nav-more-link" to={item.to} autoFocus={index === 0}>
-                <NavMark name={item.mark} />
+    <li className={navCell}>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger
+          data-active={isMoreRoute(pathname)}
+          className={navItem(isMoreRoute(pathname))}
+          title="More"
+        >
+          <NavMark name="more" />
+          <span className={navLabel}>More</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          aria-label="More"
+          side={narrow ? 'top' : railPosition === 'right' ? 'left' : 'right'}
+          align={narrow ? 'end' : 'start'}
+          className="min-w-40 max-sm:min-w-50"
+        >
+          {items.map((item) => (
+            <DropdownMenuItem key={item.to} asChild className="min-h-9 gap-2.5">
+              <Link to={item.to}>
+                <NavMark name={item.mark} className="size-[18px]" />
                 <span>{item.label}</span>
-                {item.badge ? <span className="nav-badge is-violet">{item.badge}</span> : null}
+                {item.badge ? (
+                  <span className="ml-auto rounded-full bg-info/15 px-1.5 text-xs leading-4 font-bold text-info">
+                    {item.badge}
+                  </span>
+                ) : null}
               </Link>
-            </li>
+            </DropdownMenuItem>
           ))}
-        </ul>
-      ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </li>
   );
 }

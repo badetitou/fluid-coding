@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { AgentQuestion } from '@fluid-coding/contracts';
 import { codingApi } from '../../api/coding';
@@ -40,9 +41,9 @@ export function QuestionCard({ conversationId, question }: QuestionCardProps) {
       ))}
       {closed ? <p className="question-note" role="status">This question is no longer open.</p> : null}
       {error ? <p className="question-error" role="alert">{error} Your answers are kept; try again.</p> : null}
-      <button type="submit" className="question-submit" disabled={!answer || sending || closed}>
+      <Button type="submit" size="sm" className="justify-self-start" disabled={!answer || sending || closed}>
         {sending ? 'Sending…' : 'Submit answer'}
-      </button>
+      </Button>
     </form>
   );
 }

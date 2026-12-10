@@ -21,7 +21,7 @@ describe('OnDemandStatus', () => {
     expect(out).toContain('This sends the changed files to Claude Code.');
     expect(out).toContain('Files 30 · Timeout 300 s');
     expect(out).toContain('Run AI review');
-    expect(out).not.toContain('disabled');
+    expect(out).not.toMatch(/ disabled[ =>]/);
   });
 
   it('idle disables the run when no agent is configured', () => {

@@ -1,4 +1,8 @@
 import type { LinkedPullRequest } from '@fluid-coding/contracts';
+import { ExternalLink } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from './ui/badge';
+import { toneText } from './taskTone';
 import { MergeConflictFixButton } from './MergeConflictFixButton';
 import {
   checkStatusLabel,
@@ -17,31 +21,33 @@ interface PullRequestRowProps {
 /** One linked request: its number, title and state, the aggregated checks, then each check. */
 export function PullRequestRow({ taskKey, pr }: PullRequestRowProps) {
   const { checks } = pr;
+  const requestTone = requestStateTone(pr);
   return (
-    <li className="task-pr">
-      <div className="task-pr-head">
-        <a className="brief-link task-pr-title" href={pr.url} target="_blank" rel="noreferrer">
-          #{pr.number} {pr.title} ↗
+    <li className="grid gap-1.5 rounded-sm bg-background/60 px-2.5 py-2">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <a className="inline-flex min-w-0 items-center gap-1 text-sm font-semibold text-primary hover:underline" href={pr.url} target="_blank" rel="noreferrer">
+          <span className="truncate">#{pr.number} {pr.title}</span>
+          <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
         </a>
-        <span className="chip" data-tone={requestStateTone(pr)}>
+        <Badge variant="outline" className={cn('font-normal', toneText[requestTone])} data-tone={requestTone}>
           {requestStateLabel(pr)}
-        </span>
+        </Badge>
       </div>
-      <p className="task-pr-checks" data-tone={checksTone(checks.state)}>
+      <p className={cn('text-sm', toneText[checksTone(checks.state)])} data-tone={checksTone(checks.state)}>
         {checksLabel(checks.state)}
       </p>
       {checks.items.length > 0 ? (
-        <ul className="task-check-list">
+        <ul className="grid gap-0.5 text-sm">
           {checks.items.map((item, index) => (
-            <li key={`${index}:${item.name}`} data-tone={checkStatusTone(item.status)}>
+            <li key={`${index}:${item.name}`} className="flex min-w-0 items-center justify-between gap-2" data-tone={checkStatusTone(item.status)}>
               {item.url ? (
-                <a className="text-link" href={item.url} target="_blank" rel="noreferrer">
+                <a className="min-w-0 truncate font-semibold text-primary hover:underline" href={item.url} target="_blank" rel="noreferrer">
                   {item.name}
                 </a>
               ) : (
-                <span>{item.name}</span>
+                <span className="min-w-0 truncate">{item.name}</span>
               )}
-              <span className="task-check-status">{checkStatusLabel(item.status)}</span>
+              <span className={cn('shrink-0', toneText[checkStatusTone(item.status)])}>{checkStatusLabel(item.status)}</span>
             </li>
           ))}
         </ul>

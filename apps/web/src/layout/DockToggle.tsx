@@ -1,3 +1,7 @@
+import { PanelRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
 interface DockToggleProps {
   open: boolean;
   onToggle: () => void;
@@ -7,19 +11,21 @@ interface DockToggleProps {
 export function DockToggle({ open, onToggle }: DockToggleProps) {
   const label = open ? 'Hide the AI chat panel' : 'Show the AI chat panel';
   return (
-    <button
+    <Button
       type="button"
-      className={`icon-btn dock-toggle${open ? ' is-open' : ''}`}
+      variant="outline"
+      size="icon-xs"
+      // The shell hands focus back to this marker when the panel closes from inside.
+      data-dock-toggle=""
+      data-open={open}
+      className={cn('bg-card text-muted-foreground hover:text-primary', open && 'border-primary text-primary')}
       onClick={onToggle}
       aria-pressed={open}
       aria-controls="agent-dock"
       aria-label={label}
       title={label}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M14 4v16M17 9h1.5M17 12.5h1.5" />
-      </svg>
-    </button>
+      <PanelRight aria-hidden="true" className="size-4" />
+    </Button>
   );
 }

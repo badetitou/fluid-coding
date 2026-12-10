@@ -1,4 +1,7 @@
 import { useMemo } from 'react';
+import { CircleAlert } from 'lucide-react';
+import { Alert, AlertDescription } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
 import { useChatSettings } from '../hooks/useChatSettings';
 import { announceNewTask } from '../lib/agentEvents';
@@ -31,9 +34,9 @@ export function NowPage() {
 
   if (!now) {
     return (
-      <div className="now-page">
+      <div className="mx-auto flex w-full max-w-[1320px] min-w-0 flex-col gap-4.5">
         {header}
-        <div className="now-body">
+        <div className="flex min-w-0 flex-col gap-4.5">
           {loading ? (
             <NowSkeleton />
           ) : (
@@ -48,23 +51,25 @@ export function NowPage() {
   const steps = getStartedSteps(now, chatSettings.settings, sessions.length);
 
   return (
-    <div className="now-page">
+    <div className="mx-auto flex w-full max-w-[1320px] min-w-0 flex-col gap-4.5">
       {header}
-      <div className="now-body">
+      <div className="flex min-w-0 flex-col gap-4.5">
         {error ? (
-          <div className="now-notice" role="alert">
-            <span>Could not refresh Home: {error}</span>
-            <button type="button" className="btn btn-small" onClick={() => refetch(true)}>
+          <Alert variant="destructive" className="grid-cols-[1rem_1fr_auto] items-center px-3.5 py-2.5">
+            <CircleAlert />
+            <AlertDescription className="text-muted-foreground [overflow-wrap:anywhere]">Could not refresh Home: {error}</AlertDescription>
+            <Button variant="outline" size="sm" onClick={() => refetch(true)}>
               Retry
-            </button>
-          </div>
+            </Button>
+          </Alert>
         ) : null}
         {actions.actionError ? (
-          <p className="now-action-error" role="alert">
-            {actions.actionError}
-          </p>
+          <Alert variant="destructive" className="px-3.5 py-2.5">
+            <CircleAlert />
+            <AlertDescription className="text-destructive [overflow-wrap:anywhere]">{actions.actionError}</AlertDescription>
+          </Alert>
         ) : null}
-        <div className="now-blocks">
+        <div className="flex max-w-[860px] min-w-0 flex-col gap-3.5">
           {showGetStarted(steps) ? (
             <GetStarted steps={steps} nextKey={nextTask?.key ?? null}
               starting={actions.startingKey !== null} onStart={actions.startWork} />
