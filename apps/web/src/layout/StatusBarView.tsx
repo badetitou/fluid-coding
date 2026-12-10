@@ -5,12 +5,15 @@ import { cn } from '@/lib/utils';
 import type { WorkspaceData } from '../data/workspace';
 import { PairButton } from './PairButton';
 import { statusBar, statusGroup } from './shellStyles';
+import { ModelProgress } from './ModelProgress';
 import { StatusPanel } from './StatusPanel';
 import { dotClass, serviceLabel, warningLabel } from './statusModel';
 
 interface StatusBarViewProps {
   workspace: WorkspaceData;
   mode: ApiMode;
+  /** The Model is processing a version: show the progress ring. */
+  processing?: boolean;
 }
 
 const dotTone: Record<string, string> = {
@@ -22,7 +25,7 @@ const item =
   'inline-flex items-center gap-1.5 rounded-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 /** Presentational status bar: every item either navigates or expands the facts reported by the server. */
-export function StatusBarView({ workspace, mode }: StatusBarViewProps) {
+export function StatusBarView({ workspace, mode, processing = false }: StatusBarViewProps) {
   const [open, setOpen] = useState(false);
   const { health, warnings } = workspace;
   return (
@@ -54,6 +57,7 @@ export function StatusBarView({ workspace, mode }: StatusBarViewProps) {
             {warningLabel(warnings.length)}
           </button>
         ) : null}
+        {processing ? <ModelProgress /> : null}
       </div>
       <PairButton mode={mode} />
     </footer>
