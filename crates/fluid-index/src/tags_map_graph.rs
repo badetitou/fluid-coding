@@ -134,6 +134,10 @@ impl<'m> Builder<'m> {
         if let Some(done) = self.memo.get(index).copied().flatten() {
             return done;
         }
+        // Marked before the walk: a cycle of owners answers "not drawn" instead of recursing forever.
+        if let Some(slot) = self.memo.get_mut(index) {
+            *slot = Some(None);
+        }
         let node = if entity.external() {
             None
         } else {
@@ -152,8 +156,13 @@ impl<'m> Builder<'m> {
     /// An `impl X` stands for the type `X` next to it, else for what holds the block.
     fn impl_owner(&mut self, block: EntityRef<'m>) -> Option<u32> {
         let parent = block.parent()?;
+        // Another `impl` block can be a type of the same name (two `impl Foo` in one module): it must
+        // not be taken for the owner, or the two blocks would stand for each other forever.
         let owner = parent.children().find(|sibling| {
-            sibling.id() != block.id() && sibling.kind().is_type() && sibling.name() == block.name()
+            sibling.id() != block.id()
+                && sibling.kind().is_type()
+                && sibling.kind_name() != "rust.impl"
+                && sibling.name() == block.name()
         });
         self.resolve(owner.unwrap_or(parent))
     }
