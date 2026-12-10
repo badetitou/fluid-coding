@@ -1,21 +1,19 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { EmptyState } from '../../components/EmptyState';
+import { ViewShell } from '../../components/view/ViewShell';
 import { CellInspector } from './CellInspector';
 import { MatrixGrid } from './MatrixGrid';
 import { MatrixToolbar } from './MatrixToolbar';
-import { StructureHeader } from './StructureHeader';
 import { buildGrid, domainGroup, escapeAction, impactSummary, joinImpact, slotImpact, type Filters, type Impact, type Matrix } from './model';
 
 interface ViewProps {
   matrix: Matrix;
-  generation: string;
-  rulesSource: 'file' | 'builtin' | undefined;
   /** Null while the impact answer is missing or not ready. */
   impact: Impact | null;
 }
 
-/** A ready matrix: header, filters, the windowed grid and the cell inspector. */
-export function MatrixView({ matrix, generation, rulesSource, impact }: ViewProps) {
+/** A ready matrix: filters, the windowed grid and the cell inspector. The overlay is a declared setting. */
+export function MatrixView({ matrix, impact }: ViewProps) {
   const [filters, setFilters] = useState<Filters>({ text: '', language: null });
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
@@ -47,44 +45,53 @@ export function MatrixView({ matrix, generation, rulesSource, impact }: ViewProp
   };
 
   return (
-    <div className="structure" onKeyDown={onEscape}>
-      <StructureHeader
-        title="Structure matrix"
-        generation={generation}
-        rulesSource={rulesSource}
-        languages={matrix.languages}
-        impact={impactSummary(impact)}
-        placed={matrix.placed}
-      />
-      <MatrixToolbar
-        filters={filters}
-        languages={matrix.languages}
-        onFilters={setFilters}
-        onExpandAll={() => setExpanded(new Set(grid.groups.concat([...expanded])))}
-        onCollapseAll={() => setExpanded(new Set())}
-        overlay={{ available: hasMarks, on: overlay && hasMarks, toggle: () => setOverlay((value) => !value) }}
-        summary={shown}
-      />
-      {matrix.cells.length === 0 ? (
-        <EmptyState title="The matrix is empty" detail="Structure placed no entity in a cell. Check the languages above for skipped entities." />
-      ) : grid.columns.length === 0 ? (
-        <EmptyState title="No domain matches" detail="Clear the filter or choose another language." />
-      ) : (
-        <div className="structure-body" data-inspector={selected ? 'open' : 'closed'}>
-          <MatrixGrid grid={grid} marks={overlay && hasMarks ? marks : null} selected={selected} onSelect={select} onToggleGroup={toggleGroup} />
-          {selected ? (
-            <CellInspector
-              key={selected}
-              matrix={matrix}
-              cellId={selected}
-              mark={slotImpact([selected], marks)}
-              onClose={() => setSelected(null)}
-              onSelect={select}
-            />
-          ) : null}
-        </div>
-      )}
-      <p className="structure-note">Arrow keys move between cells, Enter opens a cell or a group, G folds the group, Escape closes the inspector.</p>
-    </div>
+    <ViewShell
+      className="structure-page"
+      summary={impactSummary(impact)}
+      toolbar={
+        <MatrixToolbar
+          filters={filters}
+          languages={matrix.languages}
+          onFilters={setFilters}
+          onExpandAll={() => setExpanded(new Set(grid.groups.concat([...expanded])))}
+          onCollapseAll={() => setExpanded(new Set())}
+          summary={shown}
+        />
+      }
+      settings={[
+        {
+          kind: 'toggle',
+          id: 'impact-overlay',
+          label: 'Impact overlay',
+          checked: overlay && hasMarks,
+          disabled: !hasMarks,
+          reason: hasMarks ? undefined : 'Nothing changed to overlay',
+          onChange: setOverlay,
+        },
+      ]}
+    >
+      <div className="structure" onKeyDown={onEscape}>
+        {matrix.cells.length === 0 ? (
+          <EmptyState title="The matrix is empty" detail="Structure placed no entity in a cell. Check the languages above for skipped entities." />
+        ) : grid.columns.length === 0 ? (
+          <EmptyState title="No domain matches" detail="Clear the filter or choose another language." />
+        ) : (
+          <div className="structure-body" data-inspector={selected ? 'open' : 'closed'}>
+            <MatrixGrid grid={grid} marks={overlay && hasMarks ? marks : null} selected={selected} onSelect={select} onToggleGroup={toggleGroup} />
+            {selected ? (
+              <CellInspector
+                key={selected}
+                matrix={matrix}
+                cellId={selected}
+                mark={slotImpact([selected], marks)}
+                onClose={() => setSelected(null)}
+                onSelect={select}
+              />
+            ) : null}
+          </div>
+        )}
+        <p className="structure-note">Arrow keys move between cells, Enter opens a cell or a group, G folds the group, Escape closes the inspector.</p>
+      </div>
+    </ViewShell>
   );
 }

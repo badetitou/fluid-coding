@@ -17,9 +17,14 @@ refused.
   Reference plugins: `crates/fluid-server/fixtures/process/`, `fixtures/wasm/ref-analysis/`.
 - **View**: the review tabs are View plugins bound to an analysis result: `changes`, `analysis`,
   `structure-matrix`, `structure-graph`. Any other result is drawn by the `plugin-result` renderer
-  (metrics, table, tree).
+  (metrics, table, tree). Every tab renders in one shell (`components/view/ViewShell.tsx`): no in-page
+  title, an optional summary line and actions, an optional toolbar, and the switches a view declares:
+  inline in the header while they are few, in a "View options" dropdown once there are more than three
+  (see `docs/design/review-view-shell.md`).
 - **Agent**: ACP only. `opencode`, `claude-code` and `codex` are built-in manifests, `fake` is the test
   double, an installed `process` agent binds to the same adapter. General settings hold a default agent.
+  A chat attachment is a reference to a file outside the project: the macOS shell resolves the path from
+  its file panel, a drop or a Finder paste, and the server reports each file's status (ADR-0049, ADR-0069).
 - **Forge**: `forge:github` and `forge:gitlab` implement `ForgePort`; accounts and tokens stay in the
   kernel. An installed `process` Forge binds and answers calls; #276 lets an account choose it.
 - **Tools**: MCP stdio servers declared in ACP `session/new`; PLexus (`pharo`) is the built-in one, enabled

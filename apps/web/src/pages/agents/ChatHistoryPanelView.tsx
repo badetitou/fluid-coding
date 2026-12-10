@@ -1,7 +1,6 @@
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
 import { Panel } from '../../components/Panel';
 import { Pill } from '../../components/Pill';
-import { activeRunningConversationId } from './chatHistoryModel';
 import '../../styles/chat-beam.css';
 
 interface ChatHistoryPanelViewProps {
@@ -12,7 +11,7 @@ interface ChatHistoryPanelViewProps {
   onClear(): void;
 }
 
-/** Management-only view: Delete and Clear all, with a beam around the one conversation still writing. */
+/** Management-only view: Delete and Clear all, with a beam around every conversation still writing. */
 export function ChatHistoryPanelView({
   conversations,
   loading,
@@ -20,7 +19,6 @@ export function ChatHistoryPanelView({
   onDelete,
   onClear,
 }: ChatHistoryPanelViewProps) {
-  const runningId = activeRunningConversationId(conversations);
   return (
     <Panel
       title="Conversations"
@@ -41,7 +39,7 @@ export function ChatHistoryPanelView({
       ) : null}
       <ul className="session-list">
         {conversations.map((conversation) => {
-          const running = conversation.id === runningId;
+          const running = conversation.running;
           return (
             <li
               key={conversation.id}

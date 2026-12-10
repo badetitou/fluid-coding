@@ -13,6 +13,10 @@ All notable changes to fluid-coding are documented in this file. The format foll
 
 ### Changed
 
+- **Attach files from the native panel** ([ADR-0069](./docs/decisions/ADR-0069-shell-resolves-attachment-paths.md)):
+  in the macOS shell the composer's Attach button opens the file panel, and a file dropped on the window
+  or copied in Finder and pasted in the prompt becomes an attachment chip. The server still reads the file
+  by reference; a plain browser keeps the pasted-path field, since it cannot expose a path.
 - **General settings apply as you change them**: theme, rail position, provider, command overrides and
   trace toggles update the UI and the Agent dock immediately, then persist through one debounced,
   serialized write. The Save button is gone and failures surface inline.

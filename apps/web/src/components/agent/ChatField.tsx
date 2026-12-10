@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ClipboardEvent, type ReactNode } from 'react';
 import type { GeneralSettingsView } from '@fluid-coding/contracts';
+import { setAttachmentDrops } from '../../lib/nativeShell';
 import { AgentControls } from './AgentControls';
 import { ChatComposer, type ChatComposerActions, type ChatComposerView } from './ChatComposer';
 
@@ -9,7 +10,7 @@ export interface ChatFieldView extends ChatComposerView {
   sendAriaLabel?: string;
 }
 
-export interface ChatFieldActions extends ChatComposerActions {
+export interface ChatFieldActions extends Omit<ChatComposerActions, 'onPaste'> {
   onAgent(agentId: string): void;
   onModel(model: string): void;
   onStop?(): void;
@@ -28,18 +29,27 @@ interface ChatFieldProps {
   attachments?: ReactNode;
   /** Attach action placed on the controls row, same level as agent/model/send. */
   attach?: ReactNode;
+  /** A paste in the prompt line; the dock hands in the attachment controller's handler. */
+  onPaste?(event: ClipboardEvent<HTMLTextAreaElement>): void;
 }
 
 /** The full terminal-style chat field: prompt line, context popover and agent chips. */
-export function ChatField({ view, actions, controls, attachments, attach }: ChatFieldProps) {
+export function ChatField({ view, actions, controls, attachments, attach, onPaste }: ChatFieldProps) {
   const [showContext, setShowContext] = useState(false);
   const { contextDisabled, sendTitle, sendAriaLabel, ...composerView } = view;
+
+  // While this field is on screen, a file dropped on the window belongs to its message (ADR-0069).
+  useEffect(() => {
+    setAttachmentDrops(true);
+    return () => setAttachmentDrops(false);
+  }, []);
 
   return (
     <ChatComposer
       view={composerView}
       attachments={attachments}
-      actions={{ onChange: actions.onChange, onSubmit: actions.onSubmit, onKeyDown: actions.onKeyDown }}
+      actions={{ onChange: actions.onChange, onSubmit: actions.onSubmit, onKeyDown: actions.onKeyDown,
+        onPaste }}
       meta={<>
         {showContext && !contextDisabled ? (
           <div className="composer-popover" aria-label="Attached context">

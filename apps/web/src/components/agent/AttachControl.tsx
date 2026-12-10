@@ -1,8 +1,9 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { AttachmentRef } from '@fluid-coding/contracts';
-import { AttachmentChips } from './AttachmentChips';
-import { canAttach, limitHint } from './attachmentModel';
+import { pickAttachments, isNativeShell } from '../../lib/nativeShell';
 import { Icon } from '../Icon';
+import { AttachmentChips } from './AttachmentChips';
+import { MAX_ATTACHMENTS, canAttach, limitHint } from './attachmentModel';
 
 interface AttachControlState {
   attachments: readonly AttachmentRef[];
@@ -16,12 +17,15 @@ interface AttachControlProps {
 }
 
 /**
- * Compact attach action for the composer controls row. Browsers hide absolute paths, so the user
- * pastes one into the small inline field; the server reads the file by reference.
+ * Compact attach action for the composer controls row. The macOS shell opens its own file panel, so
+ * files are picked, dropped or pasted as real paths (ADR-0069). A browser cannot read a path, so
+ * there the button still reveals a small field where the user pastes one.
  */
 export function AttachControl({ state, onAttach }: AttachControlProps) {
+  const native = isNativeShell();
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState('');
+  const full = state.attachments.length >= MAX_ATTACHMENTS;
   const allowed = canAttach(path, state.attachments.length, state.busy);
   const submit = async () => {
     if (allowed && (await onAttach(path))) {
@@ -44,7 +48,7 @@ export function AttachControl({ state, onAttach }: AttachControlProps) {
   const hint = limitHint(state.attachments.length);
   return (
     <div className="attach-control">
-      {open ? (
+      {!native && open ? (
         <div className="attach-popover" role="dialog" aria-label="Attach a file">
           <div className="attach-row">
             <input className="attach-input" aria-label="Absolute path of a file to attach" placeholder="Paste an absolute file path"
@@ -61,9 +65,18 @@ export function AttachControl({ state, onAttach }: AttachControlProps) {
           {hint && !state.error ? <small className="attach-hint">{hint}</small> : null}
         </div>
       ) : null}
-      <button type="button" className="composer-chip composer-chip-attach" aria-label="Attach a file"
-        aria-expanded={open} title="Attach a file by absolute path" disabled={state.busy}
-        onClick={() => setOpen((value) => !value)}>
+      {native && state.error ? (
+        <div className="attach-popover attach-notice">
+          <small id="attach-error" className="attach-error" role="alert">{state.error}</small>
+        </div>
+      ) : null}
+      <button type="button" className="composer-chip composer-chip-attach"
+        aria-label={native ? 'Choose files to attach' : 'Attach a file'}
+        aria-expanded={native ? undefined : open}
+        title={native ? (full ? hint : 'Choose files to attach (or drop and paste them)')
+          : 'Attach a file by absolute path'}
+        disabled={state.busy || (native && full)}
+        onClick={() => { if (native) pickAttachments(); else setOpen((value) => !value); }}>
         <span aria-hidden="true"><Icon name="plus" size={14} /></span> Attach
       </button>
     </div>

@@ -2,6 +2,7 @@ import '../../styles/plugin-result.css';
 import type { ReviewTabEntry } from '@fluid-coding/contracts';
 import { EmptyState } from '../../components/EmptyState';
 import { Pill } from '../../components/Pill';
+import { ViewShell } from '../../components/view/ViewShell';
 import { OnDemandStatus } from './OnDemandStatus';
 import { ResultBody } from './ResultBody';
 import type { Target } from './model';
@@ -16,19 +17,18 @@ export function OnDemandPage({ tab, target }: { tab: ReviewTabEntry; target: Tar
   const busy = view.phase === 'loading' || view.phase === 'running';
   const tone = view.phase === 'ready' ? 'good' : view.phase === 'failed' ? 'danger' : 'muted';
   return (
-    <section className="page plugin-result-page" aria-busy={busy}>
-      <header className="pr-head">
-        <div className="pr-heading">
-          <h2 className="pr-title">{tab.title}</h2>
-          <ul className="structure-facts" aria-label="Analysis details">
-            <li><Pill tone="accent" title="The analysis result this tab reads">{target.analysis}.{target.result}</Pill></li>
-            <li><Pill tone={tone} dot>{view.phase}</Pill></li>
-          </ul>
-        </div>
-        {view.phase === 'ready' ? (
-          <button type="button" className="btn btn-small" onClick={run}>Run again</button>
-        ) : null}
-      </header>
+    <ViewShell
+      className="plugin-result-page"
+      busy={busy}
+      actions={
+        <>
+          <Pill tone={tone} dot>{view.phase}</Pill>
+          {view.phase === 'ready' ? (
+            <button type="button" className="btn btn-small" onClick={run}>Run again</button>
+          ) : null}
+        </>
+      }
+    >
       <div className="pr-body" tabIndex={-1} role="region" aria-label="Result">
         {view.phase === 'ready' ? (
           <ResultBody data={view.data} />
@@ -38,6 +38,6 @@ export function OnDemandPage({ tab, target }: { tab: ReviewTabEntry; target: Tar
           <OnDemandStatus view={view} onRun={run} onCancel={cancel} />
         )}
       </div>
-    </section>
+    </ViewShell>
   );
 }

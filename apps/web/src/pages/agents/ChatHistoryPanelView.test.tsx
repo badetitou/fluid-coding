@@ -26,12 +26,11 @@ const render = (conversations: ChatSessionSummary[]): string =>
   );
 
 describe('ChatHistoryPanelView', () => {
-  it('beams exactly one card when a running conversation sits beside a finished one', () => {
-    const html = render([summary('finished', false), summary('running', true)]);
-    expect(html.match(/data-running="true"/g)).toHaveLength(1);
-    expect(html).toContain('data-running="true"');
-    expect(html.match(/data-running=/g)).toHaveLength(1);
-    expect(html).toContain('class="session chat-beam"');
+  it('beams every running conversation, not only the first one found', () => {
+    const html = render([summary('finished', false), summary('running', true), summary('also-running', true)]);
+    expect(html.match(/data-running="true"/g)).toHaveLength(2);
+    expect(html.match(/class="session chat-beam"/g)).toHaveLength(2);
+    expect(html.match(/class="session"/g)).toHaveLength(1);
   });
 
   it('leaves finished conversations with their plain style', () => {

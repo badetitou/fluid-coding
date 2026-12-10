@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { ClipboardEvent, KeyboardEvent, ReactNode, Ref } from 'react';
 import { Icon } from '../Icon';
 
 export interface ChatComposerView {
@@ -18,6 +18,8 @@ export interface ChatComposerActions {
   onChange(value: string): void;
   onSubmit(): void;
   onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void;
+  /** A paste in the prompt line; a file on the clipboard becomes an attachment (ADR-0069). */
+  onPaste?(event: ClipboardEvent<HTMLTextAreaElement>): void;
 }
 
 interface ChatComposerProps {
@@ -38,7 +40,7 @@ export function ChatComposer({ view, actions, meta, attachments }: ChatComposerP
         <span className="composer-prompt-mark" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
         <textarea ref={view.inputRef} aria-label={view.label} aria-describedby={view.describedBy} rows={2} value={view.value} disabled={view.disabled}
           placeholder={view.placeholder} onChange={(event) => actions.onChange(event.target.value)}
-          onKeyDown={actions.onKeyDown} />
+          onKeyDown={actions.onKeyDown} onPaste={actions.onPaste} />
       </div>
       {attachments}
       {meta}

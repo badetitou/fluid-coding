@@ -1,4 +1,4 @@
-import { useCallback, useReducer } from 'react';
+import { useCallback, useReducer, type ClipboardEvent } from 'react';
 import {
   agentRequestSchema,
   type AgentTrustMode,
@@ -31,12 +31,15 @@ export interface AgentWorkbenchController {
   state: typeof initialAgentWorkbenchState;
   attachments: Pick<AttachmentsController, 'attachments' | 'busy' | 'error'>;
   attach(path: string): Promise<boolean>;
+  /** A paste in the composer: a clipboard file becomes an attachment (ADR-0069). */
+  pasteAttachment(event: ClipboardEvent<HTMLTextAreaElement>): void;
   removeAttachment(id: string): void;
   setPrompt(value: string): void;
   setTrust(value: AgentTrustMode): void;
   setAgent(agentId: string): void;
   setModel(model: string): void;
   reset(): void;
+  refreshSessions(): Promise<void>;
   openSession(id: string): Promise<void>;
   renameSession(id: string, title: string): Promise<void>;
   deleteSession(id: string): Promise<void>;
@@ -175,12 +178,14 @@ export function useAgentWorkbench(): AgentWorkbenchController {
     state,
     attachments: { attachments: chips.attachments, busy: chips.busy, error: chips.error },
     attach: chips.attach,
+    pasteAttachment: chips.pasteAttachment,
     removeAttachment: chips.remove,
     setPrompt: (value) => dispatch({ type: 'prompt', value }),
     setTrust: (value) => dispatch({ type: 'trust', value }),
     setAgent,
     setModel,
     reset: () => dispatch({ type: 'reset' }),
+    refreshSessions: reloadSessions,
     openSession,
     renameSession,
     deleteSession,

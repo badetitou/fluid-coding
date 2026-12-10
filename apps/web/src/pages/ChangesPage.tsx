@@ -4,8 +4,8 @@ import '../styles/review-progress.css';
 import { ChangeBriefPanel } from '../components/ChangeBriefPanel';
 import { useDiffAnnotations } from '../components/diff/useDiffAnnotations';
 import { EmptyState } from '../components/EmptyState';
-import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
+import { ViewShell } from '../components/view/ViewShell';
 import { Pill } from '../components/Pill';
 import { formatSigned } from '../lib/format';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
@@ -71,19 +71,17 @@ export function ChangesPage() {
   }, [selectedPath]);
 
   return (
-    <div className="page">
-      <PageHeader
-        title="Changes"
-        actions={
-          <div className="header-pills">
-            <Pill tone="warn" dot>
-              {fileChanges.length} files
-            </Pill>
-            <Pill tone="good">{formatSigned(totals.additions)}</Pill>
-            <Pill tone="danger">{formatSigned(-totals.deletions)}</Pill>
-          </div>
-        }
-      />
+    <ViewShell
+      actions={
+        <div className="header-pills">
+          <Pill tone="warn" dot>
+            {fileChanges.length} files
+          </Pill>
+          <Pill tone="good">{formatSigned(totals.additions)}</Pill>
+          <Pill tone="danger">{formatSigned(-totals.deletions)}</Pill>
+        </div>
+      }
+    >
 
       <div className="changes-layout">
         <Panel
@@ -144,6 +142,6 @@ export function ChangesPage() {
           </div>
         </aside>
       </div>
-    </div>
+    </ViewShell>
   );
 }

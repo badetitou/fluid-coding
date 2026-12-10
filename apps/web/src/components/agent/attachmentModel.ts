@@ -30,6 +30,11 @@ export function canAttach(path: string, count: number, busy: boolean): boolean {
   return cleanPath(path).length > 0 && count < MAX_ATTACHMENTS && !busy;
 }
 
+/** A file on the pasteboard: WebKit advertises it as a `Files` type, and may also list it as entries. */
+export function clipboardHoldsFile(clipboard: { types: readonly string[]; files: { length: number } }): boolean {
+  return clipboard.files.length > 0 || Array.from(clipboard.types).includes('Files');
+}
+
 /** Adds a ref; the same file attached twice keeps its first chip, and the limit holds. */
 export function addAttachment(list: readonly AttachmentRef[], ref: AttachmentRef): AttachmentRef[] {
   if (list.length >= MAX_ATTACHMENTS) return [...list];

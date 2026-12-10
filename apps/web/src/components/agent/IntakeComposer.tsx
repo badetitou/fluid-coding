@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
 import type { ChatSettingsController } from '../../hooks/useChatSettings';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
@@ -12,10 +12,11 @@ interface IntakeComposerProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   attachments?: ReactNode;
   attach?: ReactNode;
+  onPaste?(event: ClipboardEvent<HTMLTextAreaElement>): void;
 }
 
 /** The panel field while Create a task is selected: it sends to the intake, not to a coding run. */
-export function IntakeComposer({ controller, chat, inputRef, attachments, attach }: IntakeComposerProps) {
+export function IntakeComposer({ controller, chat, inputRef, attachments, attach, onPaste }: IntakeComposerProps) {
   const { phase, offline, draft, set } = controller;
   const questions = controller.questions ?? [];
   const workspace = useWorkspaceFiles();
@@ -46,6 +47,7 @@ export function IntakeComposer({ controller, chat, inputRef, attachments, attach
       <ChatField
         attachments={attachments}
         attach={attach}
+        onPaste={onPaste}
         view={{ value: controller.input, label: 'Describe a task (Cmd or Ctrl Enter to send)',
           placeholder: offline ? 'Connect to the fluid-coding server to use this' : 'Describe a task for this project…',
           disabled: offline, busy: phase === 'asking',

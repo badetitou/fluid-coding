@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { agentRequestSchema } from '@fluid-coding/contracts';
 import {
   agentWorkbenchReducer,
+  anySessionRunning,
   errorMessage,
   initialAgentWorkbenchState,
   runTaskKey,
@@ -23,6 +24,22 @@ describe('runTaskKey', () => {
   it('falls back to chat when no task is active', () => {
     expect(runTaskKey({ currentTask: null })).toBe('chat');
     expect(runTaskKey(null)).toBe('chat');
+  });
+});
+
+describe('anySessionRunning', () => {
+  const summary = (running: boolean) => ({
+    id: 'chat-1', title: 'Chat', updatedAt: '2026-01-02', taskKey: 'local:1', agent: 'claude',
+    turnCount: 1, running, runState: 'idle' as const,
+  });
+
+  it('is true while any listed conversation is still writing', () => {
+    expect(anySessionRunning([summary(false), summary(true)])).toBe(true);
+  });
+
+  it('is false once every conversation has settled, and for an empty list', () => {
+    expect(anySessionRunning([summary(false), summary(false)])).toBe(false);
+    expect(anySessionRunning([])).toBe(false);
   });
 });
 

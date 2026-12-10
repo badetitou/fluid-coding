@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode } from 'react';
+import { type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { GeneralSettingsView } from '@fluid-coding/contracts';
 import { ChatField } from './ChatField';
 import { MODE_HINT_ID } from './modeModel';
@@ -19,9 +19,15 @@ interface AgentRunFormActions {
   onStop(): void;
 }
 
-interface AgentRunFormProps { state: AgentRunFormState; actions: AgentRunFormActions; attachments?: ReactNode; attach?: ReactNode; }
+interface AgentRunFormProps {
+  state: AgentRunFormState;
+  actions: AgentRunFormActions;
+  attachments?: ReactNode;
+  attach?: ReactNode;
+  onPaste?(event: ClipboardEvent<HTMLTextAreaElement>): void;
+}
 
-export function AgentRunForm({ state, actions, attachments, attach }: AgentRunFormProps) {
+export function AgentRunForm({ state, actions, attachments, attach, onPaste }: AgentRunFormProps) {
   const submitShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (shouldSendOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing)) {
       event.preventDefault();
@@ -33,6 +39,7 @@ export function AgentRunForm({ state, actions, attachments, attach }: AgentRunFo
     <ChatField
       attachments={attachments}
       attach={attach}
+      onPaste={onPaste}
       view={{ value: state.prompt, label: 'Message to agent (Enter to send, Shift+Enter for a newline)',
         placeholder: 'Ask about the codebase, fix an issue, or review your changes…', describedBy: MODE_HINT_ID,
         busy: state.busy, canSend: Boolean(state.prompt.trim()) }}

@@ -134,3 +134,7 @@ export function agentWorkbenchReducer(
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** True while any listed conversation still has a turn being written: the History beam and its refresh. */
+export const anySessionRunning = (sessions: readonly ChatSessionSummary[]): boolean =>
+  sessions.some((session) => session.running);

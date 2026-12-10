@@ -59,25 +59,6 @@ export function taskNumber(key: string): string {
   return match ? `#${match[1]}` : key;
 }
 
-interface ScopeBarModel {
-  reviewing: boolean;
-  /** "Reviewing #14 Fix login", "Reviewing branch spike" or "Reviewing the main checkout". */
-  label: string;
-  /** The task's branch, shown after the label; null when the label already names the branch. */
-  detail: string | null;
-}
-
-/** What the Review bar says about the active scope; `taskTitle` is null while unknown. */
-export function scopeBar(state: ReviewState, taskTitle: string | null): ScopeBarModel {
-  const active = state.active;
-  if (!active) return { reviewing: false, label: 'Reviewing the main checkout', detail: null };
-  if (active.taskKey) {
-    const title = taskTitle ? ` ${taskTitle}` : '';
-    return { reviewing: true, label: `Reviewing ${taskNumber(active.taskKey)}${title}`, detail: active.branch };
-  }
-  return { reviewing: true, label: `Reviewing branch ${active.branch}`, detail: null };
-}
-
 /** The topbar menu trigger: it names the scope only when one is set. */
 export function menuTrigger(state: ReviewState): { label: string; reviewing: boolean } {
   return state.active

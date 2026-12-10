@@ -753,8 +753,12 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .send-button.stop-button:hover { background: color-mix(in srgb, var(--red-dim) 80%, var(--red)); }
 .history-view { gap: 2px; }
 .history-empty { color: var(--ink-3); font-size: var(--fs-sm); }
-/* The beam (styles/chat-beam.css) paints the border box only; the violet active fill stays inside. */
-.history-row.chat-beam[data-running='true'] { border-color: transparent; background: linear-gradient(color-mix(in srgb, var(--violet-dim) 45%, var(--panel)) 0 0) padding-box, var(--chat-beam-fill) border-box; }
+/* The beam (styles/chat-beam.css) paints the border box only. A running row keeps its own surface:
+   the violet fill when it is the open conversation (the dock may run several at once), the panel
+   tone when it is a background one, so the beam never implies a selection. */
+.history-row.chat-beam[data-running='true'] { border-color: transparent; background: var(--panel) padding-box, var(--chat-beam-fill) border-box; }
+.history-row.chat-beam[data-running='true']:hover:not([data-active='true']) { background: var(--panel-3) padding-box, var(--chat-beam-fill) border-box; }
+.history-row.chat-beam[data-running='true'][data-active='true'] { background: linear-gradient(color-mix(in srgb, var(--violet-dim) 45%, var(--panel)) 0 0) padding-box, var(--chat-beam-fill) border-box; }
 .history-row { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; border: 1px solid transparent; border-radius: var(--r-md); }
 .history-row:hover, .history-row[data-menu] { background: var(--panel-3); }
 .history-row[data-active='true'] { background: color-mix(in srgb, var(--violet-dim) 45%, var(--panel)); }
@@ -913,7 +917,8 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 
 /* Maximized: the page covers the whole window, the canvas and inspector fill it. Escape restores. */
 .analysis-page--maximized { position: fixed; inset: 0; z-index: 60; max-width: none; gap: 14px; padding: 16px 20px; overflow: hidden; background: var(--bg); }
-.analysis-page--maximized > .page-footnote { display: none; }
+.analysis-page--maximized .page-footnote { display: none; }
+.analysis-page--maximized .view-body { flex: 1; min-height: 0; }
 .analysis-page--maximized .analysis-layout { flex: 1; min-height: 0; align-items: stretch; }
 .analysis-page--maximized .analysis-canvas-panel { display: flex; flex-direction: column; }
 .analysis-page--maximized .trace-canvas { flex: 1; height: auto; min-height: 0; }
@@ -1092,9 +1097,11 @@ html[data-shell='mac'][data-fullscreen='true'] .topbar {
 .branch-delete-list { margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-sm); max-height: 180px; overflow: auto; }
 .branch-delete-list code { overflow-wrap: anywhere; }
 
-/* Chat attachments (ADR-0049): chips with a status, and the paste-a-path field. */
+/* Chat attachments (ADR-0049): chips with a status, and the paste-a-path field. In the macOS shell
+   the button opens the native panel instead, and only a failure shows a popover (ADR-0069). */
 .attach-control { position: relative; display: inline-flex; min-width: 0; }
 .attach-popover { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; display: grid; gap: 5px; width: min(420px, 72vw); padding: 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--shadow-3); }
+.attach-notice { width: auto; max-width: min(360px, 72vw); }
 .attach-row { display: flex; gap: 6px; min-width: 0; }
 .attach-input { flex: 1; min-width: 0; padding: 5px 7px; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--bg-2); color: var(--ink-2); font: var(--fs-sm) var(--font-code); }
 .attach-input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }

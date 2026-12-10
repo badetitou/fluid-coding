@@ -62,7 +62,8 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef }: DockChat
         <IntakeComposer controller={intake} inputRef={inputRef}
           chat={{ settings: state.settings, error: null, setAgent: workbench.setAgent, setModel: workbench.setModel }}
           attachments={<AttachChipsRow attachments={workbench.attachments.attachments} onRemove={workbench.removeAttachment} />}
-          attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach} />} />
+          attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach} />}
+          onPaste={workbench.pasteAttachment} />
       ) : (
         <AgentRunForm state={{ settings: state.settings,
           prompt: state.prompt, busy: running, files: workspace.files.map((file) => file.path) }}
@@ -70,7 +71,8 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef }: DockChat
             onAgent: workbench.setAgent,
             onModel: workbench.setModel, onRun: () => void workbench.run(), onStop: () => void workbench.stop() }}
           attachments={<AttachChipsRow attachments={workbench.attachments.attachments} onRemove={workbench.removeAttachment} />}
-          attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach} />} />
+          attach={<AttachControl state={workbench.attachments} onAttach={workbench.attach} />}
+          onPaste={workbench.pasteAttachment} />
       )}
     </>
   );

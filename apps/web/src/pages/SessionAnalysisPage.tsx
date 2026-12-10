@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/style.css';
 import { EmptyState } from '../components/EmptyState';
-import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
+import { ViewShell } from '../components/view/ViewShell';
 import type { LayoutDirection } from '@fluid-coding/contracts';
 import { AnalysisActionsProvider } from '../components/session-analysis/context';
 import { LayoutToggle } from '../components/session-analysis/LayoutToggle';
@@ -57,33 +57,32 @@ function SessionAnalysisPage() {
   }, [maximized]);
 
   return (
-    <div className={maximized ? 'page analysis-page analysis-page--maximized' : 'page analysis-page'}>
-      <PageHeader
-        title="Where the run went"
-        actions={
-          <div className="header-pills">
-            <LayoutToggle direction={query.direction} onChange={onDirection} />
-            {live ? (
-              <Pill tone="good" dot>
-                Live
-              </Pill>
-            ) : null}
-            <Pill tone="accent">{graph?.stats.nodeCount ?? 0} nodes</Pill>
-            <Pill tone="muted">{graph?.stats.toolCallCount ?? 0} calls</Pill>
-            <Pill tone={graph && graph.stats.droppedNodes > 0 ? 'warn' : 'muted'}>
-              {graph?.stats.droppedNodes ?? 0} dropped
+    <ViewShell
+      className={maximized ? 'analysis-page analysis-page--maximized' : 'analysis-page'}
+      actions={
+        <div className="header-pills">
+          <LayoutToggle direction={query.direction} onChange={onDirection} />
+          {live ? (
+            <Pill tone="good" dot>
+              Live
             </Pill>
-            <button
-              type="button"
-              className="btn btn-small"
-              aria-pressed={maximized}
-              onClick={toggleMaximized}
-            >
-              {maximized ? 'Restore' : 'Maximize'}
-            </button>
-          </div>
-        }
-      />
+          ) : null}
+          <Pill tone="accent">{graph?.stats.nodeCount ?? 0} nodes</Pill>
+          <Pill tone="muted">{graph?.stats.toolCallCount ?? 0} calls</Pill>
+          <Pill tone={graph && graph.stats.droppedNodes > 0 ? 'warn' : 'muted'}>
+            {graph?.stats.droppedNodes ?? 0} dropped
+          </Pill>
+          <button
+            type="button"
+            className="btn btn-small"
+            aria-pressed={maximized}
+            onClick={toggleMaximized}
+          >
+            {maximized ? 'Restore' : 'Maximize'}
+          </button>
+        </div>
+      }
+    >
 
       {error ? (
         <p className="task-error" role="alert">
@@ -128,7 +127,7 @@ function SessionAnalysisPage() {
           {formatDuration(graph.stats.totalDurationMs)} recorded
         </p>
       ) : null}
-    </div>
+    </ViewShell>
   );
 }
 

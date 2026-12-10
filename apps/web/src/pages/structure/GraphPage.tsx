@@ -1,4 +1,5 @@
 import '../../styles/structure.css';
+import { ViewShell } from '../../components/view/ViewShell';
 import { structureApi } from '../../api/structure';
 import { GraphView } from './GraphView';
 import { StructureStatus } from './StructureStatus';
@@ -16,29 +17,25 @@ function GraphPage() {
   const ready = graph.phase === 'ready' ? graph.data : null;
   if (!ready?.graph) {
     return (
-      <section className="page structure-page">
+      <ViewShell className="structure-page">
         <StructureStatus resource={graph} onRetry={reload} subject="graph" />
-      </section>
+      </ViewShell>
     );
   }
   // Wait for the matrix answer so the layout is computed once, with the layers in their order.
   if (matrix.phase === 'loading' || matrix.phase === 'indexing') {
     return (
-      <section className="page structure-page">
+      <ViewShell className="structure-page">
         <StructureStatus resource={matrix} onRetry={reloadMatrix} subject="graph layers" />
-      </section>
+      </ViewShell>
     );
   }
   return (
-    <section className="page structure-page">
-      <GraphView
-        graph={ready.graph}
-        matrix={matrix.phase === 'ready' ? (matrix.data.matrix ?? null) : null}
-        generation={ready.generation}
-        rulesSource={ready.rulesSource}
-        impact={impact.phase === 'ready' ? (impact.data.impact ?? null) : null}
-      />
-    </section>
+    <GraphView
+      graph={ready.graph}
+      matrix={matrix.phase === 'ready' ? (matrix.data.matrix ?? null) : null}
+      impact={impact.phase === 'ready' ? (impact.data.impact ?? null) : null}
+    />
   );
 }
 

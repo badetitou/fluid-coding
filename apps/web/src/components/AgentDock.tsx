@@ -38,8 +38,8 @@ export function AgentDock({ onClose }: AgentDockProps) {
   const { state } = workbench;
   const identity = agentIdentity(state.settings);
   // A Start work run keeps its conversation pending after the request returned: that is still work.
-  const running = state.busy || Boolean(state.turns.at(-1)?.pending);
-  const status = running ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
+  const activeRunning = state.busy || Boolean(state.turns.at(-1)?.pending);
+  const status = activeRunning ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
   const dockStyle = { '--dock-width': `${dockWidth.width}px` } as CSSProperties;
 
   useEffect(() => {
@@ -116,7 +116,8 @@ export function AgentDock({ onClose }: AgentDockProps) {
       ) : null}
 
       {tab === 'history' ? (
-        <ChatHistory sessions={state.sessions} activeId={state.activeConversationId} running={running}
+        <ChatHistory sessions={state.sessions} activeId={state.activeConversationId} activeRunning={activeRunning}
+          onRefresh={workbench.refreshSessions}
           onOpen={(id) => { void workbench.openSession(id); setTab('chat'); showConversation(); }}
           onRename={(id, title) => void workbench.renameSession(id, title)}
           onDelete={(id) => void workbench.deleteSession(id)} />
