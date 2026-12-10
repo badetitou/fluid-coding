@@ -211,6 +211,7 @@ pub fn forge_manifest(kind: ForgeKind) -> PluginManifest {
         permissions: vec![PluginPermission::NetworkOut, PluginPermission::ForgeRead],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
     }
 }
 

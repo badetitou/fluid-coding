@@ -127,6 +127,24 @@ pub struct PluginManifest {
     pub slots: Vec<String>,
     #[serde(default = "current_contract_version")]
     pub contract_version: u32,
+    /// Project services the plugin reads (ADR-0070): `consumes: ["tags"]` opts in to the tag manager.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub consumes: Vec<PluginConsumes>,
+}
+
+/// A project-level service a plugin may opt in to. Nothing is offered without the declaration.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub enum PluginConsumes {
+    /// The tags of the tag manager: concepts, tags and the tags of each entity.
+    Tags,
+}
+
+impl PluginManifest {
+    /// Whether the plugin declared that it reads `service`.
+    pub fn consumes(&self, service: PluginConsumes) -> bool {
+        self.consumes.contains(&service)
+    }
 }
 
 fn current_contract_version() -> u32 {
@@ -173,6 +191,12 @@ impl PluginManifest {
             return Err(PluginError::new(
                 &self.id,
                 "contractVersion must be positive",
+            ));
+        }
+        if !unique(&self.consumes) {
+            return Err(PluginError::new(
+                &self.id,
+                "consumes must not contain duplicates",
             ));
         }
         Ok(())

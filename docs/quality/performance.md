@@ -15,6 +15,7 @@ record the result in the PR.
 | Initial JS, gzip | < 160 KB (ADR-0053) | `scripts/check-bundle.mjs` |
 | Map at 5,000 cells | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Session graph build, 10k spans p95 | < 20 ms | criterion bench for `build_session_graph` |
+| Tag resolve, 50k entities x 5 concepts | < 150 ms (measured ~100 ms) | `cargo bench -p fluid-core --bench tags_resolve` (ADR-0070) |
 | Analysis canvas, 300 visible nodes | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Memory, 1M LOC | < 300 MB | RSS after index and 100 requests |
 | Idle CPU | ~0% | no polling; SSE only while a job runs |

@@ -109,3 +109,4 @@ export * from './review-tabs';
 export * from './marketplace';
 export * from './model';
 export * from './structure';
+export * from './tags';

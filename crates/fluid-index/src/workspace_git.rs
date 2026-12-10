@@ -42,6 +42,7 @@ pub fn git_workspace_manifest() -> PluginManifest {
         ],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
     }
 }
 
