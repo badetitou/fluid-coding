@@ -144,3 +144,49 @@ async fn crates_are_boxes_with_lifted_relations_and_an_edit_reads_as_changed() {
     assert_eq!(untouched.map(|node| node.changed), Some(false));
     fs::remove_dir_all(root).expect("cleanup");
 }
+
+/// Two `impl` blocks of one type in one module, with the type declared elsewhere: each block found the
+/// other as its owner and the map recursed forever (found on a real Model, `impl Model` twice in a file).
+#[tokio::test]
+async fn two_impl_blocks_of_one_type_do_not_loop_the_map() {
+    let root = std::env::temp_dir().join(format!("fluid-tags-map-impls-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let dir = root.join("crates/shapes");
+    fs::create_dir_all(dir.join("src")).expect("dirs");
+    fs::write(
+        dir.join("Cargo.toml"),
+        "[package]\nname = \"shapes\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("manifest");
+    fs::write(
+        dir.join("src/lib.rs"),
+        "pub mod shapes;\npub struct Square(pub u32);\n",
+    )
+    .expect("lib");
+    fs::write(
+        dir.join("src/shapes.rs"),
+        "use crate::Square;\n\nimpl Square {\n    pub fn side(&self) -> u32 {\n        self.0\n    }\n}\n\nimpl Square {\n    pub fn area(&self) -> u32 {\n        self.side() * self.side()\n    }\n}\n",
+    )
+    .expect("source");
+    git(&root, &["init", "-q"]);
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-qm", "init"]);
+
+    let model = ready_model(&root).await;
+    let plugin = TagsMapPlugin::new(model);
+    let answer = ask(
+        &plugin,
+        json!({ "mode": "containment", "expanded": ["crate:shapes"] }),
+    )
+    .await;
+    assert_eq!(answer.header.state, StructureState::Ready);
+    assert!(
+        answer
+            .map
+            .expect("map")
+            .nodes
+            .iter()
+            .any(|node| node.key == "crate:shapes")
+    );
+    let _ = fs::remove_dir_all(&root);
+}
