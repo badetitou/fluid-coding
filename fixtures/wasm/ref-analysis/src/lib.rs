@@ -1,8 +1,8 @@
 //! Reference Analysis plugin as a WASM module (docs/contracts/wasm-plugins.md).
 //!
 //! Plugin id `refwasm`, kind `analysis`, one result `refwasm.report`: how many entities and relations
-//! the inline Model snapshot holds, plus what the kernel handed over. It answers the three messages of
-//! the process contract (`initialize`, `analysis/results`, `analysis/run`) and logs through the one
+//! the inline Model snapshot holds, plus what the kernel handed over. It answers the messages of
+//! the process contract (`initialize`, `analysis/results`, `analysis/run`, `analysis/inspect`) and logs through the one
 //! import a module may have, `fluid.log`. Written from the contract, not from the kernel's code.
 
 use std::collections::BTreeMap;
@@ -65,6 +65,7 @@ fn answer(request: &[u8]) -> Value {
         ),
         Some("analysis/results") => success(id, json!([format!("{ID}.report")])),
         Some("analysis/run") => success(id, report(params)),
+        Some("analysis/inspect") => success(id, inspect(params)),
         _ => failure(id, -32601, "method not found"),
     }
 }
@@ -97,6 +98,28 @@ fn report(params: &Value) -> Value {
         answer["data"]["reviewState"] = review.clone();
     }
     answer
+}
+
+/// The entity section `kinds`: the entity's kind, and how many entities of that kind the Model holds.
+fn inspect(params: &Value) -> Value {
+    let kind = params["kind"].as_str().unwrap_or("unknown");
+    let same = params["modelSnapshot"]["entities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|entity| entity["kind"].as_str() == Some(kind))
+        .count();
+    log(&format!("analysis/inspect {}: {kind}", params["section"]));
+    json!({
+        "state": "ready",
+        "data": { "view": "metrics", "items": [
+            { "label": "Key", "value": params["key"] },
+            { "label": "Kind", "value": kind },
+            { "label": "Entities of this kind", "value": same },
+            { "label": "Section", "value": params["section"] },
+            { "label": "Generation", "value": params["generation"] },
+        ] },
+    })
 }
 
 /// One `[kind, count]` row per entity kind, the most common first, ties by name.

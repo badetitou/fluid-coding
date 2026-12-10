@@ -96,6 +96,30 @@ the process once); a plugin that does not answer stays unbound. These are the na
 
 The kernel serves it at `GET /api/analysis/{id}/{result}` as that `{ state, data }` object.
 
+### Entity sections: `analysis/inspect` (optional, ADR-0067)
+
+A plugin that declares `inspect: { sections: [{ id, title, kinds? }] }` in its manifest is asked for those
+sections by `GET /api/inspect?key=<entity key>`, one `analysis/inspect` call per section and entity. A
+plugin without the field is never asked; a section is asked only for entity kinds in `kinds` (absent: all).
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"analysis/inspect","params":{
+  "section":"kinds","key":"model rust . . src/`lib.rs`/a().","kind":"function",
+  "root":"/work/repo","generation":"model:2","modelSnapshot":"/work/repo/.fluid-coding/cache/model/snapshot-...json"}}
+{"jsonrpc":"2.0","id":2,"result":{"state":"ready","data":{"view":"metrics","items":[]}}}
+```
+
+- Params: `section` (a declared id), `key` and `kind` (the entity), `root`, `generation` (the Model
+  generation the answer must describe) and `modelSnapshot` (the same file as for `analysis/run`; inline in
+  the WASM runtime). The kernel does not call while the Model is indexing or failed, nor when the Model
+  moved past `generation`: that section is `failed` (`model_not_ready`, `model_failed`, `model_changed`).
+- Answer `{ state, data }`: `state` is `ready` (`data` is one of the display shapes below), `failed` or
+  `unsupported` (`data` may be `{ code, message }`, which becomes the section's `problem`; default code
+  `inspect_failed`). Any other state is `process_bad_result`.
+- Same handshake, limits, timeout and error codes as `analysis/run` (see "Limits and errors"). A failure of
+  the call (timeout, crash, bad line, JSON-RPC error) is that section's `failed` with the code of the
+  table; "method not found" is `unsupported` (`inspect_unsupported`). It never fails the endpoint.
+
 ### Display shapes (optional)
 
 `data` is yours. To get a good rendering without shipping code, answer one of these shapes; the web's

@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use fluid_core::{
-    AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest, PluginManifest,
+    AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest, InspectFuture,
+    InspectSectionRequest, PluginManifest,
 };
 use serde_json::json;
 
@@ -13,6 +14,7 @@ use super::{
     client::{call, call_blocking},
     error::ProcessError,
     export::{Exported, export},
+    inspect,
     message::{parse_results, parse_run},
     spec::ProcessSpec,
 };
@@ -99,6 +101,37 @@ impl AnalysisPort for ProcessAnalysis {
                 .map_err(|error| self.fail(error))?;
             let result = parse_run(reply).map_err(|error| self.fail(error))?;
             Ok(AnalysisOutput::Plugin(Box::new(result)))
+        })
+    }
+
+    fn inspect_section<'a>(&'a self, request: InspectSectionRequest) -> InspectFuture<'a> {
+        Box::pin(async move {
+            if let Err(answer) = inspect::check_declared(&self.manifest, &request) {
+                return *answer;
+            }
+            let exported = match export(&self.model, None).await {
+                Ok(exported) => exported,
+                Err(error) => return inspect::failed("model_export_failed", error.to_string()),
+            };
+            let (not_ready, ready) = match &exported {
+                Exported::Ready(export) => (None, Some(export)),
+                Exported::NotReady(output) => (Some(output), None),
+            };
+            if let Some(answer) = inspect::not_servable(&request, not_ready, ready) {
+                return answer;
+            }
+            let Some(export) = ready else {
+                return inspect::failed("model_not_ready", "the Model is not ready");
+            };
+            let mut params = inspect::params(&request, export);
+            if let Some(object) = params.as_object_mut() {
+                object.insert("modelSnapshot".into(), json!(export.snapshot));
+            }
+            match call(&self.spec, inspect::METHOD, params, &[]).await {
+                Ok(reply) => inspect::parse(reply)
+                    .unwrap_or_else(|error| inspect::from_error(&self.manifest.id, &error)),
+                Err(error) => inspect::from_error(&self.manifest.id, &error),
+            }
         })
     }
 }

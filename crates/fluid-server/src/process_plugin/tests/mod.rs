@@ -6,6 +6,7 @@ mod bind_tests;
 mod client_tests;
 mod contract_tests;
 mod forge_tests;
+pub(crate) mod inspect_tests;
 mod secrets_tests;
 
 use std::{

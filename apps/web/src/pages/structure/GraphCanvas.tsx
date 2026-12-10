@@ -9,9 +9,9 @@ interface CanvasProps extends CanvasHandlers {
 }
 
 /** The 2D canvas of the graph. Drag pans, wheel zooms; with focus, arrows pan, + and - zoom, 0 fits all. */
-export function GraphCanvas({ scene, fit, onPickNode, onPickBox, onHover }: CanvasProps) {
+export function GraphCanvas({ scene, fit, onPickNode, onPickBox, onHover, onContextNode }: CanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const handlers = useGraphCanvas(canvas, scene, fit, { onPickNode, onPickBox, onHover });
+  const handlers = useGraphCanvas(canvas, scene, fit, { onPickNode, onPickBox, onHover, onContextNode });
   return (
     <canvas
       ref={canvas}

@@ -6,6 +6,7 @@ import {
 } from '../lib/agentEvents';
 import { IntakeProvider } from '../components/agent/IntakeProvider';
 import { focusAfterClose } from '../components/agent/intakeModel';
+import { InspectorHost } from '../inspector';
 import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
@@ -69,6 +70,7 @@ export function Shell() {
           </div>
           <StatusBar />
         </div>
+        <InspectorHost />
       </div>
       </IntakeProvider>
     </WorkspaceProvider>
