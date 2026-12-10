@@ -34,6 +34,20 @@ refused.
 - **Review progress** (ADR-0065, #286): `GET` and `PUT /api/review/state` keep the reviewer's `viewed` and
   `skimmed` marks per (project, repo, base, branch) in `.fluid-coding/reviews/<key>.json`, tied to a sha256
   of each file; an edited file reads `changed`. Roll-ups per Structure cell and layer. No UI yet.
+- **Architectural map** (ADR-0081): the `tags.map` result of the built-in `tags` analysis, served at
+  `POST /api/analysis/tags/map`, and the lazy `/map` page (More menu). Entities as nested boxes (crates,
+  directories, files, types, functions), relations lifted to the drawn level with their weights summed on the
+  server, the current diff as change counts, and "Group by containment" or "Group by tag". Tags come through the
+  `TagSource` trait; only a temporary `CrateTagSource` (the crate tag) is wired until the tag service lands.
+  Cytoscape.js is a lazy chunk. Only Rust crates are recognised as roots; the side panel is a placeholder for
+  the Inspector (#322).
+- **Tags** (ADR-0070): a project service, not a port. Concepts, tags, rules (crate, path glob, name regex, kind,
+  relation), manual assignments and exclusions live in `.fluid/tags.json`; `fluid-core::tags` resolves them
+  over the Model's entities (manual > rules > provided, inheritance down the parent chain). An Analysis plugin
+  provides tags through `tags.provide` and opts in to reading them with `consumes: ["tags"]`. The Tags page
+  (More > Tags) edits a working copy and saves it whole; counts and conflicts come from `GET /api/tags/report`.
+  Not done: no plugin reads tags yet (no map or inspector badge), no entity tree in the preview, and the page
+  has not been looked at in a browser.
 - **Removed, to rethink**: the built-in Change Shape, Blast Radius and Linked tests plugins (ADR-0066 #291, #294,
   #290), their analyses and their review tabs, were removed because their results were wrong. The `groups`,
   `table` and `annotations` shapes and the plugin contract stay.
@@ -56,7 +70,7 @@ refused.
 ## Removed by the reset
 
 fluid's own `CodeGraph` and language providers, `matrix_spec` and `.fluid/matrix.json`, `fluid-core`'s impact
-engine, the Structure subprocess bridge, tags, teams and team runs, narrative and the in-house LLM layer, the
+engine, the Structure subprocess bridge, the old tags (back as ADR-0070), teams and team runs, narrative and the in-house LLM layer, the
 "Fluid Agent" dispatcher, Miller columns, `fluid-wasm` and `fluid-mcp`, the Pharo live plugin.
 A removed feature comes back only through a new ADR on the kernel ports.
 

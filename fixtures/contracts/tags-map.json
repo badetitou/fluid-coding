@@ -1,0 +1,47 @@
+{
+  "state": "ready",
+  "generation": "model:3",
+  "modelLanguages": ["rust"],
+  "map": {
+    "mode": "containment",
+    "nodes": [
+      {
+        "key": "crate:model-core",
+        "name": "model-core",
+        "kind": "crate",
+        "file": "crates/model-core/Cargo.toml",
+        "tags": [{ "tagId": "crate:model-core", "conceptId": "crate", "origin": "own" }],
+        "expandable": false,
+        "changed": true,
+        "changedCount": 2,
+        "size": 4
+      },
+      {
+        "key": "model rust . . crates/model-core/src/`entity.rs`/",
+        "name": "entity.rs",
+        "kind": "module",
+        "parent": "crate:model-core",
+        "file": "crates/model-core/src/entity.rs",
+        "tags": [{ "tagId": "crate:model-core", "conceptId": "crate", "origin": "inherited" }],
+        "expandable": true,
+        "changed": true,
+        "changedCount": 2,
+        "size": 3
+      },
+      {
+        "key": "crate:model-analysis",
+        "name": "model-analysis",
+        "kind": "crate",
+        "tags": [{ "tagId": "crate:model-analysis", "conceptId": "crate", "origin": "own" }],
+        "expandable": true,
+        "changed": false,
+        "changedCount": 0,
+        "size": 9
+      }
+    ],
+    "edges": [{ "from": "crate:model-analysis", "to": "crate:model-core", "weight": 7 }],
+    "roots": ["crate:model-core", "crate:model-analysis"],
+    "changedRoots": ["crate:model-core"],
+    "capped": false
+  }
+}

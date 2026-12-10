@@ -14,9 +14,11 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | --- | --- | --- |
 | [0063](./ADR-0063-reset-foundations.md) | Reset: one Model, Structure as a library plugin, a plugin kernel fed by the marketplace | proposed |
 | [0064](./ADR-0064-kernel-ports.md) | Kernel ports: six ports (Workspace, Analysis, View, Agent, Forge, Tools), one manifest, one registry | proposed |
+| [0081](./ADR-0081-architectural-map.md) | Architectural map: containment tree, relations lifted on the server, tags through a trait (`tags.map`) | proposed |
 | [0013](./ADR-0013-plugin-delivery-tiers.md) | Plugins ship as web, WASM or native Rust with one manifest (WASM tier superseded by 0064) | accepted |
 | [0060](./ADR-0060-plugin-marketplace.md) | Plugin marketplace: a plain-file catalog, checksum-verified installs, `.fluid/plugins.json` | proposed |
 | [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol | accepted |
+| [0070](./ADR-0070-tag-manager.md) | Tag manager: project-level tags in `.fluid/tags.json`, resolved in Rust, plugins opt in | proposed |
 | [0057](./ADR-0057-project-mcp-servers-in-session-new.md) | A project's MCP servers are declared in ACP `session/new` | proposed |
 | [0034](./ADR-0034-generated-contracts.md) | TypeScript contracts are generated from Rust wire structs (ts-rs) | proposed |
 | [0010](./ADR-0010-rust-core-wasm.md) | Rust backend, pure core that compiles to wasm32, FAF budgets | accepted |
@@ -67,5 +69,5 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0030](./ADR-0030-local-api-origin-policy.md) | Local API origin allow-list and Host validation | accepted |
 | [0020](./ADR-0020-native-shell-external-links.md) | The native shell hands external links to the OS | accepted |
 | [0025](./ADR-0025-macos-unified-titlebar.md) | macOS unified title bar | accepted |
-| [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget is 160 KB gzip (budget superseded by 0070) | accepted |
-| [0070](./ADR-0070-shadcn-tailwind-ui.md) | The web UI is built with shadcn/ui, Tailwind and Radix | accepted |
+| [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget is 160 KB gzip (budget superseded by 0082) | accepted |
+| [0082](./ADR-0082-shadcn-tailwind-ui.md) | The web UI is built with shadcn/ui, Tailwind and Radix | accepted |

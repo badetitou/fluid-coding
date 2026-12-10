@@ -254,6 +254,23 @@ answers the same body. The client never sends a hash or a time (unknown fields a
 Errors: `409 revision_conflict` (body: `error`, `code`, `state` = the current state), `422 path_not_in_change`,
 `500 review_state_unsupported` (file written by a newer version, left untouched).
 
+## Tags
+
+Status: proposed ([ADR-0070](../decisions/ADR-0070-tag-manager.md)). Rust: `crates/fluid-core/src/tags/`;
+zod: `packages/contracts/src/tags.ts`; shared fixture: `fixtures/contracts/tags.json`.
+
+- `TagRef { tagId, conceptId, origin }` is the type other code reads; `origin` is `own` (manual), `inherited`,
+  `rule` or `provided`. `Tag` and `TagConcept` describe the vocabulary; an entity is its Model entity key.
+- Stored in `.fluid/tags.json` (`TagDefinitions`): concepts, tags with rules, manual `assignments`,
+  `exclusions` and provider switches. Generated and provided tags are never stored.
+- Provided tags come from the analysis result `tags.provide`: `{ "provided": [{ "concept", "tag", "entities":
+  [key], "conceptName"?, "scope"?, "mode"?, "name"?, "color"?, "pattern"?, "description"? }] }`; ids become
+  `<plugin>:<concept>` and `<plugin>:<concept>/<tag>`.
+- A plugin opts in to tags with the manifest field `"consumes": ["tags"]`.
+- Routes: `GET`/`PUT /api/tags` (a refused save is 422 `tags_invalid` with every `TagError`),
+  `POST /api/tags/resolve`, `GET /api/tags/report`, `POST /api/tags/preview`, `POST /api/tags/assignments`,
+  `POST /api/tags/adopt`, `GET /api/tags/providers`, `PUT /api/tags/providers/{id}`,
+  `POST /api/tags/providers/{id}/recompute`.
 ## Inspect an entity
 
 ADR-0067. `GET /api/inspect?key=<entity key>` answers what is known about one Model entity (any kind,

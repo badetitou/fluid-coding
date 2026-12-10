@@ -1,4 +1,4 @@
-# ADR-0070 — The web UI is built with shadcn/ui, Tailwind and Radix
+# ADR-0082 — The web UI is built with shadcn/ui, Tailwind and Radix
 
 - Status: accepted
 - Date: 2026-12-10

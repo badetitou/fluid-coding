@@ -9,18 +9,23 @@ record the result in the PR.
 | --- | --- | --- |
 | Cached Structure matrix API p95 | < 20 ms | local smoke on a cached generation |
 | Structure classify + matrix + graph, full Model | < 150 ms (measured ~32 ms) | `cargo bench -p fluid-index --bench structure_matrix` |
+| Architectural map: tree build per generation / one answer (`tags.map`) | < 150 ms / < 20 ms (measured ~3.6 ms / 0.5 to 2 ms on 14k entities) | `cargo bench -p fluid-index --bench tags_map` |
 | Incremental Model update, one file | < 2 s | `cargo test -p fluid-index --release measure_on_this_repository -- --ignored --nocapture` |
 | Cold server start, small repo | < 150 ms | `hyperfine ./target/release/fluid-server --check` |
 | First contentful paint, local | < 300 ms | Playwright trace, throttled CPU 4× |
-| Initial JS, gzip | < 220 KB (ADR-0070) | `scripts/check-bundle.mjs` |
+| Initial JS, gzip | < 220 KB (ADR-0082) | `scripts/check-bundle.mjs` |
 | Map at 5,000 cells | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Session graph build, 10k spans p95 | < 20 ms | criterion bench for `build_session_graph` |
+| Tag resolve, 50k entities x 5 concepts | < 150 ms (measured ~100 ms) | `cargo bench -p fluid-core --bench tags_resolve` (ADR-0070) |
 | Analysis canvas, 300 visible nodes | 60 fps pan/zoom | Playwright + requestAnimationFrame trace |
 | Memory, 1M LOC | < 300 MB | RSS after index and 100 requests |
 | Idle CPU | ~0% | no polling; SSE only while a job runs |
 
 The `@xyflow/react` v13 chunk for the lazy `/analysis` route is excluded from the 220 KB initial JS
 budget; its gzip size is still recorded in the PR when the chunk lands.
+
+The `cytoscape` 3.35 chunk of the lazy `/map` route (ADR-0081) is excluded from the same budget: 441.7 kB, 139.7 kB
+gzip, loaded only when the map opens (its page chunk is 9.1 kB gzip). Initial JS after the change: 146.8 KiB gzip.
 
 WASM plugins (ADR-0064 R4h) run in the server under fuel, memory, wall-clock and size limits; the Model
 snapshot is copied once per call. wasmtime adds 5.9 MB (+31%) to the release server binary.

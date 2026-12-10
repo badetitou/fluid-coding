@@ -1,5 +1,5 @@
 /*
- * Tailwind v4 + shadcn/ui (ADR-0070). shadcn's semantic variables are aliases of fluid's theme tokens
+ * Tailwind v4 + shadcn/ui (ADR-0082). shadcn's semantic variables are aliases of fluid's theme tokens
  * (themes/theme.css), so every machine theme keeps working and stays the single source of colour.
  * Legacy hand-written CSS lives in the `legacy` layer, below utilities, until each screen is migrated.
  */

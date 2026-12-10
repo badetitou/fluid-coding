@@ -9,8 +9,8 @@ describe('stage navigation', () => {
     expect(settingsItem.to).toBe('/settings');
   });
 
-  it('puts Plugins under More', () => {
-    expect(moreItems().map((item) => item.label)).toEqual(['Plugins']);
+  it('puts Tags, Plugins and the architectural Map under More', () => {
+    expect(moreItems().map((item) => item.label)).toEqual(['Tags', 'Plugins', 'Map']);
   });
 
   it('badges Review with the changed files', () => {
@@ -18,8 +18,10 @@ describe('stage navigation', () => {
   });
 
   it('marks More current only on its own routes', () => {
+    expect(isMoreRoute('/tags')).toBe(true);
     expect(isMoreRoute('/plugins')).toBe(true);
     expect(isMoreRoute('/plugins/x')).toBe(true);
+    expect(isMoreRoute('/map')).toBe(true);
     expect(isMoreRoute('/review/changes')).toBe(false);
     expect(isMoreRoute('/pluginsless')).toBe(false);
   });

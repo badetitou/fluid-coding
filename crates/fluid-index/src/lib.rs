@@ -59,6 +59,15 @@ mod structure_rules;
 #[cfg(test)]
 mod structure_tests;
 mod structure_wire;
+mod tags_map;
+mod tags_map_by_tag;
+mod tags_map_changed;
+mod tags_map_crates;
+mod tags_map_effective;
+mod tags_map_graph;
+mod tags_map_source;
+#[cfg(test)]
+mod tags_map_tests;
 mod test_path;
 
 pub use structure_analysis::{
@@ -68,12 +77,18 @@ pub use structure_change::ChangeSet;
 pub use structure_impact::{MAX_IMPACT_DEPTH, MAX_REACHED};
 pub use structure_rules::{LANGUAGE_UNSUPPORTED, RULES_FILE};
 pub use structure_wire::{MAX_GRAPH_EDGES, MAX_GRAPH_NODES};
+pub use tags_map::{MAX_MAP_NODES, UNTAGGED, answer as tags_map_answer};
+pub use tags_map_changed::{ChangeCounts, change_counts as tags_map_changes};
+pub use tags_map_graph::{MapGraph, MapNode};
+pub use tags_map_source::{CRATE_CONCEPT, CRATE_PREFIX, CrateTagSource, TagSource};
 pub use test_path::is_test_path;
 
 pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES};
 pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};
 pub use model_snapshot::ModelSnapshotFile;
 mod review_tab_plugins;
+mod tags_facts;
+mod tags_store;
 mod task_files;
 mod tasks;
 
@@ -84,6 +99,11 @@ pub use plugin_store::{
 };
 pub use review_tab_plugins::{
     MAX_PLUGIN_MANIFEST_BYTES, plugins_dir, read_review_tab_plugins, read_review_tab_plugins_except,
+};
+pub use tags_facts::{tag_facts, workspace_members};
+pub use tags_store::{
+    CachedProvider, TagStoreError, read_provider_cache, read_tag_definitions, tags_path,
+    write_provider_cache, write_tag_definitions,
 };
 pub use task_files::{
     TaskWriteError, create_chat_task, create_local_task, next_local_number, update_local_task,

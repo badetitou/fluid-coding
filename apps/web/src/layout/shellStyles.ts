@@ -1,5 +1,5 @@
 /**
- * Tailwind class strings of the shell skeleton (ADR-0070). Desktop is above 720 px: the stage rail sits
+ * Tailwind class strings of the shell skeleton (ADR-0082). Desktop is above 720 px: the stage rail sits
  * left or right of the content. At 720 px and below it is a bottom tab bar above the home indicator, and
  * the safe-area insets (`--safe-*`, set in styles/mobile.css) keep every bar clear of the notch.
  */

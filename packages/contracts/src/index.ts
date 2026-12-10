@@ -110,3 +110,5 @@ export * from './marketplace';
 export * from './model';
 export * from './inspect';
 export * from './structure';
+export * from './tags-map';
+export * from './tags';

@@ -45,6 +45,7 @@ pub(crate) fn model_manifest() -> PluginManifest {
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
         inspect: Some(InspectCapability {
             sections: vec![InspectSectionDecl {
                 id: "edges".into(),
@@ -166,6 +167,7 @@ pub(crate) fn builtin_analyses(
     vec![
         Arc::new(ModelPlugin::new(model.clone())),
         Arc::new(StructurePlugin::new(model.clone(), structure.clone())),
+        Arc::new(crate::tags_map_service::TagsMapPlugin::new(model.clone())),
         Arc::new(crate::ai_review::AiReviewPlugin::new(ai_review.clone())),
     ]
 }
@@ -186,6 +188,7 @@ impl From<AnalysisError> for ApiError {
         match error {
             AnalysisError::UnknownResult { .. } => Self::not_found(message),
             AnalysisError::Unsupported { .. } => Self::unprocessable(message),
+            AnalysisError::InvalidRequest { .. } => Self::unprocessable(message),
             AnalysisError::NotReady { .. } => Self::conflict(message),
             AnalysisError::Busy { .. } => Self::conflict(message).with_code("analysis_busy"),
             AnalysisError::Unavailable { code, .. } => Self::unavailable(message).with_code(code),

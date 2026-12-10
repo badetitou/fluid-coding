@@ -15,7 +15,10 @@ fn switching_structure_off_removes_it_and_its_tabs_and_leaves_the_other_analyses
         None,
     );
     assert!(refused.is_empty(), "{refused:?}");
-    assert_eq!(registry.ids(PluginKind::Analysis), ["model", "ai-review"]);
+    assert_eq!(
+        registry.ids(PluginKind::Analysis),
+        ["model", "tags", "ai-review"]
+    );
     assert!(registry.analysis("structure").is_none());
     let views = registry.ids(PluginKind::View);
     assert!(!views.contains(&"structure-matrix"));

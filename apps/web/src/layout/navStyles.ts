@@ -1,4 +1,4 @@
-/** Tailwind class strings of the stage rail (ADR-0070): a narrow icon column, a bottom tab bar on a phone. */
+/** Tailwind class strings of the stage rail (ADR-0082): a narrow icon column, a bottom tab bar on a phone. */
 import type { RailPosition } from '@fluid-coding/contracts';
 import { cn } from '@/lib/utils';
 

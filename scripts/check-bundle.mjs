@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FAF gate: initial JS must stay under 220 KB gzip (ADR-0070).
+// FAF gate: initial JS must stay under 220 KB gzip (ADR-0082).
 // Usage: node scripts/check-bundle.mjs [dist-dir]
 // The optional dist dir exists so the check can be exercised without a web build.
 

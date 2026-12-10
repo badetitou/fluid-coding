@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     InspectFuture, InspectSectionAnswer, InspectSectionRequest, ModelAnalysis, ModelState,
     ModelStatus, PluginManifest, ReviewState, StructureGraphResponse, StructureImpactResponse,
-    StructureMatrixResponse, StructureState,
+    StructureMatrixResponse, StructureState, TagsMapResponse,
 };
 
 /// Result names the built-in analyses offer. A name is `<analysis id>.<result>`.
@@ -20,6 +20,7 @@ pub mod analysis_result {
     pub const STRUCTURE_MATRIX: &str = "structure.matrix";
     pub const STRUCTURE_GRAPH: &str = "structure.graph";
     pub const STRUCTURE_IMPACT: &str = "structure.impact";
+    pub const TAGS_MAP: &str = "tags.map";
     pub const AI_REVIEW_FINDINGS: &str = "ai-review.findings";
 }
 
@@ -66,6 +67,8 @@ pub struct AnalysisRequest {
     pub result: String,
     pub base: Option<String>,
     pub review_state: Option<ReviewState>,
+    /// The body of a `POST`, for a result that takes parameters (`tags.map`); `None` for a `GET`.
+    pub params: Option<serde_json::Value>,
 }
 
 impl AnalysisRequest {
@@ -74,7 +77,14 @@ impl AnalysisRequest {
             result: result.to_string(),
             base: None,
             review_state: None,
+            params: None,
         }
+    }
+
+    /// Attaches the parameters of the question.
+    pub fn with_params(mut self, params: Option<serde_json::Value>) -> Self {
+        self.params = params;
+        self
     }
 
     /// Attaches the review state; `None` means no review.
@@ -87,12 +97,15 @@ impl AnalysisRequest {
     /// mark never serves an answer computed before it (ADR-0066).
     pub fn cache_key(&self) -> String {
         format!(
-            "{}\0{}\0{}",
+            "{}\0{}\0{}\0{}",
             self.result,
             self.base.as_deref().unwrap_or(""),
             self.review_state
                 .as_ref()
-                .map_or(String::new(), |review| review.revision.to_string())
+                .map_or(String::new(), |review| review.revision.to_string()),
+            self.params
+                .as_ref()
+                .map_or(String::new(), serde_json::Value::to_string)
         )
     }
 
@@ -123,6 +136,7 @@ pub enum AnalysisOutput {
     StructureMatrix(Box<StructureMatrixResponse>),
     StructureGraph(Box<StructureGraphResponse>),
     StructureImpact(Box<StructureImpactResponse>),
+    TagsMap(Box<TagsMapResponse>),
 }
 
 impl AnalysisOutput {
@@ -145,6 +159,7 @@ impl AnalysisOutput {
             Self::StructureMatrix(response) => structure(response.header.state),
             Self::StructureGraph(response) => structure(response.header.state),
             Self::StructureImpact(response) => structure(response.header.state),
+            Self::TagsMap(response) => structure(response.header.state),
         }
     }
 }
@@ -157,6 +172,8 @@ pub enum AnalysisError {
     UnknownResult { plugin: String, result: String },
     /// The plugin does not offer this operation (for example `refresh`).
     Unsupported { plugin: String, operation: String },
+    /// The question's parameters are not valid for this result.
+    InvalidRequest { message: String },
     /// The Model is not ready for this question yet.
     NotReady { message: String },
     /// The Model failed, so the question has no answer.
@@ -179,7 +196,8 @@ impl fmt::Display for AnalysisError {
             Self::Unsupported { plugin, operation } => {
                 write!(f, "analysis `{plugin}` does not offer `{operation}`")
             }
-            Self::NotReady { message }
+            Self::InvalidRequest { message }
+            | Self::NotReady { message }
             | Self::Busy { message }
             | Self::Internal { message, .. } => f.write_str(message),
             Self::Unavailable { message, .. } => f.write_str(message),

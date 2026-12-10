@@ -23,7 +23,7 @@ pub const MAX_IMPACT_DEPTH: u32 = 3;
 
 /// `git diff <base>` of `root`: for each changed file (path relative to `root`) the lines added,
 /// empty when the file only lost lines (deleted, or lines removed).
-fn changed_files(
+pub(crate) fn changed_files(
     workspace: &dyn WorkspacePort,
     root: &Path,
     base: &str,

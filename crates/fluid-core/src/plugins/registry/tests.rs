@@ -15,6 +15,7 @@ fn builtin() -> PluginManifest {
         permissions: Vec::new(),
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
         inspect: None,
     }
 }
@@ -489,6 +490,29 @@ fn remove_builtin_drops_only_builtins() {
     assert!(!registry.remove_builtin("opencode"), "already gone");
     assert!(!registry.remove_builtin("extra"), "installed stays");
     assert_eq!(registry.ids(PluginKind::Analysis), ["extra"]);
+}
+
+#[test]
+fn consumes_tags_is_optional_unique_and_read_from_json() {
+    assert!(
+        !builtin().consumes(PluginConsumes::Tags),
+        "absent means not consumed"
+    );
+    let manifest: PluginManifest = serde_json::from_str(
+        r#"{"id":"x","label":"X","kind":"analysis","version":"1","consumes":["tags"]}"#,
+    )
+    .expect("manifest");
+    assert!(manifest.consumes(PluginConsumes::Tags));
+    assert!(manifest.validate().is_ok());
+    let twice = PluginManifest {
+        consumes: vec![PluginConsumes::Tags, PluginConsumes::Tags],
+        ..builtin()
+    };
+    assert!(twice.validate().is_err());
+    let bad = serde_json::from_str::<PluginManifest>(
+        r#"{"id":"x","label":"X","kind":"analysis","version":"1","consumes":["secrets"]}"#,
+    );
+    assert!(bad.is_err(), "an unknown service is refused");
 }
 
 fn section(id: &str, kinds: Option<Vec<&str>>) -> InspectSectionDecl {

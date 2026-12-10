@@ -14,6 +14,8 @@ thiserror.workspace = true
 model-detect.workspace = true
 # Pure SHA-256 for plugin checksums; no I/O, compiles to wasm32.
 sha2 = "0.10"
+# Glob and name rules of the tag manager compile to bounded regexes (ADR-0070); pure, builds for wasm32.
+regex = "1"
 # TypeScript declarations are generated from these structs only when the `ts` feature is on.
 ts-rs = { workspace = true, optional = true }
 
@@ -25,4 +27,8 @@ criterion = "0.5"
 
 [[bench]]
 name = "session_graph"
+harness = false
+
+[[bench]]
+name = "tags_resolve"
 harness = false
