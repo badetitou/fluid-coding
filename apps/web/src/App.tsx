@@ -18,6 +18,7 @@ const MarketplacePage = lazy(() =>
 const SetupPage = lazy(() => import('./pages/SetupPage').then((module) => ({ default: module.SetupPage })));
 const WelcomePage = lazy(() => import('./pages/WelcomePage').then((module) => ({ default: module.WelcomePage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const MapPage = lazy(() => import('./pages/map/MapPage'));
 
 /** Old routes keep their query (?patch=, ?ids=) so a bookmark still lands on the same review scope. */
 function KeepSearchRedirect({ to }: { to: string }) {
@@ -60,6 +61,7 @@ function AppRoutes() {
               </Route>
               <Route path="board" element={<TasksPage />} />
               <Route path="plugins" element={<MarketplacePage />} />
+              <Route path="map" element={<Suspense fallback={null}><MapPage /></Suspense>} />
               <Route path="agents" element={<Navigate to="/settings/agents" replace />} />
               {Object.entries(legacyRedirects).map(([from, to]) => (
                 <Route key={from} path={from.slice(1)} element={<KeepSearchRedirect to={to} />} />
