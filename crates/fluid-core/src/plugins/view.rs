@@ -73,6 +73,7 @@ impl ReviewTabKind {
             }),
             Self::StructureMatrix => Some(ViewBinding::analysis("structure", "matrix")),
             Self::StructureGraph => Some(ViewBinding::analysis("structure", "graph")),
+            Self::ArchitecturalMap => Some(ViewBinding::analysis("tags", "map")),
             Self::PluginResult => None,
         }
     }
@@ -94,6 +95,7 @@ impl ReviewTabKind {
             Self::SessionAnalysis,
             Self::StructureMatrix,
             Self::StructureGraph,
+            Self::ArchitecturalMap,
             Self::PluginResult,
         ]
         .into_iter()
@@ -109,12 +111,13 @@ impl ReviewTabKind {
 }
 
 /// Results the kernel's own analyses offer; each has a typed shape, so it is never a plugin's.
-const BUILTIN_RESULTS: [&str; 5] = [
+const BUILTIN_RESULTS: [&str; 6] = [
     analysis_result::MODEL_STATUS,
     analysis_result::MODEL_ANALYSIS,
     analysis_result::STRUCTURE_MATRIX,
     analysis_result::STRUCTURE_GRAPH,
     analysis_result::STRUCTURE_IMPACT,
+    analysis_result::TAGS_MAP,
 ];
 
 /// An analysis binding whose result is not one of the built-in typed results.
@@ -189,6 +192,8 @@ pub fn builtin_view_manifests() -> Vec<PluginManifest> {
             ReviewTabKind::StructureMatrix,
         ),
         builtin("structure-graph", "Graph", ReviewTabKind::StructureGraph),
+        // The architectural map (ADR-0081): a review tab, so its answer is drawn in the review shell.
+        builtin("architectural-map", "Map", ReviewTabKind::ArchitecturalMap),
         // The built-in analyses without a typed renderer are drawn by `plugin-result` (#311).
         // On demand (#319): the tab shows an idle state and runs the agent only on a click.
         builtin_reading(

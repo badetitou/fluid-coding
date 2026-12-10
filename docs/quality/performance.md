@@ -24,7 +24,7 @@ record the result in the PR.
 The `@xyflow/react` v13 chunk for the lazy `/analysis` route is excluded from the 220 KB initial JS
 budget; its gzip size is still recorded in the PR when the chunk lands.
 
-The `cytoscape` 3.35 chunk of the lazy `/map` route (ADR-0081) is excluded from the same budget: 441.7 kB, 139.7 kB
+The `cytoscape` 3.35 chunk of the lazy `architectural-map` review tab (ADR-0081) is excluded from the same budget: 441.7 kB, 139.7 kB
 gzip, loaded only when the map opens (its page chunk is 9.1 kB gzip). Initial JS after the change: 146.8 KiB gzip.
 
 WASM plugins (ADR-0064 R4h) run in the server under fuel, memory, wall-clock and size limits; the Model

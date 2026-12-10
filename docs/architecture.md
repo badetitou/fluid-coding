@@ -65,7 +65,7 @@ plugin with a `PluginManifest` whose `kind` is its port.
 | --- | --- | --- | --- |
 | Workspace | `WorkspacePort` (blocking: diffs, worktrees, branches, merge, push) | native | `workspace:git` |
 | Analysis | `AnalysisPort` (`results()`, `run(result, base)`) | native, process, wasm | `model`, `structure` |
-| View | manifest only: `{ renderer?, binding? }` | web | `changes`, `analysis`, `structure-matrix`, `structure-graph` |
+| View | manifest only: `{ renderer?, binding? }` | web | `changes`, `analysis`, `structure-matrix`, `structure-graph`, `architectural-map` |
 | Agent | `AgentPort` | process (ACP command); native for the `fake` double | `opencode`, `claude-code`, `codex`, `fake` |
 | Forge | `ForgePort` (reviews, issues, device sign-in, checks) | native, process | `forge:github`, `forge:gitlab` |
 | Tools | `ToolsPort` (`declare(project)`, an MCP stdio server) | process | `pharo` (PLexus) |
@@ -207,8 +207,9 @@ The server activates one at a time; `~/.fluid-coding/projects.json` lets the she
 - React 19 and Vite, no antd; shadcn/ui (Radix + Tailwind) on the theme tokens, no hardcoded colors in components (ADR-0082).
 - Route-level code splitting; initial JS budget 220 KB gzip ([ADR-0082](./decisions/ADR-0082-shadcn-tailwind-ui.md)).
 - The review bar renders `GET /api/review/tabs` as given. A View is bound to an analysis result and drawn by
-  one of five renderers: `changes`, `session-analysis`, `structure-matrix`, `structure-graph` and
-  `plugin-result` (metrics, table or tree for any plugin result).
+  one of six renderers: `changes`, `session-analysis`, `structure-matrix`, `structure-graph`,
+  `architectural-map` (the `tags.map` answer, ADR-0081) and `plugin-result` (metrics, table or tree for any
+  plugin result).
 - Lists over 100 rows are virtualized; the matrix and graph draw only what is in view.
 - State: the URL for selection, a small store for server cache. No graph semantics in the client.
 - The agent dock is persistent across routes; its width is a browser-local preference.

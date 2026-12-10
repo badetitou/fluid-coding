@@ -14,6 +14,8 @@ pub enum ReviewTabKind {
     SessionAnalysis,
     StructureMatrix,
     StructureGraph,
+    /// The architectural map (ADR-0081): reads `tags.map` with a parameter body.
+    ArchitecturalMap,
     /// Draws the `{ state, data }` of any plugin analysis result (ADR-0064 R4i).
     PluginResult,
 }
@@ -25,7 +27,7 @@ impl ReviewTabKind {
             Self::Changes => ReviewTabCapability::DiffRead,
             Self::SessionAnalysis => ReviewTabCapability::SessionsRead,
             Self::StructureMatrix | Self::StructureGraph => ReviewTabCapability::StructureRead,
-            Self::PluginResult => ReviewTabCapability::AnalysisRead,
+            Self::ArchitecturalMap | Self::PluginResult => ReviewTabCapability::AnalysisRead,
         }
     }
 }

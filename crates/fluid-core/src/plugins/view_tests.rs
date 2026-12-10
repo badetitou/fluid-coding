@@ -306,6 +306,26 @@ fn the_shared_review_tabs_fixture_matches_the_rust_wire_types_and_the_builtins()
 }
 
 #[test]
+fn the_architectural_map_is_a_review_tab_bound_to_tags_map() {
+    let manifest = builtin_view_manifests()
+        .into_iter()
+        .find(|manifest| manifest.id == "architectural-map")
+        .expect("architectural-map");
+    assert_eq!(manifest.slots, [REVIEW_TAB_SLOT]);
+    assert_eq!(manifest.capabilities, ["analysis:read"]);
+    let binding = ViewBinding::analysis("tags", "map");
+    assert!(ReviewTabKind::ArchitecturalMap.draws(&binding));
+    assert_eq!(
+        ReviewTabKind::reading(&binding),
+        Some(ReviewTabKind::ArchitecturalMap)
+    );
+    assert!(
+        !ReviewTabKind::PluginResult.draws(&binding),
+        "typed renderer owns tags.map"
+    );
+}
+
+#[test]
 fn the_built_in_tabs_name_the_analysis_they_read() {
     assert_eq!(
         builtin_views_reading("structure"),

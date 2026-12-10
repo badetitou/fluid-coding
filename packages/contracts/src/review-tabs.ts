@@ -10,6 +10,7 @@ export const reviewTabKindSchema = z.enum([
   'session-analysis',
   'structure-matrix',
   'structure-graph',
+  'architectural-map',
   'plugin-result',
 ]);
 export type ReviewTabKind = z.infer<typeof reviewTabKindSchema>;

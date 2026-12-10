@@ -53,12 +53,14 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
             "analysis",
             "structure-matrix",
             "structure-graph",
+            "architectural-map",
             "ai-review-findings"
         ]
     );
     for (id, analysis) in [
         ("structure-matrix", "structure"),
         ("structure-graph", "structure"),
+        ("architectural-map", "tags"),
         ("ai-review-findings", "ai-review"),
     ] {
         assert!(!registry.is_bound(id), "{id} reads an unbound analysis");
@@ -94,6 +96,7 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
             "analysis",
             "structure-matrix",
             "structure-graph",
+            "architectural-map",
             "ai-review-findings"
         ]
     );

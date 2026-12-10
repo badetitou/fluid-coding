@@ -3,6 +3,14 @@
 ADR-0081. Rust source: `crates/fluid-core/src/tags_map.rs`; zod: `packages/contracts/src/tags-map.ts`;
 fixture: `fixtures/contracts/tags-map.json` (parsed by both sides).
 
+## Review tab
+
+The map is the built-in View `architectural-map` (slot `review.tab`, title "Map"): renderer
+`architectural-map`, binding `{ "analysis": "tags", "result": "map" }`, required capability `analysis:read`.
+Its tab sits after Graph on the review bar and is drawn in the review shell. The binding is the contract; the
+renderer posts the request body itself, because `tags.map` takes parameters that a `plugin-result` GET cannot
+send. Switching the `tags` analysis off removes the tab.
+
 `POST /api/analysis/tags/map`, JSON body, answers 200 with a typed `state` like `/api/structure/*`
 (`indexing`, `ready`, `failed` with `problem.code`). A body that is not a valid request is 422.
 

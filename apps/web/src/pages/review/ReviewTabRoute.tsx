@@ -17,6 +17,7 @@ const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType<Rendere
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
   'structure-matrix': lazy(() => import('../structure/MatrixPage')),
   'structure-graph': lazy(() => import('../structure/GraphPage')),
+  'architectural-map': lazy(() => import('../map/MapTab')),
   'plugin-result': lazy(() => import('../pluginResult/PluginResultPage')),
 };
 

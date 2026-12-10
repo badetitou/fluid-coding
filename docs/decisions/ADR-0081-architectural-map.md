@@ -50,8 +50,15 @@ between them, tags as badges, the current diff on top. Three things are missing:
 6. **Changed** entities are those with an added line in the diff against the review base (`HEAD` without
    one), read like Structure's impact. A node holding a changed child is not counted itself, so a change
    counts once at the deepest level; `changedCount` sums it up the tree.
-7. **The web page** is a lazy route; Cytoscape.js (compound nodes) is a lazy chunk, outside the 160 KB
-   initial budget like `@xyflow/react`. It lays out and draws what the server returned.
+7. **The map is a review tab.** Cytoscape.js (compound nodes) is a lazy chunk, outside the 160 KB initial
+   budget like `@xyflow/react`. It lays out and draws what the server returned, inside the review shell
+   (`ViewShell`), not on its own page.
+8. **Contract.** The map is a View of slot `review.tab` (ADR-0066 review bar, ADR-0064 R4e): built-in id
+   `architectural-map`, title "Map", renderer `architectural-map` (a new `ReviewTabKind`, zod enum in
+   `packages/contracts/src/review-tabs.ts`), binding `{ analysis: "tags", result: "map" }`, capability
+   `analysis:read`. `tags.map` is added to the built-in results so `plugin-result` does not draw it. The tab
+   is listed after Graph. Switching the `tags` analysis off removes the tab (`builtin_views_reading`). The old
+   `/map` route redirects to `/review/architectural-map`; the More menu no longer lists it.
 
 ## Consequences
 

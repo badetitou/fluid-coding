@@ -29,13 +29,12 @@ export function moreItems(): NavItem[] {
   return [
     { to: '/tags', label: 'Tags', mark: 'tags' },
     { to: '/plugins', label: 'Plugins', mark: 'plugins' },
-    { to: '/map', label: 'Map', mark: 'structure' },
   ];
 }
 
 /** True when the route belongs to a More destination, so the More item shows as current. */
 export function isMoreRoute(pathname: string): boolean {
-  return ['/tags', '/plugins', '/map'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  return ['/tags', '/plugins'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 /** Old object-type routes and where they now live; the query string is kept so scopes survive. */
@@ -43,4 +42,6 @@ export const legacyRedirects: Record<string, string> = {
   '/changes': '/review/changes',
   '/analysis': '/review/analysis',
   '/tasks': '/board',
+  // The map is a review tab now (ADR-0081); the old /map bookmark lands on it.
+  '/map': '/review/architectural-map',
 };

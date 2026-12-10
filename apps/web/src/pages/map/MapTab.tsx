@@ -1,5 +1,5 @@
 import '../../styles/map.css';
-import { PageHeader } from '../../components/PageHeader';
+import { ViewShell } from '../../components/view/ViewShell';
 import { EntityList } from './EntityList';
 import { MapCanvas } from './MapCanvas';
 import { MapNotice } from './MapNotice';
@@ -12,10 +12,11 @@ import { useMapView } from './useMapView';
 import { useReducedMotion } from './useReducedMotion';
 
 /**
- * The architectural map (ADR-0081): entities as nested boxes, relations lifted by the server to what is
- * drawn, tags as badges and the current diff on top. Lazy route; Cytoscape loads in its own chunk.
+ * The `architectural-map` review tab (ADR-0081): entities as nested boxes, relations lifted by the server to
+ * what is drawn, tags as badges and the current diff on top. Drawn in the review shell; lazy, and Cytoscape
+ * loads in its own chunk.
  */
-function MapPage() {
+function MapTab() {
   const view = useMapView();
   const reducedMotion = useReducedMotion();
   const { map, resource } = view;
@@ -23,21 +24,29 @@ function MapPage() {
   const waiting = map === null && (resource.phase === 'loading' || resource.phase === 'indexing');
   const failedOver = map && (resource.phase === 'failed' || resource.phase === 'error');
   return (
-    <div className="page map-page">
-      <PageHeader title="Architectural map" />
-      <p className="map-summary" role="status">
-        {map ? mapSummary(map) : 'Entities as nested boxes, tags as badges, relations lifted to the visible level.'}
-      </p>
-      <MapToolbar
-        seed={view.seed}
-        mode={view.mode}
-        showChanges={view.showChanges}
-        disabled={waiting}
-        onSeed={view.setSeed}
-        onMode={view.setMode}
-        onChanges={view.setShowChanges}
-      />
-      <TagLegend entries={legend} />
+    <ViewShell
+      className="map-page"
+      busy={resource.phase === 'loading'}
+      summary={
+        <span role="status">
+          {map ? mapSummary(map) : 'Entities as nested boxes, tags as badges, relations lifted to the visible level.'}
+        </span>
+      }
+      toolbar={
+        <>
+          <MapToolbar
+            seed={view.seed}
+            mode={view.mode}
+            showChanges={view.showChanges}
+            disabled={waiting}
+            onSeed={view.setSeed}
+            onMode={view.setMode}
+            onChanges={view.setShowChanges}
+          />
+          <TagLegend entries={legend} />
+        </>
+      }
+    >
       {failedOver ? (
         <p className="map-alert" role="alert">
           {resource.phase === 'failed' ? `${resource.code}: ${resource.message}` : resource.message}{' '}
@@ -46,7 +55,7 @@ function MapPage() {
           </button>
         </p>
       ) : null}
-      <div className="map-main" aria-busy={resource.phase === 'loading' || undefined}>
+      <div className="map-main">
         <div className="map-stage">
           {map ? (
             <MapCanvas
@@ -75,8 +84,8 @@ function MapPage() {
         )}
       </details>
       <TagPatterns tagIds={legend.map((entry) => entry.tagId)} />
-    </div>
+    </ViewShell>
   );
 }
 
-export default MapPage;
+export default MapTab;

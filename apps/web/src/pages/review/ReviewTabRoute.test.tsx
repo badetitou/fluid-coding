@@ -12,6 +12,7 @@ vi.mock('../ChangesPage', () => ({ ChangesPage: () => <p>renderer:changes</p> })
 vi.mock('../SessionAnalysisPage', () => ({ default: () => <p>renderer:session-analysis</p> }));
 vi.mock('../structure/MatrixPage', () => ({ default: () => <p>renderer:structure-matrix</p> }));
 vi.mock('../structure/GraphPage', () => ({ default: () => <p>renderer:structure-graph</p> }));
+vi.mock('../map/MapTab', () => ({ default: () => <p>renderer:architectural-map</p> }));
 // The plugin-result renderer reads its tab's binding; the marker echoes it.
 vi.mock('../pluginResult/PluginResultPage', () => ({
   default: ({ tab }: { tab: ReviewTabEntry }) => (
@@ -96,5 +97,6 @@ describe('ReviewTabRoute', () => {
   it('renders each built-in tab with its own renderer', async () => {
     expect(await page(catalog, '/review/structure-matrix')).toContain('renderer:structure-matrix');
     expect(await page(catalog, '/review/analysis')).toContain('renderer:session-analysis');
+    expect(await page(catalog, '/review/architectural-map')).toContain('renderer:architectural-map');
   });
 });

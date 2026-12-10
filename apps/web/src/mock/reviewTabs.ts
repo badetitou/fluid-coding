@@ -39,6 +39,15 @@ export const mockReviewTabs: ReviewTabCatalog = {
       renderer: 'structure-graph',
       binding: { analysis: 'structure', result: 'graph' },
     },
+    {
+      id: 'architectural-map',
+      title: 'Map',
+      version: '0.0.0',
+      source: 'builtin',
+      bound: true,
+      renderer: 'architectural-map',
+      binding: { analysis: 'tags', result: 'map' },
+    },
     ...(
       [
         // Mock only: a stand-in for an installed review plugin that answers `findings` all at once.

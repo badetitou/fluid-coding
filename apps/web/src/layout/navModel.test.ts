@@ -9,8 +9,8 @@ describe('stage navigation', () => {
     expect(settingsItem.to).toBe('/settings');
   });
 
-  it('puts Tags, Plugins and the architectural Map under More', () => {
-    expect(moreItems().map((item) => item.label)).toEqual(['Tags', 'Plugins', 'Map']);
+  it('puts Tags and Plugins under More; the map is a review tab', () => {
+    expect(moreItems().map((item) => item.label)).toEqual(['Tags', 'Plugins']);
   });
 
   it('badges Review with the changed files', () => {
@@ -21,7 +21,7 @@ describe('stage navigation', () => {
     expect(isMoreRoute('/tags')).toBe(true);
     expect(isMoreRoute('/plugins')).toBe(true);
     expect(isMoreRoute('/plugins/x')).toBe(true);
-    expect(isMoreRoute('/map')).toBe(true);
+    expect(isMoreRoute('/map')).toBe(false);
     expect(isMoreRoute('/review/changes')).toBe(false);
     expect(isMoreRoute('/pluginsless')).toBe(false);
   });
@@ -29,5 +29,6 @@ describe('stage navigation', () => {
   it('redirects every old route; review tabs come from the plugin catalog', () => {
     expect(legacyRedirects['/changes']).toBe('/review/changes');
     expect(legacyRedirects['/tasks']).toBe('/board');
+    expect(legacyRedirects['/map']).toBe('/review/architectural-map');
   });
 });

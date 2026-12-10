@@ -35,7 +35,8 @@ refused.
   `skimmed` marks per (project, repo, base, branch) in `.fluid-coding/reviews/<key>.json`, tied to a sha256
   of each file; an edited file reads `changed`. Roll-ups per Structure cell and layer. No UI yet.
 - **Architectural map** (ADR-0081): the `tags.map` result of the built-in `tags` analysis, served at
-  `POST /api/analysis/tags/map`, and the lazy `/map` page (More menu). Entities as nested boxes (crates,
+  `POST /api/analysis/tags/map`, drawn as the `architectural-map` review tab (a View, ADR-0081 point 8; `/map`
+  redirects to it). Entities as nested boxes (crates,
   directories, files, types, functions), relations lifted to the drawn level with their weights summed on the
   server, the current diff as change counts, and "Group by containment" or "Group by tag". Tags come through the
   `TagSource` trait; only a temporary `CrateTagSource` (the crate tag) is wired until the tag service lands.
