@@ -1,0 +1,82 @@
+/*
+ * Tailwind v4 + shadcn/ui (ADR-0070). shadcn's semantic variables are aliases of fluid's theme tokens
+ * (themes/theme.css), so every machine theme keeps working and stays the single source of colour.
+ * Legacy hand-written CSS lives in the `legacy` layer, below utilities, until each screen is migrated.
+ */
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
+
+@import './styles.css' layer(legacy);
+@import './themes/theme.css' layer(legacy);
+@import './styles/icons.css' layer(legacy);
+@import './styles/mobile.css' layer(legacy);
+@import './styles/stage-nav.css' layer(legacy);
+
+@custom-variant dark (&:is([data-theme*='dark'], [data-theme='high-contrast'] *));
+
+:root {
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel-2);
+  --popover-foreground: var(--ink);
+  --primary: var(--teal);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--panel-3);
+  --secondary-foreground: var(--ink);
+  --muted: var(--panel-2);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--panel-3);
+  --accent-foreground: var(--ink);
+  --destructive: var(--red);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--teal);
+  --radius: var(--r-md);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  /* fluid status and brand colours, usable as bg-success/15, text-warning… */
+  --color-success: var(--green);
+  --color-warning: var(--amber);
+  --color-info: var(--violet);
+  --color-line-soft: var(--line-soft);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-lg);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --text-xs: var(--fs-xs);
+  --text-sm: var(--fs-sm);
+  --text-base: var(--fs-md);
+  --text-lg: var(--fs-lg);
+  --text-xl: var(--fs-xl);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+}

@@ -67,4 +67,5 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0030](./ADR-0030-local-api-origin-policy.md) | Local API origin allow-list and Host validation | accepted |
 | [0020](./ADR-0020-native-shell-external-links.md) | The native shell hands external links to the OS | accepted |
 | [0025](./ADR-0025-macos-unified-titlebar.md) | macOS unified title bar | accepted |
-| [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget is 160 KB gzip | accepted |
+| [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget is 160 KB gzip (budget superseded by 0070) | accepted |
+| [0070](./ADR-0070-shadcn-tailwind-ui.md) | The web UI is built with shadcn/ui, Tailwind and Radix | accepted |
