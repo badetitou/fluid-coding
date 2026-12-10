@@ -180,6 +180,7 @@ mod tests {
             permissions: Vec::new(),
             slots: Vec::new(),
             contract_version: 1,
+            inspect: None,
         }
     }
 

@@ -35,6 +35,7 @@ fn acp_manifest(agent_id: &str, provider_id: &str, command: &str) -> PluginManif
         permissions: vec![PluginPermission::ProcessSpawn, PluginPermission::NetworkOut],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        inspect: None,
     }
 }
 

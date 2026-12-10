@@ -178,14 +178,26 @@ fn pasted_files() -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{delivery_js, drop_intent, parse, DropIntent, Message, Request};
+    use super::{DropIntent, Message, Request, delivery_js, drop_intent, parse};
 
     #[test]
     fn the_page_commands_are_parsed_and_anything_else_ignored() {
-        assert_eq!(parse(r#"{"kind":"attach-pick"}"#), Some(Message::Request(Request::Pick)));
-        assert_eq!(parse(r#"{"kind":"attach-paste"}"#), Some(Message::Request(Request::Paste)));
-        assert_eq!(parse(r#"{"kind":"attach-drop","enabled":true}"#), Some(Message::ArmDrops(true)));
-        assert_eq!(parse(r#"{"kind":"attach-drop","enabled":false}"#), Some(Message::ArmDrops(false)));
+        assert_eq!(
+            parse(r#"{"kind":"attach-pick"}"#),
+            Some(Message::Request(Request::Pick))
+        );
+        assert_eq!(
+            parse(r#"{"kind":"attach-paste"}"#),
+            Some(Message::Request(Request::Paste))
+        );
+        assert_eq!(
+            parse(r#"{"kind":"attach-drop","enabled":true}"#),
+            Some(Message::ArmDrops(true))
+        );
+        assert_eq!(
+            parse(r#"{"kind":"attach-drop","enabled":false}"#),
+            Some(Message::ArmDrops(false))
+        );
         assert_eq!(parse(r#"{"kind":"attach-drop"}"#), None);
         assert_eq!(parse(r#"{"kind":"drag-exclusions","rects":[]}"#), None);
         assert_eq!(parse("not json"), None);
@@ -204,6 +216,9 @@ mod tests {
         let js = delivery_js(&["/a/b \"quoted\".png".to_owned()]);
         assert!(js.contains("window.__fluidAttachPaths"));
         assert!(js.contains(r#"/a/b \"quoted\".png"#));
-        assert_eq!(delivery_js(&[]), "window.__fluidAttachPaths && window.__fluidAttachPaths([]);");
+        assert_eq!(
+            delivery_js(&[]),
+            "window.__fluidAttachPaths && window.__fluidAttachPaths([]);"
+        );
     }
 }

@@ -86,6 +86,14 @@ that is not JSON, not JSON-RPC 2.0 or for another id is `process_protocol_error`
 {"jsonrpc":"2.0","id":2,"result":{"state":"ready","data":{}}}
 ```
 
+- `analysis/inspect` (optional, ADR-0067) is the entity-section call of
+  [process-plugins.md](./process-plugins.md#entity-sections-analysisinspect-optional-adr-0067), asked only
+  when the manifest declares `inspect.sections`. Params `{ section, key, kind, root, generation,
+  modelSnapshot }` with the snapshot **inline** as for `analysis/run`; it runs under the same fuel, memory,
+  deadline, size caps and call slots, and answers `{ state, data }`. A limit or trap is that section's
+  `failed` with the `wasm_*` code; a module that does not know the method answers `-32601`
+  (`unsupported`). The reference module answers a `metrics` section (`kinds`).
+
 While the Model is indexing or failed the kernel answers the state itself and does not run the module.
 The result is served at `GET /api/analysis/{id}/{result}` as `{ state, data }`, exactly as for a process.
 `data` may follow the optional `metrics` or `table` display shape of

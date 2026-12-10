@@ -1,3 +1,4 @@
+import { inspect } from '../../inspector';
 import { Pill } from '../../components/Pill';
 import { cellTitle, neighbours, type GraphModel } from './graphModel';
 import { impactLabel, type ImpactMark } from './model';
@@ -20,6 +21,7 @@ export function NodeDetails({ model, node, mark, onPick }: DetailsProps) {
     <section className="inspector-section" aria-label={`Entity ${entity.name}`}>
       <h3 className="inspector-title" title={entity.key}>{entity.name}</h3>
       <p className="structure-note">{entity.kind} in {cellTitle(entity.cell)}<br />{entity.file}:{entity.line}</p>
+      <button type="button" className="btn btn-small" onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); inspect(entity.key, { x: box.left, y: box.bottom }); }}>Inspect</button>
       {mark ? <Pill tone={mark.status === 'changed' ? 'warn' : 'violet'}>{impactLabel(mark)}</Pill> : null}
       <h3>Edges <span className="inspector-count">{links.length}</span></h3>
       {links.length === 0 ? <p className="structure-note">No edge reaches this entity.</p> : null}
