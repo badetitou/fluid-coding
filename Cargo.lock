@@ -1247,6 +1247,7 @@ version = "0.0.0"
 dependencies = [
  "criterion",
  "model-detect",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

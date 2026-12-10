@@ -1,0 +1,136 @@
+{
+  "catalog": {
+    "definitions": {
+      "version": 1,
+      "concepts": [
+        {
+          "id": "layer",
+          "name": "Layer",
+          "description": "Architectural layer of the entity.",
+          "scope": ["crate", "module", "type", "function"],
+          "mode": "exclusive"
+        },
+        {
+          "id": "crate",
+          "name": "Crate",
+          "description": "",
+          "scope": ["crate", "module"],
+          "mode": "exclusive",
+          "generator": { "template": "{crate}" }
+        }
+      ],
+      "tags": [
+        {
+          "id": "domain",
+          "conceptId": "layer",
+          "name": "Domain",
+          "color": "domain",
+          "pattern": 0,
+          "description": "Core types and traits.",
+          "rules": [
+            { "id": "r1", "enabled": true, "spec": { "type": "crate", "pattern": "model-core" } },
+            { "id": "r2", "enabled": false, "spec": { "type": "path", "pattern": "crates/model-traits/**" } },
+            { "id": "r3", "enabled": true, "spec": { "type": "name", "pattern": "^(find|resolve)_" } },
+            { "id": "r4", "enabled": true, "spec": { "type": "kind", "kind": "function" } },
+            { "id": "r5", "enabled": true, "spec": { "type": "relation", "relation": "calledBy", "target": "model-cli" } }
+          ],
+          "generated": false
+        }
+      ],
+      "assignments": [{ "tagId": "domain", "entity": "model-core/graph" }],
+      "exclusions": [{ "tagId": "domain", "entity": "model-core/query" }],
+      "providers": [{ "id": "plugin.analysis", "enabled": true }]
+    },
+    "generatedTags": [
+      {
+        "id": "crate:model-core",
+        "conceptId": "crate",
+        "name": "model-core",
+        "color": "h0",
+        "pattern": 0,
+        "description": "Generated for workspace member model-core.",
+        "rules": [],
+        "generated": true
+      }
+    ],
+    "providedConcepts": [
+      {
+        "id": "plugin.analysis:hotspot",
+        "name": "Hotspot",
+        "description": "",
+        "scope": ["function"],
+        "mode": "multi",
+        "source": "plugin.analysis"
+      }
+    ],
+    "providedTags": [
+      {
+        "id": "plugin.analysis:hotspot/churn",
+        "conceptId": "plugin.analysis:hotspot",
+        "name": "High churn",
+        "color": "hotspot",
+        "pattern": 5,
+        "description": "",
+        "rules": [],
+        "source": "plugin.analysis",
+        "generated": false
+      }
+    ],
+    "providers": [
+      {
+        "id": "plugin.analysis",
+        "label": "Analysis plugin",
+        "enabled": true,
+        "state": "failed",
+        "computedAt": 1796900000,
+        "error": "analysis timed out",
+        "entityCount": 4
+      }
+    ],
+    "consumers": [{ "id": "structure", "label": "Structure", "enabled": true }],
+    "crates": ["model-core", "model-cli"]
+  },
+  "resolve": {
+    "generation": "model:3",
+    "tags": {
+      "model-core/graph": [
+        { "tagId": "domain", "conceptId": "layer", "origin": "own" },
+        { "tagId": "crate:model-core", "conceptId": "crate", "origin": "inherited" }
+      ]
+    }
+  },
+  "preview": {
+    "count": 1,
+    "sample": [
+      { "key": "model-core/graph/add_edge", "name": "add_edge", "kind": "function", "file": "crates/model-core/src/graph.rs" }
+    ],
+    "warning": "Matches no workspace member."
+  },
+  "previewError": {
+    "count": 0,
+    "sample": [],
+    "error": { "code": "invalid_regex", "message": "Invalid regex: unclosed group", "subject": "r3" }
+  },
+  "report": {
+    "concepts": [
+      {
+        "conceptId": "layer",
+        "inScope": 10,
+        "tags": [{ "tagId": "domain", "carriers": 6, "own": 1, "inherited": 5, "manual": 1 }],
+        "conflicts": [{ "entity": "model-core", "conceptId": "layer", "tagIds": ["domain", "language"] }],
+        "unmatched": 4,
+        "unmatchedSample": ["model-cli"]
+      }
+    ],
+    "rules": [
+      { "ruleId": "r1", "matches": 3, "error": null, "warning": null },
+      { "ruleId": "r3", "matches": 0, "error": { "code": "invalid_regex", "message": "Invalid regex: unclosed group" }, "warning": null }
+    ],
+    "orphans": [{ "tagId": "domain", "entity": "model-core/old_module" }]
+  },
+  "invalid": {
+    "error": "1 problem(s) in the tag definitions",
+    "code": "tags_invalid",
+    "errors": [{ "code": "invalid_glob", "message": "Invalid glob: unclosed `{`", "subject": "r2" }]
+  }
+}

@@ -17,6 +17,7 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0013](./ADR-0013-plugin-delivery-tiers.md) | Plugins ship as web, WASM or native Rust with one manifest (WASM tier superseded by 0064) | accepted |
 | [0060](./ADR-0060-plugin-marketplace.md) | Plugin marketplace: a plain-file catalog, checksum-verified installs, `.fluid/plugins.json` | proposed |
 | [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol | accepted |
+| [0070](./ADR-0070-tag-manager.md) | Tag manager: project-level tags in `.fluid/tags.json`, resolved in Rust, plugins opt in | proposed |
 | [0057](./ADR-0057-project-mcp-servers-in-session-new.md) | A project's MCP servers are declared in ACP `session/new` | proposed |
 | [0034](./ADR-0034-generated-contracts.md) | TypeScript contracts are generated from Rust wire structs (ts-rs) | proposed |
 | [0010](./ADR-0010-rust-core-wasm.md) | Rust backend, pure core that compiles to wasm32, FAF budgets | accepted |

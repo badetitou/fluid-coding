@@ -44,6 +44,7 @@ mod setup;
 mod structure_service;
 #[cfg(test)]
 mod structure_service_tests;
+mod tags;
 mod telemetry;
 mod time;
 mod verify;

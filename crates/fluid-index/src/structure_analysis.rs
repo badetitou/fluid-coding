@@ -38,6 +38,7 @@ pub fn structure_plugin_manifest() -> PluginManifest {
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: vec!["review.tab".into()],
         contract_version: fluid_core::CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
         inspect: Some(fluid_core::InspectCapability {
             sections: vec![fluid_core::InspectSectionDecl {
                 id: "placement".into(),

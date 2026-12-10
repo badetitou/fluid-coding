@@ -45,6 +45,7 @@ pub(crate) fn model_manifest() -> PluginManifest {
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
         inspect: Some(InspectCapability {
             sections: vec![InspectSectionDecl {
                 id: "edges".into(),
