@@ -8,7 +8,9 @@ use std::{collections::BTreeMap, path::Path as FsPath};
 
 use crate::{
     AppState,
-    projects::{ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, write_atomic},
+    projects::{
+        ApplyRequest, EditError, active_project, parse_trust, prepare, repo_for, write_atomic,
+    },
 };
 
 /// Rebase the active repo onto a task worktree. A worktree is a checkout of one member repo, so its
