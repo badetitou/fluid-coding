@@ -71,6 +71,8 @@ pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES}
 pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};
 pub use model_snapshot::ModelSnapshotFile;
 mod review_tab_plugins;
+mod tags_facts;
+mod tags_store;
 mod task_files;
 mod tasks;
 
@@ -81,6 +83,11 @@ pub use plugin_store::{
 };
 pub use review_tab_plugins::{
     MAX_PLUGIN_MANIFEST_BYTES, plugins_dir, read_review_tab_plugins, read_review_tab_plugins_except,
+};
+pub use tags_facts::{tag_facts, workspace_members};
+pub use tags_store::{
+    CachedProvider, TagStoreError, read_provider_cache, read_tag_definitions, tags_path,
+    write_provider_cache, write_tag_definitions,
 };
 pub use task_files::{
     TaskWriteError, create_chat_task, create_local_task, next_local_number, update_local_task,

@@ -51,10 +51,11 @@ a graph of their own (AGENTS rule 2).
 7. **Resolution lives in `fluid-core`** (`tags/`): pure, no I/O, wasm32-clean. The caller passes the
    entity facts (key, kind, name, file, parent, relation edges, workspace members). `fluid-index` reads and
    writes the file and builds the facts from the `Model`. `fluid-server` exposes it:
-   `GET/PUT /api/tags` (definitions), `POST /api/tags/resolve` (keys to `TagRef[]`), `GET /api/tags/report`
-   (counts, conflicts, orphans), `POST /api/tags/preview` (one rule), `GET /api/tags/providers`,
-   `PUT /api/tags/providers/{id}`, `POST /api/tags/providers/{id}/recompute`, `POST /api/tags/adopt`,
-   `GET /api/tags/consumers`. React renders; it never resolves.
+   `GET/PUT /api/tags` (the catalog and the definitions), `POST /api/tags/resolve` (keys to `TagRef[]`),
+   `GET /api/tags/report` (counts, conflicts, orphans), `POST /api/tags/preview` (one rule),
+   `POST /api/tags/assignments` (assign, unassign, exclude, include), `POST /api/tags/adopt`,
+   `GET /api/tags/providers`, `PUT /api/tags/providers/{id}` and `POST /api/tags/providers/{id}/recompute`.
+   The catalog lists the consumers (plugins that declared `consumes: ["tags"]`). React renders; it never resolves.
 8. **Orphans.** A manual assignment or exclusion whose entity no longer exists is kept, flagged and offered
    for cleanup; it is never deleted silently.
 

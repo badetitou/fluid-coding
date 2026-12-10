@@ -22,6 +22,12 @@ mod sessions;
 mod settings;
 mod setup;
 mod structure;
+mod tags;
+mod tags_providers;
+#[cfg(test)]
+mod tags_providers_tests;
+#[cfg(test)]
+mod tags_tests;
 mod task_archive;
 mod task_autowork;
 mod task_chats;
@@ -45,7 +51,7 @@ mod worktrees;
 
 use axum::{
     Router,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 
 use crate::AppState;
@@ -124,6 +130,18 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/structure/matrix", get(structure::matrix))
         .route("/structure/graph", get(structure::graph))
         .route("/structure/impact", get(structure::impact))
+        .route("/tags", get(tags::get).put(tags::put))
+        .route("/tags/resolve", post(tags::resolve))
+        .route("/tags/report", get(tags::report))
+        .route("/tags/preview", post(tags::preview))
+        .route("/tags/assignments", post(tags::assignments))
+        .route("/tags/adopt", post(tags::adopt))
+        .route("/tags/providers", get(tags_providers::list))
+        .route("/tags/providers/{id}", put(tags_providers::update))
+        .route(
+            "/tags/providers/{id}/recompute",
+            post(tags_providers::recompute),
+        )
         .route("/now", get(now::get))
         .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))

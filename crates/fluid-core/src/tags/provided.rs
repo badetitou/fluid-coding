@@ -49,7 +49,8 @@ struct Data {
 }
 
 /// One provider's tags, namespaced: concept `<plugin>:<concept>`, tag `<plugin>:<concept>/<tag>`.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProvidedSet {
     pub provider: String,
     pub concepts: Vec<TagConcept>,

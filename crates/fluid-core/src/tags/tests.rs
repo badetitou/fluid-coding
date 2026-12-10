@@ -350,3 +350,12 @@ fn provided_tags_rank_below_rules_and_respect_the_provider_switch() {
         "a disabled provider applies nothing"
     );
 }
+
+#[test]
+fn unique_ids_are_slugs_with_a_suffix_on_collision() {
+    assert_eq!(unique_id("High churn", |_| false), "high-churn");
+    assert_eq!(unique_id("***", |_| false), "tag");
+    let taken = |id: &str| id == "a" || id == "a-2";
+    assert_eq!(unique_id("A", taken), "a-3");
+    assert!(valid_user_id(&unique_id("Elephant 7", |_| false)));
+}

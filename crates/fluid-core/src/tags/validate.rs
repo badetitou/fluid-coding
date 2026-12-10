@@ -31,6 +31,26 @@ pub fn valid_user_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
+/// A valid user id derived from a display name, with a numeric suffix until `taken` no longer uses it.
+pub fn unique_id(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    let mut base: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    base = base.trim_matches('-').chars().take(48).collect();
+    if base.is_empty() {
+        base = "tag".into();
+    }
+    let mut candidate = base.clone();
+    let mut n = 2;
+    while taken(&candidate) {
+        candidate = format!("{base}-{n}");
+        n += 1;
+    }
+    candidate
+}
+
 /// The tags a concept's generator makes, one per workspace member, in member order.
 pub fn generated_tags(concept: &TagConcept, members: &[CrateMember]) -> Vec<Tag> {
     let Some(generator) = &concept.generator else {

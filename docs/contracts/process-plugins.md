@@ -234,6 +234,21 @@ code above; a Forge failure is a `ForgeError::Failed` carrying the redacted mess
 - **Change set.** When git cannot report the status of a checkout, the call fails; it does not send an
   empty `changedPaths`.
 
+## Tags
+
+([ADR-0070](../decisions/ADR-0070-tag-manager.md)) Tags are a project service. An Analysis plugin takes part
+in two independent ways:
+
+- **Consume.** Declare `"consumes": ["tags"]` in the manifest (next to `permissions`). The Tags page lists
+  the plugins that did; a plugin that did not is not offered tags.
+- **Provide.** List the result `tags.provide` in `analysis/results` (the full name is `<id>.tags.provide`).
+  The kernel calls it on "Recompute" and expects `state: "ready"` and
+  `data: { "provided": [{ "concept": "hotspot", "tag": "churn", "entities": ["<Model entity key>"],
+  "conceptName"?, "scope"?: ["function"], "mode"?: "multi", "name"?, "color"?, "pattern"?, "description"? }] }`.
+  Ids are namespaced by the plugin id, the tags are read-only, and they rank below the user's manual
+  assignments and rules. A failed or invalid answer keeps the previous tags and marks the provider failed;
+  the plugin's other results are not affected.
+
 ## Writing a plugin
 
 Read lines from stdin; for each, answer on stdout and flush. Answer `initialize` first, then the one
