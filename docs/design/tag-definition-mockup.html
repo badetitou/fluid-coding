@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tag definition mockup</title>
+<!-- Static mockup: tag concepts, tags and automatic rules, with a live preview. Tokens, themes, badge patterns and the mock-state selector follow architectural-map-mockup.html. Fake data from ../Model. No network. -->
+<style>
+:root, [data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0a1018; --bg-2: #0e1723; --panel: #121d2b; --panel-2: #172436; --panel-3: #1c2b3f;
+  --line: #26374d; --line-soft: #1d2b3d; --ink: #e7eef8; --ink-2: #adbdcf; --ink-3: #7d90a8;
+  --teal: #2dd4bf; --teal-dim: #123a3a; --amber: #fbbf24; --red: #f87171; --green: #34d399; --glow: #14263a;
+  --on-accent: #041c1b;
+  /* tag palette (new for this page; one colour = one tag) */
+  --tag-domain: #2dd4bf; --tag-language: #a78bfa; --tag-surface: #fbbf24; --tag-analysis: #60a5fa; --tag-storage: #f472b6; --tag-hotspot: #fb923c;
+  --changed: #34d399;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif;
+  --r: 10px;
+}
+[data-theme=light] {
+  color-scheme: light;
+  --bg: #f9fafb; --bg-2: #fff; --panel: #f9fafb; --panel-2: #fff; --panel-3: #f3f4f6;
+  --line: #d1d5db; --line-soft: #e5e7eb; --ink: #111827; --ink-2: #374151; --ink-3: #6b7280;
+  --teal: #326fd1; --teal-dim: #dbeafe; --amber: #9d6507; --red: #ce3a3a; --green: #16823e; --glow: #e0e7ff;
+  --on-accent: #fff;
+  --tag-domain: #0f766e; --tag-language: #9333ea; --tag-surface: #b45309; --tag-analysis: #2563eb; --tag-storage: #db2777; --tag-hotspot: #c2410c;
+  --changed: #16823e;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(1200px 600px at 65% -10%, var(--glow) 0%, var(--bg) 65%) var(--bg); color: var(--ink); font: 13px/1.5 var(--sans); padding: 14px 20px 40px; min-height: 100vh; }
+h1, h2, h3, p, ul { margin: 0; } ul { padding: 0; list-style: none; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .92em; }
+a { color: var(--teal); font-weight: 600; }
+.muted, .fine { color: var(--ink-3); } .fine { font-size: 11px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 0 12px; border-bottom: 1px dashed var(--line); color: var(--ink-3); font-size: 12px; }
+select, input[type=text], textarea { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; min-height: 30px; max-width: 100%; }
+textarea { width: 100%; min-height: 54px; resize: vertical; }
+input[aria-invalid=true] { border-color: var(--red); }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 4px 11px; font-weight: 600; font-size: 12px; min-height: 30px; }
+.btn:hover:not(:disabled) { background: var(--panel-3); }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
+.btn.danger { border-color: color-mix(in srgb, var(--red) 55%, var(--line)); color: var(--red); }
+.btn.sm { min-height: 28px; padding: 2px 8px; }
+.btn:disabled, .btn[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.stage { container-type: inline-size; margin: 0 auto; max-width: 1360px; transition: max-width .2s; }
+.stage[data-w=narrow] { max-width: 375px; }
+.head { display: flex; align-items: center; gap: 10px 14px; margin: 14px 0 10px; flex-wrap: wrap; }
+.head h1 { font-size: 18px; } .head .sp { flex: 1; }
+.dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--amber); }
+.dirty::before { content: ''; width: 8px; height: 8px; background: var(--amber); transform: rotate(45deg); }
+.dirty[hidden] { display: none; }
+.grid { display: grid; grid-template-columns: 270px minmax(0, 1fr) 330px; gap: 12px; align-items: start; }
+@container (max-width: 980px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-2); padding: 12px; min-width: 0; display: grid; gap: 10px; }
+.card h2 { font-size: 14px; overflow-wrap: anywhere; } .card h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.left { max-height: 720px; overflow: auto; padding: 8px; gap: 8px; }
+@container (max-width: 980px) { .left { max-height: 340px; } }
+.cbtn, .tbtn { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 4px 8px; min-height: 30px; min-width: 0; }
+.cbtn { font-weight: 700; } .cbtn:hover, .tbtn:hover { background: var(--panel-3); }
+.cbtn[aria-current=true], .tbtn[aria-current=true] { border-color: var(--teal); background: var(--teal-dim); }
+.cbtn .n, .tbtn .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.k { color: var(--ink-3); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.cg ul { padding-left: 14px; margin-left: 8px; border-left: 1px solid var(--line-soft); }
+.sw2 { flex: none; vertical-align: middle; }
+.field { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.row2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--ink-2); min-height: 28px; }
+.rule { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 8px; display: grid; gap: 6px; }
+.rule[data-off=true] { opacity: .65; border-style: dashed; }
+.rule .r1 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rule .no { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+.rule input[type=text] { flex: 1 1 140px; min-width: 0; }
+.cnt { font-size: 11px; color: var(--ink-2); font-weight: 700; margin-left: auto; }
+.err { color: var(--red); font-size: 12px; font-weight: 600; } .err::before { content: '\26A0 '; }
+.warn { color: var(--amber); font-size: 12px; font-weight: 600; } .warn::before { content: '\25B2 '; }
+.note { border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--ink-2); background: var(--panel); }
+.note b { color: var(--ink); }
+.list { display: grid; gap: 4px; } .list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; min-width: 0; }
+.list .e { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; min-width: 0; }
+.pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 700; color: var(--ink-2); background: var(--panel-2); white-space: nowrap; }
+.pill.bad { border-color: var(--red); color: var(--red); } .pill.mid { border-color: var(--amber); color: var(--amber); }
+.stat { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat div { flex: 1 1 80px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel); } .stat b { display: block; font-size: 18px; line-height: 1.2; } .stat span { font-size: 11px; color: var(--ink-3); }
+.tree { max-height: 280px; overflow: auto; border: 1px solid var(--line-soft); border-radius: 8px; padding: 4px 6px; background: var(--panel); }
+.tree li { display: flex; align-items: center; gap: 6px; font-size: 12px; min-height: 22px; padding-left: calc(var(--d) * 14px); }
+.tree .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-family: var(--mono); font-size: 11.5px; }
+.tree .st { margin-left: auto; font-size: 10.5px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.tree li.x .nm { text-decoration: line-through; } .tree li.o { opacity: .5; }
+.empty { text-align: center; padding: 40px 16px; display: grid; gap: 10px; justify-items: center; }
+.empty p { max-width: 46ch; color: var(--ink-3); }
+.sk { display: grid; gap: 8px; } .sk i { display: block; height: 28px; border-radius: 8px; background: linear-gradient(90deg, var(--panel-2), var(--panel-3), var(--panel-2)) 0 0 / 200% 100%; animation: sh 1.2s linear infinite; } .sk i:nth-child(2) { width: 75%; } @keyframes sh { to { background-position: -200% 0; } }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(440px, 92vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .55); }
+dialog form { display: grid; gap: 10px; } dialog h2 { font-size: 15px; }
+.acts { display: flex; gap: 8px; justify-content: flex-end; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; margin-bottom: 12px; }
+@container (max-width: 980px) { .top { grid-template-columns: minmax(0, 1fr); } }
+.pill.ok { border-color: var(--green); color: var(--green); } .pill.pl { border-color: var(--teal); color: var(--teal); }
+.prow { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--panel); display: grid; gap: 6px; }
+.foot { margin-top: 14px; font-size: 11px; color: var(--ink-3); }
+.toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--panel-3); border: 1px solid var(--line); padding: 6px 14px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 92vw; }
+.toast.on { opacity: 1; }
+html[data-motion=reduce] *, html[data-motion=reduce] *::before, html[data-motion=reduce] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="defs"></defs></svg>
+<div class="ctl" role="group" aria-label="Mock controls (review aid, not product UI)">
+  <span>Mock state</span>
+  <select id="state" aria-label="Mock state">
+    <option value="default">Default</option><option value="empty">Empty (no concept)</option><option value="invalid">Rule invalid</option><option value="conflict">Conflict</option>
+    <option value="loading">Loading preview</option><option value="error">Error</option><option value="long">Long names</option><option value="many">Many tags (20)</option>
+    <option value="pfailed">Provider failed</option><option value="pdisabled">Provider disabled</option><option value="pstale">Provider stale</option><option value="narrow">Narrow (375px)</option><option value="reduced">Reduced motion</option><option value="keyboard">Keyboard-only</option><option value="custom" disabled>Custom (edited)</option>
+  </select>
+  <button class="btn" id="theme" type="button">Theme</button>
+  <span>fake data from ../Model</span>
+</div>
+<div class="stage" id="stage">
+  <div class="head">
+    <h1>Tags</h1>
+    <a href="#project" data-toast="Project home (not part of this mock)">&larr; Project</a>
+    <span class="sp"></span>
+    <span class="dirty" id="dirty" role="status" hidden>Unsaved changes</span>
+    <button class="btn" id="discard" type="button" data-fk="discard">Discard</button>
+    <button class="btn primary" id="save" type="button" data-fk="save">Save</button>
+  </div>
+  <div class="top" id="top"></div>
+  <div class="grid">
+    <nav class="card left" id="left" aria-label="Tag concepts and tags"></nav>
+    <main class="card" id="edit" aria-label="Editor"></main>
+    <aside class="card" id="prev" aria-label="Preview" aria-live="polite"></aside>
+  </div>
+  <p class="foot">Mock only. Tags live in the project: concepts, tags, rules, exclusions, manual assignments and provider switches are saved as files under the project's <code>.fluid/</code> directory (reviewable in a diff). Plugins that declare they consume tags read all concepts; plugin-provided tags are computed by the plugin and never written by hand. Nothing here is written anywhere.</p>
+</div>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+'use strict';
+/* ---------- fake workspace (../Model) ---------- */
+const SPEC = {
+  'model-core': { k: 'crate', c: { entity: { k: 'module', f: 'src/entity.rs', c: { Entity: { k: 'type' }, EntityKind: { k: 'type' }, entity_key: { k: 'function' } } },
+    graph: { k: 'module', f: 'src/graph.rs', c: { Graph: { k: 'type' }, add_edge: { k: 'function' } } }, query: { k: 'module', f: 'src/query.rs', c: { Query: { k: 'type' }, run_query: { k: 'function' } } } } },
+  'model-analysis': { k: 'crate', c: { metrics: { k: 'module', f: 'src/metrics.rs', c: { compute_metrics: { k: 'function' } } }, impact: { k: 'module', f: 'src/impact.rs', c: { impact_of: { k: 'function' }, ImpactSet: { k: 'type' } } },
+    cycles: { k: 'module', f: 'src/cycles.rs', c: { find_cycles: { k: 'function' }, Cycle: { k: 'type' } } } } },
+  'model-factory': { k: 'crate', c: { builder: { k: 'module', f: 'src/builder.rs', c: { ModelBuilder: { k: 'type' }, build: { k: 'function' } } }, resolve: { k: 'module', f: 'src/resolve.rs', c: { resolve_refs: { k: 'function' } } } } },
+  'model-cli': { k: 'crate' },
+  'model-mcp': { k: 'crate', c: { tools: { k: 'module', f: 'src/tools.rs', c: { model_query: { k: 'function' }, model_impact: { k: 'function' } } } } },
+  'model-lang-rust': { k: 'crate', c: { extract: { k: 'module', f: 'src/extract.rs', c: { extract_fn: { k: 'function' }, extract_impl: { k: 'function' } } }, resolve: { k: 'module', f: 'src/resolve.rs', c: { resolve_use: { k: 'function' } } } } },
+  'model-treesitter': { k: 'crate', c: { parser: { k: 'module', f: 'src/parser.rs', c: { parse_file: { k: 'function' } } } } },
+  'model-index': { k: 'crate', c: { store: { k: 'module', f: 'src/store.rs', c: { IndexStore: { k: 'type' }, write_snapshot: { k: 'function' } } } } },
+  'model-traits': { k: 'crate' }, 'model-fm3': { k: 'crate' }, 'model-moose': { k: 'crate' },
+};
+const AL = { core: 'model-core', an: 'model-analysis', fa: 'model-factory', cli: 'model-cli', mcp: 'model-mcp', lr: 'model-lang-rust', ts: 'model-treesitter', ix: 'model-index', tr: 'model-traits' };
+const ex = p => { const [a, ...r] = p.split('/'); return [AL[a] || a, ...r].join('/'); };
+const EDGES = [['cli', 'an/impact/impact_of'], ['cli', 'an/metrics/compute_metrics'], ['cli', 'fa/builder/build'], ['mcp/tools/model_query', 'core/query/run_query'], ['mcp/tools/model_impact', 'an/impact/impact_of'],
+  ['an/metrics/compute_metrics', 'core/entity/Entity'], ['an/impact/impact_of', 'core/graph/Graph'], ['an/cycles/find_cycles', 'core/graph/Graph'], ['fa/builder/ModelBuilder', 'core/graph/add_edge'],
+  ['fa/builder/build', 'ts/parser/parse_file'], ['fa/builder/build', 'ix/store/write_snapshot'], ['lr/extract/extract_fn', 'ts/parser/parse_file'], ['lr/resolve/resolve_use', 'core/entity/entity_key'], ['ix/store/write_snapshot', 'core/graph/Graph']].map(([a, b]) => [ex(a), ex(b)]);
+const N = {}, ENT = [], CRATES = Object.keys(SPEC);
+(function walk(spec, parent, crate, file) { for (const [name, s] of Object.entries(spec)) { const id = parent ? parent + '/' + name : name, cr = parent ? crate : name, f = s.f ? 'crates/' + cr + '/' + s.f : file || 'crates/' + name + '/Cargo.toml';
+  const e = { id, name, kind: s.k, crate: cr, file: f, parent }; N[id] = e; ENT.push(e); if (s.c) walk(s.c, id, cr, f); } })(SPEC, null, null, null);
+const KINDS = ['crate', 'module', 'type', 'function'];
+
+/* ---------- concept model (working copy D, saved copy SAVED) ---------- */
+const PLUG = { 'plugin.analysis': { name: 'Analysis plugin' } };
+const CONSUMERS = [{ id: 'architectural-map', name: 'Architectural map', status: 'Active', note: 'draws tags as badges and groups' }, { id: 'inspector', name: 'Inspector', status: 'Active', note: 'shows the tags of the selected entity' }, { id: 'structure', name: 'Structure', status: 'Declared, idle', note: 'groups findings by Layer' }];
+let uid = 100; const nid = p => p + (++uid);
+const PT = (id, name, color, pat, desc, prov) => ({ id, name, color, pat, desc, rules: [], prov, source: 'plugin.analysis' });
+const T = (id, name, color, pat, desc, rules) => ({ id, name, color, pat, desc, rules: (rules || []).map(r => ({ id: nid('r'), on: true, op: 'depends', ...r })) });
+function seed() { return { concepts: [
+  { id: 'layer', name: 'Layer', desc: 'Architectural layer of the entity. One layer per entity.', scope: ['crate', 'module', 'type', 'function'], mode: 'exclusive', gen: null, tags: [
+    T('domain', 'Domain', 'domain', 0, 'Core types and traits.', [{ type: 'crate', arg: 'model-core' }, { type: 'crate', arg: 'model-traits' }]),
+    T('language', 'Language', 'language', 1, 'Language front ends.', [{ type: 'crate', arg: 'model-lang-*' }, { type: 'crate', arg: 'model-treesitter' }]),
+    T('surface', 'Surface', 'surface', 2, 'CLI and MCP entry points.', [{ type: 'crate', arg: 'model-cli' }, { type: 'crate', arg: 'model-mcp' }]),
+    T('analysis', 'Analysis', 'analysis', 3, 'Analysis and model building.', [{ type: 'crate', arg: 'model-analysis' }, { type: 'crate', arg: 'model-factory' }]),
+    T('storage', 'Storage', 'storage', 4, 'Persistence.', [{ type: 'crate', arg: 'model-index' }]),
+    PT('plugin.analysis:layer/entry', 'Entry point', 'h1', 3, 'Functions the analysis plugin detects as entry points.', ['model-mcp/tools/model_query', 'model-mcp/tools/model_impact', 'model-factory/builder/build']) ] },
+  { id: 'crate', name: 'Crate', desc: 'Which workspace member an entity belongs to. Tags are generated, not written by hand.', scope: ['crate', 'module'], mode: 'exclusive', gen: { on: true, tpl: '{crate}' }, tags: [] },
+  { id: 'focus', name: 'Review focus', desc: 'Functions worth reviewing first, chosen by you. Several tags may apply.', scope: ['function'], mode: 'multi', gen: null, tags: [
+    T('hot-names', 'Resolver-like', 'hotspot', 5, 'Functions named find_* or resolve_*.', [{ type: 'name', arg: '^(find|resolve)_' }]),
+    T('hot-cli', 'Called by CLI', 'h3', 2, 'Functions the CLI calls directly.', [{ type: 'rel', op: 'calledby', arg: 'model-cli' }]) ] },
+  { id: 'plugin.analysis:hotspot', name: 'Hotspot', desc: 'Computed by the Analysis plugin from churn and cycles. Read-only here.', scope: ['function'], mode: 'multi', gen: null, source: 'plugin.analysis', tags: [
+    PT('plugin.analysis:hotspot/churn', 'High churn', 'hotspot', 5, 'Changed often in the last 90 days.', ['model-core/graph/add_edge', 'model-analysis/cycles/find_cycles', 'model-factory/builder/build', 'model-index/store/write_snapshot']),
+    PT('plugin.analysis:hotspot/cyclic', 'In a cycle', 'h3', 2, 'Part of a call cycle.', ['model-analysis/cycles/find_cycles', 'model-factory/resolve/resolve_refs']) ] },
+  { id: 'owner', name: 'Ownership', desc: 'Who answers for the entity.', scope: ['crate', 'module'], mode: 'multi', gen: null, tags: [
+    T('core-team', 'Core team', 'h6', 1, 'Owns model-core.', [{ type: 'crate', arg: 'model-core' }]),
+    T('tooling', 'Tooling', 'h8', 3, 'CLI and MCP.', [{ type: 'path', arg: 'crates/model-{cli,mcp}/**' }]) ] } ],
+  providers: { 'plugin.analysis': { enabled: true } },
+  manual: [{ tag: 'storage', entity: 'model-core/graph' }, { tag: 'hot-names', entity: 'model-analysis/cycles/find_cycles' }, { tag: 'domain', entity: 'model-core/old_module' }, { tag: 'language', entity: 'model-lang-rust/legacy/parse_v1' }],
+  excl: [{ tag: 'domain', entity: 'model-core/query' }] }; }
+let D = seed(), SAVED = JSON.parse(JSON.stringify(D));
+const S = { cid: 'layer', tid: 'language', rid: null, theme: matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark', state: 'default', preview: 'ready', narrow: false, reduce: false, timer: 0, long: false };
+
+S.consumers = CONSUMERS; S.prov = { 'plugin.analysis': { status: 'ok', last: '4 minutes ago', error: '' } };
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+const trunc = (s, n) => { const a = Array.from(s); return a.length > n ? a.slice(0, n - 1).join('') + '…' : s; };
+const HUES = ['Hue 1', 'Hue 2', 'Hue 3', 'Hue 4', 'Hue 5', 'Hue 6', 'Hue 7', 'Hue 8', 'Hue 9', 'Hue 10'];
+const COLORS = [['domain', 'Teal'], ['language', 'Violet'], ['surface', 'Amber'], ['analysis', 'Blue'], ['storage', 'Pink'], ['hotspot', 'Orange'], ...HUES.map((h, i) => ['h' + i, h])];
+const tagCol = t => /^h\d/.test(t.color) ? `hsl(${(+t.color.slice(1) * 36 + 10) % 360} 70% ${S.theme === 'dark' ? 66 : 36}%)` : `var(--tag-${t.color})`;
+const MARKS = ['', '<path d="M0 5L5 0" stroke-width="1.2"/>', '<circle cx="2.5" cy="2.5" r="1"/>', '<path d="M0 2.5H5M2.5 0V5" stroke-width="1"/>', '<path d="M0 2.5H5" stroke-width="1.5"/>', '<rect width="2.5" height="2.5"/><rect x="2.5" y="2.5" width="2.5" height="2.5"/>'];
+const PATN = ['Solid', 'Diagonal', 'Dots', 'Cross', 'Lines', 'Checker'];
+const genTags = c => c.gen && c.gen.on ? CRATES.map((cr, i) => ({ id: c.id + ':' + cr, name: (c.gen.tpl || '{crate}').replace('{crate}', cr), color: 'h' + (i % 10), pat: i % 6, desc: 'Generated for workspace member ' + cr + '.', rules: [], gen: true, crateName: cr })) : [];
+const srcOf = (c, t) => t.source || c.source || null;
+const provOn = id => D.providers[id] && D.providers[id].enabled;
+const provState = id => !provOn(id) ? 'disabled' : S.prov[id].status;
+const provCount = id => new Set(D.concepts.flatMap(c => c.tags.filter(t => t.prov && srcOf(c, t) === id).flatMap(t => t.prov)).filter(e => N[e])).size;
+const tagsOf = c => [...genTags(c), ...c.tags];
+const conceptOf = id => D.concepts.find(c => c.id === id);
+const sw = (t, hollow, sz = 14) => `<svg class="sw2" width="${sz}" height="${sz}" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="${hollow ? 'var(--bg-2)' : 'url(#pt-' + t.id.replace(/[^a-z0-9]/gi, '_') + ')'}" stroke="${tagCol(t)}" stroke-width="${hollow ? 3 : 2}"/></svg>`;
+function defs() { $('#defs').innerHTML = D.concepts.flatMap(tagsOf).map(t => `<pattern id="pt-${t.id.replace(/[^a-z0-9]/gi, '_')}" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" style="fill:${tagCol(t)}"/><g stroke="var(--bg-2)" fill="var(--bg-2)" opacity=".85">${MARKS[t.pat % 6]}</g></pattern>`).join(''); }
+
+/* ---------- rules ---------- */
+const RT = { crate: 'By crate', path: 'By path glob', name: 'By name pattern', kind: 'By entity kind', rel: 'By relation' };
+const HINT = { crate: 'model-lang-*', path: 'crates/model-core/**', name: '^extract_', kind: 'function', rel: 'model-core' };
+function globRe(g) { if (!g.trim()) throw new Error('Pattern is empty'); let s = '', depth = 0;
+  for (let i = 0; i < g.length; i++) { const c = g[i];
+    if (c === '*') { if (g[i + 1] === '*') { s += '.*'; i++; } else s += '[^/]*'; } else if (c === '?') s += '[^/]'; else if (c === '[' || c === ']') s += c;
+    else if (c === '{') { depth++; s += '(?:'; } else if (c === '}') { depth--; s += ')'; } else if (c === ',' && depth > 0) s += '|'; else s += c.replace(/[.+^$()|\\]/g, '\\$&'); }
+  try { return new RegExp('^' + s + '$'); } catch (e) { throw new Error('Invalid glob: ' + String(e.message).split(': ').pop()); } }
+function evalRule(r, scope) { // -> { ids:Set, err, warn }
+  const out = { ids: new Set(), err: null, warn: null };
+  try {
+    let pick;
+    if (r.type === 'crate') { const re = globRe(r.arg); const crates = CRATES.filter(c => re.test(c)); if (!crates.length) out.warn = 'Matches no workspace member.';
+      const crateOnly = scope.includes('crate'); pick = e => crates.includes(e.crate) && (crateOnly ? e.kind === 'crate' : true); }
+    else if (r.type === 'path') { const re = globRe(r.arg); pick = e => re.test(e.file); }
+    else if (r.type === 'name') { if (!r.arg) throw new Error('Pattern is empty'); let re; try { re = new RegExp(r.arg); } catch (e) { throw new Error('Invalid regex: ' + String(e.message).split(': ').pop()); } pick = e => re.test(e.name); }
+    else if (r.type === 'kind') { if (!KINDS.includes(r.arg)) throw new Error('Pick one of: ' + KINDS.join(', ')); pick = e => e.kind === r.arg; }
+    else if (r.type === 'rel') { if (!r.arg.trim()) throw new Error('Name a crate or entity'); const hit = id => id === r.arg || id.startsWith(r.arg + '/'); if (!CRATES.includes(r.arg) && !N[r.arg]) out.warn = 'Unknown crate or entity.';
+      const ids = new Set(EDGES.filter(([a, b]) => r.op === 'depends' ? hit(b) : hit(a)).map(([a, b]) => r.op === 'depends' ? a : b)); pick = e => ids.has(e.id) && !hit(e.id); }
+    ENT.forEach(e => { if (scope.includes(e.kind) && pick(e)) out.ids.add(e.id); });
+  } catch (e) { out.err = e.message; }
+  return out;
+}
+const ruleText = r => r.type === 'rel' ? (r.op === 'depends' ? 'depends on ' : 'is called by ') + r.arg : r.type === 'kind' ? 'kind = ' + r.arg : r.type === 'name' ? 'name ~ /' + r.arg + '/' : r.type + ' ' + (r.type === 'path' ? '~ ' : '= ') + r.arg;
+
+function compute() {
+  const C = {}, R = {};
+  for (const c of D.concepts) {
+    const tags = tagsOf(c), tm = {}, eff = {}, conflicts = [], none = [];
+    tags.forEach(t => { tm[t.id] = new Set(); if (t.prov) { if (provOn(srcOf(c, t))) t.prov.forEach(i => { if (N[i] && c.scope.includes(N[i].kind)) tm[t.id].add(i); }); return; } (t.gen ? [{ id: 'g' + t.id, type: 'crate', arg: t.crateName, on: true }] : t.rules).forEach(r => { const x = R[r.id] = evalRule(r, c.scope); if (r.on && !x.err) x.ids.forEach(i => tm[t.id].add(i)); }); });
+    const man = {}; D.manual.forEach(m => { if (N[m.entity] && tags.some(t => t.id === m.tag)) (man[m.entity] = man[m.entity] || []).push(m.tag); });
+    const exc = new Set(D.excl.map(x => x.tag + '|' + x.entity));
+    ENT.forEach(e => {
+      if (!c.scope.includes(e.kind)) { eff[e.id] = []; return; }
+      const matched = [...tags.filter(t => !t.prov && tm[t.id].has(e.id)), ...tags.filter(t => t.prov && tm[t.id].has(e.id))].map(t => t.id); let own = [];
+      if (c.mode === 'exclusive') { if (man[e.id]) own = [{ t: man[e.id][0], how: 'manual' }]; else if (matched.length) { own = [{ t: matched[0], how: tags.find(x => x.id === matched[0]).prov ? 'plugin' : 'rule' }]; if (matched.length > 1) conflicts.push({ e: e.id, tags: matched }); } }
+      else { const seen = new Set(); (man[e.id] || []).forEach(t => { seen.add(t); own.push({ t, how: 'manual' }); }); matched.forEach(t => { if (!seen.has(t)) own.push({ t, how: tags.find(x => x.id === t).prov ? 'plugin' : 'rule' }); }); }
+      own = own.filter(o => !exc.has(o.t + '|' + e.id));
+      let inh = []; if (!(c.mode === 'exclusive' && own.length)) inh = (e.parent && eff[e.parent] || []).filter(x => !own.some(o => o.t === x.t) && !exc.has(x.t + '|' + e.id)).map(x => ({ t: x.t, how: 'inherited', from: x.from || e.parent }));
+      eff[e.id] = [...own, ...inh]; if (!eff[e.id].length) none.push(e.id);
+    });
+    C[c.id] = { tags, tm, eff, conflicts, none };
+  }
+  return { C, R };
+}
+const invalidCount = R => Object.values(R).filter(x => x.err).length;
+
+/* ---------- rendering ---------- */
+let CX = compute();
+const fk = (k, extra = '') => `data-fk="${k}" ${extra}`;
+function render() {
+  document.documentElement.dataset.theme = S.theme; document.documentElement.dataset.motion = S.reduce ? 'reduce' : '';
+  $('#stage').dataset.w = S.narrow ? 'narrow' : ''; $('#theme').textContent = 'Theme: ' + S.theme; $('#state').value = S.state;
+  const a = document.activeElement, key = a && a.dataset && a.dataset.fk ? { k: a.dataset.fk, ss: a.selectionStart, se: a.selectionEnd } : null;
+  if (!conceptOf(S.cid)) { S.cid = D.concepts[0]?.id || null; S.tid = null; }
+  const c = conceptOf(S.cid); if (c && S.tid && !tagsOf(c).some(t => t.id === S.tid)) { S.tid = null; S.rid = null; }
+  CX = compute(); defs();
+  const dirty = JSON.stringify(D) !== JSON.stringify(SAVED), bad = invalidCount(CX.R);
+  $('#dirty').hidden = !dirty; $('#save').disabled = !dirty || bad > 0; $('#discard').disabled = !dirty; $('#save').title = bad ? 'Fix invalid rules before saving' : '';
+  renderTop(); renderLeft(); renderEdit(); renderPrev();
+  document.querySelector('#left [aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+  if (key) { const q = k => document.querySelector(`[data-fk="${CSS.escape(k)}"]`); let el = q(key.k); if (!el || el.disabled) { const base = key.k.split('~')[0]; el = [...document.querySelectorAll(`[data-fk^="${CSS.escape(base)}~"]`)].find(x => !x.disabled) || q('c-' + S.cid); }
+    if (el) { el.focus(); if (key.ss != null && el.setSelectionRange) try { el.setSelectionRange(key.ss, key.se); } catch (e) { /* not a text field */ } } }
+}
+function renderLeft() {
+  const L = $('#left');
+  L.innerHTML = D.concepts.map(c => { const cx = CX.C[c.id], n = tagsOf(c).length;
+    return `<section class="cg"><button class="cbtn" type="button" data-act="selC" data-id="${esc(c.id)}" ${fk('c-' + c.id)} ${S.cid === c.id && !S.tid ? 'aria-current="true"' : ''}><span class="n">${esc(c.name)}</span>${c.source ? '<span class="pill pl">plugin</span>' : ''}<span class="k">${c.mode} · ${plural(n, 'tag', 'tags')}</span></button>
+      <ul>${tagsOf(c).map(t => { const cnt = Object.values(cx.eff).filter(v => v.some(x => x.t === t.id)).length;
+        return `<li><button class="tbtn" type="button" data-act="selT" data-id="${esc(c.id)}" data-t="${esc(t.id)}" ${fk('t-' + t.id)} ${S.tid === t.id ? 'aria-current="true"' : ''}>${sw(t, false)}<span class="n">${esc(t.name)}</span><span class="k">${t.prov ? 'plugin' : t.gen ? 'generated' : t.rules.length ? 'auto' : 'manual'} · ${cnt}</span></button></li>`; }).join('')}</ul>
+      ${c.source ? '' : `<button class="btn sm" type="button" data-act="addT" data-id="${esc(c.id)}" ${fk('addT-' + c.id)}>+ Tag in ${esc(trunc(c.name, 20))}</button>`}</section>`; }).join('') +
+    `<button class="btn" type="button" data-act="addC" ${fk('addC')}>+ New concept</button>`;
+}
+function renderEdit() {
+  const E = $('#edit'), c = conceptOf(S.cid);
+  if (!c) { E.innerHTML = `<div class="empty"><h2>No tag concept yet</h2><p>A concept is a dimension such as Layer or Ownership. It holds tags, says which entity kinds it applies to, and whether an entity may carry one tag of it or several.</p>
+    <button class="btn primary" type="button" data-act="tpl" ${fk('tpl')}>Start from crate rule</button><button class="btn" type="button" data-act="addC" ${fk('addC2')}>Create an empty concept</button>
+    <p class="fine">The template creates a "Crate" concept that generates one tag per workspace member (${CRATES.length} members found).</p></div>`; return; }
+  const t = S.tid && tagsOf(c).find(x => x.id === S.tid);
+  E.innerHTML = t ? tagEditor(c, t) : conceptEditor(c);
+}
+function conceptEditor(c) {
+  const ro = c.source ? 'disabled' : '';
+  return `<h2>Concept: ${esc(c.name)} ${c.source ? '<span class="pill pl">Plugin: ' + esc(PLUG[c.source].name) + '</span>' : '<span class="pill">Source: You</span>'}</h2>${c.source ? provBanner(c.source) : ''}
+  <label class="field">Name<input type="text" value="${esc(c.name)}" data-in="cName" ${fk('f-cname')} ${ro}></label>
+  <label class="field">Description<textarea data-in="cDesc" ${fk('f-cdesc')} ${ro}>${esc(c.desc)}</textarea></label>
+  <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="field" style="padding:0">Applies to entity kinds</legend><div class="row2">${KINDS.map(k => `<label class="chk"><input type="checkbox" data-in="scope" data-v="${k}" ${c.scope.includes(k) ? 'checked' : ''} ${fk('f-sc-' + k)} ${ro}>${k}</label>`).join('')}</div></fieldset>
+  <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="field" style="padding:0">Tags per entity</legend><div class="row2">
+    <label class="chk"><input type="radio" name="mode" data-in="mode" data-v="exclusive" ${c.mode === 'exclusive' ? 'checked' : ''} ${fk('f-m1')} ${ro}>Exclusive: one tag</label>
+    <label class="chk"><input type="radio" name="mode" data-in="mode" data-v="multi" ${c.mode === 'multi' ? 'checked' : ''} ${fk('f-m2')} ${ro}>Multi: several tags</label></div></fieldset>
+  <div class="note"><b>Generator.</b> <label class="chk"><input type="checkbox" data-in="gen" ${c.gen && c.gen.on ? 'checked' : ''} ${fk('f-gen')} ${ro}>Generate one tag per workspace member</label>
+    ${c.gen && c.gen.on ? `<label class="field">Tag name template<input type="text" value="${esc(c.gen.tpl)}" data-in="genTpl" ${fk('f-gentpl')}></label><p class="fine">Generated tags are read-only and follow the Cargo workspace; their colour and pattern cycle automatically.</p>` : ''}</div>
+  ${precedence()}
+  ${c.source ? '<p class="fine">Plugin concepts cannot be edited or deleted here. Disable the provider above to stop applying them.</p>' : `<div class="row2"><button class="btn danger" type="button" data-act="delC" ${fk('delC')}>Delete concept</button></div>`}`;
+}
+const STAT = { ok: ['ok', '\u2713 Healthy'], stale: ['mid', '\u25B2 Stale'], failed: ['bad', '\u2715 Failed'], disabled: ['', '\u2013 Disabled'], running: ['', '\u2026 Recomputing'] };
+function provBanner(id) { const st = provState(id), v = S.prov[id];
+  return st === 'failed' ? `<p class="err" role="alert">${esc(PLUG[id].name)} failed on its last run; these tags are stale (computed ${esc(v.last)}). Other concepts are unaffected.</p>` : st === 'stale' ? `<p class="warn">Computed ${esc(v.last)}; inputs changed since. Recompute to refresh.</p>` : st === 'disabled' ? `<p class="note">${esc(PLUG[id].name)} is disabled: its tags are listed but not applied.</p>` : `<p class="fine">Provided by ${esc(PLUG[id].name)} (<code>${esc(id)}</code>), computed ${esc(v.last)}.</p>`; }
+function renderTop() {
+  const provs = Object.keys(PLUG).map(id => { const st = provState(id), [cls, txt] = STAT[st], v = S.prov[id], busy = st === 'running';
+    return `<div class="prow" ${busy ? 'aria-busy="true"' : ''}><div class="row2" style="align-items:center"><b>${esc(PLUG[id].name)}</b><span class="pill pl">plugin</span><span class="pill ${cls}">${txt}</span><span class="fine">${esc(id)}</span></div>
+      <p class="fine">Last computed ${esc(v.last)} \u00B7 ${plural(provCount(id), 'entity', 'entities')} tagged</p>${st === 'failed' ? `<p class="err" role="alert">${esc(v.error)} Tags below are stale.</p>` : st === 'stale' ? '<p class="warn">Inputs changed since the last compute; tags may be out of date.</p>' : ''}
+      <div class="row2"><label class="chk"><input type="checkbox" data-in="provOn" data-p="${esc(id)}" ${provOn(id) ? 'checked' : ''} ${fk('pen~' + id)}>Enabled</label><button class="btn sm" type="button" data-act="recompute" data-p="${esc(id)}" ${busy || !provOn(id) ? 'aria-disabled="true"' : ''} ${fk('rec~' + id)}>Recompute now</button></div></div>`; }).join('');
+  $('#top').innerHTML = `<section class="card" aria-label="Providers"><h3>Tag providers</h3>${provs}</section>`;
+}
+const precedence = () => `<p class="note"><b>Precedence.</b> Manual assignment &gt; your rules (first tag and first rule in list order) &gt; plugin-provided tags &gt; inherited from the container. An exclusion on a member removes the tag from it and stops inheritance below it. In an exclusive concept the first matching tag wins and the others are flagged as conflicts.</p>`;
+function tagEditor(c, t) {
+  const gen = !!t.gen || !!t.prov, src = srcOf(c, t), mine = D.manual.map((m, i) => ({ ...m, i })).filter(m => m.tag === t.id), exs = D.excl.map((x, i) => ({ ...x, i })).filter(x => x.tag === t.id);
+  return `<h2>${sw(t, false, 18)} ${esc(t.name)} <span class="k">in ${esc(c.name)}</span> ${src ? '<span class="pill pl">Plugin: ' + esc(PLUG[src].name) + '</span>' : ''}</h2>${src ? provBanner(src) : ''}
+  <label class="field">Name<input type="text" value="${esc(t.name)}" data-in="tName" ${gen ? 'disabled' : ''} ${fk('f-tname')}></label>
+  <div class="row2"><label class="field">Colour<select data-in="tColor" ${gen ? 'disabled' : ''} ${fk('f-tcolor')}>${COLORS.map(([v, n]) => `<option value="${v}" ${t.color === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="field">Pattern (non-colour cue)<select data-in="tPat" ${gen ? 'disabled' : ''} ${fk('f-tpat')}>${PATN.map((n, i) => `<option value="${i}" ${t.pat === i ? 'selected' : ''}>${n}</option>`).join('')}</select></label><span>${sw(t, false, 26)}</span></div>
+  <label class="field">Description<textarea data-in="tDesc" ${gen ? 'disabled' : ''} ${fk('f-tdesc')}>${esc(t.desc)}</textarea></label>
+  ${precedence()}
+  <h3>Automatic rules (${t.prov ? 'provided' : gen ? 'generated' : t.rules.length})</h3>
+  ${t.prov ? `<ul class="list" style="padding:0;display:grid;gap:6px"><li class="rule"><div class="r1"><span class="no">&bull;</span><select disabled aria-label="Rule kind"><option>Provided by plugin</option></select><span class="e">${esc(src)} &rarr; ${esc(t.id)}</span><span class="cnt">${plural(CX.C[c.id].tm[t.id].size, 'match', 'matches')}</span></div><p class="fine">Read-only. Ranks below your manual assignments and your rules, above inheritance. Namespaced by the plugin id.</p></li></ul>` : gen ? `<p class="note">Rule <code>crate = ${esc(t.crateName)}</code> is generated by the concept. Edit the generator on the concept page.</p>` :
+    `<ol class="list" style="padding:0;display:grid;gap:6px">${t.rules.map((r, i) => ruleRow(c, t, r, i)).join('') || '<li class="muted">No rule: this tag is assigned by hand only.</li>'}</ol>`}
+  ${gen ? '' : `<div class="row2"><button class="btn" type="button" data-act="addR" data-t="${esc(t.id)}" ${fk('addR')}>+ Add rule</button></div>`}${t.prov ? `<div class="row2"><button class="btn" type="button" data-act="adopt" data-t="${esc(t.id)}" ${fk('adopt')}>Adopt as editable copy</button></div>` : ''}
+  <h3>Exclusions (${exs.length})</h3><ul class="list">${exs.map(x => `<li><span class="e">${esc(x.entity)}</span><span class="pill">excluded, not inherited below</span><button class="btn sm" type="button" data-act="rmX" data-i="${x.i}" ${fk('rmX~' + x.i)} aria-label="Remove exclusion ${esc(x.entity)}">Remove</button></li>`).join('') || '<li class="muted">None.</li>'}</ul>
+  <div class="row2"><button class="btn sm" type="button" data-act="addX" data-t="${esc(t.id)}" ${fk('addX')}>+ Exclude entity</button></div>
+  <h3>Manual assignments (${mine.length})</h3><ul class="list">${mine.map(m => `<li><span class="e">${esc(m.entity)}</span>${N[m.entity] ? '<span class="pill">manual</span>' : '<span class="pill bad">orphan: entity no longer exists</span>'}<button class="btn sm" type="button" data-act="rmM" data-i="${m.i}" ${fk('rmM~' + m.i)} aria-label="Remove assignment ${esc(m.entity)}">Remove</button></li>`).join('') || '<li class="muted">None.</li>'}</ul>
+  <div class="row2"><button class="btn sm" type="button" data-act="addM" data-t="${esc(t.id)}" ${fk('addM')}>+ Assign entity</button>${gen ? '' : `<button class="btn danger sm" type="button" data-act="delT" data-t="${esc(t.id)}" ${fk('delT')}>Delete tag</button>`}</div>`;
+}
+function ruleRow(c, t, r, i) {
+  const x = CX.R[r.id] || { ids: new Set() }, id = 'er' + r.id, n = t.rules.length;
+  const conflict = c.mode === 'exclusive' && CX.C[c.id].conflicts.some(k => k.tags.includes(t.id) && x.ids.has(k.e));
+  return `<li class="rule" data-off="${!r.on}"><div class="r1"><span class="no" title="Order ${i + 1}">${i + 1}</span>
+    <select data-in="rType" data-r="${r.id}" aria-label="Rule ${i + 1} type" ${fk('rt~' + r.id)}>${Object.entries(RT).map(([v, n]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    ${r.type === 'rel' ? `<select data-in="rOp" data-r="${r.id}" aria-label="Rule ${i + 1} relation" ${fk('ro~' + r.id)}><option value="depends" ${r.op === 'depends' ? 'selected' : ''}>depends on</option><option value="calledby" ${r.op === 'calledby' ? 'selected' : ''}>is called by</option></select>` : ''}
+    ${r.type === 'kind' ? `<select data-in="rArg" data-r="${r.id}" aria-label="Rule ${i + 1} kind" ${fk('ra~' + r.id)}>${['', ...KINDS].map(k => `<option value="${k}" ${r.arg === k ? 'selected' : ''}>${k || 'choose...'}</option>`).join('')}</select>`
+      : `<input type="text" value="${esc(r.arg)}" data-in="rArg" data-r="${r.id}" placeholder="${esc(HINT[r.type])}" aria-label="Rule ${i + 1} value" ${x.err ? `aria-invalid="true" aria-describedby="${id}"` : ''} ${fk('ra~' + r.id)}>`}
+    <span class="cnt" title="entities matched">${x.err ? 'skipped' : plural(x.ids.size, 'match', 'matches')}</span></div>
+    <div class="r1"><label class="chk"><input type="checkbox" data-in="rOn" data-r="${r.id}" ${r.on ? 'checked' : ''} ${fk('ron~' + r.id)}>Enabled</label>
+      <button class="btn sm" type="button" data-act="rUp" data-r="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move rule ${i + 1} up" ${fk('rb~' + r.id)}>&uarr; Up</button>
+      <button class="btn sm" type="button" data-act="rDown" data-r="${r.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move rule ${i + 1} down" ${fk('rc~' + r.id)}>&darr; Down</button>
+      <button class="btn sm" type="button" data-act="rPrev" data-r="${r.id}" ${fk('rp~' + r.id)} ${S.rid === r.id ? 'aria-pressed="true"' : ''}>Preview this rule</button>
+      <button class="btn sm danger" type="button" data-act="rDel" data-r="${r.id}" aria-label="Delete rule ${i + 1}" ${fk('rd~' + r.id)}>Delete</button></div>
+    ${x.err ? `<p class="err" id="${id}" role="alert">${esc(x.err)}</p>` : x.warn ? `<p class="warn">${esc(x.warn)}</p>` : ''}${conflict ? '<p class="warn">Overlaps another tag of this exclusive concept; the earlier tag wins.</p>' : ''}</li>`;
+}
+function sample(ids, n = 5) { const a = [...ids]; return `<ul class="list">${a.slice(0, n).map(i => `<li><span class="e">${esc(trunc(i, 46))}</span><span class="pill">${esc(N[i].kind)}</span><span class="fine">${esc(trunc(N[i].file.replace(/^crates\//, ''), 36))}</span></li>`).join('') || '<li class="muted">Nothing.</li>'}</ul>${a.length > n ? `<p class="fine">and ${a.length - n} more</p>` : ''}`; }
+function renderPrev() {
+  const P = $('#prev'), c = conceptOf(S.cid); P.setAttribute('aria-busy', S.preview === 'loading');
+  if (!c) { P.innerHTML = '<h2>Preview</h2><p class="muted">Create a concept to preview which entities its tags would reach.</p>'; return; }
+  if (S.preview === 'loading') { P.innerHTML = '<h2>Preview</h2><div class="sk" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="muted">Evaluating rules over the workspace...</p>'; return; }
+  if (S.preview === 'error') { P.innerHTML = '<h2>Preview</h2><p class="err" role="alert">The preview failed: the index answered 503.</p><div class="row2"><button class="btn" type="button" data-act="retry" data-fk="retry">Retry</button></div>'; return; }
+  const cx = CX.C[c.id], t = S.tid && cx.tags.find(x => x.id === S.tid), rule = S.rid && t && t.rules.find(r => r.id === S.rid);
+  const inScope = ENT.filter(e => c.scope.includes(e.kind)).length, orph = D.manual.filter(m => !N[m.entity] && cx.tags.some(x => x.id === m.tag));
+  const bad = Object.values(CX.R).filter(x => x.err).length;
+  let h = `<h2>Preview</h2><p class="muted">${rule ? 'Rule ' + esc(ruleText(rule)) : t ? 'Tag ' + esc(t.name) : 'Concept ' + esc(c.name)}, ${plural(inScope, 'entity', 'entities')} in scope</p>`;
+  const ps = [...new Set(cx.tags.map(x => srcOf(c, x)).filter(Boolean))].filter(id => provState(id) !== 'ok');
+  ps.forEach(id => { const st = provState(id); h += `<p class="${st === 'failed' ? 'err' : 'warn'}">${esc(PLUG[id].name)} is ${st === 'failed' ? 'failed: its tags are stale' : st === 'disabled' ? 'disabled: its tags are not applied' : 'stale: recompute to refresh'}.</p>`; });
+  if (bad) h += `<p class="err">${plural(bad, 'rule is', 'rules are')} invalid and left out of this preview.</p>`;
+  if (rule) { const x = CX.R[rule.id]; h += x.err ? `<p class="err">${esc(x.err)}</p>` : `<div class="stat"><div><b>${x.ids.size}</b><span>entities matched by this rule</span></div></div>${sample(x.ids)}`; }
+  else if (t) { if (t.prov) h += `<p class="fine">Provided by ${esc(PLUG[srcOf(c, t)].name)}, computed ${esc(S.prov[srcOf(c, t)].last)}.</p>`; const holders = ENT.filter(e => cx.eff[e.id].some(v => v.t === t.id)), own = holders.filter(e => cx.eff[e.id].some(v => v.t === t.id && v.how !== 'inherited')), man = D.manual.filter(m => m.tag === t.id && N[m.entity]).length;
+    h += `<div class="stat"><div><b>${holders.length}</b><span>carry the tag</span></div><div><b>${own.length}</b><span>own (rule or manual)</span></div><div><b>${holders.length - own.length}</b><span>inherited</span></div><div><b>${man}</b><span>manual</span></div></div>
+      <h3>Sample</h3>${sample(own.map(e => e.id))}`; }
+  else h += `<div class="stat">${cx.tags.slice(0, 6).map(x => `<div><b>${Object.values(cx.eff).filter(v => v.some(y => y.t === x.id)).length}</b><span>${esc(trunc(x.name, 16))}</span></div>`).join('')}</div>${cx.tags.length > 6 ? `<p class="fine">${cx.tags.length - 6} more tags: select one to see its counts.</p>` : ''}`;
+  const cf = c.mode === 'exclusive' ? cx.conflicts.filter(k => !t || k.tags.includes(t.id)) : [];
+  h += `<h3>Conflicts (${cf.length})</h3>${cf.length ? `<ul class="list">${cf.slice(0, 4).map(k => `<li><span class="e">${esc(trunc(k.e, 40))}</span><span class="pill mid">matched by ${k.tags.map(id => esc(cx.tags.find(x => x.id === id).name) + (cx.tags.find(x => x.id === id).prov ? ' (plugin)' : '')).join(' + ')}</span></li>`).join('')}</ul><p class="fine">Winner: ${esc(cx.tags.find(x => x.id === cf[0].tags[0]).name)} (${cx.tags.some(x => x.prov && cf[0].tags.includes(x.id)) ? 'your rules beat plugin-provided tags' : 'first in list'}). Reorder tags or narrow a rule to resolve.</p>` : `<p class="fine">${c.mode === 'multi' ? 'Multi concept: overlaps are allowed.' : 'No entity is matched by several tags.'}</p>`}
+    <h3>Matched by no tag (${cx.none.length})</h3>${sample(cx.none, 3)}
+    <h3>Orphans (${orph.length})</h3>${orph.length ? `<p class="fine">Manual tags on entities that no longer exist.</p><button class="btn sm" type="button" data-act="clean" ${fk('clean')}>Clean up ${plural(orph.length, 'orphan', 'orphans')}</button>` : '<p class="fine">None.</p>'}`;
+  if (t) h += `<h3>Own vs inherited</h3><ul class="tree" aria-label="Entity tree for ${esc(t.name)}">${ENT.map(e => { const v = cx.eff[e.id].find(x => x.t === t.id), d = e.id.split('/').length - 1, ex = D.excl.some(x => x.tag === t.id && x.entity === e.id), out = !c.scope.includes(e.kind);
+    return `<li style="--d:${d}" class="${ex ? 'x' : ''} ${out ? 'o' : ''}">${v ? sw(t, v.how === 'inherited', 12) : '<span style="width:12px;display:inline-block">–</span>'}<span class="nm" title="${esc(e.id)}">${esc(e.name)}</span><span class="st">${out ? 'out of scope' : ex ? 'excluded' : v ? (v.how === 'inherited' ? 'inherited' : 'own, ' + v.how) : 'none'}</span></li>`; }).join('')}</ul>`;
+  P.innerHTML = h;
+}
+
+/* ---------- actions ---------- */
+const touch = () => { S.state = 'custom'; };
+const ruleOf = id => D.concepts.flatMap(c => c.tags).flatMap(t => t.rules).find(r => r.id === id);
+const tagIn = id => D.concepts.flatMap(c => c.tags).find(t => t.id === id);
+function moveRule(rid, d) { const t = D.concepts.flatMap(c => c.tags).find(t => t.rules.some(r => r.id === rid)), i = t.rules.findIndex(r => r.id === rid), j = i + d; if (j < 0 || j >= t.rules.length) return; [t.rules[i], t.rules[j]] = [t.rules[j], t.rules[i]]; }
+const ACT = {
+  selC: el => { S.cid = el.dataset.id; S.tid = null; S.rid = null; },
+  selT: el => { S.cid = el.dataset.id; S.tid = el.dataset.t; S.rid = null; },
+  addC: () => ask({ title: 'New concept', body: `<label class="field">Name<input type="text" name="name" required></label>`, ok: 'Create', run: f => { const n = f.get('name').trim(); if (!n) return 'Name is required.'; const id = nid('c'); D.concepts.push({ id, name: n, desc: '', scope: ['crate', 'module'], mode: 'multi', gen: null, tags: [] }); S.cid = id; S.tid = null; } }),
+  tpl: () => { D.concepts.push({ id: 'crate', name: 'Crate', desc: 'Which workspace member an entity belongs to.', scope: ['crate', 'module'], mode: 'exclusive', gen: { on: true, tpl: '{crate}' }, tags: [] }); S.cid = 'crate'; S.tid = null; toast('Created Crate concept with ' + CRATES.length + ' generated tags.'); },
+  delC: () => ask({ title: 'Delete concept?', body: `<p>Delete "${esc(conceptOf(S.cid).name)}" with its tags and rules? This is applied on Save.</p>`, ok: 'Delete', danger: true, run: () => { D.concepts = D.concepts.filter(c => c.id !== S.cid); } }),
+  addT: el => { const c = conceptOf(el.dataset.id); ask({ title: 'New tag in ' + esc(c.name), body: `<label class="field">Name<input type="text" name="name" required></label>`, ok: 'Create', run: f => { const n = f.get('name').trim(); if (!n) return 'Name is required.'; const k = c.tags.length + tagsOf(c).length; const t = T(nid('t'), n, 'h' + (k % 10), k % 6, '', []); c.tags.push(t); S.cid = c.id; S.tid = t.id; } }); },
+  delT: () => ask({ title: 'Delete tag?', body: `<p>Delete this tag, its rules and its manual assignments? Applied on Save.</p>`, ok: 'Delete', danger: true, run: () => { const c = conceptOf(S.cid); c.tags = c.tags.filter(t => t.id !== S.tid); D.manual = D.manual.filter(m => m.tag !== S.tid); D.excl = D.excl.filter(m => m.tag !== S.tid); S.tid = null; } }),
+  addR: () => ask({ title: 'Add rule', body: `<label class="field">Rule type<select name="type" id="dType">${Object.entries(RT).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>
+      <label class="field">Relation (only for "By relation")<select name="op"><option value="depends">depends on</option><option value="calledby">is called by</option></select></label>
+      <label class="field">Value<input type="text" name="arg" placeholder="model-lang-*"></label><p class="fine">Glob: * within a segment, ** across segments, {a,b} alternatives. Name: a regular expression. Kind: crate, module, type or function. Relation: crate or entity key.</p>`, ok: 'Add rule',
+    run: f => { const r = { id: nid('r'), type: f.get('type'), op: f.get('op'), arg: f.get('arg').trim(), on: true }, c = conceptOf(S.cid), x = evalRule(r, c.scope); if (x.err) return x.err; tagIn(S.tid).rules.push(r); } }),
+  rUp: el => moveRule(el.dataset.r, -1), rDown: el => moveRule(el.dataset.r, 1),
+  rDel: el => { const t = tagIn(S.tid); t.rules = t.rules.filter(r => r.id !== el.dataset.r); if (S.rid === el.dataset.r) S.rid = null; },
+  rPrev: el => { S.rid = S.rid === el.dataset.r ? null : el.dataset.r; },
+  addX: () => entityDialog('Exclude entity', 'Excluded entities and everything below them no longer carry this tag.', e => D.excl.push({ tag: S.tid, entity: e })),
+  addM: () => entityDialog('Assign entity', 'Manual assignment beats every rule.', e => D.manual.push({ tag: S.tid, entity: e })),
+  rmX: el => D.excl.splice(+el.dataset.i, 1), rmM: el => D.manual.splice(+el.dataset.i, 1),
+  clean: () => { const n = D.manual.filter(m => !N[m.entity]).length; ask({ title: 'Clean up orphans?', body: `<p>Remove ${plural(n, 'manual assignment', 'manual assignments')} that point to entities which no longer exist? Applied on Save.</p>`, ok: 'Clean up', run: () => { D.manual = D.manual.filter(m => N[m.entity]); } }); },
+  recompute: el => { const id = el.dataset.p; if (el.getAttribute('aria-disabled') === 'true') return; S.state = 'custom'; S.prov[id].status = 'running'; setTimeout(() => { S.prov[id] = { status: 'ok', last: 'just now', error: '' }; render(); toast(PLUG[id].name + ' recomputed.'); }, 1100); },
+  adopt: el => { const c0 = conceptOf(S.cid), t0 = tagIn(el.dataset.t), tgt = D.concepts.filter(c => !c.source);
+    ask({ title: 'Adopt as editable copy?', body: `<p>Creates your own tag from "${esc(t0.name)}". The ${plural(t0.prov.length, 'provided assignment', 'provided assignments')} become manual assignments (a snapshot). The plugin tag stays and keeps updating; yours does not.</p><label class="field">Put the copy in<select name="to">${tgt.map(c => `<option value="${esc(c.id)}" ${c.id === c0.id ? 'selected' : ''}>${esc(trunc(c.name, 40))}</option>`).join('')}</select></label><label class="field">Name<input type="text" name="name" value="${esc(t0.name)} (copy)"></label>`, ok: 'Adopt',
+      run: f => { const to = conceptOf(f.get('to')), n = f.get('name').trim(); if (!to) return 'Create a concept of your own first.'; if (!n) return 'Name is required.'; const t = T(nid('t'), n, t0.color, t0.pat, t0.desc, []); to.tags.push(t); t0.prov.filter(e => N[e] && to.scope.includes(N[e].kind)).forEach(e => D.manual.push({ tag: t.id, entity: e })); S.cid = to.id; S.tid = t.id; } }); },
+  retry: () => { S.preview = 'loading'; clearTimeout(S.timer); S.timer = setTimeout(() => { S.preview = 'ready'; S.state = 'default'; render(); }, 1200); },
+};
+function entityDialog(title, hint, fn) { const c = conceptOf(S.cid); ask({ title, body: `<p class="fine">${esc(hint)}</p><label class="field">Entity<select name="e">${ENT.filter(e => c.scope.includes(e.kind)).map(e => `<option value="${esc(e.id)}">${esc(trunc(e.id, 50))} (${e.kind})</option>`).join('')}</select></label>`, ok: 'Add', run: f => fn(f.get('e')) }); }
+const INP = {
+  cName: v => { conceptOf(S.cid).name = v; }, cDesc: v => { conceptOf(S.cid).desc = v; },
+  scope: (v, el) => { const c = conceptOf(S.cid); c.scope = el.checked ? [...c.scope, el.dataset.v] : c.scope.filter(k => k !== el.dataset.v); },
+  mode: (v, el) => { conceptOf(S.cid).mode = el.dataset.v; }, gen: (v, el) => { const c = conceptOf(S.cid); c.gen = el.checked ? { on: true, tpl: '{crate}' } : null; },
+  genTpl: v => { conceptOf(S.cid).gen.tpl = v || '{crate}'; },
+  tName: v => { tagIn(S.tid).name = v; }, tColor: v => { tagIn(S.tid).color = v; }, tPat: v => { tagIn(S.tid).pat = +v; }, tDesc: v => { tagIn(S.tid).desc = v; },
+  rType: (v, el) => { const r = ruleOf(el.dataset.r); r.type = v; r.arg = ''; }, rOp: (v, el) => { ruleOf(el.dataset.r).op = v; }, rArg: (v, el) => { ruleOf(el.dataset.r).arg = v; }, rOn: (v, el) => { ruleOf(el.dataset.r).on = el.checked; }, provOn: (v, el) => { D.providers[el.dataset.p].enabled = el.checked; },
+};
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; ACT[el.dataset.act](el); if (!dlg.open) { if (!['selC', 'selT', 'rPrev', 'retry', 'recompute'].includes(el.dataset.act)) touch(); render(); } });
+document.addEventListener('input', e => { const el = e.target.closest('[data-in]'); if (!el) return; INP[el.dataset.in](el.value, el); touch(); const full = ['scope', 'mode', 'gen', 'rType', 'rOn', 'tColor', 'tPat'].includes(el.dataset.in); render(); if (!full) return; });
+/* dialogs: native <dialog> gives Escape-to-close and a focus trap; focus returns to the opener by key */
+const dlg = $('#dlg'); let opener = null;
+function ask({ title, body, ok, danger, run }) {
+  opener = document.activeElement?.dataset?.fk || null;
+  dlg.innerHTML = `<form method="dialog"><h2 id="dt">${title}</h2>${body}<p class="err" id="derr" role="alert" hidden></p><div class="acts"><button class="btn" value="cancel" formnovalidate ${fk('d-cancel')}>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" value="ok" ${fk('d-ok')}>${ok}</button></div></form>`;
+  const f = dlg.querySelector('form'); f.onsubmit = e => { if (e.submitter?.value !== 'ok') return; e.preventDefault(); const msg = run(new FormData(f)); if (msg) { const m = $('#derr'); m.textContent = msg; m.hidden = false; return; } touch(); dlg.close('ok'); };
+  dlg.showModal(); (dlg.querySelector('input,select') || dlg.querySelector('[data-fk=d-ok]')).focus();
+}
+dlg.addEventListener('close', () => { render(); const el = opener && document.querySelector(`[data-fk="${CSS.escape(opener)}"]`); (el && !el.disabled ? el : document.querySelector('[data-fk^="c-"]'))?.focus(); });
+document.addEventListener('click', e => { const t = e.target.closest('[data-toast]'); if (t) { e.preventDefault(); toast(t.dataset.toast); } });
+$('#save').onclick = () => { SAVED = JSON.parse(JSON.stringify(D)); toast('Saved (mock): would write files under .fluid/.'); render(); };
+$('#discard').onclick = () => ask({ title: 'Discard unsaved changes?', body: '<p>Every edit since the last save is lost.</p>', ok: 'Discard', danger: true, run: () => { D = JSON.parse(JSON.stringify(SAVED)); } });
+$('#theme').onclick = () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; render(); };
+
+/* ---------- mock states ---------- */
+function setState(s) {
+  clearTimeout(S.timer); S.consumers = CONSUMERS; S.prov = { 'plugin.analysis': { status: 'ok', last: '4 minutes ago', error: '' } }; D = seed(); SAVED = JSON.parse(JSON.stringify(D)); Object.assign(S, { state: s, cid: 'layer', tid: 'language', rid: null, preview: 'ready', narrow: false, reduce: false, long: false });
+  const lay = () => D.concepts[0], tg = id => lay().tags.find(t => t.id === id);
+  if (s === 'empty') { D.concepts = []; D.manual = []; D.excl = []; SAVED = JSON.parse(JSON.stringify(D)); }
+  if (s === 'invalid') { const t = tg('language'); t.rules.push({ id: nid('r'), on: true, op: 'depends', type: 'name', arg: '(extract' }, { id: nid('r'), on: true, op: 'depends', type: 'path', arg: 'crates/[model-*/src/**' }, { id: nid('r'), on: true, op: 'depends', type: 'crate', arg: 'model-lang-javascript' }); }
+  if (s === 'conflict') { S.tid = 'analysis'; tg('analysis').rules.push({ id: nid('r'), on: true, op: 'depends', type: 'path', arg: 'crates/model-lang-rust/**' }, { id: nid('r'), on: true, op: 'depends', type: 'path', arg: 'crates/model-mcp/src/tools.rs' }); }
+  if (s === 'loading') { S.preview = 'loading'; S.timer = setTimeout(() => { S.preview = 'ready'; S.state = 'default'; render(); toast('Preview loaded (resolves after 4 s).'); }, 4000); }
+  if (s === 'error') S.preview = 'error';
+  if (s === 'long') { S.long = true; lay().name = 'Architectural layer used for dependency direction checks across the whole workspace'; const t = tg('language'); t.name = 'Language front ends, parsers and incremental resolvers for every supported source language'; t.desc = 'A very long description that wraps over several lines to check that the editor, the list and the preview all cope without breaking their layout.';
+    t.rules[0].arg = 'model-lang-*-experimental-incremental-resolver-with-a-very-long-crate-name'; D.manual.push({ tag: 'language', entity: 'model-lang-rust/resolve/resolve_use' }); }
+  if (s === 'many') { S.cid = 'owner'; S.tid = 'team-ledger'; const o = D.concepts.find(c => c.id === 'owner'); for (let i = 0; i < 18; i++) { const n = ['ledger', 'billing', 'search', 'auth', 'infra', 'ml', 'ui', 'docs', 'legacy', 'security', 'perf', 'api', 'data', 'ops', 'release', 'qa', 'design', 'support'][i]; o.tags.push(T('team-' + n, 'Team ' + n, 'h' + (i % 10), i % 6, '', i % 3 === 0 ? [{ type: 'crate', arg: AL_N(i) }] : [])); } SAVED = JSON.parse(JSON.stringify(D)); }
+  if (s === 'pfailed') { S.cid = 'plugin.analysis:hotspot'; S.tid = 'plugin.analysis:hotspot/churn'; S.prov['plugin.analysis'] = { status: 'failed', last: 'yesterday 14:02', error: 'The plugin exited with code 1: out of memory while loading the index.' }; }
+  if (s === 'pstale') { S.cid = 'plugin.analysis:hotspot'; S.tid = 'plugin.analysis:hotspot/churn'; S.prov['plugin.analysis'] = { status: 'stale', last: '3 days ago', error: '' }; }
+  if (s === 'pdisabled') { S.cid = 'plugin.analysis:hotspot'; S.tid = 'plugin.analysis:hotspot/churn'; D.providers['plugin.analysis'].enabled = false; SAVED = JSON.parse(JSON.stringify(D)); }
+  if (s === 'narrow') S.narrow = true;
+  if (s === 'reduced') { S.reduce = true; }
+  if (s === 'keyboard') toast('Keyboard-only: Tab through the list, editor and preview; Escape closes dialogs; focus stays on the control you used.');
+  render(); if (s === 'keyboard') document.querySelector('[data-fk="t-language"]')?.focus();
+}
+const AL_N = i => CRATES[i % CRATES.length];
+let tt = 0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3400); }
+$('#state').onchange = e => setState(e.target.value);
+render();
+</script>
+</body></html>
