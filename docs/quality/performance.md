@@ -9,6 +9,7 @@ record the result in the PR.
 | --- | --- | --- |
 | Cached Structure matrix API p95 | < 20 ms | local smoke on a cached generation |
 | Structure classify + matrix + graph, full Model | < 150 ms (measured ~32 ms) | `cargo bench -p fluid-index --bench structure_matrix` |
+| Architectural map: tree build per generation / one answer (`tags.map`) | < 150 ms / < 20 ms (measured ~3.6 ms / 0.5 to 2 ms on 14k entities) | `cargo bench -p fluid-index --bench tags_map` |
 | Incremental Model update, one file | < 2 s | `cargo test -p fluid-index --release measure_on_this_repository -- --ignored --nocapture` |
 | Cold server start, small repo | < 150 ms | `hyperfine ./target/release/fluid-server --check` |
 | First contentful paint, local | < 300 ms | Playwright trace, throttled CPU 4× |
