@@ -6,6 +6,7 @@ mod chat;
 mod edit;
 mod forge;
 mod general;
+mod inspect;
 mod ledger;
 mod model;
 mod now;
@@ -115,6 +116,7 @@ pub(crate) fn api(state: AppState) -> Router {
             "/chat/sessions/{id}",
             get(chat::get).patch(chat::rename).delete(chat::delete),
         )
+        .route("/inspect", get(inspect::inspect))
         .route("/model/status", get(model::status))
         .route("/model/analysis", get(model::analysis))
         .route("/model/refresh", post(model::refresh))

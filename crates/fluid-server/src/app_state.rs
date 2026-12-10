@@ -61,6 +61,8 @@ pub(crate) struct Inner {
     pub(crate) structure: Arc<crate::structure_service::StructureService>,
     /// The on-demand AI review (#319): its cache, run slot and cancel switch.
     pub(crate) ai_review: Arc<crate::ai_review::AiReviewService>,
+    /// `/api/inspect` answers by (generation, key) (ADR-0067).
+    pub(crate) inspect: crate::inspect_service::InspectCache,
 }
 
 impl AppState {
@@ -197,6 +199,7 @@ impl AppState {
             model,
             structure,
             ai_review: ai_review.clone(),
+            inspect: crate::inspect_service::InspectCache::default(),
         });
         ai_review.attach(Arc::downgrade(&inner));
         Ok(Self { inner })

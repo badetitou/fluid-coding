@@ -108,4 +108,5 @@ export * from './pairing';
 export * from './review-tabs';
 export * from './marketplace';
 export * from './model';
+export * from './inspect';
 export * from './structure';

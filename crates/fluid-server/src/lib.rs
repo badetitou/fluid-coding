@@ -26,6 +26,7 @@ mod chat_sessions;
 mod demo;
 mod error;
 mod forge;
+mod inspect_service;
 mod marketplace;
 mod model_service;
 mod pairing;

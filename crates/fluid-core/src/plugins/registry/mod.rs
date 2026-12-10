@@ -1,4 +1,5 @@
 mod error;
+mod inspect;
 mod installed;
 mod manifest;
 #[cfg(test)]
@@ -8,6 +9,7 @@ mod view;
 use std::sync::Arc;
 
 pub use error::*;
+pub use inspect::*;
 pub use installed::parse_installed_manifest;
 pub use manifest::*;
 pub use view::*;

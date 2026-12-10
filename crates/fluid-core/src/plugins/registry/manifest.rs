@@ -127,6 +127,9 @@ pub struct PluginManifest {
     pub slots: Vec<String>,
     #[serde(default = "current_contract_version")]
     pub contract_version: u32,
+    /// Entity sections this plugin contributes to `/api/inspect` (ADR-0067).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inspect: Option<super::InspectCapability>,
 }
 
 fn current_contract_version() -> u32 {
@@ -174,6 +177,9 @@ impl PluginManifest {
                 &self.id,
                 "contractVersion must be positive",
             ));
+        }
+        if let Some(inspect) = &self.inspect {
+            inspect.validate(&self.id)?;
         }
         Ok(())
     }

@@ -27,6 +27,7 @@ pub(crate) fn ai_review_manifest() -> PluginManifest {
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        inspect: None,
     }
 }
 

@@ -1,0 +1,62 @@
+{
+  "header": {
+    "key": "rust:fluid_core::sessions::rotate",
+    "name": "rotate",
+    "kind": "function",
+    "container": [
+      "fluid_core",
+      "sessions"
+    ],
+    "file": "crates/fluid-core/src/sessions.rs",
+    "line": 42
+  },
+  "sections": [
+    {
+      "id": "edges",
+      "title": "Callers and callees",
+      "source": "model",
+      "state": "ready",
+      "data": {
+        "view": "table",
+        "columns": [
+          "Direction",
+          "Entity",
+          "Kind"
+        ],
+        "rows": [
+          [
+            "caller",
+            "start",
+            "function"
+          ]
+        ],
+        "shown": 1,
+        "total": 1,
+        "scope": "direct calls"
+      }
+    },
+    {
+      "id": "placement",
+      "title": "Placement",
+      "source": "structure",
+      "state": "failed",
+      "problem": {
+        "code": "structure_failed",
+        "message": "the rules are invalid"
+      },
+      "data": null
+    },
+    {
+      "id": "extra",
+      "title": "Extra",
+      "source": "other",
+      "state": "unsupported",
+      "problem": {
+        "code": "kind_unsupported",
+        "message": "not for functions"
+      },
+      "data": null
+    }
+  ],
+  "generation": "model:3"
+}
