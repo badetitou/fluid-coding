@@ -1,5 +1,5 @@
 import { TagSwatch } from './TagBadge';
-import { changeChip, childrenOf, stateOf, tagLabel, type MapData, type MapNode } from './model';
+import { changeChip, childrenOf, stateOf, type MapData, type MapNode } from './model';
 
 interface ListProps {
   map: MapData;
@@ -20,11 +20,16 @@ function Row({ node, level, children, list }: RowProps) {
   const { map, showChanges, selected, onSelect, onToggle } = list;
   const tagMode = map.mode === 'tag';
   const state = stateOf(node, tagMode);
-  const label = node.kind === 'tag' ? tagLabel(node.name) : node.name;
+  const label = node.name;
   const chip = changeChip(node, tagMode, showChanges) ?? (showChanges && node.changed ? 'Δ changed' : null);
   const below = children.get(node.key) ?? [];
   return (
-    <li role="treeitem" aria-level={level} aria-expanded={state === 'leaf' ? undefined : state === 'open'} aria-selected={selected === node.key}>
+    <li
+      role="treeitem"
+      aria-level={level}
+      aria-expanded={state === 'leaf' ? undefined : state === 'open'}
+      aria-selected={selected === node.key}
+    >
       <div className="map-row">
         {state === 'leaf' ? (
           <span className="map-row-gap" />

@@ -100,7 +100,7 @@ pub(crate) async fn resolve(
         )));
     }
     let root = tags::project_root(&state).await?;
-    let computed = tags::computed(&state, &root).await?;
+    let computed = tags::computed(&state.inner.model, &root).await?;
     Ok(Json(TagResolveResponse {
         generation: computed.generation.clone(),
         tags: computed.resolution.select(&request.keys),
@@ -110,7 +110,7 @@ pub(crate) async fn resolve(
 /// `GET /api/tags/report`: counts, conflicts, unmatched entities, rule outcomes and orphans.
 pub(crate) async fn report(State(state): State<AppState>) -> Result<Json<TagReport>, ApiError> {
     let root = tags::project_root(&state).await?;
-    let computed = tags::computed(&state, &root).await?;
+    let computed = tags::computed(&state.inner.model, &root).await?;
     Ok(Json(build_report(&computed.input(), &computed.resolution)))
 }
 
@@ -120,7 +120,7 @@ pub(crate) async fn preview(
     Json(request): Json<TagPreviewRequest>,
 ) -> Result<Json<RulePreview>, ApiError> {
     let root = tags::project_root(&state).await?;
-    let computed = tags::computed(&state, &root).await?;
+    let computed = tags::computed(&state.inner.model, &root).await?;
     let facts = computed.facts.clone();
     let preview = tokio::task::spawn_blocking(move || {
         preview_rule(&request.spec, &request.scope, &facts, PREVIEW_SAMPLE)

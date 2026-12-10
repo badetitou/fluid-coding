@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TagRef } from '@fluid-coding/contracts';
+import type { Tag, TagCatalog, TagRef } from '@fluid-coding/contracts';
 import {
   badgeSegments,
   buildRequest,
@@ -7,6 +7,8 @@ import {
   childrenOf,
   edgeWidth,
   legendOf,
+  lookOf,
+  looksOf,
   mapSummary,
   nodeLabel,
   reconcileSelection,
@@ -20,6 +22,7 @@ import {
   tagsSummary,
   toggled,
   truncate,
+  withLabels,
   type MapData,
   type MapNode,
 } from './model';
@@ -166,7 +169,7 @@ describe('labels', () => {
     expect(nodeLabel(node('m', { size: 2 }), false, false)).toBe('▾ m');
     expect(nodeLabel(node('f', { changed: true, changedCount: 1 }), false, true)).toBe('Δ f');
     expect(nodeLabel(node('f', { changed: true, changedCount: 1 }), false, false)).toBe('f');
-    expect(nodeLabel(node('tag:a:x', { name: 'a:x', size: 3 }), true, false)).toBe('x\n3 entities');
+    expect(nodeLabel(node('tag:a:x', { name: 'Layer: X', size: 3 }), true, false)).toBe('Layer: X\n3 entities');
   });
 
   it('chips a container with its change count, collapsed or open, and never a leaf', () => {
@@ -223,5 +226,53 @@ describe('badge geometry', () => {
   it('gives a tag a CSS-safe pattern id that differs per tag', () => {
     expect(tagPatternId('crate:a')).toMatch(/^map-pt-[0-9a-z]+$/);
     expect(tagPatternId('crate:a')).not.toBe(tagPatternId('crate:b'));
+  });
+});
+
+describe('real tag looks', () => {
+  const defined = (id: string, name: string, color: string, pattern: number): Tag => ({
+    id,
+    conceptId: 'layer',
+    name,
+    color,
+    pattern,
+    description: '',
+    rules: [],
+    generated: false,
+  });
+  const catalog = {
+    definitions: { version: 1, concepts: [], tags: [defined('domain', 'Domain', 'domain', 2)], assignments: [], exclusions: [], providers: [] },
+    generatedTags: [defined('crate:core', 'core', 'h3', 1)],
+    providedConcepts: [],
+    providedTags: [defined('churn', 'High churn', 'hotspot', 4)],
+    providers: [],
+    consumers: [],
+    crates: [],
+  } as TagCatalog;
+  const looks = looksOf(catalog);
+
+  it('takes name, colour token and pattern from the tag definitions, generated and provided included', () => {
+    expect(lookOf(looks, 'domain')).toEqual({ label: 'Domain', color: 'var(--tag-domain)', pattern: 2 });
+    expect(lookOf(looks, 'crate:core').label).toBe('core');
+    expect(lookOf(looks, 'churn').pattern).toBe(4);
+  });
+
+  it('keeps a stable hash look for a tag with no definition, such as the untagged group', () => {
+    expect(lookOf(looks, 'untagged').label).toBe('Untagged');
+    expect(lookOf(looks, 'untagged')).toEqual(lookOf(looks, 'untagged'));
+  });
+
+  it('names tag boxes after their tag, and leaves a containment map alone', () => {
+    const tagNode = node('tag:domain', { name: 'domain', kind: 'tag', tags: [tag('domain')] });
+    const tagged: MapData = { mode: 'tag', nodes: [tagNode], edges: [], roots: [], changedRoots: [], capped: false };
+    expect(withLabels(tagged, looks).nodes[0]?.name).toBe('Domain');
+    const contained: MapData = { ...tagged, mode: 'containment' };
+    expect(withLabels(contained, looks)).toBe(contained);
+  });
+
+  it('labels the legend and the badge summary with the tag names', () => {
+    const nodes = [node('a', { tags: [tag('domain')] })];
+    expect(legendOf(nodes, looks).map((entry) => entry.label)).toEqual(['Domain']);
+    expect(tagsSummary([tag('domain', 'inherited')], looks)).toBe('Domain (inherited)');
   });
 });

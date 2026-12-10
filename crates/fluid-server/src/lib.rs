@@ -28,6 +28,7 @@ mod error;
 mod forge;
 mod inspect_service;
 mod marketplace;
+mod model_follow;
 mod model_service;
 mod pairing;
 mod plugin_registry;
@@ -48,6 +49,7 @@ mod tags;
 mod tags_map_service;
 #[cfg(test)]
 mod tags_map_service_tests;
+mod tags_map_source;
 mod telemetry;
 mod time;
 mod verify;

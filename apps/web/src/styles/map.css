@@ -1,10 +1,10 @@
-/* Architectural map (ADR-0081). Tokens only; transform and opacity for motion. Tag colours are hues set
-   per element (`--tag-h`) and resolved per colour scheme with light-dark(), so every theme reads. */
+/* Architectural map (ADR-0081). Tokens only; transform and opacity for motion. Tag colours are CSS colours set
+   per element (`--tag-c`): a `--tag-*` token of the tag definition, so every theme reads. */
 .map-page { max-width: none; gap: 12px; min-width: 0; }
 .map-summary, .map-fine { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .map-defs { position: absolute; width: 0; height: 0; }
-.tag-fill { fill: light-dark(hsl(var(--tag-h) 62% 34%), hsl(var(--tag-h) 72% 66%)); }
-.tag-stroke { stroke: light-dark(hsl(var(--tag-h) 62% 34%), hsl(var(--tag-h) 72% 66%)); }
+.tag-fill { fill: var(--tag-c); }
+.tag-stroke { stroke: var(--tag-c); }
 .tag-mark { stroke: var(--bg-2); fill: var(--bg-2); opacity: 0.85; }
 .map-swatch { flex: none; vertical-align: middle; }
 

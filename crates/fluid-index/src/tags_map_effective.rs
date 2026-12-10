@@ -10,6 +10,7 @@ use crate::{tags_map_graph::MapGraph, tags_map_source::TagSource};
 pub(crate) struct Effective<'a> {
     graph: &'a MapGraph,
     own: HashMap<String, Vec<TagRef>>,
+    inherits: bool,
     memo: HashMap<u32, Vec<TagRef>>,
 }
 
@@ -30,6 +31,7 @@ impl<'a> Effective<'a> {
         Self {
             graph,
             own: source.resolve(&keys),
+            inherits: source.inherits(),
             memo: HashMap::new(),
         }
     }
@@ -41,7 +43,7 @@ impl<'a> Effective<'a> {
         let graph = self.graph;
         let current = &graph.nodes[node as usize];
         let mut tags = self.own.get(&current.key).cloned().unwrap_or_default();
-        if let Some(parent) = current.parent {
+        if let (true, Some(parent)) = (self.inherits, current.parent) {
             for tag in self.of(parent) {
                 if !tags.iter().any(|known| known.tag_id == tag.tag_id) {
                     tags.push(TagRef {

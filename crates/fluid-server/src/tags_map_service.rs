@@ -8,17 +8,17 @@ use std::{collections::HashMap, sync::Arc};
 
 use fluid_core::{
     AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest,
-    CURRENT_CONTRACT_VERSION, PluginHost, PluginKind, PluginManifest, PluginPermission,
-    PluginRuntime, StructureProblem, StructureState, TagsMapRequest, TagsMapResponse,
-    analysis_result as result,
+    CURRENT_CONTRACT_VERSION, PluginConsumes, PluginHost, PluginKind, PluginManifest,
+    PluginPermission, PluginRuntime, StructureProblem, StructureState, TagsMapRequest,
+    TagsMapResponse, analysis_result as result,
 };
-use fluid_index::{
-    ChangeCounts, CrateTagSource, MapGraph, TagSource, structure_header, tags_map_answer,
-    tags_map_changes,
-};
+use fluid_index::{ChangeCounts, MapGraph, structure_header, tags_map_answer, tags_map_changes};
 use tokio::sync::Mutex;
 
-use crate::model_service::{ModelService, Shared, Snapshot};
+use crate::{
+    model_service::{ModelService, Shared, Snapshot},
+    tags_map_source::source_for,
+};
 
 /// Id of the built-in map plugin.
 pub(crate) const TAGS_PLUGIN_ID: &str = "tags";
@@ -36,7 +36,7 @@ pub(crate) fn tags_manifest() -> PluginManifest {
         entry: "fluid-index".into(),
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: Vec::new(),
-        consumes: Vec::new(),
+        consumes: vec![PluginConsumes::Tags],
         inspect: None,
         contract_version: CURRENT_CONTRACT_VERSION,
     }
@@ -54,8 +54,6 @@ struct Cache {
 pub(crate) struct TagsMapPlugin {
     model: Arc<ModelService>,
     cache: Mutex<Cache>,
-    /// Where tags come from. Swap in the project tag service here (ADR-0081).
-    source: Arc<dyn TagSource + Send + Sync>,
 }
 
 impl TagsMapPlugin {
@@ -63,7 +61,6 @@ impl TagsMapPlugin {
         Self {
             model,
             cache: Mutex::default(),
-            source: Arc::new(CrateTagSource),
         }
     }
 
@@ -154,11 +151,15 @@ impl TagsMapPlugin {
             };
             return Self::header_only(StructureState::Failed, &generation, Some(problem));
         };
+        // Resolved per request: the resolution is cached per (generation, tag edit), so a change to
+        // the tag definitions shows on the next map without touching the graph cache above.
+        let root = self.model.tags_root();
+        let source = source_for(&self.model, root.as_deref()).await;
         tags_map_answer(
             &graph,
             &request,
             &changes,
-            self.source.as_ref(),
+            source.as_ref(),
             &generation,
             languages,
         )

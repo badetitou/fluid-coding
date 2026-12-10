@@ -24,6 +24,8 @@ mod settings;
 mod setup;
 mod structure;
 mod tags;
+#[cfg(test)]
+mod tags_map_tests;
 mod tags_providers;
 #[cfg(test)]
 mod tags_providers_tests;

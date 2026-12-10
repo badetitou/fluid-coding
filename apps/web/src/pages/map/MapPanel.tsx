@@ -1,11 +1,13 @@
 import { TagSwatch } from './TagBadge';
-import { panelRows, tagLabel, type MapNode } from './model';
+import { lookOf, panelRows, type MapNode } from './model';
+import { useTagLooks } from './TagLooksContext';
 
 /**
  * The selected entity. A placeholder for the Inspector built in badetitou/fluid-coding#322: it shows key,
  * kind, file and tags, and nothing else. It is a live region, so a selection is announced.
  */
 export function MapPanel({ node }: { node: MapNode | null }) {
+  const looks = useTagLooks();
   return (
     <aside className="map-panel" aria-label="Selected entity (placeholder)" aria-live="polite" data-empty={node === null}>
       <div>
@@ -18,7 +20,7 @@ export function MapPanel({ node }: { node: MapNode | null }) {
         </>
       ) : (
         <>
-          <h2>{node.kind === 'tag' ? tagLabel(node.name) : node.name}</h2>
+          <h2>{node.name}</h2>
           <dl className="map-kv">
             {panelRows(node).map((row) => (
               <div key={row.label}>
@@ -34,7 +36,7 @@ export function MapPanel({ node }: { node: MapNode | null }) {
               {node.tags.map((tag) => (
                 <li key={tag.tagId}>
                   <TagSwatch tag={tag} />
-                  <b>{tagLabel(tag.tagId)}</b>
+                  <b>{lookOf(looks, tag.tagId).label}</b>
                   <span className="map-fine">{tag.origin === 'inherited' ? 'inherited' : `own, ${tag.origin}`}</span>
                 </li>
               ))}

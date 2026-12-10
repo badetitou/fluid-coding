@@ -4,6 +4,7 @@ import { mapStylesheet, readTokens } from './cyStyle';
 import { fitView, placeOverlay, softenEdges } from './cyView';
 import { drawMap } from './elements';
 import type { MapData } from './model';
+import { useTagLooks } from './TagLooksContext';
 
 export interface CyScene {
   map: MapData;
@@ -34,6 +35,7 @@ export function useCytoscape(
   const cyRef = useRef<cytoscape.Core | null>(null);
   const [version, setVersion] = useState(0);
   const [failed, setFailed] = useState(false);
+  const looks = useTagLooks();
   const latest = useRef({ handlers, scene });
   latest.current = { handlers, scene };
 
@@ -74,7 +76,10 @@ export function useCytoscape(
       })
       .catch(() => setFailed(true));
     const watch = new MutationObserver(() => setVersion((value) => value + 1));
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    watch.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
     const resize = () => cyRef.current?.resize();
     window.addEventListener('resize', resize);
     return () => {
@@ -92,7 +97,7 @@ export function useCytoscape(
     const cy = cyRef.current;
     if (!cy) return;
     const tokens = readTokens();
-    const { elements, positions } = drawMap(map, showChanges, tokens.scheme === 'light' ? 'light' : 'dark');
+    const { elements, positions } = drawMap(map, showChanges, tokens.scheme === 'light' ? 'light' : 'dark', looks);
     const before = new Map(cy.nodes().map((node) => [node.id(), { ...node.position() }]));
     for (const element of elements) {
       const start = before.get(String(element.data.id)) ?? before.get(String(element.data.parent));
@@ -117,14 +122,17 @@ export function useCytoscape(
       if (overlay.current) placeOverlay(cy, overlay.current);
     });
     layout.run();
-  }, [version, map, showChanges, reducedMotion, overlay]);
+  }, [version, map, showChanges, reducedMotion, overlay, looks]);
 
   useEffect(() => {
     if (cyRef.current) applySelection(cyRef.current, scene.selected);
   }, [scene.selected, version, map]);
 
   const fit = useCallback(() => {
-    cyRef.current?.animate({ fit: { eles: cyRef.current.elements(), padding: 36 } }, { duration: latest.current.scene.reducedMotion ? 0 : 250 });
+    cyRef.current?.animate(
+      { fit: { eles: cyRef.current.elements(), padding: 36 } },
+      { duration: latest.current.scene.reducedMotion ? 0 : 250 },
+    );
   }, []);
   return { failed, fit };
 }

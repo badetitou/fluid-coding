@@ -16,7 +16,10 @@ use fluid_core::{ProvidedSet, TagDefinitions, TagFacts, TagInput, TagResolution,
 pub(crate) use providers::{provided_sets, provider_ids, recompute, statuses};
 pub(crate) use store::{Refusal, mutate_defs, project_root, read_defs, replace_defs};
 
-use crate::{AppState, error::ApiError, model_service::Snapshot};
+use crate::{
+    error::ApiError,
+    model_service::{ModelService, Snapshot},
+};
 
 /// Everything resolved for one Model generation.
 pub(crate) struct Computed {
@@ -72,8 +75,8 @@ fn cached(root: &Path, generation: &str) -> Option<Arc<Computed>> {
 
 /// The tags of every entity of the current Model generation, computed once per (generation, edit).
 /// A Model that is not ready is a typed refusal: there is nothing to resolve against.
-pub(crate) async fn computed(state: &AppState, root: &Path) -> Result<Arc<Computed>, ApiError> {
-    let (generation, index) = match state.inner.model.snapshot().await {
+pub(crate) async fn computed(model: &ModelService, root: &Path) -> Result<Arc<Computed>, ApiError> {
+    let (generation, index) = match model.snapshot().await {
         Snapshot::Ready { generation, index } => (generation, index),
         Snapshot::Indexing { .. } => {
             return Err(

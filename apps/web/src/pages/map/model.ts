@@ -1,10 +1,4 @@
-import type {
-  TagRef,
-  TagsMapMode,
-  TagsMapNode,
-  TagsMapRequest,
-  TagsMapResponse,
-} from '@fluid-coding/contracts';
+import type { TagCatalog, TagRef, TagsMapMode, TagsMapNode, TagsMapRequest, TagsMapResponse } from '@fluid-coding/contracts';
 
 // Pure view logic of the architectural map (ADR-0081). The server decides the nodes, the containment, the
 // lifted edges and their weights; this file only turns the answer into what the page draws and reads.
@@ -66,11 +60,7 @@ export function childrenOf(nodes: readonly MapNode[]): Map<string, MapNode[]> {
 }
 
 /** `selected` when it is still drawn, else its nearest drawn container from the previous map, else none. */
-export function reconcileSelection(
-  selected: string | null,
-  previous: readonly MapNode[],
-  next: readonly MapNode[],
-): string | null {
+export function reconcileSelection(selected: string | null, previous: readonly MapNode[], next: readonly MapNode[]): string | null {
   if (selected === null) return null;
   const now = byKey(next);
   if (now.has(selected)) return selected;
@@ -98,6 +88,54 @@ export function tagLabel(tagId: string): string {
   return cut >= 0 && cut < tagId.length - 1 ? tagId.slice(cut + 1) : tagId;
 }
 
+/** How one tag is drawn: its name, a CSS colour and the pattern cue (never colour alone). */
+export interface TagLook {
+  label: string;
+  /** A CSS colour: the theme token of the tag definition, or a hash hue for a tag with no definition. */
+  color: string;
+  pattern: number;
+}
+export type TagLooks = ReadonlyMap<string, TagLook>;
+
+/** The look of every tag the catalog knows: the user's, the generated and the provided ones. */
+export function looksOf(catalog: TagCatalog): TagLooks {
+  const all = [...catalog.generatedTags, ...catalog.definitions.tags, ...catalog.providedTags];
+  return new Map(
+    all.map((tag) => [
+      tag.id,
+      {
+        label: tag.name,
+        color: `var(--tag-${tag.color})`,
+        pattern: tag.pattern,
+      },
+    ]),
+  );
+}
+
+/** The look of `tagId`; a tag without a definition (`untagged`, a removed tag) keeps a stable hash look. */
+export function lookOf(looks: TagLooks, tagId: string): TagLook {
+  const known = looks.get(tagId);
+  if (known) return known;
+  const { hue, pattern } = tagStyle(tagId);
+  return {
+    label: tagLabel(tagId),
+    color: `light-dark(hsl(${hue} 62% 34%), hsl(${hue} 72% 66%))`,
+    pattern,
+  };
+}
+
+/** The map with tag nodes named after their tag definition (the server names them by id). */
+export function withLabels(map: MapData, looks: TagLooks): MapData {
+  if (map.mode !== 'tag') return map;
+  return {
+    ...map,
+    nodes: map.nodes.map((node) => ({
+      ...node,
+      name: lookOf(looks, node.tags[0]?.tagId ?? node.name).label,
+    })),
+  };
+}
+
 function hash(text: string): number {
   let value = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
@@ -111,7 +149,10 @@ export const PATTERNS = 6;
 /** One colour and one pattern per tag id, the same wherever and whenever the tag is drawn. */
 export function tagStyle(tagId: string): { hue: number; pattern: number } {
   const value = hash(tagId);
-  return { hue: (value * 137) % 360, pattern: Math.floor(value / 360) % PATTERNS };
+  return {
+    hue: (value * 137) % 360,
+    pattern: Math.floor(value / 360) % PATTERNS,
+  };
 }
 
 /** An SVG-safe id of the fill pattern of a tag. */
@@ -141,7 +182,10 @@ export interface Segments {
 
 /** At most three tags on a badge, the rest counted. */
 export function badgeSegments(tags: readonly TagRef[]): Segments {
-  return { shown: tags.slice(0, MAX_BADGE_TAGS), more: Math.max(0, tags.length - MAX_BADGE_TAGS) };
+  return {
+    shown: tags.slice(0, MAX_BADGE_TAGS),
+    more: Math.max(0, tags.length - MAX_BADGE_TAGS),
+  };
 }
 
 /** Hollow (inherited) tags are drawn as a ring; every other origin is filled. */
@@ -150,9 +194,9 @@ export function isHollow(tag: TagRef): boolean {
 }
 
 /** Words for a screen reader and for the legend: colour is never the only carrier. */
-export function tagsSummary(tags: readonly TagRef[]): string {
+export function tagsSummary(tags: readonly TagRef[], looks: TagLooks = new Map()): string {
   if (tags.length === 0) return 'No tags';
-  return tags.map((tag) => `${tagLabel(tag.tagId)} (${isHollow(tag) ? 'inherited' : 'own'})`).join(', ');
+  return tags.map((tag) => `${lookOf(looks, tag.tagId).label} (${isHollow(tag) ? 'inherited' : 'own'})`).join(', ');
 }
 
 export interface LegendEntry {
@@ -162,13 +206,17 @@ export interface LegendEntry {
 }
 
 /** The tags drawn now with how many nodes carry each, most used first. */
-export function legendOf(nodes: readonly MapNode[]): LegendEntry[] {
+export function legendOf(nodes: readonly MapNode[], looks: TagLooks = new Map()): LegendEntry[] {
   const counts = new Map<string, number>();
   for (const node of nodes) {
     for (const tag of node.tags) counts.set(tag.tagId, (counts.get(tag.tagId) ?? 0) + 1);
   }
   return [...counts]
-    .map(([tagId, count]) => ({ tagId, label: tagLabel(tagId), count }))
+    .map(([tagId, count]) => ({
+      tagId,
+      label: lookOf(looks, tagId).label,
+      count,
+    }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
@@ -190,7 +238,7 @@ export function stateOf(node: MapNode, tagMode: boolean): NodeState {
 
 /** The text drawn in the box: a state glyph, a Δ for a changed leaf, then the cut name. */
 export function nodeLabel(node: MapNode, tagMode: boolean, showChanges: boolean): string {
-  if (tagMode) return `${truncate(tagLabel(node.name))}\n${plural(node.size, 'entity', 'entities')}`;
+  if (tagMode) return `${truncate(node.name)}\n${plural(node.size, 'entity', 'entities')}`;
   const state = stateOf(node, false);
   const glyph = state === 'open' ? '▾ ' : state === 'collapsed' ? '▸ ' : '';
   const delta = showChanges && state === 'leaf' && node.changed ? 'Δ ' : '';

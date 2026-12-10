@@ -21,6 +21,13 @@ pub const CRATE_CONCEPT: &str = "crate";
 pub trait TagSource {
     /// For each key that has tags, its tags. A key without tags is absent from the answer.
     fn resolve(&self, keys: &[&str]) -> HashMap<String, Vec<TagRef>>;
+
+    /// Whether the map adds the tags of a node's containers as `inherited`. A source that already
+    /// resolves inheritance and exclusions (the project tag service) answers `false`, so an excluded
+    /// tag is not given back by the container.
+    fn inherits(&self) -> bool {
+        true
+    }
 }
 
 /// Temporary source: a workspace crate carries its own `crate:<name>` tag, so every entity inside it

@@ -1,6 +1,7 @@
 import type cytoscape from 'cytoscape';
 import { boxSize, layoutMap, type Point } from './layout';
-import { edgeWidth, nodeLabel, stateOf, tagColor, type MapData } from './model';
+import { resolveColor } from './cssColor';
+import { edgeWidth, lookOf, nodeLabel, stateOf, tagColor, type MapData, type TagLooks } from './model';
 
 export interface Drawing {
   elements: cytoscape.ElementDefinition[];
@@ -8,8 +9,14 @@ export interface Drawing {
   positions: Map<string, Point>;
 }
 
+/** The colour of a tag box: the tag definition's colour as the browser resolves it, else a hash hue. */
+function tagBoxColor(tagId: string, scheme: 'light' | 'dark', looks: TagLooks): string {
+  const defined = looks.has(tagId) ? resolveColor(lookOf(looks, tagId).color) : null;
+  return defined ?? tagColor(tagId, scheme);
+}
+
 /** What Cytoscape is given for one answer: the boxes (nested through `parent`), the edges and where the leaves go. */
-export function drawMap(map: MapData, showChanges: boolean, scheme: 'light' | 'dark'): Drawing {
+export function drawMap(map: MapData, showChanges: boolean, scheme: 'light' | 'dark', looks: TagLooks = new Map()): Drawing {
   const tagMode = map.mode === 'tag';
   const sizes = new Map(map.nodes.map((node) => [node.key, boxSize(node, tagMode, showChanges)]));
   const positions = layoutMap(map, (node) => sizes.get(node.key) ?? { w: 0, h: 0 });
@@ -31,7 +38,7 @@ export function drawMap(map: MapData, showChanges: boolean, scheme: 'light' | 'd
         parent: node.parent,
         w: sizes.get(node.key)?.w,
         h: sizes.get(node.key)?.h,
-        color: tagMode ? tagColor(node.name, scheme) : undefined,
+        color: tagMode ? tagBoxColor(node.tags[0]?.tagId ?? node.name, scheme, looks) : undefined,
       },
       classes: classes.join(' '),
       position: start ? { ...start } : undefined,

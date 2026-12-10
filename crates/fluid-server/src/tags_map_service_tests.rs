@@ -120,7 +120,8 @@ async fn crates_are_boxes_with_lifted_relations_and_an_edit_reads_as_changed() {
         .await
         .map
         .expect("map");
-    assert_eq!(tagged.nodes.len(), 2);
+    // No tag file: every entity is untagged.
+    assert_eq!(tagged.nodes.len(), 1);
     assert!(tagged.nodes.iter().all(|node| node.kind == "tag"));
 
     // An uncommitted edit of `build` reaches the next generation as a changed entity, once.

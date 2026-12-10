@@ -13,7 +13,7 @@ use fluid_core::{AnalysisError, ModelAnalysis, ModelState, ModelStatus, Project,
 use fluid_index::{ModelError, ModelIndex, ModelOptions};
 use tokio::sync::Mutex;
 
-use crate::AppState;
+pub(crate) use crate::model_follow::{follow_project, start};
 
 fn not_ready(message: &str) -> AnalysisError {
     AnalysisError::NotReady {
@@ -40,6 +40,8 @@ pub(crate) enum Snapshot {
 #[derive(Default)]
 pub(crate) struct ModelService {
     slot: Mutex<Slot>,
+    /// Where `.fluid/` lives (the workspace root); the map reads its tags from there.
+    tags_root: StdMutex<Option<PathBuf>>,
 }
 
 #[derive(Default)]
@@ -94,6 +96,18 @@ fn failed(code: &str, message: String, generation: u64) -> ModelStatus {
 }
 
 impl ModelService {
+    /// Sets the directory holding `.fluid/tags.json`; `None` falls back to the Model root.
+    pub(crate) fn set_tags_root(&self, root: Option<PathBuf>) {
+        *self.tags_root.lock().unwrap_or_else(|p| p.into_inner()) = root;
+    }
+
+    pub(crate) fn tags_root(&self) -> Option<PathBuf> {
+        self.tags_root
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+
     /// Starts building the Model of `root`, replacing whatever was current. Returns at once.
     pub(crate) async fn activate(
         self: &Arc<Self>,
@@ -263,38 +277,5 @@ fn model_error(error: ModelError) -> AnalysisError {
     AnalysisError::Internal {
         code: Some(error.code()),
         message: error.to_string(),
-    }
-}
-
-/// Points the Model at the active project's checkout, or clears it in demo mode.
-pub(crate) async fn follow_project(state: &AppState, project: &Project, demo_mode: bool) {
-    let settings_root = (!demo_mode).then(|| crate::plugin_registry::plugin_root(project));
-    state.inner.structure.follow(settings_root).await;
-    let workspace = if demo_mode {
-        None
-    } else {
-        state.repository().await.ok()
-    };
-    match workspace {
-        Some(workspace) => {
-            let root = project_root(project);
-            state.inner.model.activate(root, workspace).await
-        }
-        None => state.inner.model.deactivate().await,
-    }
-}
-
-/// Server start: build the Model of the active project, if one is configured.
-pub(crate) async fn start(state: &AppState) {
-    let project = {
-        let projects = state.inner.projects.read().await;
-        projects
-            .is_configured()
-            .then(|| projects.active())
-            .flatten()
-    };
-    match project {
-        Some(project) => follow_project(state, &project, false).await,
-        None => state.inner.model.deactivate().await,
     }
 }
