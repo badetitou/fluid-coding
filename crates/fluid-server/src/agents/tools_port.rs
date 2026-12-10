@@ -68,6 +68,8 @@ pub(crate) fn pharo_manifest() -> PluginManifest {
         permissions: vec![PluginPermission::ProcessSpawn],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
+        inspect: None,
     }
 }
 

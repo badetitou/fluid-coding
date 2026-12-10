@@ -15,6 +15,8 @@ fn builtin() -> PluginManifest {
         permissions: Vec::new(),
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
+        inspect: None,
     }
 }
 
@@ -488,4 +490,77 @@ fn remove_builtin_drops_only_builtins() {
     assert!(!registry.remove_builtin("opencode"), "already gone");
     assert!(!registry.remove_builtin("extra"), "installed stays");
     assert_eq!(registry.ids(PluginKind::Analysis), ["extra"]);
+}
+
+#[test]
+fn consumes_tags_is_optional_unique_and_read_from_json() {
+    assert!(
+        !builtin().consumes(PluginConsumes::Tags),
+        "absent means not consumed"
+    );
+    let manifest: PluginManifest = serde_json::from_str(
+        r#"{"id":"x","label":"X","kind":"analysis","version":"1","consumes":["tags"]}"#,
+    )
+    .expect("manifest");
+    assert!(manifest.consumes(PluginConsumes::Tags));
+    assert!(manifest.validate().is_ok());
+    let twice = PluginManifest {
+        consumes: vec![PluginConsumes::Tags, PluginConsumes::Tags],
+        ..builtin()
+    };
+    assert!(twice.validate().is_err());
+    let bad = serde_json::from_str::<PluginManifest>(
+        r#"{"id":"x","label":"X","kind":"analysis","version":"1","consumes":["secrets"]}"#,
+    );
+    assert!(bad.is_err(), "an unknown service is refused");
+}
+
+fn section(id: &str, kinds: Option<Vec<&str>>) -> InspectSectionDecl {
+    InspectSectionDecl {
+        id: id.into(),
+        title: "Title".into(),
+        kinds: kinds.map(|kinds| kinds.into_iter().map(String::from).collect()),
+    }
+}
+
+fn with_sections(sections: Vec<InspectSectionDecl>) -> PluginManifest {
+    PluginManifest {
+        inspect: Some(InspectCapability { sections }),
+        ..builtin()
+    }
+}
+
+#[test]
+fn inspect_sections_validate_ids_titles_and_kinds() {
+    let ok = with_sections(vec![
+        section("edges", None),
+        section("a_b-1", Some(vec!["method"])),
+    ]);
+    assert!(ok.validate().is_ok());
+    assert!(builtin().inspect.is_none(), "the field is optional");
+    for bad in [
+        vec![section("edges", None), section("edges", None)],
+        vec![section("Edges", None)],
+        vec![section("", None)],
+        vec![section("_x", None)],
+        vec![section("a", Some(vec![]))],
+        vec![section("a", Some(vec![" "]))],
+        vec![InspectSectionDecl {
+            title: " ".into(),
+            ..section("a", None)
+        }],
+    ] {
+        assert!(with_sections(bad.clone()).validate().is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn inspect_reads_from_json_and_filters_by_kind() {
+    let manifest: PluginManifest = serde_json::from_str(
+        r#"{"id":"x","label":"X","kind":"analysis","version":"1","inspect":{"sections":[{"id":"s","title":"S","kinds":["method"]},{"id":"t","title":"T"}]}}"#,
+    )
+    .expect("manifest");
+    let sections = manifest.inspect.expect("inspect").sections;
+    assert!(sections[0].applies_to("method") && !sections[0].applies_to("struct"));
+    assert!(sections[1].applies_to("anything"));
 }

@@ -96,6 +96,30 @@ the process once); a plugin that does not answer stays unbound. These are the na
 
 The kernel serves it at `GET /api/analysis/{id}/{result}` as that `{ state, data }` object.
 
+### Entity sections: `analysis/inspect` (optional, ADR-0067)
+
+A plugin that declares `inspect: { sections: [{ id, title, kinds? }] }` in its manifest is asked for those
+sections by `GET /api/inspect?key=<entity key>`, one `analysis/inspect` call per section and entity. A
+plugin without the field is never asked; a section is asked only for entity kinds in `kinds` (absent: all).
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"analysis/inspect","params":{
+  "section":"kinds","key":"model rust . . src/`lib.rs`/a().","kind":"function",
+  "root":"/work/repo","generation":"model:2","modelSnapshot":"/work/repo/.fluid-coding/cache/model/snapshot-...json"}}
+{"jsonrpc":"2.0","id":2,"result":{"state":"ready","data":{"view":"metrics","items":[]}}}
+```
+
+- Params: `section` (a declared id), `key` and `kind` (the entity), `root`, `generation` (the Model
+  generation the answer must describe) and `modelSnapshot` (the same file as for `analysis/run`; inline in
+  the WASM runtime). The kernel does not call while the Model is indexing or failed, nor when the Model
+  moved past `generation`: that section is `failed` (`model_not_ready`, `model_failed`, `model_changed`).
+- Answer `{ state, data }`: `state` is `ready` (`data` is one of the display shapes below), `failed` or
+  `unsupported` (`data` may be `{ code, message }`, which becomes the section's `problem`; default code
+  `inspect_failed`). Any other state is `process_bad_result`.
+- Same handshake, limits, timeout and error codes as `analysis/run` (see "Limits and errors"). A failure of
+  the call (timeout, crash, bad line, JSON-RPC error) is that section's `failed` with the code of the
+  table; "method not found" is `unsupported` (`inspect_unsupported`). It never fails the endpoint.
+
 ### Display shapes (optional)
 
 `data` is yours. To get a good rendering without shipping code, answer one of these shapes; the web's
@@ -233,6 +257,21 @@ code above; a Forge failure is a `ForgeError::Failed` carrying the redacted mess
   runs go once older than 60 s.
 - **Change set.** When git cannot report the status of a checkout, the call fails; it does not send an
   empty `changedPaths`.
+
+## Tags
+
+([ADR-0070](../decisions/ADR-0070-tag-manager.md)) Tags are a project service. An Analysis plugin takes part
+in two independent ways:
+
+- **Consume.** Declare `"consumes": ["tags"]` in the manifest (next to `permissions`). The Tags page lists
+  the plugins that did; a plugin that did not is not offered tags.
+- **Provide.** List the result `tags.provide` in `analysis/results` (the full name is `<id>.tags.provide`).
+  The kernel calls it on "Recompute" and expects `state: "ready"` and
+  `data: { "provided": [{ "concept": "hotspot", "tag": "churn", "entities": ["<Model entity key>"],
+  "conceptName"?, "scope"?: ["function"], "mode"?: "multi", "name"?, "color"?, "pattern"?, "description"? }] }`.
+  Ids are namespaced by the plugin id, the tags are read-only, and they rank below the user's manual
+  assignments and rules. A failed or invalid answer keeps the previous tags and marks the provider failed;
+  the plugin's other results are not affected.
 
 ## Writing a plugin
 

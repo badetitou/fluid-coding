@@ -253,3 +253,45 @@ answers the same body. The client never sends a hash or a time (unknown fields a
 
 Errors: `409 revision_conflict` (body: `error`, `code`, `state` = the current state), `422 path_not_in_change`,
 `500 review_state_unsupported` (file written by a newer version, left untouched).
+
+## Tags
+
+Status: proposed ([ADR-0070](../decisions/ADR-0070-tag-manager.md)). Rust: `crates/fluid-core/src/tags/`;
+zod: `packages/contracts/src/tags.ts`; shared fixture: `fixtures/contracts/tags.json`.
+
+- `TagRef { tagId, conceptId, origin }` is the type other code reads; `origin` is `own` (manual), `inherited`,
+  `rule` or `provided`. `Tag` and `TagConcept` describe the vocabulary; an entity is its Model entity key.
+- Stored in `.fluid/tags.json` (`TagDefinitions`): concepts, tags with rules, manual `assignments`,
+  `exclusions` and provider switches. Generated and provided tags are never stored.
+- Provided tags come from the analysis result `tags.provide`: `{ "provided": [{ "concept", "tag", "entities":
+  [key], "conceptName"?, "scope"?, "mode"?, "name"?, "color"?, "pattern"?, "description"? }] }`; ids become
+  `<plugin>:<concept>` and `<plugin>:<concept>/<tag>`.
+- A plugin opts in to tags with the manifest field `"consumes": ["tags"]`.
+- Routes: `GET`/`PUT /api/tags` (a refused save is 422 `tags_invalid` with every `TagError`),
+  `POST /api/tags/resolve`, `GET /api/tags/report`, `POST /api/tags/preview`, `POST /api/tags/assignments`,
+  `POST /api/tags/adopt`, `GET /api/tags/providers`, `PUT /api/tags/providers/{id}`,
+  `POST /api/tags/providers/{id}/recompute`.
+## Inspect an entity
+
+ADR-0067. `GET /api/inspect?key=<entity key>` answers what is known about one Model entity (any kind,
+containers included). Rust: `InspectResponse` (`fluid-core`, `inspect_view.rs`); zod: `inspectResponseSchema`;
+fixture: `fixtures/contracts/inspect.json`.
+
+```json
+{ "header": { "key": "…", "name": "rotate", "kind": "function", "container": ["fluid_core", "sessions"],
+              "file": "crates/fluid-core/src/sessions.rs", "line": 42 },
+  "sections": [{ "id": "edges", "title": "Callers and callees", "source": "model", "state": "ready",
+                 "data": { "view": "table", "columns": ["…"], "rows": [], "shown": 0, "total": 0 } }],
+  "generation": "model:3" }
+```
+
+- Sections follow plugin manifest order. A plugin declares them in its manifest:
+  `inspect: { sections: [{ id, title, kinds? }] }` (ids unique per plugin, lowercase, digits, `-`, `_`;
+  `kinds` non-empty strings when present; absent means every kind).
+- A section is `ready` (with `data`, an ADR-0066 display shape), `failed` or `unsupported` (both with
+  `problem: { code, message }` and `data: null`). A section failure never fails the endpoint.
+- Errors: `404 entity_not_found` (key not in the Model), `409 model_indexing`, `503 model_failed`. The route
+  never waits for a build. Answers are cached by `(generation, key)`.
+- Built-in sections: `model/edges` (callers and callees, a capped `table`, 25 rows per direction, `shown` and
+  `total` counted) and `structure/placement` (layer, domain, cell as `metrics`; `unsupported` with
+  `not_placed` for an entity Structure placed in no cell).

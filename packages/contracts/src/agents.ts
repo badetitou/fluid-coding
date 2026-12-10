@@ -64,6 +64,14 @@ export const pluginManifestSchema = z.object({
   permissions: pluginPermissionsSchema.default([]),
   slots: pluginSlotsSchema.default([]),
   contractVersion: contractVersionSchema,
+  /** Entity sections the plugin contributes to /api/inspect (ADR-0067). */
+  inspect: z
+    .object({
+      sections: z.array(
+        z.object({ id: nonBlank, title: nonBlank, kinds: z.array(nonBlank).min(1).optional() }),
+      ),
+    })
+    .optional(),
 });
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 

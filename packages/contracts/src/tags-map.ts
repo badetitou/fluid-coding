@@ -1,18 +1,13 @@
 import { z } from 'zod';
 import type { TagsMapRequest, TagsMapResponse } from './generated';
 import { structureStateSchema } from './structure';
+import { tagRefSchema } from './tags';
 
 // Wire shapes of POST /api/analysis/tags/map (ADR-0081). The Rust structs in fluid-core (tags_map.rs)
 // are the source; ts-rs generates the declarations in ./generated, and these schemas validate what the
 // server sends and must stay assignable to them.
 
 const count = z.number().int().nonnegative();
-
-export const tagRefSchema = z.object({
-  tagId: z.string().min(1),
-  conceptId: z.string().min(1),
-  origin: z.enum(['own', 'inherited', 'rule', 'provided']),
-});
 
 export const tagsMapModeSchema = z.enum(['containment', 'tag']);
 
@@ -54,8 +49,6 @@ export const tagsMapRequestSchema = z.object({
 }) satisfies z.ZodType<TagsMapRequest>;
 
 export type {
-  TagOrigin,
-  TagRef,
   TagsMap,
   TagsMapEdge,
   TagsMapMode,

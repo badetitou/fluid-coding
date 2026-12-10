@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { EmptyState } from '../../components/EmptyState';
+import { openEntityMenu } from '../../inspector';
 import { ViewShell } from '../../components/view/ViewShell';
 import { GraphCanvas } from './GraphCanvas';
 import { GraphSidebar } from './GraphSidebar';
@@ -82,6 +83,10 @@ export function GraphView({ graph, matrix, impact }: ViewProps) {
           onPickNode={(node) => pickNode(node, false)}
           onPickBox={pickBox}
           onHover={setHover}
+          onContextNode={(node, at) => {
+            const key = model.nodes[node]?.key;
+            if (key) openEntityMenu(key, at);
+          }}
         />
         <GraphSidebar
           model={model}

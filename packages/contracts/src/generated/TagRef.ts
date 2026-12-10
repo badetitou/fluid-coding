@@ -2,14 +2,6 @@
 import type { TagOrigin } from "./TagOrigin";
 
 /**
- * One tag on one entity.
+ * A tag on an entity, and why. The shared type other code reads.
  */
-export type TagRef = { 
-/**
- * Stable id of the tag, `<concept>:<name>` (`crate:model-core`).
- */
-tagId: string, 
-/**
- * The concept the tag belongs to (`crate`, `layer`, ...).
- */
-conceptId: string, origin: TagOrigin, };
+export type TagRef = { tagId: string, conceptId: string, origin: TagOrigin, };

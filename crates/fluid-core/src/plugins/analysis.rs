@@ -8,8 +8,9 @@ use std::{fmt, future::Future, pin::Pin};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ModelAnalysis, ModelState, ModelStatus, PluginManifest, ReviewState, StructureGraphResponse,
-    StructureImpactResponse, StructureMatrixResponse, StructureState, TagsMapResponse,
+    InspectFuture, InspectSectionAnswer, InspectSectionRequest, ModelAnalysis, ModelState,
+    ModelStatus, PluginManifest, ReviewState, StructureGraphResponse, StructureImpactResponse,
+    StructureMatrixResponse, StructureState, TagsMapResponse,
 };
 
 /// Result names the built-in analyses offer. A name is `<analysis id>.<result>`.
@@ -23,7 +24,7 @@ pub mod analysis_result {
     pub const AI_REVIEW_FINDINGS: &str = "ai-review.findings";
 }
 
-/// Where a result stands. Every analysis reports the first four states; `idle` and `running` are only
+/// Where a result stands. Every analysis reports the first four; `idle` and `running` are only
 /// those of an on-demand analysis (see [`AnalysisPort::on_demand`]): it runs when the reviewer asks.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -244,6 +245,13 @@ pub trait AnalysisPort: Send + Sync {
     /// project's); `false` when none was running.
     fn cancel(&self) -> CancelFuture<'_> {
         Box::pin(async { false })
+    }
+
+    /// One entity section the manifest's `inspect` field declares (ADR-0067). The default refuses.
+    fn inspect_section<'a>(&'a self, request: InspectSectionRequest) -> InspectFuture<'a> {
+        let message = format!("section `{}` is not offered", request.section);
+        let answer = InspectSectionAnswer::unsupported("inspect_unsupported", message);
+        Box::pin(async move { answer })
     }
 
     /// Brings the plugin's view of the checkout up to date; a new generation only when it changed.

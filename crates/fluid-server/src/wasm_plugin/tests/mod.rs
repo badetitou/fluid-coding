@@ -2,6 +2,7 @@
 //! with `bash fixtures/wasm/build.sh`) and small hand-written WAT modules for every limit and refusal.
 
 mod analysis_tests;
+mod inspect_tests;
 mod module_tests;
 mod route_tests;
 

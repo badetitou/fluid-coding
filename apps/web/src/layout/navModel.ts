@@ -27,6 +27,7 @@ export const settingsItem: NavItem = { to: '/settings', label: 'Settings', mark:
 /** Rarely used destinations, grouped under the More item. */
 export function moreItems(): NavItem[] {
   return [
+    { to: '/tags', label: 'Tags', mark: 'tags' },
     { to: '/plugins', label: 'Plugins', mark: 'plugins' },
     { to: '/map', label: 'Map', mark: 'structure' },
   ];
@@ -34,7 +35,7 @@ export function moreItems(): NavItem[] {
 
 /** True when the route belongs to a More destination, so the More item shows as current. */
 export function isMoreRoute(pathname: string): boolean {
-  return ['/plugins', '/map'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  return ['/tags', '/plugins', '/map'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
 }
 
 /** Old object-type routes and where they now live; the query string is kept so scopes survive. */

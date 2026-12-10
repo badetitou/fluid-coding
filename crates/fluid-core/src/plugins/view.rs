@@ -168,6 +168,8 @@ fn builtin_reading(
         permissions: Vec::new(),
         slots: vec![REVIEW_TAB_SLOT.into()],
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
+        inspect: None,
     }
 }
 

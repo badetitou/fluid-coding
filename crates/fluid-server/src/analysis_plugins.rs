@@ -7,8 +7,9 @@ use std::sync::Arc;
 use axum::response::{IntoResponse, Response};
 use fluid_core::{
     AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest,
-    CURRENT_CONTRACT_VERSION, PluginHost, PluginKind, PluginManifest, PluginPermission,
-    PluginRuntime, analysis_result as result,
+    CURRENT_CONTRACT_VERSION, InspectCapability, InspectFuture, InspectSectionAnswer,
+    InspectSectionDecl, InspectSectionRequest, PluginHost, PluginKind, PluginManifest,
+    PluginPermission, PluginRuntime, analysis_result as result,
 };
 
 use crate::{
@@ -44,6 +45,14 @@ pub(crate) fn model_manifest() -> PluginManifest {
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
+        consumes: Vec::new(),
+        inspect: Some(InspectCapability {
+            sections: vec![InspectSectionDecl {
+                id: "edges".into(),
+                title: "Callers and callees".into(),
+                kinds: None,
+            }],
+        }),
     }
 }
 
@@ -71,6 +80,10 @@ impl AnalysisPort for ModelPlugin {
                 _ => Err(unknown(MODEL_PLUGIN_ID, request)),
             }
         })
+    }
+
+    fn inspect_section<'a>(&'a self, request: InspectSectionRequest) -> InspectFuture<'a> {
+        Box::pin(crate::inspect_service::model_section(&self.model, request))
     }
 
     fn refresh(&self) -> AnalysisFuture<'_> {
@@ -104,6 +117,18 @@ impl AnalysisPort for StructurePlugin {
             result::STRUCTURE_GRAPH.into(),
             result::STRUCTURE_IMPACT.into(),
         ]
+    }
+
+    fn inspect_section<'a>(&'a self, request: InspectSectionRequest) -> InspectFuture<'a> {
+        Box::pin(async move {
+            match request.section.as_str() {
+                "placement" => self.structure.inspect_placement(&self.model, request).await,
+                other => InspectSectionAnswer::unsupported(
+                    "inspect_unsupported",
+                    format!("no section `{other}`"),
+                ),
+            }
+        })
     }
 
     fn run<'a>(&'a self, request: AnalysisRequest) -> AnalysisFuture<'a> {

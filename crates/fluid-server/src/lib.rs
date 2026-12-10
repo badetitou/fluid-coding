@@ -26,6 +26,7 @@ mod chat_sessions;
 mod demo;
 mod error;
 mod forge;
+mod inspect_service;
 mod marketplace;
 mod model_service;
 mod pairing;
@@ -43,6 +44,7 @@ mod setup;
 mod structure_service;
 #[cfg(test)]
 mod structure_service_tests;
+mod tags;
 mod tags_map_service;
 #[cfg(test)]
 mod tags_map_service_tests;

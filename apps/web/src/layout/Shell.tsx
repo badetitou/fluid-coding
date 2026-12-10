@@ -7,6 +7,7 @@ import {
 import { IntakeProvider } from '../components/agent/IntakeProvider';
 import { AttachmentsProvider } from '../components/agent/AttachmentsProvider';
 import { focusAfterClose } from '../components/agent/intakeModel';
+import { InspectorHost } from '../inspector';
 import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
@@ -70,6 +71,7 @@ export function Shell() {
               <StatusBar />
             </div>
           </div>
+          <InspectorHost />
         </IntakeProvider>
       </AttachmentsProvider>
     </WorkspaceProvider>

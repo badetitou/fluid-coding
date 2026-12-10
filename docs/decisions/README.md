@@ -18,6 +18,7 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0013](./ADR-0013-plugin-delivery-tiers.md) | Plugins ship as web, WASM or native Rust with one manifest (WASM tier superseded by 0064) | accepted |
 | [0060](./ADR-0060-plugin-marketplace.md) | Plugin marketplace: a plain-file catalog, checksum-verified installs, `.fluid/plugins.json` | proposed |
 | [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol | accepted |
+| [0070](./ADR-0070-tag-manager.md) | Tag manager: project-level tags in `.fluid/tags.json`, resolved in Rust, plugins opt in | proposed |
 | [0057](./ADR-0057-project-mcp-servers-in-session-new.md) | A project's MCP servers are declared in ACP `session/new` | proposed |
 | [0034](./ADR-0034-generated-contracts.md) | TypeScript contracts are generated from Rust wire structs (ts-rs) | proposed |
 | [0010](./ADR-0010-rust-core-wasm.md) | Rust backend, pure core that compiles to wasm32, FAF budgets | accepted |
@@ -46,6 +47,7 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0066](./ADR-0066-review-plugin-contract.md) | Review plugin contract: result shapes, review input, built-in first | accepted |
 | [0068](./ADR-0068-remove-review-scope-bar.md) | The Review page has no scope bar | accepted |
 | [0069](./ADR-0069-shell-resolves-attachment-paths.md) | The native shell resolves attachment paths | proposed |
+| [0067](./ADR-0067-inspect-entity.md) | Inspect an entity: one kernel endpoint, sections contributed by plugins | proposed |
 | [0035](./ADR-0035-task-intake-chat.md) | Task intake: explain an issue to the agent, then create it | accepted |
 | [0045](./ADR-0045-streamed-task-intake.md) | Task intake runs durably in the background and streams | accepted |
 | [0051](./ADR-0051-intake-questions-in-contract.md) | Task intake asks questions in the reply contract | proposed |

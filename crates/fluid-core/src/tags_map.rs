@@ -2,39 +2,12 @@
 //!
 //! The map draws Model entities as nested boxes. The server picks the visible entities from the roots
 //! and the expanded keys, lifts every relation to that level and sums its weight, so the client only
-//! renders. `TagRef` is the shared shape of a tag on an entity; the project tag service fills it, until
-//! then a temporary source derives the crate tag only. TypeScript is generated from these structs.
+//! renders. `TagRef` (from `tags`) is the shared shape of a tag on an entity; the project tag service will fill it,
+//! until then a temporary source derives the crate tag only. TypeScript is generated from these structs.
 
 use serde::{Deserialize, Serialize};
 
-use crate::StructureHeader;
-
-/// How a tag came to be on an entity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub enum TagOrigin {
-    /// Assigned to this very entity.
-    Own,
-    /// Carried down from a containing entity.
-    Inherited,
-    /// Assigned by an automatic rule.
-    Rule,
-    /// Computed by a plugin.
-    Provided,
-}
-
-/// One tag on one entity.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub struct TagRef {
-    /// Stable id of the tag, `<concept>:<name>` (`crate:model-core`).
-    pub tag_id: String,
-    /// The concept the tag belongs to (`crate`, `layer`, ...).
-    pub concept_id: String,
-    pub origin: TagOrigin,
-}
+use crate::{StructureHeader, TagRef};
 
 /// What the map groups by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -36,6 +36,8 @@ pub(crate) fn tags_manifest() -> PluginManifest {
         entry: "fluid-index".into(),
         permissions: vec![PluginPermission::WorkspaceRead],
         slots: Vec::new(),
+        consumes: Vec::new(),
+        inspect: None,
         contract_version: CURRENT_CONTRACT_VERSION,
     }
 }

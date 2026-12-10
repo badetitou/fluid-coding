@@ -262,6 +262,8 @@ fn manifest(id: &str, kind: PluginKind) -> PluginManifest {
         permissions: Vec::new(),
         slots: Vec::new(),
         contract_version: 1,
+        consumes: Vec::new(),
+        inspect: None,
     }
 }
 
