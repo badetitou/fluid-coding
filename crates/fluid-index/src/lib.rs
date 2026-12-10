@@ -40,6 +40,9 @@ pub use push::DEFAULT_BASE;
 pub use workspace_git::{GIT_WORKSPACE_ID, GitWorkspace, git_workspace_manifest};
 pub use worktree_list::linked_task_key;
 mod error;
+mod inspect;
+#[cfg(test)]
+mod inspect_tests;
 mod model_analysis;
 mod model_git;
 mod model_index;

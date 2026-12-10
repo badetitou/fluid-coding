@@ -212,6 +212,7 @@ pub fn forge_manifest(kind: ForgeKind) -> PluginManifest {
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
         consumes: Vec::new(),
+        inspect: None,
     }
 }
 

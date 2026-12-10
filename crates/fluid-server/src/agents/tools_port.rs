@@ -69,6 +69,7 @@ pub(crate) fn pharo_manifest() -> PluginManifest {
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
         consumes: Vec::new(),
+        inspect: None,
     }
 }
 

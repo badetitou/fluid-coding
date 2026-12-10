@@ -19,7 +19,12 @@ kernel's limits can be tested:
   echo        answers the run with its cwd, its argv (MODE onwards) and REF_EXTRA from its env
   flaky-handshake  answers the handshake with another id once the file named by REF_FLAG exists
   hangresults answers the handshake, then never lists its results
-  unknown     answers `analysis/run` with "method not found"
+  unknown     answers `analysis/run` and `analysis/inspect` with "method not found"
+  inspectfail answers `analysis/inspect` with a `failed` state (the run still works)
+
+`analysis/inspect` (ADR-0067, entity sections): in ok mode it answers a `metrics` section about the
+entity asked (its key, kind and how many relations touch it); slow, huge, garbage, wrongid and crash
+misbehave as they do for the run.
 
 Display modes answer a ready or typed state with data of a given shape, for the web's `plugin-result`
 renderer (docs/contracts/process-plugins.md, "Display shapes"): failed, unsupported, indexing, empty,
@@ -154,6 +159,25 @@ def run(request):
         reply(request, report(request["params"]))
 
 
+def inspect(request):
+    params = request["params"]
+    if MODE in ("slow", "huge", "garbage", "wrongid", "crash", "unknown"):
+        run(request)
+    elif MODE == "inspectfail":
+        reply(request, {"state": "failed", "data": {"code": "ref_inspect_failed", "message": "the reference plugin was told to fail"}})
+    else:
+        with open(params["modelSnapshot"]) as snapshot:
+            model = json.load(snapshot)
+        touching = sum(1 for r in model["relations"] if params["key"] in json.dumps(r))
+        reply(request, {"state": "ready", "data": {"view": "metrics", "items": [
+            {"label": "Key", "value": params["key"]},
+            {"label": "Kind", "value": params["kind"]},
+            {"label": "Relations touching it", "value": touching},
+            {"label": "Section", "value": params["section"]},
+            {"label": "Generation", "value": params["generation"]},
+        ]}})
+
+
 for line in sys.stdin:
     if not line.strip():
         continue
@@ -167,5 +191,7 @@ for line in sys.stdin:
         reply(request, RESULTS)
     elif method == "analysis/run":
         run(request)
+    elif method == "analysis/inspect":
+        inspect(request)
     else:
         send({"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "unknown method " + str(method)}})

@@ -141,6 +141,31 @@ impl StructureService {
         })
     }
 
+    /// The `placement` inspect section of `key` (ADR-0067): the cell Structure placed it in.
+    pub(crate) async fn inspect_placement(
+        &self,
+        model: &ModelService,
+        request: fluid_core::InspectSectionRequest,
+    ) -> fluid_core::InspectSectionAnswer {
+        use fluid_core::{InspectSectionAnswer as Answer, InspectSectionState as State};
+        let analysis = match self.ready(model).await {
+            Ok(ready) if ready.generation == request.generation => ready.analysis,
+            Ok(_) => {
+                return Answer::refused(State::Failed, "model_changed", "the Model was rebuilt");
+            }
+            Err(header) => {
+                let code = header
+                    .problem
+                    .map_or("structure_not_ready".into(), |p| p.code);
+                return Answer::refused(State::Unsupported, &code, "Structure has no result yet");
+            }
+        };
+        match analysis.inspect_placement(&request.key) {
+            Some(data) => Answer::ready(data),
+            None => Answer::unsupported("not_placed", "Structure placed no cell on this entity"),
+        }
+    }
+
     pub(crate) async fn matrix(&self, model: &ModelService) -> StructureMatrixResponse {
         match self.ready(model).await {
             Ok(ready) => ready.analysis.matrix_response(),

@@ -22,6 +22,7 @@ impl AnalysisPort for Demo {
             slots: Vec::new(),
             contract_version: CURRENT_CONTRACT_VERSION,
             consumes: Vec::new(),
+            inspect: None,
         }
     }
 

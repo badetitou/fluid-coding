@@ -271,3 +271,27 @@ zod: `packages/contracts/src/tags.ts`; shared fixture: `fixtures/contracts/tags.
   `POST /api/tags/resolve`, `GET /api/tags/report`, `POST /api/tags/preview`, `POST /api/tags/assignments`,
   `POST /api/tags/adopt`, `GET /api/tags/providers`, `PUT /api/tags/providers/{id}`,
   `POST /api/tags/providers/{id}/recompute`.
+## Inspect an entity
+
+ADR-0067. `GET /api/inspect?key=<entity key>` answers what is known about one Model entity (any kind,
+containers included). Rust: `InspectResponse` (`fluid-core`, `inspect_view.rs`); zod: `inspectResponseSchema`;
+fixture: `fixtures/contracts/inspect.json`.
+
+```json
+{ "header": { "key": "…", "name": "rotate", "kind": "function", "container": ["fluid_core", "sessions"],
+              "file": "crates/fluid-core/src/sessions.rs", "line": 42 },
+  "sections": [{ "id": "edges", "title": "Callers and callees", "source": "model", "state": "ready",
+                 "data": { "view": "table", "columns": ["…"], "rows": [], "shown": 0, "total": 0 } }],
+  "generation": "model:3" }
+```
+
+- Sections follow plugin manifest order. A plugin declares them in its manifest:
+  `inspect: { sections: [{ id, title, kinds? }] }` (ids unique per plugin, lowercase, digits, `-`, `_`;
+  `kinds` non-empty strings when present; absent means every kind).
+- A section is `ready` (with `data`, an ADR-0066 display shape), `failed` or `unsupported` (both with
+  `problem: { code, message }` and `data: null`). A section failure never fails the endpoint.
+- Errors: `404 entity_not_found` (key not in the Model), `409 model_indexing`, `503 model_failed`. The route
+  never waits for a build. Answers are cached by `(generation, key)`.
+- Built-in sections: `model/edges` (callers and callees, a capped `table`, 25 rows per direction, `shown` and
+  `total` counted) and `structure/placement` (layer, domain, cell as `metrics`; `unsupported` with
+  `not_placed` for an entity Structure placed in no cell).

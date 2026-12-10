@@ -8,11 +8,13 @@
 //! | `module.rs`   | shared engine and epoch ticker; load, compile, import check, `WasmModule` |
 //! | `call.rs`     | one call: fresh `Store`, limits, ABI, typed failure classification      |
 //! | `analysis.rs` | `WasmAnalysis` over `AnalysisPort`, snapshot inline                     |
+//! | `inspect.rs`  | `analysis/inspect` (entity sections) over the same bounded call         |
 //! | `error.rs`    | `WasmError` and its stable `wasm_*` codes                               |
 
 mod analysis;
 mod call;
 pub(crate) mod error;
+mod inspect;
 mod module;
 mod spec;
 #[cfg(test)]

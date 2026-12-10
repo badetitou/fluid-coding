@@ -5,8 +5,8 @@
 use std::{sync::Arc, time::Duration};
 
 use fluid_core::{
-    AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest, PluginManifest,
-    ReviewState,
+    AnalysisError, AnalysisFuture, AnalysisOutput, AnalysisPort, AnalysisRequest, InspectFuture,
+    InspectSectionRequest, PluginManifest, ReviewState,
 };
 use serde::Serialize;
 use serde_json::{Value, json, value::RawValue};
@@ -32,10 +32,10 @@ const SLOT_WAIT: Duration = Duration::from_secs(5);
 static SLOTS: Semaphore = Semaphore::const_new(MAX_CALLS);
 
 pub(crate) struct WasmAnalysis {
-    manifest: PluginManifest,
+    pub(super) manifest: PluginManifest,
     module: WasmModule,
     results: Vec<String>,
-    model: Arc<ModelService>,
+    pub(super) model: Arc<ModelService>,
 }
 
 /// The params of `analysis/run`, as `process-plugins.md` names them, with the snapshot inline.
@@ -81,11 +81,31 @@ impl WasmAnalysis {
         })
     }
 
-    fn fail(&self, error: &WasmError) -> AnalysisError {
+    pub(super) fn fail(&self, error: &WasmError) -> AnalysisError {
         AnalysisError::Internal {
             code: Some(error.code()),
             message: format!("analysis `{}`: {error}", self.manifest.id),
         }
+    }
+
+    /// One bounded module call: waits for a free slot, runs the request on the blocking pool.
+    pub(super) async fn invoke(&self, bytes: Vec<u8>) -> Result<Value, WasmError> {
+        let slot = match timeout(SLOT_WAIT, SLOTS.acquire()).await {
+            Ok(Ok(permit)) => permit,
+            _ => return Err(WasmError::Busy { limit: MAX_CALLS }),
+        };
+        let module = self.module.clone();
+        tokio::task::spawn_blocking(move || {
+            // The slot is held until the module has answered or failed.
+            let _slot = slot;
+            module.rpc(CALL_ID, &bytes, module.limits())
+        })
+        .await
+        .unwrap_or_else(|error| {
+            Err(WasmError::Message(ProcessError::Io {
+                message: format!("the call stopped: {error}"),
+            }))
+        })
     }
 }
 
@@ -138,25 +158,16 @@ impl AnalysisPort for WasmAnalysis {
                 Exported::NotReady(output) => return Ok(output),
             };
             let bytes = run_request(&request, &export).await?;
-            let slot = match timeout(SLOT_WAIT, SLOTS.acquire()).await {
-                Ok(Ok(permit)) => permit,
-                _ => return Err(self.fail(&WasmError::Busy { limit: MAX_CALLS })),
-            };
-            let module = self.module.clone();
-            let answered = tokio::task::spawn_blocking(move || {
-                // The slot is held until the module has answered or failed.
-                let _slot = slot;
-                module.rpc(CALL_ID, &bytes, module.limits())
-            })
-            .await
-            .unwrap_or_else(|error| {
-                Err(WasmError::Message(ProcessError::Io {
-                    message: format!("the call stopped: {error}"),
-                }))
-            });
-            let reply = answered.map_err(|error| self.fail(&error))?;
+            let reply = self
+                .invoke(bytes)
+                .await
+                .map_err(|error| self.fail(&error))?;
             let result = parse_run(reply).map_err(|error| self.fail(&WasmError::from(error)))?;
             Ok(AnalysisOutput::Plugin(Box::new(result)))
         })
+    }
+
+    fn inspect_section<'a>(&'a self, request: InspectSectionRequest) -> InspectFuture<'a> {
+        Box::pin(super::inspect::section(self, request))
     }
 }

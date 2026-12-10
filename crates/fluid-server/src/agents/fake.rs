@@ -55,6 +55,7 @@ impl AgentPort for FakeAgent {
             slots: Vec::new(),
             contract_version: CURRENT_CONTRACT_VERSION,
             consumes: Vec::new(),
+            inspect: None,
         }
     }
 

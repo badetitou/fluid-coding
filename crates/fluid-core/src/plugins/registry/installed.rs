@@ -53,5 +53,6 @@ pub fn parse_installed_manifest(
         slots: vec!["review.tab".to_string()],
         contract_version: CURRENT_CONTRACT_VERSION,
         consumes: Vec::new(),
+        inspect: None,
     })
 }

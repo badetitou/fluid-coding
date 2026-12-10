@@ -130,6 +130,9 @@ pub struct PluginManifest {
     /// Project services the plugin reads (ADR-0070): `consumes: ["tags"]` opts in to the tag manager.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub consumes: Vec<PluginConsumes>,
+    /// Entity sections this plugin contributes to `/api/inspect` (ADR-0067).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inspect: Option<super::InspectCapability>,
 }
 
 /// A project-level service a plugin may opt in to. Nothing is offered without the declaration.
@@ -198,6 +201,9 @@ impl PluginManifest {
                 &self.id,
                 "consumes must not contain duplicates",
             ));
+        }
+        if let Some(inspect) = &self.inspect {
+            inspect.validate(&self.id)?;
         }
         Ok(())
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { drawGraph, readPalette, type Scene } from './graphDraw';
 import { createEaser, type Easer } from './ease';
 import { boxAt, fitRect, nodeAt, toWorld, zoomAt, type View } from './graphModel';
@@ -7,6 +7,8 @@ export interface CanvasHandlers {
   onPickNode: (index: number) => void;
   onPickBox: (index: number) => void;
   onHover: (index: number) => void;
+  /** Right-click on a node, with the pointer position in client coordinates. */
+  onContextNode?: (index: number, at: { x: number; y: number }) => void;
 }
 
 const PAN_STEP = 80;
@@ -120,13 +122,14 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
     // `seq` re-fires the move when the same cell is chosen twice.
   }, [fit.box, fit.seq, easeTo]);
 
-  const point = (event: PointerEvent) => {
+  const point = (event: { clientX: number; clientY: number; currentTarget: EventTarget }) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     return toWorld(view.current, event.clientX - rect.left, event.clientY - rect.top);
   };
 
   return {
     onPointerDown: (event: PointerEvent) => {
+      if (event.button !== 0) return;
       stopEase();
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       drag.current = { x: event.clientX, y: event.clientY, moved: false };
@@ -160,8 +163,23 @@ export function useGraphCanvas(canvas: RefObject<HTMLCanvasElement | null>, scen
       if (hit >= 0) handlers.onPickNode(hit);
       else handlers.onPickBox(boxAt(sceneRef.current.layout, wx, wy));
     },
+    onContextMenu: (event: MouseEvent) => {
+      const [wx, wy] = point(event);
+      const hit = nodeAt(sceneRef.current.layout, wx, wy, HIT_PIXELS / view.current.k);
+      if (hit < 0 || !handlers.onContextNode) return;
+      event.preventDefault();
+      handlers.onContextNode(hit, { x: event.clientX, y: event.clientY });
+    },
     onKeyDown: (event: KeyboardEvent) => {
       const pan: Record<string, [number, number]> = { ArrowLeft: [PAN_STEP, 0], ArrowRight: [-PAN_STEP, 0], ArrowUp: [0, PAN_STEP], ArrowDown: [0, -PAN_STEP] };
+      if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+        const node = sceneRef.current.selectedNode;
+        if (node < 0 || !handlers.onContextNode) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        handlers.onContextNode(node, { x: rect.left + 24, y: rect.top + 24 });
+        event.preventDefault();
+        return;
+      }
       const move = pan[event.key];
       if (move || ['+', '=', '-'].includes(event.key)) stopEase();
       const centre = [size.current.width / 2, size.current.height / 2] as const;

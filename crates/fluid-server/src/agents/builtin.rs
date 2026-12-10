@@ -36,6 +36,7 @@ fn acp_manifest(agent_id: &str, provider_id: &str, command: &str) -> PluginManif
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
         consumes: Vec::new(),
+        inspect: None,
     }
 }
 

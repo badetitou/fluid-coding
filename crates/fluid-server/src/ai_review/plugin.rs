@@ -28,6 +28,7 @@ pub(crate) fn ai_review_manifest() -> PluginManifest {
         slots: Vec::new(),
         contract_version: CURRENT_CONTRACT_VERSION,
         consumes: Vec::new(),
+        inspect: None,
     }
 }
 

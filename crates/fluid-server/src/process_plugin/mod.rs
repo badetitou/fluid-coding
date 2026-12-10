@@ -12,6 +12,7 @@
 //! | `forge.rs`       | `ProcessForge`: manifest, capabilities, the credentialed call       |
 //! | `forge_port.rs`  | its `ForgePort` impl, one `forge/<operation>` per method            |
 //! | `forge_wire.rs`  | the wire edges of the types that carry no serde                     |
+//! | `inspect.rs`     | `analysis/inspect` (entity sections), shared with the WASM runtime  |
 
 mod analysis;
 mod client;
@@ -20,6 +21,7 @@ pub(crate) mod export;
 mod forge;
 mod forge_port;
 mod forge_wire;
+pub(crate) mod inspect;
 pub(crate) mod message;
 mod running;
 mod spec;

@@ -116,6 +116,7 @@ mod tests {
             slots: Vec::new(),
             contract_version: 1,
             consumes: Vec::new(),
+            inspect: None,
         }
     }
 

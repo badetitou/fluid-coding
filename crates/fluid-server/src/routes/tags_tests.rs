@@ -97,6 +97,7 @@ impl AnalysisPort for Provider {
             slots: Vec::new(),
             contract_version: CURRENT_CONTRACT_VERSION,
             consumes: vec![PluginConsumes::Tags],
+            inspect: None,
         }
     }
 

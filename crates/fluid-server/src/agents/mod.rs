@@ -297,6 +297,7 @@ mod tests {
             slots: vec!["task.card.badge".into()],
             contract_version: 2,
             consumes: Vec::new(),
+            inspect: None,
         };
         manifest.validate().expect("valid manifest");
         let json = serde_json::to_string(&manifest).expect("serialize");
