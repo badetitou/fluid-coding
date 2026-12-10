@@ -14,6 +14,7 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | --- | --- | --- |
 | [0063](./ADR-0063-reset-foundations.md) | Reset: one Model, Structure as a library plugin, a plugin kernel fed by the marketplace | proposed |
 | [0064](./ADR-0064-kernel-ports.md) | Kernel ports: six ports (Workspace, Analysis, View, Agent, Forge, Tools), one manifest, one registry | proposed |
+| [0081](./ADR-0081-architectural-map.md) | Architectural map: containment tree, relations lifted on the server, tags through a trait (`tags.map`) | proposed |
 | [0013](./ADR-0013-plugin-delivery-tiers.md) | Plugins ship as web, WASM or native Rust with one manifest (WASM tier superseded by 0064) | accepted |
 | [0060](./ADR-0060-plugin-marketplace.md) | Plugin marketplace: a plain-file catalog, checksum-verified installs, `.fluid/plugins.json` | proposed |
 | [0054](./ADR-0054-agents-through-acp.md) | Agents connect through the Agent Client Protocol | accepted |

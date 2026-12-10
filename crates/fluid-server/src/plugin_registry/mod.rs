@@ -133,6 +133,7 @@ pub(crate) fn builtin_registry_with(
             for manifest in [
                 model_manifest(),
                 fluid_index::structure_plugin_manifest(),
+                crate::tags_map_service::tags_manifest(),
                 crate::ai_review::ai_review_manifest(),
             ] {
                 let id = manifest.id.clone();

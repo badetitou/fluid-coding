@@ -32,6 +32,19 @@ pub(crate) async fn result(
     analysis_plugins::answer(&state, &id, request(&state, &id, &result).await).await
 }
 
+/// `POST /api/analysis/{id}/{result}`: a result that takes parameters (`tags.map`). The JSON body is the
+/// question; the review base applies as for `GET`.
+pub(crate) async fn ask(
+    State(state): State<AppState>,
+    Path((id, result)): Path<(String, String)>,
+    Json(params): Json<Value>,
+) -> Result<Response, ApiError> {
+    let request = request(&state, &id, &result)
+        .await
+        .with_params(Some(params));
+    analysis_plugins::answer(&state, &id, request).await
+}
+
 /// No surface marker (a router built without `build`) is treated as the network: fail closed.
 fn loopback_only(surface: Option<Extension<Surface>>) -> Result<(), ApiError> {
     let surface = surface.map_or(Surface::Lan, |Extension(surface)| surface);
@@ -61,4 +74,25 @@ pub(crate) async fn cancel(
     loopback_only(surface)?;
     let canceled = analysis_plugins::cancel(&state, &id).await?;
     Ok(Json(json!({ "canceled": canceled })))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::routes::test_support::{app, write_on};
+    use axum::http::{Method, StatusCode};
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn the_map_answers_a_typed_state_and_refuses_a_bad_question() {
+        let app = app();
+        let uri = "/api/analysis/tags/map";
+        let (status, json) = write_on(&app, Method::POST, uri, json!({ "mode": "tag" })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(json["state"], "failed");
+        assert_eq!(json["problem"]["code"], "no_project");
+        let (status, _) = write_on(&app, Method::POST, uri, json!({ "mode": "sideways" })).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let (status, _) = write_on(&app, Method::POST, "/api/analysis/tags/nope", json!({})).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
 }

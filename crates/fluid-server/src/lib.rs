@@ -45,6 +45,9 @@ mod structure_service;
 #[cfg(test)]
 mod structure_service_tests;
 mod tags;
+mod tags_map_service;
+#[cfg(test)]
+mod tags_map_service_tests;
 mod telemetry;
 mod time;
 mod verify;

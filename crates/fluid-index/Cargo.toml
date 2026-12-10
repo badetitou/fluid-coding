@@ -26,3 +26,7 @@ criterion = "0.5"
 [[bench]]
 name = "structure_matrix"
 harness = false
+
+[[bench]]
+name = "tags_map"
+harness = false
