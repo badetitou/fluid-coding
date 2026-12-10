@@ -7,6 +7,7 @@ import { BranchDeleteDialog } from './branchDelete/BranchDeleteDialog';
 import { deleteDialogModel } from './branchDelete/model';
 import { useBranchDelete } from './branchDelete/useBranchDelete';
 import { ReviewOptions } from './ReviewOptions';
+import { ReviewMenu } from './ReviewMenu';
 import { menuTrigger } from './reviewScope';
 
 /** Topbar menu "Review a branch": opens Review on a worktree or branch; names the scope while one is set. */
@@ -14,7 +15,7 @@ export function ReviewSelector() {
   const workspace = useWorkspace();
   const reloadWorkspace = useReloadWorkspace();
   const navigate = useNavigate();
-  const menuRef = useRef<HTMLDetailsElement>(null);
+  const closeMenu = useRef<(() => void) | null>(null);
   const [state, setState] = useState<ReviewState | null>(null);
   const [busyBranch, setBusyBranch] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +24,7 @@ export function ReviewSelector() {
     setState(await reviewApi.get());
     await reloadWorkspace();
     // Close only once the list is current, so a failure stays visible in the open menu.
-    menuRef.current?.removeAttribute('open');
+    closeMenu.current?.();
   };
   const deletion = useBranchDelete(refreshAfterDelete);
 
@@ -44,7 +45,11 @@ export function ReviewSelector() {
 
   if (state === null && error !== null) {
     return (
-      <span className="branch-pill review-trigger" role="alert" data-reviewing={false}>
+      <span
+        className="inline-flex h-6 items-center rounded-full border bg-card px-2.5 font-mono text-sm text-destructive"
+        role="alert"
+        data-reviewing={false}
+      >
         Review unavailable
       </span>
     );
@@ -62,7 +67,7 @@ export function ReviewSelector() {
       setState(next);
       await reloadWorkspace();
       // Close only once the workspace has reloaded, so a failure stays visible in the open menu.
-      menuRef.current?.removeAttribute('open');
+      closeMenu.current?.();
       if (option.kind !== 'main') navigate('/review/changes');
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'Could not switch the review.');
@@ -72,28 +77,16 @@ export function ReviewSelector() {
   };
 
   return (
-    <>
-      <details ref={menuRef} className="project-switcher review-selector">
-        <summary
-          className="branch-pill review-trigger"
-          data-reviewing={trigger.reviewing}
-          aria-label={trigger.reviewing ? `${trigger.label}. Open the menu to review another branch` : trigger.label}
-        >
-          <span className="review-label">{trigger.label}</span>
-          <span className="project-chevron" aria-hidden="true" />
-        </summary>
-        <div className="project-menu review-menu">
-          <p className="project-menu-label">Review a branch</p>
-          <ReviewOptions
-            options={state.options}
-            busyBranch={busyBranch}
-            deleting={deletion.deleting}
-            onChoose={(option) => void choose(option)}
-            onDelete={(option) => deletion.request(option.branch)}
-          />
-          {shownError ? <p className="project-menu-error" role="alert">{shownError}</p> : null}
-        </div>
-      </details>
+    <ReviewMenu trigger={trigger} closeRef={closeMenu}>
+      <ReviewOptions
+        options={state.options}
+        busyBranch={busyBranch}
+        deleting={deletion.deleting}
+        onChoose={(option) => void choose(option)}
+        onDelete={(option) => deletion.request(option.branch)}
+      />
+      {shownError ? <p className="m-0 p-2.5 text-sm text-destructive" role="alert">{shownError}</p> : null}
+      {/* Rendered inside the menu's React tree: the popover stays open behind the dialog, so a failure shows there. */}
       {deletion.pending ? (
         <BranchDeleteDialog
           model={deleteDialogModel(
@@ -106,6 +99,6 @@ export function ReviewSelector() {
           onCancel={deletion.cancel}
         />
       ) : null}
-    </>
+    </ReviewMenu>
   );
 }

@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { announceNewTask } from '../lib/agentEvents';
-import type { TaskSource } from '@fluid-coding/contracts';
+import { Archive, ArrowLeft, CircleAlert, Info, MousePointerClick, Plus } from 'lucide-react';
+import { Alert, AlertDescription } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { TaskStatusStrip } from '../components/TaskStatusStrip';
+import { TaskToolbar } from '../components/TaskToolbar';
 import { PageHeader } from '../components/PageHeader';
 import { ArchivedTasks } from '../components/ArchivedTasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -19,9 +25,6 @@ import { useTaskRuns } from '../hooks/useTaskRuns';
 import { useTasksBoard } from '../hooks/useTasksBoard';
 import { deleteConfirmation } from '../lib/taskDelete';
 import { nextStatus, openCount } from '../lib/tasks';
-
-const sources: Array<TaskSource | 'all'> = ['all', 'local', 'github', 'gitlab'];
-const sourceLabels: Record<TaskSource | 'all', string> = { all: 'All', local: 'Local', github: 'GitHub', gitlab: 'GitLab' };
 
 export function TasksPage() {
   const board = useTasksBoard();
@@ -53,65 +56,37 @@ export function TasksPage() {
     onReview: (task) => void review.review(task),
   };
   return (
-    <div className="page page-tasks">
+    <div className="mx-auto flex max-w-[1720px] flex-col gap-4.5">
       <PageHeader
         title="Board"
         actions={
           <>
-            <span className="pill">{openCount(board.tasks)} open</span>
+            <Badge variant="outline">{openCount(board.tasks)} open</Badge>
             <TaskRefreshButton state={board.refreshState} onRefresh={() => void board.refresh()} />
-            <button
-              type="button"
-              className="btn"
+            <Button
+              variant="outline"
               aria-pressed={archive.showArchived}
               onClick={() => archive.setShowArchived(!archive.showArchived)}
             >
+              {archive.showArchived ? <ArrowLeft /> : <Archive />}
               {archive.showArchived ? 'Back to board' : 'Archived'}
-            </button>
-            <button type="button" className="btn btn-primary" onClick={announceNewTask}>
-              New task
-            </button>
+            </Button>
+            <Button onClick={announceNewTask}>
+              <Plus /> New task
+            </Button>
           </>
         }
       />
-      <div className="task-toolbar">
-        <input
-          className="search-input"
-          type="search"
-          value={board.search}
-          onChange={(event) => board.setSearch(event.target.value)}
-          placeholder="Search title, body or label"
-          aria-label="Search tasks"
-        />
-        <div className="segmented" role="group" aria-label="Filter by source">
-          {sources.map((source) => (
-            <button
-              type="button"
-              className="filter-btn"
-              data-active={board.source === source}
-              key={source}
-              onClick={() => board.setSource(source)}
-            >
-              {sourceLabels[source]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="task-connect">
+      <TaskToolbar search={board.search} onSearch={board.setSearch} source={board.source} onSource={board.setSource} />
+      <div className="flex flex-wrap items-center gap-2.5">
         <GitHubConnect kind="github" onConnected={() => void board.refresh()} />
         <GitHubConnect kind="gitlab" onConnected={() => void board.refresh()} />
       </div>
       <TaskRefreshStatus state={board.refreshState} />
-      {checks.status === 'error' ? (
-        <p className="task-ci-error" role="alert">
-          CI status unavailable: {checks.message}
-        </p>
-      ) : null}
-      {runs.error ? (
-        <p className="task-ci-error" role="alert">
-          Agent states may be stale: {runs.error}
-        </p>
-      ) : null}
+      <TaskStatusStrip
+        checksError={checks.status === 'error' ? checks.message : null}
+        runsError={runs.error ?? null}
+      />
       <TaskWarnings warnings={board.warnings} />
       <ActionNotice
         message={failure}
@@ -120,7 +95,12 @@ export function TasksPage() {
           board.dismissError();
         }}
       />
-      {board.notice ? <p className="dock-notice">{board.notice}</p> : null}
+      {board.notice ? (
+        <Alert className="border-primary/45 bg-primary/10 px-3 py-2 text-primary" role="status">
+          <Info />
+          <AlertDescription className="text-primary">{board.notice}</AlertDescription>
+        </Alert>
+      ) : null}
       {archive.pending ? (
         <ConfirmDialog
           confirmation={deleteConfirmation(archive.pending)}
@@ -128,41 +108,45 @@ export function TasksPage() {
           onCancel={() => void archive.decide('cancel')}
         />
       ) : null}
-      {review.error ? <p className="project-menu-error" role="alert">{review.error}</p> : null}
+      {review.error ? (
+        <Alert variant="destructive" className="px-3 py-2">
+          <CircleAlert />
+          <AlertDescription>{review.error}</AlertDescription>
+        </Alert>
+      ) : null}
       {archive.showArchived ? (
         <ArchivedTasks tasks={archive.archived} onRestore={(key) => void archive.restore(key)} />
       ) : (
-      <div className="tasks-layout">
-        <TaskBoard
-          tasks={board.tasks}
-          selectedKey={board.selected?.key ?? null}
-          onSelect={select}
-          onDrop={(key, status) => void drop.drop(key, status)}
-          actions={actions}
-          checks={checks.status === 'ready' ? checks.checks : {}}
-          runs={runs.runs}
-        />
-        {board.selected && nesting ? (
-          <TaskDetail
-            task={board.selected}
-            brief={board.brief}
-            nesting={nesting}
-            handlers={{
-              onMove: board.move,
-              onStart: board.start,
-              onReview: (task) => void review.review(task),
-              onAnalyse: (task) => void review.analyse(task),
-              onComment: (key, text) => void board.comment(key, text),
-            }}
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(300px,360px)] items-start gap-4 max-[1180px]:grid-cols-1">
+          <TaskBoard
+            tasks={board.tasks}
+            selectedKey={board.selected?.key ?? null}
+            onSelect={select}
+            onDrop={(key, status) => void drop.drop(key, status)}
+            actions={actions}
+            checks={checks.status === 'ready' ? checks.checks : {}}
+            runs={runs.runs}
           />
-        ) : (
-          <aside className="task-detail panel">
-            <div className="panel-body">
-              <p className="muted">Select a card to see its brief and agent handoff.</p>
-            </div>
-          </aside>
-        )}
-      </div>
+          {board.selected && nesting ? (
+            <TaskDetail
+              task={board.selected}
+              brief={board.brief}
+              nesting={nesting}
+              handlers={{
+                onMove: board.move,
+                onStart: board.start,
+                onReview: (task) => void review.review(task),
+                onAnalyse: (task) => void review.analyse(task),
+                onComment: (key, text) => void board.comment(key, text),
+              }}
+            />
+          ) : (
+            <Card role="complementary" aria-label="Task brief" className="items-center gap-2 border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+              <MousePointerClick className="size-5" aria-hidden="true" />
+              <p>Select a card to see its brief and agent handoff.</p>
+            </Card>
+          )}
+        </div>
       )}
     </div>
   );

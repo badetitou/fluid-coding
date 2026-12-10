@@ -11,7 +11,7 @@ interface Handlers {
 
 /** Moves focus to the finding `by` places away (J next, K previous), in the order listed on the page. */
 function move(from: HTMLElement, by: 1 | -1): void {
-  const cards = [...(from.closest('.fl-root')?.querySelectorAll<HTMLElement>('[data-finding]') ?? [])];
+  const cards = [...(from.closest('[data-ledger-root]')?.querySelectorAll<HTMLElement>('[data-finding]') ?? [])];
   cards[cards.indexOf(from) + by]?.focus();
 }
 

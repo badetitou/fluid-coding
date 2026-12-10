@@ -7,14 +7,15 @@ import { TableView } from './TableView';
 import { TreeView } from './TreeView';
 import { buildTree, describeData } from './model';
 import { describeReviewShape } from './shapes';
+import { NOTE } from './styles';
 
 // The review shapes are separate chunks: a page that never shows one never loads them.
 const GroupsView = lazy(() => import('./GroupsView').then((m) => ({ default: m.GroupsView })));
 const AnnotationsView = lazy(() => import('./AnnotationsView').then((m) => ({ default: m.AnnotationsView })));
 const FindingsPanel = lazy(() => import('./findings/FindingsPanel').then((m) => ({ default: m.FindingsPanel })));
 
-/** A ready answer: a review, `metrics` or `table` shape, an empty message, or the JSON tree. */
-export function ResultBody({ data }: { data: unknown }) {
+/** A ready answer: a review, `metrics` or `table` shape, an empty message, or the JSON tree. `compact` tightens the metrics for a small window. */
+export function ResultBody({ data, compact = false }: { data: unknown; compact?: boolean }) {
   const review = useMemo(() => describeReviewShape(data), [data]);
   const display = useMemo(() => (review ? null : describeData(data)), [data, review]);
   // Memoised: the panel reads the ledger again whenever its answer is a new object.
@@ -26,12 +27,12 @@ export function ResultBody({ data }: { data: unknown }) {
   if (display?.kind === 'tree') return <TreeView tree={display.tree} />;
   return (
     <>
-      <Suspense fallback={<p className="pr-note" role="status">Loading the view…</p>}>
+      <Suspense fallback={<p className={NOTE} role="status">Loading the view…</p>}>
         {review?.kind === 'groups' ? <GroupsView display={review} /> : null}
         {review?.kind === 'annotations' ? <AnnotationsView display={review} /> : null}
         {review?.kind === 'findings' && findings ? <FindingsPanel answer={findings} display={review} /> : null}
       </Suspense>
-      {display?.kind === 'metrics' ? <MetricsView items={display.items} total={display.total} /> : null}
+      {display?.kind === 'metrics' ? <MetricsView items={display.items} total={display.total} compact={compact} /> : null}
       {display?.kind === 'table' ? <TableView {...display} /> : null}
       <Disclosure label="Raw data" note="what the plugin answered, trimmed">
         {raw ? <TreeView tree={raw} /> : null}

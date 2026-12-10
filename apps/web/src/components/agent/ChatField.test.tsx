@@ -25,8 +25,7 @@ function render(overrides: Partial<ChatFieldView> = {}) {
 describe('ChatField', () => {
   it('renders the shared field: prompt line, selects, context and send, with no settings popover', () => {
     const markup = render();
-    expect(markup).toContain('class="composer-input"');
-    expect(markup).toContain('composer-prompt-mark');
+    expect(markup).toContain('<textarea');
     expect(markup).toContain('aria-label="Describe a task for this project"');
     for (const label of ['Agent', 'Model', 'Workspace context']) {
       expect(markup).toContain(`aria-label="${label}"`);

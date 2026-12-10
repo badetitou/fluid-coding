@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import {
   conversationHandoffEvent, newTaskEvent, openDockEvent, takeNewTaskOpener, taskWorkStartedEvent,
@@ -12,6 +13,7 @@ import { initialDockOpen } from './dockSheet';
 import { NavRail } from './NavRail';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
+import { appShell, shellBody, shellBodySheetFull, shellContent, shellMain } from './shellStyles';
 import { useRailPosition } from './useRailPosition';
 
 // The agent workbench and its chat field load on demand, keeping the initial bundle within budget.
@@ -44,22 +46,25 @@ export function Shell() {
     if (!closed) return;
     const active = document.activeElement;
     const lost = !active || active === document.body;
-    focusAfterClose(lost, takeNewTaskOpener(), document.querySelector<HTMLElement>('.dock-toggle'))?.focus();
+    focusAfterClose(lost, takeNewTaskOpener(), document.querySelector<HTMLElement>('[data-dock-toggle]'))?.focus();
   }, [dockOpen]);
 
   return (
     <WorkspaceProvider>
       <AttachmentsProvider>
         <IntakeProvider>
-          <div className="app-shell" data-rail-position={railPosition}>
-            <a className="skip-link" href="#main">
+          <div className={appShell(railPosition)} data-rail-position={railPosition}>
+            <a
+              className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-100 focus:rounded-sm focus:bg-primary focus:px-3.5 focus:py-2 focus:font-bold focus:text-primary-foreground"
+              href="#main"
+            >
               Skip to content
             </a>
             <TopBar dockOpen={dockOpen} onToggleDock={() => setDockOpen((open) => !open)} />
-            <NavRail />
-            <div className="shell-main">
-              <div className="shell-body" data-dock={dockOpen ? 'open' : 'closed'}>
-                <main id="main" className="shell-content" tabIndex={-1}>
+            <NavRail railPosition={railPosition} />
+            <div className={shellMain(railPosition)}>
+              <div className={cn(shellBody, shellBodySheetFull)} data-dock={dockOpen ? 'open' : 'closed'}>
+                <main id="main" className={shellContent} tabIndex={-1}>
                   <Suspense fallback={null}>
                     <Outlet />
                   </Suspense>

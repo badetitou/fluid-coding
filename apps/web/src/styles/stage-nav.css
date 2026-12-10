@@ -1,15 +1,4 @@
-/* Stage rail: the More disclosure and the Review tabs. Tokens only. */
-.nav-more { position: relative; }
-.nav-more-button { width: 100%; border: 0; background: transparent; cursor: pointer; font: inherit; }
-.nav-more-list { position: absolute; top: 0; left: calc(100% + 6px); z-index: 20; display: grid; gap: 2px; min-width: 160px; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-2); box-shadow: var(--shadow-2); transform-origin: top left; }
-.app-shell[data-rail-position='right'] .nav-more-list { left: auto; right: calc(100% + 6px); transform-origin: top right; }
-.nav-more-link { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); color: var(--ink-2); font-size: var(--fs-sm); }
-.nav-more-link:hover { background: var(--panel); color: var(--ink); }
-.nav-more-link .nav-mark { width: 18px; height: 18px; }
-.nav-more-link .nav-badge { position: static; margin-left: auto; }
-.nav-more-phone { display: none; }
-
-.review-tabs { display: flex; gap: 4px; margin: -8px 0 16px; padding-bottom: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+/* The Review tabs and the decision bar. The stage rail lives in layout/navStyles.ts. Tokens only. */
 .review-tab { position: relative; flex: none; padding: 8px 14px; color: var(--ink-3); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .review-tab:hover { color: var(--ink); }
 .review-tab.active { color: var(--teal); }
@@ -18,38 +7,7 @@
 .review-tab.active::after { opacity: 1; transform: scaleX(1); }
 .review-page > .page { animation: review-tab-in 180ms ease both; }
 @keyframes review-tab-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: no-preference) {
-  .nav-more-list { animation: more-in 140ms ease both; }
-}
-@keyframes more-in { from { opacity: 0; transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) {
   .review-tab::after, .review-page > .page { transition: none; animation: none; }
 }
-
-/* Phone: bottom bar of four (Home, Board, Review, More); Settings moves into More and the menu opens upward. */
-@media (max-width: 720px) {
-  .app-shell[data-rail-position] .nav-rail { overflow: visible; }
-  .nav-rail .nav-settings { display: none; }
-  .nav-rail .nav-list > li { flex: 1 1 0; min-width: 0; }
-  .nav-more-list, .app-shell[data-rail-position='right'] .nav-more-list { top: auto; bottom: calc(100% + 6px); left: auto; right: 6px; transform-origin: bottom right; }
-  .nav-more { position: static; }
-  .nav-more-list { min-width: 200px; }
-  .nav-more-link { min-height: 44px; }
-  .nav-more-phone { display: block; }
-  .review-tabs { margin-top: 0; }
-}
-
-.decision-bar { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 -6px 16px color-mix(in srgb, var(--bg) 60%, transparent); }
-.decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.decision-discard { margin-left: auto; }
 .decision-comment { display: grid; gap: 8px; }
-.decision-comment-actions { display: flex; gap: 8px; }
-.decision-note { margin: 0; padding: 0; border: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.decision-dirty { display: grid; gap: 6px; justify-items: start; }
-.decision-dirty ul { margin: 0; padding-left: 18px; max-height: 120px; overflow: auto; }
-.decision-ok { color: var(--ink-2); }
-@media (max-width: 720px) {
-  .decision-bar .btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
-  .decision-discard { margin-left: 0; }
-  .decision-bar[data-writing='true'] { position: static; box-shadow: none; }
-}

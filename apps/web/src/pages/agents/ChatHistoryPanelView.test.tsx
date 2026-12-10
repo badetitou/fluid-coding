@@ -29,15 +29,15 @@ describe('ChatHistoryPanelView', () => {
   it('beams every running conversation, not only the first one found', () => {
     const html = render([summary('finished', false), summary('running', true), summary('also-running', true)]);
     expect(html.match(/data-running="true"/g)).toHaveLength(2);
-    expect(html.match(/class="session chat-beam"/g)).toHaveLength(2);
-    expect(html.match(/class="session"/g)).toHaveLength(1);
+    expect(html.match(/data-running="true"/g)).toHaveLength(2);
+    expect(html.match(/<li /g)).toHaveLength(3);
   });
 
   it('leaves finished conversations with their plain style', () => {
     const html = render([summary('a', false), summary('b', false)]);
     expect(html).not.toContain('data-running=');
     expect(html).not.toContain('chat-beam');
-    expect(html.match(/class="session"/g)).toHaveLength(2);
+    expect(html.match(/<li /g)).toHaveLength(2);
   });
 
   it('stays a management screen: Delete and Clear all, no Open action', () => {

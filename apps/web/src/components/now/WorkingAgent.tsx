@@ -1,6 +1,8 @@
 import type { Now } from '@fluid-coding/contracts';
 import { agentPill, elapsedLabel } from '../../pages/now/model';
+import { MessageSquare } from 'lucide-react';
 import { Pill } from '../Pill';
+import { Button } from '../ui/button';
 
 type Agent = NonNullable<Now['currentAgent']>;
 
@@ -20,28 +22,24 @@ export function WorkingAgent({ agent, nowMs, onOpenConversation }: WorkingAgentP
     </Pill>
   );
   return (
-    <div className="now-agent">
-      <p className="now-agent-title">{agent.title}</p>
-      <div className="now-agent-status">
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <p className="text-lg font-bold [overflow-wrap:anywhere]">{agent.title}</p>
+      <div className="flex flex-wrap items-center gap-2.5">
         {agent.status === 'waiting' ? (
-          <a className="now-pill-link" href="#now-to-review">
+          <a className="inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#now-to-review">
             {element}
           </a>
         ) : (
           element
         )}
-        <span className="now-muted">
+        <span className="text-sm text-muted-foreground">
           {agent.provider} · {age ? `last activity ${age}` : 'last activity unknown'}
         </span>
       </div>
-      <div className="now-actions">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => onOpenConversation(agent.sessionId)}
-        >
-          Open conversation
-        </button>
+      <div>
+        <Button onClick={() => onOpenConversation(agent.sessionId)}>
+          <MessageSquare /> Open conversation
+        </Button>
       </div>
     </div>
   );

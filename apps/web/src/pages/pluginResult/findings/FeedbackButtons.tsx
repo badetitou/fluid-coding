@@ -1,4 +1,6 @@
+import { Button } from '@/components/ui/button';
 import type { Verdict } from '@fluid-coding/contracts';
+import { Check } from 'lucide-react';
 import { VERDICTS } from './model';
 
 interface FeedbackButtonsProps {
@@ -12,20 +14,25 @@ interface FeedbackButtonsProps {
  */
 export function FeedbackButtons({ verdict, onVerdict }: FeedbackButtonsProps) {
   return (
-    <div className="fl-verdicts" role="group" aria-label="Your verdict on this finding">
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Your verdict on this finding">
       {VERDICTS.map((v) => (
-        <button
+        <Button
           key={v.verdict}
           type="button"
-          className="btn btn-small fl-verdict"
+          variant={verdict === v.verdict ? 'secondary' : 'outline'}
+          size="xs"
+          className={verdict === v.verdict ? 'border-primary font-bold text-primary max-sm:flex-1' : 'max-sm:flex-1'}
           aria-pressed={verdict === v.verdict}
           aria-keyshortcuts={v.key.toUpperCase()}
           title={`${v.hint} (key ${v.key.toUpperCase()})`}
           onClick={() => onVerdict(v.verdict)}
         >
+          {verdict === v.verdict ? <Check aria-hidden="true" /> : null}
           {v.label}
-          <kbd className="fl-key" aria-hidden="true">{v.key.toUpperCase()}</kbd>
-        </button>
+          <kbd className="ml-1 rounded-sm border px-1 font-mono text-xs text-muted-foreground max-sm:hidden" aria-hidden="true">
+            {v.key.toUpperCase()}
+          </kbd>
+        </Button>
       ))}
     </div>
   );

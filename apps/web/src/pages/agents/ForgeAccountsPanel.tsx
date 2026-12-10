@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { apiMode } from '../../api/client';
 import { GitHubConnect } from '../../components/GitHubConnect';
 import { Panel } from '../../components/Panel';
@@ -21,11 +22,12 @@ export function ForgeAccountsPanel({
   return (
     <Panel title="Forge accounts" subtitle="device-flow sign-in; tokens stay on the server">
       {loading ? (
-        <p className="agent-empty" role="status">
-          Loading forge accounts…
-        </p>
+        <div className="grid gap-2" role="status">
+          <span className="sr-only">Loading forge accounts…</span>
+          <Skeleton className="h-12 w-full" />
+        </div>
       ) : accounts.length === 0 ? (
-        <p className="agent-empty">
+        <p className="m-0 text-sm leading-normal text-muted-foreground">
           {error
             ? 'Forge accounts could not be loaded; see the error below.'
             : apiMode === 'mock'
@@ -33,26 +35,26 @@ export function ForgeAccountsPanel({
               : 'No forge account connected yet. Sign in below.'}
         </p>
       ) : (
-        <ul className="provider-fact-list">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {accounts.map((account) => (
             <li
               key={`${account.kind}:${account.username}`}
-              className="provider-fact"
+              className="grid gap-1 rounded-lg border border-border/60 bg-card px-3 py-2.5"
               data-kind={account.kind}
             >
-              <div className="provider-fact-head">
+              <div className="flex flex-wrap items-center gap-2">
                 <strong>{account.label}</strong>
                 <Pill tone="muted">{account.kind}</Pill>
               </div>
-              <p className="provider-fact-detail">
+              <p className="m-0 break-words text-xs text-foreground/80">
                 {account.username} · {account.authMethod}
               </p>
             </li>
           ))}
         </ul>
       )}
-      {error ? <p className="task-error">{error}</p> : null}
-      <div className="task-connect">
+      {error ? <p className="m-0 text-sm text-destructive" role="alert">{error}</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <GitHubConnect kind="github" onConnected={onConnected} />
         <GitHubConnect kind="gitlab" onConnected={onConnected} />
       </div>

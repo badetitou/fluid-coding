@@ -1,3 +1,6 @@
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { SettingRow } from './parts';
+
 interface SegmentedOption<T extends string> {
   value: T;
   label: string;
@@ -12,7 +15,7 @@ interface SegmentedRowProps<T extends string> {
   onChange(value: T): void;
 }
 
-/** A labelled row of exclusive buttons, used for the small machine-level choices. */
+/** A labelled row of exclusive choices (a Radix toggle group), used for the small machine-level settings. */
 export function SegmentedRow<T extends string>({
   label,
   ariaLabel,
@@ -21,23 +24,23 @@ export function SegmentedRow<T extends string>({
   onChange,
 }: SegmentedRowProps<T>) {
   return (
-    <div className="setting-row">
-      <span>{label}</span>
-      <div className="segmented" role="group" aria-label={ariaLabel}>
+    <SettingRow>
+      <span className="text-sm">{label}</span>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={value}
+        aria-label={ariaLabel}
+        // Radix reports an empty value when the active item is pressed again: keep the choice.
+        onValueChange={(next) => next && onChange(next as T)}
+      >
         {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            className="filter-btn"
-            data-active={value === option.value}
-            aria-pressed={value === option.value}
-            title={option.title}
-            onClick={() => onChange(option.value)}
-          >
+          <ToggleGroupItem key={option.value} value={option.value} title={option.title}>
             {option.label}
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
-    </div>
+      </ToggleGroup>
+    </SettingRow>
   );
 }

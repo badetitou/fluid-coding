@@ -3,6 +3,7 @@ import type { GeneralSettingsView } from '@fluid-coding/contracts';
 import { agentOptions } from '../../settings/agentOptions';
 import { DEFAULT_MODEL, providerModel } from '../../settings/model';
 import { Icon } from '../Icon';
+import { Button } from '@/components/ui/button';
 
 export interface AgentControlsState {
   settings: GeneralSettingsView | null;
@@ -38,8 +39,8 @@ export function AgentControls({ state, actions, attach }: AgentControlsProps) {
   const model = provider ? providerModel(provider) : null;
 
   return (
-    <div className="composer-meta">
-      <div className="composer-chips">
+    <div className="flex flex-wrap items-end justify-between gap-1.5 border-t border-line-soft pt-1.5">
+      <div className="flex min-w-0 flex-[1_1_160px] flex-wrap gap-1.5">
         <label className="composer-chip composer-chip-select" data-kind="provider">
           <select
             aria-label="Agent"
@@ -74,16 +75,16 @@ export function AgentControls({ state, actions, attach }: AgentControlsProps) {
         </button>
         {attach}
       </div>
-      <div className="composer-meta-actions">
+      <div className="ml-auto flex flex-none items-center gap-1">
         {busy && actions.onStop ? (
-          <button type="button" className="send-button stop-button" aria-label="Stop the running agent"
-            title="Stop the running agent" onClick={actions.onStop}>■</button>
+          <Button type="button" variant="destructive" size="icon-xs" aria-label="Stop the running agent"
+            title="Stop the running agent" onClick={actions.onStop}>■</Button>
         ) : (
-          <button type="submit" className="send-button" disabled={busy || !canSend}
+          <Button type="submit" size="icon-xs" disabled={busy || !canSend}
             aria-label={sendAriaLabel ?? 'Send message'}
             title={sendTitle ?? 'Send with Enter · Shift+Enter for a newline'}>
-            {busy ? '•••' : <Icon name="send" size={16} />}
-          </button>
+            {busy ? '•••' : <Icon name="send" size={14} />}
+          </Button>
         )}
       </div>
     </div>

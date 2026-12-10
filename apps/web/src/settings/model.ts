@@ -13,19 +13,6 @@ export type SettingsTab = 'general' | 'project' | 'agents';
 
 export const settingsTabs: readonly SettingsTab[] = ['general', 'project', 'agents'];
 
-/** Roving tabindex navigation for the settings tabs; returns null for unhandled keys. */
-export function nextSettingsTab(
-  current: SettingsTab,
-  key: string,
-): SettingsTab | null {
-  if (key === 'Home') return 'general';
-  if (key === 'End') return 'agents';
-  const index = settingsTabs.indexOf(current);
-  const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
-  if (!step) return null;
-  return settingsTabs[(index + step + settingsTabs.length) % settingsTabs.length] ?? current;
-}
-
 export type CommandDrafts = Partial<Record<LlmProviderId, string>>;
 
 /** Draft of the local trace settings; both values are always present in the controller. */

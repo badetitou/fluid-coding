@@ -7,11 +7,11 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, actions }: PageHeaderProps) {
   return (
-    <header className="page-header">
-      <div className="page-heading">
-        <h1>{title}</h1>
-      </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
+    <header className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-4">
+      <h1 className="min-w-0 text-[length:var(--fs-h1)] tracking-tight [overflow-wrap:anywhere] sm:min-w-[260px]">
+        {title}
+      </h1>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }

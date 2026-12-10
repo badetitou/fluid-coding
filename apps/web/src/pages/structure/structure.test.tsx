@@ -83,7 +83,7 @@ describe('MatrixView', () => {
     expect(html).toContain('role="grid"');
     expect(html).toContain('aria-colcount="3"');
     expect(html).toContain('Expand group routes');
-    expect(html).toContain('<option value="python">python</option>');
+    expect(html).toContain('aria-label="Language"');
   });
 
   it('joins the impact overlay on cell id and labels it in text, not only colour', () => {
@@ -113,7 +113,7 @@ describe('MatrixView', () => {
 
   it('disables the overlay switch when nothing changed', () => {
     const html = view(matrix, { ...impact, changedCells: [], impactedCells: [], changedFiles: 0 });
-    expect(html).toMatch(/<input type="checkbox" role="switch" disabled=""/);
+    expect(html).toMatch(/<button[^>]*role="switch"[^>]*disabled=""/);
   });
 });
 

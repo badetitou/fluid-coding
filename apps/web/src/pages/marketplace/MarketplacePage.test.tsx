@@ -83,10 +83,10 @@ describe('MarketplacePage', () => {
   it('lists each plugin with an install action and a keyboard-reachable enable switch', () => {
     const html = render({});
     expect(html).toContain('aria-label="Plugins"');
-    expect(html).toContain('role="switch" class="plugin-switch" aria-checked="true"');
+    expect(html).toContain('role="switch" aria-checked="true"');
     expect(html).toMatch(/disabled=""[^>]*aria-label="Installed core-structure"/);
     expect(html).toContain('aria-label="Install session-digest"');
-    expect(html).toMatch(/aria-label="Enabled: session-digest"[^>]*disabled=""/);
+    expect(html).toMatch(/disabled=""[^>]*aria-label="Enabled: session-digest"/);
     expect(html).toContain('<button type="button"');
   });
 
@@ -94,7 +94,7 @@ describe('MarketplacePage', () => {
     const html = render({});
     expect(html).toContain('aria-label="Built-in Workspace"');
     expect(html).toContain('aria-label="Built-in Forges"');
-    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Enabled: workspace:git"[^>]*disabled=""/);
+    expect(html).toMatch(/aria-checked="true"[^>]*disabled=""[^>]*aria-label="Enabled: workspace:git"/);
     expect(html).toMatch(/aria-checked="false"[^>]*aria-label="Enabled: forge:gitlab"(?![^>]*disabled)/);
     expect(html).toContain('Required');
   });
@@ -108,6 +108,6 @@ describe('MarketplacePage', () => {
   it('surfaces a failed action next to the list', () => {
     const html = render({ actionError: 'checksum mismatch: the catalog expects a' });
     expect(html).toContain('checksum mismatch');
-    expect(html).toContain('plugin-list');
+    expect(html).toContain('aria-label="Plugins"');
   });
 });

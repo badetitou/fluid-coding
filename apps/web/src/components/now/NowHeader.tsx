@@ -1,3 +1,6 @@
+import { LoaderCircle, Plus } from 'lucide-react';
+import { Button } from '../ui/button';
+
 interface NowHeaderProps {
   title: string;
   refreshing: boolean;
@@ -7,20 +10,18 @@ interface NowHeaderProps {
 
 export function NowHeader({ title, refreshing, onNewTask }: NowHeaderProps) {
   return (
-    <header className="now-head">
-      <div className="now-head-main">
-        <h1 className="now-title" tabIndex={-1}>{title}</h1>
-      </div>
-      <div className="now-head-side">
+    <header className="flex min-w-0 flex-wrap items-end justify-between gap-4">
+      <h1 className="mt-1 min-w-0 text-[length:var(--fs-h1)] leading-tight tracking-tight [overflow-wrap:anywhere] max-sm:text-xl" tabIndex={-1}>{title}</h1>
+      <div className="flex flex-wrap items-center gap-2">
         {refreshing ? (
-          <span className="now-refresh" role="status">
-            <span className="now-spinner" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
+            <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             Refreshing
           </span>
         ) : null}
-        <button type="button" className="btn btn-primary" onClick={onNewTask}>
-          New task
-        </button>
+        <Button onClick={onNewTask}>
+          <Plus /> New task
+        </Button>
       </div>
     </header>
   );

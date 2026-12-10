@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { TaskIntakeSetItem } from '@fluid-coding/contracts';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
 import { firstLine, setRows, setSummary } from '../../lib/taskSet';
 
 /** Deeper children are indented no further than this, so long chains stay readable. */
@@ -23,35 +25,35 @@ export function TaskSetCard({ items, busy, onCreate, onDiscard }: TaskSetCardPro
   }, []);
   const titles = new Map(items.map((item) => [item.ref, item.title]));
   return (
-    <section className="home-draft home-set" aria-label="Proposed issues">
-      <h3 ref={heading} tabIndex={-1} className="home-draft-title">Proposed issues</h3>
-      <p className="home-draft-summary">{setSummary(items)}</p>
-      <ol className="home-set-list">
+    <Card role="region" aria-label="Proposed issues" className="min-w-0 gap-2 border-primary/45 px-3.5 py-3 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none">
+      <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none [overflow-wrap:anywhere]">Proposed issues</h3>
+      <p className="text-sm text-muted-foreground">{setSummary(items)}</p>
+      <ol className="grid max-h-80 gap-2 overflow-y-auto">
         {setRows(items).map(({ item, depth }) => {
           const relatedTitles = item.related.map((ref) => titles.get(ref)).filter(Boolean);
           const detail = firstLine(item.body);
           return (
-            <li key={item.ref} className="home-set-item"
+            <li key={item.ref} className="min-w-0 text-sm"
               style={{ marginLeft: `${Math.min(depth, MAX_INDENT_LEVEL) * INDENT_PX}px` }}>
-              <span className="home-set-title">{item.title}</span>
-              {item.parent ? <small> · child of {titles.get(item.parent)}</small> : null}
-              {relatedTitles.length > 0 ? <small> · related to {relatedTitles.join(', ')}</small> : null}
-              {detail ? <p className="home-set-body">{detail}</p> : null}
+              <span className="font-semibold [overflow-wrap:anywhere]">{item.title}</span>
+              {item.parent ? <small className="text-muted-foreground"> · child of {titles.get(item.parent)}</small> : null}
+              {relatedTitles.length > 0 ? <small className="text-muted-foreground"> · related to {relatedTitles.join(', ')}</small> : null}
+              {detail ? <p className="text-muted-foreground [overflow-wrap:anywhere]">{detail}</p> : null}
             </li>
           );
         })}
       </ol>
-      <div className="home-draft-actions">
-        <small>Creates on the local board: sets are not sent to the forge yet.</small>
-        <div className="panel-actions">
-          <button type="button" className="btn btn-small" disabled={busy} onClick={onDiscard}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <small className="text-sm text-muted-foreground">Creates on the local board: sets are not sent to the forge yet.</small>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" disabled={busy} onClick={onDiscard}>
             Discard
-          </button>
-          <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={onCreate}>
+          </Button>
+          <Button size="sm" disabled={busy} onClick={onCreate}>
             {busy ? 'Creating…' : 'Create issues'}
-          </button>
+          </Button>
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

@@ -47,7 +47,7 @@ describe('TaskNestingPanel', () => {
     const html = renderToStaticMarkup(<TaskNestingPanel task={parent} nesting={nesting({})} />);
     expect(html).toContain('Sub-tasks');
     expect(html).toContain('2/14');
-    expect(html.match(/class="task-child-row"/g)).toHaveLength(10);
+    expect(html.match(/data-slot="task-child-row"/g)).toHaveLength(10);
     expect(html).toContain('Show all 14');
   });
 
@@ -55,7 +55,7 @@ describe('TaskNestingPanel', () => {
     const parent = task({ childCounts: { total: 14, done: 2, inProgress: 0 }, childItems: items });
     const child = task({ key: 'local:3', number: 3, parent: 'local:1', parentTitle: 'Export orders' });
     const html = renderToStaticMarkup(<TaskNestingPanel task={child} nesting={nesting({ parent })} />);
-    expect(html).toContain('task-parent-row');
+    expect(html).toContain('>Parent<');
     expect(html).toContain('2/14 done');
     expect(html).toContain('Siblings');
     expect(html).toContain('aria-current="true"');
@@ -64,7 +64,7 @@ describe('TaskNestingPanel', () => {
   it('renders a skeleton while loading and an inline error with Retry', () => {
     const child = task({ parent: 'local:9' });
     const loading = renderToStaticMarkup(<TaskNestingPanel task={child} nesting={nesting({ state: 'loading' })} />);
-    expect(loading.match(/task-skeleton-row/g)).toHaveLength(3);
+    expect(loading.match(/data-slot="skeleton"/g)).toHaveLength(3);
     const failed = renderToStaticMarkup(<TaskNestingPanel task={child} nesting={nesting({ state: 'error' })} />);
     expect(failed).toContain('Sub-tasks unavailable');
     expect(failed).toContain('>Retry<');

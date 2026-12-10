@@ -1,4 +1,8 @@
-import { useEffect } from 'react';
+import {
+  AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import type { BranchDeleteDialogModel } from './model';
 
 interface BranchDeleteDialogProps {
@@ -10,48 +14,36 @@ interface BranchDeleteDialogProps {
 
 /** Confirmation before a branch and its worktree are removed. Its lists inform; they do not block. */
 export function BranchDeleteDialog({ model, deleting, onConfirm, onCancel }: BranchDeleteDialogProps) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
   return (
-    <div className="confirm-backdrop" onClick={onCancel}>
-      <div
-        className="confirm-dialog branch-delete-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="branch-delete-title"
-        aria-describedby="branch-delete-warning"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 id="branch-delete-title">{model.title}</h2>
-        <p id="branch-delete-warning">{model.warning}</p>
+    <AlertDialog open onOpenChange={(open) => (open || deleting ? undefined : onCancel())}>
+      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{model.title}</AlertDialogTitle>
+          <AlertDialogDescription>{model.warning}</AlertDialogDescription>
+        </AlertDialogHeader>
         {model.lists.map((list) => (
           <div key={list.heading}>
-            <p className="project-menu-label">{list.heading}</p>
-            <ul className="branch-delete-list">
+            <p className="m-0 pb-1.5 text-sm text-muted-foreground">{list.heading}</p>
+            <ul className="m-0 grid list-none gap-1 p-0 text-sm">
               {list.items.map((item) => (
                 <li key={item}>
-                  <code>{item}</code>
+                  <code className="break-all">{item}</code>
                 </li>
               ))}
-              {list.hidden > 0 ? <li>and {list.hidden} more</li> : null}
+              {list.hidden > 0 ? <li className="text-muted-foreground">and {list.hidden} more</li> : null}
             </ul>
           </div>
         ))}
-        {model.note ? <p className="settings-note">{model.note}</p> : null}
-        <div className="confirm-actions">
-          <button type="button" className="btn btn-small" autoFocus onClick={onCancel} disabled={deleting}>
+        {model.note ? <p className="m-0 text-sm text-muted-foreground">{model.note}</p> : null}
+        <AlertDialogFooter>
+          <Button type="button" variant="outline" size="sm" autoFocus onClick={onCancel} disabled={deleting}>
             Cancel
-          </button>
-          <button type="button" className="btn btn-small btn-danger" onClick={onConfirm} disabled={deleting}>
+          </Button>
+          <Button type="button" variant="destructive" size="sm" onClick={onConfirm} disabled={deleting}>
             {deleting ? 'Deleting…' : model.confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

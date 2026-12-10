@@ -63,15 +63,13 @@ describe('ReviewSelector', () => {
   it('offers "Review a branch" and no branch label while reviewing nothing', () => {
     seeded = { active: null, options: [main, feature] };
     const tree = ReviewSelector();
-    expect(find(tree, (p) => p.className === 'review-label')?.children).toBe('Review a branch');
-    expect(find(tree, (p) => p['data-reviewing'] === false)).not.toBeNull();
+    expect(find(tree, (p) => 'trigger' in p)?.trigger).toEqual({ label: 'Review a branch', reviewing: false });
   });
 
   it('shows the reviewed branch as the scope', () => {
     seeded = { active: { branch: 'feat/x', path: '/w', base: 'main', taskKey: null }, options: [main, feature] };
     const tree = ReviewSelector();
-    expect(find(tree, (p) => p.className === 'review-label')?.children).toBe('Reviewing feat/x');
-    expect(find(tree, (p) => p['data-reviewing'] === true)).not.toBeNull();
+    expect(find(tree, (p) => 'trigger' in p)?.trigger).toEqual({ label: 'Reviewing feat/x', reviewing: true });
   });
 
   it('selects a branch, and null for the main checkout', () => {

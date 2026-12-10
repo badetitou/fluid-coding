@@ -44,7 +44,7 @@ describe('ChangesTree', () => {
   it('renders a collapsed folder chain as one row with the full path in its tooltip', () => {
     const html = render();
     expect(html).toContain('repo/apps/web/src/features/');
-    expect(html.match(/class="file-item/g)).toHaveLength(2);
+    expect(html.match(/role="treeitem"/g)).toHaveLength(2);
     expect(html).toContain('title="repo/apps/web/src/features"');
     expect(html).toContain('title="');
     expect(html).toContain('role="tree"');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import railCss from '../styles.css?raw';
-import { navMarkNames } from './NavMark';
+import { MARK, navMarkNames } from './NavMark';
 import { moreItems, settingsItem, stageItems } from './navModel';
 
 const counts = { changedFiles: 0 };
@@ -14,7 +14,9 @@ describe('navigation rail icons', () => {
   });
 
   it('draws the glyphs as strokes scaled from the rail width', () => {
-    expect(railCss).toMatch(/\.nav-mark \{[^}]*stroke: currentColor/);
+    expect(MARK).toContain('stroke-current');
+    expect(MARK).toContain('fill-none');
+    expect(MARK).toContain('size-(--rail-icon)');
     expect(railCss).not.toMatch(/\.mark-(now|structure|code|changes|tags|tasks|teams|settings)/);
   });
 });

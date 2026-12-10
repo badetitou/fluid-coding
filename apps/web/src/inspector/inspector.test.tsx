@@ -71,7 +71,7 @@ describe('SectionView', () => {
   it('keeps a very long source and problem wrappable', () => {
     const long = 'x'.repeat(500);
     const html = renderToStaticMarkup(<SectionView section={{ id: 'l', title: 'Long', source: long, state: 'failed', problem: { code: 'c', message: long }, data: null }} />);
-    expect(html).toContain('insp-problem');
+    expect(html).toContain('data-state="failed"');
     expect(html).toContain(long);
   });
 });

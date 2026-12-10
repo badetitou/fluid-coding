@@ -1,10 +1,23 @@
+import { cva } from 'class-variance-authority';
 import { announceConversationHandoff } from '../lib/agentEvents';
-import { runLabels, runTones, type TaskRun } from '../lib/taskRun';
+import { runLabels, type TaskRun } from '../lib/taskRun';
+import { cn } from '@/lib/utils';
+import { badgeVariants } from './ui/badge';
 
 interface TaskRunPillProps {
   run: TaskRun;
   taskTitle: string;
 }
+
+const dot = cva('size-1.5 shrink-0 rounded-full bg-current', {
+  variants: { state: { running: 'animate-pulse motion-reduce:animate-none', waiting: '', failed: '' } },
+});
+
+const tone: Record<TaskRun['state'], string> = {
+  running: 'text-primary',
+  waiting: 'text-warning',
+  failed: 'text-destructive',
+};
 
 /** The card's agent state (#207). A click opens the task's conversation in the dock. */
 export function TaskRunPill({ run, taskTitle }: TaskRunPillProps) {
@@ -13,13 +26,18 @@ export function TaskRunPill({ run, taskTitle }: TaskRunPillProps) {
   return (
     <button
       type="button"
-      className={`pill pill-${runTones[run.state]} has-dot task-run-pill`}
+      className={cn(
+        badgeVariants({ variant: 'outline' }),
+        'cursor-pointer justify-self-start hover:border-current focus-visible:ring-current/40',
+        tone[run.state],
+      )}
       data-run={run.state}
       aria-label={action}
       title={action}
       onClick={() => announceConversationHandoff({ conversationId: run.conversationId })}
     >
-      <span className="task-run-pill-label">{label}</span>
+      <span className={dot({ state: run.state })} aria-hidden="true" />
+      <span className="min-w-0 truncate">{label}</span>
     </button>
   );
 }

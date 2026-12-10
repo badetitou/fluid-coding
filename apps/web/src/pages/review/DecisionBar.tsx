@@ -1,9 +1,22 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import type { Task } from '@fluid-coding/contracts';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { canSendComment } from '../../lib/taskComment';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import type { DecisionPlan } from './model';
 import { discardConfirmation } from './model';
+import { DecisionComment } from './DecisionComment';
 import { MainDirtyAlert } from './MainDirtyAlert';
 import type { useDecision } from './useDecision';
 
@@ -13,134 +26,108 @@ interface DecisionBarProps {
   decision: ReturnType<typeof useDecision>;
 }
 
+const note = 'm-0 text-sm [overflow-wrap:anywhere]';
+const action = 'max-[720px]:min-h-11 max-[720px]:flex-auto';
+
 /** Sticky bar at the foot of Review: comment (re-runs the agent), merge or open the pull request, discard the branch. */
 export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
   const [writing, setWriting] = useState(false);
-  const [text, setText] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const discardRef = useRef<HTMLButtonElement>(null);
   const { busy, refusal, notice, dirtyFiles } = decision;
   const working = busy !== null;
   const { integration } = plan;
+  const confirmation = discardConfirmation(task);
+  const why = plan.blocked ? (
+    <span id="decision-merge-why" className={note}>
+      {plan.blocked}
+    </span>
+  ) : null;
+  const primary = (label: string, doing: string, doingLabel: string, run: () => void) => (
+    <>
+      <Button
+        type="button"
+        className={action}
+        disabled={working || plan.pending || plan.blocked !== null}
+        aria-describedby={plan.blocked ? 'decision-merge-why' : undefined}
+        onClick={run}
+      >
+        {busy === doing ? doingLabel : plan.pending ? 'Reading changes…' : label}
+      </Button>
+      {why}
+    </>
+  );
 
   return (
-    <section className="decision-bar" data-writing={writing} aria-label="Decide this review">
+    <section
+      className="sticky bottom-0 z-5 mt-3 grid gap-2 rounded-md border bg-card px-3 py-2.5 shadow-[0_-6px_16px_color-mix(in_srgb,var(--bg)_60%,transparent)] data-[writing=true]:max-[720px]:static data-[writing=true]:max-[720px]:shadow-none"
+      data-writing={writing}
+      aria-label="Decide this review"
+    >
       {writing ? (
-        <form
-          className="decision-comment"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!canSendComment(text)) return;
-            void decision.comment(text.trim()).then(() => {
-              setText('');
-              setWriting(false);
-            });
-          }}
-        >
-          <label className="task-detail-subtitle" htmlFor="decision-comment">
-            Comment for the agent
-          </label>
-          <textarea
-            id="decision-comment"
-            className="task-body-input"
-            rows={3}
-            autoFocus
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Ask for a change. The agent runs again in this worktree and the task goes back to In Progress."
-          />
-          <div className="decision-comment-actions">
-            <button type="submit" className="btn btn-primary btn-small" disabled={working || !canSendComment(text)}>
-              {busy === 'comment' ? 'Sending…' : 'Send to agent'}
-            </button>
-            <button type="button" className="btn btn-small" onClick={() => setWriting(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
+        <DecisionComment
+          sending={busy === 'comment'}
+          disabled={working}
+          onCancel={() => setWriting(false)}
+          onSend={(text) => decision.comment(text).then(() => setWriting(false))}
+        />
       ) : null}
       {dirtyFiles ? <MainDirtyAlert files={dirtyFiles} retrying={busy === 'merge'} onRetry={() => void decision.merge(null)} /> : null}
       {refusal ? (
-        <p className="settings-error decision-note" role="alert">
-          {refusal}
-        </p>
+        <Alert variant="destructive" role="alert" className="px-3 py-2">
+          <AlertDescription>{refusal}</AlertDescription>
+        </Alert>
       ) : null}
       {notice ? (
-        <p className="decision-note decision-ok" role="status">
+        <p className={`${note} text-(--ink-2)`} role="status">
           {notice}
         </p>
       ) : null}
-      <div className="decision-actions">
+      <div className="flex flex-wrap items-center gap-2">
         {plan.canComment ? (
-          <button
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
+            className={action}
             aria-expanded={writing}
             aria-controls="decision-comment"
             disabled={working}
             onClick={() => setWriting((open) => !open)}
           >
             Comment
-          </button>
+          </Button>
         ) : null}
         {integration.kind === 'merge' ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={working || plan.pending || plan.blocked !== null}
-              aria-describedby={plan.blocked ? 'decision-merge-why' : undefined}
-              onClick={() => void decision.merge(null)}
-            >
-              {busy === 'merge' ? 'Merging…' : plan.pending ? 'Reading changes…' : 'Merge into main'}
-            </button>
-            {plan.blocked ? (
-              <span id="decision-merge-why" className="decision-note">
-                {plan.blocked}
-              </span>
-            ) : null}
-          </>
+          primary('Merge into main', 'merge', 'Merging…', () => void decision.merge(null))
         ) : integration.kind === 'open' ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={working || plan.pending || plan.blocked !== null}
-              aria-describedby={plan.blocked ? 'decision-merge-why' : undefined}
-              onClick={() => void decision.openRequest(null)}
-            >
-              {busy === 'pull-request' ? 'Opening…' : plan.pending ? 'Reading changes…' : 'Open pull request'}
-            </button>
-            {plan.blocked ? (
-              <span id="decision-merge-why" className="decision-note">
-                {plan.blocked}
-              </span>
-            ) : null}
-          </>
+          primary('Open pull request', 'pull-request', 'Opening…', () => void decision.openRequest(null))
         ) : integration.url ? (
-          <a className="btn btn-primary" href={integration.url} target="_blank" rel="noreferrer">
-            Open pull request ↗
-          </a>
+          <Button asChild className={action}>
+            <a href={integration.url} target="_blank" rel="noreferrer">
+              Open pull request <ExternalLink aria-hidden="true" />
+            </a>
+          </Button>
         ) : (
-          <span className="decision-note decision-ok">No pull request is linked yet. Ask the agent to open one.</span>
+          <span className={`${note} text-(--ink-2)`}>No pull request is linked yet. Ask the agent to open one.</span>
         )}
-        <button ref={discardRef} type="button" className="btn btn-danger decision-discard" disabled={working} onClick={() => setConfirming(true)}>
-          {busy === 'discard' ? 'Discarding…' : 'Discard branch'}
-        </button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" variant="destructive" className={`${action} ml-auto max-[720px]:ml-0`} disabled={working}>
+              {busy === 'discard' ? 'Discarding…' : 'Discard branch'}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirmation.title}</AlertDialogTitle>
+              <AlertDialogDescription>{confirmation.message}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => void decision.discard()}>
+                {confirmation.confirmLabel}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
-      {confirming ? (
-        <ConfirmDialog
-          confirmation={discardConfirmation(task)}
-          onConfirm={() => {
-            setConfirming(false);
-            void decision.discard();
-          }}
-          onCancel={() => {
-            setConfirming(false);
-            requestAnimationFrame(() => discardRef.current?.focus());
-          }}
-        />
-      ) : null}
     </section>
   );
 }

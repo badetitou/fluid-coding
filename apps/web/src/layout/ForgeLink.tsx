@@ -12,7 +12,7 @@ export function ForgeLink({ remoteUrl }: { remoteUrl: string | null }) {
   const label = `Open ${link.slug} on ${link.label}`;
   return (
     <a
-      className="forge-link"
+      className="inline-grid size-6 place-items-center rounded-md border bg-card text-muted-foreground transition-colors hover:border-primary hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       href={link.url}
       target="_blank"
       rel="noreferrer"
@@ -20,7 +20,7 @@ export function ForgeLink({ remoteUrl }: { remoteUrl: string | null }) {
       title={label}
       data-kind={link.kind}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <svg className="size-[15px] fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d={link.kind === 'github' ? GITHUB_PATH : GITLAB_PATH} />
       </svg>
     </a>

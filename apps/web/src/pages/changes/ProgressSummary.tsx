@@ -1,3 +1,6 @@
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type { ProgressCounts } from './model';
 
 interface ProgressSummaryProps {
@@ -16,26 +19,26 @@ export function ProgressSummary({ counts, loading, error, recovered, onNext, onR
   const { total, viewed, skimmed, changed, done } = counts;
   const left = counts.unviewed + changed;
   const layers = [
-    { tone: 'changed', value: share(viewed + skimmed + changed, total) },
-    { tone: 'skimmed', value: share(viewed + skimmed, total) },
-    { tone: 'viewed', value: share(viewed, total) },
+    { tone: 'changed', className: 'bg-warning', value: share(viewed + skimmed + changed, total) },
+    { tone: 'skimmed', className: 'bg-info', value: share(viewed + skimmed, total) },
+    { tone: 'viewed', className: 'bg-success', value: share(viewed, total) },
   ];
   return (
-    <div className="progress-summary" aria-busy={loading}>
-      <div className="progress-head">
+    <div className="flex min-w-0 flex-col gap-1.5 border-b p-3 py-2 min-[721px]:gap-2 min-[721px]:py-3" aria-busy={loading}>
+      <div className="flex flex-wrap items-center justify-between gap-2 max-[720px]:flex-nowrap">
         <strong aria-live="polite">{loading ? 'Loading progress…' : `${done} / ${total} viewed`}</strong>
-        <button type="button" className="btn btn-small btn-primary" disabled={loading || left === 0} onClick={onNext}>
+        <Button type="button" size="xs" disabled={loading || left === 0} onClick={onNext}>
           {left === 0 && !loading ? (
             'All viewed'
           ) : (
             <>
-              Next unviewed <kbd>n</kbd>
+              Next unviewed <kbd className="ml-1 rounded-sm border border-current px-1.5 font-mono text-xs">n</kbd>
             </>
           )}
-        </button>
+        </Button>
       </div>
       <div
-        className="progress-bar"
+        className="relative h-2 overflow-hidden rounded-sm bg-line-soft"
         role="progressbar"
         aria-label="Review progress"
         aria-valuemin={0}
@@ -43,29 +46,35 @@ export function ProgressSummary({ counts, loading, error, recovered, onNext, onR
         aria-valuenow={done}
       >
         {layers.map((layer) => (
-          <i key={layer.tone} data-tone={layer.tone} style={{ transform: `scaleX(${layer.value})` }} />
+          <i
+            key={layer.tone}
+            className={cn('absolute inset-0 origin-left transition-transform duration-200 ease-out motion-reduce:transition-none', layer.className)}
+            style={{ transform: `scaleX(${layer.value})` }}
+          />
         ))}
       </div>
       {loading ? null : (
-        <p className="progress-legend">
-          <span data-tone="viewed">viewed {viewed}</span>
-          <span data-tone="skimmed">skimmed {skimmed}</span>
-          <span data-tone="changed">changed since {changed}</span>
+        <p className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground max-[720px]:hidden">
+          <span className="text-success">viewed {viewed}</span>
+          <span className="text-info">skimmed {skimmed}</span>
+          <span className="text-warning">changed since {changed}</span>
           <span>unviewed {counts.unviewed}</span>
         </p>
       )}
       {recovered ? (
-        <p className="progress-note" role="status">
-          The saved marks could not be read and were set aside. Progress starts again.
-        </p>
+        <Alert role="status" className="px-3 py-2 text-sm">
+          <AlertDescription>The saved marks could not be read and were set aside. Progress starts again.</AlertDescription>
+        </Alert>
       ) : null}
       {error ? (
-        <p className="settings-error progress-error" role="alert">
-          {error}{' '}
-          <button type="button" className="btn btn-small" onClick={onRetry}>
-            Retry
-          </button>
-        </p>
+        <Alert variant="destructive" role="alert" className="px-3 py-2 text-sm">
+          <AlertDescription className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+            {error}
+            <Button type="button" variant="outline" size="xs" onClick={onRetry}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
     </div>
   );

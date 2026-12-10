@@ -38,11 +38,6 @@ export function warningLabel(count: number): string {
   return count === 1 ? 'index warning · 1' : `index warnings · ${count}`;
 }
 
-/** An open status panel closes when the pointer lands outside it, not when clicking inside. */
-export function shouldClosePanel(open: boolean, pointerInsidePanel: boolean): boolean {
-  return open && !pointerInsidePanel;
-}
-
 /** Facts for the status panel. No measured value is invented when no server is connected. */
 export function statusFacts({ health, source, mode }: StatusInput): StatusFact[] {
   const mock = apiMode === 'mock' && mode === 'mock';

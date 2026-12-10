@@ -1,5 +1,6 @@
 import type { DiffFocus } from '../../components/diff/model';
 import type { AnnotationSource } from '../../components/diff/useDiffAnnotations';
+import { notesLine } from '../../components/diff/DiffNotesBar';
 import { DiffView } from '../../components/DiffView';
 import { EmptyState } from '../../components/EmptyState';
 import type { FileChange } from '../../mock/data';
@@ -20,7 +21,7 @@ export function SelectedDiff({ file, statuses, source, onRetry, focus = null }: 
   return (
     <>
       {focus && focus.path !== file.path ? (
-        <p className="diff-notes" role="status">
+        <p className={notesLine} role="status">
           {focus.path} is not in this diff (another repository, or unchanged). Showing {file.path} instead.
         </p>
       ) : null}

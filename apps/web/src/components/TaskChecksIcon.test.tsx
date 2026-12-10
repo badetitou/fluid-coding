@@ -13,7 +13,7 @@ describe('TaskChecksIcon', () => {
     expect(success).toContain('data-glyph="check" data-tone="good"');
     expect(success).toContain('aria-label="CI checks passed"');
     expect(success).toContain('title="CI checks passed"');
-    expect(success).toContain('<path d="m5 13 4 4L19 7"');
+    expect(success).toContain('lucide-check');
 
     const failure = render(taskCheckFixtures['github:o/r#2']);
     expect(failure).toContain('data-glyph="cross" data-tone="bad"');
@@ -23,7 +23,7 @@ describe('TaskChecksIcon', () => {
     const pending = render(taskCheckFixtures['github:o/r#3']);
     expect(pending).toContain('data-glyph="spinner" data-tone="pending"');
     expect(pending).toContain('aria-label="CI checks running"');
-    expect(pending).toContain('<circle cx="12" cy="12" r="8"');
+    expect(pending).toContain('animate-spin');
   });
 
   it('draws nothing for no checks, no linked request or no data', () => {

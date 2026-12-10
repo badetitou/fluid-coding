@@ -41,11 +41,11 @@ describe('settings workspace', () => {
   it('renders the three accessible tabs and honours the initial tab', () => {
     const markup = renderToStaticMarkup(<SettingsWorkspace initialTab="project" />);
     expect(markup).toContain('role="tablist"');
-    expect(markup).toContain('id="settings-tab-general"');
-    expect(markup).toContain('id="settings-tab-agents"');
-    expect(markup).toMatch(/id="settings-tab-project"[^>]*aria-selected="true"/);
-    expect(markup).toMatch(/id="settings-tab-general"[^>]*aria-selected="false"/);
-    expect(markup).toContain('id="settings-panel-project"');
+    expect(markup.match(/role="tab"/g)).toHaveLength(3);
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Project</);
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>General</);
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Agents</);
+    expect(markup).toContain('role="tabpanel"');
     expect(markup).toContain('Reading local project settings…');
   });
 
@@ -78,6 +78,9 @@ describe('settings workspace', () => {
     expect(markup).not.toContain('Save general settings');
     expect(markup).toContain('Record local agent traces');
     expect(markup).toContain('Capture prompts and tool content');
+    expect(markup.match(/role="switch"/g)).toHaveLength(3);
+    expect(markup).toContain('aria-label="Interface theme"');
+    expect(markup).toContain('aria-label="Navigation bar position"');
   });
 
   it('shows the configured project, its demo source and the reconfigure link', () => {
@@ -88,8 +91,8 @@ describe('settings workspace', () => {
     expect(markup).toContain('>demo<');
     expect(markup).toContain('apps/web');
     expect(markup).toContain('aria-label="default mode"');
-    expect(markup).toMatch(/<option value="task"[^>]*>Create a task</);
-    expect(markup).toMatch(/<option value="ask"[^>]*>Ask</);
+    // The select shows the saved mode; its options are rendered when it opens.
+    expect(markup).toMatch(/role="combobox"[^>]*aria-label="default mode"/);
     expect(markup).toContain('aria-label="plugins"');
     expect(markup).toContain('value="ts-static, rust-static"');
     expect(markup).toContain('Save project settings');

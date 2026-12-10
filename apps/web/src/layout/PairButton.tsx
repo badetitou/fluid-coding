@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ApiMode } from '../api/client';
 import { PairDialog } from '../pairing/PairDialog';
 import { isLoopbackHost } from '../pairing/redeemModel';
-import '../styles/pairing.css';
+import { Button } from '@/components/ui/button';
 
 interface PairButtonProps {
   mode: ApiMode;
@@ -16,15 +16,17 @@ export function PairButton({ mode }: PairButtonProps) {
   if (typeof window !== 'undefined' && !isLoopbackHost(window.location.hostname)) return null;
   return (
     <>
-      <button
+      <Button
         type="button"
-        className="pair-button"
+        variant="outline"
+        size="xs"
+        className="ml-auto font-normal text-muted-foreground"
         disabled={demo}
         onClick={() => setOpen(true)}
         title={demo ? 'Pairing needs the server (not available in demo mode)' : 'Show a QR code to open this app on your phone'}
       >
         Pair other device
-      </button>
+      </Button>
       {open ? <PairDialog onClose={() => setOpen(false)} /> : null}
     </>
   );

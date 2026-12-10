@@ -1,13 +1,14 @@
-import '../../../styles/findings.css';
+import { Button } from '@/components/ui/button';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { PluginFindings, Verdict } from '@fluid-coding/contracts';
+import { NOTE } from '../styles';
 import { EmptyState } from '../../../components/EmptyState';
 import { FindingsView } from '../FindingsView';
 import type { FindingsDisplay } from '../shapes';
 import { BlindFirstBar } from './BlindFirstBar';
 import { DismissedList } from './DismissedList';
 import { FindingCard } from './FindingCard';
-import { Details, LedgerNotice } from './LedgerNotice';
+import { Details, LedgerNotice, NOTICE, NOTICE_ERROR } from './LedgerNotice';
 import { RuleGroup } from './RuleGroup';
 import { VerifyBar } from './VerifyBar';
 import {
@@ -28,7 +29,7 @@ const TOP = 5;
  * ledger, so it is answered before any request.
  */
 export function FindingsPanel({ answer, display }: { answer: PluginFindings; display: FindingsDisplay }) {
-  if (display.empty) return <p className="pr-note">Findings: {display.empty}.</p>;
+  if (display.empty) return <p className={NOTE}>Findings: {display.empty}.</p>;
   return <LedgerFindings answer={answer} display={display} />;
 }
 
@@ -62,13 +63,13 @@ function LedgerFindings({ answer, display }: { answer: PluginFindings; display: 
   if (state.phase === 'loading') return <EmptyState role="status" title="Reading your ledger" detail="Applying your verdicts, probation and blind first to the findings." />;
   if (state.phase === 'error') {
     return (
-      <div className="fl-root">
-        <div className="fl-notice is-error" role="alert">
-          <span>
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className={`${NOTICE} ${NOTICE_ERROR}`} role="alert">
+          <span className="min-w-0 flex-[1_1_220px]">
             The ledger is unavailable. {state.message} The findings are shown as the plugin sent them, without verdicts.
             <Details text={state.details} />
           </span>
-          <button type="button" className="btn btn-small" onClick={ledger.reload}>Try again</button>
+          <Button type="button" variant="outline" size="xs" onClick={ledger.reload}>Try again</Button>
         </div>
         <FindingsView display={display} />
       </div>
@@ -90,17 +91,17 @@ function LedgerFindings({ answer, display }: { answer: PluginFindings; display: 
   const none = v.findings.length === 0 && v.rules.every((r) => r.collapsedReason === null);
   const isOpen = (rule: string) => toggled[rule] ?? firstOpen.current?.has(rule) ?? false;
   return (
-    <div className="fl-root" onKeyDown={onKeyDown} aria-busy={ledger.saving}>
-      <p className="pr-note fl-head" data-focus="head" tabIndex={-1}>
+    <div className="flex min-w-0 flex-col gap-3" data-ledger-root onKeyDown={onKeyDown} aria-busy={ledger.saving}>
+      <p className={`${NOTE} outline-none`} data-focus="head" tabIndex={-1}>
         Scope: {clean(v.scope)}. {v.shown.toLocaleString('en')} of {v.total.toLocaleString('en')} findings listed
         {v.shown < v.total ? '; the rest are counted per rule, hidden by a verdict, or withheld' : ''}.
         {ledger.saving ? ' Saving…' : ''}
       </p>
-      {ledger.recovered ? <p className="fl-notice is-error" role="note">The ledger file was unreadable and was set aside; your verdicts start empty.</p> : null}
+      {ledger.recovered ? <p className={`${NOTICE} ${NOTICE_ERROR}`} role="note">The ledger file was unreadable and was set aside; your verdicts start empty.</p> : null}
       <BlindFirstBar view={v} blindFirst={store.blindFirst} onChange={(on) => apply([{ op: 'setBlindFirst', on }])} />
       <VerifyBar count={top.length} running={verification.running.size > 0} summary={verification.summary} error={verification.error} empty={verifyEmpty(v)} onVerify={() => run(top)} onDismissError={verification.clearError} />
-      <p className="pr-meta fl-help">{SHORTCUT_HELP}</p>
-      {none ? <p className="pr-note">Nothing is listed: every finding is withheld until you view its file, or hidden by your verdicts.</p> : null}
+      <p className={NOTE}>{SHORTCUT_HELP}</p>
+      {none ? <p className={NOTE}>Nothing is listed: every finding is withheld until you view its file, or hidden by your verdicts.</p> : null}
       {v.rules.map((rule) => (
         <RuleGroup
           key={rule.rule}

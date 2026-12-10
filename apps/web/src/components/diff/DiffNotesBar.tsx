@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type { AnnotationSource } from './useDiffAnnotations';
 import type { FileNotes } from './model';
+
+/** The status line classes shared by the notes bar and the diff's own notices. */
+export const notesLine =
+  'm-0 flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-3.5 py-1.5 font-sans text-sm text-(--ink-2) [overflow-wrap:anywhere] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 interface DiffNotesBarProps {
   source: AnnotationSource;
@@ -23,21 +29,26 @@ export function DiffNotesBar({ source, notes, onNext, onRetry }: DiffNotesBarPro
   if (source.phase === 'none') return null;
   if (source.phase === 'loading') {
     return (
-      <p className="diff-notes" role="status" ref={status} tabIndex={-1}>
+      <p className={notesLine} role="status" ref={status} tabIndex={-1}>
         Loading annotations…
       </p>
     );
   }
   if (source.phase === 'error') {
     return (
-      <p className="diff-notes is-error" role="alert">
+      <p className={cn(notesLine, 'text-destructive')} role="alert">
         <span>Annotations unavailable: {source.message}</span>
-        <button type="button" className="btn btn-small" onClick={() => {
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() => {
             retried.current = true;
             onRetry();
-          }}>
+          }}
+        >
           Try again
-        </button>
+        </Button>
       </p>
     );
   }
@@ -45,7 +56,7 @@ export function DiffNotesBar({ source, notes, onNext, onRetry }: DiffNotesBarPro
   if (!notes || !notes.any) {
     const scope = notes?.scope ? ` (${notes.scope})` : '';
     return (
-      <p className="diff-notes" role="status">
+      <p className={notesLine} role="status">
         {skipped}No annotations for this file: none found{scope}.
       </p>
     );
@@ -53,14 +64,14 @@ export function DiffNotesBar({ source, notes, onNext, onRetry }: DiffNotesBarPro
   const folds = notes.folds.length;
   const chips = notes.chips.length;
   return (
-    <div className="diff-notes">
+    <div className={notesLine}>
       <span role="status">
         {skipped}
         {chips} chip{chips === 1 ? '' : 's'}, {folds} fold{folds === 1 ? '' : 's'}.{notes.note ? ` ${notes.note}` : ''}
       </span>
-      <button type="button" className="btn btn-small" onClick={onNext}>
+      <Button type="button" variant="outline" size="xs" onClick={onNext}>
         Next annotation
-      </button>
+      </Button>
     </div>
   );
 }

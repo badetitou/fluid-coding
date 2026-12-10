@@ -1,6 +1,10 @@
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LedgerFindings } from '@fluid-coding/contracts';
+import { BOX, NOTE, ROW } from '../styles';
 import { clean, diffLink, withheldLine, withheldTotal } from './model';
 
 interface BlindFirstBarProps {
@@ -17,31 +21,31 @@ export function BlindFirstBar({ view, blindFirst, onChange }: BlindFirstBarProps
   const files = all ? view.withheld : view.withheld.slice(0, FIRST);
   const total = withheldTotal(view);
   return (
-    <div className="fl-blind">
-      <div className="fl-blind-row">
-        <button type="button" role="switch" aria-checked={blindFirst} className="btn btn-small fl-switch" onClick={() => onChange(!blindFirst)}>
-          <span className="fl-switch-track" aria-hidden="true"><span className="fl-switch-thumb" /></span>
+    <div className={BOX}>
+      <div className={ROW}>
+        <Label className="gap-2 font-medium">
+          <Switch size="sm" checked={blindFirst} onCheckedChange={onChange} />
           Blind first: {blindFirst ? 'on' : 'off'}
-        </button>
-        <span className="pr-note">
+        </Label>
+        <span className={NOTE}>
           {blindFirst ? 'Findings of a file appear after you mark it viewed or skimmed, so they do not steer your own read.' : 'Findings show at once, before you read the file.'}
         </span>
       </div>
       {total > 0 ? (
         <>
-          <p className="pr-note" role="status">{withheldLine(total, view.withheld.length)} ({view.withheld.length === 1 ? '1 file' : `${view.withheld.length} files`}). They are counted, not dropped.</p>
-          <ul className="fl-withheld" aria-label="Findings withheld per file">
+          <p className={NOTE} role="status">{withheldLine(total, view.withheld.length)} ({view.withheld.length === 1 ? '1 file' : `${view.withheld.length} files`}). They are counted, not dropped.</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm" aria-label="Findings withheld per file">
             {files.map((w) => (
-              <li key={w.path}>
-                <Link to={diffLink({ path: w.path, line: 1, side: 'new' })} className="fl-anchor">{clean(w.path)}</Link>
-                <span className="pr-meta"> {withheldLine(w.count)}</span>
+              <li key={w.path} className="[overflow-wrap:anywhere]">
+                <Link to={diffLink({ path: w.path, line: 1, side: 'new' })} className="font-mono text-sm text-primary [overflow-wrap:anywhere] hover:underline">{clean(w.path)}</Link>
+                <span className="text-muted-foreground"> {withheldLine(w.count)}</span>
               </li>
             ))}
           </ul>
           {view.withheld.length > FIRST ? (
-            <button type="button" className="btn btn-small" aria-expanded={all} onClick={() => setAll(!all)}>
+            <Button type="button" variant="outline" size="xs" aria-expanded={all} onClick={() => setAll(!all)}>
               {all ? 'Show fewer files' : `Show all ${view.withheld.length} files`}
-            </button>
+            </Button>
           ) : null}
         </>
       ) : null}

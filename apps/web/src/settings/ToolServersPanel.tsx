@@ -3,6 +3,8 @@ import type { ToolServersView } from '@fluid-coding/contracts';
 import { toolServersView } from '../api/toolServers';
 import { Panel } from '../components/Panel';
 import { errorMessage } from '../lib/agentWorkbench';
+import { RepoList } from './RepoList';
+import { SettingsError, SettingsNote } from './parts';
 
 interface ToolServersListProps {
   view: ToolServersView | null;
@@ -11,27 +13,24 @@ interface ToolServersListProps {
 
 /** Read-only: the servers come from the Tools plugins; they are changed by installing a plugin. */
 export function ToolServersList({ view, error }: ToolServersListProps) {
-  if (error) return <p className="task-error" role="alert">Could not read tool servers: {error}</p>;
-  if (!view) return <p className="settings-note">Reading tool servers…</p>;
+  if (error) return <SettingsError>Could not read tool servers: {error}</SettingsError>;
+  if (!view) return <SettingsNote>Reading tool servers…</SettingsNote>;
   return (
     <>
       {view.refusal ? (
-        <p className="task-error" role="alert">
-          A run would be refused: {view.refusal}
-        </p>
+        <SettingsError>A run would be refused: {view.refusal}</SettingsError>
       ) : null}
       {view.servers.length === 0 ? (
-        <p className="settings-note">No tool server is enabled for this project.</p>
+        <SettingsNote>No tool server is enabled for this project.</SettingsNote>
       ) : (
-        <ul className="settings-repo-list">
-          {view.servers.map((server) => (
-            <li key={`${server.pluginId}:${server.name}`}>
-              <code>{server.name}</code>
-              <span>{server.command}</span>
-              <span>plugin {server.pluginId}</span>
-            </li>
-          ))}
-        </ul>
+        <RepoList
+          rows={view.servers.map((server) => ({
+            key: `${server.pluginId}:${server.name}`,
+            name: server.name,
+            detail: server.command,
+            extra: `plugin ${server.pluginId}`,
+          }))}
+        />
       )}
     </>
   );

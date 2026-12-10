@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { ReviewTabCatalog, ReviewTabEntry, ReviewTabKind } from '@fluid-coding/contracts';
 import { Link, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
@@ -33,7 +34,7 @@ export function ReviewTabRoute() {
         role="status"
         title="This tab is switched off for this project"
         detail="A built-in analysis that this tab reads is switched off in the project's plugin settings."
-        action={<Link className="btn btn-small" to={`/review/${resolution.first}${search}`}>Open {resolution.first}</Link>}
+        action={<Button asChild size="sm" variant="outline"><Link to={`/review/${resolution.first}${search}`}>Open {resolution.first}</Link></Button>}
       />
     );
   }

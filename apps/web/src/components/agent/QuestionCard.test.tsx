@@ -19,7 +19,7 @@ describe('QuestionCard', () => {
     expect(html).toContain('type="radio"');
     expect(html).toContain('type="checkbox"');
     expect(html.match(/type="text"/g)).toHaveLength(1);
-    expect(html).toMatch(/<button type="submit"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
   });
 });
 

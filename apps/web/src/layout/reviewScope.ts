@@ -60,7 +60,12 @@ export function taskNumber(key: string): string {
 }
 
 /** The topbar menu trigger: it names the scope only when one is set. */
-export function menuTrigger(state: ReviewState): { label: string; reviewing: boolean } {
+export interface MenuTrigger {
+  label: string;
+  reviewing: boolean;
+}
+
+export function menuTrigger(state: ReviewState): MenuTrigger {
   return state.active
     ? { label: `Reviewing ${state.active.branch}`, reviewing: true }
     : { label: 'Review a branch', reviewing: false };

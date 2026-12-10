@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pairingApi, RedeemError } from '../api/pairing';
 import { redeemFailure, tokenFromHash } from '../pairing/redeemModel';
-import '../styles/pairing.css';
+import { Button } from '@/components/ui/button';
 
 /** Phone landing page: redeems the token from the URL fragment, then opens the app with the new cookie. */
 export function PairPage() {
@@ -39,20 +39,20 @@ export function PairPage() {
   }, []);
 
   return (
-    <main className="pair-landing">
+    <main className="mx-auto grid min-h-dvh max-w-[420px] content-center justify-items-start gap-2 p-6 text-foreground">
       {failure ? (
         <>
-          <h1>Could not pair</h1>
-          <p role="alert">{failure}</p>
+          <h1 className="m-0 text-xl">Could not pair</h1>
+          <p className="m-0 break-words text-destructive" role="alert">{failure}</p>
           {retryable && token.current ? (
-            <button type="button" className="btn btn-small" onClick={() => token.current && redeem(token.current)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => token.current && redeem(token.current)}>
               Try again
-            </button>
+            </Button>
           ) : null}
-          <p className="pair-note">Open Pair other device on the computer, then scan the new QR code.</p>
+          <p className="m-0 text-sm break-words text-muted-foreground">Open Pair other device on the computer, then scan the new QR code.</p>
         </>
       ) : (
-        <p role="status">Pairing with your computer…</p>
+        <p className="m-0 text-muted-foreground" role="status">Pairing with your computer…</p>
       )}
     </main>
   );

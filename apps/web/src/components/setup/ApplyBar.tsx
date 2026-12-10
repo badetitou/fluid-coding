@@ -1,3 +1,8 @@
+import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Panel } from '../Panel';
+import { Note } from './Field';
+
 interface ApplyBarProps {
   canApply: boolean;
   applying: boolean;
@@ -7,22 +12,16 @@ interface ApplyBarProps {
 
 export function ApplyBar({ canApply, applying, reason, onApply }: ApplyBarProps) {
   return (
-    <section className="panel" aria-label="Apply setup">
-      <div className="panel-body">
-        <div className="page-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!canApply || applying}
-            onClick={onApply}
-          >
-            {applying ? 'Creating…' : 'Create project'}
-          </button>
-          <span className="panel-note">
-            {reason ?? 'Writes .fluid-coding/project.json, then updates the index.'}
-          </span>
-        </div>
+    <Panel as="section" className="setup-apply">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Apply setup">
+        <Button type="button" disabled={!canApply || applying} aria-busy={applying} onClick={onApply}>
+          {applying ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+          {applying ? 'Creating…' : 'Create project'}
+        </Button>
+        <Note className="min-w-0 flex-1 basis-60">
+          {reason ?? 'Writes .fluid-coding/project.json, then updates the index.'}
+        </Note>
       </div>
-    </section>
+    </Panel>
   );
 }

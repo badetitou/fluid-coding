@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FileChange } from '../mock/data';
 import { DiffContent, type Jump } from './diff/DiffContent';
 import { DiffHeader } from './diff/DiffHeader';
-import { DiffNotesBar } from './diff/DiffNotesBar';
+import { DiffNotesBar, notesLine } from './diff/DiffNotesBar';
 import { DiffOutsideChips } from './diff/DiffOutsideChips';
 import { buildRows, noteRowIndices, notesFor, outsideChips, rowOfLine, type DiffFocus } from './diff/model';
 import type { AnnotationSource } from './diff/useDiffAnnotations';
@@ -62,17 +62,17 @@ export function DiffView({ file, source = NO_SOURCE, changedSinceViewed = false,
   }, [rows, cursor]);
 
   return (
-    <section className="diff" aria-label={`Unified diff for ${file.path}`}>
+    <section className="min-w-0 overflow-hidden rounded-lg border bg-background" aria-label={`Unified diff for ${file.path}`}>
       <DiffHeader file={file} wrap={wrap} onWrap={setWrap} />
       <DiffNotesBar source={source} notes={notes} onNext={next} onRetry={onRetry} />
       <DiffOutsideChips chips={outside} />
       {asked && askedRow < 0 ? (
-        <p className="diff-notes" role="status">
+        <p className={notesLine} role="status">
           Line {asked.line} ({asked.side} side) is outside this diff, so there is nothing to show at that line.
         </p>
       ) : null}
       {file.lines.length === 0 ? (
-        <p className="diff-notes" role="status">
+        <p className={notesLine} role="status">
           No lines to show for this file.
         </p>
       ) : (

@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import type { Now } from '@fluid-coding/contracts';
 import { Panel } from '../Panel';
 import { Pill } from '../Pill';
-import { Icon } from '../Icon';
+import { ArrowRight, Loader2, Play } from 'lucide-react';
+import { Button } from '../ui/button';
 import { Fold } from './Fold';
 
 type NextTask = NonNullable<Now['nextTask']>;
@@ -24,41 +25,45 @@ export function NextBlock({ task, promote, starting, startDisabledReason, onStar
         title="Next"
         text="Nothing in todo."
         action={
-          <Link to="/tasks" className="text-link">
-            New task
-          </Link>
+          <Button asChild variant="link" size="sm">
+            <Link to="/tasks">New task</Link>
+          </Button>
         }
       />
     );
   }
   const disabled = starting || startDisabledReason !== null;
   return (
-    <Panel title="Next" className="now-block now-next-task" actions={<Pill>todo</Pill>}>
-      <div className="now-task-head">
-        <code className="now-task-key">{task.key}</code>
-        <p className="now-task-title">{task.title}</p>
-      </div>
-      <div className="now-task-meta">
-        {task.milestone ? <span className="muted">milestone {task.milestone}</span> : null}
-        {task.labels.map((label) => (
-          <Pill key={label}>{label}</Pill>
-        ))}
-      </div>
-      {task.bodyExcerpt ? <p className="now-excerpt muted">{task.bodyExcerpt}</p> : null}
-      {task.moreTodo > 0 ? <p className="now-more">{task.moreTodo} more todo</p> : null}
-      <div className="now-actions">
-        <button
-          type="button"
-          className={promote ? 'btn btn-primary' : 'btn'}
-          disabled={disabled}
-          title={startDisabledReason ?? undefined}
-          onClick={() => onStart(task.key)}
-        >
-          {starting ? 'Starting…' : 'Start work'}
-        </button>
-        <Link to="/tasks" className="text-link">
-          Open in board <Icon name="arrow-right" size={12} />
-        </Link>
+    <Panel title="Next" className="min-w-0" actions={<Pill>todo</Pill>}>
+      <div className="flex flex-col gap-3.5">
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <code className="text-primary [overflow-wrap:anywhere]">{task.key}</code>
+          <p className="text-lg font-bold [overflow-wrap:anywhere]">{task.title}</p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {task.milestone ? <span className="text-sm text-muted-foreground">milestone {task.milestone}</span> : null}
+          {task.labels.map((label) => (
+            <Pill key={label}>{label}</Pill>
+          ))}
+        </div>
+        {task.bodyExcerpt ? <p className="text-muted-foreground [overflow-wrap:anywhere]">{task.bodyExcerpt}</p> : null}
+        {task.moreTodo > 0 ? <p className="text-sm text-muted-foreground">{task.moreTodo} more todo</p> : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            variant={promote ? 'default' : 'outline'}
+            disabled={disabled}
+            title={startDisabledReason ?? undefined}
+            onClick={() => onStart(task.key)}
+          >
+            {starting ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <Play />}
+            {starting ? 'Starting…' : 'Start work'}
+          </Button>
+          <Button asChild variant="link">
+            <Link to="/tasks">
+              Open in board <ArrowRight />
+            </Link>
+          </Button>
+        </div>
       </div>
     </Panel>
   );

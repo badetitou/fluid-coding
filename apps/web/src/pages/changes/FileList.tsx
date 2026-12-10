@@ -1,5 +1,7 @@
 import { statusLetter, statusOf, type ProgressMap } from './model';
 import { ProgressTag, ViewedCheck } from './ViewedCheck';
+import { fileItem, fileLabel, fileList, fileRow, fileStats, fileStatus } from './rowStyles';
+import { cn } from '@/lib/utils';
 import type { FileChange } from '../../mock/data';
 
 interface FileListProps {
@@ -13,27 +15,27 @@ interface FileListProps {
 /** Flat list: one row per changed file, a viewed checkbox beside each. */
 export function FileList({ files, selectedPath, statuses, onSelect, onToggle }: FileListProps) {
   return (
-    <ul className="file-list">
+    <ul className={fileList}>
       {files.map((file) => {
         const status = statusOf(statuses, file.path);
         return (
-          <li key={file.path} className="file-row" data-progress={status}>
+          <li key={file.path} className={fileRow({ progress: status })} data-progress={status}>
             <ViewedCheck path={file.path} status={status} onToggle={onToggle} />
             <button
               type="button"
-              className="file-item"
+              className={fileItem()}
               aria-current={file.path === selectedPath ? 'true' : undefined}
               title={file.path}
               onClick={() => onSelect(file.path)}
             >
-              <span className={`file-status is-${file.status}`} aria-hidden="true">
+              <span className={fileStatus({ kind: file.status })} aria-hidden="true">
                 {statusLetter[file.status]}
               </span>
-              <span className="file-path">{file.path}</span>
+              <span className={cn(fileLabel, status === 'viewed' && 'text-muted-foreground')}>{file.path}</span>
               <ProgressTag status={status} />
-              <span className="file-stats">
-                <span className="diff-add">+{file.additions}</span>
-                <span className="diff-del">−{file.deletions}</span>
+              <span className={fileStats}>
+                <span className="text-success">+{file.additions}</span>
+                <span className="text-destructive">−{file.deletions}</span>
               </span>
             </button>
           </li>

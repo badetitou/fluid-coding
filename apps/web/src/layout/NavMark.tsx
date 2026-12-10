@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 export type NavMarkName =
   | 'now'
@@ -84,12 +85,16 @@ const shapes: Record<NavMarkName, ReactNode> = {
   ),
 };
 
+/** Stroke glyph scaled from the rail width; brighter on hover and on the current destination. */
+export const MARK =
+  'size-(--rail-icon) shrink-0 fill-none stroke-current stroke-[1.8] opacity-85 [stroke-linecap:round] [stroke-linejoin:round] group-hover:opacity-100 group-aria-[current=page]:opacity-100 group-data-[active=true]:opacity-100';
+
 export const navMarkNames = Object.keys(shapes) as NavMarkName[];
 
-export function NavMark({ name }: { name: NavMarkName }) {
+export function NavMark({ name, className }: { name: NavMarkName; className?: string }) {
   return (
     <svg
-      className="nav-mark"
+      className={cn(MARK, className)}
       data-mark={name}
       viewBox="0 0 24 24"
       aria-hidden="true"

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { taskStatusLabels, type Now } from '@fluid-coding/contracts';
 import { diffHref, shortWorktree } from '../../pages/now/model';
 import { taskNumber } from '../../layout/reviewScope';
-import { Disclosure } from '../Disclosure';
+import { Check, ChevronRight, Copy } from 'lucide-react';
+import { Button } from '../ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import { Pill, type PillTone } from '../Pill';
 
 type Task = NonNullable<Now['currentTask']>;
@@ -30,33 +32,39 @@ export function WorkingTask({ task }: { task: Task }) {
     label: taskStatusLabels[task.status],
   };
   return (
-    <div className="now-task">
-      <p className="now-task-title">
-        <code className="now-key">{taskNumber(task.key)}</code> {task.title}
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <p className="text-lg font-bold [overflow-wrap:anywhere]">
+        <code className="text-primary [overflow-wrap:anywhere]">{taskNumber(task.key)}</code> {task.title}
       </p>
-      <div className="now-task-status">
+      <div className="flex flex-wrap items-center gap-2.5">
         <Pill tone={pill.tone} dot mono={false}>
           {pill.label}
         </Pill>
-        {task.milestone ? <span className="now-muted">milestone {task.milestone}</span> : null}
+        {task.milestone ? <span className="text-sm text-muted-foreground">milestone {task.milestone}</span> : null}
       </div>
-      <dl className="now-kv">
-        <dt>Branch</dt>
-        <dd>{task.branch ? <code>{task.branch}</code> : '—'}</dd>
+      <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1">
+        <dt className="text-muted-foreground">Branch</dt>
+        <dd className="min-w-0 [overflow-wrap:anywhere]">{task.branch ? <code>{task.branch}</code> : '—'}</dd>
       </dl>
       {task.worktree ? (
-        <Disclosure>
-          <dl className="now-kv">
-            <dt>Worktree</dt>
-            <dd><WorktreeValue worktree={task.worktree} /></dd>
-          </dl>
-        </Disclosure>
+        <Collapsible className="group/tree">
+          <CollapsibleTrigger className="flex items-center gap-1.5 rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronRight className="size-3.5 transition-transform group-data-[state=open]/tree:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+            Details
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-2">
+            <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1">
+              <dt className="text-muted-foreground">Worktree</dt>
+              <dd className="min-w-0 [overflow-wrap:anywhere]"><WorktreeValue worktree={task.worktree} /></dd>
+            </dl>
+          </CollapsibleContent>
+        </Collapsible>
       ) : null}
       {task.worktree ? (
-        <div className="now-actions">
-          <Link className="btn btn-primary btn-small" to={diffHref(task.worktree)}>
-            Review
-          </Link>
+        <div>
+          <Button asChild size="sm">
+            <Link to={diffHref(task.worktree)}>Review</Link>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -66,15 +74,12 @@ export function WorkingTask({ task }: { task: Task }) {
 function WorktreeValue({ worktree }: { worktree: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <span className="now-worktree">
-      <code title={worktree}>{shortWorktree(worktree)}</code>
-      <button
-        type="button"
-        className="btn now-copy"
-        onClick={() => void copyText(worktree).then(setCopied)}
-      >
+    <span className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2">
+      <code className="[overflow-wrap:anywhere]" title={worktree}>{shortWorktree(worktree)}</code>
+      <Button variant="outline" size="xs" onClick={() => void copyText(worktree).then(setCopied)}>
+        {copied ? <Check /> : <Copy />}
         {copied ? 'Copied' : 'Copy'}
-      </button>
+      </Button>
     </span>
   );
 }

@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useState, type KeyboardEvent } from 'react';
 import type { AttachmentRef } from '@fluid-coding/contracts';
 import { pickAttachments, isNativeShell } from '../../lib/nativeShell';
@@ -51,15 +53,15 @@ export function AttachControl({ state, onAttach }: AttachControlProps) {
       {!native && open ? (
         <div className="attach-popover" role="dialog" aria-label="Attach a file">
           <div className="attach-row">
-            <input className="attach-input" aria-label="Absolute path of a file to attach" placeholder="Paste an absolute file path"
+            <Input className="h-8 min-w-0 flex-1" aria-label="Absolute path of a file to attach" placeholder="Paste an absolute file path"
               value={path} spellCheck={false} aria-invalid={state.error ? true : undefined}
               aria-describedby={state.error ? 'attach-error' : undefined}
               onChange={(event) => setPath(event.target.value)} onKeyDown={onKeyDown} autoFocus />
-            <button type="button" className="attach-button" disabled={!allowed} onClick={() => void submit()}>
+            <Button type="button" size="sm" disabled={!allowed} onClick={() => void submit()}>
               {state.busy ? '…' : 'Add'}
-            </button>
-            <button type="button" className="attach-button attach-cancel" aria-label="Cancel attach"
-              onClick={() => { setOpen(false); setPath(''); }}>Cancel</button>
+            </Button>
+            <Button type="button" variant="outline" size="sm" aria-label="Cancel attach"
+              onClick={() => { setOpen(false); setPath(''); }}>Cancel</Button>
           </div>
           {state.error ? <small id="attach-error" className="attach-error" role="alert">{state.error}</small> : null}
           {hint && !state.error ? <small className="attach-hint">{hint}</small> : null}

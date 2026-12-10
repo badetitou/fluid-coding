@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { TaskIntakeQuestion } from '@fluid-coding/contracts';
 import { formatIntakeAnswer, selectionsOf, type IntakeSelections } from './intakeQuestionModel';
@@ -31,9 +32,9 @@ export function IntakeQuestionCard({ questions, disabled = false, onSubmit }: In
           ))}
         </section>
       ))}
-      <button type="submit" className="question-submit" disabled={disabled || answer === null}>
+      <Button type="submit" size="sm" className="justify-self-start" disabled={disabled || answer === null}>
         {disabled ? 'Sending…' : 'Send answer'}
-      </button>
+      </Button>
     </form>
   );
 }

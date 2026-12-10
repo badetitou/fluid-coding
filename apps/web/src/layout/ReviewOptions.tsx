@@ -1,4 +1,6 @@
 import type { ReviewOption } from '@fluid-coding/contracts';
+import { Button } from '@/components/ui/button';
+import { MenuItemButton, MenuLabel } from './menuParts';
 import { groupReviewOptions } from './reviewModel';
 
 interface ReviewOptionsProps {
@@ -27,43 +29,41 @@ export function ReviewOptions({ options, busyBranch, deleting, onChoose, onDelet
     { title: sectionTitles.branches, items: groups.branches },
   ];
   return (
-    <div className="project-menu-list">
+    <div className="max-h-70 overflow-y-auto overscroll-contain" role="list">
       {sections.map((section) =>
         section.items.length === 0 ? null : (
           <div key={section.title}>
-            <p className="project-menu-label">{section.title}</p>
+            <MenuLabel>{section.title}</MenuLabel>
             {section.items.map((option) => (
-              <div className="review-option" key={`${option.kind}:${option.branch}`}>
-                <div className="review-option-row">
-                  <button
+              <div className="grid gap-0.5" key={`${option.kind}:${option.branch}`}>
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <MenuItemButton
+                      active={option.current}
+                      disabled={option.current || busy}
+                      onClick={() => onChoose(option)}
+                      title={option.branch}
+                      detail={option.taskKey ?? (option.kind === 'main' ? 'main checkout' : option.kind)}
+                      trailing={option.ahead !== null ? <span className="text-warning">+{option.ahead}</span> : null}
+                      status={busyBranch === option.branch ? 'Opening…' : option.current ? 'Reviewing' : null}
+                    />
+                  </div>
+                  <Button
                     type="button"
-                    className="project-menu-item"
-                    data-active={option.current}
-                    disabled={option.current || busy}
-                    onClick={() => onChoose(option)}
-                  >
-                    <span>
-                      <b>{option.branch}</b>
-                      <small>
-                        {option.taskKey ?? (option.kind === 'main' ? 'main checkout' : option.kind)}
-                      </small>
-                    </span>
-                    {option.ahead !== null ? <span className="branch-ahead">+{option.ahead}</span> : null}
-                    {busyBranch === option.branch ? <span className="project-active">Opening…</span> : null}
-                    {option.current ? <span className="project-active">Reviewing</span> : null}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-small review-option-delete"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
                     disabled={option.deleteBlocker !== null || busy}
                     aria-label={`Delete branch ${option.branch}`}
                     onClick={() => onDelete(option)}
                   >
                     {deleting === option.branch ? 'Deleting…' : 'Delete'}
-                  </button>
+                  </Button>
                 </div>
                 {option.deleteBlocker !== null ? (
-                  <small className="review-option-reason">Cannot delete: {option.deleteBlocker}</small>
+                  <small className="px-2.5 pb-1 text-sm text-muted-foreground">
+                    Cannot delete: {option.deleteBlocker}
+                  </small>
                 ) : null}
               </div>
             ))}
