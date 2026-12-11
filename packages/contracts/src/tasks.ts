@@ -42,6 +42,10 @@ export const childCountsSchema = z.object({
 });
 export type ChildCounts = z.infer<typeof childCountsSchema>;
 
+/** How a parent drives its sub-tasks (ADR-0083). A missing field means `off` (the server omits it when off). */
+export const orchestrationSchema = z.enum(['off', 'stacked']);
+export type Orchestration = z.infer<typeof orchestrationSchema>;
+
 export const taskSchema = z.object({
   version: z.literal(1),
   /** `local:12`, `github:owner/repo#12` or `gitlab:host/group/project#3`. */
@@ -60,6 +64,7 @@ export const taskSchema = z.object({
   remoteUrl: z.string().optional(),
   remoteKey: z.string().optional(),
   autowork: z.boolean().default(false),
+  orchestration: orchestrationSchema.optional(),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   links: taskLinksSchema.default({ changes: [], pullRequests: [] }),
@@ -102,6 +107,7 @@ export const taskPatchSchema = z.object({
   milestone: z.string().optional(),
   branch: z.string().optional(),
   autowork: z.boolean().optional(),
+  orchestration: orchestrationSchema.optional(),
 });
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
 
@@ -219,12 +225,21 @@ export type TaskDropRequest = z.infer<typeof taskDropRequestSchema>;
  * `reviewBranch` when the user was moved into that branch's worktree.
  */
 export const taskDropResponseSchema = z.object({
-  action: z.enum(['none', 'start', 'review', 'merge']),
+  action: z.enum(['none', 'start', 'orchestrate', 'review', 'merge']),
   task: taskSchema,
   started: startTaskResponseSchema.optional(),
   reviewBranch: z.string().min(1).optional(),
   /** Sub-tasks still open when the task moved to Done. The server does not cascade (#150). */
   openChildren: z.number().int().positive().optional(),
+  /** On a stacked parent: the child that started, or why none did (ADR-0083). */
+  orchestration: z
+    .object({
+      parent: z.string().min(1),
+      child: z.string().min(1).optional(),
+      idle: z.enum(['no_children', 'busy', 'finished', 'blocked']).optional(),
+      message: z.string().optional(),
+    })
+    .optional(),
 });
 export type TaskDropResponse = z.infer<typeof taskDropResponseSchema>;
 

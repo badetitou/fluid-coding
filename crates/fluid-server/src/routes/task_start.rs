@@ -12,7 +12,7 @@ use fluid_core::{
 use super::tasks::{BriefQuery, brief_context};
 use crate::{AppState, agents, error::ApiError};
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StartTaskResponse {
     pub(crate) branch: String,
@@ -32,7 +32,13 @@ pub(crate) async fn start_task(
     Query(query): Query<BriefQuery>,
 ) -> Result<Json<StartTaskResponse>, ApiError> {
     let context = brief_context(&query);
-    Ok(Json(start_run(&state, &key, &context).await?))
+    match super::task_orchestrate::start_or_orchestrate(&state, &key, &context).await? {
+        super::task_orchestrate::StartOutcome::Started(started)
+        | super::task_orchestrate::StartOutcome::Child { started, .. } => Ok(Json(started)),
+        super::task_orchestrate::StartOutcome::Idle { reason, .. } => {
+            Err(ApiError::conflict(reason.message()))
+        }
+    }
 }
 
 /// Starts a task by key using default brief context. Used by the autowork queue.
@@ -40,7 +46,11 @@ pub(crate) async fn start_task_by_key(
     state: AppState,
     key: &str,
 ) -> Result<StartTaskResponse, ApiError> {
-    start_run(&state, key, &TaskContext::default()).await
+    use super::task_orchestrate::{StartOutcome, start_or_orchestrate};
+    match start_or_orchestrate(&state, key, &TaskContext::default()).await? {
+        StartOutcome::Started(started) | StartOutcome::Child { started, .. } => Ok(started),
+        StartOutcome::Idle { reason, .. } => Err(ApiError::conflict(reason.message())),
+    }
 }
 
 /// The start flow itself, shared with a drop on the Doing column.

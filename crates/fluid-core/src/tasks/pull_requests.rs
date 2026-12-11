@@ -190,6 +190,7 @@ mod tests {
             links: Default::default(),
             nesting: Default::default(),
             autowork: false,
+            orchestration: Default::default(),
         }
     }
 

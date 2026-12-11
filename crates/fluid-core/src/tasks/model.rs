@@ -142,6 +142,12 @@ pub struct Task {
     /// When true, the global autowork queue may start this task automatically (workflow step 4.2).
     #[serde(default)]
     pub autowork: bool,
+    /// How this parent drives its sub-tasks (ADR-0083). A missing field means `off`.
+    #[serde(
+        default,
+        skip_serializing_if = "super::orchestration_setting::Orchestration::is_off"
+    )]
+    pub orchestration: super::orchestration_setting::Orchestration,
     pub created_at: String,
     pub updated_at: String,
     #[serde(default)]
@@ -174,6 +180,7 @@ impl Task {
             remote_url: None,
             remote_key: None,
             autowork: false,
+            orchestration: Default::default(),
             created_at: now.to_string(),
             updated_at: now.to_string(),
             links: TaskLinks::default(),
@@ -208,6 +215,9 @@ impl Task {
         }
         if let Some(autowork) = patch.autowork {
             self.autowork = autowork;
+        }
+        if let Some(orchestration) = patch.orchestration {
+            self.orchestration = orchestration;
         }
         self.updated_at = now.to_string();
     }

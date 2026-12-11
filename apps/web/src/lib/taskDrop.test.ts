@@ -33,6 +33,12 @@ describe('drop notice', () => {
     const response = (value: Partial<TaskDropResponse>): TaskDropResponse => ({ action: 'none', task, ...value });
     expect(dropNotice(response({ action: 'none' }))).toBeNull();
     expect(dropNotice(response({ action: 'review', reviewBranch: '7-drop-me' }))).toBe('Opened 7-drop-me in Changes.');
+    expect(dropNotice(response({ action: 'orchestrate', orchestration: { parent: 'local:7', child: 'local:8' } }))).toBe(
+      'Started sub-task local:8 of local:7 on its own branch.',
+    );
+    expect(
+      dropNotice(response({ action: 'orchestrate', orchestration: { parent: 'local:7', idle: 'busy', message: 'Busy.' } })),
+    ).toBe('Busy.');
     expect(dropNotice(response({ action: 'merge' }))).toBe('Merged the work of local:7 and closed it.');
     expect(dropNotice(response({ action: 'merge', openChildren: 3 }))).toBe(
       'Merged the work of local:7 and closed it. 3 sub-tasks still open.',

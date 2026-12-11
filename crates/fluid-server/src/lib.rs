@@ -21,6 +21,7 @@ mod analysis_plugins;
 mod analysis_plugins_tests;
 mod app_state;
 mod autowork;
+mod autowork_stacked;
 mod chat_history;
 mod chat_sessions;
 mod demo;
