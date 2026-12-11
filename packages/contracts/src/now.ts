@@ -24,6 +24,20 @@ export const nowAgentSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** Where an agent run stands; `waiting` also covers a pending question or a patch awaiting review. */
+export const fleetRunStateSchema = z.enum(['idle', 'running', 'waiting', 'failed']);
+
+/** One chat session of the fleet. `model` is the agent the conversation runs on. */
+export const fleetAgentSchema = z.object({
+  sessionId: z.string(),
+  taskKey: z.string(),
+  title: z.string(),
+  model: z.string(),
+  runState: fleetRunStateSchema,
+  questionPending: z.boolean(),
+  lastActivityAt: z.string(),
+});
+
 export const nowCurrentTaskSchema = z.object({
   key: z.string(),
   title: z.string(),
@@ -52,6 +66,7 @@ export const nowPendingPatchSchema = z.object({
 });
 
 export const nowSchema = z.object({
+  fleet: queueSchema(fleetAgentSchema),
   currentAgent: nowAgentSchema.nullable(),
   currentTask: nowCurrentTaskSchema.nullable(),
   nextTask: nowNextTaskSchema.nullable(),
@@ -62,7 +77,7 @@ export const nowSchema = z.object({
   warnings: queueSchema(z.string()),
   /** One entry per source that failed to read; the other fields are still served. */
   errors: z.array(
-    z.object({ field: z.enum(['currentAgent']), message: z.string() }),
+    z.object({ field: z.enum(['currentAgent', 'fleet']), message: z.string() }),
   ),
 });
 export type Now = z.infer<typeof nowSchema>;

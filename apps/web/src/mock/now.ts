@@ -2,6 +2,20 @@ import { nowSchema, type Now } from '@fluid-coding/contracts';
 
 // Mock aggregate for `GET /api/now` in mock mode. Shaped like fixtures/contracts/now.json.
 export const mockNow: Now = nowSchema.parse({
+  fleet: {
+    count: 1,
+    items: [
+      {
+        sessionId: 'chat-parser-review',
+        taskKey: 'local:12',
+        title: 'Review the parser changes',
+        model: 'fake',
+        runState: 'waiting',
+        questionPending: false,
+        lastActivityAt: '2026-11-25T10:05:00Z',
+      },
+    ],
+  },
   currentAgent: {
     sessionId: 'chat-parser-review',
     title: 'Review the parser changes',
