@@ -50,7 +50,6 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
         registry.ids(PluginKind::View),
         [
             "changes",
-            "analysis",
             "structure-matrix",
             "structure-graph",
             "architectural-map",
@@ -70,7 +69,6 @@ fn builtins_register_on_their_ports_with_agents_and_forges_bound() {
             "{id}"
         );
     }
-    assert!(registry.is_bound("analysis"), "sessions need no analysis");
     assert!(
         registry.is_bound("changes"),
         "a kernel source needs no analysis"
@@ -93,7 +91,6 @@ fn builtin_analyses_and_views_are_bound_when_the_analyses_are_given() {
         registry.ids(PluginKind::View),
         [
             "changes",
-            "analysis",
             "structure-matrix",
             "structure-graph",
             "architectural-map",

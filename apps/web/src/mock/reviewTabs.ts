@@ -13,15 +13,6 @@ export const mockReviewTabs: ReviewTabCatalog = {
       binding: { source: 'diff' },
     },
     {
-      id: 'analysis',
-      title: 'Session analysis',
-      version: '0.0.0',
-      source: 'builtin',
-      bound: true,
-      renderer: 'session-analysis',
-      binding: { source: 'sessions' },
-    },
-    {
       id: 'structure-matrix',
       title: 'Structure',
       version: '0.0.0',

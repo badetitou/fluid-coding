@@ -5,7 +5,7 @@ const counts = { changedFiles: 3 };
 
 describe('stage navigation', () => {
   it('lists Home, Board, Review and keeps Settings apart', () => {
-    expect(stageItems(counts).map((item) => item.label)).toEqual(['Home', 'Board', 'Review']);
+    expect(stageItems(counts).map((item) => item.label)).toEqual(['Home', 'Board', 'Review', 'AI review']);
     expect(settingsItem.to).toBe('/settings');
   });
 
@@ -30,5 +30,6 @@ describe('stage navigation', () => {
     expect(legacyRedirects['/changes']).toBe('/review/changes');
     expect(legacyRedirects['/tasks']).toBe('/board');
     expect(legacyRedirects['/map']).toBe('/review/architectural-map');
+    expect(legacyRedirects['/analysis']).toBe('/ai-review/session-analysis');
   });
 });

@@ -177,15 +177,10 @@ fn builtin_reading(
 }
 
 /// The built-in review tabs as View manifests, in review order. The id is the URL segment under
-/// `/review/`; `analysis` keeps the session-analysis URL (ADR-0059).
+/// `/review/`. Session analysis is not one of them: it is an AI view on its own page (`/ai-review`).
 pub fn builtin_view_manifests() -> Vec<PluginManifest> {
     vec![
         builtin("changes", "Changes", ReviewTabKind::Changes),
-        builtin(
-            "analysis",
-            "Session analysis",
-            ReviewTabKind::SessionAnalysis,
-        ),
         builtin(
             "structure-matrix",
             "Structure",

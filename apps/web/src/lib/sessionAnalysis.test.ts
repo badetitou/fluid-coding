@@ -26,6 +26,7 @@ const node = (id: string, extra: Partial<GraphNode> = {}): GraphNode => ({
   width: 180,
   height: 64,
   durationMs: 100,
+  startMs: 0,
   tokens: null,
   expandable: false,
   expanded: false,

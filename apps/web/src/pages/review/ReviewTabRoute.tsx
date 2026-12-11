@@ -14,6 +14,7 @@ interface RendererProps {
 
 const renderers: Record<ReviewTabKind, LazyExoticComponent<ComponentType<RendererProps>>> = {
   changes: lazy(() => import('../ChangesPage').then((module) => ({ default: module.ChangesPage }))),
+  // Session analysis is an AI view now (/ai-review); a project plugin of this kind still renders here.
   'session-analysis': lazy(() => import('../SessionAnalysisPage')),
   'structure-matrix': lazy(() => import('../structure/MatrixPage')),
   'structure-graph': lazy(() => import('../structure/GraphPage')),
@@ -29,6 +30,7 @@ export function ReviewTabRoute() {
   if (!catalog) return null;
   const resolution = resolveReviewTab(catalog.tabs, id);
   if (resolution.kind === 'redirect') return <Navigate to={`/review/${resolution.to}${search}`} replace />;
+  if (resolution.kind === 'moved') return <Navigate to={`${resolution.href}${search}`} replace />;
   if (resolution.kind === 'off') {
     return (
       <EmptyState

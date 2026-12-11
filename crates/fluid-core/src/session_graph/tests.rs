@@ -546,3 +546,18 @@ fn assert_contained_and_apart(graph: &SessionGraph) {
         }
     }
 }
+
+#[test]
+fn nodes_carry_the_start_of_their_span() {
+    let trace = SessionTrace {
+        sessions: vec![session("s")],
+        spans: vec![
+            span("root", None, "invoke_agent", 5),
+            span("turn", Some("root"), "chat", 25),
+        ],
+    };
+    let graph = build_session_graph(&trace, &GraphOptions::default());
+
+    assert_eq!(node_by_span(&graph, "root").start_ms, 5);
+    assert_eq!(node_by_span(&graph, "turn").start_ms, 25);
+}

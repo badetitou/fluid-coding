@@ -8,6 +8,7 @@ import { legacyRedirects } from './layout/navModel';
 import { PairPage } from './pages/PairPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { ReviewTabRoute } from './pages/review/ReviewTabRoute';
+import { AiReviewPage, AiViewRoute } from './pages/aiReview/AiReviewPage';
 
 // Every route except the home page loads on demand, keeping the initial JS within the 150 KiB budget
 // (docs/quality/performance.md). The home page stays eager because it is the first screen.
@@ -58,6 +59,10 @@ function AppRoutes() {
               <Route path="review" element={<ReviewPage />}>
                 <Route index element={<ReviewTabRoute />} />
                 <Route path=":tab" element={<ReviewTabRoute />} />
+              </Route>
+              <Route path="ai-review" element={<AiReviewPage />}>
+                <Route index element={<AiViewRoute />} />
+                <Route path=":view" element={<AiViewRoute />} />
               </Route>
               <Route path="board" element={<TasksPage />} />
               <Route path="plugins" element={<MarketplacePage />} />

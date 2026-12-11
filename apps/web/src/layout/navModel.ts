@@ -19,6 +19,7 @@ export function stageItems({ changedFiles }: NavCounts): NavItem[] {
     { to: '/', label: 'Home', mark: 'now', end: true },
     { to: '/board', label: 'Board', mark: 'tasks' },
     { to: '/review', label: 'Review', mark: 'changes', badge: changedFiles, badgeTone: 'danger' },
+    { to: '/ai-review', label: 'AI review', mark: 'ai' },
   ];
 }
 
@@ -40,7 +41,7 @@ export function isMoreRoute(pathname: string): boolean {
 /** Old object-type routes and where they now live; the query string is kept so scopes survive. */
 export const legacyRedirects: Record<string, string> = {
   '/changes': '/review/changes',
-  '/analysis': '/review/analysis',
+  '/analysis': '/ai-review/session-analysis',
   '/tasks': '/board',
   // The map is a review tab now (ADR-0081); the old /map bookmark lands on it.
   '/map': '/review/architectural-map',

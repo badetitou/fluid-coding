@@ -5,6 +5,7 @@ export type TabResolution =
   | { kind: 'show'; tab: ReviewTabEntry; renderer: ReviewTabKind }
   | { kind: 'unbound'; tab: ReviewTabEntry; reason: string }
   | { kind: 'redirect'; to: string }
+  | { kind: 'moved'; href: string }
   | { kind: 'off'; id: string; first: string }
   | { kind: 'empty' };
 
@@ -21,11 +22,15 @@ export function unboundReason(tab: ReviewTabEntry): string {
 /** Ids of the built-in tabs. One missing from the catalog is switched off for the project, not unknown. */
 const BUILTIN_TAB_IDS: ReadonlySet<string> = new Set([
   'changes',
-  'analysis',
   'structure-matrix',
   'structure-graph',
   'architectural-map',
 ]);
+
+/** Tabs that now live on another page; a bookmark to the old review URL lands on the new page. */
+const MOVED_TAB_HREFS: Record<string, string> = {
+  analysis: '/ai-review/session-analysis',
+};
 
 /** URLs the built-in tabs had before R4e; they keep working when the new id exists. */
 const LEGACY_TAB_IDS: Record<string, string> = {
@@ -41,6 +46,8 @@ export function resolveReviewTab(tabs: ReviewTabEntry[], id: string | undefined)
   const tab = id ? tabs.find((candidate) => candidate.id === id) : undefined;
   const renderer = tab ? tabRenderer(tab) : null;
   if (tab && renderer) return { kind: 'show', tab, renderer };
+  const moved = id ? MOVED_TAB_HREFS[id] : undefined;
+  if (moved) return { kind: 'moved', href: moved };
   if (tab) return { kind: 'unbound', tab, reason: unboundReason(tab) };
   const legacy = id ? LEGACY_TAB_IDS[id] : undefined;
   if (legacy && tabs.some((candidate) => candidate.id === legacy)) return { kind: 'redirect', to: legacy };
