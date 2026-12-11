@@ -71,7 +71,7 @@ export function BoardColumn<T extends { key: string }>({ column, layout, items, 
           )}
           <Badge variant="secondary" className="min-w-5 text-muted-foreground">{items.length}</Badge>
         </header>
-        <CollapsibleContent className="grid gap-2">
+        <CollapsibleContent className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
           {loading ? (
             <ul className={cards[layout]} aria-hidden="true">
               {[0, 1, 2].map((slot) => <li key={slot}><Skeleton className="h-24 w-full" /></li>)}

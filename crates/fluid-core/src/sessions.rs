@@ -3,7 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentResponse, AttachmentRef, ChatRunState, PatchProposal, TrustMode};
+use crate::{
+    AgentResponse, AttachmentRef, ChatRunState, PatchProposal, RunStep, ToolCounts, TrustMode,
+    run_steps, tool_counts,
+};
 
 /// Opens the message of a turn a failed run settled with, so a chat's status can tell it apart.
 pub const RUN_FAILED_PREFIX: &str = "The run failed: ";
@@ -32,6 +35,10 @@ pub struct ChatTurn {
     /// agent reports none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextUsage>,
+    /// The model the run asked for (the chat's choice, else the provider's saved one). Absent when
+    /// the provider ran on its own default, or for a turn stored before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 /// How full the agent's context is: `used` tokens out of a window of `size` tokens.
@@ -76,6 +83,10 @@ pub struct ToolActivity {
     /// The question this call asks the user, while the run waits for the answer (ADR-0044).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<AgentQuestion>,
+    /// RFC 3339 time the call was first seen, stamped by the server as the run streams (#330). Absent
+    /// for a call stored before it was recorded, and for a sub-agent's calls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
 }
 
 /// A question an agent asks the user during a run (opencode's `question` tool). The dock shows it
@@ -176,6 +187,15 @@ pub struct ChatSessionSummary {
     /// When the last turn started; the client measures the run from here. Absent with no turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_run_started_at: Option<String>,
+    /// The model the last run asked for; absent when unknown (#330).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run_model: Option<String>,
+    /// Tool-call counters of the last run, for the Board card (#330).
+    #[serde(default)]
+    pub last_run_tools: ToolCounts,
+    /// The last few tool calls of the last run, newest last (#330).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub last_run_steps: Vec<RunStep>,
 }
 
 /// How many trailing characters of the last message a list row carries.
@@ -195,6 +215,11 @@ impl ChatSession {
             run_state: ChatRunState::of(self),
             last_message_tail: last.map(|turn| tail_of(&turn.messages)).unwrap_or_default(),
             last_run_started_at: last.map(|turn| turn.created_at.clone()),
+            last_run_model: last.and_then(|turn| turn.model.clone()),
+            last_run_tools: last
+                .map(|turn| tool_counts(&turn.tools))
+                .unwrap_or_default(),
+            last_run_steps: last.map(run_steps).unwrap_or_default(),
         }
     }
 }
@@ -269,6 +294,7 @@ pub fn session_from_run(provider: &str, prompt: &str, response: &AgentResponse) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::StepKind;
     use crate::{FilePatch, PatchProposal};
 
     fn response(paths: &[&str]) -> AgentResponse {
@@ -340,6 +366,7 @@ mod tests {
             tools: Vec::new(),
             attachments: Vec::new(),
             context: None,
+            model: None,
         }
     }
 
@@ -390,6 +417,12 @@ mod tests {
                 .map(|item| item.id.as_str()),
             Some("chat-running")
         );
+        let card = &summaries[0];
+        assert_eq!(card.last_run_model.as_deref(), Some("claude-sonnet-4-5"));
+        assert_eq!(card.last_run_tools.total, 6);
+        assert_eq!(card.last_run_steps.len(), 5);
+        assert_eq!(card.last_run_steps[2].kind, StepKind::Edit);
+        assert!(summaries[1].last_run_steps.is_empty());
         let states: Vec<ChatRunState> = summaries.iter().map(|item| item.run_state).collect();
         assert_eq!(
             states,

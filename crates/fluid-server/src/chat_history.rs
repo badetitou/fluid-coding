@@ -43,6 +43,7 @@ mod tests {
             tools: Vec::new(),
             attachments: Vec::new(),
             context: None,
+            model: None,
         }
     }
 

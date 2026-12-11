@@ -13,3 +13,20 @@ The shared example is [`fixtures/contracts/chat-sessions.json`](../../fixtures/c
   time.
 - Project activation switches the store root. Histories never leak across configured projects.
 - Rename changes only the display title. Delete removes exactly one validated session file.
+
+## Summary: the last run of a conversation (#330)
+
+`GET` of the session list returns `ChatSessionSummary` rows. Besides `runState`, `lastMessageTail` and
+`lastRunStartedAt`, a row describes the conversation's last turn for the Board card. All fields are derived
+from the stored turn when the list is built (`run_activity.rs`); the list never loads more than it did.
+Older answers omit them and parse to the defaults.
+
+| Field | Shape | Meaning |
+| --- | --- | --- |
+| `lastRunModel` | string, optional | Model the run asked for (the chat's choice, else the provider's saved one). Absent when the provider ran on its default. |
+| `lastRunTools` | `{ total, searches, edits }` | Counts of the conversation's own tool calls. `searches`: read, grep, glob, fetch. `edits`: edit, write, shell and similar. Other calls count only in `total`. Sub-agent calls are not counted. |
+| `lastRunSteps` | `[{ label, at, kind }]`, up to 5, newest last | `label` is the tool name plus its first summary line, `at` is RFC 3339, `kind` is `search`, `edit` or `other`. |
+
+Storage: `ChatTurn.model` and `ToolActivity.at` are new optional fields in the session file. The server stamps
+`at` as each batch of run events arrives, so it is the time the server first saw the call (about one second
+of granularity). A call stored before this has no `at`; its step shows the turn start.

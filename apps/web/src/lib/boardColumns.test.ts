@@ -28,7 +28,7 @@ describe('placeTasks', () => {
   it('groups by column, sorts by number and drops archived tasks', () => {
     const board = placeTasks(
       [task('b', 'todo', 2), task('a', 'todo', 1), task('c', 'archived'), task('d', 'in_progress')],
-      { d: { state: 'running', conversationId: 'x', agent: 'fluid', tail: '' } },
+      { d: { state: 'running', conversationId: 'x', agent: 'fluid', tail: '', tools: { total: 0, searches: 0, edits: 0 }, steps: [] } },
     );
     expect(board.todo.map((t) => t.key)).toEqual(['a', 'b']);
     expect(board.running.map((t) => t.key)).toEqual(['d']);
@@ -36,7 +36,7 @@ describe('placeTasks', () => {
   });
   it('changes its signature when a card moves column', () => {
     const before = placeTasks([task('a', 'in_progress')], {});
-    const after = placeTasks([task('a', 'in_progress')], { a: { state: 'waiting', conversationId: 'x', agent: 'f', tail: '' } });
+    const after = placeTasks([task('a', 'in_progress')], { a: { state: 'waiting', conversationId: 'x', agent: 'f', tail: '', tools: { total: 0, searches: 0, edits: 0 }, steps: [] } });
     expect(placementSignature(before)).not.toBe(placementSignature(after));
   });
 });

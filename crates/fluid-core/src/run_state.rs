@@ -78,6 +78,7 @@ mod tests {
             tools,
             attachments: Vec::new(),
             context: None,
+            model: None,
         }
     }
 
@@ -94,6 +95,7 @@ mod tests {
                 id: "q".into(),
                 items: Vec::new(),
             }),
+            at: None,
         }
     }
 

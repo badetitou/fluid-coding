@@ -20,6 +20,7 @@ fn tool(id: &str, name: &str) -> ToolActivity {
         run: None,
         position: 0,
         question: None,
+        at: None,
     }
 }
 

@@ -58,7 +58,7 @@ describe('TaskBoard', () => {
   });
 
   it('places a card by its agent run and keeps Done collapsed', () => {
-    const run = { state: 'waiting' as const, conversationId: 'c', agent: 'fluid', tail: 'Which branch?' };
+    const run = { state: 'waiting' as const, conversationId: 'c', agent: 'fluid', tail: 'Which branch?', tools: { total: 0, searches: 0, edits: 0 }, steps: [] };
     const markup = renderToStaticMarkup(
       <TaskBoard
         tasks={[task('local:1', 'in_progress'), task('local:2', 'done')]}

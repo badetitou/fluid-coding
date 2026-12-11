@@ -36,8 +36,16 @@ The Board is organised by what the agent needs, not only by task status. Placeme
 
 - Card: sparkle icon tinted by the agent state, title (two-line clamp), description, state pill, live timer
   (`useElapsed`, ticks locally every second only while running, no refetch), and an "Activity" disclosure
-  (shadcn `Collapsible`) with the agent name, the end of the last message and an Open button that opens the
-  conversation in the dock.
+  (shadcn `Collapsible`) with the agent name, the model, the timeline of the last tool calls and an Open
+  button that opens the conversation in the dock.
+- Footer: state pill on the left; on the right `RunCounters` (lucide Search = searches, Wrench = tool calls,
+  each a focusable shadcn Tooltip with an `aria-label` such as "12 searches", hidden at zero) and the timer.
+- Activity panel: model as small muted heading (when present); `RunTimeline` of up to 5 steps, newest last:
+  dot, label (2-line clamp), relative time ("now", "2m ago", `lib/relativeAge.ts`) on the right, thin
+  connector between dots, newest step brighter while the run runs. Ages tick on the shared one-second tick
+  (`useNow`, one interval for all cards). The last-message tail shows only when there are no steps. A step's
+  `at` can be the turn start for old calls. No model, no steps or zero counters degrade silently. Step entry
+  fades in, off under `prefers-reduced-motion`.
 - Moves: a card changing column slides with FLIP (`useFlip`, transform and opacity only, 200 ms, skipped under
   `prefers-reduced-motion`). Expanding a card never animates the others.
 - Board / List toggle (shadcn `ToggleGroup`) in the page header. The list reuses the same cards in full-width
@@ -45,7 +53,6 @@ The Board is organised by what the agent needs, not only by task status. Placeme
 - States: empty column (hint, plus "Drop a task here" on drop targets), loading (3 skeleton cards per column),
   error (the existing refresh and action banners), 375 px (columns scroll with snap), keyboard (Activity,
   Open and the card buttons are focusable; the arrow button moves a card without dragging).
-- Not in this phase: tool-call counters, activity timeline and model name (they need a contract extension).
 
 ## 2. Board states per workflow step (next step)
 

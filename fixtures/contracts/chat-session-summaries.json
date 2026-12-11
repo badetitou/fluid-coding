@@ -9,7 +9,40 @@
     "running": true,
     "runState": "running",
     "lastMessageTail": "…so the patch keeps the queue order stable",
-    "lastRunStartedAt": "2026-12-01T10:01:00Z"
+    "lastRunStartedAt": "2026-12-01T10:01:00Z",
+    "lastRunModel": "claude-sonnet-4-5",
+    "lastRunTools": {
+      "total": 6,
+      "searches": 3,
+      "edits": 2
+    },
+    "lastRunSteps": [
+      {
+        "label": "read crates/fluid-core/src/queue.rs",
+        "at": "2026-12-01T10:01:05Z",
+        "kind": "search"
+      },
+      {
+        "label": "grep stable_order",
+        "at": "2026-12-01T10:01:09Z",
+        "kind": "search"
+      },
+      {
+        "label": "edit crates/fluid-core/src/queue.rs",
+        "at": "2026-12-01T10:01:20Z",
+        "kind": "edit"
+      },
+      {
+        "label": "shell cargo test -p fluid-core",
+        "at": "2026-12-01T10:01:31Z",
+        "kind": "edit"
+      },
+      {
+        "label": "think",
+        "at": "2026-12-01T10:01:40Z",
+        "kind": "other"
+      }
+    ]
   },
   {
     "id": "chat-waiting",

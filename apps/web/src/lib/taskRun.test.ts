@@ -17,9 +17,14 @@ const summary = (
   running: runState === 'running' || runState === 'waiting',
   runState,
   lastMessageTail: '',
+  lastRunTools: { total: 0, searches: 0, edits: 0 },
+  lastRunSteps: [],
 });
 
-const run = (state: TaskRun['state']): TaskRun => ({ state, conversationId: 'x', agent: 'fluid', tail: '' });
+const noTools = { total: 0, searches: 0, edits: 0 };
+const run = (state: TaskRun['state']): TaskRun => ({
+  state, conversationId: 'x', agent: 'fluid', tail: '', tools: noTools, steps: [],
+});
 
 describe('taskRuns', () => {
   it('shows the newest conversation of each task and hides idle ones', () => {
@@ -31,8 +36,8 @@ describe('taskRuns', () => {
       summary('failed', 'local:3', '2026-12-01T08:00:00Z', 'failed'),
     ]);
     expect(runs).toEqual({
-      'local:1': { state: 'waiting', conversationId: 'new-waiting', agent: 'fluid', tail: '', startedAt: undefined },
-      'local:3': { state: 'failed', conversationId: 'failed', agent: 'fluid', tail: '', startedAt: undefined },
+      'local:1': { state: 'waiting', conversationId: 'new-waiting', agent: 'fluid', tail: '', startedAt: undefined, tools: noTools, steps: [] },
+      'local:3': { state: 'failed', conversationId: 'failed', agent: 'fluid', tail: '', startedAt: undefined, tools: noTools, steps: [] },
     });
   });
 
@@ -47,6 +52,19 @@ describe('taskRuns', () => {
   it('carries the agent, the message tail and the start time for the card', () => {
     const live = { ...summary('a', 'local:1', '2026-12-01T10:00:00Z', 'running'), lastMessageTail: 'Reading the diff', lastRunStartedAt: '2026-12-01T10:00:00Z' };
     expect(taskRuns([live])['local:1']).toMatchObject({ agent: 'fluid', tail: 'Reading the diff', startedAt: '2026-12-01T10:00:00Z' });
+  });
+
+  it('carries the model, the tool counters and the timeline of the last run', () => {
+    const steps = [{ label: 'read a.rs', at: '2026-12-01T10:00:05Z', kind: 'search' as const }];
+    const live = {
+      ...summary('a', 'local:1', '2026-12-01T10:00:00Z', 'running'),
+      lastRunModel: 'claude-sonnet-4-5',
+      lastRunTools: { total: 3, searches: 2, edits: 1 },
+      lastRunSteps: steps,
+    };
+    expect(taskRuns([live])['local:1']).toMatchObject({
+      model: 'claude-sonnet-4-5', tools: { total: 3, searches: 2, edits: 1 }, steps,
+    });
   });
 
   it('reads again only while a run is moving', () => {

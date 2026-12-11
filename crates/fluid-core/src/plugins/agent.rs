@@ -132,6 +132,14 @@ impl RunProgress {
         }
     }
 
+    /// Stamps the calls that have no time yet with `now` (RFC 3339). The server calls it after each
+    /// batch of events, so a call carries the time its batch arrived (#330). Core keeps no clock.
+    pub fn stamp_new_tools(&mut self, now: &str) {
+        for tool in self.root.tools.iter_mut().filter(|tool| tool.at.is_none()) {
+            tool.at = Some(now.to_string());
+        }
+    }
+
     /// The agent's own session id, once it has reported one.
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
@@ -257,6 +265,7 @@ mod progress_tests {
             run: None,
             position: 0,
             question: None,
+            at: None,
         }
     }
 

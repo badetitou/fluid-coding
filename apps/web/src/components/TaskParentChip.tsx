@@ -6,7 +6,7 @@ interface TaskParentChipProps {
   onOpenParent: (key: string) => void;
 }
 
-const chip = '-order-1 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground';
+const chip = '-order-1 inline-flex min-w-0 max-w-full items-center gap-1 text-sm text-muted-foreground';
 
 /** `#12 Export orders` above a sub-task's title; plain text when its parent is off the board. */
 export function TaskParentChip({ task, onOpenParent }: TaskParentChipProps) {
