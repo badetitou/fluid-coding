@@ -28,7 +28,8 @@ pub(super) struct StreamingIntake {
 impl StreamingIntake {
     fn answer() -> AgentResponse {
         AgentResponse {
-            agent: "intake-probe".into(),
+            // Self-reported name: the settled session must keep the plugin id, not this.
+            agent: "implementer".into(),
             session: String::new(),
             patches: Vec::new(),
             messages: vec![DRAFT_JSON.into()],
@@ -192,6 +193,7 @@ async fn a_background_run_shows_progress_then_settles_with_a_draft() {
     let session = wait_for_settled(&state, &started.conversation_id).await;
     assert_eq!(session.title, "Add CSV export");
     assert_eq!(session.task_key, "task-intake");
+    assert_eq!(session.agent, "intake-probe");
     assert_eq!(session.trust, TrustMode::Task);
     assert!(!session.turns[0].pending);
     assert_eq!(session.turns[0].tools.len(), 1);

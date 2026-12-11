@@ -1,31 +1,19 @@
 import { useRef, useSyncExternalStore } from 'react';
+import { createNowClock } from '../lib/nowClock';
 
-// One interval for every subscriber: cards, timers and step ages share the same 1 s tick.
-let now = Date.now();
-let timer: number | undefined;
-const listeners = new Set<() => void>();
+const clock = createNowClock({
+  set: (callback, ms) => window.setInterval(callback, ms),
+  clear: (id) => window.clearInterval(id),
+});
+const never = () => () => undefined;
 
-function subscribe(listener: () => void): () => void {
-  if (listeners.size === 0) {
-    now = Date.now();
-    timer = window.setInterval(() => {
-      now = Date.now();
-      listeners.forEach((notify) => notify());
-    }, 1000);
-  }
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.clearInterval(timer);
-  };
-}
-
-const idle = () => () => undefined;
-const snapshot = () => now;
-
-/** The current time in ms, ticking every second while `active` (shared tick); frozen at mount otherwise. */
-export function useNow(active: boolean): number {
-  const frozen = useRef(Date.now());
-  const live = useSyncExternalStore(active ? subscribe : idle, snapshot, snapshot);
-  return active ? live : frozen.current;
+/**
+ * The current time in ms: every second while `active` (shared tick). When not active it follows a
+ * slow tick (30 s) if `ageWhenIdle` (a settled card's step ages), else it stays at the mount time.
+ */
+export function useNow(active: boolean, ageWhenIdle = false): number {
+  const mounted = useRef(Date.now());
+  const subscribe = active ? clock.subscribeFast : ageWhenIdle ? clock.subscribeSlow : never;
+  const read = active ? clock.fast : ageWhenIdle ? clock.slow : () => mounted.current;
+  return useSyncExternalStore(subscribe, read, read);
 }

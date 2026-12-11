@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { announceConversationHandoff } from '../lib/agentEvents';
-import type { TaskRun } from '../lib/taskRun';
+import { runAgentLabel, type TaskRun } from '../lib/taskRun';
 import { RunTimeline } from './RunTimeline';
 import { Button } from './ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
@@ -22,8 +22,7 @@ export function TaskRunActivity({ run, open, onOpenChange }: TaskRunActivityProp
         Activity
       </CollapsibleTrigger>
       <CollapsibleContent className="grid gap-2 border-t border-line-soft pt-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none">
-        <p className="truncate text-xs font-medium text-muted-foreground" title={run.agent}>{run.agent}</p>
-        {run.model ? <p className="truncate text-xs text-muted-foreground" title={run.model}>{run.model}</p> : null}
+        <p className="truncate text-xs font-medium text-muted-foreground" title={runAgentLabel(run)}>{runAgentLabel(run)}</p>
         {run.steps.length > 0 ? (
           <RunTimeline steps={run.steps} live={run.state === 'running'} />
         ) : (
