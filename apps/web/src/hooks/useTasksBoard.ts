@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import type { Task, TaskBrief, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
+import type { Orchestration, Task, TaskBrief, TaskPatch, TaskSource, TaskWarning } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { boardTaskContext } from '../lib/taskDrop';
@@ -85,6 +85,12 @@ export function useTasksBoard() {
     [],
   );
 
+  /** Saves a parent's orchestration setting; unlike `move` it rejects so the card can show the failure. */
+  const setOrchestration = useCallback(async (key: string, orchestration: Orchestration) => {
+    const updated = await api.patchTask(key, { orchestration });
+    setTasks((current) => current.map((task) => (task.key === key ? updated : task)));
+  }, []);
+
   const start = useCallback(
     async (key: string) => {
       setError(null);
@@ -148,6 +154,7 @@ export function useTasksBoard() {
     error,
     notice,
     refresh,
+    setOrchestration,
     setNotice,
     dismissError: () => setError(null),
     refreshState,

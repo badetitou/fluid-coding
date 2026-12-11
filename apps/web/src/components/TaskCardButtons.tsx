@@ -1,4 +1,4 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { Orchestration, Task } from '@fluid-coding/contracts';
 import { columnLabels, type AgentColumn } from '../lib/boardColumns';
 import { ArrowRight } from 'lucide-react';
 import { Button } from './ui/button';
@@ -9,6 +9,8 @@ export interface TaskCardActions {
   onDelete: (key: string) => void;
   onArchive: (key: string) => void;
   onReview: (task: Task) => void;
+  /** Saves a parent's orchestration setting; rejects when the save fails. */
+  onOrchestration?: (key: string, value: Orchestration) => Promise<void>;
 }
 
 interface TaskCardButtonsProps {
