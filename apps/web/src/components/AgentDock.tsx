@@ -14,7 +14,7 @@ import {
 } from '../lib/agentEvents';
 import { agentIdentity } from '../lib/agentIdentity';
 import { useIntake } from './agent/IntakeProvider';
-import { toggledSheet, type DockSheet } from '../layout/dockSheet';
+import type { DockSheet } from '../layout/dockSheet';
 import { useDockFrame } from '../layout/useDockFrame';
 import { usePhoneSheet } from '../layout/usePhoneSheet';
 import { DockHeader } from './agent/DockHeader';
@@ -106,8 +106,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
       <DockResizer width={dockWidth.width} onResize={dockWidth.resize}
         onCommit={dockWidth.commit} onReset={dockWidth.reset} />
       <DockHeader configured={identity.configured} label={identity.label} status={status}
-        sheetFull={sheet === 'full'} onNewConversation={() => { workbench.reset(); setTab('chat'); }}
-        onToggleSheet={() => setSheet(toggledSheet)} onClose={onClose} />
+        onNewConversation={() => { workbench.reset(); setTab('chat'); }} />
 
       <Tabs value={tab} onValueChange={(next) => setTab(next as DockTab)} className="gap-0 border-b px-3 pt-1.5 in-data-[keyboard]:hidden">
         <TabsList variant="line" aria-label="Agent views" className="h-auto w-full justify-start">
