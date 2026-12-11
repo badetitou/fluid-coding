@@ -30,8 +30,7 @@ function render(card: Task, checkState?: ChecksState, expanded = false, run?: Ta
       selected={false}
       onSelect={() => undefined}
       signals={{ checks: checkState, run }}
-      expanded={expanded}
-      onToggleExpand={() => undefined}
+      panels={{ expanded, onToggleExpand: () => undefined }}
       actions={{
         onAdvance: () => undefined,
         onDelete: () => undefined,
@@ -60,13 +59,13 @@ describe('TaskCard', () => {
     expect(done).not.toContain('>Delete<');
     const todo = render(task({ status: 'todo' }));
     expect(todo).toContain('>Delete<');
-    expect(render(task({ status: 'todo', source: 'local' }))).toContain('aria-label="Move from');
+    expect(render(task({ status: 'todo', source: 'local' }))).toContain('aria-label="Move on from');
     expect(todo).not.toContain('>Archive<');
   });
 
   it('can be dragged, and the arrow button is not offered once the task is done', () => {
     expect(render(task({ status: 'todo' }))).toContain('draggable="true"');
-    expect(render(task({ status: 'done' }))).not.toContain('title="Move from');
+    expect(render(task({ status: 'done' }))).not.toContain('title="Move on from');
   });
 
   it('shows the CI icon only on a GitHub card with a state worth showing', () => {

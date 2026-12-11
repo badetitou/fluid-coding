@@ -4,6 +4,7 @@ import { agentColumns, placementSignature, placeTasks } from '../lib/boardColumn
 import type { BoardStatus } from '../lib/tasks';
 import { readExpanded, writeExpanded } from '../lib/taskNesting';
 import type { TaskRunsByKey } from '../lib/taskRun';
+import { useCardFocus } from '../hooks/useCardFocus';
 import { useFlip } from '../hooks/useFlip';
 import { cn } from '@/lib/utils';
 import { BoardColumn, type BoardLayout } from './BoardColumn';
@@ -45,7 +46,18 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, signa
   const { view = 'board', loading = false } = display;
   const board = placeTasks(tasks, runs);
   const root = useRef<HTMLDivElement>(null);
-  useFlip(root, placementSignature(board));
+  const signature = placementSignature(board);
+  useFlip(root, signature);
+  useCardFocus(root, signature);
+  // Open Activity panels live here, not in the cards: a card moving column is remounted.
+  const [activityOpen, setActivityOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const setActivity = (key: string, open: boolean) =>
+    setActivityOpen((current) => {
+      const next = new Set(current);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   const [expanded, setExpanded] = useState(() => readExpanded(sessionStorageOrNull()));
   const toggleExpanded = (key: string) =>
     setExpanded((current) => {
@@ -61,7 +73,7 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, signa
       className={cn(
         'min-w-0 pb-2',
         view === 'board'
-          ? 'grid snap-x snap-mandatory grid-cols-[repeat(4,minmax(200px,1fr))_minmax(150px,0.6fr)] gap-2.5 overflow-x-auto max-[900px]:grid-cols-[repeat(5,minmax(240px,80%))]'
+          ? 'grid snap-x snap-mandatory grid-cols-[repeat(4,minmax(200px,1fr))_minmax(150px,0.6fr)] gap-2.5 overflow-x-auto max-[900px]:grid-cols-[repeat(5,minmax(220px,70%))]'
           : 'grid gap-2.5',
       )}
     >
@@ -81,8 +93,12 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, signa
               onSelect={onSelect}
               actions={actions}
               signals={{ checks: checks[task.key], run: runs[task.key] }}
-              expanded={expanded.has(task.key)}
-              onToggleExpand={toggleExpanded}
+              panels={{
+                expanded: expanded.has(task.key),
+                onToggleExpand: toggleExpanded,
+                activityOpen: activityOpen.has(task.key),
+                onActivityOpenChange: setActivity,
+              }}
             />
           )}
         />

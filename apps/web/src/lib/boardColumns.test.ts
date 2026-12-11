@@ -15,6 +15,8 @@ describe('placeTask', () => {
   it('puts a finished run or an in-review task in Ready for review', () => {
     expect(placeTask({ status: 'in_review' })).toBe('ready');
     expect(placeTask({ status: 'in_progress' })).toBe('ready');
+    expect(placeTask({ status: 'in_progress' }, { state: 'finished' })).toBe('ready');
+    expect(placeTask({ status: 'todo' }, { state: 'finished' })).toBe('todo');
   });
   it('keeps todo without a run in Todo and done in Done', () => {
     expect(placeTask({ status: 'todo' })).toBe('todo');

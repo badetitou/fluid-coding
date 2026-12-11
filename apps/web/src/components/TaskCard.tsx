@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting';
+import { placeTask } from '../lib/boardColumns';
 import { taskDescription } from '../lib/tasks';
 import type { TaskRun } from '../lib/taskRun';
 import { TaskCardButtons, type TaskCardActions } from './TaskCardButtons';
@@ -30,12 +31,21 @@ interface TaskCardProps {
   onSelect: (key: string) => void;
   actions: TaskCardActions;
   signals?: TaskCardSignals;
-  /** Whether a parent's child list is open; kept per parent by the board. */
-  expanded?: boolean;
-  onToggleExpand?: (key: string) => void;
+  panels?: TaskCardPanels;
 }
 
-export function TaskCard({ task, selected, onSelect, actions, signals = {}, expanded = false, onToggleExpand }: TaskCardProps) {
+/** Disclosure state the board keeps per task, so a card that changes column keeps it. */
+export interface TaskCardPanels {
+  /** Whether a parent's child list is open. */
+  expanded?: boolean;
+  onToggleExpand?: (key: string) => void;
+  /** Whether the agent activity panel is open. */
+  activityOpen?: boolean;
+  onActivityOpenChange?: (key: string, open: boolean) => void;
+}
+
+export function TaskCard({ task, selected, onSelect, actions, signals = {}, panels = {} }: TaskCardProps) {
+  const { expanded = false, onToggleExpand, activityOpen = false, onActivityOpenChange } = panels;
   const description = taskDescription(task.body);
   const chevron = useRef<HTMLButtonElement>(null);
   // A press on a child row must not start a drag of the parent card: the card is not draggable until release.
@@ -100,7 +110,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
       {signals.run ? (
         <>
           <TaskRunFooter run={signals.run} taskTitle={task.title} />
-          <TaskRunActivity run={signals.run} />
+          <TaskRunActivity run={signals.run} open={activityOpen} onOpenChange={(open) => onActivityOpenChange?.(task.key, open)} />
         </>
       ) : null}
       <TaskParentChip task={task} onOpenParent={onSelect} />
@@ -130,7 +140,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
           ) : null}
         </>
       ) : null}
-      <TaskCardButtons task={task} actions={actions} />
+      <TaskCardButtons task={task} actions={actions} column={placeTask(task, signals.run)} />
     </li>
   );
 }

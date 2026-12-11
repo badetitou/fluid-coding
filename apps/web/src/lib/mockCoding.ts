@@ -87,13 +87,17 @@ export function mockRecordChatSession(provider: string, request: AgentRequest, r
 export function mockChatSessions() {
   return chatSessionListSchema.parse([...chatSessions.values()]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    .map(({ id, title, updatedAt, taskKey, agent, turns }) =>
-      ({
+    .map(({ id, title, updatedAt, taskKey, agent, turns }) => {
+      const last = turns.at(-1);
+      const running = last?.pending === true;
+      return {
         id, title, updatedAt, taskKey, agent, turnCount: turns.length,
-        running: turns.at(-1)?.pending === true,
-        runState: turns.at(-1)?.pending === true ? 'running' : 'idle',
-        lastMessageTail: '',
-      })));
+        running,
+        runState: running ? 'running' : 'idle',
+        lastMessageTail: last?.messages.at(-1)?.slice(-280) ?? '',
+        ...(running && last ? { lastRunStartedAt: last.createdAt } : {}),
+      };
+    }));
 }
 
 export function mockGetChatSession(id: string): ChatSession {

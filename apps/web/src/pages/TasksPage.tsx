@@ -130,7 +130,9 @@ export function TasksPage() {
       {archive.showArchived ? (
         <ArchivedTasks tasks={archive.archived} onRestore={(key) => void archive.restore(key)} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(300px,360px)] items-start gap-4 max-[1180px]:grid-cols-1">
+        // The detail sits beside the board only when the content (dock excluded) is wide enough for Running to stay visible.
+        <div className="@container">
+          <div className="grid grid-cols-1 items-start gap-4 @[1240px]:grid-cols-[minmax(0,1fr)_minmax(280px,320px)]">
           <TaskBoard
             tasks={board.tasks}
             selectedKey={board.selected?.key ?? null}
@@ -159,6 +161,7 @@ export function TasksPage() {
               <p>Select a card to see its brief and agent handoff.</p>
             </Card>
           )}
+          </div>
         </div>
       )}
     </div>

@@ -36,6 +36,14 @@ describe('taskRuns', () => {
     });
   });
 
+  it('keeps the last message of an idle conversation as a finished run, and drops an empty one', () => {
+    const done = { ...summary('d', 'local:1', '2026-12-01T10:00:00Z', 'idle'), lastMessageTail: 'All green' };
+    const runs = taskRuns([done, summary('e', 'local:2', '2026-12-01T10:00:00Z', 'idle')]);
+    expect(runs['local:1']).toMatchObject({ state: 'finished', conversationId: 'd', tail: 'All green' });
+    expect(runs['local:2']).toBeUndefined();
+    expect(hasLiveRun(runs)).toBe(false);
+  });
+
   it('carries the agent, the message tail and the start time for the card', () => {
     const live = { ...summary('a', 'local:1', '2026-12-01T10:00:00Z', 'running'), lastMessageTail: 'Reading the diff', lastRunStartedAt: '2026-12-01T10:00:00Z' };
     expect(taskRuns([live])['local:1']).toMatchObject({ agent: 'fluid', tail: 'Reading the diff', startedAt: '2026-12-01T10:00:00Z' });
