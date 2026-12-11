@@ -65,6 +65,10 @@ refused.
   file; the Structure `showAllNodes` choice is read and updated through `/api/plugins/settings`. When on,
   the Structure graph holds every node and edge (`capped: false`); when off, the default caps apply
   (`capped` says when they cut the graph).
+- **AI review page** (`/ai-review`): a stage item of its own, with a list of AI views in the same tab bar as Review
+  (`components/view/ViewTabsBar.tsx`, shadcn Tabs). Session analysis is its first view; it left the review bar.
+  The list is a web constant (`pages/aiReview/aiViews.ts`), not yet a server port; `/review/analysis` and `/analysis`
+  redirect there.
 - **Session analysis** from loopback OTLP traces or the chat transcript; device pairing by QR code; the
   macOS shell (WKWebView) and the web shell with six themes.
 

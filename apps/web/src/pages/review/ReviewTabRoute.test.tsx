@@ -96,7 +96,7 @@ describe('ReviewTabRoute', () => {
 
   it('renders each built-in tab with its own renderer', async () => {
     expect(await page(catalog, '/review/structure-matrix')).toContain('renderer:structure-matrix');
-    expect(await page(catalog, '/review/analysis')).toContain('renderer:session-analysis');
+    expect(await page(catalog, '/review/changes')).toContain('renderer:changes');
     expect(await page(catalog, '/review/architectural-map')).toContain('renderer:architectural-map');
   });
 });

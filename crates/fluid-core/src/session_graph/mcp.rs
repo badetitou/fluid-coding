@@ -72,6 +72,7 @@ impl<'a> Builder<'a> {
                         width: size.0,
                         height: size.1,
                         duration_ms: 0,
+                        start_ms: span.start_ms,
                         tokens: None,
                         expandable: false,
                         expanded: false,

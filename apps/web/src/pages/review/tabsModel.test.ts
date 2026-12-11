@@ -15,8 +15,11 @@ const unbound: ReviewTabEntry = {
 
 describe('resolveReviewTab', () => {
   it('shows the tab whose id is the URL segment, with its renderer', () => {
-    const resolution = resolveReviewTab(tabs, 'analysis');
-    expect(resolution.kind === 'show' && resolution.renderer).toBe('session-analysis');
+    const resolution = resolveReviewTab(tabs, 'changes');
+    expect(resolution.kind === 'show' && resolution.renderer).toBe('changes');
+  });
+  it('sends the session analysis URL to its AI review page', () => {
+    expect(resolveReviewTab(tabs, 'analysis')).toEqual({ kind: 'moved', href: '/ai-review/session-analysis' });
   });
   it('sends no segment or an unknown one to the first tab', () => {
     expect(resolveReviewTab(tabs, undefined)).toEqual({ kind: 'redirect', to: 'changes' });
@@ -27,7 +30,7 @@ describe('resolveReviewTab', () => {
     expect(resolveReviewTab(tabs, 'graph')).toEqual({ kind: 'redirect', to: 'structure-graph' });
   });
   it('lets an installed view named like an old URL win, and ignores an alias whose target is gone', () => {
-    const graph: ReviewTabEntry = { ...tabs[3]!, id: 'graph', source: 'installed' };
+    const graph: ReviewTabEntry = { ...tabs[2]!, id: 'graph', source: 'installed' };
     expect(resolveReviewTab([...tabs, graph], 'graph')).toMatchObject({ kind: 'show', tab: graph });
     expect(resolveReviewTab([tabs[0]!], 'structure')).toEqual({ kind: 'redirect', to: 'changes' });
   });
@@ -55,7 +58,7 @@ describe('resolveReviewTab', () => {
 
 describe('tabRenderer', () => {
   it('is the renderer of a bound tab and null for an unbound one', () => {
-    expect(tabRenderer(tabs[3]!)).toBe('structure-graph');
+    expect(tabRenderer(tabs[2]!)).toBe('structure-graph');
     expect(tabRenderer(unbound)).toBeNull();
   });
 });

@@ -19,6 +19,7 @@ mod review_state;
 mod review_tabs;
 mod review_verify;
 mod session_analysis;
+mod session_trace;
 mod sessions;
 mod settings;
 mod setup;
@@ -75,6 +76,8 @@ pub(crate) mod session_analysis_tests;
 #[cfg(test)]
 mod session_analysis_transcript_tests;
 #[cfg(test)]
+mod session_trace_tests;
+#[cfg(test)]
 mod task_tools_tests;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -116,6 +119,7 @@ pub(crate) fn api(state: AppState) -> Router {
         .route("/sessions", get(sessions::list).delete(sessions::clear))
         .route("/sessions/{id}", delete(sessions::delete))
         .route("/session-analysis", get(session_analysis::analyze))
+        .route("/session-analysis/trace", get(session_trace::trace))
         .route("/chat/sessions", get(chat::list).delete(chat::clear))
         .route(
             "/chat/sessions/{id}",

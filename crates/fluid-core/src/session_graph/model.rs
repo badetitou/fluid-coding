@@ -106,6 +106,8 @@ pub struct GraphNode {
     pub width: f64,
     pub height: f64,
     pub duration_ms: u64,
+    /// Epoch ms the span started; the session start for a session root. Synthetic for transcript runs.
+    pub start_ms: i64,
     pub tokens: Option<TokenUsage>,
     pub expandable: bool,
     pub expanded: bool,

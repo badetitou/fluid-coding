@@ -81,6 +81,7 @@ export const graphNodeSchema = z.object({
   width: z.number().nonnegative(),
   height: z.number().nonnegative(),
   durationMs: z.number().int().nonnegative(),
+  startMs: z.number().int(),
   tokens: tokenUsageSchema.nullable(),
   expandable: z.boolean(),
   expanded: z.boolean(),

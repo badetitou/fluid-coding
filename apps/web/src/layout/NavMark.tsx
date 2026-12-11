@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 
 export type NavMarkName =
   | 'now'
+  | 'ai'
   | 'structure'
   | 'changes'
   | 'tags'
@@ -30,6 +31,12 @@ const shapes: Record<NavMarkName, ReactNode> = {
       <rect x="3" y="17" width="6" height="4" rx="1" />
       <rect x="15" y="17" width="6" height="4" rx="1" />
       <path d="M12 7v5M6 17v-5h12v5" />
+    </>
+  ),
+  ai: (
+    <>
+      <path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6-4.6-1.9 4.6-1.9L12 3.5Z" />
+      <path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" />
     </>
   ),
   changes: (

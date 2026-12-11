@@ -15,7 +15,7 @@ import {
 
 const gnode = (id: string): GraphNode => ({
   id, kind: 'turn', label: id, sessionId: 's', spanId: id, parentId: null, depth: 0, lane: 0,
-  x: 0, y: 0, width: 10, height: 10, durationMs: 1, tokens: null, expandable: false,
+  x: 0, y: 0, width: 10, height: 10, durationMs: 1, startMs: 0, tokens: null, expandable: false,
   expanded: false, children: [], contentRef: null, errorType: null,
 });
 const graph = (ids: string[], duration = 0): SessionGraph => ({
