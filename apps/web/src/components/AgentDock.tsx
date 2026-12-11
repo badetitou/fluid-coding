@@ -15,6 +15,8 @@ import {
 import { agentIdentity } from '../lib/agentIdentity';
 import { useIntake } from './agent/IntakeProvider';
 import { toggledSheet, type DockSheet } from '../layout/dockSheet';
+import { useDockFrame } from '../layout/useDockFrame';
+import { usePhoneSheet } from '../layout/usePhoneSheet';
 import { DockHeader } from './agent/DockHeader';
 import { DockChat } from './agent/DockChat';
 import { useDockMode } from './agent/useDockMode';
@@ -31,6 +33,8 @@ type DockTab = 'chat' | 'history';
 export function AgentDock({ onClose }: AgentDockProps) {
   const [tab, setTab] = useState<DockTab>('chat');
   const [sheet, setSheet] = useState<DockSheet>('peek');
+  const dockRef = useRef<HTMLElement>(null);
+  const phone = usePhoneSheet();
   const workbench = useAgentWorkbench();
   const dockMode = useDockMode(workbench.setTrust);
   const { choose: chooseMode, showConversation } = dockMode;
@@ -43,6 +47,8 @@ export function AgentDock({ onClose }: AgentDockProps) {
   // A Start work run keeps its conversation pending after the request returned: that is still work.
   const activeRunning = state.busy || Boolean(state.turns.at(-1)?.pending);
   const status = activeRunning ? 'Working' : identity.configured ? 'Ready' : 'Setup needed';
+  // On a phone the dock is a full-screen sheet pinned to the visual viewport, above the on-screen keyboard.
+  useDockFrame(dockRef, phone, onClose);
   const dockStyle = { '--dock-width': `${dockWidth.width}px` } as CSSProperties;
 
   useEffect(() => {
@@ -94,14 +100,16 @@ export function AgentDock({ onClose }: AgentDockProps) {
   }, [focusRequest]);
 
   return (
-    <aside className="agent-dock" id="agent-dock" aria-label="AI coding assistant" data-sheet={sheet} style={dockStyle}>
+    <aside ref={dockRef} className="agent-dock" id="agent-dock" aria-label="AI coding assistant"
+      data-sheet={sheet} data-phone={phone || undefined} style={dockStyle}
+      role={phone ? 'dialog' : undefined} aria-modal={phone || undefined} tabIndex={phone ? -1 : undefined}>
       <DockResizer width={dockWidth.width} onResize={dockWidth.resize}
         onCommit={dockWidth.commit} onReset={dockWidth.reset} />
       <DockHeader configured={identity.configured} label={identity.label} status={status}
         sheetFull={sheet === 'full'} onNewConversation={() => { workbench.reset(); setTab('chat'); }}
         onToggleSheet={() => setSheet(toggledSheet)} onClose={onClose} />
 
-      <Tabs value={tab} onValueChange={(next) => setTab(next as DockTab)} className="gap-0 border-b px-3 pt-1.5">
+      <Tabs value={tab} onValueChange={(next) => setTab(next as DockTab)} className="gap-0 border-b px-3 pt-1.5 in-data-[keyboard]:hidden">
         <TabsList variant="line" aria-label="Agent views" className="h-auto w-full justify-start">
           {(['chat', 'history'] as DockTab[]).map((item) => (
             <TabsTrigger key={item} value={item} className="h-auto flex-none px-2.5 py-2 text-sm">
@@ -132,7 +140,7 @@ export function AgentDock({ onClose }: AgentDockProps) {
           onDelete={(id) => void workbench.deleteSession(id)} />
       ) : null}
 
-      <footer className="flex justify-between gap-2 border-t border-line-soft px-3.5 py-2 text-sm text-muted-foreground">
+      <footer className="flex justify-between gap-2 border-t border-line-soft px-3.5 py-2 pb-[calc(0.5rem+var(--safe-bottom))] text-sm text-muted-foreground in-data-[keyboard]:hidden">
         <span>Context stays in this workspace</span>
         <Link to="/agents" className="text-primary hover:underline">Configure</Link>
       </footer>

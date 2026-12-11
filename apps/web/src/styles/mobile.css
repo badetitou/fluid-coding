@@ -7,12 +7,41 @@ html, body { overflow-x: hidden; overscroll-behavior-y: none; }
   .agent-dock { height: 44dvh; padding-left: var(--safe-left); padding-right: var(--safe-right); }
   .agent-dock[data-sheet='full'] { height: 100%; }
 }
+/* Phone: the chat is a full-screen sheet pinned to the visual viewport (useDockFrame sets --dock-top and
+   --dock-height; 100dvh is the fallback). The composer stays above the on-screen keyboard. Applies to an
+   upright phone and to a short landscape phone. Padding and display that Tailwind utilities also set live
+   in the components (utilities win over this layer). */
+@media (max-width: 720px), (max-height: 500px) and (max-width: 900px) {
+  .agent-dock[data-phone] { position: fixed; z-index: 60; left: 0; right: 0; top: var(--dock-top, 0px); width: auto; height: var(--dock-height, 100dvh); max-height: none; border: 0; background: var(--bg-2); box-shadow: none; padding: 0 var(--safe-right) 0 var(--safe-left); animation: dock-sheet-in 0.22s ease-out; overscroll-behavior: contain; overflow-x: hidden; overflow-y: auto; outline: none; }
+  /* Short screens (keyboard open, landscape): the sheet scrolls under a sticky header and the transcript keeps a minimum height. */
+  .agent-dock[data-phone] .dock-head { position: sticky; top: 0; z-index: 2; background: var(--bg-2); min-height: 56px; padding: calc(8px + var(--safe-top)) 10px 8px 14px; }
+  .agent-dock[data-phone] .dock-scroll { flex: 1 0 96px; overflow-wrap: anywhere; overscroll-behavior: contain; padding: 12px; }
+  .agent-dock[data-phone] .dock-identity { min-width: 0; }
+  .agent-dock[data-phone] .dock-identity div { min-width: 0; }
+  .agent-dock[data-phone] .dock-identity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agent-dock[data-phone] .dock-head-actions { flex: none; gap: 2px; }
+  /* 44 px touch targets for every control inside the sheet. */
+  .agent-dock[data-phone] button, .agent-dock[data-phone] [role='tab'], .agent-dock[data-phone] [role='radio'], .agent-dock[data-phone] a, .agent-dock[data-phone] .composer-chip, .agent-dock[data-phone] .composer-chip select { min-height: 44px; min-width: 44px; }
+  .agent-dock[data-phone] .composer-chip select { max-width: 40vw; min-width: 0; }
+  .agent-dock[data-phone] .dock-head-actions button { width: 44px; height: 44px; }
+  .agent-dock[data-phone] .attach-popover { width: min(420px, calc(100vw - 32px)); }
+}
+@media (max-height: 500px) and (max-width: 900px) {
+  .agent-dock[data-phone] .dock-head { min-height: 48px; padding-top: calc(2px + var(--safe-top)); padding-bottom: 2px; }
+  .agent-dock[data-phone] .assistant-mark, .agent-dock[data-phone] .context-meter-row, .agent-dock[data-phone] > footer { display: none; }
+  .agent-dock[data-phone] .dock-scroll { flex-basis: 48px; min-height: 48px; }
+}
+/* On-screen keyboard open: the same compaction so the composer and Send fit above the keyboard. */
+.agent-dock[data-phone][data-keyboard] .dock-head { min-height: 48px; padding-top: calc(2px + var(--safe-top)); padding-bottom: 2px; }
+.agent-dock[data-phone][data-keyboard] .assistant-mark, .agent-dock[data-phone][data-keyboard] .context-meter-row { display: none; }
+.agent-dock[data-phone][data-keyboard] .dock-scroll { flex: 1 0 48px; min-height: 48px; }
+@keyframes dock-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 720px) {
   .dock-head { min-height: 52px; }
   .dock-sheet-toggle { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent-dock { transition: none; }
+  .agent-dock { transition: none; animation: none !important; }
 }
 
 /* Touch: 16 px inputs stop iOS from zooming on focus; 44 px targets for controls. */

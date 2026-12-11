@@ -38,7 +38,7 @@ export const shellBodySheetFull =
 
 /** Title bar: the native macOS shell draws under the traffic lights, so the bar starts after them. */
 export const topbar =
-  'col-span-full row-start-1 flex max-h-8 items-center justify-between gap-4 border-b bg-(--topbar-bg) pt-[calc(8px+var(--safe-top))] pr-[calc(14px+var(--safe-right))] pb-2 pl-[calc(14px+var(--safe-left))] max-[720px]:relative min-[721px]:py-2 min-[721px]:px-3.5 min-[901px]:px-6 [html[data-shell=mac]_&]:pl-[calc(8px+var(--mac-traffic-width,80px))] [html[data-shell=mac][data-fullscreen=true]_&]:pl-3.5 min-[901px]:[html[data-shell=mac][data-fullscreen=true]_&]:pl-6';
+  'col-span-full row-start-1 flex max-h-8 max-[720px]:max-h-none items-center justify-between gap-4 border-b bg-(--topbar-bg) pt-[calc(8px+var(--safe-top))] pr-[calc(14px+var(--safe-right))] pb-2 pl-[calc(14px+var(--safe-left))] max-[720px]:relative min-[721px]:py-2 min-[721px]:px-3.5 min-[901px]:px-6 [html[data-shell=mac]_&]:pl-[calc(8px+var(--mac-traffic-width,80px))] [html[data-shell=mac][data-fullscreen=true]_&]:pl-3.5 min-[901px]:[html[data-shell=mac][data-fullscreen=true]_&]:pl-6';
 
 export const topbarGroup = 'flex flex-wrap items-center gap-2.5';
 

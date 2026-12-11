@@ -26,7 +26,7 @@ export function HistoryRowActions({ id, title, open, onOpenChange, onOpen, onRen
     <DropdownMenu open={open} onOpenChange={(next) => { if (!next) setConfirming(false); onOpenChange(next); }}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="ghost" size="icon-xs" aria-label={`Actions for ${title}`}
-          className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 aria-expanded:opacity-100">
+          className="text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 aria-expanded:opacity-100">
           ⋯
         </Button>
       </DropdownMenuTrigger>

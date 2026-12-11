@@ -18,7 +18,7 @@ export function DockToggle({ open, onToggle }: DockToggleProps) {
       // The shell hands focus back to this marker when the panel closes from inside.
       data-dock-toggle=""
       data-open={open}
-      className={cn('bg-card text-muted-foreground hover:text-primary', open && 'border-primary text-primary')}
+      className={cn('bg-card text-muted-foreground hover:text-primary max-[720px]:size-11', open && 'border-primary text-primary')}
       onClick={onToggle}
       aria-pressed={open}
       aria-controls="agent-dock"
