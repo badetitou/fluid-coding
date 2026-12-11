@@ -55,7 +55,7 @@ fn parses_branches_and_detached_heads() {
 #[test]
 fn lists_the_main_checkout_and_task_worktrees_with_ahead_counts() {
     let (_dir, project) = temp_repo("list");
-    let started = start_task_worktree(&project, "local:7", "7-work").expect("worktree");
+    let started = start_task_worktree(&project, "local:7", "7-work", None).expect("worktree");
     fs::write(started.path.join("b.txt"), "two\n").expect("write");
     for args in [&["add", "b.txt"][..], &["commit", "-q", "-m", "two"][..]] {
         let status = Command::new("git")
