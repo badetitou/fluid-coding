@@ -17,6 +17,7 @@ import { runTone } from './TaskRunPill';
 import { TaskParentChip } from './TaskParentChip';
 import { OrchestrationSwitch } from './OrchestrationSwitch';
 import { TaskProgress } from './TaskProgress';
+import { ChainProgress } from './ChainProgress';
 
 export type { TaskCardActions };
 
@@ -118,6 +119,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, pane
       {task.childCounts && total > 0 ? (
         <>
           <TaskProgress counts={task.childCounts} />
+          <ChainProgress task={task} />
           {actions.onOrchestration ? <OrchestrationSwitch task={task} onSave={actions.onOrchestration} /> : null}
           <Button
             type="button"
