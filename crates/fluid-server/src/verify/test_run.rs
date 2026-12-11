@@ -11,7 +11,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 use crate::process_spawn::{Env, kill_group, piped_command};
 
-/// Variables a test toolchain commonly needs beyond the allowlist (`HOME`, `LANG`, `LC_*`, `TMPDIR`).
+/// Variables a test toolchain commonly needs beyond the allowlist (`HOME`, `USER`, `LOGNAME`, `LANG`, `LC_*`, `TMPDIR`).
 const TOOLCHAIN_ENV: &[&str] = &[
     "CARGO_HOME",
     "RUSTUP_HOME",

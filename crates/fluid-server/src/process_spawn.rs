@@ -20,14 +20,19 @@ use crate::process_path::{child_path, resolve_program};
 pub(crate) enum Env {
     /// Everything: an agent the user installed and runs as themselves.
     Inherit,
-    /// `HOME`, `LANG`, `LC_*` and `TMPDIR` only: a third-party plugin never sees the server's tokens.
+    /// `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_*` and `TMPDIR` only: a third-party plugin never sees the
+    /// server's tokens. `USER` and `LOGNAME` carry no secret; Claude Code reads its login from the macOS
+    /// Keychain under that account name, so without them an agent that is logged in reports "not logged in".
     Allowlist,
 }
 
 /// The variables of `vars` that `Env::Allowlist` passes on (`PATH` is set separately).
 pub(crate) fn allowed_env(vars: impl Iterator<Item = (String, String)>) -> Vec<(String, String)> {
     vars.filter(|(name, _)| {
-        matches!(name.as_str(), "HOME" | "LANG" | "TMPDIR") || name.starts_with("LC_")
+        matches!(
+            name.as_str(),
+            "HOME" | "USER" | "LOGNAME" | "LANG" | "TMPDIR"
+        ) || name.starts_with("LC_")
     })
     .collect()
 }

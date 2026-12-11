@@ -7,7 +7,6 @@ export * from './task-chats';
 export * from './task-pull-requests';
 export * from './task-pull-request-open';
 export * from './task-checks';
-export * from './tools';
 export * from './edit';
 export * from './plugin-registry';
 export * from './analysis-result';

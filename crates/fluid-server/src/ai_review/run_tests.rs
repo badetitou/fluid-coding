@@ -151,7 +151,7 @@ async fn an_agent_that_fails_is_agent_unavailable() {
     assert!(error.message().contains("no network"));
     assert!(
         error.message().contains(
-            "minimal environment (HOME, LANG, TMPDIR, PATH); log in through the agent's own config (API-key, proxy and Bedrock environment variables are not passed)"
+            "minimal environment (HOME, USER, LOGNAME, LANG, TMPDIR, PATH); log in through the agent's own config (API-key, proxy and Bedrock environment variables are not passed)"
         ),
         "{}",
         error.message()

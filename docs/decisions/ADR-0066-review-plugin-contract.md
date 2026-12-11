@@ -514,8 +514,9 @@ demand**: the registry never calls it on its own.
     `fluid-review-*` directories older than a day, and a non-empty one is not touched. The
     prompt already carries the whole diff, so the agent has nothing to read there: no `.env`, no project
     `.claude/settings.json`, `.mcp.json` or `opencode.json` to read or to pre-approve tools with.
-  - The agent gets an allowlisted environment (`HOME`, `LANG`, `LC_*`, `TMPDIR`, a search `PATH`), not the
-    server's. An agent that authenticates through an API-key, proxy or Bedrock variable therefore fails
+  - The agent gets an allowlisted environment (`HOME`, `USER`, `LOGNAME`, `LANG`, `LC_*`, `TMPDIR`, a search
+    `PATH`), not the server's. `USER` and `LOGNAME` let the agent read a login kept in the macOS Keychain (Claude
+    Code does). An agent that authenticates through an API-key, proxy or Bedrock variable therefore fails
     with an auth error until it is logged in through its own config under `HOME`; every
     `agent_unavailable` of a run says so.
   - A run is refused with `agent_not_confinable` (a typed `PluginError::code`, not a message to match),

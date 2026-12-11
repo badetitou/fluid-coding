@@ -30,8 +30,6 @@ import {
   type ChatSessionSummary,
   type PluginManifest,
   type SessionGraph,
-  type ToolDescriptor,
-  toolCatalogSchema,
 } from '@fluid-coding/contracts';
 import { apiMode, deleteJson, getJson, sendJson } from './client';
 import {
@@ -196,11 +194,5 @@ export const codingApi = {
     return sendJson<unknown>(`/edits/${segment(id)}/apply`, 'POST', body).then((value) =>
       applyEditResultSchema.parse(value),
     );
-  },
-
-  /** Server-owned tool catalogue; mock mode has no server, so it exposes no tools. */
-  tools(): Promise<ToolDescriptor[]> {
-    if (apiMode === 'mock') return Promise.resolve([]);
-    return getJson<unknown>('/tools').then((value) => toolCatalogSchema.parse(value));
   },
 };

@@ -38,7 +38,7 @@ pub(super) struct Run<'a> {
 
 /// Said with every failure of the agent turn: the likeliest cause of a login problem is the environment
 /// the review gives it.
-const MINIMAL_ENVIRONMENT: &str = "The review runs the agent with a minimal environment (HOME, LANG, TMPDIR, PATH); log in through the agent's own config (API-key, proxy and Bedrock environment variables are not passed).";
+const MINIMAL_ENVIRONMENT: &str = "The review runs the agent with a minimal environment (HOME, USER, LOGNAME, LANG, TMPDIR, PATH); log in through the agent's own config (API-key, proxy and Bedrock environment variables are not passed).";
 
 /// The agent's answer as one text: its messages, in order.
 fn answer_text(messages: &[String]) -> String {

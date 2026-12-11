@@ -114,6 +114,8 @@ fn a_plugin_inherits_an_allowlist_not_the_servers_environment() {
         ("GITHUB_TOKEN", "ghp_secret"),
         ("OPENAI_API_KEY", "sk-secret"),
         ("HOME", "/home/u"),
+        ("USER", "u"),
+        ("LOGNAME", "u"),
         ("LANG", "en_US.UTF-8"),
         ("LC_ALL", "C"),
         ("TMPDIR", "/tmp"),
@@ -124,7 +126,10 @@ fn a_plugin_inherits_an_allowlist_not_the_servers_environment() {
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    assert_eq!(kept, ["HOME", "LANG", "LC_ALL", "TMPDIR"]);
+    assert_eq!(
+        kept,
+        ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR"]
+    );
 }
 
 #[tokio::test]

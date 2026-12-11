@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { SessionList } from '../components/SessionList';
 import { Metric } from '../components/Metric';
 import { useWorkspace } from '../app/WorkspaceDataProvider';
-import { useToolCatalog } from '../hooks/useToolCatalog';
+import { ToolServersPanel } from '../settings/ToolServersPanel';
 import { ForgeAccountsPanel } from './agents/ForgeAccountsPanel';
 import { ProviderList } from './agents/ProviderList';
 import { activeSessionCount, detectedProviderCount } from './agents/model';
@@ -22,10 +21,8 @@ interface AgentsPageProps {
 export function AgentsPage({ embedded = false }: AgentsPageProps) {
   const { sessions, remove, clear, error: removalError } = useSessionRemoval(useWorkspace().sessions);
   const facts = useAgentFacts();
-  const { tools, error: toolsError } = useToolCatalog();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const activeSessions = activeSessionCount(sessions);
-  const writeTools = tools.filter((tool) => tool.access === 'write').length;
   const toggleSession = (id: string) =>
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -44,14 +41,12 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
                 {activeSessions} active
               </Pill>
               <Pill tone="muted">{facts.agents.length} agent manifests</Pill>
-              <Pill tone="muted">{tools.length} tools</Pill>
             </div>
           }
         />
       )}
 
       {facts.error ? <p className="m-0 text-sm text-destructive" role="alert">{facts.error}</p> : null}
-      {toolsError ? <p className="m-0 text-sm text-destructive" role="alert">Tool catalogue unavailable: {toolsError}</p> : null}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         <Metric label="sessions" value={sessions.length} detail={`${activeSessions} non-idle`} />
@@ -61,7 +56,6 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
           value={detectedProviderCount(facts.general)}
           detail="General settings"
         />
-        <Metric label="tools" value={tools.length} detail={`${writeTools} write · /api/tools`} />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(270px,0.8fr)]">
@@ -89,35 +83,7 @@ export function AgentsPage({ embedded = false }: AgentsPageProps) {
 
           <ChatHistoryPanel />
 
-          <Panel
-            title="Tools"
-            subtitle="descriptors served by the running agent server"
-            actions={<Pill tone="muted">{writeTools} write</Pill>}
-            flush
-          >
-            {!toolsError && tools.length === 0 ? (
-              <p className="m-0 px-3.5 py-3 text-sm text-muted-foreground">No tools are served by this server.</p>
-            ) : null}
-            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-2.5 p-3">
-              {tools.map((tool) => (
-                <li
-                  key={tool.name}
-                  className={cn(
-                    'grid gap-1.5 rounded-lg border border-l-[3px] bg-card px-3.5 py-3',
-                    tool.access === 'write' ? 'border-l-warning' : 'border-l-primary',
-                  )}
-                  data-access={tool.access}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <code className="break-all font-bold text-primary">{tool.name}</code>
-                    <Pill tone={tool.access === 'write' ? 'violet' : 'muted'}>{tool.access}</Pill>
-                  </div>
-                  <p className="m-0 text-sm text-foreground/80">{tool.summary}</p>
-                  {tool.params ? <code className="break-words text-sm text-muted-foreground">{tool.params}</code> : null}
-                </li>
-              ))}
-            </ul>
-          </Panel>
+          <ToolServersPanel />
 
           <ProviderList
             title="Agent plugins"

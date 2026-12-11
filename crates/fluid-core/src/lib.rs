@@ -26,7 +26,6 @@ pub mod tags;
 pub mod tags_map;
 pub mod tasks;
 pub mod text;
-pub mod tools;
 pub mod verification;
 
 pub use attachments::*;
@@ -60,7 +59,6 @@ pub use structure_view::*;
 pub use tags::*;
 pub use tags_map::*;
 pub use tasks::*;
-pub use tools::*;
 pub use verification::*;
 
 /// Version of the wire contract. Bump on breaking changes.

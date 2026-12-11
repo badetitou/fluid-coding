@@ -47,7 +47,6 @@ mod task_pull_request;
 mod task_pull_requests;
 mod task_start;
 mod tasks;
-mod tools;
 mod worktrees;
 
 use axum::{
@@ -148,7 +147,6 @@ pub(crate) fn api(state: AppState) -> Router {
             post(tags_providers::recompute),
         )
         .route("/now", get(now::get))
-        .route("/tools", get(tools::catalog))
         .route("/tasks", get(tasks::list_tasks).post(tasks::create_task))
         .route("/tasks/providers", get(tasks::task_providers))
         .route("/tasks/checks", get(task_checks::task_checks))

@@ -246,7 +246,7 @@ code above; a Forge failure is a `ForgeError::Failed` carrying the redacted mess
 ## Environment, location and discovery
 
 - **Environment.** The process does not inherit the server's environment: it gets `PATH`, `HOME`,
-  `LANG`, `LC_*` and `TMPDIR`, plus what the manifest's `config.env` declares.
+  `USER`, `LOGNAME`, `LANG`, `LC_*` and `TMPDIR`, plus what the manifest's `config.env` declares.
 - **Location.** A relative program or argument path is resolved against the plugin directory and
   canonicalized; a symlink that leaves the directory is refused and the plugin is listed unbound with
   the reason.
