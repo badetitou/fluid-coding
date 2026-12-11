@@ -4,6 +4,12 @@ import type { ChatRunState, ChatSessionSummary } from '@fluid-coding/contracts';
 export interface TaskRun {
   state: Exclude<ChatRunState, 'idle'>;
   conversationId: string;
+  /** The agent of the conversation (for the expanded card). */
+  agent: string;
+  /** The end of the last message, for the activity panel. May be empty. */
+  tail: string;
+  /** When the last turn started (ISO); the elapsed timer counts from here. */
+  startedAt?: string;
 }
 
 export type TaskRunsByKey = Record<string, TaskRun>;
@@ -20,7 +26,13 @@ export function taskRuns(sessions: ChatSessionSummary[]): TaskRunsByKey {
   }
   const runs: TaskRunsByKey = {};
   for (const [key, session] of newest) {
-    if (session.runState !== 'idle') runs[key] = { state: session.runState, conversationId: session.id };
+    if (session.runState !== 'idle') runs[key] = {
+      state: session.runState,
+      conversationId: session.id,
+      agent: session.agent,
+      tail: session.lastMessageTail,
+      startedAt: session.lastRunStartedAt,
+    };
   }
   return runs;
 }

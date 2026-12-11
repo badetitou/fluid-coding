@@ -48,7 +48,7 @@ const reviewState: ReviewState = {
 describe('Board → Review → Changes → decision', () => {
   it('shows running, waiting and failed agent states on the card without the dock', () => {
     for (const state of ['running', 'waiting', 'failed'] as const) {
-      expect(taskRuns([summary(state)])[task.key]).toEqual({ state, conversationId: 'chat-14' });
+      expect(taskRuns([summary(state)])[task.key]).toMatchObject({ state, conversationId: 'chat-14' });
     }
     expect(taskRuns([summary('idle')])).toEqual({});
   });

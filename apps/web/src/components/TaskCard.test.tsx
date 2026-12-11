@@ -81,14 +81,17 @@ describe('TaskCard', () => {
 
   it('shows the agent run as a pill that names the state, and nothing when idle', () => {
     const long = task({ title: 'A very long title '.repeat(20) });
-    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1' });
+    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' });
     expect(running).toContain('data-run="running"');
     expect(running).toContain('>Running<');
     expect(running).toContain('aria-label="Running: open the conversation of A very long title');
-    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1' })).toContain(
+    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' })).toContain(
       '>Waiting for your answer<',
     );
-    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1' })).toContain('>Run failed<');
+    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' })).toContain('>Run failed<');
+    // The activity panel is closed until the card is expanded: only its trigger renders.
+    expect(running).toContain('>Activity<');
+    expect(running).not.toContain('Reading the diff');
     expect(render(long)).not.toContain('task-run-pill');
   });
 

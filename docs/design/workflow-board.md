@@ -21,6 +21,32 @@ Rules (breakpoint 900 px, decided by the user; pure rules in `layout/dockSheet.t
 - Limits: the 800 px layout is a sheet with the page above it. The shell's nav stacking stays at 720 px,
   which is a separate media query.
 
+## 1b. Agent inbox columns (implemented, #330)
+
+The Board is organised by what the agent needs, not only by task status. Placement is one pure function,
+`placeTask` in `lib/boardColumns.ts` (the run comes from `lib/taskRun.ts`, the newest conversation of the task):
+
+| Column | A task lands here when | Drop runs |
+|---|---|---|
+| Todo | status `todo`, no live run | nothing (not a drop target) |
+| Needs you | run `waiting` or `failed` | nothing (the agent decides) |
+| Running | run `running` | start work (`doing`) |
+| Ready for review | status `in_review`, or `in_progress` with no live run (the run finished) | open the review |
+| Done (collapsed) | status `done` | merge and close |
+
+- Card: sparkle icon tinted by the agent state, title (two-line clamp), description, state pill, live timer
+  (`useElapsed`, ticks locally every second only while running, no refetch), and an "Activity" disclosure
+  (shadcn `Collapsible`) with the agent name, the end of the last message and an Open button that opens the
+  conversation in the dock.
+- Moves: a card changing column slides with FLIP (`useFlip`, transform and opacity only, 200 ms, skipped under
+  `prefers-reduced-motion`). Expanding a card never animates the others.
+- Board / List toggle (shadcn `ToggleGroup`) in the page header. The list reuses the same cards in full-width
+  sections and the same drop targets.
+- States: empty column (hint, plus "Drop a task here" on drop targets), loading (3 skeleton cards per column),
+  error (the existing refresh and action banners), 375 px (columns scroll with snap), keyboard (Activity,
+  Open and the card buttons are focusable; the arrow button moves a card without dragging).
+- Not in this phase: tool-call counters, activity timeline and model name (they need a contract extension).
+
 ## 2. Board states per workflow step (next step)
 
 Columns stay Todo, In Progress, In Review, Done. Each card shows a state strip:

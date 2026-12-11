@@ -13,7 +13,8 @@ const dot = cva('size-1.5 shrink-0 rounded-full bg-current', {
   variants: { state: { running: 'animate-pulse motion-reduce:animate-none', waiting: '', failed: '' } },
 });
 
-const tone: Record<TaskRun['state'], string> = {
+/** The text colour of an agent state, shared by the pill, the card icon and the footer. */
+export const runTone: Record<TaskRun['state'], string> = {
   running: 'text-primary',
   waiting: 'text-warning',
   failed: 'text-destructive',
@@ -29,7 +30,7 @@ export function TaskRunPill({ run, taskTitle }: TaskRunPillProps) {
       className={cn(
         badgeVariants({ variant: 'outline' }),
         'cursor-pointer justify-self-start hover:border-current focus-visible:ring-current/40',
-        tone[run.state],
+        runTone[run.state],
       )}
       data-run={run.state}
       aria-label={action}
