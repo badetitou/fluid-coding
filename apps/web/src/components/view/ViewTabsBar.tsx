@@ -24,7 +24,8 @@ interface ViewTabsBarProps {
  */
 export function ViewTabsBar({ label, items }: ViewTabsBarProps) {
   // The active tab is the last URL segment; links are relative, so the segment is the tab's id.
-  const active = useLocation().pathname.split('/').filter(Boolean).pop() ?? '';
+  const { pathname, search } = useLocation();
+  const active = pathname.split('/').filter(Boolean).pop() ?? '';
   return (
     <Tabs value={active} className="-mt-2 mb-4">
       <TabsList variant="line" aria-label={label} className="w-full justify-start overflow-x-auto rounded-none border-b p-0">
@@ -35,7 +36,8 @@ export function ViewTabsBar({ label, items }: ViewTabsBarProps) {
             asChild
             className={cn('flex-none rounded-t-sm px-3.5 py-2 text-sm font-semibold', item.dimmed && 'italic opacity-60')}
           >
-            <NavLink to={item.id} replace title={item.hint} data-bound={!item.dimmed}>
+            {/* The query (the selected sessions, the review scope) follows the tab. */}
+            <NavLink to={{ pathname: item.id, search }} replace title={item.hint} data-bound={!item.dimmed}>
               {item.title}
             </NavLink>
           </TabsTrigger>
