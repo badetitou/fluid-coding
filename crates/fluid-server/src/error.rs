@@ -233,9 +233,9 @@ impl From<MergeError> for ApiError {
 impl From<WorktreeStartError> for ApiError {
     fn from(error: WorktreeStartError) -> Self {
         match error {
-            WorktreeStartError::InvalidName(_) | WorktreeStartError::NoActiveRepo => {
-                Self::bad_request(error)
-            }
+            WorktreeStartError::InvalidName(_)
+            | WorktreeStartError::NoActiveRepo
+            | WorktreeStartError::MissingBase(_) => Self::bad_request(error),
             WorktreeStartError::Io(_)
             | WorktreeStartError::NotAWorktree(_)
             | WorktreeStartError::Git(_) => Self::internal(error.to_string()),
