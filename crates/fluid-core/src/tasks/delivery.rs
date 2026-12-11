@@ -6,6 +6,11 @@ use super::model::{Task, TaskSource, TaskStatus};
 /// Delivery instructions added to the handoff of a GitHub or GitLab task. The agent opens a draft
 /// request; the author marks it ready when the work is ready for review.
 pub fn delivery_instructions(task: &Task) -> Option<String> {
+    delivery_instructions_for(task, None)
+}
+
+/// Same, for a stacked child: `base` is its predecessor's branch, the one the request targets.
+pub fn delivery_instructions_for(task: &Task, base: Option<&str>) -> Option<String> {
     if task.source == TaskSource::Local {
         return None;
     }
@@ -13,10 +18,15 @@ pub fn delivery_instructions(task: &Task) -> Option<String> {
         .number
         .map(|number| format!("Closes #{number}"))
         .unwrap_or_else(|| "Reference the issue".to_string());
+    let target = match base {
+        Some(base) => format!(
+            "into `{base}` (the predecessor's branch you were given; pass `--base {base}`, never main)"
+        ),
+        None => "into the base branch".to_string(),
+    };
     Some(format!(
         "Delivery: as soon as the first step is committed, push the task branch and open a draft \
-         pull request (GitHub: `gh pr create --draft`; GitLab: `glab mr create --draft`) into the base \
-         branch. Title it with the task title and put `{closes}` in the body. Then work step by step: \
+         pull request (GitHub: `gh pr create --draft`; GitLab: `glab mr create --draft`) {target}. Title it with the task title and put `{closes}` in the body. Then work step by step: \
          commit each step on the task branch and push after each commit. When every check passes and \
          the work is finished, mark the request ready for review (GitHub: `gh pr ready`; GitLab: \
          `glab mr update --ready`). Report its URL. Never force-push and never push to the base branch."
@@ -71,6 +81,24 @@ mod tests {
             "updatedAt": "2026-01-01T00:00:00Z"
         }))
         .expect("task")
+    }
+
+    #[test]
+    fn the_default_delivery_text_targets_the_base_branch() {
+        let text = delivery_instructions(&forge_task(None)).expect("text");
+        assert!(text.contains(") into the base branch. Title"));
+        assert!(!text.contains("--base"));
+        assert_eq!(
+            delivery_instructions_for(&forge_task(None), None),
+            Some(text)
+        );
+    }
+
+    #[test]
+    fn a_stacked_child_opens_its_request_into_the_predecessor_branch() {
+        let text = delivery_instructions_for(&forge_task(None), Some("6-first")).expect("text");
+        assert!(text.contains("into `6-first`"));
+        assert!(text.contains("--base 6-first"));
     }
 
     #[test]

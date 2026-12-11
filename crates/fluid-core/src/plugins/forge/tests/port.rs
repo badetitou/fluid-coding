@@ -115,6 +115,10 @@ fn every_default_method_answers_unsupported_with_its_operation() {
             ready(Bare.merge_review(&c, "g/p", 1)).expect_err("merge"),
         ),
         (
+            ForgeOperation::RetargetReview,
+            ready(Bare.retarget_review(&c, "g/p", 1, "main")).expect_err("retarget"),
+        ),
+        (
             ForgeOperation::LinkedReviews,
             ready(Bare.linked_pull_requests(&c, "g/p", &task)).expect_err("linked"),
         ),

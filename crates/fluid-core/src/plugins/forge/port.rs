@@ -2,10 +2,7 @@
 
 use super::ops::*;
 use super::types::*;
-use crate::plugins::{
-    CURRENT_CONTRACT_VERSION, PluginError, PluginHost, PluginKind, PluginManifest,
-    PluginPermission, PluginRuntime,
-};
+use crate::plugins::{PluginError, PluginManifest};
 use crate::{ChecksState, LinkedPullRequest, Task};
 use serde_json::Value;
 use std::{collections::BTreeMap, future::Future, pin::Pin};
@@ -81,6 +78,17 @@ pub trait ForgePort: Send + Sync {
         _number: u64,
     ) -> ForgeFuture<'a, ()> {
         refuse(self.manifest().id, ForgeOperation::MergeReview)
+    }
+
+    /// Moves an open request to a new base branch (a stacked request whose predecessor merged).
+    fn retarget_review<'a>(
+        &'a self,
+        _credentials: &'a ForgeCredentials,
+        _slug: &'a str,
+        _number: u64,
+        _base: &'a str,
+    ) -> ForgeFuture<'a, ()> {
+        refuse(self.manifest().id, ForgeOperation::RetargetReview)
     }
 
     /// The requests linked to one task, with their CI checks.
@@ -191,43 +199,6 @@ pub fn review_id_is_of(kind: ForgeKind, id: &str) -> bool {
 
 fn forge_error(message: impl Into<String>) -> PluginError {
     PluginError::new("forge", message)
-}
-
-/// Read-only manifest. A plain `github.com` / `gitlab.com` account needs no base URL.
-pub fn forge_manifest(kind: ForgeKind) -> PluginManifest {
-    PluginManifest {
-        id: format!("forge:{}", kind_slug(kind)),
-        label: match kind {
-            ForgeKind::GitHub => "GitHub".into(),
-            ForgeKind::GitLab => "GitLab".into(),
-        },
-        kind: PluginKind::Forge,
-        version: "0.1.0".into(),
-        capabilities: vec!["reviews:read".into()],
-        config: None,
-        runtime: PluginRuntime::Native,
-        host: PluginHost::Server,
-        entry: String::new(),
-        permissions: vec![PluginPermission::NetworkOut, PluginPermission::ForgeRead],
-        slots: Vec::new(),
-        contract_version: CURRENT_CONTRACT_VERSION,
-        consumes: Vec::new(),
-        inspect: None,
-    }
-}
-
-/// Declared-only manifest for the future comment/approve capability. No adapter implements it yet.
-pub fn forge_write_manifest(kind: ForgeKind) -> PluginManifest {
-    let mut manifest = forge_manifest(kind);
-    manifest.id = format!("forge:{}:write", kind_slug(kind));
-    manifest.label = format!("{} (write)", manifest.label);
-    manifest.capabilities = vec!["reviews:write".into()];
-    manifest.permissions = vec![
-        PluginPermission::NetworkOut,
-        PluginPermission::ForgeRead,
-        PluginPermission::ForgeWrite,
-    ];
-    manifest
 }
 
 /// Accept `https` only, except `http://localhost` / `http://127.0.0.1` for self-hosted test setups.
