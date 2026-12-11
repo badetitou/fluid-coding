@@ -193,6 +193,9 @@ describe('now fixture', () => {
     expect(now.fleet.count).toBe(now.fleet.items.length);
     expect(now.fleet.items[0]?.sessionId).toBe(now.currentAgent?.sessionId);
     expect(now.fleet.items[0]?.runState).toBe('waiting');
+    expect(now.needsYou.count).toBe(now.needsYou.items.length);
+    expect(now.needsYou.items[0]).toMatchObject({ kind: 'patch', patchId: 'edit-1', unblocks: 1 });
+    expect(now.needsYou.items[1]?.kind).toBe('taskInReview');
     expect(now.errors).toEqual([]);
   });
 });

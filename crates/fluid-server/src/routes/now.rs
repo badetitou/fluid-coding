@@ -9,6 +9,7 @@ use fluid_core::{ChatSession, PatchProposal, Task, TaskStatus, branch_name};
 use crate::AppState;
 
 use super::now_fleet::fleet;
+use super::now_needs::needs_you;
 use super::now_types::*;
 
 const QUEUE_ITEMS: usize = 5;
@@ -98,6 +99,7 @@ pub(crate) fn aggregate(
 
     Now {
         fleet: fleet(inputs.sessions, &pending),
+        needs_you: needs_you(inputs.sessions, &pending, inputs.tasks),
         current_agent,
         current_task,
         next_task: next_task(inputs.tasks),
