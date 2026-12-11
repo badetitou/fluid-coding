@@ -24,7 +24,7 @@ export function DockHeader({ configured, label, status, sheetFull, onNewConversa
       <div className="dock-head-actions">
         <Button type="button" variant="ghost" size="icon-sm" onClick={onNewConversation}
           aria-label="New conversation" title="New conversation"><Plus /></Button>
-        <Button type="button" variant="ghost" size="icon-sm" className="dock-sheet-toggle" onClick={onToggleSheet}
+        <Button type="button" variant="ghost" size="icon-sm" className="dock-sheet-toggle in-data-[phone]:hidden" onClick={onToggleSheet}
           aria-pressed={sheetFull} title={sheetFull ? 'Show the page' : 'Expand'}
           aria-label={sheetFull ? 'Show the page behind the agent' : 'Expand the agent'}>
           {sheetFull ? <ChevronDown /> : <ChevronUp />}</Button>
