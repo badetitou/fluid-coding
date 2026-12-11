@@ -111,6 +111,7 @@ pub(crate) async fn settle_background_run(
         receiver,
     ));
     let progress = Arc::new(ChannelProgress(sender));
+    record_model(&state, &conversation_id, &agent.manifest().id, &request).await;
     let started_ms = run_span::now_ms();
     let outcome = agent
         .run_with_progress(&request, progress.clone())
@@ -196,6 +197,7 @@ async fn show_progress(
         while let Ok(event) = receiver.try_recv() {
             progress.apply(event);
         }
+        progress.stamp_new_tools(&crate::time::now_iso());
         let written = state.inner.chat_sessions.lock().await.update_pending(
             &conversation_id,
             progress.messages(),
@@ -221,6 +223,31 @@ async fn show_progress(
         }
     }
     progress.usage().cloned()
+}
+
+/// Names the model of a run that chose none in the chat: the provider's saved one (#330).
+async fn record_model(
+    state: &crate::AppState,
+    conversation_id: &str,
+    provider: &str,
+    request: &fluid_core::AgentRequest,
+) {
+    if request.model.is_some() || conversation_id.is_empty() {
+        return;
+    }
+    let settings = crate::settings::read(&state.inner.settings_path);
+    let Some(model) = settings.model_choices.get(provider) else {
+        return;
+    };
+    let saved = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .set_pending_model(conversation_id, model);
+    if let Err(error) = saved {
+        tracing::warn!(%conversation_id, %error, "could not record the run's model");
+    }
 }
 
 async fn settle_failure(state: &crate::AppState, conversation_id: &str, error: &str, now: &str) {

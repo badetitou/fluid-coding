@@ -1,4 +1,4 @@
-import type { ChatRunState, ChatSessionSummary } from '@fluid-coding/contracts';
+import type { ChatRunState, ChatSessionSummary, RunStep, ToolCounts } from '@fluid-coding/contracts';
 
 /** The run a Board card shows: the server's state of the task's newest conversation (#207). */
 export interface TaskRun {
@@ -11,6 +11,12 @@ export interface TaskRun {
   tail: string;
   /** When the last turn started (ISO); the elapsed timer counts from here. */
   startedAt?: string;
+  /** The model the last run asked for; absent when the provider ran on its default. */
+  model?: string;
+  /** Tool calls of the last run: total, reads/searches, edits/commands. */
+  tools: ToolCounts;
+  /** The last few tool calls of the run, newest last. */
+  steps: RunStep[];
 }
 
 export type TaskRunsByKey = Record<string, TaskRun>;
@@ -35,6 +41,9 @@ export function taskRuns(sessions: ChatSessionSummary[]): TaskRunsByKey {
       agent: session.agent,
       tail: session.lastMessageTail,
       startedAt: session.lastRunStartedAt,
+      model: session.lastRunModel,
+      tools: session.lastRunTools,
+      steps: session.lastRunSteps,
     };
   }
   return runs;

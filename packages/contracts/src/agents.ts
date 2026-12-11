@@ -197,6 +197,8 @@ export interface ToolActivity {
   position?: number;
   /** The question this call asks the user, while the run waits for the answer. */
   question?: AgentQuestion | null;
+  /** When the server first saw the call (RFC 3339); absent for older records. */
+  at?: string | null;
 }
 
 /** Mirrors fluid_core::AgentTranscript: the text and tool calls of one run, or of one sub-agent. */
@@ -214,6 +216,7 @@ export const toolActivitySchema: z.ZodType<ToolActivity> = z.object({
   run: z.lazy(() => agentTranscriptSchema).nullable().optional(),
   position: z.number().int().nonnegative().default(0),
   question: agentQuestionSchema.nullable().optional(),
+  at: z.string().nullable().optional(),
 });
 
 export const agentTranscriptSchema: z.ZodType<AgentTranscript> = z.lazy(() => z.object({
@@ -241,6 +244,8 @@ export const chatTurnSchema = z.object({
   attachments: z.array(attachmentRefSchema).default([]),
   // How full the agent's context was when the run ended; absent when the agent reports none.
   context: contextUsageSchema.optional(),
+  // The model the run asked for; absent when the provider ran on its default (#330).
+  model: z.string().optional(),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 
@@ -260,6 +265,26 @@ export type ChatSession = z.infer<typeof chatSessionSchema>;
 export const chatRunStateSchema = z.enum(['idle', 'running', 'waiting', 'failed']);
 export type ChatRunState = z.infer<typeof chatRunStateSchema>;
 
+/** Mirrors `ToolCounts` in `fluid-core`: tool calls of the last run (#330). */
+export const toolCountsSchema = z.object({
+  total: z.number().int().nonnegative().default(0),
+  searches: z.number().int().nonnegative().default(0),
+  edits: z.number().int().nonnegative().default(0),
+});
+export type ToolCounts = z.infer<typeof toolCountsSchema>;
+
+/** Mirrors `StepKind` in `fluid-core`: reads and lookups, file changes and commands, the rest. */
+export const runStepKindSchema = z.enum(['search', 'edit', 'other']);
+export type RunStepKind = z.infer<typeof runStepKindSchema>;
+
+/** Mirrors `RunStep` in `fluid-core`: one tool call of the last run's timeline. */
+export const runStepSchema = z.object({
+  label: z.string(),
+  at: nonBlank,
+  kind: runStepKindSchema.default('other'),
+});
+export type RunStep = z.infer<typeof runStepSchema>;
+
 export const chatSessionSummarySchema = chatSessionSchema.pick({
   id: true,
   title: true,
@@ -276,6 +301,11 @@ export const chatSessionSummarySchema = chatSessionSchema.pick({
   lastMessageTail: z.string().default(''),
   // When the last turn started; absent with no turn.
   lastRunStartedAt: nonBlank.optional(),
+  // Derived server-side from the last turn (#330); absent in an older server's answer.
+  lastRunModel: nonBlank.optional(),
+  lastRunTools: toolCountsSchema.default({ total: 0, searches: 0, edits: 0 }),
+  // The last few tool calls of the last run, newest last.
+  lastRunSteps: z.array(runStepSchema).default([]),
 });
 export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
 

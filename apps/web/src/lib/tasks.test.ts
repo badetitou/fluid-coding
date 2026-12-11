@@ -149,6 +149,7 @@ describe('latestSessionForTask', () => {
     running: false,
     runState: 'idle',
     lastMessageTail: '',
+    lastRunTools: { total: 0, searches: 0, edits: 0 }, lastRunSteps: [],
   });
 
   it('picks the newest conversation of the reviewed task only', () => {

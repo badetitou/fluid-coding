@@ -14,6 +14,7 @@ fn tool(id: &str, name: &str, status: ToolStatus) -> ToolActivity {
         run: None,
         position: 0,
         question: None,
+        at: None,
     }
 }
 
@@ -29,6 +30,7 @@ fn turn(prompt: &str, tools: Vec<ToolActivity>) -> ChatTurn {
         tools,
         attachments: Vec::new(),
         context: None,
+        model: None,
     }
 }
 

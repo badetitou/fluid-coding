@@ -80,14 +80,14 @@ describe('TaskCard', () => {
 
   it('shows the agent run as a pill that names the state, and nothing when idle', () => {
     const long = task({ title: 'A very long title '.repeat(20) });
-    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' });
+    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff', tools: { total: 0, searches: 0, edits: 0 }, steps: [] });
     expect(running).toContain('data-run="running"');
     expect(running).toContain('>Running<');
     expect(running).toContain('aria-label="Running: open the conversation of A very long title');
-    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' })).toContain(
+    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff', tools: { total: 0, searches: 0, edits: 0 }, steps: [] })).toContain(
       '>Waiting for your answer<',
     );
-    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' })).toContain('>Run failed<');
+    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff', tools: { total: 0, searches: 0, edits: 0 }, steps: [] })).toContain('>Run failed<');
     // The activity panel is closed until the card is expanded: only its trigger renders.
     expect(running).toContain('>Activity<');
     expect(running).not.toContain('Reading the diff');

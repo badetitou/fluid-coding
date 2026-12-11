@@ -32,6 +32,7 @@ describe('anySessionRunning', () => {
     id: 'chat-1', title: 'Chat', updatedAt: '2026-01-02', taskKey: 'local:1', agent: 'claude',
     turnCount: 1, running, runState: 'idle' as const,
     lastMessageTail: '',
+    lastRunTools: { total: 0, searches: 0, edits: 0 }, lastRunSteps: [],
   });
 
   it('is true while any listed conversation is still writing', () => {

@@ -153,6 +153,18 @@ describe('chat sessions fixture', () => {
     const summaries = chatSessionListSchema.parse(loadFixture('chat-session-summaries.json'));
     expect(summaries.map((item) => item.running)).toEqual([true, true, false, false, false]);
     expect(summaries.map((item) => item.runState)).toEqual(['running', 'waiting', 'failed', 'idle', 'idle']);
+    expect(summaries[0]?.lastRunModel).toBe('claude-sonnet-4-5');
+    expect(summaries[0]?.lastRunTools).toEqual({ total: 6, searches: 3, edits: 2 });
+    expect(summaries[0]?.lastRunSteps.map((step) => step.kind)).toEqual(['search', 'search', 'edit', 'edit', 'other']);
+  });
+
+  it('defaults the card fields when an older server omits them', () => {
+    const [bare] = chatSessionListSchema.parse([{
+      id: 'c', title: 't', updatedAt: 'x', taskKey: 'k', agent: 'a', turnCount: 0, running: false,
+    }]);
+    expect(bare?.lastRunModel).toBeUndefined();
+    expect(bare?.lastRunTools).toEqual({ total: 0, searches: 0, edits: 0 });
+    expect(bare?.lastRunSteps).toEqual([]);
   });
 });
 

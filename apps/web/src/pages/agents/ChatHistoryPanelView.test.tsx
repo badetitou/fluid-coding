@@ -13,6 +13,7 @@ const summary = (id: string, running: boolean): ChatSessionSummary => ({
   running,
   runState: running ? 'running' : 'idle',
   lastMessageTail: '',
+  lastRunTools: { total: 0, searches: 0, edits: 0 }, lastRunSteps: [],
 });
 
 const render = (conversations: ChatSessionSummary[]): string =>

@@ -133,6 +133,7 @@ impl ChatSessionStore {
             tools: Vec::new(),
             attachments: request.attachments.clone(),
             context: None,
+            model: request.model.clone(),
         };
         // A follow-up message continues the stored conversation: its earlier turns stay on disk.
         let session = if path.exists() {
@@ -177,6 +178,20 @@ impl ChatSessionStore {
             turn.tools = tools;
             turn.context = context.or(turn.context);
             self.write(&session)?;
+        }
+        Ok(())
+    }
+
+    /// Records the model a run resolved to (the provider's saved one when the chat chose none) on the
+    /// pending turn, so the Board card can name it (#330).
+    pub(crate) fn set_pending_model(&self, id: &str, model: &str) -> Result<(), ChatSessionError> {
+        let path = self.path(id)?;
+        let mut session = self.read_path(&path)?;
+        if let Some(turn) = session.turns.last_mut().filter(|turn| turn.pending) {
+            if turn.model.as_deref() != Some(model) {
+                turn.model = Some(model.to_string());
+                self.write(&session)?;
+            }
         }
         Ok(())
     }
@@ -246,7 +261,7 @@ impl ChatSessionStore {
         // The text and tool calls a background run reported while it ran belong to the turn that settles
         // now. The text written before the last tool call stays, so the calls keep their place in it.
         // The turn keeps the prompt it was started with, so the user's words stay the shown prompt.
-        let (narration, tools, reported_session, shown_prompt, context) = if path.exists() {
+        let (narration, tools, reported_session, shown_prompt, context, model) = if path.exists() {
             self.read_path(&path)?
                 .turns
                 .last()
@@ -258,11 +273,12 @@ impl ChatSessionStore {
                         turn.agent_session.clone(),
                         Some(turn.prompt.clone()),
                         turn.context,
+                        turn.model.clone(),
                     )
                 })
                 .unwrap_or_default()
         } else {
-            (Vec::new(), Vec::new(), String::new(), None, None)
+            (Vec::new(), Vec::new(), String::new(), None, None, None)
         };
         let messages = narration_before_tools(&narration, &tools)
             .into_iter()
@@ -284,6 +300,7 @@ impl ChatSessionStore {
             tools,
             attachments: request.attachments.clone(),
             context,
+            model: model.or_else(|| request.model.clone()),
         };
         let mut session = if path.exists() {
             self.read_path(&path)?
@@ -740,6 +757,7 @@ mod tests {
             run: None,
             position,
             question: None,
+            at: None,
         };
         store
             .update_pending(
