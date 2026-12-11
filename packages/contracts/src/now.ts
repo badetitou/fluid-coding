@@ -65,8 +65,43 @@ export const nowPendingPatchSchema = z.object({
   fileCount: z.number().int().nonnegative(),
 });
 
+/**
+ * One decision waiting on the user. `unblocks` is how many agent sessions it holds up; `since` is
+ * when it started waiting. The server orders the list (most unblocked first, then oldest): the
+ * client opens on the first item and never sorts or joins.
+ */
+export const needsYouItemSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('question'),
+    sessionId: z.string(),
+    taskKey: z.string(),
+    title: z.string(),
+    question: z.string(),
+    unblocks: z.number().int().nonnegative(),
+    since: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal('patch'),
+    patchId: z.string(),
+    taskKey: z.string(),
+    summary: z.string(),
+    fileCount: z.number().int().nonnegative(),
+    unblocks: z.number().int().nonnegative(),
+    since: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal('taskInReview'),
+    taskKey: z.string(),
+    title: z.string(),
+    unblocks: z.number().int().nonnegative(),
+    since: z.string().nullable(),
+  }),
+]);
+export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
+
 export const nowSchema = z.object({
   fleet: queueSchema(fleetAgentSchema),
+  needsYou: queueSchema(needsYouItemSchema),
   currentAgent: nowAgentSchema.nullable(),
   currentTask: nowCurrentTaskSchema.nullable(),
   nextTask: nowNextTaskSchema.nullable(),

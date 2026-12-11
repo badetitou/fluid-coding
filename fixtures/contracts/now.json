@@ -13,6 +13,27 @@
       }
     ]
   },
+  "needsYou": {
+    "count": 2,
+    "items": [
+      {
+        "kind": "patch",
+        "patchId": "edit-1",
+        "taskKey": "local:12",
+        "summary": "Tighten the parser",
+        "fileCount": 1,
+        "unblocks": 1,
+        "since": "2026-11-25T10:05:00Z"
+      },
+      {
+        "kind": "taskInReview",
+        "taskKey": "github:badetitou/fluid#88",
+        "title": "Extract shared package for fluid-coding",
+        "unblocks": 0,
+        "since": "2026-11-25T09:20:00Z"
+      }
+    ]
+  },
   "currentAgent": {
     "sessionId": "chat-parser-review",
     "title": "Review the parser changes",
