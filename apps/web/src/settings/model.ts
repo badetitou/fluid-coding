@@ -13,6 +13,15 @@ export type SettingsTab = 'general' | 'project' | 'agents';
 
 export const settingsTabs: readonly SettingsTab[] = ['general', 'project', 'agents'];
 
+/** The rail has two entries: Agents is folded into General as "Agents and providers". */
+export type SettingsRailTab = 'general' | 'project';
+
+export const settingsRail: readonly SettingsRailTab[] = ['general', 'project'];
+
+export function railTab(tab: SettingsTab): SettingsRailTab {
+  return tab === 'project' ? 'project' : 'general';
+}
+
 export type CommandDrafts = Partial<Record<LlmProviderId, string>>;
 
 /** Draft of the local trace settings; both values are always present in the controller. */

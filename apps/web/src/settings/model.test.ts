@@ -7,7 +7,9 @@ import {
   buildGeneralPatch,
   modelPatch,
   providerModel,
+  railTab,
   selectedModel,
+  settingsRail,
 } from './model';
 
 describe('settings workspace model', () => {
@@ -161,5 +163,11 @@ describe('branch delete confirmation patch', () => {
       confirmBranchDelete: false,
     });
     expect(applyPatchToView(view, { confirmBranchDelete: false }).confirmBranchDelete).toBe(false);
+  });
+
+  it('folds the agents tab into General on the two-entry rail', () => {
+    expect(settingsRail).toEqual(['general', 'project']);
+    expect(railTab('agents')).toBe('general');
+    expect(railTab('project')).toBe('project');
   });
 });

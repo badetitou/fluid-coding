@@ -1,11 +1,10 @@
 import { projectTrustSchema } from '@fluid-coding/contracts';
-import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { DOCK_MODES, trustOfMode } from '../components/agent/modeModel';
 import { draftFromView } from './projectModel';
-import { OptionSelect, SettingRow, SettingsNote } from './parts';
+import { OptionSelect, SettingLabel, SettingRow, SettingRows, SettingsNote } from './parts';
 import { kvClass, ListField, ProjectError, ReconfigureLink } from './projectParts';
 import { RepoList } from './RepoList';
 import { ToolServersPanel } from './ToolServersPanel';
@@ -87,34 +86,47 @@ export function ProjectSettingsPanel({ controller }: ProjectSettingsPanelProps) 
 
       <ToolServersPanel />
 
-      <Panel title="Declarations" subtitle="project default · explicit save">
-        <SettingRow>
-          <Label htmlFor="default-mode" className="text-sm font-normal">default mode</Label>
-          <OptionSelect
-            id="default-mode"
-            ariaLabel="default mode"
-            value={current.defaultTrust}
-            options={DOCK_MODES.map((mode) => ({ id: trustOfMode(mode.id), label: mode.label }))}
-            onChange={(value) => setDefaultTrust(projectTrustSchema.parse(value))}
+      <Panel title="Declarations" subtitle="Project default, saved to .fluid-coding/project.json">
+        <SettingRows>
+          <SettingRow>
+            <SettingLabel
+              label="default mode"
+              description="The dock opens on this mode; changing it there affects only that panel."
+              htmlFor="default-mode"
+            />
+            <OptionSelect
+              id="default-mode"
+              ariaLabel="default mode"
+              value={current.defaultTrust}
+              options={DOCK_MODES.map((mode) => ({ id: trustOfMode(mode.id), label: mode.label }))}
+              onChange={(value) => setDefaultTrust(projectTrustSchema.parse(value))}
+            />
+          </SettingRow>
+          <ListField label="plugins" description="Comma-separated plugin ids." value={current.plugins} onChange={setPlugins} />
+          <ListField
+            label="task providers"
+            description="Comma-separated provider ids."
+            value={current.taskProviders}
+            onChange={setTaskProviders}
           />
-        </SettingRow>
-        <ListField label="plugins" value={current.plugins} onChange={setPlugins} />
-        <ListField label="task providers" value={current.taskProviders} onChange={setTaskProviders} />
-        <SettingsNote className="mt-1.5">
-          Comma-separated lists. Tags are preserved from the manifest; the dock opens on this mode, and
-          changing it there affects only that panel. Saving rewrites <code>.fluid-coding/project.json</code>.
-        </SettingsNote>
-        <div className="mt-3 flex flex-wrap items-center gap-2" role="status" aria-live="polite">
-          <Button type="button" onClick={save} disabled={!dirty || saving}>
-            {saving ? 'Saving…' : 'Save project settings'}
-          </Button>
-          {!saving && saved ? <Pill tone="good">Saved to manifest</Pill> : null}
-        </div>
+        </SettingRows>
         {view.warnings.length ? (
           <SettingsNote className="mt-2">{view.warnings.join(' ')}</SettingsNote>
         ) : null}
         <ReconfigureLink />
       </Panel>
+
+      <div
+        className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-card/95 px-4 py-2.5 backdrop-blur"
+        role="status"
+        aria-live="polite"
+      >
+        <Button type="button" onClick={save} disabled={!dirty || saving}>
+          {saving ? 'Saving…' : 'Save project settings'}
+        </Button>
+        {!saving && saved ? <Pill tone="good">Saved to manifest</Pill> : null}
+        {!saving && !saved && dirty ? <Pill tone="warn" mono={false}>Unsaved changes</Pill> : null}
+      </div>
     </div>
   );
 }

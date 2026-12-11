@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { apiMode } from '../api/client';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
-import { AgentsPage } from '../pages/AgentsPage';
-import { GeneralSettingsPanel } from './GeneralSettingsPanel';
+import { cn } from '@/lib/utils';
+import { GeneralSettingsPanel, GeneralStatusBadge } from './GeneralSettingsPanel';
 import { settingsHealthPill } from './healthState';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
-import { settingsTabs, type SettingsTab } from './model';
+import { railTab, settingsRail, type SettingsRailTab, type SettingsTab } from './model';
 import { SettingsError } from './parts';
 import { useGeneralSettings } from './useGeneralSettings';
 import { useProjectSettings } from './useProjectSettings';
@@ -17,10 +16,10 @@ interface SettingsWorkspaceProps {
   initialTab?: SettingsTab;
 }
 
-const tabLabels: Record<SettingsTab, string> = { general: 'General', project: 'Project', agents: 'Agents' };
+const railLabels: Record<SettingsRailTab, string> = { general: 'General', project: 'Project' };
 
 export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceProps) {
-  const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const [tab, setTab] = useState<SettingsRailTab>(railTab(initialTab));
   const general = useGeneralSettings();
   const project = useProjectSettings();
   const health = useSettingsHealth();
@@ -33,6 +32,9 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         actions={
           <>
             {health.kind === 'error' ? <SettingsError>{health.message}</SettingsError> : null}
+            {tab === 'general' && general.view ? (
+              <GeneralStatusBadge saving={general.saving} saved={general.saved} />
+            ) : null}
             <Pill tone={healthPill.tone} mono={false} title={healthPill.title}>
               {healthPill.label}
             </Pill>
@@ -40,26 +42,34 @@ export function SettingsWorkspace({ initialTab = 'general' }: SettingsWorkspaceP
         }
       />
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="gap-4">
-        <TabsList variant="line" aria-label="Settings sections" className="w-full justify-start overflow-x-auto border-b">
-          {settingsTabs.map((item) => (
-            <TabsTrigger key={item} value={item} className="flex-none px-4">
-              {tabLabels[item]}
-            </TabsTrigger>
+      <div className="grid items-start gap-4 md:grid-cols-[10rem_minmax(0,1fr)]">
+        <nav
+          aria-label="Settings sections"
+          className="flex gap-1 overflow-x-auto md:sticky md:top-2 md:flex-col"
+        >
+          {settingsRail.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-current={tab === item ? 'page' : undefined}
+              onClick={() => setTab(item)}
+              className={cn(
+                'rounded-md px-3 py-1.5 text-left text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                tab === item && 'bg-muted text-foreground',
+              )}
+            >
+              {railLabels[item]}
+            </button>
           ))}
-        </TabsList>
-        <TabsContent value="general">
-          <GeneralSettingsPanel controller={general} />
-        </TabsContent>
-        <TabsContent value="project">
-          <ProjectSettingsPanel controller={project} />
-        </TabsContent>
-        <TabsContent value="agents">
-          <div className="grid gap-4">
-            <AgentsPage embedded />
-          </div>
-        </TabsContent>
-      </Tabs>
+        </nav>
+        <div className="min-w-0 max-w-4xl">
+          {tab === 'general' ? (
+            <GeneralSettingsPanel controller={general} />
+          ) : (
+            <ProjectSettingsPanel controller={project} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }

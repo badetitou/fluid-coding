@@ -2,7 +2,7 @@ import type { ProjectSettingsView } from '@fluid-coding/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { mockGeneralView, mockProjectView, mockUnconfiguredProjectView } from '../lib/settingsMock';
-import { GeneralSettingsPanel } from './GeneralSettingsPanel';
+import { GeneralSettingsPanel, GeneralStatusBadge } from './GeneralSettingsPanel';
 import { draftFromView } from './projectModel';
 import { ProjectSettingsPanel } from './ProjectSettingsPanel';
 import { SettingsWorkspace } from './SettingsWorkspace';
@@ -37,16 +37,30 @@ function projectController(view: ProjectSettingsView): ProjectSettingsController
   };
 }
 
+describe('general status badge', () => {
+  it('shows one badge: idle, applying, applied', () => {
+    expect(renderToStaticMarkup(<GeneralStatusBadge saving={false} saved={false} />)).toContain(
+      'Applied as you change it',
+    );
+    expect(renderToStaticMarkup(<GeneralStatusBadge saving saved={false} />)).toContain('Applying…');
+    expect(renderToStaticMarkup(<GeneralStatusBadge saving={false} saved />)).toContain('>Applied<');
+  });
+});
+
 describe('settings workspace', () => {
-  it('renders the three accessible tabs and honours the initial tab', () => {
+  it('renders a two-entry rail and honours the initial tab', () => {
     const markup = renderToStaticMarkup(<SettingsWorkspace initialTab="project" />);
-    expect(markup).toContain('role="tablist"');
-    expect(markup.match(/role="tab"/g)).toHaveLength(3);
-    expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Project</);
-    expect(markup).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>General</);
-    expect(markup).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Agents</);
-    expect(markup).toContain('role="tabpanel"');
+    expect(markup).not.toContain('role="tablist"');
+    expect(markup).toContain('aria-label="Settings sections"');
+    expect(markup).toMatch(/<button[^>]*aria-current="page"[^>]*>Project</);
+    expect(markup).toMatch(/<button(?![^>]*aria-current)[^>]*>General</);
+    expect(markup).not.toContain('>Agents<');
     expect(markup).toContain('Reading local project settings…');
+  });
+
+  it('opens General for the legacy agents tab', () => {
+    const markup = renderToStaticMarkup(<SettingsWorkspace initialTab="agents" />);
+    expect(markup).toMatch(/<button[^>]*aria-current="page"[^>]*>General</);
   });
 
   it('shows demo fixtures instead of claiming a server connection in mock mode', () => {
@@ -74,11 +88,17 @@ describe('settings workspace', () => {
     // An adapter that is not installed is explained, with its install command.
     expect(markup).toContain('npm i -g @agentclientprotocol/codex-acp');
     expect(markup).not.toContain('npm i -g @agentclientprotocol/claude-agent-acp');
-    expect(markup).toContain('applied as you change it');
+    expect(markup).toContain('aria-label="LLM providers"');
     expect(markup).not.toContain('Save general settings');
     expect(markup).toContain('Record local agent traces');
     expect(markup).toContain('Capture prompts and tool content');
     expect(markup.match(/role="switch"/g)).toHaveLength(3);
+    // Core settings sit in their own cards; the forge picker only renders when something is pickable.
+    for (const title of ['Appearance', 'Changes', 'Session analysis', 'Branches', 'Agents and providers']) {
+      expect(markup).toContain(`>${title}</h2>`);
+    }
+    expect(markup).not.toContain('>Plugins</h2>');
+    expect(markup).toContain('aria-label="Changes view mode"');
     expect(markup).toContain('aria-label="Interface theme"');
     expect(markup).toContain('aria-label="Navigation bar position"');
   });

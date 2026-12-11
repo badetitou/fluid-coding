@@ -1,5 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { SettingRow } from './parts';
+import { SettingLabel, SettingRow } from './parts';
 
 interface SegmentedOption<T extends string> {
   value: T;
@@ -9,6 +9,7 @@ interface SegmentedOption<T extends string> {
 
 interface SegmentedRowProps<T extends string> {
   label: string;
+  description?: string;
   ariaLabel: string;
   options: readonly SegmentedOption<T>[];
   value: T;
@@ -18,6 +19,7 @@ interface SegmentedRowProps<T extends string> {
 /** A labelled row of exclusive choices (a Radix toggle group), used for the small machine-level settings. */
 export function SegmentedRow<T extends string>({
   label,
+  description,
   ariaLabel,
   options,
   value,
@@ -25,7 +27,7 @@ export function SegmentedRow<T extends string>({
 }: SegmentedRowProps<T>) {
   return (
     <SettingRow>
-      <span className="text-sm">{label}</span>
+      <SettingLabel label={label} description={description} />
       <ToggleGroup
         type="single"
         variant="outline"
