@@ -1,5 +1,6 @@
 import type { LlmProvider } from '@fluid-coding/contracts';
 import { Input } from '@/components/ui/input';
+import { TableCell, TableRow } from '@/components/ui/table';
 import { Pill } from '../components/Pill';
 
 interface LlmProviderRowProps {
@@ -8,35 +9,39 @@ interface LlmProviderRowProps {
   onCommand(value: string): void;
 }
 
+/** One provider: name, command override and status; the install hint or path sits on a second line. */
 export function LlmProviderRow({ provider, command, onCommand }: LlmProviderRowProps) {
+  const hint = !provider.detected && provider.installHint ? provider.installHint : null;
+  const path = provider.detected ? provider.path : null;
   return (
-    <li
-      className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 border-b border-line-soft py-2.5 last:border-b-0 sm:grid-cols-[8rem_auto_1fr]"
-      data-provider={provider.id}
-    >
-      <strong className="min-w-0 break-words">{provider.label}</strong>
-      <Pill tone={provider.detected ? 'good' : 'muted'} dot mono={false}>
-        {provider.detected ? 'Detected' : 'Not found'}
-      </Pill>
-      <div className="col-span-full flex min-w-0 items-center gap-2 sm:col-span-1">
+    <TableRow data-provider={provider.id} className="align-top">
+      <TableCell className="py-2.5 font-medium whitespace-normal break-words">
+        {provider.label}
+        {hint ? (
+          <p className="m-0 mt-1 text-xs font-normal break-words text-muted-foreground">
+            Needs its ACP adapter: <code>{hint}</code>
+          </p>
+        ) : null}
+        {path ? (
+          <code className="mt-1 block text-xs font-normal break-all text-muted-foreground">{path}</code>
+        ) : null}
+      </TableCell>
+      <TableCell className="py-2.5">
         <Input
           type="text"
-          className="h-8 min-w-0 flex-1 font-mono text-sm"
+          className="h-8 min-w-40 font-mono text-sm"
           aria-label={`Command override for ${provider.label}`}
           value={command}
           onChange={(event) => onCommand(event.target.value)}
           spellCheck={false}
         />
-        <span className="shrink-0 text-xs text-muted-foreground">{provider.source}</span>
-      </div>
-      {!provider.detected && provider.installHint ? (
-        <p className="col-span-full m-0 text-sm break-words text-muted-foreground">
-          Needs its ACP adapter: <code>{provider.installHint}</code>
-        </p>
-      ) : null}
-      {provider.detected && provider.path ? (
-        <code className="col-span-full text-xs break-all text-muted-foreground">{provider.path}</code>
-      ) : null}
-    </li>
+        <span className="mt-1 block text-xs text-muted-foreground">{provider.source}</span>
+      </TableCell>
+      <TableCell className="py-2.5 text-right">
+        <Pill tone={provider.detected ? 'good' : 'muted'} dot mono={false}>
+          {provider.detected ? 'Detected' : 'Not found'}
+        </Pill>
+      </TableCell>
+    </TableRow>
   );
 }

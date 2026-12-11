@@ -1,6 +1,5 @@
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { SettingRow, SettingsError } from './parts';
+import { SettingLabel, SettingRow, SettingsError } from './parts';
 
 export const kvClass =
   'm-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm [&_dt]:text-muted-foreground [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-words';
@@ -18,14 +17,15 @@ export function ReconfigureLink() {
 
 interface ListFieldProps {
   label: string;
+  description?: string;
   value: string;
   onChange(value: string): void;
 }
 
-export function ListField({ label, value, onChange }: ListFieldProps) {
+export function ListField({ label, description, value, onChange }: ListFieldProps) {
   return (
     <SettingRow>
-      <Label htmlFor={`field-${label}`} className="text-sm font-normal">{label}</Label>
+      <SettingLabel label={label} description={description} htmlFor={`field-${label}`} />
       <Input
         id={`field-${label}`}
         type="text"

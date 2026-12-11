@@ -20,6 +20,7 @@ describe('forge plugin picker', () => {
     const html = renderToStaticMarkup(
       <ForgePluginPicker choices={[served, gitlab]} onChange={noop} />,
     );
+    expect(html).toContain('>Plugins</h2>');
     expect(html).toContain('Forge plugin for GitHub');
     expect(html).not.toContain('Forge plugin for GitLab');
   });

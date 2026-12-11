@@ -1,10 +1,8 @@
-import { Panel } from '../components/Panel';
 import { Pill } from '../components/Pill';
 import { DEFAULT_THEME_ID } from '../themes/applyTheme';
-import { AppearancePanel } from './AppearancePanel';
-import { DefaultAgentPicker } from './DefaultAgentPicker';
+import { AgentsProvidersPanel } from './AgentsProvidersPanel';
+import { AppearancePanel, ChangesPanel } from './AppearancePanel';
 import { ForgePluginPicker } from './ForgePluginPicker';
-import { LlmProviderRow } from './LlmProviderRow';
 import { SettingsError, SettingsNote } from './parts';
 import { BranchesPanel, SessionAnalysisPanel } from './PrivacyPanels';
 import type { GeneralSettingsController } from './useGeneralSettings';
@@ -29,8 +27,6 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     changesViewMode = 'list',
     setChangesViewMode = () => undefined,
     setForgePlugin = () => undefined,
-    saving,
-    saved,
     error,
     select,
     setCommand,
@@ -45,39 +41,36 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
         onTheme={setTheme}
         railPosition={railPosition}
         onRailPosition={setRailPosition}
-        changesViewMode={changesViewMode}
-        onChangesViewMode={setChangesViewMode}
       />
+      <ChangesPanel mode={changesViewMode} onMode={setChangesViewMode} />
       <SessionAnalysisPanel tracing={tracing} onTracing={setTracing} />
       <BranchesPanel confirm={confirmBranchDelete} onConfirm={setConfirmBranchDelete} />
-      <DefaultAgentPicker
+      <AgentsProvidersPanel
         agents={view.agents}
-        value={defaultAgent}
+        defaultAgent={defaultAgent}
         command={view.effectiveCommand}
-        onChange={select}
+        providers={view.providers}
+        drafts={drafts}
+        onSelect={select}
+        onCommand={setCommand}
       />
       <ForgePluginPicker choices={view.forgePlugins} onChange={setForgePlugin} />
-      <Panel title="LLM providers" subtitle="machine-level · detected from PATH">
-        <ul className="m-0 grid list-none p-0">
-          {view.providers.map((provider) => (
-            <LlmProviderRow
-              key={provider.id}
-              provider={provider}
-              command={drafts[provider.id] ?? provider.command}
-              onCommand={(value) => setCommand(provider.id, value)}
-            />
-          ))}
-        </ul>
-        <SettingsNote className="mt-1.5">
-          Overrides are stored outside the project and never write to the repository.
-        </SettingsNote>
-      </Panel>
-
-      <div className="flex min-h-6 items-center gap-2" role="status" aria-live="polite">
-        {saving ? <Pill tone="accent">Applying…</Pill> : null}
-        {!saving && saved ? <Pill tone="good">Applied</Pill> : null}
-      </div>
       {error ? <SettingsError>{error}</SettingsError> : null}
     </div>
+  );
+}
+
+/** The one autosave badge of the General view, shown in the page header. */
+export function GeneralStatusBadge({ saving, saved }: { saving: boolean; saved: boolean }) {
+  return (
+    <span role="status" aria-live="polite">
+      {saving ? (
+        <Pill tone="accent" mono={false}>Applying…</Pill>
+      ) : (
+        <Pill tone={saved ? 'good' : 'muted'} mono={false}>
+          {saved ? 'Applied' : 'Applied as you change it'}
+        </Pill>
+      )}
+    </span>
   );
 }

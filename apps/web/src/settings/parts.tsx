@@ -23,24 +23,48 @@ export function SettingsError({ children }: { children: ReactNode }) {
 /** A label on the left, its control on the right; stacks on a narrow screen. */
 export function SettingRow({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-1.5">{children}</div>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3">{children}</div>
   );
+}
+
+interface SettingLabelProps {
+  label: string;
+  description?: string;
+  htmlFor?: string;
+}
+
+/** The left side of a row: the label with a one-line description under it. */
+export function SettingLabel({ label, description, htmlFor }: SettingLabelProps) {
+  return (
+    <div className="min-w-0 flex-1 basis-56">
+      {htmlFor ? (
+        <Label htmlFor={htmlFor} className="text-sm leading-snug font-medium">{label}</Label>
+      ) : (
+        <span className="text-sm leading-snug font-medium">{label}</span>
+      )}
+      {description ? <p className="m-0 text-xs text-muted-foreground">{description}</p> : null}
+    </div>
+  );
+}
+
+/** The rows of one settings card, separated by hairlines. */
+export function SettingRows({ children }: { children: ReactNode }) {
+  return <div className="-my-3 divide-y divide-line-soft">{children}</div>;
 }
 
 interface SwitchRowProps {
   id: string;
   label: string;
+  description?: string;
   checked: boolean;
   onChange(checked: boolean): void;
 }
 
 /** A labelled on/off setting backed by a Radix switch. */
-export function SwitchRow({ id, label, checked, onChange }: SwitchRowProps) {
+export function SwitchRow({ id, label, description, checked, onChange }: SwitchRowProps) {
   return (
     <SettingRow>
-      <Label htmlFor={id} className="min-w-0 flex-1 text-sm font-normal">
-        {label}
-      </Label>
+      <SettingLabel label={label} description={description} htmlFor={id} />
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
     </SettingRow>
   );
