@@ -57,6 +57,7 @@ export function TasksPage() {
     onDelete: archive.request,
     onArchive: (key) => void archive.archiveNow(key),
     onReview: (task) => void review.review(task),
+    onOrchestration: board.setOrchestration,
   };
   return (
     <div className="mx-auto flex max-w-[1720px] flex-col gap-4.5">
