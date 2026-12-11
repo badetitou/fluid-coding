@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { NowProvider } from '../app/NowProvider';
 import { WorkspaceProvider } from '../app/WorkspaceProvider';
 import {
   conversationHandoffEvent, newTaskEvent, openDockEvent, takeNewTaskOpener, taskWorkStartedEvent,
@@ -51,6 +52,7 @@ export function Shell() {
 
   return (
     <WorkspaceProvider>
+      <NowProvider>
       <AttachmentsProvider>
         <IntakeProvider>
           <div className={appShell(railPosition)} data-rail-position={railPosition}>
@@ -79,6 +81,7 @@ export function Shell() {
           <InspectorHost />
         </IntakeProvider>
       </AttachmentsProvider>
+      </NowProvider>
     </WorkspaceProvider>
   );
 }

@@ -1,0 +1,61 @@
+import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
+
+export const COUNT_CAP = 99;
+export const TITLE_MAX = 60;
+
+export type RailAction = 'answer' | 'review' | 'openDock';
+
+export interface RailFacts {
+  running: number;
+  waiting: number;
+  first: NeedsYouItem | null;
+}
+
+/** Counts a number for display; above the cap it reads "99+". */
+export function capCount(count: number): string {
+  return count > COUNT_CAP ? `${COUNT_CAP}+` : String(count);
+}
+
+export function truncate(text: string, max = TITLE_MAX): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+}
+
+export function railFacts(now: Now | null): RailFacts {
+  if (!now) return { running: 0, waiting: 0, first: null };
+  return {
+    running: now.fleet.items.filter((agent) => agent.runState === 'running').length,
+    waiting: now.needsYou.count,
+    first: now.needsYou.items[0] ?? null,
+  };
+}
+
+/** Full text of an item: a question reads as the question, a patch as its summary. */
+export function itemText(item: NeedsYouItem): string {
+  if (item.kind === 'question') return item.question || item.title;
+  if (item.kind === 'patch') return item.summary;
+  return item.title;
+}
+
+/** The one inline action: a question opens its conversation; the rest open the dock. */
+export function actionFor(item: NeedsYouItem): { action: RailAction; label: string } {
+  if (item.kind === 'question') return { action: 'answer', label: 'Answer' };
+  if (item.kind === 'patch') return { action: 'review', label: 'Review' };
+  return { action: 'openDock', label: 'Open' };
+}
+
+export function runningLabel(running: number): string {
+  return `${capCount(running)} ${running === 1 ? 'agent' : 'agents'} running`;
+}
+
+export function waitingLabel(waiting: number): string {
+  return `${capCount(waiting)} waiting on you`;
+}
+
+export type RailStatus = 'loading' | 'ready' | 'stale' | 'unavailable';
+
+/** Error keeps the last data (stale); with none the rail says it is unavailable. */
+export function railStatus(now: Now | null, loading: boolean, error: string | null): RailStatus {
+  if (error) return now ? 'stale' : 'unavailable';
+  return loading && !now ? 'loading' : 'ready';
+}
