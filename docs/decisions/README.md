@@ -35,6 +35,7 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0019](./ADR-0019-bundled-forge-client-ids.md) | Bundled forge OAuth client ids | accepted |
 | [0021](./ADR-0021-forge-home-outside-workspace.md) | Forge secrets live in the user's fluid home | accepted |
 | [0023](./ADR-0023-forge-issue-creation.md) | Board creation goes to the connected forge, else the local kanban | accepted |
+| [0083](./ADR-0083-parent-task-orchestration.md) | A parent task in progress orchestrates its sub-tasks as a stacked chain of requests | proposed |
 | [0022](./ADR-0022-general-settings-home.md) | General settings live in the user's fluid home | accepted |
 | [0036](./ADR-0036-settings-scope-single-source.md) | One source of truth for project trust and settings | accepted |
 | [0058](./ADR-0058-trust-modes-task-ask-auto.md) | Trust modes are `task` · `ask` · `auto` | proposed |
