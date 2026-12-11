@@ -1,23 +1,27 @@
-/* Shared beam for every conversation a run is writing in, selected or not. A rotating conic
-   gradient shows through a 2px frame, so a running conversation can announce itself without
-   changing the content it frames. The dock History and the Agents history import this sheet instead
-   of copying the animation. A card that needs its own background (the dock History keeps its violet
-   active fill) layers `--chat-beam-fill` on its border box instead of taking the default background. */
+/* Shared beam for every conversation a run is writing in, selected or not. A light sweeps along the
+   2px frame: the fill is a periodic horizontal gradient that scrolls across the border box, so the
+   colour runs evenly along the top and bottom edges instead of radiating from the centre (a conic
+   gradient on a wide, short row bunched the colour at the middle). The glow stays around the frame.
+   The dock History and the Agents history import this sheet instead of copying the animation. A card
+   that needs its own background (the dock History keeps its violet active fill) layers
+   `--chat-beam-fill` on its border box instead of taking the default background. */
 
-@property --chat-beam-angle {
-  syntax: '<angle>';
+@property --chat-beam-x {
+  syntax: '<percentage>';
   inherits: false;
-  initial-value: 0deg;
+  initial-value: 0%;
 }
 
+/* The image is twice the box width and holds two highlights, so a scroll of one box width loops
+   seamlessly. */
 .chat-beam[data-running='true'] {
-  --chat-beam-fill: conic-gradient(from var(--chat-beam-angle), var(--line) 0 255deg, var(--teal) 320deg, var(--line) 360deg);
+  --chat-beam-fill: linear-gradient(90deg, var(--line) 0% 15%, var(--teal) 25%, var(--line) 35% 65%, var(--teal) 75%, var(--line) 85% 100%) var(--chat-beam-x) 0 / 200% 100% repeat-x;
   background: var(--chat-beam-fill);
   box-shadow: 0 0 14px -4px var(--teal-dim);
   animation: chat-beam 3.2s linear infinite;
 }
 
-@keyframes chat-beam { to { --chat-beam-angle: 360deg; } }
+@keyframes chat-beam { from { --chat-beam-x: 100%; } to { --chat-beam-x: 0%; } }
 
 @media (prefers-reduced-motion: reduce) {
   .chat-beam[data-running='true'] { animation: none; }
