@@ -53,6 +53,13 @@ export function announceAgentTurnFinished(): void {
   window.dispatchEvent(new CustomEvent(agentTurnFinishedEvent));
 }
 
+/** Fired when the dock sends a message, so the Board reads the runs again (a follow-up on a finished card). */
+export const agentRunStartedEvent = 'fluid:agent-run-started';
+
+export function announceAgentRunStarted(): void {
+  window.dispatchEvent(new Event(agentRunStartedEvent));
+}
+
 /** Asks the shell to open the agent dock (Home "Open dock" when no run exists yet). */
 export const openDockEvent = 'fluid:open-dock';
 

@@ -149,8 +149,10 @@ pub(crate) async fn settle_background_run(
     let task_run = root.is_some() && !request.task_key.is_empty();
     match outcome {
         Ok(mut response) => {
-            let provider = response.agent.clone();
-            if record_run(&state, &provider, &request, &mut response, root)
+            // The session keeps the plugin id it started with: the agent's own self-reported name
+            // ("implementer", "local:2") would change the card's label after the run settles.
+            let agent_id = agent.manifest().id;
+            if record_run(&state, &agent_id, &request, &mut response, root)
                 .await
                 .is_err()
             {
@@ -229,14 +231,14 @@ async fn show_progress(
 async fn record_model(
     state: &crate::AppState,
     conversation_id: &str,
-    provider: &str,
+    agent_id: &str,
     request: &fluid_core::AgentRequest,
 ) {
     if request.model.is_some() || conversation_id.is_empty() {
         return;
     }
     let settings = crate::settings::read(&state.inner.settings_path);
-    let Some(model) = settings.model_choices.get(provider) else {
+    let Some(model) = saved_model(&settings, agent_id) else {
         return;
     };
     let saved = state
@@ -248,6 +250,16 @@ async fn record_model(
     if let Err(error) = saved {
         tracing::warn!(%conversation_id, %error, "could not record the run's model");
     }
+}
+
+/// The model saved for the provider behind an agent: choices are keyed by provider id ("claude"),
+/// not by the agent's plugin id ("claude-code").
+fn saved_model<'a>(
+    settings: &'a crate::settings::model::GeneralSettings,
+    agent_id: &str,
+) -> Option<&'a String> {
+    let provider = crate::settings::model::agent_provider(agent_id).unwrap_or(agent_id);
+    settings.model_choices.get(provider)
 }
 
 async fn settle_failure(state: &crate::AppState, conversation_id: &str, error: &str, now: &str) {
@@ -307,6 +319,19 @@ async fn open_auto_request(state: &crate::AppState, conversation_id: &str, task_
 mod tests {
     use super::*;
     use fluid_core::{PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime};
+
+    #[test]
+    fn the_saved_model_is_found_through_the_agents_provider() {
+        let mut settings = crate::settings::model::GeneralSettings::default();
+        settings
+            .model_choices
+            .insert("claude".into(), "opus".into());
+        assert_eq!(
+            saved_model(&settings, "claude-code").map(String::as_str),
+            Some("opus")
+        );
+        assert_eq!(saved_model(&settings, "codex"), None);
+    }
 
     #[test]
     fn web_view_manifest_round_trips_with_all_runtime_fields() {

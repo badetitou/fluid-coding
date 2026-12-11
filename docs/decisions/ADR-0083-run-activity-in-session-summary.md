@@ -18,4 +18,7 @@ has no clock). No new storage file.
 
 - An older server's answer still parses; an older session file reads with `model` and `at` absent.
 - Step times have the granularity of the progress tick, not the agent's own clock.
-- Tool classification is by tool name; unknown tools count in `total` only.
+- Tool classification is by tool name; shell commands and unknown tools count in `total` only, never as edits.
+- A run's model comes from the provider behind the agent (`claude-code` -> `claude`), not from the plugin id.
+- The session's `agent` stays the plugin id the run started with; the card shows the provider label and model.
+- The web client tolerates unknown step kinds, blank models and unreadable times without failing the list.

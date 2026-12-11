@@ -28,3 +28,16 @@ describe('RunTimeline', () => {
     expect(html).toContain('>now<');
   });
 });
+
+describe('RunTimeline steps', () => {
+  it('renders no empty time element when a step time is unreadable', () => {
+    const html = renderToStaticMarkup(<RunTimeline steps={[{ label: 'read a', at: '', kind: 'search' }]} live={false} />);
+    expect(html).toContain('read a');
+    expect(html).not.toContain('<time');
+  });
+
+  it('formats big counters with grouping in the label too', () => {
+    const html = renderToStaticMarkup(<TooltipProvider><RunCounters tools={{ total: 12345, searches: 0, edits: 0 }} /></TooltipProvider>);
+    expect(html).toContain(`aria-label="${new Intl.NumberFormat().format(12345)} tool calls"`);
+  });
+});

@@ -10,8 +10,11 @@ interface CounterProps {
   hint: string;
 }
 
+const number = new Intl.NumberFormat();
+
 function Counter({ icon: Icon, count, noun, plural, hint }: CounterProps) {
-  const label = `${count} ${count === 1 ? noun : plural}`;
+  const shown = number.format(count);
+  const label = `${shown} ${count === 1 ? noun : plural}`;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -23,7 +26,7 @@ function Counter({ icon: Icon, count, noun, plural, hint }: CounterProps) {
           className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon className="size-3" aria-hidden="true" />
-          {count}
+          {shown}
         </span>
       </TooltipTrigger>
       <TooltipContent>{label}: {hint}</TooltipContent>
