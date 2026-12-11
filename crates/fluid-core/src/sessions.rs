@@ -169,10 +169,21 @@ pub struct ChatSessionSummary {
     /// shows it as a pill, so the client never inspects turns or tool calls itself (#207).
     #[serde(default)]
     pub run_state: ChatRunState,
+    /// The end of the last message of the last turn (at most `TAIL_CHARS` characters), so a running
+    /// row can show what the agent is writing without loading the conversation. Empty when none.
+    #[serde(default)]
+    pub last_message_tail: String,
+    /// When the last turn started; the client measures the run from here. Absent with no turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run_started_at: Option<String>,
 }
+
+/// How many trailing characters of the last message a list row carries.
+pub const TAIL_CHARS: usize = 160;
 
 impl ChatSession {
     pub fn summary(&self) -> ChatSessionSummary {
+        let last = self.turns.last();
         ChatSessionSummary {
             id: self.id.clone(),
             title: self.title.clone(),
@@ -180,10 +191,24 @@ impl ChatSession {
             task_key: self.task_key.clone(),
             agent: self.agent.clone(),
             turn_count: self.turns.len(),
-            running: self.turns.last().is_some_and(|turn| turn.pending),
+            running: last.is_some_and(|turn| turn.pending),
             run_state: ChatRunState::of(self),
+            last_message_tail: last.map(|turn| tail_of(&turn.messages)).unwrap_or_default(),
+            last_run_started_at: last.map(|turn| turn.created_at.clone()),
         }
     }
+}
+
+/// The last `TAIL_CHARS` characters of the most recent message, counted in characters so no
+/// multi-byte character is cut.
+fn tail_of(messages: &[String]) -> String {
+    let Some(text) = messages.last() else {
+        return String::new();
+    };
+    let total = text.chars().count();
+    text.chars()
+        .skip(total.saturating_sub(TAIL_CHARS))
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -331,6 +356,26 @@ mod tests {
                 .running
         );
         assert!(!session_with_turns(Vec::new()).summary().running);
+    }
+
+    #[test]
+    fn a_summary_carries_the_end_of_the_last_message_and_the_run_start() {
+        let mut long = turn(true);
+        long.messages = vec!["old".into(), format!("{}é-end", "x".repeat(300))];
+        let summary = session_with_turns(vec![turn(false), long]).summary();
+        assert_eq!(summary.last_message_tail.chars().count(), TAIL_CHARS);
+        assert!(summary.last_message_tail.ends_with("é-end"));
+        assert_eq!(
+            summary.last_run_started_at.as_deref(),
+            Some("2026-12-01T10:01:00Z")
+        );
+    }
+
+    #[test]
+    fn a_summary_with_no_turn_has_no_tail_and_no_start() {
+        let summary = session_with_turns(Vec::new()).summary();
+        assert!(summary.last_message_tail.is_empty());
+        assert_eq!(summary.last_run_started_at, None);
     }
 
     #[test]

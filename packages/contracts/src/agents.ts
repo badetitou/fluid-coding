@@ -272,6 +272,10 @@ export const chatSessionSummarySchema = chatSessionSchema.pick({
   running: z.boolean(),
   // Computed server-side too; absent in an older server's answer, which then shows no pill.
   runState: chatRunStateSchema.default('idle'),
+  // The end of the last message (empty when none), for a row that shows the run as it writes.
+  lastMessageTail: z.string().default(''),
+  // When the last turn started; absent with no turn.
+  lastRunStartedAt: nonBlank.optional(),
 });
 export type ChatSessionSummary = z.infer<typeof chatSessionSummarySchema>;
 

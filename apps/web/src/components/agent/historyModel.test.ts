@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
-import { historyBeamRuns, historyNeedsRefresh } from './historyModel';
+import {
+  condensedTitle, formatRunTime, historyBeamRuns, historyNeedsRefresh, isLiveRun, issueLabelOf, runSeconds,
+} from './historyModel';
 
 const summary = (id: string, running: boolean) => ({ id, running });
 const listed = (running: boolean): ChatSessionSummary => ({
   id: 'chat-1', title: 'Chat', updatedAt: '2026-01-02', taskKey: 'local:1', agent: 'claude',
   turnCount: 1, running, runState: running ? 'running' : 'idle',
+  lastMessageTail: '',
 });
 
 describe('historyBeamRuns', () => {
@@ -36,5 +39,41 @@ describe('historyNeedsRefresh', () => {
 
   it('stops polling once everything has settled', () => {
     expect(historyNeedsRefresh([listed(false), listed(false)], false)).toBe(false);
+  });
+});
+
+describe('history row text', () => {
+  it('reads the issue number from the task key', () => {
+    expect(issueLabelOf('github:badetitou/fluid-coding#314')).toBe('#314');
+    expect(issueLabelOf('local:12')).toBe('#12');
+    expect(issueLabelOf('local')).toBeNull();
+  });
+
+  it('drops the task intake prefix from a title', () => {
+    expect(condensedTitle('Implement task github:badetitou/fluid-coding#313 — Persist settings'))
+      .toBe('Persist settings');
+    expect(condensedTitle('Remove the code panel')).toBe('Remove the code panel');
+  });
+});
+
+describe('run time', () => {
+  it('measures a run from its start to its end', () => {
+    expect(runSeconds('2026-12-01T10:00:00Z', '2026-12-01T10:01:42Z')).toBe(102);
+  });
+
+  it('is unknown without a start or when the clock runs backwards', () => {
+    expect(runSeconds(undefined, '2026-12-01T10:00:00Z')).toBeNull();
+    expect(runSeconds('2026-12-01T10:05:00Z', '2026-12-01T10:00:00Z')).toBeNull();
+  });
+
+  it('formats seconds and minutes for a row', () => {
+    expect(formatRunTime(18)).toBe('18s');
+    expect(formatRunTime(120)).toBe('2m');
+    expect(formatRunTime(102)).toBe('1m 42s');
+  });
+
+  it('treats waiting as live', () => {
+    expect(isLiveRun('waiting')).toBe(true);
+    expect(isLiveRun('failed')).toBe(false);
   });
 });

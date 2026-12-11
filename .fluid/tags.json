@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "concepts": [
+    {
+      "id": "crate",
+      "name": "Crate",
+      "description": "Which workspace member an entity belongs to.",
+      "scope": [
+        "crate",
+        "module"
+      ],
+      "mode": "exclusive",
+      "generator": {
+        "template": "{crate}"
+      }
+    }
+  ],
+  "tags": [],
+  "assignments": [],
+  "exclusions": [],
+  "providers": []
+}

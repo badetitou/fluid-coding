@@ -24,6 +24,7 @@ const summary = (runState: ChatRunState): ChatSessionSummary => ({
   turnCount: 1,
   running: runState === 'running' || runState === 'waiting',
   runState,
+  lastMessageTail: '',
 });
 
 const taskOption: ReviewOption = {

@@ -42,9 +42,21 @@ describe('ChatHistory', () => {
 
   it('lists titles only, with actions behind a hover button', () => {
     const html = render([session('a'), session('b'), session('c')], null, false);
-    expect(html).toContain('>Chat a</button>');
+    expect(html).toContain('>Chat a</span>');
     expect(html).not.toContain('turn');
     expect(html).not.toContain('Rename');
     expect(html).toContain('aria-label="Actions for Chat a"');
+  });
+});
+
+describe('ChatHistory expansion', () => {
+  it('starts a live run expanded and a settled one collapsed', () => {
+    const live = chatSessionSummarySchema.parse({
+      id: 'run', title: 'Live run', agent: 'claude', taskKey: 'local:2', turnCount: 1,
+      updatedAt: '2026-01-02T00:00:00Z', running: true, runState: 'running', lastMessageTail: 'writing…',
+    });
+    const html = render([live, session('done')], null, false);
+    expect(html).toContain('aria-label="Collapse Live run"');
+    expect(html).toContain('aria-label="Expand Chat done"');
   });
 });

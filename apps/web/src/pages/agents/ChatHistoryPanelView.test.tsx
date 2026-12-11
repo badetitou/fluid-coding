@@ -12,6 +12,7 @@ const summary = (id: string, running: boolean): ChatSessionSummary => ({
   turnCount: 2,
   running,
   runState: running ? 'running' : 'idle',
+  lastMessageTail: '',
 });
 
 const render = (conversations: ChatSessionSummary[]): string =>

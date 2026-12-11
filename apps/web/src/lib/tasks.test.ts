@@ -148,6 +148,7 @@ describe('latestSessionForTask', () => {
     turnCount: 1,
     running: false,
     runState: 'idle',
+    lastMessageTail: '',
   });
 
   it('picks the newest conversation of the reviewed task only', () => {
