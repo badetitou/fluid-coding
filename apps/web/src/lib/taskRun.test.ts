@@ -1,6 +1,6 @@
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
-import { hasLiveRun, taskRuns } from './taskRun';
+import { hasLiveRun, taskRuns, type TaskRun } from './taskRun';
 
 const summary = (
   id: string,
@@ -19,6 +19,8 @@ const summary = (
   lastMessageTail: '',
 });
 
+const run = (state: TaskRun['state']): TaskRun => ({ state, conversationId: 'x', agent: 'fluid', tail: '' });
+
 describe('taskRuns', () => {
   it('shows the newest conversation of each task and hides idle ones', () => {
     const runs = taskRuns([
@@ -29,14 +31,27 @@ describe('taskRuns', () => {
       summary('failed', 'local:3', '2026-12-01T08:00:00Z', 'failed'),
     ]);
     expect(runs).toEqual({
-      'local:1': { state: 'waiting', conversationId: 'new-waiting' },
-      'local:3': { state: 'failed', conversationId: 'failed' },
+      'local:1': { state: 'waiting', conversationId: 'new-waiting', agent: 'fluid', tail: '', startedAt: undefined },
+      'local:3': { state: 'failed', conversationId: 'failed', agent: 'fluid', tail: '', startedAt: undefined },
     });
   });
 
+  it('keeps the last message of an idle conversation as a finished run, and drops an empty one', () => {
+    const done = { ...summary('d', 'local:1', '2026-12-01T10:00:00Z', 'idle'), lastMessageTail: 'All green' };
+    const runs = taskRuns([done, summary('e', 'local:2', '2026-12-01T10:00:00Z', 'idle')]);
+    expect(runs['local:1']).toMatchObject({ state: 'finished', conversationId: 'd', tail: 'All green' });
+    expect(runs['local:2']).toBeUndefined();
+    expect(hasLiveRun(runs)).toBe(false);
+  });
+
+  it('carries the agent, the message tail and the start time for the card', () => {
+    const live = { ...summary('a', 'local:1', '2026-12-01T10:00:00Z', 'running'), lastMessageTail: 'Reading the diff', lastRunStartedAt: '2026-12-01T10:00:00Z' };
+    expect(taskRuns([live])['local:1']).toMatchObject({ agent: 'fluid', tail: 'Reading the diff', startedAt: '2026-12-01T10:00:00Z' });
+  });
+
   it('reads again only while a run is moving', () => {
-    expect(hasLiveRun({ a: { state: 'failed', conversationId: 'x' } })).toBe(false);
-    expect(hasLiveRun({ a: { state: 'waiting', conversationId: 'x' } })).toBe(true);
+    expect(hasLiveRun({ a: run('failed') })).toBe(false);
+    expect(hasLiveRun({ a: run('waiting') })).toBe(true);
     expect(hasLiveRun({})).toBe(false);
   });
 });

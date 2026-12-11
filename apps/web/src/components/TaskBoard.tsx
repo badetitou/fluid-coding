@@ -1,12 +1,25 @@
+import { useRef, useState } from 'react';
 import type { Task, TaskChecksByKey } from '@fluid-coding/contracts';
-import { groupByStatus, statusLabel, taskStatuses, type BoardStatus } from '../lib/tasks';
-import { dropColumnFor } from '../lib/taskDrop';
-import { useState } from 'react';
-import { cn } from '@/lib/utils';
-import { Badge } from './ui/badge';
+import { agentColumns, placementSignature, placeTasks } from '../lib/boardColumns';
+import type { BoardStatus } from '../lib/tasks';
 import { readExpanded, writeExpanded } from '../lib/taskNesting';
 import type { TaskRunsByKey } from '../lib/taskRun';
+import { useCardFocus } from '../hooks/useCardFocus';
+import { useFlip } from '../hooks/useFlip';
+import { cn } from '@/lib/utils';
+import { BoardColumn, type BoardLayout } from './BoardColumn';
 import { TaskCard, type TaskCardActions } from './TaskCard';
+
+/** What the board read once for every card (#122, #207). */
+export interface TaskBoardSignals {
+  checks?: TaskChecksByKey;
+  runs?: TaskRunsByKey;
+}
+
+export interface TaskBoardDisplay {
+  view?: BoardLayout;
+  loading?: boolean;
+}
 
 interface TaskBoardProps {
   tasks: Task[];
@@ -15,10 +28,8 @@ interface TaskBoardProps {
   /** A card dropped on a column: the server runs that column's action (#98). */
   onDrop: (key: string, status: BoardStatus) => void;
   actions: TaskCardActions;
-  /** One grouped CI read for the whole board (#122); no card fetches its own state. */
-  checks?: TaskChecksByKey;
-  /** One read of the chat summaries for the whole board (#207): the agent state per task. */
-  runs?: TaskRunsByKey;
+  signals?: TaskBoardSignals;
+  display?: TaskBoardDisplay;
 }
 
 function sessionStorageOrNull(): Storage | null {
@@ -29,16 +40,24 @@ function sessionStorageOrNull(): Storage | null {
   }
 }
 
-const columnAccent: Record<BoardStatus, string> = {
-  todo: '',
-  in_progress: 'border-t-2 border-t-primary',
-  in_review: 'border-t-2 border-t-info',
-  done: 'border-t-2 border-t-success',
-};
-
-export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, checks = {}, runs = {} }: TaskBoardProps) {
-  const board = groupByStatus(tasks);
-  const [over, setOver] = useState<BoardStatus | null>(null);
+/** The Agent inbox (#330): columns by what the agent needs, or the same cards as a list. */
+export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, signals = {}, display = {} }: TaskBoardProps) {
+  const { checks = {}, runs = {} } = signals;
+  const { view = 'board', loading = false } = display;
+  const board = placeTasks(tasks, runs);
+  const root = useRef<HTMLDivElement>(null);
+  const signature = placementSignature(board);
+  useFlip(root, signature);
+  useCardFocus(root, signature);
+  // Open Activity panels live here, not in the cards: a card moving column is remounted.
+  const [activityOpen, setActivityOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const setActivity = (key: string, open: boolean) =>
+    setActivityOpen((current) => {
+      const next = new Set(current);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   const [expanded, setExpanded] = useState(() => readExpanded(sessionStorageOrNull()));
   const toggleExpanded = (key: string) =>
     setExpanded((current) => {
@@ -48,67 +67,42 @@ export function TaskBoard({ tasks, selectedKey, onSelect, onDrop, actions, check
       return next;
     });
   return (
-    <div className="grid min-w-0 snap-x snap-mandatory grid-cols-[repeat(4,minmax(220px,1fr))] gap-2.5 overflow-x-auto pb-2 max-[900px]:grid-cols-[repeat(4,minmax(240px,80%))]">
-      {taskStatuses.map((status: BoardStatus) => {
-        const droppable = dropColumnFor(status) !== null;
-        return (
-          <section
-            key={status}
-            aria-label={statusLabel(status)}
-            data-status={status}
-            data-droppable={droppable}
-            data-over={over === status}
-            className={cn(
-              'flex min-h-56 min-w-0 snap-start flex-col gap-2 rounded-md border bg-[var(--column-bg)] p-2.5 transition-colors motion-reduce:transition-none data-[over=true]:border-primary data-[over=true]:bg-accent',
-              columnAccent[status],
-            )}
-            onDragOver={
-              droppable
-                ? (event) => {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = 'move';
-                    setOver(status);
-                  }
-                : undefined
-            }
-            onDragLeave={droppable ? () => setOver(null) : undefined}
-            onDrop={
-              droppable
-                ? (event) => {
-                    event.preventDefault();
-                    setOver(null);
-                    const key = event.dataTransfer.getData('text/plain');
-                    if (key) onDrop(key, status);
-                  }
-                : undefined
-            }
-          >
-            <header className="flex items-center justify-between gap-2 border-b border-line-soft pb-1.5 text-sm font-bold capitalize">
-              <h2>{statusLabel(status)}</h2>
-              <Badge variant="secondary" className="min-w-5 text-muted-foreground">{board[status].length}</Badge>
-            </header>
-            <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
-              {board[status].map((task) => (
-                <TaskCard
-                  key={task.key}
-                  task={task}
-                  selected={task.key === selectedKey}
-                  onSelect={onSelect}
-                  actions={actions}
-                  signals={{ checks: checks[task.key], run: runs[task.key] }}
-                  expanded={expanded.has(task.key)}
-                  onToggleExpand={toggleExpanded}
-                />
-              ))}
-            </ul>
-            {board[status].length === 0 ? (
-              <p className="rounded-md border border-dashed py-4 text-center text-sm text-muted-foreground">
-                {droppable ? 'Drop a task here' : 'Nothing here yet'}
-              </p>
-            ) : null}
-          </section>
-        );
-      })}
+    <div
+      ref={root}
+      data-view={view}
+      className={cn(
+        'min-w-0 pb-2',
+        view === 'board'
+          ? 'grid snap-x snap-mandatory grid-cols-[repeat(4,minmax(200px,1fr))_minmax(150px,0.6fr)] gap-2.5 overflow-x-auto max-[900px]:grid-cols-[repeat(5,minmax(220px,70%))]'
+          : 'grid gap-2.5',
+      )}
+    >
+      {agentColumns.map((column) => (
+        <BoardColumn
+          key={column}
+          column={column}
+          layout={view}
+          items={board[column]}
+          loading={loading && tasks.length === 0}
+          onDrop={onDrop}
+          renderItem={(task) => (
+            <TaskCard
+              key={task.key}
+              task={task}
+              selected={task.key === selectedKey}
+              onSelect={onSelect}
+              actions={actions}
+              signals={{ checks: checks[task.key], run: runs[task.key] }}
+              panels={{
+                expanded: expanded.has(task.key),
+                onToggleExpand: toggleExpanded,
+                activityOpen: activityOpen.has(task.key),
+                onActivityOpenChange: setActivity,
+              }}
+            />
+          )}
+        />
+      ))}
     </div>
   );
 }

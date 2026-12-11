@@ -1,5 +1,5 @@
 import type { Task } from '@fluid-coding/contracts';
-import { statusLabel } from '../lib/tasks';
+import { columnLabels, type AgentColumn } from '../lib/boardColumns';
 import { ArrowRight } from 'lucide-react';
 import { Button } from './ui/button';
 
@@ -14,13 +14,15 @@ export interface TaskCardActions {
 interface TaskCardButtonsProps {
   task: Task;
   actions: TaskCardActions;
+  /** The board column the card sits in: the advance label names it. */
+  column: AgentColumn;
 }
 
 const quiet = 'text-muted-foreground';
 
-export function TaskCardButtons({ task, actions }: TaskCardButtonsProps) {
+export function TaskCardButtons({ task, actions, column }: TaskCardButtonsProps) {
   const done = task.status === 'done';
-  const advanceLabel = `Move from ${statusLabel(task.status)} and run its action`;
+  const advanceLabel = `Move on from ${columnLabels[column]} and run its action`;
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {done ? (

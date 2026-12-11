@@ -2,14 +2,22 @@ import type { ChatRunState, ChatSessionSummary } from '@fluid-coding/contracts';
 
 /** The run a Board card shows: the server's state of the task's newest conversation (#207). */
 export interface TaskRun {
-  state: Exclude<ChatRunState, 'idle'>;
+  /** `finished` is the view-model state of an idle conversation that left a message: no timer, no live read. */
+  state: Exclude<ChatRunState, 'idle'> | 'finished';
   conversationId: string;
+  /** The agent of the conversation (for the expanded card). */
+  agent: string;
+  /** The end of the last message, for the activity panel. May be empty. */
+  tail: string;
+  /** When the last turn started (ISO); the elapsed timer counts from here. */
+  startedAt?: string;
 }
 
 export type TaskRunsByKey = Record<string, TaskRun>;
 
 /**
- * Keeps, per task, the newest conversation only, and only when its run is not idle. Nothing is
+ * Keeps, per task, the newest conversation only. A run that is not idle keeps its server state; an
+ * idle one with a last message becomes `finished`, so its card keeps the message and Open. Nothing is
  * derived from turns here: `runState` comes computed from the server.
  */
 export function taskRuns(sessions: ChatSessionSummary[]): TaskRunsByKey {
@@ -20,7 +28,14 @@ export function taskRuns(sessions: ChatSessionSummary[]): TaskRunsByKey {
   }
   const runs: TaskRunsByKey = {};
   for (const [key, session] of newest) {
-    if (session.runState !== 'idle') runs[key] = { state: session.runState, conversationId: session.id };
+    const state = session.runState === 'idle' ? 'finished' : session.runState;
+    if (state !== 'finished' || session.lastMessageTail.trim() !== '') runs[key] = {
+      state,
+      conversationId: session.id,
+      agent: session.agent,
+      tail: session.lastMessageTail,
+      startedAt: session.lastRunStartedAt,
+    };
   }
   return runs;
 }
@@ -33,10 +48,12 @@ export const runLabels: Record<TaskRun['state'], string> = {
   running: 'Running',
   waiting: 'Waiting for your answer',
   failed: 'Run failed',
+  finished: 'Run finished',
 };
 
 export const runTones: Record<TaskRun['state'], 'accent' | 'warn' | 'danger'> = {
   running: 'accent',
   waiting: 'warn',
   failed: 'danger',
+  finished: 'accent',
 };

@@ -30,8 +30,7 @@ function render(card: Task, checkState?: ChecksState, expanded = false, run?: Ta
       selected={false}
       onSelect={() => undefined}
       signals={{ checks: checkState, run }}
-      expanded={expanded}
-      onToggleExpand={() => undefined}
+      panels={{ expanded, onToggleExpand: () => undefined }}
       actions={{
         onAdvance: () => undefined,
         onDelete: () => undefined,
@@ -60,13 +59,13 @@ describe('TaskCard', () => {
     expect(done).not.toContain('>Delete<');
     const todo = render(task({ status: 'todo' }));
     expect(todo).toContain('>Delete<');
-    expect(render(task({ status: 'todo', source: 'local' }))).toContain('aria-label="Move from');
+    expect(render(task({ status: 'todo', source: 'local' }))).toContain('aria-label="Move on from');
     expect(todo).not.toContain('>Archive<');
   });
 
   it('can be dragged, and the arrow button is not offered once the task is done', () => {
     expect(render(task({ status: 'todo' }))).toContain('draggable="true"');
-    expect(render(task({ status: 'done' }))).not.toContain('title="Move from');
+    expect(render(task({ status: 'done' }))).not.toContain('title="Move on from');
   });
 
   it('shows the CI icon only on a GitHub card with a state worth showing', () => {
@@ -81,14 +80,17 @@ describe('TaskCard', () => {
 
   it('shows the agent run as a pill that names the state, and nothing when idle', () => {
     const long = task({ title: 'A very long title '.repeat(20) });
-    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1' });
+    const running = render(long, undefined, false, { state: 'running', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' });
     expect(running).toContain('data-run="running"');
     expect(running).toContain('>Running<');
     expect(running).toContain('aria-label="Running: open the conversation of A very long title');
-    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1' })).toContain(
+    expect(render(long, undefined, false, { state: 'waiting', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' })).toContain(
       '>Waiting for your answer<',
     );
-    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1' })).toContain('>Run failed<');
+    expect(render(long, undefined, false, { state: 'failed', conversationId: 'c1', agent: 'fluid', tail: 'Reading the diff' })).toContain('>Run failed<');
+    // The activity panel is closed until the card is expanded: only its trigger renders.
+    expect(running).toContain('>Activity<');
+    expect(running).not.toContain('Reading the diff');
     expect(render(long)).not.toContain('task-run-pill');
   });
 

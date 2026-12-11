@@ -1,16 +1,19 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ChecksState, Task } from '@fluid-coding/contracts';
 import { cardChildLimit, expansionForKey, toggleLabel } from '../lib/taskNesting';
-import { sourceMark, taskDescription, taskOpenUrl } from '../lib/tasks';
+import { placeTask } from '../lib/boardColumns';
+import { taskDescription } from '../lib/tasks';
 import type { TaskRun } from '../lib/taskRun';
 import { TaskCardButtons, type TaskCardActions } from './TaskCardButtons';
-import { ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronRight, Sparkle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
-import { TaskChecksIcon } from './TaskChecksIcon';
+import { TaskCardHeader } from './TaskCardHeader';
 import { TaskChildList } from './TaskChildList';
-import { TaskRunPill } from './TaskRunPill';
+import { TaskRunActivity } from './TaskRunActivity';
+import { TaskRunFooter } from './TaskRunFooter';
+import { runTone } from './TaskRunPill';
 import { TaskParentChip } from './TaskParentChip';
 import { TaskProgress } from './TaskProgress';
 
@@ -28,15 +31,22 @@ interface TaskCardProps {
   onSelect: (key: string) => void;
   actions: TaskCardActions;
   signals?: TaskCardSignals;
-  /** Whether a parent's child list is open; kept per parent by the board. */
-  expanded?: boolean;
-  onToggleExpand?: (key: string) => void;
+  panels?: TaskCardPanels;
 }
 
-export function TaskCard({ task, selected, onSelect, actions, signals = {}, expanded = false, onToggleExpand }: TaskCardProps) {
+/** Disclosure state the board keeps per task, so a card that changes column keeps it. */
+export interface TaskCardPanels {
+  /** Whether a parent's child list is open. */
+  expanded?: boolean;
+  onToggleExpand?: (key: string) => void;
+  /** Whether the agent activity panel is open. */
+  activityOpen?: boolean;
+  onActivityOpenChange?: (key: string, open: boolean) => void;
+}
+
+export function TaskCard({ task, selected, onSelect, actions, signals = {}, panels = {} }: TaskCardProps) {
+  const { expanded = false, onToggleExpand, activityOpen = false, onActivityOpenChange } = panels;
   const description = taskDescription(task.body);
-  const openUrl = taskOpenUrl(task.remoteUrl);
-  const openLabel = `Open issue on ${task.source}`;
   const chevron = useRef<HTMLButtonElement>(null);
   // A press on a child row must not start a drag of the parent card: the card is not draggable until release.
   const [childPress, setChildPress] = useState(false);
@@ -63,6 +73,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
         'grid min-w-0 gap-2 rounded-md border border-l-[3px] border-l-primary bg-secondary/40 p-3 transition-[border-color,box-shadow] data-[source=gitlab]:border-l-warning motion-reduce:transition-none [&[draggable=true]]:cursor-grab',
         selected && 'border-primary ring-1 ring-primary/40',
       )}
+      data-flip-key={task.key}
       data-source={task.source}
       data-parent={total > 0}
       aria-current={selected ? 'true' : undefined}
@@ -74,32 +85,17 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
         event.dataTransfer.setData('text/plain', task.key);
       }}
     >
-      <div className="-order-2 flex min-w-0 items-center gap-2">
-        <span className="flex min-w-0 items-center gap-2 font-mono text-sm text-muted-foreground">
-          <span className="text-base text-primary" title={task.source}>
-            {sourceMark(task.source)}
-          </span>
-          #{task.number ?? '?'}
-          {task.autowork && task.status === 'todo' ? (
-            <Badge variant="outline" className="px-1.5 py-0 font-normal" title="Autowork queued">auto</Badge>
-          ) : null}
-        </span>
-        {task.source === 'github' ? <TaskChecksIcon state={signals.checks} /> : null}
-        {openUrl ? (
-          <Button asChild variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground hover:text-primary">
-            <a href={openUrl} target="_blank" rel="noreferrer" aria-label={openLabel} title={openLabel}>
-              <ExternalLink />
-            </a>
-          </Button>
-        ) : null}
-      </div>
+      <TaskCardHeader task={task} checks={signals.checks} />
       <button
         type="button"
         data-slot="task-card-main"
         className="grid w-full min-w-0 gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onClick={() => onSelect(task.key)}
       >
-        <span className="line-clamp-2 text-base leading-snug font-semibold [overflow-wrap:anywhere]" title={task.title}>{task.title}</span>
+        <span className="flex min-w-0 items-start gap-1.5">
+          <Sparkle className={cn('mt-1 size-3.5 shrink-0', signals.run ? runTone[signals.run.state] : 'text-muted-foreground')} aria-hidden="true" />
+          <span className="line-clamp-2 text-base leading-snug font-semibold [overflow-wrap:anywhere]" title={task.title}>{task.title}</span>
+        </span>
         {description ? (
           <span className="line-clamp-2 text-sm leading-normal text-muted-foreground [overflow-wrap:anywhere]">{description}</span>
         ) : null}
@@ -111,7 +107,12 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
           ))}
         </span>
       </button>
-      {signals.run ? <TaskRunPill run={signals.run} taskTitle={task.title} /> : null}
+      {signals.run ? (
+        <>
+          <TaskRunFooter run={signals.run} taskTitle={task.title} />
+          <TaskRunActivity run={signals.run} open={activityOpen} onOpenChange={(open) => onActivityOpenChange?.(task.key, open)} />
+        </>
+      ) : null}
       <TaskParentChip task={task} onOpenParent={onSelect} />
       {task.childCounts && total > 0 ? (
         <>
@@ -139,7 +140,7 @@ export function TaskCard({ task, selected, onSelect, actions, signals = {}, expa
           ) : null}
         </>
       ) : null}
-      <TaskCardButtons task={task} actions={actions} />
+      <TaskCardButtons task={task} actions={actions} column={placeTask(task, signals.run)} />
     </li>
   );
 }

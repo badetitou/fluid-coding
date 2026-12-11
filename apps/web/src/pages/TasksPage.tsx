@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { announceNewTask } from '../lib/agentEvents';
-import { Archive, ArrowLeft, CircleAlert, Info, MousePointerClick, Plus } from 'lucide-react';
+import { Archive, ArrowLeft, CircleAlert, Columns3, Info, List, MousePointerClick, Plus } from 'lucide-react';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
+import type { BoardLayout } from '../components/BoardColumn';
 import { TaskStatusStrip } from '../components/TaskStatusStrip';
 import { TaskToolbar } from '../components/TaskToolbar';
 import { PageHeader } from '../components/PageHeader';
@@ -28,6 +30,7 @@ import { nextStatus, openCount } from '../lib/tasks';
 
 export function TasksPage() {
   const board = useTasksBoard();
+  const [view, setView] = useState<BoardLayout>('board');
   const { archive } = board;
   const review = useReviewTask();
   const drop = useTaskDrop({ refresh: board.refresh, onNotice: board.setNotice });
@@ -62,6 +65,16 @@ export function TasksPage() {
         actions={
           <>
             <Badge variant="outline">{openCount(board.tasks)} open</Badge>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={view}
+              onValueChange={(next) => next && setView(next as BoardLayout)}
+              aria-label="Board layout"
+            >
+              <ToggleGroupItem value="board" aria-label="Board"><Columns3 /> Board</ToggleGroupItem>
+              <ToggleGroupItem value="list" aria-label="List"><List /> List</ToggleGroupItem>
+            </ToggleGroup>
             <TaskRefreshButton state={board.refreshState} onRefresh={() => void board.refresh()} />
             <Button
               variant="outline"
@@ -117,15 +130,17 @@ export function TasksPage() {
       {archive.showArchived ? (
         <ArchivedTasks tasks={archive.archived} onRestore={(key) => void archive.restore(key)} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(300px,360px)] items-start gap-4 max-[1180px]:grid-cols-1">
+        // The detail sits beside the board only when the content (dock excluded) is wide enough for Running to stay visible.
+        <div className="@container">
+          <div className="grid grid-cols-1 items-start gap-4 @[1240px]:grid-cols-[minmax(0,1fr)_minmax(280px,320px)]">
           <TaskBoard
             tasks={board.tasks}
             selectedKey={board.selected?.key ?? null}
             onSelect={select}
             onDrop={(key, status) => void drop.drop(key, status)}
             actions={actions}
-            checks={checks.status === 'ready' ? checks.checks : {}}
-            runs={runs.runs}
+            signals={{ checks: checks.status === 'ready' ? checks.checks : {}, runs: runs.runs }}
+            display={{ view, loading: board.refreshState.loading }}
           />
           {board.selected && nesting ? (
             <TaskDetail
@@ -146,6 +161,7 @@ export function TasksPage() {
               <p>Select a card to see its brief and agent handoff.</p>
             </Card>
           )}
+          </div>
         </div>
       )}
     </div>
