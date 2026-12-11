@@ -3,6 +3,7 @@ import type { Orchestration, Task, TaskBrief, TaskPatch, TaskSource, TaskWarning
 import { api } from '../api/tasks';
 import { useReloadWorkspace } from '../app/WorkspaceDataProvider';
 import { boardTaskContext } from '../lib/taskDrop';
+import { withNesting } from '../lib/orchestration';
 import { useTaskArchive } from './useTaskArchive';
 import { announceTaskWorkStarted, taskCreatedEvent } from '../lib/agentEvents';
 import { initialTaskRefreshState, reduceTaskRefresh } from '../pages/tasks/model';
@@ -88,7 +89,9 @@ export function useTasksBoard() {
   /** Saves a parent's orchestration setting; unlike `move` it rejects so the card can show the failure. */
   const setOrchestration = useCallback(async (key: string, orchestration: Orchestration) => {
     const updated = await api.patchTask(key, { orchestration });
-    setTasks((current) => current.map((task) => (task.key === key ? updated : task)));
+    setTasks((current) =>
+      current.map((task) => (task.key === key ? withNesting(updated, task) : task)),
+    );
   }, []);
 
   const start = useCallback(
