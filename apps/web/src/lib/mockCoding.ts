@@ -15,6 +15,7 @@ import {
   type ChatSession,
 } from '@fluid-coding/contracts';
 import { mockEditorFiles } from '../mock/editorFiles';
+import { mockSeedRuns } from '../mock/taskRuns';
 
 const chatSessions = new Map<string, ChatSession>();
 
@@ -85,7 +86,7 @@ export function mockRecordChatSession(provider: string, request: AgentRequest, r
 }
 
 export function mockChatSessions() {
-  return chatSessionListSchema.parse([...chatSessions.values()]
+  const live = [...chatSessions.values()]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
     .map(({ id, title, updatedAt, taskKey, agent, turns }) => {
       const last = turns.at(-1);
@@ -97,7 +98,9 @@ export function mockChatSessions() {
         lastMessageTail: last?.messages.at(-1)?.slice(-280) ?? '',
         ...(running && last ? { lastRunStartedAt: last.createdAt } : {}),
       };
-    }));
+    });
+  const taken = new Set(live.map((session) => session.taskKey));
+  return chatSessionListSchema.parse([...live, ...mockSeedRuns().filter((seed) => !taken.has(seed.taskKey))]);
 }
 
 export function mockGetChatSession(id: string): ChatSession {
