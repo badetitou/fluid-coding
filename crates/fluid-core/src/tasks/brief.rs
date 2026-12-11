@@ -108,7 +108,9 @@ pub fn handoff_prompt(brief: &TaskBrief) -> String {
 /// The handoff for a task, plus the delivery rule a forge task needs (a draft request).
 pub fn handoff_prompt_for(brief: &TaskBrief, task: &Task) -> String {
     let mut prompt = handoff_prompt(brief);
-    if let Some(delivery) = super::delivery::delivery_instructions(task) {
+    if let Some(delivery) =
+        super::delivery::delivery_instructions_for(task, brief.base_branch.as_deref())
+    {
         prompt.push('\n');
         prompt.push_str(&delivery);
     }

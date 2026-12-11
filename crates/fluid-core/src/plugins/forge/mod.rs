@@ -4,8 +4,10 @@
 //! layers; nothing here performs I/O, reads the environment or touches the filesystem.
 
 mod brief;
+mod manifests;
 mod ops;
 mod port;
+mod stack;
 mod types;
 mod wire;
 
@@ -13,7 +15,9 @@ mod wire;
 mod tests;
 
 pub use brief::to_change_brief;
+pub use manifests::*;
 pub use ops::*;
 pub use port::*;
+pub use stack::*;
 pub use types::*;
 pub use wire::*;
