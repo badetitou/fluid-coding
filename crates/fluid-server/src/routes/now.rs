@@ -97,7 +97,7 @@ pub(crate) fn aggregate(
     });
 
     Now {
-        fleet: fleet(inputs.sessions, &pending, inputs.applied),
+        fleet: fleet(inputs.sessions, &pending),
         current_agent,
         current_task,
         next_task: next_task(inputs.tasks),
@@ -224,4 +224,4 @@ async fn read_sessions(state: &AppState, errors: &mut Vec<SectionError>) -> Vec<
 
 #[cfg(test)]
 #[path = "now_tests.rs"]
-mod tests;
+pub(in crate::routes) mod tests;

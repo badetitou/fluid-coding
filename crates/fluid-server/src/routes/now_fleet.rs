@@ -1,8 +1,6 @@
 //! The fleet of `GET /api/now`: every chat session with where its agent run stands, so the client
 //! shows parallel agents without loading a conversation. The run state comes from fluid-core.
 
-use std::collections::BTreeSet;
-
 use fluid_core::{ChatRunState, ChatSession, PatchProposal};
 use serde::Serialize;
 
@@ -25,22 +23,18 @@ pub(crate) struct FleetAgent {
     pub last_activity_at: String,
 }
 
-/// One entry per session, in the order given (newest first from the store).
-pub(super) fn fleet(
-    sessions: &[ChatSession],
-    pending: &[&PatchProposal],
-    applied: &BTreeSet<String>,
-) -> Queue<FleetAgent> {
+/// One entry per session, in the order given (newest first from the store). `pending` holds the
+/// patches not yet applied.
+pub(super) fn fleet(sessions: &[ChatSession], pending: &[&PatchProposal]) -> Queue<FleetAgent> {
     let agents = sessions
         .iter()
         .map(|session| {
             let state = ChatRunState::of(session);
             let question_pending = state == ChatRunState::Waiting;
             let patch_pending = session.turns.last().is_some_and(|turn| {
-                turn.patches.iter().any(|proposed| {
-                    !applied.contains(&proposed.id)
-                        && pending.iter().any(|patch| patch.id == proposed.id)
-                })
+                turn.patches
+                    .iter()
+                    .any(|proposed| pending.iter().any(|patch| patch.id == proposed.id))
             });
             let run_state = if state == ChatRunState::Idle && patch_pending {
                 ChatRunState::Waiting
@@ -60,3 +54,7 @@ pub(super) fn fleet(
         .collect();
     Queue::capped(agents, FLEET_ITEMS)
 }
+
+#[cfg(test)]
+#[path = "now_fleet_tests.rs"]
+mod tests;

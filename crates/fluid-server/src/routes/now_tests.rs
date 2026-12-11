@@ -14,7 +14,7 @@ fn tasks() -> Vec<Task> {
     serde_json::from_str(TASKS).expect("tasks fixture")
 }
 
-fn inputs<'a>(
+pub(in crate::routes) fn inputs<'a>(
     tasks: &'a [Task],
     latest: Option<&'a ChatSession>,
     patches: &'a [PatchProposal],
@@ -31,7 +31,7 @@ fn inputs<'a>(
 }
 
 /// The fixture session whose latest turn proposed `edit-1`.
-fn session_with_patch() -> ChatSession {
+pub(in crate::routes) fn session_with_patch() -> ChatSession {
     let mut sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
     let mut session = sessions.remove(0);
     if let Some(turn) = session.turns.last_mut() {
@@ -40,7 +40,7 @@ fn session_with_patch() -> ChatSession {
     session
 }
 
-fn patch(id: &str, task_key: &str) -> PatchProposal {
+pub(in crate::routes) fn patch(id: &str, task_key: &str) -> PatchProposal {
     serde_json::from_value(json!({
         "id": id, "taskKey": task_key, "summary": "Tighten the parser",
         "files": [{ "path": "src/parser.rs", "hunks": [], "after": "fn parse() {}\n" }],
@@ -228,7 +228,7 @@ fn a_pending_patch_carries_the_branch_of_its_task() {
     );
 }
 
-fn fleet_session(id: &str, pending: bool, question: bool) -> ChatSession {
+pub(in crate::routes) fn fleet_session(id: &str, pending: bool, question: bool) -> ChatSession {
     let mut session = session_with_patch();
     session.id = id.to_string();
     let turn = session.turns.last_mut().expect("turn");
@@ -244,57 +244,4 @@ fn fleet_session(id: &str, pending: bool, question: bool) -> ChatSession {
         Vec::new()
     };
     session
-}
-
-#[test]
-fn fleet_lists_each_session_with_its_run_state() {
-    use fluid_core::ChatRunState as State;
-    let sessions = [
-        fleet_session("running", true, false),
-        fleet_session("asking", true, true),
-        fleet_session("idle", false, false),
-        session_with_patch(),
-    ];
-    let patches = [patch("edit-1", "local:12")];
-    let mut input = inputs(&[], None, &patches);
-    input.sessions = &sessions;
-    let fleet = aggregate(input, |_| None).fleet;
-    assert_eq!(fleet.count, 4);
-    let states: Vec<_> = fleet.items.iter().map(|a| a.run_state).collect();
-    assert_eq!(
-        states,
-        [State::Running, State::Waiting, State::Idle, State::Waiting]
-    );
-    let asking: Vec<bool> = fleet.items.iter().map(|a| a.question_pending).collect();
-    assert_eq!(asking, [false, true, false, false]);
-    assert_eq!(fleet.items[3].last_activity_at, "2026-11-25T10:05:00Z");
-}
-
-#[test]
-fn an_applied_patch_stops_the_fleet_entry_waiting() {
-    let sessions = [session_with_patch()];
-    let patches = [patch("edit-1", "local:12")];
-    let applied: BTreeSet<String> = ["edit-1".to_string()].into();
-    let mut input = inputs(&[], None, &patches);
-    input.sessions = &sessions;
-    input.applied = &applied;
-    let fleet = aggregate(input, |_| None).fleet;
-    assert_eq!(fleet.items[0].run_state, fluid_core::ChatRunState::Idle);
-}
-
-/// Cost of the fleet with 50 sessions; run with `--nocapture` to read the number.
-#[test]
-fn fleet_of_fifty_sessions_is_cheap() {
-    let sessions: Vec<ChatSession> = (0..50)
-        .map(|n| fleet_session(&format!("s{n}"), n % 3 == 0, n % 6 == 0))
-        .collect();
-    let started = std::time::Instant::now();
-    let runs = 1000;
-    for _ in 0..runs {
-        let fleet = super::fleet(&sessions, &[], &NO_APPLIED);
-        assert_eq!(fleet.count, 50);
-    }
-    let per_call = started.elapsed() / runs;
-    eprintln!("fleet(50 sessions): {per_call:?} per call");
-    assert!(per_call < std::time::Duration::from_millis(5));
 }
