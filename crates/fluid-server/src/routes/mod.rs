@@ -46,6 +46,7 @@ mod task_intake_reply;
 mod task_intake_set;
 mod task_local;
 mod task_merge;
+mod task_orchestrate;
 mod task_pull_request;
 mod task_pull_requests;
 mod task_start;
@@ -62,6 +63,7 @@ use crate::AppState;
 pub(crate) use review_verify::MAX_CONCURRENT as MAX_CONCURRENT_VERIFICATIONS;
 pub(crate) use task_forge::refresh_for_queue;
 pub(crate) use task_local::mark_in_review;
+pub(crate) use task_orchestrate::{children_of, start_child};
 pub(crate) use task_pull_request::open_request;
 pub(crate) use task_start::start_task_by_key;
 

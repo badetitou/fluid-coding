@@ -161,6 +161,7 @@ pub(super) fn brief_context(query: &BriefQuery) -> TaskContext {
         files_to_read: split(&query.files),
         commands: split(&query.commands),
         rules: split(&query.rules),
+        base_branch: None,
     }
 }
 

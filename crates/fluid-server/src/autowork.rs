@@ -45,6 +45,9 @@ async fn tick(state: &AppState) -> Result<(), crate::error::ApiError> {
     if state.inner.chat_sessions.lock().await.has_pending_turn()? {
         return Ok(());
     }
+    if start_stacked_child(state).await? {
+        return Ok(());
+    }
     let Some(task_key) = next_autowork_task(state).await else {
         return Ok(());
     };
@@ -62,6 +65,37 @@ async fn tick(state: &AppState) -> Result<(), crate::error::ApiError> {
         }
     }
     Ok(())
+}
+
+/// Starts the next child of a stacked parent that is In Progress. Returns true when the tick is
+/// spent on the chain (started, or busy), so one tick never starts two runs. A refused start
+/// returns false so the plain queue is not starved by a chain that cannot start.
+async fn start_stacked_child(state: &AppState) -> Result<bool, crate::error::ApiError> {
+    let picked = {
+        let workspace = state.workspace().await;
+        let tasks = workspace.tasks.read().await;
+        crate::autowork_stacked::pick_stacked_child(&tasks)
+    };
+    let Some((parent, next)) = picked else {
+        return Ok(false);
+    };
+    // The same recheck as for a plain task: one agent slot for the whole app.
+    if agents::has_active_runs() || state.inner.chat_sessions.lock().await.has_pending_turn()? {
+        return Ok(true);
+    }
+    tracing::info!(%parent, child = %next.key, "autowork starting the next stacked child");
+    match routes::start_child(state, &next, &fluid_core::TaskContext::default()).await {
+        Ok(started) => {
+            tracing::info!(%parent, child = %next.key, conversation = %started.conversation_id, "stacked child started");
+        }
+        Err(error) => {
+            // A refused start (no agent, missing base) leaves the child Todo. Report false so the
+            // plain queue still runs this tick; the chain retries on the next one.
+            tracing::warn!(%parent, child = %next.key, error = ?error, "autowork could not start the stacked child");
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 async fn next_autowork_task(state: &AppState) -> Option<String> {

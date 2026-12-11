@@ -39,6 +39,9 @@ pub(crate) struct DropResponse {
     /// Set when the task moved to Done while sub-tasks are still open. Nothing cascades (#150).
     #[serde(skip_serializing_if = "Option::is_none")]
     open_children: Option<usize>,
+    /// Set when the task is a stacked parent: the child that started, or why none did (ADR-0083).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orchestration: Option<super::task_orchestrate::OrchestrationReport>,
 }
 
 pub(crate) async fn drop_on_column(
@@ -57,20 +60,29 @@ pub(crate) async fn drop_on_column(
             started: None,
             review_branch: None,
             open_children: None,
+            orchestration: None,
         },
         DropAction::Start => {
             let context = TaskContext {
                 files_to_read: request.files,
                 commands: request.commands,
                 rules: request.rules,
+                base_branch: None,
             };
-            let started = super::task_start::start_run(&state, &key, &context).await?;
+            let outcome =
+                super::task_orchestrate::start_or_orchestrate(&state, &key, &context).await?;
+            let orchestration = outcome.report();
             DropResponse {
-                action: "start",
+                action: if orchestration.is_some() {
+                    "orchestrate"
+                } else {
+                    "start"
+                },
                 task: current_task(&state, &key).await?,
-                started: Some(started),
+                started: outcome.started().cloned(),
                 review_branch: None,
                 open_children: None,
+                orchestration,
             }
         }
         DropAction::OpenWorktree { branch } => {
@@ -81,6 +93,7 @@ pub(crate) async fn drop_on_column(
                 started: None,
                 review_branch: Some(branch),
                 open_children: None,
+                orchestration: None,
             }
         }
         DropAction::Merge => {
@@ -96,6 +109,7 @@ pub(crate) async fn drop_on_column(
             DropResponse {
                 action: "merge",
                 open_children: open_children(&nested),
+                orchestration: None,
                 task: nested,
                 started: None,
                 review_branch: None,

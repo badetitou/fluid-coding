@@ -256,7 +256,7 @@ async fn task_worktree(
     let worktree_key = task.key.clone();
     let worktree_branch = branch.clone();
     let worktree = tokio::task::spawn_blocking(move || {
-        repository.start_task_worktree(&worktree_project, &worktree_key, &worktree_branch)
+        repository.start_task_worktree(&worktree_project, &worktree_key, &worktree_branch, None)
     })
     .await
     .map_err(|error| ApiError::internal(format!("worktree task stopped: {error}")))??;
