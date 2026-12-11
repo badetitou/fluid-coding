@@ -16,13 +16,18 @@ export type Resource<T extends Answer> =
 /**
  * One Structure route with its four typed states. While the Model is `indexing` it asks again after an
  * exponential backoff (1 s up to 10 s) and reports the attempt count; `reload` restarts from scratch.
+ * `enabled` false holds the request back (it stays `loading`), so a route can wait for a setting it needs.
  */
-export function useStructureResource<T extends Answer>(load: () => Promise<T>): [Resource<T>, () => void] {
+export function useStructureResource<T extends Answer>(
+  load: () => Promise<T>,
+  enabled = true,
+): [Resource<T>, () => void] {
   const [resource, setResource] = useState<Resource<T>>({ phase: 'loading', attempt: 0 });
   const [round, setRound] = useState(0);
   const reload = useCallback(() => setRound((value) => value + 1), []);
 
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const run = (attempt: number) => {
@@ -47,7 +52,7 @@ export function useStructureResource<T extends Answer>(load: () => Promise<T>): 
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [load, round]);
+  }, [load, round, enabled]);
 
   return [resource, reload];
 }

@@ -62,7 +62,8 @@ refused.
 - **Marketplace**: a plain-file catalog, checksum-verified installs into `.fluid/plugins/`, enable and
   disable. The page also lists the built-in plugins by port; each can be switched off per project (the
   Workspace port is required), recorded in `.fluid/plugins.json`. Per-plugin options live in the same
-  file; the Structure `showAllNodes` choice is read and updated through `/api/plugins/settings`. When on,
+  file; the Structure `showAllNodes` choice is read and updated through `/api/plugins/settings`, from the Structure graph
+  toolbar or the Plugins page. When on,
   the Structure graph holds every node and edge (`capped: false`); when off, the default caps apply
   (`capped` says when they cut the graph).
 - **AI review page** (`/ai-review`): a stage item of its own, with a list of AI views in the same tab bar as Review

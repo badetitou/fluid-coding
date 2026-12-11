@@ -1,21 +1,26 @@
 import { useMemo, useState } from 'react';
 import { EmptyState } from '../../components/EmptyState';
+import { ShowAllNodesSwitch } from '../../components/ShowAllNodesSwitch';
 import { openEntityMenu } from '../../inspector';
 import { ViewShell } from '../../components/view/ViewShell';
+import type { ShowAllNodes } from '../../hooks/useShowAllNodes';
 import { GraphCanvas } from './GraphCanvas';
 import { GraphSidebar } from './GraphSidebar';
 import { cellTitle, indexEdges, joinNodeImpact, layoutGraph, markNodes, type Graph } from './graphModel';
 import { impactSummary, joinImpact, type Impact, type Matrix } from './model';
+import { coverageNote } from './showAllModel';
 
 interface ViewProps {
   graph: Graph;
   /** Gives the layer of each cell; the graph still draws without it, under one `unplaced` band. */
   matrix: Matrix | null;
   impact: Impact | null;
+  /** The project's Show all nodes choice; the toolbar switch changes it and the page refetches. */
+  showAll: ShowAllNodes;
 }
 
 /** A ready graph: packed cell boxes on a canvas, the impact overlay, and the cell list beside it. */
-export function GraphView({ graph, matrix, impact }: ViewProps) {
+export function GraphView({ graph, matrix, impact, showAll }: ViewProps) {
   const model = useMemo(
     () => ({ nodes: graph.nodes, layout: layoutGraph(graph.nodes, matrix), edges: indexEdges(graph.nodes, graph.edges) }),
     [graph, matrix],
@@ -41,7 +46,6 @@ export function GraphView({ graph, matrix, impact }: ViewProps) {
     if (move && box >= 0) setFit((current) => ({ box, seq: current.seq + 1 }));
   };
   const hovered = model.nodes[hover];
-  const truncated = graph.totalNodes > graph.nodes.length || graph.totalEdges > graph.edges.length;
   const summary = hovered
     ? `${hovered.name} · ${hovered.kind} · ${cellTitle(hovered.cell)} · ${hovered.file}:${hovered.line}`
     : `${graph.nodes.length.toLocaleString('en')} entities, ${model.edges.from.length.toLocaleString('en')} edges, ${model.layout.boxes.length} cells`;
@@ -58,10 +62,13 @@ export function GraphView({ graph, matrix, impact }: ViewProps) {
       className="structure-page"
       summary={impactSummary(impact)}
       toolbar={
-        <p className="structure-note structure-summary" role="status">
-          {summary}
-          {truncated ? ` (capped: the server holds ${graph.totalNodes.toLocaleString('en')} entities and ${graph.totalEdges.toLocaleString('en')} edges)` : ''}
-        </p>
+        <>
+          <ShowAllNodesSwitch checked={showAll.showAll} disabled={!showAll.ready || showAll.saving} error={showAll.error} onChange={showAll.setShowAll} />
+          <p className="structure-note structure-summary" role="status">
+            {summary}
+            {coverageNote(graph)}
+          </p>
+        </>
       }
       settings={[
         { kind: 'toggle', id: 'edges', label: 'Edges', checked: showEdges, onChange: setShowEdges },

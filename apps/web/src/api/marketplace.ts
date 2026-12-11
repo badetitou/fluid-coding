@@ -1,9 +1,11 @@
 import {
   marketplacePluginSchema,
   marketplaceViewSchema,
+  perPluginSettingsSchema,
   pluginToggleSchema,
   type MarketplacePlugin,
   type MarketplaceView,
+  type PerPluginSettings,
   type PluginToggle,
 } from '@fluid-coding/contracts';
 import { mockMarketplace } from '../mock/marketplace';
@@ -53,5 +55,22 @@ export function setPluginEnabled(id: string, enabled: boolean): Promise<PluginTo
   const action = enabled ? 'enable' : 'disable';
   return sendJson<unknown>(`/plugins/${encodeURIComponent(id)}/${action}`, 'POST', {}).then((value) =>
     pluginToggleSchema.parse(value),
+  );
+}
+
+/** The per-plugin options this project persists in `.fluid/plugins.json`. */
+export function pluginSettings(): Promise<PerPluginSettings> {
+  if (apiMode === 'mock') return Promise.resolve(structuredClone(mockView.pluginSettings));
+  return getJson<unknown>('/plugins/settings').then((value) => perPluginSettingsSchema.parse(value));
+}
+
+/** Replaces the per-plugin options; the server keeps the rest of `.fluid/plugins.json` as it was. */
+export function savePluginSettings(settings: PerPluginSettings): Promise<PerPluginSettings> {
+  if (apiMode === 'mock') {
+    mockView.pluginSettings = structuredClone(settings);
+    return Promise.resolve(structuredClone(settings));
+  }
+  return sendJson<unknown>('/plugins/settings', 'PUT', settings).then((value) =>
+    perPluginSettingsSchema.parse(value),
   );
 }
