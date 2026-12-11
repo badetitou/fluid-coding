@@ -69,7 +69,8 @@ async fn tick(state: &AppState) -> Result<(), crate::error::ApiError> {
 }
 
 /// Starts the next child of a stacked parent that is In Progress. Returns true when the tick is
-/// spent on the chain (started, or failed to start), so one tick never starts two runs.
+/// spent on the chain (started, or busy), so one tick never starts two runs. A refused start
+/// returns false so the plain queue is not starved by a chain that cannot start.
 async fn start_stacked_child(state: &AppState) -> Result<bool, crate::error::ApiError> {
     let picked = {
         let workspace = state.workspace().await;
@@ -89,7 +90,10 @@ async fn start_stacked_child(state: &AppState) -> Result<bool, crate::error::Api
             tracing::info!(%parent, child = %next.key, conversation = %started.conversation_id, "stacked child started");
         }
         Err(error) => {
+            // A refused start (no agent, missing base) leaves the child Todo. Report false so the
+            // plain queue still runs this tick; the chain retries on the next one.
             tracing::warn!(%parent, child = %next.key, error = ?error, "autowork could not start the stacked child");
+            return Ok(false);
         }
     }
     Ok(true)

@@ -1,4 +1,4 @@
-import type { Orchestration } from '@fluid-coding/contracts';
+import type { Orchestration, Task } from '@fluid-coding/contracts';
 
 /** The setting as the board shows it: absent means off. */
 export function orchestrationOf(value: Orchestration | undefined): Orchestration {
@@ -12,6 +12,20 @@ export function orchestrationLabel(value: Orchestration | undefined): string {
 /** The value a press on the switch asks for. */
 export function toggledOrchestration(value: Orchestration | undefined): Orchestration {
   return orchestrationOf(value) === 'stacked' ? 'off' : 'stacked';
+}
+
+/**
+ * A patch answers with the task alone; the parent's sub-task fields are derived by the list
+ * endpoint. Keep them from the copy on the board, or the card loses its chain until a reload.
+ */
+export function withNesting(updated: Task, previous: Task): Task {
+  return {
+    ...updated,
+    childItems: previous.childItems,
+    childCounts: previous.childCounts,
+    parentTitle: previous.parentTitle,
+    parentStatus: previous.parentStatus,
+  };
 }
 
 export function orchestrationError(cause: unknown): string {
