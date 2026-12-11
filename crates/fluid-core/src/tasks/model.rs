@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::draft::TaskPatch;
+use super::orchestration_setting::Orchestration;
 
 /// Task model shared by the local Markdown board, GitHub issues/Projects and GitLab work items/boards.
 /// The four statuses come from the badetitou-team flow.
@@ -143,11 +144,8 @@ pub struct Task {
     #[serde(default)]
     pub autowork: bool,
     /// How this parent drives its sub-tasks (ADR-0083). A missing field means `off`.
-    #[serde(
-        default,
-        skip_serializing_if = "super::orchestration_setting::Orchestration::is_off"
-    )]
-    pub orchestration: super::orchestration_setting::Orchestration,
+    #[serde(default, skip_serializing_if = "Orchestration::is_off")]
+    pub orchestration: Orchestration,
     pub created_at: String,
     pub updated_at: String,
     #[serde(default)]
