@@ -8,6 +8,7 @@ use fluid_core::{ChatSession, PatchProposal, Task, TaskStatus, branch_name};
 
 use crate::AppState;
 
+use super::now_fleet::fleet;
 use super::now_types::*;
 
 const QUEUE_ITEMS: usize = 5;
@@ -19,6 +20,8 @@ const EXCERPT_CHARS: usize = 140;
 pub(crate) struct NowInputs<'a> {
     /// Most recent session, full record (one `get`), if any.
     pub latest: Option<&'a ChatSession>,
+    /// Every session, newest first, for the fleet.
+    pub sessions: &'a [ChatSession],
     pub tasks: &'a [Task],
     pub patches: &'a [PatchProposal],
     /// Ids recorded by `apply_patch`; those proposals are no longer pending.
@@ -94,6 +97,7 @@ pub(crate) fn aggregate(
     });
 
     Now {
+        fleet: fleet(inputs.sessions, &pending, inputs.applied),
         current_agent,
         current_task,
         next_task: next_task(inputs.tasks),
@@ -176,7 +180,7 @@ fn in_review(tasks: &[Task]) -> Vec<ReviewTask> {
 
 pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let mut errors = Vec::new();
-    let latest = read_latest_session(&state, &mut errors).await;
+    let sessions = read_sessions(&state, &mut errors).await;
     let workspace = state.workspace().await;
     let tasks: Vec<Task> = workspace.tasks.read().await.values().cloned().collect();
     let patches: Vec<PatchProposal> = state.inner.patches.read().await.values().cloned().collect();
@@ -184,7 +188,8 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let project = state.inner.projects.read().await.active();
     let repository = state.repository().await.ok();
     let inputs = NowInputs {
-        latest: latest.as_ref(),
+        latest: sessions.first(),
+        sessions: &sessions,
         tasks: &tasks,
         patches: &patches,
         applied: &applied,
@@ -200,19 +205,19 @@ pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     Json(now)
 }
 
-/// One pass over the session files: the newest session, fully parsed.
-async fn read_latest_session(
-    state: &AppState,
-    errors: &mut Vec<SectionError>,
-) -> Option<ChatSession> {
-    match state.inner.chat_sessions.lock().await.latest() {
-        Ok(session) => session,
+/// One pass over the session files, newest first, fully parsed. A failed read reports both fields
+/// that depend on it and serves them empty.
+async fn read_sessions(state: &AppState, errors: &mut Vec<SectionError>) -> Vec<ChatSession> {
+    match state.inner.chat_sessions.lock().await.sessions() {
+        Ok(sessions) => sessions,
         Err(error) => {
-            errors.push(SectionError {
-                field: NowField::CurrentAgent,
-                message: error.to_string(),
-            });
-            None
+            for field in [NowField::CurrentAgent, NowField::Fleet] {
+                errors.push(SectionError {
+                    field,
+                    message: error.to_string(),
+                });
+            }
+            Vec::new()
         }
     }
 }

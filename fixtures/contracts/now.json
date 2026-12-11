@@ -1,4 +1,18 @@
 {
+  "fleet": {
+    "count": 1,
+    "items": [
+      {
+        "sessionId": "chat-parser-review",
+        "taskKey": "local:12",
+        "title": "Review the parser changes",
+        "model": "fake",
+        "runState": "waiting",
+        "questionPending": false,
+        "lastActivityAt": "2026-11-25T10:05:00Z"
+      }
+    ]
+  },
   "currentAgent": {
     "sessionId": "chat-parser-review",
     "title": "Review the parser changes",

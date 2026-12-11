@@ -178,6 +178,9 @@ describe('now fixture', () => {
     expect(now.currentAgent?.status).toBe('waiting');
     expect(now.toReview.patches.items[0]?.taskKey).toBe(now.currentTask?.key);
     expect(now.nextTask?.key).not.toBe(now.currentTask?.key);
+    expect(now.fleet.count).toBe(now.fleet.items.length);
+    expect(now.fleet.items[0]?.sessionId).toBe(now.currentAgent?.sessionId);
+    expect(now.fleet.items[0]?.runState).toBe('waiting');
     expect(now.errors).toEqual([]);
   });
 });
