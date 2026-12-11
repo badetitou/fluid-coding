@@ -3,6 +3,7 @@ import type { Edge, Node } from '@xyflow/react';
 
 export type TraceKind =
   | 'session'
+  | 'task'
   | 'turn'
   | 'toolBatch'
   | 'tool'

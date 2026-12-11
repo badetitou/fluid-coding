@@ -27,7 +27,10 @@ export function useLiveAnalysis(
   idsKey: string,
   expandKey: string,
   direction: LayoutDirection = 'down',
+  parent = '',
 ): LiveAnalysis {
+  // A parent ticket is a selection of its own: switching it drops the old graph like new ids do.
+  const selection = parent ? `parent:${parent}` : idsKey;
   const [held, setHeld] = useState<Held | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef<SessionGraph | null>(null);
@@ -38,26 +41,26 @@ export function useLiveAnalysis(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let idle = 0;
     setError(null);
-    if (!idsKey) {
+    if (!selection) {
       latest.current = null;
       latestKey.current = '';
       setHeld(null);
       return;
     }
-    if (latestKey.current !== idsKey) {
+    if (latestKey.current !== selection) {
       latest.current = null;
-      latestKey.current = idsKey;
+      latestKey.current = selection;
       setHeld(null);
     }
-    const ids = idsKey.split(',');
+    const ids = parent ? [] : idsKey.split(',');
     const expand = expandKey ? expandKey.split(',') : [];
 
     const poll = () => {
-      fetchSessionAnalysis(ids, expand, direction).then(
+      fetchSessionAnalysis(ids, expand, direction, parent).then(
         (value) => {
           if (!active) return;
           idle = nextIdleCount(idle, latest.current, value);
-          if (latest.current === null || idle === 0) setHeld({ key: idsKey, graph: value });
+          if (latest.current === null || idle === 0) setHeld({ key: selection, graph: value });
           latest.current = value;
           setError(null);
           timer = setTimeout(poll, pollDelay(idle));
@@ -74,8 +77,8 @@ export function useLiveAnalysis(
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [idsKey, expandKey, direction]);
+  }, [idsKey, expandKey, direction, parent, selection]);
 
-  const graph = held && held.key === idsKey ? held.graph : null;
-  return { graph, error, loading: !!idsKey && !graph && !error, live: !!idsKey };
+  const graph = held && held.key === selection ? held.graph : null;
+  return { graph, error, loading: !!selection && !graph && !error, live: !!selection };
 }
