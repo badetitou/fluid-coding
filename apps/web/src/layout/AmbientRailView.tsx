@@ -54,13 +54,15 @@ export function AmbientRailView({ now, loading, error, onAction, onRetry }: Ambi
       ) : null}
       {first && act ? (
         <>
-          <span className="min-w-0 max-w-[40ch] truncate" title={text}>
-            {truncate(text, 80)}
-          </span>
+          {text ? (
+            <span className="min-w-0 max-w-[40ch] truncate" title={truncate(text, 300)}>
+              {truncate(text, 80)}
+            </span>
+          ) : null}
           <button
             type="button"
             className={cn(control, 'rounded-md border px-2 py-px font-medium text-foreground')}
-            aria-label={`${act.label}: ${text}`}
+            aria-label={text ? `${act.label}: ${truncate(text, 80)}` : act.label}
             onClick={() => onAction(act.action, first)}
           >
             {act.label}

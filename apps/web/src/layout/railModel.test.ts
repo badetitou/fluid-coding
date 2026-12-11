@@ -44,3 +44,11 @@ describe('rail model', () => {
     expect(railStatus(null, false, 'boom')).toBe('unavailable');
   });
 });
+
+describe('truncate by code point', () => {
+  it('never splits a surrogate pair', () => {
+    const out = truncate('😀'.repeat(200), 80);
+    expect(out).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+    expect(Array.from(out)).toHaveLength(80);
+  });
+});

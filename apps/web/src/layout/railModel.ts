@@ -18,7 +18,8 @@ export function capCount(count: number): string {
 
 export function truncate(text: string, max = TITLE_MAX): string {
   const clean = text.replace(/\s+/g, ' ').trim();
-  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+  const points = Array.from(clean);
+  return points.length <= max ? clean : `${points.slice(0, max - 1).join('').trimEnd()}…`;
 }
 
 export function railFacts(now: Now | null): RailFacts {
