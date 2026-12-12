@@ -1,6 +1,6 @@
 import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
-import { describe, expect, it } from 'vitest';
-import { actionFor, capCount, itemText, railFacts, railStatus, runningLabel, truncate, waitingLabel } from './railModel';
+import { describe, expect, it, vi } from 'vitest';
+import { actionFor, capCount, itemText, railFacts, railStatus, runningLabel, truncate, waitingLabel, dispatchAction } from './railModel';
 
 const agent = (runState: 'idle' | 'running' | 'waiting' | 'failed') => ({
   sessionId: 's', taskKey: 't', title: 'x', model: 'm', runState, questionPending: false, lastActivityAt: '',
@@ -30,7 +30,7 @@ describe('rail model', () => {
   });
   it('chooses one action per kind', () => {
     expect(actionFor(question).action).toBe('answer');
-    expect(actionFor(patch).action).toBe('review');
+    expect(actionFor(patch)).toEqual({ action: 'openDock', label: 'Open' });
     expect(actionFor(review).action).toBe('openDock');
     expect(itemText(question)).toBe('Which db?');
     expect(itemText(patch)).toBe('Edit 2 files');
@@ -50,5 +50,22 @@ describe('truncate by code point', () => {
     const out = truncate('😀'.repeat(200), 80);
     expect(out).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
     expect(Array.from(out)).toHaveLength(80);
+  });
+});
+
+describe('dispatchAction', () => {
+  const spies = () => ({ handoff: vi.fn(), openDock: vi.fn() });
+  it('hands a question off to its conversation', () => {
+    const d = spies();
+    dispatchAction('answer', question, d);
+    expect(d.handoff).toHaveBeenCalledWith({ conversationId: (question as { sessionId: string }).sessionId });
+    expect(d.openDock).not.toHaveBeenCalled();
+  });
+  it('opens the dock for patches and tasks in review', () => {
+    const d = spies();
+    dispatchAction('openDock', review, d);
+    dispatchAction('answer', review, d);
+    expect(d.openDock).toHaveBeenCalledTimes(2);
+    expect(d.handoff).not.toHaveBeenCalled();
   });
 });

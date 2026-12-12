@@ -3,7 +3,7 @@ import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
 export const COUNT_CAP = 99;
 export const TITLE_MAX = 60;
 
-export type RailAction = 'answer' | 'review' | 'openDock';
+export type RailAction = 'answer' | 'openDock';
 
 export interface RailFacts {
   running: number;
@@ -38,10 +38,9 @@ export function itemText(item: NeedsYouItem): string {
   return item.title;
 }
 
-/** The one inline action: a question opens its conversation; the rest open the dock. */
+/** The one inline action: a question opens its conversation; the rest open the dock (no dock event targets a patch or task yet). */
 export function actionFor(item: NeedsYouItem): { action: RailAction; label: string } {
   if (item.kind === 'question') return { action: 'answer', label: 'Answer' };
-  if (item.kind === 'patch') return { action: 'review', label: 'Review' };
   return { action: 'openDock', label: 'Open' };
 }
 
@@ -59,4 +58,15 @@ export type RailStatus = 'loading' | 'ready' | 'stale' | 'unavailable';
 export function railStatus(now: Now | null, loading: boolean, error: string | null): RailStatus {
   if (error) return now ? 'stale' : 'unavailable';
   return loading && !now ? 'loading' : 'ready';
+}
+
+export interface RailDispatcher {
+  handoff(detail: { conversationId: string }): void;
+  openDock(): void;
+}
+
+/** Runs the inline action of an item through the injected dock events. */
+export function dispatchAction(action: RailAction, item: NeedsYouItem, dispatcher: RailDispatcher): void {
+  if (action === 'answer' && item.kind === 'question') dispatcher.handoff({ conversationId: item.sessionId });
+  else dispatcher.openDock();
 }

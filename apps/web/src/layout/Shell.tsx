@@ -53,34 +53,34 @@ export function Shell() {
   return (
     <WorkspaceProvider>
       <NowProvider>
-      <AttachmentsProvider>
-        <IntakeProvider>
-          <div className={appShell(railPosition)} data-rail-position={railPosition}>
-            <a
-              className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-100 focus:rounded-sm focus:bg-primary focus:px-3.5 focus:py-2 focus:font-bold focus:text-primary-foreground"
-              href="#main"
-            >
-              Skip to content
-            </a>
-            <TopBar dockOpen={dockOpen} onToggleDock={() => setDockOpen((open) => !open)} />
-            <NavRail railPosition={railPosition} />
-            <div className={shellMain(railPosition)}>
-              <div className={cn(shellBody, shellBodySheetFull)} data-dock={dockOpen ? 'open' : 'closed'}>
-                <main id="main" className={shellContent} tabIndex={-1}>
-                  <Suspense fallback={null}>
-                    <Outlet />
-                  </Suspense>
-                </main>
-                {dockOpen ? <Suspense fallback={null}>
-                  <AgentDock onClose={() => setDockOpen(false)} />
-                </Suspense> : null}
+        <AttachmentsProvider>
+          <IntakeProvider>
+            <div className={appShell(railPosition)} data-rail-position={railPosition}>
+              <a
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-100 focus:rounded-sm focus:bg-primary focus:px-3.5 focus:py-2 focus:font-bold focus:text-primary-foreground"
+                href="#main"
+              >
+                Skip to content
+              </a>
+              <TopBar dockOpen={dockOpen} onToggleDock={() => setDockOpen((open) => !open)} />
+              <NavRail railPosition={railPosition} />
+              <div className={shellMain(railPosition)}>
+                <div className={cn(shellBody, shellBodySheetFull)} data-dock={dockOpen ? 'open' : 'closed'}>
+                  <main id="main" className={shellContent} tabIndex={-1}>
+                    <Suspense fallback={null}>
+                      <Outlet />
+                    </Suspense>
+                  </main>
+                  {dockOpen ? <Suspense fallback={null}>
+                    <AgentDock onClose={() => setDockOpen(false)} />
+                  </Suspense> : null}
+                </div>
+                <StatusBar />
               </div>
-              <StatusBar />
             </div>
-          </div>
-          <InspectorHost />
-        </IntakeProvider>
-      </AttachmentsProvider>
+            <InspectorHost />
+          </IntakeProvider>
+        </AttachmentsProvider>
       </NowProvider>
     </WorkspaceProvider>
   );

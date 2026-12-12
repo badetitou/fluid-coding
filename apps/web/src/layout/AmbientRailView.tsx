@@ -1,9 +1,8 @@
-import type { NeedsYouItem } from '@fluid-coding/contracts';
+import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
 import { cn } from '@/lib/utils';
 import {
   actionFor, itemText, railFacts, railStatus, runningLabel, truncate, waitingLabel, type RailAction,
 } from './railModel';
-import type { Now } from '@fluid-coding/contracts';
 
 interface AmbientRailViewProps {
   now: Now | null;
