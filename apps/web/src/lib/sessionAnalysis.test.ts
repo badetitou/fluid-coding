@@ -96,6 +96,7 @@ describe('analysis URL state', () => {
     );
     expect(query).toEqual({
       ids: ['s1', 's2', 's3'],
+      parent: '',
       expand: ['span-1'],
       selected: 'node-2',
       direction: 'down',

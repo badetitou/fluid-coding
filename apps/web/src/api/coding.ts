@@ -50,9 +50,11 @@ export function fetchSessionAnalysis(
   ids: string[],
   expand: string[],
   direction: LayoutDirection = 'down',
+  parent = '',
 ): Promise<SessionGraph> {
   const params = new URLSearchParams();
-  if (ids.length) params.set('ids', ids.slice(0, 20).join(','));
+  if (parent) params.set('parent', parent);
+  else if (ids.length) params.set('ids', ids.slice(0, 20).join(','));
   if (expand.length) params.set('expand', expand.slice(0, 20).join(','));
   if (direction !== 'down') params.set('direction', direction);
   if (apiMode === 'mock') {
