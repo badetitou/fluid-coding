@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LayoutDirection, SessionGraph } from '@fluid-coding/contracts';
 import { fetchSessionAnalysis } from '../../api/coding';
-import { ERROR_RETRY_MS, nextIdleCount, pollDelay } from '../../lib/liveGraph';
+import { ApiRequestError } from '../../api/client';
+import { ERROR_RETRY_MS, nextIdleCount, pollDelay, shouldRetryAfterError } from '../../lib/liveGraph';
 
 interface LiveAnalysis {
   graph: SessionGraph | null;
@@ -68,7 +69,8 @@ export function useLiveAnalysis(
         (reason: unknown) => {
           if (!active) return;
           setError(reason instanceof Error ? reason.message : 'analysis request failed');
-          timer = setTimeout(poll, ERROR_RETRY_MS);
+          const status = reason instanceof ApiRequestError ? reason.status : null;
+          if (shouldRetryAfterError(status)) timer = setTimeout(poll, ERROR_RETRY_MS);
         },
       );
     };

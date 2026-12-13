@@ -13,7 +13,8 @@ pub fn parent_group_id(parent_key: &str) -> String {
 }
 
 /// Adds a `task` node (labelled with the parent title) above the graph, linked to every session
-/// root node. The sessions' own nodes are untouched.
+/// root node. The sessions' own nodes are untouched. A parent with no session leaves the graph
+/// unchanged, so the page keeps its empty state.
 pub fn group_under_parent(graph: &mut SessionGraph, parent_key: &str, title: &str) {
     let id = parent_group_id(parent_key);
     let roots: Vec<String> = graph
@@ -22,6 +23,9 @@ pub fn group_under_parent(graph: &mut SessionGraph, parent_key: &str, title: &st
         .filter(|node| node.kind == "session" && node.parent_id.is_none())
         .map(|node| node.id.clone())
         .collect();
+    if roots.is_empty() {
+        return;
+    }
     let left = graph.nodes.iter().map(|n| n.x).fold(f64::MAX, f64::min);
     let top = graph.nodes.iter().map(|n| n.y).fold(f64::MAX, f64::min);
     let (left, top) = if graph.nodes.is_empty() {
@@ -113,5 +117,18 @@ mod tests {
         assert_eq!(targets, ["session:a", "session:b"]);
         assert!(graph.edges.iter().all(|e| e.source == "task:local:1"));
         assert_eq!(graph.stats.node_count, graph.nodes.len());
+    }
+
+    #[test]
+    fn leaves_the_graph_unchanged_without_session_roots() {
+        let trace = SessionTrace {
+            sessions: Vec::new(),
+            spans: Vec::new(),
+        };
+        let mut graph = build_session_graph(&trace, &GraphOptions::default());
+        group_under_parent(&mut graph, "local:1", "Parent");
+        assert!(graph.nodes.is_empty());
+        assert!(graph.edges.is_empty());
+        assert_eq!(graph.stats.node_count, 0);
     }
 }
