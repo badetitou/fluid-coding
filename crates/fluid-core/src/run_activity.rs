@@ -9,8 +9,9 @@ use crate::{ChatTurn, ToolActivity};
 /// How many steps a card's timeline carries.
 pub const STEP_LIMIT: usize = 5;
 
-/// Tool calls of the last run. `searches` are reads, searches and fetches; `edits` are file changes
-/// and commands. A call that is neither (think, a question, an unknown tool) only counts in `total`.
+/// Tool calls of the last run. `searches` are reads, searches and fetches; `edits` are file changes.
+/// A call that is neither (a shell command, think, a question, an unknown tool) only counts in
+/// `total`: a `cat` or `git status` is not an edit.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolCounts {
@@ -19,7 +20,7 @@ pub struct ToolCounts {
     pub edits: usize,
 }
 
-/// `search`: reads and looks things up. `edit`: changes files or runs a command. `other`: the rest.
+/// `search`: reads and looks things up. `edit`: changes files. `other`: the rest, shell included.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum StepKind {
@@ -44,8 +45,8 @@ pub fn step_kind(name: &str) -> StepKind {
     match name.to_ascii_lowercase().as_str() {
         "read" | "search" | "fetch" | "grep" | "glob" | "ls" | "list" | "webfetch"
         | "websearch" | "web_search" | "web_fetch" => StepKind::Search,
-        "edit" | "write" | "multiedit" | "notebookedit" | "delete" | "move" | "shell" | "bash"
-        | "patch" | "apply_patch" => StepKind::Edit,
+        "edit" | "write" | "multiedit" | "notebookedit" | "delete" | "move" | "patch"
+        | "apply_patch" => StepKind::Edit,
         _ => StepKind::Other,
     }
 }
@@ -80,13 +81,29 @@ pub fn run_steps(turn: &ChatTurn) -> Vec<RunStep> {
 }
 
 /// The call's name and what it touched, e.g. `read src/main.rs`; the name alone without a summary.
+/// A path keeps its last two segments, so an absolute worktree path never hides the file; a command
+/// shows its first line.
 fn step_label(tool: &ToolActivity) -> String {
     let summary = tool.summary.lines().next().unwrap_or_default().trim();
     if summary.is_empty() {
         return tool.name.clone();
     }
-    let clipped: String = summary.chars().take(80).collect();
-    format!("{} {clipped}", tool.name)
+    let shown = if is_path(summary) {
+        short_path(summary)
+    } else {
+        summary.chars().take(80).collect()
+    };
+    format!("{} {shown}", tool.name)
+}
+
+fn is_path(text: &str) -> bool {
+    text.contains('/') && !text.contains(char::is_whitespace)
+}
+
+/// The last two segments of a path: `/a/b/work/crates/x/main.rs` becomes `x/main.rs`.
+fn short_path(path: &str) -> String {
+    let segments: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    segments[segments.len().saturating_sub(2)..].join("/")
 }
 
 #[cfg(test)]
@@ -134,7 +151,27 @@ mod tests {
             tool("think", "", None),
         ];
         let counts = tool_counts(&tools);
-        assert_eq!((counts.total, counts.searches, counts.edits), (5, 2, 2));
+        assert_eq!((counts.total, counts.searches, counts.edits), (5, 2, 1));
+    }
+
+    #[test]
+    fn a_shell_command_is_not_an_edit() {
+        assert_eq!(step_kind("Bash"), StepKind::Other);
+        assert_eq!(step_kind("shell"), StepKind::Other);
+        assert_eq!(step_kind("write"), StepKind::Edit);
+    }
+
+    #[test]
+    fn labels_show_the_end_of_a_path_and_the_start_of_a_command() {
+        let path = "/Users/me/work/.fluid-coding/worktrees/330-x/crates/fluid-core/src/lib.rs";
+        let steps = run_steps(&turn(vec![
+            tool("edit", path, None),
+            tool("Bash", "git status\nmore", None),
+            tool("Grep", "fn main", None),
+        ]));
+        assert_eq!(steps[0].label, "edit src/lib.rs");
+        assert_eq!(steps[1].label, "Bash git status");
+        assert_eq!(steps[2].label, "Grep fn main");
     }
 
     #[test]

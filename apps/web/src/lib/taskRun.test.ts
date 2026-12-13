@@ -1,6 +1,6 @@
 import type { ChatSessionSummary } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
-import { hasLiveRun, taskRuns, type TaskRun } from './taskRun';
+import { hasLiveRun, onRunsMayHaveChanged, runAgentLabel, taskRuns, type TaskRun } from './taskRun';
 
 const summary = (
   id: string,
@@ -71,5 +71,35 @@ describe('taskRuns', () => {
     expect(hasLiveRun({ a: run('failed') })).toBe(false);
     expect(hasLiveRun({ a: run('waiting') })).toBe(true);
     expect(hasLiveRun({})).toBe(false);
+  });
+});
+
+describe('onRunsMayHaveChanged', () => {
+  it('reloads on the work, dock and turn events and when the tab becomes visible, then unsubscribes', () => {
+    const target = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'hidden' as DocumentVisibilityState });
+    let reloads = 0;
+    const off = onRunsMayHaveChanged(target, doc, () => { reloads += 1; });
+    for (const name of ['fluid:task-work-started', 'fluid:agent-run-started', 'fluid:agent-turn-finished']) {
+      target.dispatchEvent(new Event(name));
+    }
+    expect(reloads).toBe(3);
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(reloads).toBe(3);
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(reloads).toBe(4);
+    off();
+    target.dispatchEvent(new Event('fluid:agent-run-started'));
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(reloads).toBe(4);
+  });
+});
+
+describe('runAgentLabel', () => {
+  it('names the provider, not the plugin id, and adds the model when known', () => {
+    expect(runAgentLabel({ agent: 'claude-code', model: 'opus' })).toBe('Claude · opus');
+    expect(runAgentLabel({ agent: 'codex' })).toBe('Codex');
+    expect(runAgentLabel({ agent: 'my-agent' })).toBe('my-agent');
   });
 });

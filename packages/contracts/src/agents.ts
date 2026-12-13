@@ -274,13 +274,14 @@ export const toolCountsSchema = z.object({
 export type ToolCounts = z.infer<typeof toolCountsSchema>;
 
 /** Mirrors `StepKind` in `fluid-core`: reads and lookups, file changes and commands, the rest. */
-export const runStepKindSchema = z.enum(['search', 'edit', 'other']);
+export const runStepKindSchema = z.enum(['search', 'edit', 'other']).catch('other');
 export type RunStepKind = z.infer<typeof runStepKindSchema>;
 
 /** Mirrors `RunStep` in `fluid-core`: one tool call of the last run's timeline. */
 export const runStepSchema = z.object({
-  label: z.string(),
-  at: nonBlank,
+  label: z.string().catch(''),
+  // An unreadable time shows no age; it never rejects the whole list.
+  at: z.string().catch(''),
   kind: runStepKindSchema.default('other'),
 });
 export type RunStep = z.infer<typeof runStepSchema>;
@@ -302,7 +303,8 @@ export const chatSessionSummarySchema = chatSessionSchema.pick({
   // When the last turn started; absent with no turn.
   lastRunStartedAt: nonBlank.optional(),
   // Derived server-side from the last turn (#330); absent in an older server's answer.
-  lastRunModel: nonBlank.optional(),
+  // A blank or non-string model is dropped, not an error.
+  lastRunModel: z.preprocess((model) => (typeof model === 'string' && model.trim() ? model : undefined), z.string().optional()),
   lastRunTools: toolCountsSchema.default({ total: 0, searches: 0, edits: 0 }),
   // The last few tool calls of the last run, newest last.
   lastRunSteps: z.array(runStepSchema).default([]),

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { codingApi } from '../api/coding';
-import { agentTurnFinishedEvent, taskWorkStartedEvent } from '../lib/agentEvents';
-import { hasLiveRun, taskRuns, type TaskRunsByKey } from '../lib/taskRun';
+import { hasLiveRun, onRunsMayHaveChanged, taskRuns, type TaskRunsByKey } from '../lib/taskRun';
 
 /** While a run is moving, the summary list is read again this often so Waiting shows up. */
 const LIVE_REFRESH_MS = 5000;
@@ -12,8 +11,8 @@ export interface TaskRunsState {
 }
 
 /**
- * One read of the chat summaries for the whole board (#207): on a board reload, when work starts or
- * a turn ends, and on a slow timer only while some card shows a run still moving.
+ * One read of the chat summaries for the whole board (#207): on a board reload, when work starts, the dock sends or
+ * a turn ends, when the tab is shown again, and on a slow timer only while some card shows a run still moving.
  */
 export function useTaskRuns(refreshToken: number): TaskRunsState {
   const [state, setState] = useState<TaskRunsState>({ runs: {}, error: null });
@@ -36,15 +35,10 @@ export function useTaskRuns(refreshToken: number): TaskRunsState {
     };
   }, [refreshToken, tick]);
 
-  useEffect(() => {
-    const reload = () => setTick((value) => value + 1);
-    window.addEventListener(agentTurnFinishedEvent, reload);
-    window.addEventListener(taskWorkStartedEvent, reload);
-    return () => {
-      window.removeEventListener(agentTurnFinishedEvent, reload);
-      window.removeEventListener(taskWorkStartedEvent, reload);
-    };
-  }, []);
+  useEffect(
+    () => onRunsMayHaveChanged(window, document, () => setTick((value) => value + 1)),
+    [],
+  );
 
   const live = hasLiveRun(state.runs);
   useEffect(() => {

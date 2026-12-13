@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agentCliOutputSchema,
   attachmentRefSchema,
+  chatSessionListSchema,
   chatTurnSchema,
   contextUsageSchema,
   agentPluginsSchema,
@@ -277,5 +278,22 @@ describe('chat turns keep the context the agent reported', () => {
   it('refuses a negative or fractional context', () => {
     expect(() => contextUsageSchema.parse({ used: -1, size: 10 })).toThrow();
     expect(() => contextUsageSchema.parse({ used: 1.5, size: 10 })).toThrow();
+  });
+});
+
+describe('chat session summaries tolerate odd run activity', () => {
+  const row = { id: 'c1', title: 't', updatedAt: '2026-12-01T10:00:00Z', taskKey: 'k', agent: 'claude-code', turnCount: 1, running: false };
+
+  it('keeps the list when a step has an unknown kind or a blank time, and drops a blank model', () => {
+    const [summary] = chatSessionListSchema.parse([
+      { ...row, lastRunModel: '  ', lastRunSteps: [{ label: 'x', at: '', kind: 'shell' }, { label: 'y', at: '2026-12-01T10:00:00Z', kind: 'edit' }] },
+    ]);
+    expect(summary?.lastRunModel).toBeUndefined();
+    expect(summary?.lastRunSteps.map((step) => [step.kind, step.at])).toEqual([['other', ''], ['edit', '2026-12-01T10:00:00Z']]);
+  });
+
+  it('keeps a real model and ignores a model of the wrong type', () => {
+    expect(chatSessionListSchema.parse([{ ...row, lastRunModel: 'opus' }])[0]?.lastRunModel).toBe('opus');
+    expect(chatSessionListSchema.parse([{ ...row, lastRunModel: 3 }])[0]?.lastRunModel).toBeUndefined();
   });
 });

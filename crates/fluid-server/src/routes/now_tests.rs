@@ -14,13 +14,14 @@ fn tasks() -> Vec<Task> {
     serde_json::from_str(TASKS).expect("tasks fixture")
 }
 
-fn inputs<'a>(
+pub(in crate::routes) fn inputs<'a>(
     tasks: &'a [Task],
     latest: Option<&'a ChatSession>,
     patches: &'a [PatchProposal],
 ) -> NowInputs<'a> {
     NowInputs {
         latest,
+        sessions: latest.map(std::slice::from_ref).unwrap_or(&[]),
         tasks,
         patches,
         applied: &NO_APPLIED,
@@ -30,7 +31,7 @@ fn inputs<'a>(
 }
 
 /// The fixture session whose latest turn proposed `edit-1`.
-fn session_with_patch() -> ChatSession {
+pub(in crate::routes) fn session_with_patch() -> ChatSession {
     let mut sessions: Vec<ChatSession> = serde_json::from_str(SESSIONS).expect("sessions");
     let mut session = sessions.remove(0);
     if let Some(turn) = session.turns.last_mut() {
@@ -39,7 +40,7 @@ fn session_with_patch() -> ChatSession {
     session
 }
 
-fn patch(id: &str, task_key: &str) -> PatchProposal {
+pub(in crate::routes) fn patch(id: &str, task_key: &str) -> PatchProposal {
     serde_json::from_value(json!({
         "id": id, "taskKey": task_key, "summary": "Tighten the parser",
         "files": [{ "path": "src/parser.rs", "hunks": [], "after": "fn parse() {}\n" }],
@@ -205,8 +206,9 @@ async fn an_unreadable_session_file_degrades_only_current_agent() {
     let state = AppState::try_new_in(dir.clone()).expect("state");
     let Json(now) = super::get(State(state)).await;
     assert_eq!(now.current_agent, None);
-    assert_eq!(now.errors.len(), 1);
-    assert_eq!(now.errors[0].field, NowField::CurrentAgent);
+    assert_eq!(now.fleet.count, 0);
+    let fields: Vec<NowField> = now.errors.iter().map(|error| error.field).collect();
+    assert_eq!(fields, [NowField::CurrentAgent, NowField::Fleet]);
     assert!(now.next_task.is_some(), "other sections still served");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -224,4 +226,22 @@ fn a_pending_patch_carries_the_branch_of_its_task() {
         item.branch.as_deref(),
         Some(branch_name(&task_row).as_str())
     );
+}
+
+pub(in crate::routes) fn fleet_session(id: &str, pending: bool, question: bool) -> ChatSession {
+    let mut session = session_with_patch();
+    session.id = id.to_string();
+    let turn = session.turns.last_mut().expect("turn");
+    turn.patches.clear();
+    turn.pending = pending;
+    turn.tools = if question {
+        serde_json::from_value(json!([{
+            "id": "t", "name": "question", "summary": "", "status": "running",
+            "position": 0, "question": { "id": "q", "items": [] },
+        }]))
+        .expect("tools")
+    } else {
+        Vec::new()
+    };
+    session
 }

@@ -25,7 +25,7 @@ export function RunTimelineStep({ label, age, current, last }: RunTimelineStepPr
       <span className={cn('line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]', current ? 'text-foreground' : 'text-muted-foreground')} title={label}>
         {label}
       </span>
-      <time className="shrink-0 text-muted-foreground tabular-nums">{age}</time>
+      {age ? <time className="shrink-0 text-muted-foreground tabular-nums">{age}</time> : null}
     </li>
   );
 }

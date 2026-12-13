@@ -3,6 +3,9 @@
 use fluid_core::{TaskSource, TaskStatus, TrustMode};
 use serde::Serialize;
 
+use super::now_fleet::FleetAgent;
+use super::now_needs::NeedsYouItem;
+
 /// A counted list: `count` is the full size, `items` is capped so the payload stays small.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -102,6 +105,7 @@ pub(crate) struct ReviewQueue {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum NowField {
     CurrentAgent,
+    Fleet,
 }
 
 /// A source that failed to read; the rest of the aggregate is still served.
@@ -115,6 +119,11 @@ pub(crate) struct SectionError {
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Now {
+    /// Every session with its run state; additive, `current_agent` is unchanged.
+    pub fleet: Queue<FleetAgent>,
+    /// Decisions waiting on the user, ordered by the server (most agents unblocked first, then
+    /// oldest); additive, the queues below are unchanged. The client opens on the first item.
+    pub needs_you: Queue<NeedsYouItem>,
     pub current_agent: Option<CurrentAgent>,
     pub current_task: Option<CurrentTask>,
     pub next_task: Option<NextTask>,

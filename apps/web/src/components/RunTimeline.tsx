@@ -9,9 +9,9 @@ interface RunTimelineProps {
   live: boolean;
 }
 
-/** The last tool calls of a run, newest last. Ages tick on the shared one-second tick while live. */
+/** The last tool calls of a run, newest last. Ages tick every second while live, every 30 s once settled. */
 export function RunTimeline({ steps, live }: RunTimelineProps) {
-  const now = useNow(live);
+  const now = useNow(live, true);
   return (
     <ol className="grid" aria-label="Recent tool calls" data-slot="run-timeline">
       {steps.map((step, index) => (
