@@ -52,4 +52,12 @@ describe('ambient rail', () => {
     expect(out).toContain('Agent status unavailable');
     expect(out).toContain('Retry');
   });
+  it('never overlaps its neighbours at narrow width', () => {
+    const out = html(nowOf(1, [q]));
+    // Counts and the action never shrink (the bar scrolls under 720px); only the title hides under 480px.
+    expect(out).toContain('whitespace-nowrap');
+    expect(out).toContain('max-[720px]:shrink-0');
+    expect(out).toContain('max-[480px]:hidden');
+    expect(out).toMatch(/<button[^>]*shrink-0[^>]*aria-label="Answer: Which database/);
+  });
 });

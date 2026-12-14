@@ -22,7 +22,7 @@ export function AmbientRailView({ now, loading, error, onAction, onRetry }: Ambi
   const text = first ? itemText(first) : '';
   const act = first ? actionFor(first) : null;
   return (
-    <div className="flex min-w-0 items-center gap-2.5" data-status={status} data-testid="ambient-rail">
+    <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap max-[720px]:shrink-0" data-status={status} data-testid="ambient-rail">
       {/* Fixed-height live region: counts change without moving the bar. */}
       <span className="inline-flex min-w-0 shrink-0 items-center gap-2.5" role="status" aria-live="polite" aria-atomic="true">
         {status === 'loading' ? (
@@ -54,7 +54,7 @@ export function AmbientRailView({ now, loading, error, onAction, onRetry }: Ambi
       {first && act ? (
         <>
           {text ? (
-            <span className="min-w-0 max-w-[40ch] truncate" title={truncate(text, 300)}>
+            <span className="min-w-0 max-w-[40ch] truncate max-[480px]:hidden" title={truncate(text, 300)}>
               {truncate(text, 80)}
             </span>
           ) : null}
