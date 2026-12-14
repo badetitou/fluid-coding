@@ -1,9 +1,10 @@
 import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
+import { navTarget } from '../pages/now/model';
 
 export const COUNT_CAP = 99;
 export const TITLE_MAX = 60;
 
-export type RailAction = 'answer' | 'openDock';
+export type RailAction = 'answer' | 'open';
 
 export interface RailFacts {
   running: number;
@@ -38,10 +39,10 @@ export function itemText(item: NeedsYouItem): string {
   return item.title;
 }
 
-/** The one inline action: a question opens its conversation; the rest open the dock (no dock event targets a patch or task yet). */
+/** The one inline action: a question opens its conversation; a patch or task opens the page `navTarget` names. */
 export function actionFor(item: NeedsYouItem): { action: RailAction; label: string } {
   if (item.kind === 'question') return { action: 'answer', label: 'Answer' };
-  return { action: 'openDock', label: 'Open' };
+  return { action: 'open', label: 'Open' };
 }
 
 export function runningLabel(running: number): string {
@@ -62,11 +63,11 @@ export function railStatus(now: Now | null, loading: boolean, error: string | nu
 
 export interface RailDispatcher {
   handoff(detail: { conversationId: string }): void;
-  openDock(): void;
+  navigate(path: string): void;
 }
 
-/** Runs the inline action of an item through the injected dock events. */
+/** Runs the inline action of an item: the dock event for a question, the shared `navTarget` path otherwise. */
 export function dispatchAction(action: RailAction, item: NeedsYouItem, dispatcher: RailDispatcher): void {
   if (action === 'answer' && item.kind === 'question') dispatcher.handoff({ conversationId: item.sessionId });
-  else dispatcher.openDock();
+  else dispatcher.navigate(navTarget(item).path);
 }

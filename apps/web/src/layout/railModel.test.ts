@@ -1,6 +1,7 @@
 import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { actionFor, capCount, itemText, railFacts, railStatus, runningLabel, truncate, waitingLabel, dispatchAction } from './railModel';
+import { navTarget } from '../pages/now/model';
 
 const agent = (runState: 'idle' | 'running' | 'waiting' | 'failed') => ({
   sessionId: 's', taskKey: 't', title: 'x', model: 'm', runState, questionPending: false, lastActivityAt: '',
@@ -30,8 +31,8 @@ describe('rail model', () => {
   });
   it('chooses one action per kind', () => {
     expect(actionFor(question).action).toBe('answer');
-    expect(actionFor(patch)).toEqual({ action: 'openDock', label: 'Open' });
-    expect(actionFor(review).action).toBe('openDock');
+    expect(actionFor(patch)).toEqual({ action: 'open', label: 'Open' });
+    expect(actionFor(review).action).toBe('open');
     expect(itemText(question)).toBe('Which db?');
     expect(itemText(patch)).toBe('Edit 2 files');
     expect(itemText(review)).toBe('Task');
@@ -54,18 +55,30 @@ describe('truncate by code point', () => {
 });
 
 describe('dispatchAction', () => {
-  const spies = () => ({ handoff: vi.fn(), openDock: vi.fn() });
+  const spies = () => ({ handoff: vi.fn(), navigate: vi.fn() });
   it('hands a question off to its conversation', () => {
     const d = spies();
     dispatchAction('answer', question, d);
     expect(d.handoff).toHaveBeenCalledWith({ conversationId: (question as { sessionId: string }).sessionId });
-    expect(d.openDock).not.toHaveBeenCalled();
+    expect(d.navigate).not.toHaveBeenCalled();
   });
-  it('opens the dock for patches and tasks in review', () => {
+  it('opens a patch on its task in Review, even without a branch', () => {
     const d = spies();
-    dispatchAction('openDock', review, d);
-    dispatchAction('answer', review, d);
-    expect(d.openDock).toHaveBeenCalledTimes(2);
+    dispatchAction('open', patch, d);
+    expect(d.navigate).toHaveBeenCalledWith('/review/changes?task=t');
     expect(d.handoff).not.toHaveBeenCalled();
+  });
+  it('opens a task in review on its Board card', () => {
+    const d = spies();
+    dispatchAction('open', review, d);
+    expect(d.navigate).toHaveBeenCalledWith('/board?task=t');
+  });
+  it('gives the rail and the first-action redirect the same path for the same item', () => {
+    for (const item of [question, patch, review]) {
+      const d = spies();
+      dispatchAction(actionFor(item).action, item, d);
+      const rail = d.navigate.mock.calls[0]?.[0] as string | undefined;
+      if (item.kind !== 'question') expect(rail).toBe(navTarget(item).path);
+    }
   });
 });

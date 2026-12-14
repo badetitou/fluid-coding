@@ -19,6 +19,7 @@ import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { TaskRefreshButton, TaskRefreshStatus } from '../components/TaskRefresh';
 import { TaskWarnings } from '../components/TaskWarnings';
+import { useBoardTarget } from '../hooks/useBoardTarget';
 import { useReviewTask } from '../hooks/useReviewTask';
 import { useTaskChecks } from '../hooks/useTaskChecks';
 import { useTaskDrop } from '../hooks/useTaskDrop';
@@ -32,6 +33,7 @@ export function TasksPage() {
   const board = useTasksBoard();
   const [view, setView] = useState<BoardLayout>('board');
   const { archive } = board;
+  useBoardTarget(board.allTasks, board.refreshState.loading, board.setSelectedKey);
   const review = useReviewTask();
   const drop = useTaskDrop({ refresh: board.refresh, onNotice: board.setNotice });
   const githubKeys = useMemo(
