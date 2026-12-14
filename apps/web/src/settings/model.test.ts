@@ -150,6 +150,29 @@ describe('chat model selection', () => {
   });
 });
 
+describe('issue-close branch cleanup patch', () => {
+  it('writes the cleanup setting only when it differs from the saved view', () => {
+    const view = generalSettingsViewSchema.parse({
+      version: 1,
+      providers: [],
+      selected: null,
+      effectiveCommand: 'claude -p',
+    });
+    expect(view.cleanupClosedIssueBranches).toBe(true);
+    const off = { ...view, cleanupClosedIssueBranches: false };
+    expect(
+      buildGeneralPatch(view, null, {}, undefined, undefined, undefined, undefined, undefined, false),
+    ).toEqual({ cleanupClosedIssueBranches: false });
+    expect(
+      buildGeneralPatch(view, null, {}, undefined, undefined, undefined, undefined, undefined, true),
+    ).toEqual({});
+    expect(
+      applyPatchToView(view, { cleanupClosedIssueBranches: false }).cleanupClosedIssueBranches,
+    ).toBe(false);
+    expect(applyPatchToView(off, {}).cleanupClosedIssueBranches).toBe(false);
+  });
+});
+
 describe('branch delete confirmation patch', () => {
   it('writes the setting only when it differs from the saved view', () => {
     const view = generalSettingsViewSchema.parse({

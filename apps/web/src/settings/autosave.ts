@@ -18,6 +18,8 @@ export interface GeneralSettingsState {
   railPosition: RailPosition;
   tracing: TracingDraft;
   confirmBranchDelete: boolean;
+  /** Closing an issue removes its worktree and merged branch (#391). */
+  cleanupClosedIssueBranches: boolean;
   changesViewMode: ChangesViewMode;
 }
 
@@ -27,6 +29,7 @@ export type GeneralSettingsChange =
   | { kind: 'rail'; position: RailPosition }
   | { kind: 'tracing'; patch: Partial<TracingDraft> }
   | { kind: 'confirmBranchDelete'; enabled: boolean }
+  | { kind: 'cleanupClosedIssueBranches'; enabled: boolean }
   | { kind: 'changesViewMode'; mode: ChangesViewMode }
   | { kind: 'command'; id: LlmProviderId; command: string };
 
@@ -49,6 +52,7 @@ export function initialGeneralState(view: GeneralSettingsView): GeneralSettingsS
       captureGenAiContent: view.captureGenAiContent,
     },
     confirmBranchDelete: view.confirmBranchDelete,
+    cleanupClosedIssueBranches: view.cleanupClosedIssueBranches,
     changesViewMode: view.changesViewMode,
   };
 }
@@ -65,6 +69,8 @@ function reduce(state: GeneralSettingsState, change: GeneralSettingsChange): Gen
       return { ...state, tracing: { ...state.tracing, ...change.patch } };
     case 'confirmBranchDelete':
       return { ...state, confirmBranchDelete: change.enabled };
+    case 'cleanupClosedIssueBranches':
+      return { ...state, cleanupClosedIssueBranches: change.enabled };
     case 'changesViewMode':
       return { ...state, changesViewMode: change.mode };
     case 'command':
@@ -82,6 +88,7 @@ function patchFor(state: GeneralSettingsState): GeneralSettingsPatch {
     state.tracing,
     state.confirmBranchDelete,
     state.changesViewMode,
+    state.cleanupClosedIssueBranches,
   );
 }
 

@@ -67,6 +67,7 @@ export function buildGeneralPatch(
   tracing?: TracingDraft,
   confirmBranchDelete?: boolean,
   changesViewMode?: ChangesViewMode,
+  cleanupClosedIssueBranches?: boolean,
 ): GeneralSettingsPatch {
   const patch: GeneralSettingsPatch = {};
   if (defaultAgent !== view.defaultAgent) patch.defaultAgent = defaultAgent;
@@ -88,6 +89,12 @@ export function buildGeneralPatch(
   }
   if (changesViewMode !== undefined && changesViewMode !== view.changesViewMode) {
     patch.changesViewMode = changesViewMode;
+  }
+  if (
+    cleanupClosedIssueBranches !== undefined &&
+    cleanupClosedIssueBranches !== view.cleanupClosedIssueBranches
+  ) {
+    patch.cleanupClosedIssueBranches = cleanupClosedIssueBranches;
   }
   const commands: NonNullable<GeneralSettingsPatch['commands']> = {};
   for (const provider of view.providers) {
@@ -139,6 +146,7 @@ export function applyPatchToView(
     captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
     confirmBranchDelete: patch.confirmBranchDelete ?? view.confirmBranchDelete,
     changesViewMode: patch.changesViewMode ?? view.changesViewMode,
+    cleanupClosedIssueBranches: patch.cleanupClosedIssueBranches ?? view.cleanupClosedIssueBranches,
     forgePlugins: applyForgePatch(view.forgePlugins, patch),
     effectiveCommand: chosen?.command ?? 'claude-agent-acp',
   };

@@ -140,6 +140,10 @@ export function useGeneralSettings(): GeneralSettingsController {
     (enabled: boolean) => applyChange({ kind: 'confirmBranchDelete', enabled }),
     [applyChange],
   );
+  const setCleanupClosedIssueBranches = useCallback(
+    (enabled: boolean) => applyChange({ kind: 'cleanupClosedIssueBranches', enabled }),
+    [applyChange],
+  );
   const setChangesViewMode = useCallback(
     (mode: ChangesViewMode) => applyChange({ kind: 'changesViewMode', mode }),
     [applyChange],
@@ -165,6 +169,7 @@ export function useGeneralSettings(): GeneralSettingsController {
     setRailPosition,
     setTracing,
     setConfirmBranchDelete,
+    setCleanupClosedIssueBranches,
     setChangesViewMode,
     setForgePlugin,
     setCommand,

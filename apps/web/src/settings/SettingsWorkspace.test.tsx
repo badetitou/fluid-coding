@@ -92,7 +92,8 @@ describe('settings workspace', () => {
     expect(markup).not.toContain('Save general settings');
     expect(markup).toContain('Record local agent traces');
     expect(markup).toContain('Capture prompts and tool content');
-    expect(markup.match(/role="switch"/g)).toHaveLength(3);
+    // Traces, prompt capture, branch-delete confirmation and issue-close cleanup (#391).
+    expect(markup.match(/role="switch"/g)).toHaveLength(4);
     // Core settings sit in their own cards; the forge picker only renders when something is pickable.
     for (const title of ['Appearance', 'Changes', 'Session analysis', 'Branches', 'Agents and providers']) {
       expect(markup).toContain(`>${title}</h2>`);

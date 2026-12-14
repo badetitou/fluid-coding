@@ -33,9 +33,16 @@ export function SessionAnalysisPanel({ tracing, onTracing }: SessionAnalysisPane
 interface BranchesPanelProps {
   confirm: boolean;
   onConfirm(value: boolean): void;
+  cleanupOnClose: boolean;
+  onCleanupOnClose(value: boolean): void;
 }
 
-export function BranchesPanel({ confirm, onConfirm }: BranchesPanelProps) {
+export function BranchesPanel({
+  confirm,
+  onConfirm,
+  cleanupOnClose,
+  onCleanupOnClose,
+}: BranchesPanelProps) {
   return (
     <Panel title="Branches">
       <SettingRows>
@@ -45,6 +52,13 @@ export function BranchesPanel({ confirm, onConfirm }: BranchesPanelProps) {
           description="Deleting removes the local branch and worktree, never the remote."
           checked={confirm}
           onChange={onConfirm}
+        />
+        <SwitchRow
+          id="cleanup-closed-issue-branches"
+          label="Clean up when an issue closes"
+          description="Closing an issue removes its worktree and branch when the branch is merged and nothing is uncommitted. Otherwise both are kept and you are told why."
+          checked={cleanupOnClose}
+          onChange={onCleanupOnClose}
         />
       </SettingRows>
     </Panel>
