@@ -22,6 +22,20 @@ describe('PairOfferView', () => {
     expect(html).toContain('This code expired.');
     expect(html).toContain('>New code<');
   });
+  it('wraps a long URL and fingerprint instead of forcing a wide dialog', () => {
+    const html = renderToStaticMarkup(<PairOfferView offer={offer} now={end - 90_000} onNewCode={() => {}} />);
+    const urlBlock = html.match(/<code[^>]*>([^<]*)<\/code>/g);
+    expect(urlBlock).toHaveLength(2);
+    for (const block of urlBlock ?? []) {
+      expect(block).toContain('min-w-0');
+      expect(block).toContain('break-words');
+      expect(block).toContain('[overflow-wrap:anywhere]');
+    }
+    expect(html).toContain(offer.url);
+    expect(html).toContain(offer.fingerprint);
+    const notes = html.match(/<p class="m-0 min-w-0[^"]*">/g);
+    expect(notes).toHaveLength(2);
+  });
 });
 
 describe('PairDevices', () => {
@@ -31,5 +45,7 @@ describe('PairDevices', () => {
   it('lists devices with a labelled revoke action', () => {
     const html = renderToStaticMarkup(<PairDevices devices={fixture.status.devices} onRevoke={() => {}} />);
     expect(html).toContain('aria-label="Revoke iPhone · Safari"');
+    expect(html).toContain('class="flex min-w-0 items-center justify-between gap-2.5"');
+    expect(html).toContain(' shrink-0" type="button"');
   });
 });
