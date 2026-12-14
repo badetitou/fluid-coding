@@ -46,9 +46,9 @@ Rules that keep it from trapping the user:
 
 - **Once per app open.** A module flag (`firstActionPending`) is set after the first redirect; a reload
   (new app open, or the post-setup `window.location.assign('/')`) resets it. Later visits to `/`, such as
-  an unknown path (`*` redirects to `/`), go straight to `/board`.
+  an unknown path (`*` redirects to `/board`), go straight to `/board`.
 - **No history entry.** `<Navigate replace>`, so Back leaves the app's previous page, never `/`.
-- **No wait on failure.** A failed or empty answer ends loading at once and falls back to the Board.
+- **No endless wait.** A failed answer falls back to the Board at once; an answer that has not come after 4 s (`FIRST_ACTION_TIMEOUT_MS`) does too. Unknown paths go to `/board`, not `/`.
 
 ## Navigation
 

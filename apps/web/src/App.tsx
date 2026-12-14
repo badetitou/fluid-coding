@@ -72,7 +72,7 @@ function AppRoutes() {
               ))}
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/agents" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/board" replace />} />
             </Route>
           </Route>
         </Routes>

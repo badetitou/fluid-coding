@@ -30,8 +30,13 @@ export function firstAction(now: Now | null): FirstAction {
     }
     case 'taskInReview':
       return { path: '/board', dock: null };
+    default:
+      return BOARD_FALLBACK;
   }
 }
+
+/** How long `/` waits for `/api/now` before giving up and opening the Board. */
+export const FIRST_ACTION_TIMEOUT_MS = 4_000;
 
 let consumed = false;
 
