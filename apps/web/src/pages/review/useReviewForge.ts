@@ -1,27 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { pullRequestOffer } from '../../api/taskPullRequests';
-import type { ForgeProvider } from './model';
+import type { ForgeLookup } from './model';
+
+interface ReviewForge {
+  lookup: ForgeLookup;
+  /** Asks again; an unreadable status goes back to loading, a known one is replaced when the answer lands. */
+  retry: () => void;
+}
 
 /**
- * The forge with a connected account for the reviewed task's project. While the answer is unknown, or
- * when it cannot be read, there is no forge: the bar keeps the local merge, which never reaches the network.
+ * The forge of the reviewed task's project and the request already open for its branch. A failed
+ * read is `unavailable`, never "no request": the bar must not offer to open a duplicate.
  */
-export function useReviewForge(taskKey: string | undefined): ForgeProvider | null {
-  const [forge, setForge] = useState<{ key: string; provider: ForgeProvider | null } | null>(null);
+export function useReviewForge(taskKey: string | undefined): ReviewForge {
+  const [answer, setAnswer] = useState<{ key: string; lookup: ForgeLookup } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!taskKey) return;
     let active = true;
     pullRequestOffer(taskKey).then(
       (offer) => {
-        if (active) setForge({ key: taskKey, provider: offer.provider });
+        if (active) setAnswer({ key: taskKey, lookup: { status: 'ready', provider: offer.provider, existing: offer.existing } });
       },
       () => {
-        if (active) setForge({ key: taskKey, provider: null });
+        if (active) setAnswer({ key: taskKey, lookup: { status: 'unavailable' } });
       },
     );
     return () => {
       active = false;
     };
-  }, [taskKey]);
-  return forge && forge.key === taskKey ? forge.provider : null;
+  }, [taskKey, attempt]);
+  const retry = useCallback(() => {
+    setAnswer((current) => (current?.lookup.status === 'unavailable' ? null : current));
+    setAttempt((count) => count + 1);
+  }, []);
+  const lookup: ForgeLookup = answer && answer.key === taskKey ? answer.lookup : { status: 'loading' };
+  return { lookup, retry };
 }

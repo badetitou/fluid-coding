@@ -39,6 +39,8 @@ struct Fake {
     tokens: Arc<Mutex<Vec<String>>>,
     offers_merge: bool,
     offers_linked: bool,
+    /// The requests `linked_pull_requests` answers with; `None` makes the read fail.
+    linked: Option<Vec<LinkedPullRequest>>,
     review_id: String,
 }
 
@@ -49,6 +51,7 @@ impl Fake {
             tokens: Arc::default(),
             offers_merge: true,
             offers_linked: true,
+            linked: Some(Vec::new()),
             review_id: "github:badetitou/fluid#8".into(),
         }
     }
@@ -180,7 +183,10 @@ impl ForgePort for Fake {
             return self.refuse(ForgeOperation::LinkedReviews);
         }
         self.note(format!("linked {slug} {}", task.key), credentials);
-        Box::pin(async { Ok(Vec::new()) })
+        let linked = self.linked.clone();
+        Box::pin(async move {
+            linked.ok_or_else(|| ForgeError::from(PluginError::new("forge", "GitHub is down")))
+        })
     }
 
     fn linked_check_states<'a>(
@@ -574,4 +580,62 @@ async fn a_failed_forge_call_returns_no_credentials() {
 fn plugin_errors_carry_only_their_message() {
     let error = ForgeError::from(PluginError::new("forge", "forge request failed"));
     assert!(!error.message().contains(TOKEN));
+}
+
+fn linked_request(number: u64, state: ForgeReviewState, draft: bool) -> LinkedPullRequest {
+    LinkedPullRequest {
+        number,
+        title: "Open me".into(),
+        state,
+        draft,
+        conflicting: false,
+        url: format!("https://github.com/badetitou/fluid/pull/{number}"),
+        checks: fluid_core::PullRequestChecks {
+            state: ChecksState::None,
+            items: Vec::new(),
+        },
+    }
+}
+
+#[tokio::test]
+async fn the_offer_names_the_request_that_already_exists() {
+    let fake = Fake {
+        linked: Some(vec![
+            linked_request(4, ForgeReviewState::Closed, false),
+            linked_request(6, ForgeReviewState::Open, true),
+        ]),
+        ..Fake::new()
+    };
+    let (app, _) = app_with(fake.clone(), "work").await;
+    let key = task_in_review(&app, "work").await;
+    let (status, offer) = get_on(&app, &format!("/api/tasks/{key}/pull-request")).await;
+    assert_eq!(status, StatusCode::OK, "{offer}");
+    assert_eq!(
+        offer,
+        json!({ "provider": "github", "existing": {
+            "number": 6, "url": "https://github.com/badetitou/fluid/pull/6", "state": "draft",
+        } })
+    );
+}
+
+#[tokio::test]
+async fn the_offer_has_no_request_when_the_branch_has_none() {
+    let (app, _) = app_with(Fake::new(), "work").await;
+    let key = task_in_review(&app, "work").await;
+    let (status, offer) = get_on(&app, &format!("/api/tasks/{key}/pull-request")).await;
+    assert_eq!(status, StatusCode::OK, "{offer}");
+    assert_eq!(offer, json!({ "provider": "github" }));
+}
+
+#[tokio::test]
+async fn a_failed_lookup_is_an_error_never_a_missing_request() {
+    let fake = Fake {
+        linked: None,
+        ..Fake::new()
+    };
+    let (app, _) = app_with(fake, "work").await;
+    let key = task_in_review(&app, "work").await;
+    let (status, body) = get_on(&app, &format!("/api/tasks/{key}/pull-request")).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+    assert!(!body.to_string().contains(TOKEN), "{body}");
 }

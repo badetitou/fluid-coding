@@ -1,6 +1,14 @@
 {
   "offer": { "provider": "github" },
   "none": { "provider": null },
+  "existing": {
+    "provider": "github",
+    "existing": {
+      "number": 17,
+      "url": "https://github.com/badetitou/fluid/pull/17",
+      "state": "draft"
+    }
+  },
   "opened": {
     "provider": "github",
     "number": 21,
