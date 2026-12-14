@@ -4,8 +4,8 @@ import { isMoreRoute, legacyRedirects, moreItems, settingsItem, stageItems } fro
 const counts = { changedFiles: 3 };
 
 describe('stage navigation', () => {
-  it('lists Home, Board, Review and keeps Settings apart', () => {
-    expect(stageItems(counts).map((item) => item.label)).toEqual(['Home', 'Board', 'Review', 'AI review']);
+  it('lists Board, Review and keeps Settings apart', () => {
+    expect(stageItems(counts).map((item) => item.label)).toEqual(['Board', 'Review', 'AI review']);
     expect(settingsItem.to).toBe('/settings');
   });
 

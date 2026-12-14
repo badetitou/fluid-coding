@@ -1,7 +1,4 @@
-import type { Now } from '@fluid-coding/contracts';
-import { reviewHref } from '../../layout/reviewScope';
-
-// Pure presentation logic for the Home ("Now") page. No React, no I/O.
+// Pure polling logic for the shared `/api/now` state (ambient rail, first-action redirect). No React, no I/O.
 
 /** Automatic refetches are throttled to one per 10 s. */
 export const NOW_MIN_REFETCH_MS = 10_000;
@@ -19,72 +16,4 @@ export function shouldRefetch(lastFetchMs: number | null, nowMs: number, force: 
   if (force) return true;
   if (lastFetchMs === null) return true;
   return nowMs - lastFetchMs >= NOW_MIN_REFETCH_MS;
-}
-
-export function headerTitle(now: Now): string {
-  return now.currentTask ? now.currentTask.title : 'Pick the next task';
-}
-
-/** Relative age of an ISO timestamp, e.g. "40 s ago". Empty string when the date is invalid. */
-export function elapsedLabel(fromIso: string, nowMs: number): string {
-  const fromMs = Date.parse(fromIso);
-  if (Number.isNaN(fromMs)) return '';
-  const seconds = Math.max(0, Math.floor((nowMs - fromMs) / 1000));
-  if (seconds < 10) return 'just now';
-  if (seconds < 60) return `${seconds} s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.floor(hours / 24)} d ago`;
-}
-
-interface AgentPill {
-  tone: 'warn' | 'good' | 'accent';
-  label: string;
-}
-
-export function agentPill(status: 'running' | 'waiting' | 'done'): AgentPill {
-  if (status === 'running') return { tone: 'accent', label: 'running' };
-  return status === 'waiting'
-    ? { tone: 'warn', label: 'waiting on you' }
-    : { tone: 'good', label: 'done' };
-}
-
-export function fieldError(now: Now, field: 'currentAgent'): string | null {
-  return now.errors.find((error) => error.field === field)?.message ?? null;
-}
-
-/** Working folds to one line when no agent run and no task is current. */
-export function workingEmpty(now: Now): boolean {
-  return now.currentAgent === null && now.currentTask === null;
-}
-
-/** Everything that waits for the user: pending patches and tasks in review. */
-export function needsYouCount(now: Now): number {
-  return now.toReview.patches.count + now.reviewQueue.inReviewTasks.count;
-}
-
-/** Needs you folds to one line when nothing waits for the user. */
-export function needsYouEmpty(now: Now): boolean {
-  return needsYouCount(now) === 0;
-}
-
-/** Last three path segments, prefixed with "…/" when the path has more than three. */
-export function shortWorktree(path: string): string {
-  const segments = path.split(/[\\/]/).filter((segment) => segment.length > 0);
-  if (segments.length <= 3) return path;
-  return `…/${segments.slice(-3).join('/')}`;
-}
-
-/** The Review link for a task's worktree; without a worktree there is nothing to scope to. */
-export function diffHref(worktree: string | null): string {
-  return worktree ? reviewHref({ kind: 'worktree', value: worktree }) : '/review/changes';
-}
-
-type NextTaskSource = NonNullable<Now['nextTask']>['source'];
-
-/** Why Start work is unavailable for a task, or null when it can start. Only local tasks can be started here. */
-export function startDisabledReason(source: NextTaskSource): string | null {
-  return source === 'local' ? null : 'Remote tasks are read-only; open it on the forge';
 }

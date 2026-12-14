@@ -73,3 +73,4 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0053](./ADR-0053-bundle-budget-ui-standardisation.md) | Initial JS budget is 160 KB gzip (budget superseded by 0082) | accepted |
 | [0082](./ADR-0082-shadcn-tailwind-ui.md) | The web UI is built with shadcn/ui, Tailwind and Radix | accepted |
 | [0083](./ADR-0083-run-activity-in-session-summary.md) | The session summary carries the last run's activity | accepted |
+| [0084](./ADR-0084-first-action-replaces-home.md) | The app opens on the first action; Home is retired | accepted |
