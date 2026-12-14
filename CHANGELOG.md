@@ -5,14 +5,33 @@ All notable changes to fluid-coding are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.1.0-alpha.6] - 2026-12-14
+
 ### Added
 
+- **Board by agent state**: the Board groups work into Needs you, Running and Ready for review, with
+  live run cards that show model, tool counters and a step timeline. A parent task can orchestrate its
+  sub-tasks as a stacked chain ([ADR-0083](./docs/decisions/ADR-0083-parent-task-orchestration.md)), with
+  chain progress on the parent card and a board switch to turn it on.
+- **AI review page** (`/ai-review`): AI views in the same tab bar as Review; the selected sessions stay
+  when you switch tabs.
+- **Architectural map and tags** ([ADR-0070](./docs/decisions/ADR-0070-tag-manager.md),
+  [ADR-0081](./docs/decisions/ADR-0081-architectural-map.md)): `.fluid/tags.json` stores tags and rules,
+  a Tags page edits them, and the architectural map groups entities by containment or tag.
+- **Ambient agent rail and fleet view**: `/api/now` lists agent sessions with their run state and an
+  ordered needs-you list; the shell shows the fleet beside the work.
+- **Mobile agent chat**: the agent chat opens as a sheet on phones.
 - **Semantic navigation glyphs**: the narrow rail draws a distinct stroke icon for each destination
   (home, structure tree, code brackets, diff file, tag, checklist, gear) instead of abstract squares
   and circles, while keeping tooltips, accessible labels and the 36 px width.
 
 ### Changed
 
+- **Web UI on shadcn/ui, Tailwind and Radix** ([ADR-0082](./docs/decisions/ADR-0082-shadcn-tailwind-ui.md)):
+  the coding shell's components move to the shared primitives.
+- **Open on the first action**: the app opens straight on the first action, and the Home destination is
+  retired.
+- **Usage recorded on every chat turn**: each turn stores its usage, duration and model.
 - **Attach files from the native panel** ([ADR-0069](./docs/decisions/ADR-0069-shell-resolves-attachment-paths.md)):
   in the macOS shell the composer's Attach button opens the file panel, and a file dropped on the window
   or copied in Finder and pasted in the prompt becomes an attachment chip. The server still reads the file
@@ -20,7 +39,7 @@ All notable changes to fluid-coding are documented in this file. The format foll
 - **General settings apply as you change them**: theme, rail position, provider, command overrides and
   trace toggles update the UI and the Agent dock immediately, then persist through one debounced,
   serialized write. The Save button is gone and failures surface inline.
-- Initial JS is 148.8 KiB gzip (was 148.4 KiB); Monaco and the analysis canvas remain non-initial.
+- Initial JS is 202.0 KiB gzip against a 220 KiB budget (was 148.8 KiB); Monaco and the analysis canvas remain non-initial.
 
 ### Fixed
 

@@ -109,20 +109,18 @@ jobs:
 
           Dogfood build of the local-first coding workbench.
 
-          - Setup stays anchored on the real local project: launch \`fluid .\` from a terminal to open
-            the current directory, or let the app detect the nearest git root / project manifest.
-            Nothing is written before explicit Apply.
-          - **Session analysis**: the Agents dock opens a lazy canvas for one session or a
-            multi-selection. Tool calls are batched into one arrow per segment, subagent groups
-            expand, and an inspector shows span details.
-          - **Local traces**: a loopback-only OTLP receiver records GenAI spans from spawned provider
-            CLIs into the project's cache. Prompt and tool content capture is opt-in in General settings.
-          - **Agents**: the dock's \`fluid\` plugin follows the provider selected in General settings;
-            Ollama models are discovered from the local daemon. CLI errors surface in the dock.
-          - **Board**: creating an issue posts to the connected GitHub/GitLab repository, with a local
-            kanban fallback and a clear error when a requested forge is not connected.
-          - **macOS**: the web topbar shares the native title bar, external links open in the OS, and
-            the agent dock resizes by dragging its left divider.
+          - **Board by agent state**: Needs you, Running and Ready for review columns with live run
+            cards showing model, tool counters and a step timeline. A parent task can run its
+            sub-tasks as a stacked chain, with progress on the parent card.
+          - **AI review**: a \`/ai-review\` page with its own AI views beside Review.
+          - **Architectural map and tags**: \`.fluid/tags.json\` tags, a Tags page, and an
+            architectural map grouped by containment or tag.
+          - **Agent rail and mobile chat**: an ambient view of agent sessions with a needs-you list;
+            the agent chat works on phones.
+          - **Settings and first run**: General settings apply as you change them; the app opens on
+            the first action and Home is retired.
+          - **macOS**: Attach opens the native file panel, and dropped or pasted files become
+            attachment chips. External links open in the OS.
           - Structure map, task board, Change Briefs, agent patches with checkpoints, Monaco/LSP
             editing and TS/JS + Java + Pharo providers remain available.
 
