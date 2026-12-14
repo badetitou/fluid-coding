@@ -8,7 +8,8 @@ use axum::{
 };
 use fluid_core::PushError;
 use fluid_core::{
-    NewReview, OpenedPullRequest, PullRequestOffer, Task, TaskSource, TaskStatus, pull_request_text,
+    NewReview, OpenedPullRequest, Orchestration, PullRequestOffer, Task, TaskSource, TaskStatus,
+    base_for_child, pull_request_text,
 };
 
 use super::task_forge::{ForgeTarget, resolve};
@@ -32,6 +33,19 @@ async fn connected_target(state: &AppState, task: &Task) -> Result<Option<ForgeT
     Ok(resolve(state, requested)
         .await?
         .filter(|target| target.connected))
+}
+
+/// The branch a child of a stacked parent opens its request into (ADR-0083), or `None` for the
+/// default base: a plain task, a first child, or a child whose predecessor is merged.
+async fn stacked_base(state: &AppState, task: &Task) -> Option<String> {
+    let parent_key = task.parent.as_deref()?;
+    let workspace = state.workspace().await;
+    let tasks = workspace.tasks.read().await;
+    let parent = tasks.get(parent_key)?;
+    if parent.orchestration != Orchestration::Stacked {
+        return None;
+    }
+    base_for_child(&super::children_of(&tasks, parent_key), &task.key)
 }
 
 /// `GET /api/tasks/{key}/pull-request`: what the decision bar offers as its main action.
@@ -81,6 +95,7 @@ pub(crate) async fn open_request(
             .active()
             .ok_or_else(|| ApiError::internal("configured project has no active entry"))?
     };
+    let stacked = stacked_base(state, &task).await;
     let pushed_branch = branch.clone();
     let repository = state.repository().await?;
     let base = tokio::task::spawn_blocking(move || {
@@ -99,6 +114,7 @@ pub(crate) async fn open_request(
         ApiError::unprocessable(format!("could not push {branch}: {reason}"))
     })?;
 
+    let base = stacked.unwrap_or(base);
     let (title, body) = pull_request_text(&task);
     let forge = crate::forge::bind(state, target.kind)
         .await

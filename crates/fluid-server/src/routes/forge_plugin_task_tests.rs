@@ -34,7 +34,7 @@ const KEY: &str = "github%3Abadetitou%2Ffluid%237";
 
 /// What a fake forge offers and answers; `calls` records what reached it.
 #[derive(Clone)]
-struct Fake {
+pub(super) struct Fake {
     calls: Arc<Mutex<Vec<String>>>,
     tokens: Arc<Mutex<Vec<String>>>,
     offers_merge: bool,
@@ -43,7 +43,7 @@ struct Fake {
 }
 
 impl Fake {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             calls: Arc::default(),
             tokens: Arc::default(),
@@ -62,7 +62,7 @@ impl Fake {
         }
     }
 
-    fn calls(&self) -> Vec<String> {
+    pub(super) fn calls(&self) -> Vec<String> {
         self.calls.lock().expect("calls").clone()
     }
 
@@ -281,7 +281,7 @@ pub(super) async fn connect(state: &AppState, mock: Option<&MockServer>) {
 }
 
 /// An app whose registry holds `fake` as the only Forge plugin.
-async fn app_with(fake: Fake, branch: &str) -> (Router, AppState) {
+pub(super) async fn app_with(fake: Fake, branch: &str) -> (Router, AppState) {
     let state = AppState::try_new_in(workspace(branch)).expect("state");
     connect(&state, None).await;
     let analyses = crate::analysis_plugins::builtin_analyses(

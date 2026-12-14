@@ -67,6 +67,17 @@ mod tests {
     }
 
     #[test]
+    fn the_next_child_after_a_merged_one_starts_on_the_base() {
+        let store = TaskStore::from_tasks([
+            stacked(1, TaskStatus::InProgress),
+            task(2, TaskStatus::Done, Some(1)),
+            task(3, TaskStatus::Todo, Some(1)),
+        ]);
+        let (_, next) = pick_stacked_child(&store).expect("child");
+        assert_eq!((next.key.as_str(), next.base_branch), ("local:3", None));
+    }
+
+    #[test]
     fn a_busy_chain_starts_nothing() {
         let store = TaskStore::from_tasks([
             stacked(1, TaskStatus::InProgress),
