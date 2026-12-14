@@ -24,6 +24,20 @@ export const nowAgentSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** Where an agent run stands; `waiting` also covers a pending question or a patch awaiting review. */
+export const fleetRunStateSchema = z.enum(['idle', 'running', 'waiting', 'failed']);
+
+/** One chat session of the fleet. `model` is the agent the conversation runs on. */
+export const fleetAgentSchema = z.object({
+  sessionId: z.string(),
+  taskKey: z.string(),
+  title: z.string(),
+  model: z.string(),
+  runState: fleetRunStateSchema,
+  questionPending: z.boolean(),
+  lastActivityAt: z.string(),
+});
+
 export const nowCurrentTaskSchema = z.object({
   key: z.string(),
   title: z.string(),
@@ -51,7 +65,43 @@ export const nowPendingPatchSchema = z.object({
   fileCount: z.number().int().nonnegative(),
 });
 
+/**
+ * One decision waiting on the user. `unblocks` is how many agent sessions it holds up; `since` is
+ * when it started waiting. The server orders the list (most unblocked first, then oldest): the
+ * client opens on the first item and never sorts or joins.
+ */
+export const needsYouItemSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('question'),
+    sessionId: z.string(),
+    taskKey: z.string(),
+    title: z.string(),
+    question: z.string(),
+    unblocks: z.number().int().nonnegative(),
+    since: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal('patch'),
+    patchId: z.string(),
+    taskKey: z.string(),
+    summary: z.string(),
+    fileCount: z.number().int().nonnegative(),
+    unblocks: z.number().int().nonnegative(),
+    since: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal('taskInReview'),
+    taskKey: z.string(),
+    title: z.string(),
+    unblocks: z.number().int().nonnegative(),
+    since: z.string().nullable(),
+  }),
+]);
+export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
+
 export const nowSchema = z.object({
+  fleet: queueSchema(fleetAgentSchema),
+  needsYou: queueSchema(needsYouItemSchema),
   currentAgent: nowAgentSchema.nullable(),
   currentTask: nowCurrentTaskSchema.nullable(),
   nextTask: nowNextTaskSchema.nullable(),
@@ -62,7 +112,7 @@ export const nowSchema = z.object({
   warnings: queueSchema(z.string()),
   /** One entry per source that failed to read; the other fields are still served. */
   errors: z.array(
-    z.object({ field: z.enum(['currentAgent']), message: z.string() }),
+    z.object({ field: z.enum(['currentAgent', 'fleet']), message: z.string() }),
   ),
 });
 export type Now = z.infer<typeof nowSchema>;
