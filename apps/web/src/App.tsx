@@ -3,15 +3,14 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { FirstRunGate } from './app/FirstRunGate';
 import { WorkspaceDataProvider } from './app/WorkspaceDataProvider';
 import { Shell } from './layout/Shell';
-import { NowPage } from './pages/NowPage';
+import { HomeRedirect } from './pages/HomeRedirect';
 import { legacyRedirects } from './layout/navModel';
 import { PairPage } from './pages/PairPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { ReviewTabRoute } from './pages/review/ReviewTabRoute';
 import { AiReviewPage, AiViewRoute } from './pages/aiReview/AiReviewPage';
 
-// Every route except the home page loads on demand, keeping the initial JS within the 150 KiB budget
-// (docs/quality/performance.md). The home page stays eager because it is the first screen.
+// Heavy routes load on demand, keeping the initial JS within the 150 KiB budget (docs/quality/performance.md).
 const TasksPage = lazy(() => import('./pages/TasksPage').then((module) => ({ default: module.TasksPage })));
 const MarketplacePage = lazy(() =>
   import('./pages/marketplace/MarketplacePage').then((module) => ({ default: module.MarketplacePage })),
@@ -55,7 +54,7 @@ function AppRoutes() {
           <Route path="setup" element={<Suspense fallback={null}><SetupPage /></Suspense>} />
           <Route element={<WorkspaceDataLayout />}>
             <Route element={<Shell />}>
-              <Route index element={<NowPage />} />
+              <Route index element={<HomeRedirect />} />
               <Route path="review" element={<ReviewPage />}>
                 <Route index element={<ReviewTabRoute />} />
                 <Route path=":tab" element={<ReviewTabRoute />} />
@@ -73,7 +72,7 @@ function AppRoutes() {
               ))}
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/agents" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/board" replace />} />
             </Route>
           </Route>
         </Routes>

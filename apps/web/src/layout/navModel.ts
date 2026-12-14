@@ -13,10 +13,9 @@ export interface NavCounts {
   changedFiles: number;
 }
 
-/** Stage rail: describe (Home), work (Board), review. Settings sits at the bottom of the rail. */
+/** Stage rail: work (Board), review. Settings sits at the bottom of the rail. */
 export function stageItems({ changedFiles }: NavCounts): NavItem[] {
   return [
-    { to: '/', label: 'Home', mark: 'now', end: true },
     { to: '/board', label: 'Board', mark: 'tasks' },
     { to: '/review', label: 'Review', mark: 'changes', badge: changedFiles, badgeTone: 'danger' },
     { to: '/ai-review', label: 'AI review', mark: 'ai' },
