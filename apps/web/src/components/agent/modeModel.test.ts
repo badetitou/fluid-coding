@@ -13,7 +13,7 @@ import {
 
 describe('dock modes', () => {
   it('offers auto, Ask and Create a task, in that order', () => {
-    expect(DOCK_MODES.map((mode) => mode.label)).toEqual(['auto', 'Ask', 'Create a task']);
+    expect(DOCK_MODES.map((mode) => mode.label)).toEqual(['Auto', 'Ask', 'Create a task']);
   });
 
   it('opens on Create a task when the project sets nothing', () => {
@@ -46,7 +46,7 @@ describe('dock modes', () => {
   it('labels stored trust values with the dock names', () => {
     expect(trustLabel('task')).toBe('Create a task');
     expect(trustLabel('ask')).toBe('Ask');
-    expect(trustLabel('auto')).toBe('auto');
+    expect(trustLabel('auto')).toBe('Auto');
   });
 
   it('shows a conversation in the agent chat, keeping Ask or auto as chosen', () => {

@@ -237,7 +237,7 @@ html[data-shell='mac'] { --mac-traffic-width: 80px; }
 .agent-working small { opacity: .75; }
 .typing-indicator i:nth-child(3) { animation-delay: .28s; }
 @keyframes typing { 50% { transform: translateY(-4px); opacity: .45; } }
-.context-meter-row { display: flex; justify-content: flex-end; margin: 0 16px 4px; }
+.context-meter-row { display: flex; justify-content: flex-end; margin: 0 16px; }
 .context-ring { display: inline-flex; color: var(--ink-2); }
 /* Dock composer: terminal-like prompt line with a compact status row beneath it. */
 .composer-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-2); color: var(--ink-3); font: var(--fs-sm) var(--font-ui); }

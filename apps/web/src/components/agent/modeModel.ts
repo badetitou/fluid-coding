@@ -8,7 +8,7 @@ export type DockMode = 'auto' | 'ask' | 'task';
 
 /** Shown left to right: auto · Ask · Create a task. */
 export const DOCK_MODES: ReadonlyArray<{ id: DockMode; label: string }> = [
-  { id: 'auto', label: 'auto' },
+  { id: 'auto', label: 'Auto' },
   { id: 'ask', label: 'Ask' },
   { id: 'task', label: 'Create a task' },
 ];
