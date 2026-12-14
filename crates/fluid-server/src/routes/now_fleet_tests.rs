@@ -42,6 +42,22 @@ fn the_fleet_names_the_model_of_the_last_turn_else_the_provider() {
 }
 
 #[test]
+fn the_fleet_carries_an_additive_cost_for_the_last_settled_turn() {
+    let priced =
+        fleet_session("priced", false, false).with_costs(&fluid_core::PriceTable::builtin());
+    let mut bare = fleet_session("bare", false, false);
+    bare.turns.last_mut().expect("turn").cost = None;
+    let mut pending = fleet_session("pending", true, false);
+    pending.turns.last_mut().expect("turn").cost = None;
+    let fleet = super::fleet(&[priced, bare, pending], &[]);
+    let cost = fleet.items[0].cost.as_ref().expect("a priced agent");
+    assert_eq!(cost.currency, "USD");
+    assert!((cost.amount - 0.00894).abs() < 1e-9);
+    assert!(fleet.items[1].cost.is_none());
+    assert!(fleet.items[2].cost.is_none());
+}
+
+#[test]
 fn an_applied_patch_stops_the_fleet_entry_waiting() {
     let sessions = [session_with_patch()];
     let patches = [patch("edit-1", "local:12")];

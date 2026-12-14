@@ -33,6 +33,7 @@ mod marketplace;
 mod model_service;
 mod pairing;
 mod plugin_registry;
+mod prices;
 mod process_path;
 mod process_plugin;
 mod process_spawn;

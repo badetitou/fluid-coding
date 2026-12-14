@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ChatSession, RUN_FAILED_PREFIX};
+use crate::{ChatSession, RUN_FAILED_PREFIX, TaskCost};
 
 /// Where a chat stands, from its last turn. A turn still writing is `running`; a turn the run
 /// settled with an error is `failed`; any other settled turn is `finished`.
@@ -26,11 +26,14 @@ pub struct TaskChat {
     pub turn_count: usize,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskChats {
     #[serde(default)]
     pub chats: Vec<TaskChat>,
+    /// Additive estimate of the task's settled turns (#376). Absent when no turn was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<TaskCost>,
 }
 
 impl TaskChatStatus {
@@ -64,7 +67,7 @@ pub fn chats_for_task(sessions: &[ChatSession], task_key: &str) -> TaskChats {
             turn_count: session.turns.len(),
         })
         .collect();
-    TaskChats { chats }
+    TaskChats { chats, cost: None }
 }
 
 #[cfg(test)]
@@ -98,6 +101,7 @@ mod tests {
                 usage: None,
                 started_at: None,
                 ended_at: None,
+                cost: None,
             }],
         }
     }
@@ -151,5 +155,9 @@ mod tests {
             serde_json::from_str::<TaskChats>(&back).expect("round trip"),
             parsed
         );
+        let cost = parsed.cost.expect("a task estimate in the fixture");
+        assert_eq!(cost.total.currency, "USD");
+        assert_eq!((cost.priced_turns, cost.unpriced_turns), (3, 1));
+        assert!((cost.total.amount - 0.0234).abs() < 1e-9);
     }
 }

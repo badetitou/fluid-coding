@@ -34,6 +34,7 @@ fn turn(prompt: &str, tools: Vec<ToolActivity>) -> ChatTurn {
         usage: None,
         started_at: None,
         ended_at: None,
+        cost: None,
     }
 }
 

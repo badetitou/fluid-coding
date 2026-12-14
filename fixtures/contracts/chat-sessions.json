@@ -19,6 +19,7 @@
         "usage": { "input": 1200, "output": 340, "cacheRead": 800 },
         "startedAt": "2026-11-25T10:01:00Z",
         "endedAt": "2026-11-25T10:05:00Z",
+        "cost": { "currency": "USD", "amount": 0.00894 },
         "tools": [
           {
             "id": "toolu_1",

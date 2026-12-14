@@ -16,7 +16,7 @@ use tower::ServiceExt;
 use crate::AppState;
 
 /// Route tests must not read `FLUID_*` overrides: setup tests deliberately change those in parallel.
-fn workspace() -> PathBuf {
+pub(crate) fn workspace() -> PathBuf {
     static WORKSPACE: OnceLock<PathBuf> = OnceLock::new();
     WORKSPACE
         .get_or_init(|| {

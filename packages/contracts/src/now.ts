@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { costSchema } from './cost';
 import { taskStatusSchema } from './tasks';
 import { trustModeSchema } from './trust';
 
@@ -36,6 +37,8 @@ export const fleetAgentSchema = z.object({
   runState: fleetRunStateSchema,
   questionPending: z.boolean(),
   lastActivityAt: z.string(),
+  /** Additive estimate of the last settled turn; absent when it cannot be priced (#376). */
+  cost: costSchema.optional(),
 });
 
 export const nowCurrentTaskSchema = z.object({
