@@ -15,7 +15,8 @@ pub(crate) struct FleetAgent {
     pub session_id: String,
     pub task_key: String,
     pub title: String,
-    /// The agent the conversation runs on (the session records no finer model name).
+    /// The model requested for the last turn (possibly an alias, not confirmed by the provider); the
+    /// provider name when no turn recorded one.
     pub model: String,
     /// `waiting` also covers a latest turn whose proposed patch is still pending review.
     pub run_state: ChatRunState,
@@ -45,7 +46,11 @@ pub(super) fn fleet(sessions: &[ChatSession], pending: &[&PatchProposal]) -> Que
                 session_id: session.id.clone(),
                 task_key: session.task_key.clone(),
                 title: session.title.clone(),
-                model: session.agent.clone(),
+                model: session
+                    .turns
+                    .last()
+                    .and_then(|turn| turn.model.clone())
+                    .unwrap_or_else(|| session.agent.clone()),
                 run_state,
                 question_pending,
                 last_activity_at: session.updated_at.clone(),

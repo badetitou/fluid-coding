@@ -135,6 +135,9 @@ impl ChatSessionStore {
             attachments: request.attachments.clone(),
             context: None,
             model: request.model.clone(),
+            usage: None,
+            started_at: None,
+            ended_at: None,
         };
         // A follow-up message continues the stored conversation: its earlier turns stay on disk.
         let session = if path.exists() {
@@ -302,6 +305,9 @@ impl ChatSessionStore {
             attachments: request.attachments.clone(),
             context,
             model: model.or_else(|| request.model.clone()),
+            usage: None,
+            started_at: None,
+            ended_at: None,
         };
         let mut session = if path.exists() {
             self.read_path(&path)?
@@ -364,7 +370,7 @@ impl ChatSessionStore {
         Ok(removed)
     }
 
-    fn path(&self, id: &str) -> Result<PathBuf, ChatSessionError> {
+    pub(crate) fn path(&self, id: &str) -> Result<PathBuf, ChatSessionError> {
         if id.is_empty()
             || id.len() > 80
             || !id
@@ -378,7 +384,7 @@ impl ChatSessionStore {
 
     /// Reads one stored conversation. A legacy trust (`propose`, `edit`) becomes `task` with a
     /// warning, so one old file cannot make every conversation list fail (see ADR-0058, decision 6).
-    fn read_path(&self, path: &Path) -> Result<ChatSession, ChatSessionError> {
+    pub(crate) fn read_path(&self, path: &Path) -> Result<ChatSession, ChatSessionError> {
         let text = fs::read_to_string(path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 ChatSessionError::NotFound(
@@ -399,7 +405,7 @@ impl ChatSessionStore {
         serde_json::from_value(raw).map_err(|error| ChatSessionError::Json(error.to_string()))
     }
 
-    fn write(&self, session: &ChatSession) -> Result<(), ChatSessionError> {
+    pub(crate) fn write(&self, session: &ChatSession) -> Result<(), ChatSessionError> {
         fs::create_dir_all(&self.root).map_err(io_error)?;
         let path = self.path(&session.id)?;
         let nanos = SystemTime::now()

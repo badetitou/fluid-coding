@@ -149,6 +149,21 @@ describe('chat sessions fixture', () => {
     expect(sessions[0]?.trust).toBe('task');
   });
 
+  it('carries usage, times and model on a settled turn, and omits them on an old one', () => {
+    const [session] = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
+    const turn = session?.turns[0];
+    expect(turn?.usage).toEqual({ input: 1200, output: 340, cacheRead: 800 });
+    expect(turn?.startedAt).toBe('2026-11-25T10:01:00Z');
+    expect(turn?.endedAt).toBe('2026-11-25T10:05:00Z');
+    expect(turn?.model).toBe('claude-sonnet-5-5');
+    const old = chatSessionSchema.parse({
+      id: 'c', title: 't', createdAt: 'x', updatedAt: 'x', taskKey: 'k', agent: 'a', trust: 'task',
+      turns: [{ prompt: 'p', agentSession: 's', messages: [], patches: [], narrative: null, createdAt: 'x' }],
+    });
+    expect(old.turns[0]?.usage).toBeUndefined();
+    expect(old.turns[0]?.endedAt).toBeUndefined();
+  });
+
   it('parses the shared summary list with its running flag and run state', () => {
     const summaries = chatSessionListSchema.parse(loadFixture('chat-session-summaries.json'));
     expect(summaries.map((item) => item.running)).toEqual([true, true, false, false, false]);

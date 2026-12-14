@@ -81,6 +81,9 @@ pub(super) fn seed_chat(root: &Path, id: &str, task_key: &str, agent_session: &s
             attachments: Vec::new(),
             context: None,
             model: None,
+            usage: None,
+            started_at: None,
+            ended_at: None,
         }],
     };
     fs::write(path, serde_json::to_string(&chat).expect("serialize chat")).expect("write chat");

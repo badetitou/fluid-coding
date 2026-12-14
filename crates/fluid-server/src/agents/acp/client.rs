@@ -179,8 +179,8 @@ pub(super) async fn converse(
             for event in held {
                 main.emit(event);
             }
-            if let Some(usage) = &response.usage {
-                main.emit(super::update::usage_event(usage));
+            if let Some(event) = response.usage.as_ref().and_then(super::update::usage_event) {
+                main.emit(event);
             }
             Ok(Turn {
                 stop: response.stop_reason,

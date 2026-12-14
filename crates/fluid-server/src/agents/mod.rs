@@ -113,6 +113,7 @@ pub(crate) async fn settle_background_run(
     let progress = Arc::new(ChannelProgress(sender));
     record_model(&state, &conversation_id, &agent.manifest().id, &request).await;
     let started_ms = run_span::now_ms();
+    let started_at = crate::time::now_iso();
     let outcome = agent
         .run_with_progress(&request, progress.clone())
         .await
@@ -139,12 +140,13 @@ pub(crate) async fn settle_background_run(
         provider: &provider,
         start_ms: started_ms,
         end_ms: run_span::now_ms(),
-        usage,
+        usage: usage.clone(),
         error: outcome.as_ref().err().map(String::as_str),
         member: None,
     };
     record_run_span(&state, &record).await;
-    let now = crate::time::now_iso();
+    let ended_at = crate::time::now_iso();
+    let now = ended_at.clone();
     // A run in a task's worktree is the task's work: once it is saved, the task waits for review.
     let task_run = root.is_some() && !request.task_key.is_empty();
     match outcome {
@@ -152,13 +154,20 @@ pub(crate) async fn settle_background_run(
             // The session keeps the plugin id it started with: the agent's own self-reported name
             // ("implementer", "local:2") would change the card's label after the run settles.
             let agent_id = agent.manifest().id;
-            if record_run(&state, &agent_id, &request, &mut response, root)
-                .await
-                .is_err()
-            {
+            let saved = record_run(&state, &agent_id, &request, &mut response, root).await;
+            if saved.is_err() {
                 let failure = "the run finished but could not be saved";
                 settle_failure(&state, &conversation_id, failure, &now).await;
-            } else if task_run {
+            }
+            // Stamped before any post-processing (opening a review can take seconds), so the
+            // measures cover the run alone and land before a next turn can start.
+            let measure = TurnMeasure {
+                usage,
+                started_at: &started_at,
+                ended_at: &ended_at,
+            };
+            stamp_turn(&state, &conversation_id, measure).await;
+            if saved.is_ok() && task_run {
                 let moved = crate::routes::mark_in_review(&state, &request.task_key).await;
                 if moved.is_err() {
                     tracing::warn!(%conversation_id, "could not move the task to review");
@@ -167,7 +176,34 @@ pub(crate) async fn settle_background_run(
                 }
             }
         }
-        Err(error) => settle_failure(&state, &conversation_id, &error, &now).await,
+        Err(error) => {
+            settle_failure(&state, &conversation_id, &error, &now).await;
+            let measure = TurnMeasure {
+                usage,
+                started_at: &started_at,
+                ended_at: &ended_at,
+            };
+            stamp_turn(&state, &conversation_id, measure).await;
+        }
+    }
+}
+
+struct TurnMeasure<'a> {
+    usage: Option<fluid_core::session_graph::TokenUsage>,
+    started_at: &'a str,
+    ended_at: &'a str,
+}
+
+/// Stamps the turn a run just settled with what the run measured (#369).
+async fn stamp_turn(state: &crate::AppState, conversation_id: &str, measure: TurnMeasure<'_>) {
+    let stamped = state.inner.chat_sessions.lock().await.set_turn_measure(
+        conversation_id,
+        measure.usage,
+        measure.started_at,
+        measure.ended_at,
+    );
+    if let Err(error) = stamped {
+        tracing::warn!(%conversation_id, %error, "could not record the turn's usage");
     }
 }
 

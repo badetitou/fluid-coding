@@ -4,8 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentResponse, AttachmentRef, ChatRunState, PatchProposal, RunStep, ToolCounts, TrustMode,
-    run_steps, tool_counts,
+    AgentResponse, AttachmentRef, ChatRunState, PatchProposal, RunStep, TokenUsage, ToolCounts,
+    TrustMode, run_steps, tool_counts,
 };
 
 /// Opens the message of a turn a failed run settled with, so a chat's status can tell it apart.
@@ -35,10 +35,21 @@ pub struct ChatTurn {
     /// agent reports none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextUsage>,
-    /// The model the run asked for (the chat's choice, else the provider's saved one). Absent when
+    /// The model requested for the run (the chat's choice, else the provider's saved one; possibly an
+    /// alias such as `sonnet`, not an id the provider confirmed). Absent when
     /// the provider ran on its own default, or for a turn stored before it was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Tokens the settled run used, as the agent's final result reported them (#369). Absent when
+    /// the agent reports none, while the run is pending, and for a turn stored before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<TokenUsage>,
+    /// RFC 3339 time the run started (whole seconds). Absent for a turn stored before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    /// RFC 3339 time the run ended (whole seconds), before any follow-up work; failed runs included. Absent while pending and for old turns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
 }
 
 /// How full the agent's context is: `used` tokens out of a window of `size` tokens.
@@ -367,6 +378,9 @@ mod tests {
             attachments: Vec::new(),
             context: None,
             model: None,
+            usage: None,
+            started_at: None,
+            ended_at: None,
         }
     }
 
@@ -449,5 +463,9 @@ mod tests {
             .expect("a question on a tool call");
         assert_eq!(question.id, "frm_push");
         assert_eq!(question.items[0].options[0].label, "Yes");
+        let turn = &sessions[0].turns[0];
+        assert_eq!(turn.model.as_deref(), Some("claude-sonnet-5-5"));
+        assert_eq!(turn.usage.as_ref().map(|usage| usage.cache_read), Some(800));
+        assert_eq!(turn.ended_at.as_deref(), Some("2026-11-25T10:05:00Z"));
     }
 }

@@ -176,13 +176,15 @@ fn merge(call: &mut ToolCall, fields: &ToolCallUpdateFields) {
     }
 }
 
-/// Token usage the agent reports at the end of a turn (`PromptResponse.usage`).
-pub(super) fn usage_event(usage: &Usage) -> AgentEvent {
-    AgentEvent::Usage(fluid_core::TokenUsage {
+/// Token usage the agent reports at the end of a turn (`PromptResponse.usage`). A report with no
+/// tokens at all says nothing, so it gives no event rather than a stored zero (#369).
+pub(super) fn usage_event(usage: &Usage) -> Option<AgentEvent> {
+    let tokens = fluid_core::TokenUsage {
         input: usage.input_tokens,
         output: usage.output_tokens,
         cache_read: usage.cached_read_tokens.unwrap_or(0),
-    })
+    };
+    (tokens != fluid_core::TokenUsage::default()).then_some(AgentEvent::Usage(tokens))
 }
 
 /// The name the dock shows for a call: the ACP kind for the standard kinds, otherwise the agent's own.
