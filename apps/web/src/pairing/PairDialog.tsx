@@ -25,9 +25,9 @@ export function PairDialog({ onClose }: PairDialogProps) {
       <DialogContent
         showCloseButton={false}
         aria-busy={loading}
-        className="max-h-[calc(100dvh-2rem)] max-w-[min(440px,calc(100vw-2rem))] overflow-y-auto sm:max-w-[440px]"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-[min(440px,calc(100vw-2rem))] min-w-0 overflow-y-auto sm:max-w-[440px]"
       >
-        <DialogHeader>
+        <DialogHeader className="min-w-0">
           <DialogTitle>Pair other device</DialogTitle>
           <DialogDescription className="sr-only">
             Scan the QR code with your phone to open this app on it.
@@ -50,7 +50,7 @@ export function PairDialog({ onClose }: PairDialogProps) {
         {status && (offer || status.devices.length > 0) ? (
           <PairDevices devices={status.devices} onRevoke={revoke} />
         ) : null}
-        <DialogFooter className="flex-wrap">
+        <DialogFooter className="min-w-0 flex-wrap [overflow-wrap:anywhere]">
           {error && !offer ? (
             <Button type="button" variant="outline" size="sm" onClick={newCode}>
               Try again
