@@ -62,6 +62,9 @@ pub struct TaskPatch {
     /// Set or clear the autowork queue flag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autowork: Option<bool>,
+    /// Set the parent orchestration (`off` or `stacked`, ADR-0083).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orchestration: Option<super::orchestration_setting::Orchestration>,
 }
 
 #[cfg(test)]

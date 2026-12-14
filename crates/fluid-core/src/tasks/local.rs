@@ -84,6 +84,11 @@ pub fn parse_local_issue(text: &str) -> Result<ParsedIssue, TaskError> {
             .get("autowork")
             .and_then(Option::as_deref)
             .is_some_and(|value| matches!(value.trim(), "true" | "yes" | "1")),
+        orchestration: meta
+            .get("orchestration")
+            .and_then(Option::as_deref)
+            .map(super::orchestration_setting::Orchestration::parse)
+            .unwrap_or_default(),
         created_at,
         updated_at,
         links: super::model::TaskLinks {
@@ -125,6 +130,10 @@ pub fn serialize_local_markdown(task: &Task) -> String {
             } else {
                 None
             },
+        ),
+        kv(
+            "orchestration",
+            (!task.orchestration.is_off()).then(|| task.orchestration.frontmatter().to_string()),
         ),
         kv("created", Some(task.created_at.clone())),
         kv("updated", Some(task.updated_at.clone())),

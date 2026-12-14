@@ -37,6 +37,10 @@ function baseNotice(response: TaskDropResponse): string | null {
   switch (response.action) {
     case 'start':
       return `Agent run started on ${response.started?.branch ?? response.task.key} in an isolated worktree.`;
+    case 'orchestrate':
+      return response.orchestration?.child
+        ? `Started sub-task ${response.orchestration.child} of ${response.task.key} on its own branch.`
+        : (response.orchestration?.message ?? `Nothing to start for ${response.task.key}.`);
     case 'review':
       return `Opened ${response.reviewBranch ?? response.task.key} in Changes.`;
     case 'merge':
