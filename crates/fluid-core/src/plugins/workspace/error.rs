@@ -151,6 +151,8 @@ impl From<GitError> for BranchListError {
 #[derive(Debug)]
 pub enum IssueCleanupError {
     NoActiveRepo,
+    /// No Workspace plugin is bound, so git cannot be asked.
+    WorkspaceUnbound,
     /// The base branch does not exist, so whether the issue's branch is merged cannot be checked.
     MissingBase(String),
     Git(GitError),
@@ -160,6 +162,7 @@ impl fmt::Display for IssueCleanupError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoActiveRepo => write!(formatter, "no active repo to clean up a branch in"),
+            Self::WorkspaceUnbound => write!(formatter, "no Workspace plugin is bound"),
             Self::MissingBase(base) => write!(formatter, "base branch `{base}` does not exist"),
             Self::Git(error) => write!(formatter, "git failed: {error}"),
         }

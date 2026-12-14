@@ -11,8 +11,10 @@ import {
   taskProviderManifestSchema,
   taskQuery as taskQueryString,
   startTaskResponseSchema,
+  archiveTaskResponseSchema,
   taskSchema,
   taskWarningSchema,
+  type ArchiveTaskResponse,
   type StartTaskResponse,
   type Task,
   type TaskBrief,
@@ -155,15 +157,15 @@ export const api = {
     );
   },
   /** Local tasks are archived, forge issues are closed on the forge; failures reject. */
-  archiveTask(key: string): Promise<Task> {
+  archiveTask(key: string): Promise<ArchiveTaskResponse> {
     if (apiMode === 'mock') {
       const task = mockTasks.find((item) => item.key === key);
       if (!task) return Promise.reject(new Error(`unknown task ${key}`));
       task.status = task.source === 'local' ? 'archived' : 'done';
-      return Promise.resolve(taskSchema.parse(task));
+      return Promise.resolve({ task: taskSchema.parse(task), branchCleanup: null });
     }
-    return sendJson<Task>(`/tasks/${taskPath(key)}/archive`, 'POST', {}).then((value) =>
-      taskSchema.parse(value),
+    return sendJson<ArchiveTaskResponse>(`/tasks/${taskPath(key)}/archive`, 'POST', {}).then(
+      (value) => archiveTaskResponseSchema.parse(value),
     );
   },
   restoreTask(key: string): Promise<Task> {
@@ -179,7 +181,7 @@ export const api = {
   },
   /** Removes a local task's worktree and branch and archives the task; failures reject. */
   discardTask(key: string): Promise<Task> {
-    if (apiMode === 'mock') return api.archiveTask(key);
+    if (apiMode === 'mock') return api.archiveTask(key).then((done) => done.task);
     return sendJson<Task>(`/tasks/${taskPath(key)}/discard`, 'POST', {}).then((value) =>
       taskSchema.parse(value),
     );
