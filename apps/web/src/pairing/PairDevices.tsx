@@ -17,15 +17,16 @@ export function PairDevices({ devices, onRevoke }: PairDevicesProps) {
       ) : (
         <ul className="m-0 grid list-none gap-1.5 p-0">
           {rows.map((row) => (
-            <li key={row.id} className="flex items-center justify-between gap-2.5">
+            <li key={row.id} className="flex min-w-0 items-center justify-between gap-2.5">
               <span className="grid min-w-0 text-sm">
-                <strong className="break-words">{row.label}</strong>
-                <small className="break-words text-muted-foreground">{row.pairedLabel}</small>
+                <strong className="break-words [overflow-wrap:anywhere]">{row.label}</strong>
+                <small className="break-words text-muted-foreground [overflow-wrap:anywhere]">{row.pairedLabel}</small>
               </span>
               <Button
                 type="button"
                 variant="destructive"
                 size="xs"
+                className="shrink-0"
                 aria-label={`Revoke ${row.label}`}
                 onClick={() => onRevoke(row.id)}
               >

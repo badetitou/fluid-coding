@@ -39,17 +39,17 @@ export function PairPage() {
   }, []);
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-[420px] content-center justify-items-start gap-2 p-6 text-foreground">
+    <main className="mx-auto grid min-h-dvh w-full max-w-[420px] min-w-0 box-border content-center justify-items-start gap-2 p-6 text-foreground">
       {failure ? (
         <>
           <h1 className="m-0 text-xl">Could not pair</h1>
-          <p className="m-0 break-words text-destructive" role="alert">{failure}</p>
+          <p className="m-0 min-w-0 break-words text-destructive [overflow-wrap:anywhere]" role="alert">{failure}</p>
           {retryable && token.current ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => token.current && redeem(token.current)}>
+            <Button type="button" variant="outline" size="sm" className="max-w-full whitespace-normal" onClick={() => token.current && redeem(token.current)}>
               Try again
             </Button>
           ) : null}
-          <p className="m-0 text-sm break-words text-muted-foreground">Open Pair other device on the computer, then scan the new QR code.</p>
+          <p className="m-0 min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">Open Pair other device on the computer, then scan the new QR code.</p>
         </>
       ) : (
         <p className="m-0 text-muted-foreground" role="status">Pairing with your computer…</p>

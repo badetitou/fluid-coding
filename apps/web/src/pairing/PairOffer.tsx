@@ -9,18 +9,18 @@ interface PairOfferProps {
   onNewCode: () => void;
 }
 
-const note = 'm-0 self-stretch text-sm text-muted-foreground';
+const note = 'm-0 min-w-0 self-stretch text-sm text-muted-foreground [overflow-wrap:anywhere]';
 const url =
-  'self-stretch rounded-md border border-line-soft bg-background px-2 py-1.5 font-mono text-sm break-words select-all';
+  'min-w-0 self-stretch rounded-md border border-line-soft bg-background px-2 py-1.5 font-mono text-sm break-words [overflow-wrap:anywhere] select-all';
 
 /** QR, URL, certificate fingerprint and live countdown for the current one-time code. */
 export function PairOfferView({ offer, now, onNewCode }: PairOfferProps) {
   const left = countdown(offer.expiresAt, now);
   return (
-    <div className="grid justify-items-center gap-2">
-      <div className="relative box-content size-[200px] rounded-md bg-[var(--qr-bg)] p-1.5">
+    <div className="grid w-full min-w-0 justify-items-center gap-2">
+      <div className="relative size-[200px] max-w-full rounded-md bg-[var(--qr-bg)] p-1.5">
         <img
-          className={cn('block size-[200px] transition-opacity', left.expired && 'opacity-10')}
+          className={cn('block size-full transition-opacity', left.expired && 'opacity-10')}
           src={qrDataUrl(offer.qrSvg)}
           alt={`QR code to open ${offer.address} on your phone`}
           width={200}
@@ -37,7 +37,7 @@ export function PairOfferView({ offer, now, onNewCode }: PairOfferProps) {
           </Button>
         ) : null}
       </div>
-      <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground tabular-nums" role="timer" aria-live="off">
+      <p className="m-0 flex min-w-0 flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground tabular-nums" role="timer" aria-live="off">
         {left.expired ? 'This code expired.' : `Code valid for ${left.label}`}
         {left.expired ? null : (
           <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={onNewCode}>

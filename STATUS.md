@@ -116,7 +116,8 @@ Known gaps and follow-ups from the R1 to R4h pull requests.
   "Historical" banner.
 - **Not verified by hand**: the R1 to R4h pull requests were checked by tests, the build and scripted curl
   runs against a built server. The installed `.app` walkthrough, pairing on a physical phone and a real
-  Claude or Codex run are still to do.
+  Claude or Codex run are still to do. The narrow-window Pair dialog and `/pair` layouts were checked by
+  hand in the web shell at 320px and at a phone-sized viewport (#384).
 - GitLab token refresh is not persisted; local task writes, forge pagination and retroactive trace import
   from `opencode.db` or Claude `.jsonl` are not done.
 
