@@ -110,28 +110,59 @@ fn a_runaway_list_is_cut_and_counted() {
     assert_eq!(parsed.malformed, 10);
 }
 
-/// Each of these cost seconds to minutes with a scan to the end of the text from every opener (80 KB of
-/// `{` took 20 s). The bound is generous for a debug build on a slow machine; it still catches a regression.
-#[test]
-fn hostile_text_is_read_in_linear_time() {
-    let start = std::time::Instant::now();
-    for hostile in [
-        "{".repeat(100_000),
-        "[".repeat(100_000),
-        format!("{}{}", "[".repeat(100), "1,".repeat(100_000)),
-        "[{".repeat(50_000),
-        format!("{}{}", r#"{"a":"#.repeat(20_000), "1"),
-    ] {
+/// Time `parse_answer` on `text`: one warm-up run, then the best (minimum) of `RUNS`. The minimum filters out
+/// stalls from a loaded machine; a real slowdown of the code shows in every run.
+fn best_of_runs(text: &str) -> std::time::Duration {
+    const RUNS: usize = 3;
+    let read = || {
         assert!(matches!(
-            parse_answer(&hostile),
+            parse_answer(text),
             Err(AiReviewError::UnparseableAnswer(_))
         ));
+    };
+    read();
+    (0..RUNS)
+        .map(|_| {
+            let started = std::time::Instant::now();
+            read();
+            started.elapsed()
+        })
+        .min()
+        .unwrap_or_default()
+}
+
+/// Each of these cost seconds to minutes with a scan to the end of the text from every opener (80 KB of `{`
+/// took 20 s). The test checks growth, not speed: each family is read at size `N` and at `2N`, and the time
+/// at `2N` must stay within `K` times the time at `N`. Linear code gives a ratio near 2, quadratic code near
+/// 4 or more; `K = 3.5` sits between them. A slow machine slows both sizes alike, so the ratio holds where an
+/// absolute bound would flake. `FLOOR` stops a near-zero time at `n` from making the ratio noisy. Do not
+/// turn this back into an absolute wall-clock threshold.
+#[test]
+fn hostile_text_is_read_in_linear_time() {
+    /// `K` as tenths, to compare durations without floats.
+    const K_TENTHS: u32 = 35;
+    const FLOOR: std::time::Duration = std::time::Duration::from_millis(1);
+    // `candidates` stops after `MAX_STARTS` tries, so growth is only visible below that cap: `2 * N` stays under it.
+    const N: usize = 2_500;
+    type Family = (&'static str, fn(usize) -> String);
+    let families: [Family; 5] = [
+        ("{", |n| "{".repeat(n)),
+        ("[", |n| "[".repeat(n)),
+        ("[ then 1,", |n| {
+            format!("{}{}", "[".repeat(100), "1,".repeat(5 * n))
+        }),
+        ("[{", |n| "[{".repeat(n)),
+        ("{\"a\":", |n| format!("{}1", r#"{"a":"#.repeat(n))),
+    ];
+    for (name, build) in families {
+        let small = best_of_runs(&build(N)).max(FLOOR);
+        let large = best_of_runs(&build(2 * N));
+        assert!(
+            large * 10 <= small * K_TENTHS,
+            "{name}: size {N} took {small:?}, size {} took {large:?}: growth is not linear",
+            2 * N
+        );
     }
-    assert!(
-        start.elapsed() < std::time::Duration::from_secs(10),
-        "took {:?}",
-        start.elapsed()
-    );
 }
 
 #[test]
