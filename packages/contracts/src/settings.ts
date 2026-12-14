@@ -82,6 +82,8 @@ export const generalSettingsViewSchema = z.object({
   captureGenAiContent: z.boolean().default(false),
   // Asks before the branch selector deletes a branch and its worktree; on unless the user opts out.
   confirmBranchDelete: z.boolean().default(true),
+  // Removes an issue's worktree and merged branch when its forge issue closes; on by default (#391).
+  cleanupClosedIssueBranches: z.boolean().default(true),
   // Older servers omit it; the Changes view keeps its historical flat list.
   changesViewMode: changesViewModeSchema.default('list'),
   // Older servers omit it; no entry means the built-in plugins serve every provider.
@@ -102,6 +104,7 @@ export const generalSettingsPatchSchema = z.object({
   sessionTracing: z.boolean().optional(),
   captureGenAiContent: z.boolean().optional(),
   confirmBranchDelete: z.boolean().optional(),
+  cleanupClosedIssueBranches: z.boolean().optional(),
   changesViewMode: changesViewModeSchema.optional(),
   // Forge plugin per provider; null returns the provider to its built-in plugin.
   forgePlugins: z.partialRecord(forgeKindSchema, z.string().nullable()).optional(),

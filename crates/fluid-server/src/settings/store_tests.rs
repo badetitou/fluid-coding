@@ -66,6 +66,7 @@ fn write_creates_the_home_and_round_trips() {
         session_tracing: true,
         capture_gen_ai_content: false,
         confirm_branch_delete: true,
+        cleanup_closed_issue_branches: true,
         changes_view_mode: ChangesViewMode::Tree,
         forge_plugins: Default::default(),
         model_choices: BTreeMap::new(),

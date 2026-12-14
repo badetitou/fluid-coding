@@ -72,6 +72,7 @@ const initialGeneral = generalSettingsViewSchema.parse({
   effectiveCommand: 'claude-agent-acp',
   railPosition: 'left',
   changesViewMode: 'list',
+  cleanupClosedIssueBranches: true,
   // Only the built-ins serve the demo, so the forge plugin picker stays hidden.
   forgePlugins: [
     {

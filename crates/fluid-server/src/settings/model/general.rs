@@ -67,6 +67,10 @@ pub struct GeneralSettings {
     /// Ask before deleting a branch and its worktree from the branch selector. On by default.
     #[serde(default = "default_true")]
     pub confirm_branch_delete: bool,
+    /// Remove an issue's worktree and merged local branch when its forge issue is closed (#391).
+    /// On by default; an unmerged branch or a dirty worktree is always kept.
+    #[serde(default = "default_true")]
+    pub cleanup_closed_issue_branches: bool,
     /// Flat file list or the tree shaped by `fluid-core`. The list stays the default.
     #[serde(default)]
     pub changes_view_mode: ChangesViewMode,
@@ -107,6 +111,7 @@ impl Default for GeneralSettings {
             session_tracing: true,
             capture_gen_ai_content: false,
             confirm_branch_delete: true,
+            cleanup_closed_issue_branches: true,
             changes_view_mode: ChangesViewMode::List,
             forge_plugins: BTreeMap::new(),
         }
@@ -159,6 +164,7 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     settings.session_tracing = value.session_tracing;
     settings.capture_gen_ai_content = value.capture_gen_ai_content;
     settings.confirm_branch_delete = value.confirm_branch_delete;
+    settings.cleanup_closed_issue_branches = value.cleanup_closed_issue_branches;
     settings.changes_view_mode = value.changes_view_mode;
     // Whether the plugin is installed is the registry's question, answered at use.
     settings.forge_plugins = sanitize_forge_plugins(value.forge_plugins);
@@ -198,6 +204,7 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves the branch-delete confirmation at its current value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm_branch_delete: Option<bool>,
+    pub cleanup_closed_issue_branches: Option<bool>,
     /// An absent field leaves the Changes view mode untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes_view_mode: Option<ChangesViewMode>,
@@ -275,6 +282,9 @@ pub fn apply_patch(
     }
     if let Some(enabled) = patch.confirm_branch_delete {
         settings.confirm_branch_delete = enabled;
+    }
+    if let Some(enabled) = patch.cleanup_closed_issue_branches {
+        settings.cleanup_closed_issue_branches = enabled;
     }
     if let Some(mode) = patch.changes_view_mode {
         settings.changes_view_mode = mode;
