@@ -19,6 +19,7 @@ import { GitHubConnect } from '../components/GitHubConnect';
 import { TaskDetail } from '../components/TaskDetail';
 import { TaskRefreshButton, TaskRefreshStatus } from '../components/TaskRefresh';
 import { TaskWarnings } from '../components/TaskWarnings';
+import { useBoardTarget } from '../hooks/useBoardTarget';
 import { useReviewTask } from '../hooks/useReviewTask';
 import { useTaskChecks } from '../hooks/useTaskChecks';
 import { useTaskDrop } from '../hooks/useTaskDrop';
@@ -47,6 +48,7 @@ export function TasksPage() {
     refreshState: board.refreshState,
     refresh: board.refresh,
   });
+  useBoardTarget({ tasks: board.allTasks, loading: board.refreshState.loading, select, refresh: board.refresh });
   const failure = drop.error ?? board.error;
   // Each card button runs the same action as dropping the card on that column (#98).
   const actions: TaskCardActions = {

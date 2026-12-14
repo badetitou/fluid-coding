@@ -27,7 +27,14 @@ describe('firstAction', () => {
     expect(firstAction(now)).toEqual({ path: '/board', dock: { kind: 'conversation', conversationId: 's1' } });
   });
 
-  it('opens a patch on its branch, encoded', () => {
+  it('opens a patch on its task in Review, encoded', () => {
+    const now = withNeeds([
+      { kind: 'patch', patchId: 'p1', taskKey: 'owner/repo#1', summary: 's', fileCount: 1, unblocks: 0, since: null },
+    ]);
+    expect(firstAction(now)).toEqual({ path: '/review/changes?task=owner%2Frepo%231', dock: null });
+  });
+
+  it('prefers the branch of the patch when toReview knows it, encoded', () => {
     const now = withNeeds(
       [{ kind: 'patch', patchId: 'p1', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null }],
       [{ id: 'p1', taskKey: 'local:1', branch: 'feat/a b', summary: 's', fileCount: 1 }],
@@ -35,20 +42,26 @@ describe('firstAction', () => {
     expect(firstAction(now).path).toBe('/review/changes?branch=feat%2Fa%20b');
   });
 
-  it('opens a patch without a known branch on plain changes', () => {
-    const now = withNeeds([
-      { kind: 'patch', patchId: 'gone', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null },
-    ]);
-    expect(firstAction(now)).toEqual({ path: '/review/changes', dock: null });
+  it('does not need the patch in toReview (null branch, beyond the cap)', () => {
+    const now = withNeeds(
+      [{ kind: 'patch', patchId: 'gone', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null }],
+      [{ id: 'gone', taskKey: 'local:1', branch: null, summary: 's', fileCount: 1 }],
+    );
+    expect(firstAction(now).path).toBe('/review/changes?task=local%3A1');
+    const nullBranch = withNeeds(
+      [{ kind: 'patch', patchId: 'p1', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null }],
+      [{ id: 'p1', taskKey: 'local:1', branch: null, summary: 's', fileCount: 1 }],
+    );
+    expect(firstAction(nullBranch).path).toBe('/review/changes?task=local%3A1');
   });
 
-  it('opens a task in review on the Board', () => {
+  it('opens a task in review on its Board card', () => {
     const now = withNeeds([{ kind: 'taskInReview', taskKey: 'local:2', title: 't', unblocks: 0, since: null }]);
-    expect(firstAction(now)).toEqual({ path: '/board', dock: null });
+    expect(firstAction(now)).toEqual({ path: '/board?task=local%3A2', dock: null });
   });
 
   it('uses only the first item', () => {
-    expect(firstAction(mockNow).path).toContain('/review/changes');
+    expect(firstAction(mockNow).path).toBe('/review/changes?branch=12-add-task-tracking');
   });
 });
 
