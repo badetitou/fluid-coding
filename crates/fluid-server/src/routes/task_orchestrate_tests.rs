@@ -121,3 +121,34 @@ async fn a_busy_chain_starts_nothing_and_says_why() {
     assert!(!path.join(".fluid-coding/worktrees").exists());
     fs::remove_dir_all(path).expect("cleanup");
 }
+
+#[tokio::test]
+async fn a_child_after_a_merged_predecessor_starts_on_the_base() {
+    let path = chain_workspace("stacked", "done");
+    let state = AppState::try_new_in(path.clone()).expect("state");
+    let app = crate::app(state.clone());
+    let (status, next) =
+        write_on(&app, Method::POST, "/api/tasks/local%3A1/start", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{next}");
+    assert_eq!(next["branch"], "3-step-3");
+    let session = settled_session(&state, next["conversationId"].as_str().expect("id")).await;
+    assert_eq!(session.task_key, "local:3");
+    assert!(
+        !session.turns[0].prompt.contains("Base:"),
+        "no stacked base"
+    );
+    fs::remove_dir_all(path).expect("cleanup");
+}
+
+#[tokio::test]
+async fn an_open_predecessor_whose_branch_is_gone_fails_with_the_missing_base() {
+    let path = chain_workspace("stacked", "in-review");
+    let state = AppState::try_new_in(path.clone()).expect("state");
+    let app = crate::app(state.clone());
+    let (status, refused) =
+        write_on(&app, Method::POST, "/api/tasks/local%3A1/start", json!({})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    assert!(refused.to_string().contains("2-step-2"), "{refused}");
+    assert!(refused.to_string().contains("does not exist"), "{refused}");
+    fs::remove_dir_all(path).expect("cleanup");
+}

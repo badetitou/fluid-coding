@@ -85,6 +85,8 @@ mod session_parent_tests;
 #[cfg(test)]
 mod session_trace_tests;
 #[cfg(test)]
+mod task_pull_request_stacked_tests;
+#[cfg(test)]
 mod task_tools_tests;
 #[cfg(test)]
 pub(crate) mod test_support;

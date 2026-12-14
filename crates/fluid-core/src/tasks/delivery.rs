@@ -4,8 +4,9 @@
 use super::model::{Task, TaskSource, TaskStatus};
 
 /// Delivery instructions added to the handoff of a GitHub or GitLab task. The agent opens a draft
-/// request; the author marks it ready when the work is ready for review.
-pub fn delivery_instructions(task: &Task) -> Option<String> {
+/// request into `base` (the open predecessor's branch of a stacked child) or, with `None`, the base
+/// branch; the author marks it ready when the work is ready for review.
+pub fn delivery_instructions(task: &Task, base: Option<&str>) -> Option<String> {
     if task.source == TaskSource::Local {
         return None;
     }
@@ -13,10 +14,14 @@ pub fn delivery_instructions(task: &Task) -> Option<String> {
         .number
         .map(|number| format!("Closes #{number}"))
         .unwrap_or_else(|| "Reference the issue".to_string());
+    let target = base.map_or_else(
+        || "the base branch".to_string(),
+        |branch| format!("`{branch}`"),
+    );
     Some(format!(
         "Delivery: as soon as the first step is committed, push the task branch and open a draft \
-         pull request (GitHub: `gh pr create --draft`; GitLab: `glab mr create --draft`) into the base \
-         branch. Title it with the task title and put `{closes}` in the body. Then work step by step: \
+         pull request (GitHub: `gh pr create --draft`; GitLab: `glab mr create --draft`) into {target}. \
+         Title it with the task title and put `{closes}` in the body. Then work step by step: \
          commit each step on the task branch and push after each commit. When every check passes and \
          the work is finished, mark the request ready for review (GitHub: `gh pr ready`; GitLab: \
          `glab mr update --ready`). Report its URL. Never force-push and never push to the base branch."
@@ -71,6 +76,15 @@ mod tests {
             "updatedAt": "2026-01-01T00:00:00Z"
         }))
         .expect("task")
+    }
+
+    #[test]
+    fn delivery_names_the_stacked_base_or_the_base_branch() {
+        let task = forge_task(None);
+        let plain = delivery_instructions(&task, None).expect("delivery");
+        assert!(plain.contains("into the base branch."), "{plain}");
+        let stacked = delivery_instructions(&task, Some("2-step")).expect("delivery");
+        assert!(stacked.contains("into `2-step`."), "{stacked}");
     }
 
     #[test]
