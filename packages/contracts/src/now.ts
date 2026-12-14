@@ -27,7 +27,7 @@ export const nowAgentSchema = z.object({
 /** Where an agent run stands; `waiting` also covers a pending question or a patch awaiting review. */
 export const fleetRunStateSchema = z.enum(['idle', 'running', 'waiting', 'failed']);
 
-/** One chat session of the fleet. `model` is the model id of the last turn, or the provider name when none was recorded. */
+/** One chat session of the fleet. `model` is the model requested for the last turn, or the provider name when none was recorded. */
 export const fleetAgentSchema = z.object({
   sessionId: z.string(),
   taskKey: z.string(),

@@ -120,3 +120,44 @@ fn a_session_file_without_the_new_fields_still_loads() {
     );
     std::fs::remove_dir_all(root).ok();
 }
+
+#[test]
+fn a_turn_started_after_settling_leaves_its_predecessor_measures() {
+    let (store, root) = store();
+    store
+        .start_run("chat-1", "fake", &request(), "2026-12-01T10:00:00Z")
+        .expect("start");
+    store
+        .record(
+            "chat-1",
+            "fake",
+            &request(),
+            &response(),
+            "2026-12-01T10:01:00Z",
+        )
+        .expect("settle");
+    let usage = TokenUsage {
+        input: 1,
+        output: 1,
+        cache_read: 0,
+    };
+    store
+        .set_turn_measure(
+            "chat-1",
+            Some(usage.clone()),
+            "2026-12-01T10:00:00Z",
+            "2026-12-01T10:01:00Z",
+        )
+        .expect("measure");
+    store
+        .start_run("chat-1", "fake", &request(), "2026-12-01T10:02:00Z")
+        .expect("next turn");
+    store
+        .set_turn_measure("chat-1", None, "x", "y")
+        .expect("pending turn skipped");
+    let turns = store.get("chat-1").expect("get").turns;
+    assert_eq!(turns[0].usage, Some(usage));
+    assert_eq!(turns[0].ended_at.as_deref(), Some("2026-12-01T10:01:00Z"));
+    assert_eq!(turns[1].ended_at, None);
+    std::fs::remove_dir_all(root).ok();
+}

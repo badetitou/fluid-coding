@@ -15,7 +15,8 @@ pub(crate) struct FleetAgent {
     pub session_id: String,
     pub task_key: String,
     pub title: String,
-    /// The model id the last turn ran on; the provider name when no turn recorded one.
+    /// The model requested for the last turn (possibly an alias, not confirmed by the provider); the
+    /// provider name when no turn recorded one.
     pub model: String,
     /// `waiting` also covers a latest turn whose proposed patch is still pending review.
     pub run_state: ChatRunState,

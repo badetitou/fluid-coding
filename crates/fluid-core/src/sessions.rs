@@ -35,7 +35,8 @@ pub struct ChatTurn {
     /// agent reports none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextUsage>,
-    /// The model the run asked for (the chat's choice, else the provider's saved one). Absent when
+    /// The model requested for the run (the chat's choice, else the provider's saved one; possibly an
+    /// alias such as `sonnet`, not an id the provider confirmed). Absent when
     /// the provider ran on its own default, or for a turn stored before it was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -43,10 +44,10 @@ pub struct ChatTurn {
     /// the agent reports none, while the run is pending, and for a turn stored before it was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<TokenUsage>,
-    /// RFC 3339 time the run started. Absent for a turn stored before it was recorded.
+    /// RFC 3339 time the run started (whole seconds). Absent for a turn stored before it was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at: Option<String>,
-    /// RFC 3339 time the run settled, failed runs included. Absent while pending and for old turns.
+    /// RFC 3339 time the run ended (whole seconds), before any follow-up work; failed runs included. Absent while pending and for old turns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<String>,
 }

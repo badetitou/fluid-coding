@@ -218,10 +218,19 @@ fn end_of_turn_usage_maps_to_token_usage() {
     .expect("usage");
     assert_eq!(
         usage_event(&usage),
-        AgentEvent::Usage(fluid_core::TokenUsage {
+        Some(AgentEvent::Usage(fluid_core::TokenUsage {
             input: 20,
             output: 10,
             cache_read: 5
-        })
+        }))
     );
+}
+
+#[test]
+fn an_all_zero_usage_report_is_no_usage() {
+    let usage: Usage = serde_json::from_value(serde_json::json!({
+        "totalTokens": 0, "inputTokens": 0, "outputTokens": 0
+    }))
+    .expect("usage");
+    assert_eq!(usage_event(&usage), None);
 }
