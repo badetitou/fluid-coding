@@ -9,8 +9,13 @@ export type RailAction = 'answer' | 'open';
 export interface RailFacts {
   running: number;
   waiting: number;
+  /** A question from an agent waits on the user (a `question` item of the server's `needsYou` list). */
+  asking: boolean;
   first: NeedsYouItem | null;
 }
+
+/** The status bar's words when an agent's question waits for an answer. */
+export const NEEDS_YOU_LABEL = 'an agent needs you';
 
 /** Counts a number for display; above the cap it reads "99+". */
 export function capCount(count: number): string {
@@ -24,10 +29,11 @@ export function truncate(text: string, max = TITLE_MAX): string {
 }
 
 export function railFacts(now: Now | null): RailFacts {
-  if (!now) return { running: 0, waiting: 0, first: null };
+  if (!now) return { running: 0, waiting: 0, asking: false, first: null };
   return {
     running: now.fleet.items.filter((agent) => agent.runState === 'running').length,
     waiting: now.needsYou.count,
+    asking: now.needsYou.items.some((item) => item.kind === 'question'),
     first: now.needsYou.items[0] ?? null,
   };
 }
