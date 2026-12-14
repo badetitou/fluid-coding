@@ -32,6 +32,7 @@ pub(crate) fn capability(operation: ForgeOperation) -> &'static str {
         ForgeOperation::OpenReviews => "forge/openReviews",
         ForgeOperation::CreateReview => "forge/createReview",
         ForgeOperation::MergeReview => "forge/mergeReview",
+        ForgeOperation::RetargetReview => "forge/retargetReview",
         ForgeOperation::LinkedReviews => "forge/linkedReviews",
         ForgeOperation::ListIssues => "forge/listIssues",
         ForgeOperation::CreateIssue => "forge/createIssue",

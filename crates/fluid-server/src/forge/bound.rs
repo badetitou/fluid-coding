@@ -98,6 +98,18 @@ impl<'a> BoundForge<'a> {
         self.plugin.merge_review(&credentials, slug, number).await
     }
 
+    pub(crate) async fn retarget_review(
+        &self,
+        slug: &str,
+        number: u64,
+        base: &str,
+    ) -> Result<(), ForgeError> {
+        let credentials = self.service.credentials_for(self.kind()).await?;
+        self.plugin
+            .retarget_review(&credentials, slug, number, base)
+            .await
+    }
+
     pub(crate) async fn linked_pull_requests(
         &self,
         slug: &str,

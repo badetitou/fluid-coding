@@ -81,6 +81,25 @@ pub(super) async fn merge_review(
         .map(|_| ())
 }
 
+/// Moves an open pull request onto another base branch (`PATCH /pulls/{n}` with `base`).
+pub(super) async fn retarget_review(
+    client: &Client,
+    credentials: &ForgeCredentials,
+    slug: &str,
+    number: u64,
+    base: &str,
+) -> Result<(), PluginError> {
+    if !valid_project(slug) || number == 0 || base.trim().is_empty() {
+        return Err(forge_error("invalid review reference"));
+    }
+    let (method, path, payload) = retarget_request(slug, number, base);
+    tracing::info!(slug, number, base, "retargeting pull request");
+    ForgeHttp::new(client, credentials)
+        .update(method, &path, &payload)
+        .await
+        .map(|_| ())
+}
+
 pub(super) async fn create_review(
     client: &Client,
     credentials: &ForgeCredentials,
@@ -135,6 +154,14 @@ fn merge_request(slug: &str, number: u64) -> (Method, String, Value) {
     )
 }
 
+fn retarget_request(slug: &str, number: u64, base: &str) -> (Method, String, Value) {
+    (
+        Method::PATCH,
+        format!("/repos/{slug}/pulls/{number}"),
+        json!({ "base": base }),
+    )
+}
+
 fn create_request(slug: &str, review: &NewReview) -> (String, Value) {
     (
         format!("/repos/{slug}/pulls"),
@@ -165,6 +192,27 @@ mod tests {
         let (path, payload) = sub_issue_request("owner/repo", 135, 6694694221);
         assert_eq!(path, "/repos/owner/repo/issues/135/sub_issues");
         assert_eq!(payload, json!({ "sub_issue_id": 6694694221u64 }));
+    }
+
+    #[test]
+    fn a_retarget_patches_the_pull_with_its_new_base() {
+        let (method, path, payload) = retarget_request("owner/repo", 9, "main");
+        assert_eq!(method, Method::PATCH);
+        assert_eq!(path, "/repos/owner/repo/pulls/9");
+        assert_eq!(payload, json!({ "base": "main" }));
+    }
+
+    #[test]
+    fn a_created_pull_names_its_base_branch() {
+        let review = NewReview {
+            title: "T".into(),
+            body: "B".into(),
+            head: "2-child".into(),
+            base: "1-parent".into(),
+        };
+        let (path, payload) = create_request("owner/repo", &review);
+        assert_eq!(path, "/repos/owner/repo/pulls");
+        assert_eq!(payload["base"], "1-parent");
     }
 
     #[test]

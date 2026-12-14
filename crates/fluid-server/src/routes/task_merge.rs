@@ -7,6 +7,7 @@ use axum::{
 };
 use fluid_core::{
     ForgeReviewState, Task, TaskPatch, TaskSource, TaskStatus, review_id_is_of, review_number,
+    stacked_retargets,
 };
 
 use crate::{AppState, error::ApiError};
@@ -115,6 +116,7 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
             stray.id
         )));
     }
+    let merged: Vec<_> = open.iter().map(|review| (*review).clone()).collect();
     for review in open {
         let number =
             review_number(&review.id).ok_or_else(|| ApiError::bad_request("invalid review id"))?;
@@ -124,6 +126,14 @@ pub(crate) async fn merge_forge(state: &AppState, key: &str) -> Result<Task, Api
                 ApiError::bad_gateway(format!("could not merge {}: {error}", review.url))
             })
         })?;
+    }
+    // Requests stacked on a merged branch move to its target, so they do not close with it.
+    for review in &merged {
+        for (number, base) in stacked_retargets(review, &reviews) {
+            if let Err(error) = forge.retarget_review(slug, number, &base).await {
+                tracing::warn!(task = %key, number, %base, %error, "retargeting stacked request failed");
+            }
+        }
     }
     // The forge owns the issue, so this is not an edit of it: the reviews are merged and the card is
     // shown as done on the board, as the archive route does after it closes the issue. The next forge

@@ -98,6 +98,21 @@ impl ForgePort for GitHubForge {
         })
     }
 
+    fn retarget_review<'a>(
+        &'a self,
+        credentials: &'a ForgeCredentials,
+        slug: &'a str,
+        number: u64,
+        base: &'a str,
+    ) -> ForgeFuture<'a, ()> {
+        Box::pin(async move {
+            Ok(
+                github_write::retarget_review(&self.client, credentials, slug, number, base)
+                    .await?,
+            )
+        })
+    }
+
     fn linked_pull_requests<'a>(
         &'a self,
         credentials: &'a ForgeCredentials,
