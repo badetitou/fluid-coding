@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use fluid_core::{
     BranchDeleteError, BranchDeleted, BranchListError, BranchStart, BranchStartError,
     CURRENT_CONTRACT_VERSION, CheckoutState, CurrentBranch, DeletePreview, FileDiff, GitError,
-    MergeError, PluginHost, PluginKind, PluginManifest, PluginPermission, PluginRuntime, Project,
-    PushError, TaskWorktree, WorkspacePort, WorktreeEntry, WorktreeListError, WorktreeStartError,
+    IssueBranchCleanup, IssueCleanupError, MergeError, PluginHost, PluginKind, PluginManifest,
+    PluginPermission, PluginRuntime, Project, PushError, TaskWorktree, WorkspacePort,
+    WorktreeEntry, WorktreeListError, WorktreeStartError,
 };
 
 use crate::{
@@ -153,6 +154,15 @@ impl WorkspacePort for GitWorkspace {
         branch: &str,
     ) -> Result<BranchDeleted, BranchDeleteError> {
         branch_delete::delete_branch(project, base, branch)
+    }
+
+    fn cleanup_issue_branch(
+        &self,
+        project: &Project,
+        base: &str,
+        branch: &str,
+    ) -> Result<IssueBranchCleanup, IssueCleanupError> {
+        branch_delete::cleanup_issue_branch(project, base, branch)
     }
 
     fn merge_branch(&self, project: &Project, branch: &str) -> Result<(), MergeError> {

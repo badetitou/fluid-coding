@@ -4,8 +4,9 @@
 use std::path::PathBuf;
 
 use fluid_core::{
-    BranchDeleteError, BranchDeleted, BranchListError, DeletePreview, PREVIEW_LIST_LIMIT, Project,
-    WorktreeListError, delete_refusal,
+    BranchDeleteError, BranchDeleted, BranchListError, DeletePreview, IssueBranchCleanup,
+    IssueCleanupError, IssueCleanupFacts, IssueCleanupVerdict, PREVIEW_LIST_LIMIT, Project,
+    WorktreeListError, delete_refusal, issue_cleanup_verdict,
 };
 
 use crate::{git, review_targets::list_local_branches, worktree_list::list_worktrees};
@@ -79,6 +80,62 @@ pub(crate) fn delete_branch(
         branch: branch.to_string(),
         worktree_removed,
     })
+}
+
+/// Cleans up the branch of a closed issue (#391). The worktree is removed without `--force`, so git
+/// itself refuses a dirty or locked one; the branch is deleted only after it was confirmed merged.
+/// A branch with no worktree is left alone.
+pub(crate) fn cleanup_issue_branch(
+    project: &Project,
+    base: &str,
+    branch: &str,
+) -> Result<IssueBranchCleanup, IssueCleanupError> {
+    let repo_dir = git::active_repo_dir(project).ok_or(IssueCleanupError::NoActiveRepo)?;
+    let entries = list_worktrees(project, base).map_err(|error| match error {
+        WorktreeListError::NoActiveRepo => IssueCleanupError::NoActiveRepo,
+        WorktreeListError::Git(error) => IssueCleanupError::Git(error),
+    })?;
+    let checked_out_in_main = entries
+        .iter()
+        .any(|entry| entry.is_main && entry.branch.as_deref() == Some(branch));
+    let Some(path) = entries
+        .into_iter()
+        .find(|entry| !entry.is_main && entry.branch.as_deref() == Some(branch))
+        .map(|entry| entry.path)
+    else {
+        return Ok(IssueBranchCleanup::Nothing);
+    };
+    if !git::branch_exists(&repo_dir, base).map_err(IssueCleanupError::Git)? {
+        return Err(IssueCleanupError::MissingBase(base.to_string()));
+    }
+    let uncommitted = git::lines(&path, &["status", "--porcelain"])
+        .map_err(IssueCleanupError::Git)?
+        .len();
+    let merged = git::succeeds(&repo_dir, &["merge-base", "--is-ancestor", branch, base])
+        .map_err(IssueCleanupError::Git)?;
+    let facts = IssueCleanupFacts {
+        has_worktree: true,
+        refusal: delete_refusal(branch, base, checked_out_in_main),
+        merged,
+        uncommitted,
+    };
+    match issue_cleanup_verdict(&facts) {
+        IssueCleanupVerdict::Nothing => Ok(IssueBranchCleanup::Nothing),
+        IssueCleanupVerdict::Keep(reasons) => Ok(IssueBranchCleanup::Kept {
+            branch: branch.to_string(),
+            reasons,
+        }),
+        IssueCleanupVerdict::Remove => {
+            let path_arg = path.to_string_lossy().into_owned();
+            git::run(&repo_dir, &["worktree", "remove", &path_arg])
+                .map_err(IssueCleanupError::Git)?;
+            git::run(&repo_dir, &["worktree", "prune"]).map_err(IssueCleanupError::Git)?;
+            git::run(&repo_dir, &["branch", "-D", branch]).map_err(IssueCleanupError::Git)?;
+            Ok(IssueBranchCleanup::Removed {
+                branch: branch.to_string(),
+            })
+        }
+    }
 }
 
 fn resolve(project: &Project, base: &str, branch: &str) -> Result<Target, BranchDeleteError> {

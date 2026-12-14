@@ -187,3 +187,20 @@ fn forge_slug_is_read_from_the_task_key() {
     );
     assert_eq!(forge_slug("local:1"), None);
 }
+
+#[test]
+fn cleanup_considers_the_branch_only_when_the_setting_is_on() {
+    let mut task = Task::local(7, "Fix it", "2026-12-01T00:00:00Z");
+    task.branch = Some("7-fix".into());
+    assert_eq!(cleanup_branch(false, &task), None, "setting off: untouched");
+    assert_eq!(cleanup_branch(true, &task), Some("7-fix".into()));
+}
+
+#[test]
+fn cleanup_falls_back_to_the_derived_branch_name() {
+    let task = Task::local(7, "Fix it", "2026-12-01T00:00:00Z");
+    assert_eq!(
+        cleanup_branch(true, &task),
+        Some(fluid_core::branch_name(&task))
+    );
+}
