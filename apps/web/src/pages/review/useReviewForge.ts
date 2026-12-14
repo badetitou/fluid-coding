@@ -4,7 +4,7 @@ import type { ForgeLookup } from './model';
 
 interface ReviewForge {
   lookup: ForgeLookup;
-  /** Asks again; an unreadable status goes back to loading, a known one is replaced when the answer lands. */
+  /** Asks again; the current answer stays on screen (and keeps focus) until the new one lands. */
   retry: () => void;
 }
 
@@ -31,7 +31,6 @@ export function useReviewForge(taskKey: string | undefined): ReviewForge {
     };
   }, [taskKey, attempt]);
   const retry = useCallback(() => {
-    setAnswer((current) => (current?.lookup.status === 'unavailable' ? null : current));
     setAttempt((count) => count + 1);
   }, []);
   const lookup: ForgeLookup = answer && answer.key === taskKey ? answer.lookup : { status: 'loading' };
