@@ -33,7 +33,6 @@ export function TasksPage() {
   const board = useTasksBoard();
   const [view, setView] = useState<BoardLayout>('board');
   const { archive } = board;
-  useBoardTarget(board.allTasks, board.refreshState.loading, board.setSelectedKey);
   const review = useReviewTask();
   const drop = useTaskDrop({ refresh: board.refresh, onNotice: board.setNotice });
   const githubKeys = useMemo(
@@ -49,6 +48,7 @@ export function TasksPage() {
     refreshState: board.refreshState,
     refresh: board.refresh,
   });
+  useBoardTarget({ tasks: board.allTasks, loading: board.refreshState.loading, select, refresh: board.refresh });
   const failure = drop.error ?? board.error;
   // Each card button runs the same action as dropping the card on that column (#98).
   const actions: TaskCardActions = {

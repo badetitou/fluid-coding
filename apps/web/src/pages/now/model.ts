@@ -1,5 +1,5 @@
 // Pure logic for the shared `/api/now` state (ambient rail, first-action redirect): polling and navigation targets. No React, no I/O.
-import type { NeedsYouItem } from '@fluid-coding/contracts';
+import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
 import { reviewHref } from '../../layout/reviewScope';
 import { boardHref } from '../tasks/model';
 
@@ -14,15 +14,20 @@ export interface NavTarget {
 
 /**
  * The one target of an item, shared by the rail's Open action and the first-action redirect.
- * A question opens its conversation on the Board; a patch opens its task's Review scope (`?task=`: the
- * task key is always present, the branch can be null); a task in review opens the Board on its card.
+ * A question opens its conversation on the Board; a task in review opens the Board on its card.
+ * A patch opens its Review scope: by branch when `toReview` knows one (a branch also matches a
+ * worktree that is not linked to a task), else by task key (always present, unlike the branch;
+ * the patch can be missing from `toReview` or have a null branch).
  */
-export function navTarget(item: NeedsYouItem): NavTarget {
+export function navTarget(item: NeedsYouItem, now: Now | null = null): NavTarget {
   switch (item.kind) {
     case 'question':
       return { path: '/board', dock: { kind: 'conversation', conversationId: item.sessionId } };
-    case 'patch':
-      return { path: reviewHref({ kind: 'task', value: item.taskKey }), dock: null };
+    case 'patch': {
+      const branch = now?.toReview.patches.items.find((patch) => patch.id === item.patchId)?.branch;
+      const intent = branch ? { kind: 'branch' as const, value: branch } : { kind: 'task' as const, value: item.taskKey };
+      return { path: reviewHref(intent), dock: null };
+    }
     case 'taskInReview':
       return { path: boardHref(item.taskKey), dock: null };
     default:

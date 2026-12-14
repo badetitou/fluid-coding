@@ -13,7 +13,7 @@ export function AmbientRail() {
       now={now}
       loading={loading}
       error={error}
-      onAction={(action, item) => dispatchAction(action, item, { handoff: announceConversationHandoff, navigate })}
+      onAction={(action, item) => dispatchAction(action, item, { handoff: announceConversationHandoff, navigate }, now)}
       onRetry={() => refetch(true)}
     />
   );

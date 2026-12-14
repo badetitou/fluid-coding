@@ -68,6 +68,13 @@ describe('dispatchAction', () => {
     expect(d.navigate).toHaveBeenCalledWith('/review/changes?task=t');
     expect(d.handoff).not.toHaveBeenCalled();
   });
+  it('opens a patch on its branch when toReview knows it, like the first action', () => {
+    const d = spies();
+    const now = { toReview: { patches: { count: 1, items: [{ id: 'p', taskKey: 't', branch: 'feat/x', summary: 's', fileCount: 1 }] } } } as unknown as Now;
+    dispatchAction('open', patch, d, now);
+    expect(d.navigate).toHaveBeenCalledWith('/review/changes?branch=feat%2Fx');
+    expect(d.navigate.mock.calls[0]?.[0]).toBe(navTarget(patch, now).path);
+  });
   it('opens a task in review on its Board card', () => {
     const d = spies();
     dispatchAction('open', review, d);

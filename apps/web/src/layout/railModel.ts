@@ -67,7 +67,7 @@ export interface RailDispatcher {
 }
 
 /** Runs the inline action of an item: the dock event for a question, the shared `navTarget` path otherwise. */
-export function dispatchAction(action: RailAction, item: NeedsYouItem, dispatcher: RailDispatcher): void {
+export function dispatchAction(action: RailAction, item: NeedsYouItem, dispatcher: RailDispatcher, now: Now | null = null): void {
   if (action === 'answer' && item.kind === 'question') dispatcher.handoff({ conversationId: item.sessionId });
-  else dispatcher.navigate(navTarget(item).path);
+  else dispatcher.navigate(navTarget(item, now).path);
 }

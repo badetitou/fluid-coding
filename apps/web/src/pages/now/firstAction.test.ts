@@ -34,12 +34,25 @@ describe('firstAction', () => {
     expect(firstAction(now)).toEqual({ path: '/review/changes?task=owner%2Frepo%231', dock: null });
   });
 
+  it('prefers the branch of the patch when toReview knows it, encoded', () => {
+    const now = withNeeds(
+      [{ kind: 'patch', patchId: 'p1', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null }],
+      [{ id: 'p1', taskKey: 'local:1', branch: 'feat/a b', summary: 's', fileCount: 1 }],
+    );
+    expect(firstAction(now).path).toBe('/review/changes?branch=feat%2Fa%20b');
+  });
+
   it('does not need the patch in toReview (null branch, beyond the cap)', () => {
     const now = withNeeds(
       [{ kind: 'patch', patchId: 'gone', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null }],
-      [{ id: 'p1', taskKey: 'local:1', branch: null, summary: 's', fileCount: 1 }],
+      [{ id: 'gone', taskKey: 'local:1', branch: null, summary: 's', fileCount: 1 }],
     );
     expect(firstAction(now).path).toBe('/review/changes?task=local%3A1');
+    const nullBranch = withNeeds(
+      [{ kind: 'patch', patchId: 'p1', taskKey: 'local:1', summary: 's', fileCount: 1, unblocks: 0, since: null }],
+      [{ id: 'p1', taskKey: 'local:1', branch: null, summary: 's', fileCount: 1 }],
+    );
+    expect(firstAction(nullBranch).path).toBe('/review/changes?task=local%3A1');
   });
 
   it('opens a task in review on its Board card', () => {

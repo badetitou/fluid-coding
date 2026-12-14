@@ -15,7 +15,7 @@ export function firstAction(now: Now | null): FirstAction {
   if (!now) return BOARD_FALLBACK;
   const item = now.needsYou.items[0];
   if (!item) return { path: '/board', dock: { kind: 'intake' } };
-  return navTarget(item);
+  return navTarget(item, now);
 }
 
 /** How long `/` waits for `/api/now` before giving up and opening the Board. */
