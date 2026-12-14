@@ -1,7 +1,9 @@
 //! The autowork tick for stacked parents (ADR-0083): the next child of an In Progress stacked
 //! parent. The decision is the pure `fluid_core::next_child`; the tick starts what it returns.
 
-use fluid_core::{NextChild, Orchestration, TaskSource, TaskStatus, TaskStore, next_child};
+use fluid_core::{
+    NextChild, Orchestration, TaskSource, TaskStatus, TaskStore, chain_complete, next_child,
+};
 
 use crate::routes::children_of;
 
@@ -22,6 +24,41 @@ pub(crate) fn pick_stacked_child(tasks: &TaskStore) -> Option<(String, NextChild
         let children = children_of(tasks, &parent.key);
         next_child(&children, &[]).map(|next| (parent.key.clone(), next))
     })
+}
+
+/// Keys of stacked local parents that are In Progress with a finished chain: they move to In Review.
+pub(crate) fn complete_stacked_parents(tasks: &TaskStore) -> Vec<String> {
+    let mut keys = tasks
+        .values()
+        .filter(|task| {
+            task.orchestration == Orchestration::Stacked
+                && task.status == TaskStatus::InProgress
+                && task.source == TaskSource::Local
+                && chain_complete(&children_of(tasks, &task.key))
+        })
+        .map(|task| (task.number, task.key.clone()))
+        .collect::<Vec<_>>();
+    keys.sort();
+    keys.into_iter().map(|(_, key)| key).collect()
+}
+
+/// Moves each finished stacked parent to In Review, persisted like any local status change.
+pub(crate) async fn finish_stacked_parents(state: &crate::AppState) {
+    let keys = {
+        let workspace = state.workspace().await;
+        let tasks = workspace.tasks.read().await;
+        complete_stacked_parents(&tasks)
+    };
+    for key in keys {
+        match crate::routes::mark_in_review(state, &key).await {
+            Ok(()) => {
+                tracing::info!(parent = %key, "stacked chain complete, parent moved to In Review")
+            }
+            Err(error) => {
+                tracing::warn!(parent = %key, error = ?error, "could not move the finished parent to In Review")
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -102,5 +139,28 @@ mod tests {
             task(5, TaskStatus::Todo, Some(4)),
         ]);
         assert_eq!(pick_stacked_child(&store), None);
+    }
+
+    #[test]
+    fn only_a_stacked_in_progress_parent_with_a_finished_chain_completes() {
+        let mut off = task(10, TaskStatus::InProgress, None);
+        off.orchestration = Orchestration::Off;
+        let store = TaskStore::from_tasks([
+            stacked(1, TaskStatus::InProgress),
+            task(2, TaskStatus::Done, Some(1)),
+            task(3, TaskStatus::InReview, Some(1)),
+            task(4, TaskStatus::Archived, Some(1)),
+            stacked(5, TaskStatus::InProgress),
+            task(6, TaskStatus::Done, Some(5)),
+            task(7, TaskStatus::Todo, Some(5)),
+            stacked(8, TaskStatus::InProgress),
+            task(9, TaskStatus::InProgress, Some(8)),
+            off,
+            task(11, TaskStatus::Done, Some(10)),
+        ]);
+        assert_eq!(
+            complete_stacked_parents(&store),
+            vec!["local:1".to_string()]
+        );
     }
 }

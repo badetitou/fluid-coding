@@ -53,6 +53,16 @@ pub fn next_child(children: &[Task], order: &[String]) -> Option<NextChild> {
     })
 }
 
+/// True when the chain has at least one live child and every live child is `InReview` or `Done`.
+/// Archived children are ignored; an empty chain is not complete.
+pub fn chain_complete(children: &[Task]) -> bool {
+    let chain = ordered_children(children, &[]);
+    !chain.is_empty()
+        && chain
+            .iter()
+            .all(|t| matches!(t.status, TaskStatus::InReview | TaskStatus::Done))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +158,15 @@ mod tests {
     #[test]
     fn finished_chain_has_no_next() {
         assert_eq!(next_child(&[task(1, Done), task(2, InReview)], &[]), None);
+    }
+
+    #[test]
+    fn chain_complete_needs_every_live_child_in_review_or_done() {
+        assert!(!chain_complete(&[]));
+        assert!(!chain_complete(&[task(1, Archived)]));
+        assert!(chain_complete(&[task(1, Done), task(2, InReview)]));
+        assert!(!chain_complete(&[task(1, Done), task(2, Todo)]));
+        assert!(!chain_complete(&[task(1, InReview), task(2, InProgress)]));
+        assert!(chain_complete(&[task(1, Done), task(2, Archived)]));
     }
 }

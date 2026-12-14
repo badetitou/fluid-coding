@@ -45,6 +45,7 @@ async fn tick(state: &AppState) -> Result<(), crate::error::ApiError> {
     if state.inner.chat_sessions.lock().await.has_pending_turn()? {
         return Ok(());
     }
+    crate::autowork_stacked::finish_stacked_parents(state).await;
     if start_stacked_child(state).await? {
         return Ok(());
     }
