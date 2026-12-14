@@ -11,7 +11,7 @@ interface ModeSelectorProps {
 /** auto · Ask · Create a task: the dock's one mode control. Arrow keys move between the choices. */
 export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
   return (
-    <div className="min-w-0 px-3 pt-2">
+    <div className="min-w-0 px-3 pt-2 pb-1">
       <ToggleGroup type="single" value={mode} aria-label="Agent mode" size="sm"
         className="w-full gap-0.5 rounded-md border bg-background p-0.5"
         onValueChange={(next) => { if (next) onChange(next as DockMode); }}>

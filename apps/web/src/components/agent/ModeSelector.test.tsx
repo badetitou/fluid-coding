@@ -10,14 +10,20 @@ describe('ModeSelector', () => {
     const html = render('task');
     expect(html).toContain('aria-label="Agent mode"');
     const labels = [...html.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((match) => match[1]);
-    expect(labels).toEqual(['auto', 'Ask', 'Create a task']);
+    expect(labels).toEqual(['Auto', 'Ask', 'Create a task']);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(html).toMatch(/aria-checked="true"[^>]*>Create a task</);
   });
 
   it('selects the chosen agent chat mode', () => {
     expect(render('ask')).toMatch(/aria-checked="true"[^>]*>Ask</);
-    expect(render('auto')).toMatch(/aria-checked="true"[^>]*>auto</);
+    expect(render('auto')).toMatch(/aria-checked="true"[^>]*>Auto</);
+  });
+
+  it('keeps the same bottom gap above the input in every mode', () => {
+    for (const mode of ['auto', 'ask', 'task'] as const) {
+      expect(render(mode)).toMatch(/^<div class="[^"]*\bpb-1\b[^"]*"/);
+    }
   });
 
   it('reports the chosen mode and ignores a deselect', () => {

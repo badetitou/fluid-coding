@@ -23,6 +23,6 @@ describe('ReviewBasics', () => {
     expect(markup).toContain('Default mode');
     const labels = [...markup.matchAll(/<option value="(task|ask|auto)"[^>]*>([^<]+)</g)]
       .map((match) => `${match[1]}=${match[2]}`);
-    expect(labels).toEqual(['auto=auto', 'ask=Ask', 'task=Create a task']);
+    expect(labels).toEqual(['auto=Auto', 'ask=Ask', 'task=Create a task']);
   });
 });
