@@ -21,6 +21,7 @@ mod review_state;
 mod review_tabs;
 mod review_verify;
 mod session_analysis;
+mod session_parent;
 mod session_trace;
 mod sessions;
 mod settings;
@@ -79,6 +80,8 @@ mod session_analysis_opencode_tests;
 pub(crate) mod session_analysis_tests;
 #[cfg(test)]
 mod session_analysis_transcript_tests;
+#[cfg(test)]
+mod session_parent_tests;
 #[cfg(test)]
 mod session_trace_tests;
 #[cfg(test)]

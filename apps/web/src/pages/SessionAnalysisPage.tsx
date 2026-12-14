@@ -7,6 +7,7 @@ import { Pill } from '../components/Pill';
 import { ViewShell } from '../components/view/ViewShell';
 import type { LayoutDirection } from '@fluid-coding/contracts';
 import { AnalysisActionsProvider } from '../components/session-analysis/context';
+import { ParentPicker } from '../components/session-analysis/ParentPicker';
 import { LayoutToggle } from '../components/session-analysis/LayoutToggle';
 import { TraceCanvas } from '../components/session-analysis/TraceCanvas';
 import { TraceInspector } from '../components/session-analysis/TraceInspector';
@@ -18,6 +19,7 @@ import {
   formatDuration,
   parseAnalysisQuery,
   setDirection,
+  setParent,
   toggleExpand,
 } from '../lib/sessionAnalysis';
 
@@ -27,7 +29,12 @@ function SessionAnalysisPage() {
   const query = useMemo(() => parseAnalysisQuery(params), [params]);
   const idsKey = query.ids.join(',');
   const expandKey = query.expand.join(',');
-  const { graph, error, loading, live } = useLiveAnalysis(idsKey, expandKey, query.direction);
+  const { graph, error, loading, live } = useLiveAnalysis(
+    idsKey,
+    expandKey,
+    query.direction,
+    query.parent,
+  );
   const captureContent = useCaptureContent();
 
   const onToggleExpand = useCallback(
@@ -40,6 +47,10 @@ function SessionAnalysisPage() {
   );
   const onDirection = useCallback(
     (direction: LayoutDirection) => setParams(analysisParams(setDirection(query, direction))),
+    [query, setParams],
+  );
+  const onParent = useCallback(
+    (parent: string) => setParams(analysisParams(setParent(query, parent))),
     [query, setParams],
   );
   const actions = useMemo(() => ({ onToggleExpand, onSelect }), [onToggleExpand, onSelect]);
@@ -61,6 +72,7 @@ function SessionAnalysisPage() {
       className={maximized ? 'analysis-page analysis-page--maximized' : 'analysis-page'}
       actions={
         <div className="header-pills">
+          <ParentPicker value={query.parent} onChange={onParent} />
           <LayoutToggle direction={query.direction} onChange={onDirection} />
           {live ? (
             <Pill tone="good" dot>
@@ -90,7 +102,7 @@ function SessionAnalysisPage() {
         </p>
       ) : null}
 
-      {!query.ids.length ? (
+      {!query.ids.length && !query.parent ? (
         <EmptyState
           title="No session selected"
           detail="Open a conversation from Agents or the agent dock to inspect its trace."

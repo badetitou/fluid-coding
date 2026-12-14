@@ -22,7 +22,11 @@ const MAX_CALLS: usize = 500;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AnalysisQuery {
+    #[serde(default)]
     ids: String,
+    /// A parent task key: analyse the sessions of its child tasks as one graph.
+    #[serde(default)]
+    parent: Option<String>,
     #[serde(default)]
     expand: String,
     #[serde(default = "default_max_nodes")]
@@ -45,7 +49,14 @@ pub(crate) async fn analyze(
     State(state): State<AppState>,
     Query(query): Query<AnalysisQuery>,
 ) -> Result<Json<SessionGraph>, ApiError> {
-    let ids = parse_ids(&query.ids, 20, "ids")?;
+    let parent = match query.parent.as_deref().filter(|key| !key.is_empty()) {
+        Some(key) => Some(super::session_parent::resolve_parent(&state, key).await?),
+        None => None,
+    };
+    let ids = match &parent {
+        Some(parent) => parent.session_ids.clone(),
+        None => parse_ids(&query.ids, 20, "ids")?,
+    };
     let expand = parse_ids(&query.expand, 200, "expand")?;
     let options = GraphOptions {
         max_nodes: bounded(query.max_nodes, MAX_NODES, "maxNodes")?,
@@ -55,7 +66,11 @@ pub(crate) async fn analyze(
     };
 
     let trace = super::session_trace::resolve_trace(&state, ids).await?;
-    Ok(Json(build_session_graph(&trace, &options)))
+    let mut graph = build_session_graph(&trace, &options);
+    if let Some(parent) = parent {
+        fluid_core::session_graph::group_under_parent(&mut graph, &parent.key, &parent.title);
+    }
+    Ok(Json(graph))
 }
 
 pub(super) fn parse_ids(value: &str, max: usize, name: &str) -> Result<Vec<String>, ApiError> {

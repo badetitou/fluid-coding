@@ -19,6 +19,7 @@ export class ApiRequestError extends Error {
     message: string,
     readonly code: string | null = null,
     readonly files: string[] = [],
+    readonly status: number | null = null,
   ) {
     super(message);
   }
@@ -39,7 +40,7 @@ async function readError(response: Response, path: string): Promise<Error> {
   } catch {
     // Keep the status text when the body is not JSON.
   }
-  return new ApiRequestError(`${path} failed: ${detail}`, code, files);
+  return new ApiRequestError(`${path} failed: ${detail}`, code, files, response.status);
 }
 
 export async function sendJson<T>(

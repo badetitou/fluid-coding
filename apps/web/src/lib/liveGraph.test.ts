@@ -10,6 +10,7 @@ import {
   mergeNodes,
   nextIdleCount,
   pollDelay,
+  shouldRetryAfterError,
   summarizeAdded,
 } from './liveGraph';
 
@@ -108,5 +109,13 @@ describe('summarizeAdded', () => {
     expect(summarizeAdded(0)).toBe('');
     expect(summarizeAdded(1)).toBe('1 new node');
     expect(summarizeAdded(3)).toBe('3 new nodes');
+  });
+});
+
+describe('shouldRetryAfterError', () => {
+  it('stops on an unknown selection and retries other failures', () => {
+    expect(shouldRetryAfterError(404)).toBe(false);
+    expect(shouldRetryAfterError(500)).toBe(true);
+    expect(shouldRetryAfterError(null)).toBe(true);
   });
 });

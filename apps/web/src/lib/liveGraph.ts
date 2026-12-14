@@ -8,6 +8,11 @@ const POLL_INTERVAL_MS = 1000;
 export const MAX_IDLE_POLLS = 10;
 const IDLE_POLL_INTERVAL_MS = 3000;
 export const ERROR_RETRY_MS = 3000;
+/** An unknown selection (404) will not appear by retrying: show the error once and stop polling. */
+export function shouldRetryAfterError(status: number | null): boolean {
+  return status !== 404;
+}
+
 /** At most this many nodes carry a CSS animation at once. */
 export const MAX_ANIMATED = 30;
 export const FOLLOW_DURATION_MS = 400;
