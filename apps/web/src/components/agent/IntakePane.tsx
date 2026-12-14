@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { TaskComposerController } from '../../pages/now/useTaskComposer';
 import { hasProposal } from '../../pages/now/taskComposer';
@@ -6,7 +5,6 @@ import { ProposalCard } from '../now/ProposalCard';
 import { AgentActivity } from './AgentActivity';
 import { IntakeQuestionCard } from './IntakeQuestionCard';
 import { Markdown } from './Markdown';
-import { prefersReducedMotion } from './intakeModel';
 import { cn } from '@/lib/utils';
 
 const rise = 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1.5 motion-safe:duration-200';
@@ -22,12 +20,6 @@ export function IntakePane({ controller, agentLabel }: IntakePaneProps) {
   const questions = controller.questions ?? [];
   const proposed = hasProposal(draft, set);
   const asking = phase === 'asking';
-  const end = useRef<HTMLDivElement>(null);
-
-  // Follow the conversation: the newest turn, the live activity or the card stays in view.
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  }, [messages.length, phase, proposed, progress, questions.length]);
 
   return (
     <section className="flex min-w-0 flex-col gap-3 py-1" aria-label="New task conversation">
@@ -73,7 +65,6 @@ export function IntakePane({ controller, agentLabel }: IntakePaneProps) {
         ) : null}
       </ol>
       {error ? <p className="mx-3.5 mt-2.5 rounded-md border border-destructive/45 bg-destructive/10 px-2.5 py-2 text-sm text-destructive" role="alert">{error}</p> : null}
-      <div ref={end} className="h-px scroll-mb-2" aria-hidden="true" />
     </section>
   );
 }

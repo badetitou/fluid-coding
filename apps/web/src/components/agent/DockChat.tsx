@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
 import type { AgentWorkbenchController } from '../../hooks/useAgentWorkbench';
 import { useWorkspace } from '../../app/WorkspaceDataProvider';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles';
@@ -10,6 +10,7 @@ import { AttachControl, AttachChipsRow } from './AttachControl';
 import { ChatWelcome } from './ChatWelcome';
 import { ContextRing } from './ContextRing';
 import { contextFill } from './contextModel';
+import { useConversationLanding } from './useConversationLanding';
 import { IntakeComposer } from './IntakeComposer';
 import { IntakePane } from './IntakePane';
 import { ModeSelector } from './ModeSelector';
@@ -37,10 +38,13 @@ export function DockChat({ workbench, intake, mode, onMode, inputRef }: DockChat
   // A Start work run keeps its conversation pending after the request returned: that is still work.
   const running = state.busy || Boolean(state.turns.at(-1)?.pending);
   const intakeShown = isIntakeMode(mode);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Each conversation (and the intake) lands on its newest message; no link names a message yet.
+  useConversationLanding(scroller, intakeShown ? 'intake' : (state.activeConversationId ?? 'new'), null);
 
   return (
     <>
-      <div className="dock-scroll chat-scroll">
+      <div ref={scroller} className="dock-scroll chat-scroll">
         {intakeShown ? (
           <IntakePane controller={intake} agentLabel={agentLabel(state.settings)} />
         ) : (
