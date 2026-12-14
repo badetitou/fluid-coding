@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tokenUsageSchema } from './session-graph';
 import { trustModeSchema } from './trust';
 
 // Mirrors fluid_core::plugins::{agent, edit, registry}. Rust structs own the wire
@@ -246,6 +247,11 @@ export const chatTurnSchema = z.object({
   context: contextUsageSchema.optional(),
   // The model the run asked for; absent when the provider ran on its default (#330).
   model: z.string().optional(),
+  // Tokens the settled run used, and when it started and ended (#369). Each is absent when the agent
+  // reported none, while the turn is pending, and for a turn stored before they were recorded.
+  usage: tokenUsageSchema.optional(),
+  startedAt: z.string().optional(),
+  endedAt: z.string().optional(),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 

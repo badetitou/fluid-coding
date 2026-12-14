@@ -6,7 +6,7 @@
         "sessionId": "chat-parser-review",
         "taskKey": "local:12",
         "title": "Review the parser changes",
-        "model": "fake",
+        "model": "claude-sonnet-5-5",
         "runState": "waiting",
         "questionPending": false,
         "lastActivityAt": "2026-11-25T10:05:00Z"

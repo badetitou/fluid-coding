@@ -24,6 +24,7 @@ mod autowork;
 mod autowork_stacked;
 mod chat_history;
 mod chat_sessions;
+mod chat_turn_measure;
 mod demo;
 mod error;
 mod forge;

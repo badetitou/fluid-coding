@@ -31,6 +31,17 @@ fn fleet_lists_each_session_with_its_run_state() {
 }
 
 #[test]
+fn the_fleet_names_the_model_of_the_last_turn_else_the_provider() {
+    let mut named = fleet_session("named", false, false);
+    named.turns.last_mut().expect("turn").model = Some("claude-sonnet-5-5".into());
+    let mut bare = fleet_session("bare", false, false);
+    bare.turns.last_mut().expect("turn").model = None;
+    let fleet = super::fleet(&[named, bare.clone()], &[]);
+    assert_eq!(fleet.items[0].model, "claude-sonnet-5-5");
+    assert_eq!(fleet.items[1].model, bare.agent);
+}
+
+#[test]
 fn an_applied_patch_stops_the_fleet_entry_waiting() {
     let sessions = [session_with_patch()];
     let patches = [patch("edit-1", "local:12")];

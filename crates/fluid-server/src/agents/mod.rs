@@ -113,6 +113,7 @@ pub(crate) async fn settle_background_run(
     let progress = Arc::new(ChannelProgress(sender));
     record_model(&state, &conversation_id, &agent.manifest().id, &request).await;
     let started_ms = run_span::now_ms();
+    let started_at = crate::time::now_iso();
     let outcome = agent
         .run_with_progress(&request, progress.clone())
         .await
@@ -139,7 +140,7 @@ pub(crate) async fn settle_background_run(
         provider: &provider,
         start_ms: started_ms,
         end_ms: run_span::now_ms(),
-        usage,
+        usage: usage.clone(),
         error: outcome.as_ref().err().map(String::as_str),
         member: None,
     };
@@ -168,6 +169,17 @@ pub(crate) async fn settle_background_run(
             }
         }
         Err(error) => settle_failure(&state, &conversation_id, &error, &now).await,
+    }
+    // The turn is settled: stamp it with what the run measured. A failed run keeps its times.
+    let ended_at = crate::time::now_iso();
+    let measured = state.inner.chat_sessions.lock().await.set_turn_measure(
+        &conversation_id,
+        usage,
+        &started_at,
+        &ended_at,
+    );
+    if let Err(error) = measured {
+        tracing::warn!(%conversation_id, %error, "could not record the turn's usage");
     }
 }
 
