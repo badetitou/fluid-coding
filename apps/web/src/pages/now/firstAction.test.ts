@@ -61,7 +61,7 @@ describe('firstAction', () => {
   });
 
   it('uses only the first item', () => {
-    expect(firstAction(mockNow).path).toContain('/review/changes?task=');
+    expect(firstAction(mockNow).path).toBe('/review/changes?branch=12-add-task-tracking');
   });
 });
 
