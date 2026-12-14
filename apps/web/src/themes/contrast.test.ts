@@ -42,7 +42,8 @@ const contrast = (a: string, b: string): number => {
 };
 
 const TEXT_TOKENS = ['ink', 'ink-2', 'ink-3', 'teal', 'amber', 'red', 'green', 'violet'];
-const SURFACES = ['bg', 'panel'];
+// bg-2 is the status bar surface that carries the ambient rail (ink, ink-2, amber, ink-3 text).
+const SURFACES = ['bg', 'panel', 'bg-2'];
 
 const cases = Object.keys(themes).flatMap((theme) =>
   TEXT_TOKENS.flatMap((token) => SURFACES.map((surface) => [theme, token, surface] as const)),

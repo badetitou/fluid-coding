@@ -12,6 +12,7 @@ import {
   needsYouCount,
   needsYouEmpty,
   shortWorktree,
+  shouldPoll,
   shouldRefetch,
   workingEmpty,
 } from './model';
@@ -161,5 +162,12 @@ describe('startDisabledReason', () => {
   it('explains why remote tasks cannot start', () => {
     expect(startDisabledReason('github')).toBe('Remote tasks are read-only; open it on the forge');
     expect(startDisabledReason('gitlab')).toBe('Remote tasks are read-only; open it on the forge');
+  });
+});
+
+describe('shouldPoll', () => {
+  it('polls only while the tab is visible', () => {
+    expect(shouldPoll('visible')).toBe(true);
+    expect(shouldPoll('hidden')).toBe(false);
   });
 });

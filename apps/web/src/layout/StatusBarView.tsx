@@ -3,6 +3,7 @@ import type { ApiMode } from '../api/client';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import type { WorkspaceData } from '../data/workspace';
+import { AmbientRail } from './AmbientRail';
 import { PairButton } from './PairButton';
 import { statusBar, statusGroup } from './shellStyles';
 import { ModelProgress } from './ModelProgress';
@@ -59,6 +60,7 @@ export function StatusBarView({ workspace, mode, processing = false }: StatusBar
         ) : null}
         {processing ? <ModelProgress /> : null}
       </div>
+      <AmbientRail />
       <PairButton mode={mode} />
     </footer>
   );
