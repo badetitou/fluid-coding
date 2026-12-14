@@ -80,4 +80,10 @@ describe('DecisionBar', () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain('uncommitted changes');
   });
+  it('renders an expanded collapse toggle wired to the bar body', () => {
+    const html = render(task);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-controls="decision-bar-body"');
+    expect(html).toContain('id="decision-bar-body"');
+  });
 });

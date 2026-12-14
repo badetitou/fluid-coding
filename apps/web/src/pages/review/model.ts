@@ -36,6 +36,7 @@ export type Integration =
   | { kind: 'open'; provider: ForgeProvider }
   | { kind: 'existing'; request: ExistingPullRequest }
   | { kind: 'unavailable' }
+  | { kind: 'checking' }
   | { kind: 'pull-request'; url: string | null };
 
 export interface DecisionPlan {
@@ -53,7 +54,7 @@ type PlanTask = Pick<Task, 'source' | 'status' | 'branch'> & { links: Pick<Task[
 export function decisionPlan(task: PlanTask, changedFiles: number | null, lookup: ForgeLookup = noForge): DecisionPlan {
   const canComment = takesReviewComment(task);
   if (lookup.status === 'loading') {
-    return { integration: { kind: 'merge' }, canComment, blocked: null, pending: true };
+    return { integration: { kind: 'checking' }, canComment, blocked: null, pending: true };
   }
   if (lookup.status === 'unavailable') {
     return { integration: { kind: 'unavailable' }, canComment, blocked: null, pending: false };
@@ -145,4 +146,26 @@ export function discardConfirmation(task: Pick<Task, 'key' | 'title' | 'source'>
     message: `"${task.title}" will be closed on ${forge}.`,
     confirmLabel: `Close on ${forge}`,
   };
+}
+
+/** Browser-local key for the decision bar's collapsed state. */
+export const decisionBarStorageKey = 'fluid:review-decision-bar-collapsed';
+
+/** A stored value of "1" means collapsed; anything else (missing, corrupt) means expanded. */
+export function parseCollapsed(raw: string | null): boolean {
+  return raw === '1';
+}
+
+export function serializeCollapsed(collapsed: boolean): string {
+  return collapsed ? '1' : '0';
+}
+
+/** Messages and the comment box must stay visible: a collapsed bar never hides them. */
+export function barNeedsAttention(state: { writing: boolean; refusal: string | null; notice: string | null; dirtyFiles: readonly string[] | null }): boolean {
+  return state.writing || state.refusal !== null || state.notice !== null || state.dirtyFiles !== null;
+}
+
+/** The bar shows its content when expanded or when something needs the user's eyes. */
+export function barOpen(collapsed: boolean, attention: boolean): boolean {
+  return !collapsed || attention;
 }

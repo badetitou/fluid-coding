@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decisionPlan, discardConfirmation, refusalMessage, serverReason, type ForgeLookup, type ForgeProvider } from './model';
+import { barNeedsAttention, barOpen, parseCollapsed, serializeCollapsed, decisionPlan, discardConfirmation, refusalMessage, serverReason, type ForgeLookup, type ForgeProvider } from './model';
 
 const on = (provider: ForgeProvider | null, existing: Extract<ForgeLookup, { status: 'ready' }>['existing'] = null): ForgeLookup => ({
   status: 'ready',
@@ -86,6 +86,7 @@ describe('decisionPlan with an existing pull request', () => {
   it('waits for the forge answer before offering anything', () => {
     const plan = decisionPlan(local, 3, { status: 'loading' });
     expect(plan.pending).toBe(true);
+    expect(plan.integration).toEqual({ kind: 'checking' });
   });
   it('offers neither merge nor open when the status cannot be read', () => {
     const plan = decisionPlan(local, 3, { status: 'unavailable' });
@@ -136,5 +137,27 @@ describe('discardConfirmation', () => {
     expect(discardConfirmation({ ...base, source: 'local' }).confirmLabel).toBe('Discard branch');
     expect(discardConfirmation({ ...base, source: 'github' }).confirmLabel).toBe('Close on GitHub');
     expect(discardConfirmation({ ...base, source: 'gitlab' }).message).toMatch(/GitLab/);
+  });
+});
+
+describe('decision bar collapsed state', () => {
+  it('parses and serialises the stored value, defaulting to expanded', () => {
+    expect(parseCollapsed('1')).toBe(true);
+    expect(parseCollapsed('0')).toBe(false);
+    expect(parseCollapsed(null)).toBe(false);
+    expect(parseCollapsed('garbage')).toBe(false);
+    expect(parseCollapsed(serializeCollapsed(true))).toBe(true);
+    expect(parseCollapsed(serializeCollapsed(false))).toBe(false);
+  });
+  it('stays open when a message or the comment box needs attention', () => {
+    const quiet = { writing: false, refusal: null, notice: null, dirtyFiles: null };
+    expect(barNeedsAttention(quiet)).toBe(false);
+    expect(barNeedsAttention({ ...quiet, writing: true })).toBe(true);
+    expect(barNeedsAttention({ ...quiet, refusal: 'no' })).toBe(true);
+    expect(barNeedsAttention({ ...quiet, notice: 'ok' })).toBe(true);
+    expect(barNeedsAttention({ ...quiet, dirtyFiles: ['a.ts'] })).toBe(true);
+    expect(barOpen(true, false)).toBe(false);
+    expect(barOpen(true, true)).toBe(true);
+    expect(barOpen(false, false)).toBe(true);
   });
 });

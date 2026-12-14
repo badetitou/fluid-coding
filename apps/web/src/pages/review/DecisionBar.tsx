@@ -1,23 +1,15 @@
 import { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
 import type { Task } from '@fluid-coding/contracts';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import type { DecisionPlan } from './model';
-import { discardConfirmation, existingStateLabel } from './model';
+import { barNeedsAttention, barOpen } from './model';
 import { DecisionComment } from './DecisionComment';
+import { DecisionDiscard } from './DecisionDiscard';
+import { DecisionIntegration } from './DecisionIntegration';
+import { DecisionToggle } from './DecisionToggle';
 import { MainDirtyAlert } from './MainDirtyAlert';
+import { useBarCollapsed } from './useBarCollapsed';
 import type { useDecision } from './useDecision';
 
 interface DecisionBarProps {
@@ -28,122 +20,66 @@ interface DecisionBarProps {
   onRetry: () => void;
 }
 
-const note = 'm-0 text-sm [overflow-wrap:anywhere]';
-const action = 'max-[720px]:min-h-11 max-[720px]:flex-auto';
-
-/** Sticky bar at the foot of Review: comment (re-runs the agent), merge or open the pull request, discard the branch. */
+/**
+ * Discreet sticky bar at the foot of Review, right-aligned and collapsible: comment (re-runs the agent), merge or
+ * open the pull request, discard the branch. Messages and the comment box keep it open so they are never hidden.
+ */
 export function DecisionBar({ task, plan, decision, onRetry }: DecisionBarProps) {
   const [writing, setWriting] = useState(false);
+  const [collapsed, setCollapsed] = useBarCollapsed();
   const { busy, refusal, notice, dirtyFiles } = decision;
   const working = busy !== null;
-  const { integration } = plan;
-  const confirmation = discardConfirmation(task);
-  const why = plan.blocked ? (
-    <span id="decision-merge-why" className={note}>
-      {plan.blocked}
-    </span>
-  ) : null;
-  const primary = (label: string, doing: string, doingLabel: string, run: () => void) => (
-    <>
-      <Button
-        type="button"
-        className={action}
-        disabled={working || plan.pending || plan.blocked !== null}
-        aria-describedby={plan.blocked ? 'decision-merge-why' : undefined}
-        onClick={run}
-      >
-        {busy === doing ? doingLabel : plan.pending ? 'Reading changes…' : label}
-      </Button>
-      {why}
-    </>
-  );
+  const attention = barNeedsAttention({ writing, refusal, notice, dirtyFiles });
+  const open = barOpen(collapsed, attention);
 
   return (
     <section
-      className="sticky bottom-0 z-5 mt-3 grid gap-2 rounded-md border bg-card px-3 py-2.5 shadow-[0_-6px_16px_color-mix(in_srgb,var(--bg)_60%,transparent)] data-[writing=true]:max-[720px]:static data-[writing=true]:max-[720px]:shadow-none"
+      className="sticky bottom-0 z-5 mt-3 ml-auto grid w-fit max-w-full justify-items-end gap-1.5 max-[720px]:w-full data-[writing=true]:max-[720px]:static"
       data-writing={writing}
       aria-label="Decide this review"
     >
-      {writing ? (
-        <DecisionComment
-          sending={busy === 'comment'}
-          disabled={working}
-          onCancel={() => setWriting(false)}
-          onSend={(text) => decision.comment(text).then(() => setWriting(false))}
-        />
-      ) : null}
-      {dirtyFiles ? <MainDirtyAlert files={dirtyFiles} retrying={busy === 'merge'} onRetry={() => void decision.merge(null)} /> : null}
-      {refusal ? (
-        <Alert variant="destructive" role="alert" className="px-3 py-2">
-          <AlertDescription>{refusal}</AlertDescription>
-        </Alert>
-      ) : null}
-      {notice ? (
-        <p className={`${note} text-(--ink-2)`} role="status">
-          {notice}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {plan.canComment ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={action}
-            aria-expanded={writing}
-            aria-controls="decision-comment"
+      <DecisionToggle expanded={open} locked={attention} onToggle={() => setCollapsed(!collapsed)} />
+      <div
+        id="decision-bar-body"
+        hidden={!open}
+        className="grid max-w-full gap-2 rounded-md border bg-card/90 px-2.5 py-2 shadow-sm backdrop-blur-sm max-[720px]:w-full"
+      >
+        {writing ? (
+          <DecisionComment
+            sending={busy === 'comment'}
             disabled={working}
-            onClick={() => setWriting((open) => !open)}
-          >
-            Comment
-          </Button>
+            onCancel={() => setWriting(false)}
+            onSend={(text) => decision.comment(text).then(() => setWriting(false))}
+          />
         ) : null}
-        {integration.kind === 'merge' ? (
-          primary('Merge into main', 'merge', 'Merging…', () => void decision.merge(null))
-        ) : integration.kind === 'open' ? (
-          primary('Open pull request', 'pull-request', 'Opening…', () => void decision.openRequest(null))
-        ) : integration.kind === 'existing' ? (
-          <Button asChild variant="outline" className={action}>
-            <a href={integration.request.url} target="_blank" rel="noreferrer">
-              Pull request #{integration.request.number} · {existingStateLabel(integration.request.state)} <ExternalLink aria-hidden="true" />
-            </a>
-          </Button>
-        ) : integration.kind === 'unavailable' ? (
-          <>
-            <span className={`${note} text-(--ink-2)`} role="status">
-              PR status unavailable.
-            </span>
-            <Button type="button" variant="outline" className={action} onClick={onRetry}>
-              Retry
+        {dirtyFiles ? <MainDirtyAlert files={dirtyFiles} retrying={busy === 'merge'} onRetry={() => void decision.merge(null)} /> : null}
+        {refusal ? (
+          <Alert variant="destructive" role="alert" className="px-3 py-2">
+            <AlertDescription>{refusal}</AlertDescription>
+          </Alert>
+        ) : null}
+        {notice ? (
+          <p className="m-0 text-sm text-(--ink-2) [overflow-wrap:anywhere]" role="status">
+            {notice}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {plan.canComment ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="max-[720px]:min-h-11 max-[720px]:flex-auto"
+              aria-expanded={writing}
+              aria-controls="decision-comment"
+              disabled={working}
+              onClick={() => setWriting((value) => !value)}
+            >
+              Comment
             </Button>
-          </>
-        ) : integration.url ? (
-          <Button asChild className={action}>
-            <a href={integration.url} target="_blank" rel="noreferrer">
-              Open pull request <ExternalLink aria-hidden="true" />
-            </a>
-          </Button>
-        ) : (
-          <span className={`${note} text-(--ink-2)`}>No pull request is linked yet. Ask the agent to open one.</span>
-        )}
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="destructive" className={`${action} ml-auto max-[720px]:ml-0`} disabled={working}>
-              {busy === 'discard' ? 'Discarding…' : 'Discard branch'}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{confirmation.title}</AlertDialogTitle>
-              <AlertDialogDescription>{confirmation.message}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={() => void decision.discard()}>
-                {confirmation.confirmLabel}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          ) : null}
+          <DecisionIntegration plan={plan} decision={decision} onRetry={onRetry} />
+          <DecisionDiscard task={task} busy={working} discarding={busy === 'discard'} onDiscard={() => void decision.discard()} />
+        </div>
       </div>
     </section>
   );
