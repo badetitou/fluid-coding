@@ -8,7 +8,8 @@ use axum::{
 };
 use fluid_core::PushError;
 use fluid_core::{
-    NewReview, OpenedPullRequest, PullRequestOffer, Task, TaskSource, TaskStatus, pull_request_text,
+    ExistingPullRequest, ForgeOperation, NewReview, OpenedPullRequest, PullRequestOffer, Task,
+    TaskSource, TaskStatus, pull_request_text,
 };
 
 use super::task_forge::{ForgeTarget, resolve};
@@ -40,10 +41,38 @@ pub(crate) async fn offer(
     Path(key): Path<String>,
 ) -> Result<Json<PullRequestOffer>, ApiError> {
     let task = load(&state, &key).await?;
-    let provider = connected_target(&state, &task)
-        .await?
-        .map(|target| target.kind);
-    Ok(Json(PullRequestOffer { provider }))
+    let Some(target) = connected_target(&state, &task).await? else {
+        return Ok(Json(PullRequestOffer::default()));
+    };
+    let existing = existing_request(&state, &task, &target).await?;
+    Ok(Json(PullRequestOffer {
+        provider: Some(target.kind),
+        existing,
+    }))
+}
+
+/// The request already on the forge for the task, so the bar never offers a second one. A forge
+/// that cannot list a task's requests (GitLab) answers `None`: opening stays possible there. A
+/// failed read is an error, never "no request": the bar must not offer to open a duplicate.
+async fn existing_request(
+    state: &AppState,
+    task: &Task,
+    target: &ForgeTarget,
+) -> Result<Option<ExistingPullRequest>, ApiError> {
+    let forge = crate::forge::bind(state, target.kind)
+        .await
+        .map_err(|error| ApiError::forge(error, ApiError::bad_gateway))?;
+    if !forge.supports(ForgeOperation::LinkedReviews) {
+        return Ok(None);
+    }
+    let linked = forge
+        .linked_pull_requests(&target.slug, task)
+        .await
+        .map_err(|error| {
+            tracing::warn!(task = %task.key, %error, "forge: cannot check for an existing pull request");
+            ApiError::forge(error, ApiError::bad_gateway)
+        })?;
+    Ok(ExistingPullRequest::pick(&linked))
 }
 
 /// `POST /api/tasks/{key}/pull-request`

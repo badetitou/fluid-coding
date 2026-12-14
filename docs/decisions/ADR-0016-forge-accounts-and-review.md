@@ -135,7 +135,10 @@ two boundaries, both outside `fluid-core`:
 - `POST /api/tasks/{key}/pull-request` pushes, then creates the request with the task's title and body
   (`pull_request_text` in `fluid-core`; only forge tasks write `Closes #N`). The task keeps its status.
   A local task records the URL in its `pull_requests` link. `GET` on the same path tells the decision
-  bar which forge has a connected account, so it offers Open pull request or Merge into main.
+  bar which forge has a connected account, so it offers Open pull request or Merge into main. It also
+  carries `existing` (number, url, state: open, draft, merged, closed) when the task's branch already has
+  a request, read through the forge's linked-requests operation (GitHub; GitLab answers none). A failed
+  read is a 502, logged, never "no request": the bar shows "PR status unavailable" with a retry.
 - Refused writes carry the forge's own message (`message` and `errors` of the response body), never a
   URL, header or token. Reads and the other writes keep their fixed messages.
 

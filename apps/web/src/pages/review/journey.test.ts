@@ -63,7 +63,7 @@ describe('Board → Review → Changes → decision', () => {
 
   it('decides next to the diff: merge locally or open the pull request on a forge project', () => {
     expect(decisionPlan(task, 3).integration).toEqual({ kind: 'merge' });
-    expect(decisionPlan(task, 3, 'github').integration).toEqual({ kind: 'open', provider: 'github' });
+    expect(decisionPlan(task, 3, { status: 'ready', provider: 'github', existing: null }).integration).toEqual({ kind: 'open', provider: 'github' });
     expect(decisionPlan(task, 0).blocked).toBe('Nothing to merge: no file changed');
   });
 });

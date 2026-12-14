@@ -19,7 +19,7 @@ export function taskPullRequests(key: string): Promise<TaskPullRequests> {
 
 /** The forge with a connected account for this task's project; null means the bar merges locally. */
 export function pullRequestOffer(key: string): Promise<PullRequestOffer> {
-  if (apiMode === 'mock') return Promise.resolve({ provider: null });
+  if (apiMode === 'mock') return Promise.resolve({ provider: null, existing: null });
   return getJson<unknown>(`/tasks/${taskPath(key)}/pull-request`).then((value) => pullRequestOfferSchema.parse(value));
 }
 

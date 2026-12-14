@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { decisionPlan, discardConfirmation, refusalMessage, serverReason } from './model';
+import { decisionPlan, discardConfirmation, refusalMessage, serverReason, type ForgeLookup, type ForgeProvider } from './model';
+
+const on = (provider: ForgeProvider | null, existing: Extract<ForgeLookup, { status: 'ready' }>['existing'] = null): ForgeLookup => ({
+  status: 'ready',
+  provider,
+  existing,
+});
 
 const local = {
   source: 'local' as const,
@@ -41,7 +47,7 @@ describe('decisionPlan', () => {
 
 describe('decisionPlan with a forge account', () => {
   it('opens a pull request instead of merging', () => {
-    expect(decisionPlan(local, 3, 'github')).toEqual({
+    expect(decisionPlan(local, 3, on('github'))).toEqual({
       integration: { kind: 'open', provider: 'github' },
       canComment: true,
       blocked: null,
@@ -49,20 +55,43 @@ describe('decisionPlan with a forge account', () => {
     });
   });
   it('still refuses an empty branch or a task not in review', () => {
-    expect(decisionPlan(local, 0, 'gitlab').blocked).toMatch(/Nothing to open a pull request/);
-    expect(decisionPlan({ ...local, status: 'in_progress' }, 2, 'github').blocked).toMatch(/not in review/);
+    expect(decisionPlan(local, 0, on('gitlab')).blocked).toMatch(/Nothing to open a pull request/);
+    expect(decisionPlan({ ...local, status: 'in_progress' }, 2, on('github')).blocked).toMatch(/not in review/);
   });
   it('links the request once it exists, whatever the forge', () => {
     const linked = { ...local, links: { pullRequests: ['https://x/pull/2'] } };
-    expect(decisionPlan(linked, 3, 'github').integration).toEqual({ kind: 'pull-request', url: 'https://x/pull/2' });
+    expect(decisionPlan(linked, 3, on('github')).integration).toEqual({ kind: 'pull-request', url: 'https://x/pull/2' });
   });
   it('lets a forge task without a request open one', () => {
-    expect(decisionPlan({ ...local, source: 'github' }, 1, 'github').integration.kind).toBe('open');
+    expect(decisionPlan({ ...local, source: 'github' }, 1, on('github')).integration.kind).toBe('open');
   });
   it('shows the forge message of a refused request', () => {
     const message = '/tasks/x/pull-request failed: A pull request already exists for badetitou:work.';
     expect(refusalMessage('pull-request', message)).toBe('A pull request already exists for badetitou:work.');
     expect(refusalMessage('pull-request', '/t failed: could not push w: remote: denied')).toMatch(/could not be pushed. remote: denied/);
+  });
+});
+
+describe('decisionPlan with an existing pull request', () => {
+  const existing = { number: 17, url: 'https://github.com/o/r/pull/17', state: 'merged' as const };
+  it('shows the request and its state instead of offering to open one', () => {
+    const plan = decisionPlan(local, 3, on('github', existing));
+    expect(plan.integration).toEqual({ kind: 'existing', request: existing });
+    expect(plan.blocked).toBeNull();
+    expect(plan.canComment).toBe(true);
+  });
+  it('shows it even when nothing changed or the task left review', () => {
+    expect(decisionPlan({ ...local, status: 'in_progress' }, 0, on('github', existing)).integration.kind).toBe('existing');
+  });
+  it('waits for the forge answer before offering anything', () => {
+    const plan = decisionPlan(local, 3, { status: 'loading' });
+    expect(plan.pending).toBe(true);
+  });
+  it('offers neither merge nor open when the status cannot be read', () => {
+    const plan = decisionPlan(local, 3, { status: 'unavailable' });
+    expect(plan.integration).toEqual({ kind: 'unavailable' });
+    expect(plan.pending).toBe(false);
+    expect(plan.blocked).toBeNull();
   });
 });
 

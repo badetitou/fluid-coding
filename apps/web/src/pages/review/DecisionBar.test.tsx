@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Task } from '@fluid-coding/contracts';
 import { describe, expect, it } from 'vitest';
 import { DecisionBar } from './DecisionBar';
-import { decisionPlan } from './model';
+import { decisionPlan, noForge, type ForgeLookup } from './model';
 
 const task = {
   key: 'local:14',
@@ -24,8 +24,8 @@ const idle: Parameters<typeof DecisionBar>[0]['decision'] = {
   discard: () => Promise.resolve(),
 };
 
-function render(t: Task, decision = idle, files = 2, forge: 'github' | 'gitlab' | null = null): string {
-  return renderToStaticMarkup(<DecisionBar task={t} plan={decisionPlan(t, files, forge)} decision={decision} />);
+function render(t: Task, decision = idle, files = 2, lookup: ForgeLookup = noForge): string {
+  return renderToStaticMarkup(<DecisionBar task={t} plan={decisionPlan(t, files, lookup)} decision={decision} onRetry={() => undefined} />);
 }
 
 describe('DecisionBar', () => {
@@ -43,8 +43,24 @@ describe('DecisionBar', () => {
     expect(html).not.toContain('>Comment<');
   });
   it('offers to open a pull request instead of merging when a forge account is linked', () => {
-    const html = render(task, idle, 2, 'gitlab');
+    const html = render(task, idle, 2, { status: 'ready', provider: 'gitlab', existing: null });
     expect(html).toContain('Open pull request');
+    expect(html).not.toContain('Merge into main');
+  });
+  it('shows the existing pull request and its state instead of Open pull request', () => {
+    const existing = { number: 17, url: 'https://github.com/o/r/pull/17', state: 'draft' as const };
+    const html = render(task, idle, 2, { status: 'ready', provider: 'github', existing });
+    expect(html).toContain('href="https://github.com/o/r/pull/17"');
+    expect(html).toContain('#17');
+    expect(html).toContain('draft');
+    expect(html).not.toContain('Open pull request');
+    expect(html).not.toContain('Merge into main');
+  });
+  it('says the status is unavailable with a retry, and offers neither merge nor open', () => {
+    const html = render(task, idle, 2, { status: 'unavailable' });
+    expect(html).toContain('PR status unavailable');
+    expect(html).toContain('Retry');
+    expect(html).not.toContain('Open pull request');
     expect(html).not.toContain('Merge into main');
   });
   it('disables merge and says why when no file changed', () => {

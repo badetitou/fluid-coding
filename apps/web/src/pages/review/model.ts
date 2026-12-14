@@ -1,4 +1,4 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { ExistingPullRequest, Task } from '@fluid-coding/contracts';
 import type { DeleteConfirmation } from '../../lib/taskDelete';
 import { takesReviewComment } from '../../lib/taskComment';
 
@@ -8,12 +8,34 @@ export type DecisionAction = 'comment' | 'merge' | 'pull-request' | 'discard';
 export type ForgeProvider = 'github' | 'gitlab';
 
 /**
- * What the bar offers for a task: merge locally, open a pull request on the connected forge, link
- * the request that exists, or neither.
+ * What the server says about the forge for this task: still being asked, impossible to read (the bar
+ * then offers nothing it cannot be sure of), or answered with the connected provider and the request
+ * that already exists for the branch.
+ */
+export type ForgeLookup =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'ready'; provider: ForgeProvider | null; existing: ExistingPullRequest | null };
+
+const stateLabels: Record<ExistingPullRequest['state'], string> = { open: 'open', draft: 'draft', merged: 'merged', closed: 'closed' };
+
+/** The word the bar shows for where an existing request stands. */
+export function existingStateLabel(state: ExistingPullRequest['state']): string {
+  return stateLabels[state];
+}
+
+/** A lookup that is answered and finds no forge: the bar merges locally. */
+export const noForge: ForgeLookup = { status: 'ready', provider: null, existing: null };
+
+/**
+ * What the bar offers for a task: merge locally, open a pull request on the connected forge, show
+ * the request that exists (its link and state), or nothing while the forge status is unreadable.
  */
 export type Integration =
   | { kind: 'merge' }
   | { kind: 'open'; provider: ForgeProvider }
+  | { kind: 'existing'; request: ExistingPullRequest }
+  | { kind: 'unavailable' }
   | { kind: 'pull-request'; url: string | null };
 
 export interface DecisionPlan {
@@ -28,8 +50,18 @@ export interface DecisionPlan {
 type PlanTask = Pick<Task, 'source' | 'status' | 'branch'> & { links: Pick<Task['links'], 'pullRequests'> };
 
 /** The decision bar's choices for the task under review; `changedFiles` is the scoped diff size. */
-export function decisionPlan(task: PlanTask, changedFiles: number | null, forge: ForgeProvider | null = null): DecisionPlan {
+export function decisionPlan(task: PlanTask, changedFiles: number | null, lookup: ForgeLookup = noForge): DecisionPlan {
   const canComment = takesReviewComment(task);
+  if (lookup.status === 'loading') {
+    return { integration: { kind: 'merge' }, canComment, blocked: null, pending: true };
+  }
+  if (lookup.status === 'unavailable') {
+    return { integration: { kind: 'unavailable' }, canComment, blocked: null, pending: false };
+  }
+  if (lookup.existing) {
+    return { integration: { kind: 'existing', request: lookup.existing }, canComment, blocked: null, pending: false };
+  }
+  const forge = lookup.provider;
   const linked = task.links.pullRequests[0] ?? null;
   if (linked || (task.source !== 'local' && !forge)) {
     return { integration: { kind: 'pull-request', url: linked }, canComment, blocked: null, pending: false };

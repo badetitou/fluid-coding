@@ -12,10 +12,16 @@ describe('task pull request open contract', () => {
   it('parses the shared fixture', () => {
     expect(pullRequestOfferSchema.parse(fixture.offer).provider).toBe('github');
     expect(pullRequestOfferSchema.parse(fixture.none).provider).toBeNull();
+    expect(pullRequestOfferSchema.parse(fixture.none).existing).toBeNull();
+    expect(pullRequestOfferSchema.parse(fixture.existing).existing).toEqual({
+      number: 17,
+      url: 'https://github.com/badetitou/fluid/pull/17',
+      state: 'draft',
+    });
     expect(openedPullRequestSchema.parse(fixture.opened).number).toBe(21);
   });
 
   it('defaults to no forge when the provider is absent', () => {
-    expect(pullRequestOfferSchema.parse({})).toEqual({ provider: null });
+    expect(pullRequestOfferSchema.parse({})).toEqual({ provider: null, existing: null });
   });
 });

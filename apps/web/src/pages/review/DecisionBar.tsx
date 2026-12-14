@@ -15,7 +15,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import type { DecisionPlan } from './model';
-import { discardConfirmation } from './model';
+import { discardConfirmation, existingStateLabel } from './model';
 import { DecisionComment } from './DecisionComment';
 import { MainDirtyAlert } from './MainDirtyAlert';
 import type { useDecision } from './useDecision';
@@ -24,13 +24,15 @@ interface DecisionBarProps {
   task: Task;
   plan: DecisionPlan;
   decision: ReturnType<typeof useDecision>;
+  /** Asks the forge again for the pull request status. */
+  onRetry: () => void;
 }
 
 const note = 'm-0 text-sm [overflow-wrap:anywhere]';
 const action = 'max-[720px]:min-h-11 max-[720px]:flex-auto';
 
 /** Sticky bar at the foot of Review: comment (re-runs the agent), merge or open the pull request, discard the branch. */
-export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
+export function DecisionBar({ task, plan, decision, onRetry }: DecisionBarProps) {
   const [writing, setWriting] = useState(false);
   const { busy, refusal, notice, dirtyFiles } = decision;
   const working = busy !== null;
@@ -99,6 +101,21 @@ export function DecisionBar({ task, plan, decision }: DecisionBarProps) {
           primary('Merge into main', 'merge', 'Merging…', () => void decision.merge(null))
         ) : integration.kind === 'open' ? (
           primary('Open pull request', 'pull-request', 'Opening…', () => void decision.openRequest(null))
+        ) : integration.kind === 'existing' ? (
+          <Button asChild variant="outline" className={action}>
+            <a href={integration.request.url} target="_blank" rel="noreferrer">
+              Pull request #{integration.request.number} · {existingStateLabel(integration.request.state)} <ExternalLink aria-hidden="true" />
+            </a>
+          </Button>
+        ) : integration.kind === 'unavailable' ? (
+          <>
+            <span className={`${note} text-(--ink-2)`} role="status">
+              PR status unavailable.
+            </span>
+            <Button type="button" variant="outline" className={action} onClick={onRetry}>
+              Retry
+            </Button>
+          </>
         ) : integration.url ? (
           <Button asChild className={action}>
             <a href={integration.url} target="_blank" rel="noreferrer">
