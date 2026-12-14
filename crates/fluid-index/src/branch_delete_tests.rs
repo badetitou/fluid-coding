@@ -66,7 +66,7 @@ fn branch_exists(dir: &Path, branch: &str) -> bool {
 
 /// A task branch with one commit the base does not have, checked out in its own worktree.
 fn task_worktree(project: &Project) -> PathBuf {
-    let started = start_task_worktree(project, "local:7", "7-work").expect("worktree");
+    let started = start_task_worktree(project, "local:7", "7-work", None).expect("worktree");
     fs::write(started.path.join("a.txt"), "two\n").expect("write");
     git(
         &started.path,

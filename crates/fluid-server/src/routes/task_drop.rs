@@ -63,6 +63,7 @@ pub(crate) async fn drop_on_column(
                 files_to_read: request.files,
                 commands: request.commands,
                 rules: request.rules,
+                base_branch: None,
             };
             let started = super::task_start::start_run(&state, &key, &context).await?;
             DropResponse {

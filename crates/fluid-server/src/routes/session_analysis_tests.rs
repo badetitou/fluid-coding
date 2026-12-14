@@ -196,7 +196,7 @@ async fn state_with_task_worktree(label: &str) -> (AppState, PathBuf, PathBuf) {
         .repository()
         .await
         .expect("workspace plugin")
-        .start_task_worktree(&project, "local:1", "1-first-task")
+        .start_task_worktree(&project, "local:1", "1-first-task", None)
         .expect("worktree");
     *state.inner.review.write().await = Some(crate::review::ReviewTarget {
         branch: "1-first-task".into(),

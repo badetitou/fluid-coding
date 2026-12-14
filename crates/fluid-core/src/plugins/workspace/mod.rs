@@ -129,12 +129,14 @@ pub trait WorkspacePort: Send + Sync {
     /// Path of the task's worktree when it already exists on disk. Creates nothing.
     fn existing_task_worktree(&self, project: &Project, key: &str) -> Option<PathBuf>;
 
-    /// Creates or reuses the task's worktree for `branch`.
+    /// Creates or reuses the task's worktree for `branch`. A new branch starts from `base` when given
+    /// (a missing base is `MissingBase`), else from the current HEAD.
     fn start_task_worktree(
         &self,
         project: &Project,
         key: &str,
         branch: &str,
+        base: Option<&str>,
     ) -> Result<TaskWorktree, WorktreeStartError>;
 
     /// The worktree `branch` is reviewed from, created when none exists yet.

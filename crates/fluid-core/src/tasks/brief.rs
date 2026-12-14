@@ -24,6 +24,9 @@ pub struct TaskBrief {
     pub files_to_read: Vec<String>,
     pub commands: Vec<String>,
     pub rules: Vec<String>,
+    /// The predecessor's still-open branch this task builds on; absent for a task cut from the default branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -35,6 +38,8 @@ pub struct TaskContext {
     pub commands: Vec<String>,
     #[serde(default)]
     pub rules: Vec<String>,
+    #[serde(default)]
+    pub base_branch: Option<String>,
 }
 
 /// The 10–20 line brief handed to an implementer. It is generated from the issue body plus the
@@ -53,6 +58,7 @@ pub fn make_brief(task: &Task, context: &TaskContext) -> TaskBrief {
         files_to_read: context.files_to_read.clone(),
         commands: context.commands.clone(),
         rules: context.rules.clone(),
+        base_branch: context.base_branch.clone(),
     }
 }
 
@@ -64,6 +70,11 @@ pub fn handoff_prompt(brief: &TaskBrief) -> String {
         format!("Branch: {}", brief.branch),
         format!("Commit footer: {}", brief.commit_footer),
     ];
+    if let Some(base) = &brief.base_branch {
+        lines.push(format!(
+            "Base: this branch builds on `{base}`, the predecessor's still-open branch, never `main`. Start from `{base}` and keep it as the base of your work."
+        ));
+    }
     if !brief.context.is_empty() {
         lines.push("Context:".to_string());
         lines.push(brief.context.clone());
@@ -187,6 +198,7 @@ mod tests {
                 files_to_read: vec!["crates/fluid-core/src/tasks".into()],
                 commands: vec!["cargo test --workspace".into()],
                 rules: vec!["one issue, one branch".into()],
+                ..TaskContext::default()
             },
         );
         assert_eq!(brief.context, "Need a board.");
@@ -213,6 +225,7 @@ mod tests {
                 files_to_read: vec!["crates/fluid-core/src/tasks".into()],
                 commands: vec!["cargo test --workspace".into()],
                 rules: vec!["one issue, one branch".into()],
+                ..TaskContext::default()
             },
         );
         let prompt = handoff_prompt(&brief);
@@ -226,6 +239,24 @@ mod tests {
         assert!(prompt.contains("Read first: crates/fluid-core/src/tasks"));
         assert!(prompt.contains("Check: cargo test --workspace"));
         assert!(prompt.contains("Rules: one issue, one branch"));
+    }
+
+    #[test]
+    fn a_base_branch_is_named_only_when_given() {
+        let task = Task::local(12, "Add task tracking", "2026-11-25T10:00:00Z");
+        let plain = handoff_prompt(&make_brief(&task, &TaskContext::default()));
+        assert!(!plain.contains("Base:"));
+        let context = TaskContext {
+            base_branch: Some("11-first".into()),
+            ..TaskContext::default()
+        };
+        let based = handoff_prompt(&make_brief(&task, &context));
+        assert!(
+            based.contains(
+                "builds on `11-first`, the predecessor's still-open branch, never `main`"
+            )
+        );
+        assert_eq!(based.replacen(based.lines().nth(2).map_or("", |_| "Base: this branch builds on `11-first`, the predecessor's still-open branch, never `main`. Start from `11-first` and keep it as the base of your work.\n"), "", 1), plain);
     }
 
     #[test]

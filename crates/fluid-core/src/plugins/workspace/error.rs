@@ -81,6 +81,8 @@ pub enum WorktreeStartError {
     Io(String),
     /// The task's directory exists but is not a worktree of the expected branch.
     NotAWorktree(String),
+    /// The requested base branch does not exist: never silently replaced by the default branch.
+    MissingBase(String),
     Git(GitError),
 }
 
@@ -91,6 +93,7 @@ impl fmt::Display for WorktreeStartError {
             Self::NoActiveRepo => write!(formatter, "no active repo to create the worktree in"),
             Self::Io(message) => write!(formatter, "filesystem error: {message}"),
             Self::NotAWorktree(message) => write!(formatter, "{message}"),
+            Self::MissingBase(base) => write!(formatter, "base branch `{base}` does not exist"),
             Self::Git(error) => write!(formatter, "git failed: {error}"),
         }
     }

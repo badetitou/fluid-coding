@@ -145,6 +145,7 @@ export const taskBriefSchema = z.object({
   filesToRead: z.array(z.string()),
   commands: z.array(z.string()),
   rules: z.array(z.string()),
+  baseBranch: z.string().min(1).optional(),
 });
 export type TaskBrief = z.infer<typeof taskBriefSchema>;
 

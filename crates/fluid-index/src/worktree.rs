@@ -37,6 +37,7 @@ pub(crate) fn start_task_worktree(
     project: &Project,
     key: &str,
     branch: &str,
+    base: Option<&str>,
 ) -> Result<TaskWorktree, WorktreeStartError> {
     let (repo_dir, path) = task_worktree_path(project, key)?;
     if !git::valid_branch_name(None, &repo_dir, branch)? {
@@ -46,16 +47,25 @@ pub(crate) fn start_task_worktree(
     if path.exists() {
         return reuse(&path, branch);
     }
+    if let (Some(base), false) = (base, branch_exists) {
+        if !git::branch_exists(&repo_dir, base)? {
+            return Err(WorktreeStartError::MissingBase(base.to_string()));
+        }
+    }
     let parent = path
         .parent()
         .ok_or_else(|| WorktreeStartError::Io("worktree path has no parent".into()))?;
     fs::create_dir_all(parent).map_err(|error| WorktreeStartError::Io(error.to_string()))?;
     let path_arg = path.to_string_lossy().to_string();
-    let args: Vec<&str> = if branch_exists {
+    let mut args: Vec<&str> = if branch_exists {
         vec!["worktree", "add", "-q", &path_arg, branch]
     } else {
         vec!["worktree", "add", "-q", "-b", branch, &path_arg]
     };
+    // Only a new branch is cut from the base; an existing one keeps its own history.
+    if let (Some(base), false) = (base, branch_exists) {
+        args.push(base);
+    }
     git::run(&repo_dir, &args)?;
     Ok(TaskWorktree {
         branch: branch.to_string(),

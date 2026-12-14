@@ -23,7 +23,7 @@ pub(crate) fn review_worktree(
     branch: &str,
 ) -> Result<std::path::PathBuf, WorktreeStartError> {
     let key = format!("branch:{branch}");
-    start_task_worktree(project, &key, branch).map(|worktree| worktree.path)
+    start_task_worktree(project, &key, branch, None).map(|worktree| worktree.path)
 }
 
 fn parse_branch_names(text: &str) -> Vec<String> {

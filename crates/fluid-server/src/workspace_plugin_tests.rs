@@ -117,6 +117,7 @@ impl WorkspacePort for FakeWorkspace {
         _: &Project,
         _: &str,
         _: &str,
+        _: Option<&str>,
     ) -> Result<TaskWorktree, WorktreeStartError> {
         self.note("start_task_worktree");
         Err(WorktreeStartError::NotAWorktree(

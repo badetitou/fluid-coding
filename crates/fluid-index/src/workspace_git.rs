@@ -116,8 +116,9 @@ impl WorkspacePort for GitWorkspace {
         project: &Project,
         key: &str,
         branch: &str,
+        base: Option<&str>,
     ) -> Result<TaskWorktree, WorktreeStartError> {
-        worktree::start_task_worktree(project, key, branch)
+        worktree::start_task_worktree(project, key, branch, base)
     }
 
     fn review_worktree(
