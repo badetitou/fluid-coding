@@ -45,4 +45,5 @@ export const topbarGroup = 'flex flex-wrap items-center gap-2.5';
 export const statusBar =
   'relative flex min-h-[30px] items-center justify-between gap-3.5 border-t bg-(--bg-2) px-3.5 py-[5px] text-sm text-muted-foreground max-[720px]:overflow-x-auto max-[720px]:pr-[calc(14px+var(--safe-right))] max-[720px]:pl-[calc(14px+var(--safe-left))] min-[901px]:px-[22px]';
 
-export const statusGroup = 'flex flex-wrap items-center gap-2.5';
+// Below 720px the bar scrolls sideways: the group stays on one line and never shrinks, so nothing wraps.
+export const statusGroup = 'flex flex-wrap items-center gap-2.5 max-[720px]:shrink-0 max-[720px]:flex-nowrap max-[720px]:whitespace-nowrap';

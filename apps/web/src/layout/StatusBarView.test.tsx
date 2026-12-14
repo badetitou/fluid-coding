@@ -80,3 +80,12 @@ describe('status bar', () => {
     expect(html).not.toContain('is-online');
   });
 });
+
+describe('status bar at narrow width', () => {
+  it('keeps the left group on one line below 720px', () => {
+    const out = markup('mock', null);
+    expect(out).toContain('max-[720px]:flex-nowrap');
+    expect(out).toContain('max-[720px]:whitespace-nowrap');
+    expect(out).toContain('max-[720px]:shrink-0');
+  });
+});
