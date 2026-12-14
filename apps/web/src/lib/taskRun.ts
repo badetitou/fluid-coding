@@ -1,3 +1,4 @@
+import { agentRunStartedEvent, agentTurnFinishedEvent, taskWorkStartedEvent } from './agentEvents';
 import type { ChatRunState, ChatSessionSummary, RunStep, ToolCounts } from '@fluid-coding/contracts';
 
 /** The run a Board card shows: the server's state of the task's newest conversation (#207). */
@@ -66,3 +67,33 @@ export const runTones: Record<TaskRun['state'], 'accent' | 'warn' | 'danger'> = 
   failed: 'danger',
   finished: 'accent',
 };
+
+/** Display names of the built-in agents, as the settings list their providers. */
+const agentNames: Record<string, string> = { 'claude-code': 'Claude', codex: 'Codex', opencode: 'opencode' };
+
+/** The card's stable agent label: the provider's name, then the model when the run named one. */
+export function runAgentLabel(run: Pick<TaskRun, 'agent' | 'model'>): string {
+  const name = agentNames[run.agent] ?? run.agent;
+  return run.model ? `${name} · ${run.model}` : name;
+}
+
+/**
+ * Calls `reload` when the Board's run list may have changed: work started, the dock sent a message, a
+ * turn ended, or the tab came back to the front. Returns the unsubscribe.
+ */
+export function onRunsMayHaveChanged(
+  target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  doc: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>,
+  reload: () => void,
+): () => void {
+  const names = [agentTurnFinishedEvent, taskWorkStartedEvent, agentRunStartedEvent];
+  const onVisible = () => {
+    if (doc.visibilityState === 'visible') reload();
+  };
+  names.forEach((name) => target.addEventListener(name, reload));
+  doc.addEventListener('visibilitychange', onVisible);
+  return () => {
+    names.forEach((name) => target.removeEventListener(name, reload));
+    doc.removeEventListener('visibilitychange', onVisible);
+  };
+}

@@ -10,6 +10,8 @@ mod inspect;
 mod ledger;
 mod model;
 mod now;
+mod now_fleet;
+mod now_needs;
 mod now_types;
 mod plugins;
 mod projects;

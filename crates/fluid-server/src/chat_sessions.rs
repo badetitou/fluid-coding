@@ -58,6 +58,7 @@ impl ChatSessionStore {
     }
 
     /// The most recently updated session, parsed in the same single pass over the files as `list`.
+    #[cfg(test)]
     pub(crate) fn latest(&self) -> Result<Option<ChatSession>, ChatSessionError> {
         Ok(self.read_all()?.into_iter().next())
     }

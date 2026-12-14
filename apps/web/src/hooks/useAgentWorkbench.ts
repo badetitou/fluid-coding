@@ -8,7 +8,7 @@ import {
 } from '@fluid-coding/contracts';
 import { codingApi } from '../api/coding';
 import { settingsApi } from '../api/settings';
-import { announceAgentTurnFinished } from '../lib/agentEvents';
+import { announceAgentRunStarted, announceAgentTurnFinished } from '../lib/agentEvents';
 import { announceExternalGeneralSettings } from '../settings/events';
 import { modelPatch, selectedModel } from '../settings/model';
 import {
@@ -147,6 +147,7 @@ export function useAgentWorkbench(): AgentWorkbenchController {
       const started = await codingApi.startAgent(agentId, request);
       chips.clear();
       dispatch({ type: 'sent', value: prompt });
+      announceAgentRunStarted();
       const session = await codingApi.chatSession(started.conversationId);
       dispatch({ type: 'loadSession', value: session });
       // A pending turn is finished by the shared poll; a settled one (mock mode) is announced now.
