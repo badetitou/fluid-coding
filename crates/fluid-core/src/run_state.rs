@@ -82,6 +82,7 @@ mod tests {
             usage: None,
             started_at: None,
             ended_at: None,
+            cost: None,
         }
     }
 

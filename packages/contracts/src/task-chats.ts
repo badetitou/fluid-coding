@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { taskCostSchema } from './cost';
 
 /** Mirrors `TaskChatStatus` in `fluid-core`: computed by the backend from the chat's last turn. */
 export const taskChatStatusSchema = z.enum(['running', 'finished', 'failed']);
@@ -15,5 +16,9 @@ export const taskChatSchema = z.object({
 export type TaskChat = z.infer<typeof taskChatSchema>;
 
 /** `GET /api/tasks/{key}/chats`, newest first. No chat is an empty list, not an error. */
-export const taskChatsSchema = z.object({ chats: z.array(taskChatSchema).default([]) });
+export const taskChatsSchema = z.object({
+  chats: z.array(taskChatSchema).default([]),
+  /** Additive partial estimate; absent when the task has no recorded turns. */
+  cost: taskCostSchema.optional(),
+});
 export type TaskChats = z.infer<typeof taskChatsSchema>;

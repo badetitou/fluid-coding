@@ -1,7 +1,7 @@
 //! The fleet of `GET /api/now`: every chat session with where its agent run stands, so the client
 //! shows parallel agents without loading a conversation. The run state comes from fluid-core.
 
-use fluid_core::{ChatRunState, ChatSession, PatchProposal};
+use fluid_core::{ChatRunState, ChatSession, Cost, PatchProposal};
 use serde::Serialize;
 
 use super::now_types::Queue;
@@ -22,6 +22,10 @@ pub(crate) struct FleetAgent {
     pub run_state: ChatRunState,
     pub question_pending: bool,
     pub last_activity_at: String,
+    /// Additive estimate of the last settled turn (#376), computed from the active price table.
+    /// Absent when the turn has no recorded usage, no model or no known price.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<Cost>,
 }
 
 /// One entry per session, in the order given (newest first from the store). `pending` holds the
@@ -54,6 +58,7 @@ pub(super) fn fleet(sessions: &[ChatSession], pending: &[&PatchProposal]) -> Que
                 run_state,
                 question_pending,
                 last_activity_at: session.updated_at.clone(),
+                cost: session.turns.last().and_then(|turn| turn.cost.clone()),
             }
         })
         .collect();

@@ -182,7 +182,12 @@ fn in_review(tasks: &[Task]) -> Vec<ReviewTask> {
 
 pub(crate) async fn get(State(state): State<AppState>) -> Json<Now> {
     let mut errors = Vec::new();
-    let sessions = read_sessions(&state, &mut errors).await;
+    let prices = state.inner.prices.clone();
+    let sessions: Vec<ChatSession> = read_sessions(&state, &mut errors)
+        .await
+        .iter()
+        .map(|session| session.with_costs(&prices))
+        .collect();
     let workspace = state.workspace().await;
     let tasks: Vec<Task> = workspace.tasks.read().await.values().cloned().collect();
     let patches: Vec<PatchProposal> = state.inner.patches.read().await.values().cloned().collect();

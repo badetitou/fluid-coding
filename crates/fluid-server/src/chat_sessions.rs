@@ -138,6 +138,7 @@ impl ChatSessionStore {
             usage: None,
             started_at: None,
             ended_at: None,
+            cost: None,
         };
         // A follow-up message continues the stored conversation: its earlier turns stay on disk.
         let session = if path.exists() {
@@ -308,6 +309,7 @@ impl ChatSessionStore {
             usage: None,
             started_at: None,
             ended_at: None,
+            cost: None,
         };
         let mut session = if path.exists() {
             self.read_path(&path)?

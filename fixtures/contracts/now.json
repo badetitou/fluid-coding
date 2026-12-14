@@ -9,7 +9,8 @@
         "model": "claude-sonnet-5-5",
         "runState": "waiting",
         "questionPending": false,
-        "lastActivityAt": "2026-11-25T10:05:00Z"
+        "lastActivityAt": "2026-11-25T10:05:00Z",
+        "cost": { "currency": "USD", "amount": 0.00894 }
       }
     ]
   },

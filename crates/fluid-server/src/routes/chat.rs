@@ -23,7 +23,8 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<ChatSession>, ApiError> {
-    Ok(Json(state.inner.chat_sessions.lock().await.get(&id)?))
+    let session = state.inner.chat_sessions.lock().await.get(&id)?;
+    Ok(Json(session.with_costs(&state.inner.prices)))
 }
 
 pub(crate) async fn rename(
@@ -31,14 +32,13 @@ pub(crate) async fn rename(
     Path(id): Path<String>,
     Json(body): Json<RenameRequest>,
 ) -> Result<Json<ChatSession>, ApiError> {
-    Ok(Json(
-        state
-            .inner
-            .chat_sessions
-            .lock()
-            .await
-            .rename(&id, &body.title)?,
-    ))
+    let session = state
+        .inner
+        .chat_sessions
+        .lock()
+        .await
+        .rename(&id, &body.title)?;
+    Ok(Json(session.with_costs(&state.inner.prices)))
 }
 
 pub(crate) async fn delete(

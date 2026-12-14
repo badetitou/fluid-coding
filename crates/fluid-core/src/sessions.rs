@@ -4,14 +4,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentResponse, AttachmentRef, ChatRunState, PatchProposal, RunStep, TokenUsage, ToolCounts,
-    TrustMode, run_steps, tool_counts,
+    AgentResponse, AttachmentRef, ChatRunState, Cost, PatchProposal, PriceTable, RunStep,
+    TokenUsage, ToolCounts, TrustMode, estimate_turn_cost, run_steps, tool_counts,
 };
 
 /// Opens the message of a turn a failed run settled with, so a chat's status can tell it apart.
 pub const RUN_FAILED_PREFIX: &str = "The run failed: ";
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatTurn {
     pub prompt: String,
@@ -50,6 +50,11 @@ pub struct ChatTurn {
     /// RFC 3339 time the run ended (whole seconds), before any follow-up work; failed runs included. Absent while pending and for old turns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<String>,
+    /// Additive cost estimate of this settled turn from the active price table (#376). Absent when
+    /// the turn is pending, has no usage or model, or the model has no price. Never stored: the
+    /// server recomputes it when serving a conversation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<Cost>,
 }
 
 /// How full the agent's context is: `used` tokens out of a window of `size` tokens.
@@ -162,7 +167,7 @@ impl ToolActivity {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatSession {
     pub id: String,
@@ -232,6 +237,18 @@ impl ChatSession {
                 .unwrap_or_default(),
             last_run_steps: last.map(run_steps).unwrap_or_default(),
         }
+    }
+
+    /// A copy whose settled turns carry an additive estimate from `table` (#376). The stored
+    /// transcript is untouched: the price table can change without rewriting history.
+    pub fn with_costs(&self, table: &PriceTable) -> Self {
+        let mut priced = self.clone();
+        for turn in &mut priced.turns {
+            if !turn.pending {
+                turn.cost = estimate_turn_cost(turn.model.as_deref(), turn.usage.as_ref(), table);
+            }
+        }
+        priced
     }
 }
 
@@ -381,6 +398,7 @@ mod tests {
             usage: None,
             started_at: None,
             ended_at: None,
+            cost: None,
         }
     }
 
@@ -467,5 +485,12 @@ mod tests {
         assert_eq!(turn.model.as_deref(), Some("claude-sonnet-5-5"));
         assert_eq!(turn.usage.as_ref().map(|usage| usage.cache_read), Some(800));
         assert_eq!(turn.ended_at.as_deref(), Some("2026-11-25T10:05:00Z"));
+
+        let before = serde_json::to_value(&sessions[0]).expect("json");
+        let priced = sessions[0].with_costs(&PriceTable::builtin());
+        let cost = priced.turns[0].cost.as_ref().expect("an estimated turn");
+        assert_eq!(cost.currency, "USD");
+        assert!((cost.amount - 0.00894).abs() < 1e-9);
+        assert_eq!(serde_json::to_value(&sessions[0]).expect("json"), before);
     }
 }

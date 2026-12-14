@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { costSchema } from './cost';
 import { tokenUsageSchema } from './session-graph';
 import { trustModeSchema } from './trust';
 
@@ -252,6 +253,8 @@ export const chatTurnSchema = z.object({
   usage: tokenUsageSchema.optional(),
   startedAt: z.string().optional(),
   endedAt: z.string().optional(),
+  // Additive estimate from the active price table; absent when the turn cannot be priced (#376).
+  cost: costSchema.optional(),
 });
 export type ChatTurn = z.infer<typeof chatTurnSchema>;
 

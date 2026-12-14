@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use fluid_core::PatchProposal;
+use fluid_core::{PatchProposal, PriceTable};
 use serde::ser::Error as _;
 use tokio::sync::{Mutex, RwLock};
 
@@ -46,6 +46,8 @@ pub(crate) struct Inner {
     pub(crate) sessions: RwLock<Vec<fluid_core::AgentSession>>,
     /// Durable chat transcripts stored under the active project's `.fluid-coding/sessions/`.
     pub(crate) chat_sessions: Mutex<crate::chat_sessions::ChatSessionStore>,
+    /// Per-million-token prices for cost estimates (#376), loaded from the repository once.
+    pub(crate) prices: Arc<PriceTable>,
     /// OTLP spans stored under the active project's `.fluid-coding/traces/`.
     pub(crate) traces: Mutex<crate::session_traces::SessionTraceStore>,
     /// Opt-in network listener and paired devices (ADR-0049).
@@ -173,6 +175,13 @@ impl AppState {
             )
         };
         let workspace = Arc::new(WorkspaceSnapshot::new(fields, data_source, base));
+        let prices = Arc::new(match crate::prices::load(&session_root) {
+            Ok(table) => table,
+            Err(error) => {
+                tracing::warn!(%error, "price table: using built-in defaults");
+                PriceTable::builtin()
+            }
+        });
         let inner = Arc::new(Inner {
             workspace: RwLock::new(workspace),
             patches: RwLock::new(BTreeMap::new()),
@@ -188,6 +197,7 @@ impl AppState {
             settings_write: Mutex::new(()),
             sessions: RwLock::new(Vec::new()),
             chat_sessions: Mutex::new(crate::chat_sessions::ChatSessionStore::new(&session_root)),
+            prices,
             traces: Mutex::new(crate::session_traces::SessionTraceStore::new(&session_root)),
             pairing: Arc::new(crate::pairing::PairingService::default()),
             verify_gate: tokio::sync::Semaphore::new(crate::routes::MAX_CONCURRENT_VERIFICATIONS),

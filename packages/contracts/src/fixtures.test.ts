@@ -156,12 +156,14 @@ describe('chat sessions fixture', () => {
     expect(turn?.startedAt).toBe('2026-11-25T10:01:00Z');
     expect(turn?.endedAt).toBe('2026-11-25T10:05:00Z');
     expect(turn?.model).toBe('claude-sonnet-5-5');
+    expect(turn?.cost).toEqual({ currency: 'USD', amount: 0.00894 });
     const old = chatSessionSchema.parse({
       id: 'c', title: 't', createdAt: 'x', updatedAt: 'x', taskKey: 'k', agent: 'a', trust: 'task',
       turns: [{ prompt: 'p', agentSession: 's', messages: [], patches: [], narrative: null, createdAt: 'x' }],
     });
     expect(old.turns[0]?.usage).toBeUndefined();
     expect(old.turns[0]?.endedAt).toBeUndefined();
+    expect(old.turns[0]?.cost).toBeUndefined();
   });
 
   it('parses the shared summary list with its running flag and run state', () => {
@@ -208,6 +210,7 @@ describe('now fixture', () => {
     expect(now.fleet.count).toBe(now.fleet.items.length);
     expect(now.fleet.items[0]?.sessionId).toBe(now.currentAgent?.sessionId);
     expect(now.fleet.items[0]?.runState).toBe('waiting');
+    expect(now.fleet.items[0]?.cost).toEqual({ currency: 'USD', amount: 0.00894 });
     expect(now.needsYou.count).toBe(now.needsYou.items.length);
     expect(now.needsYou.items[0]).toMatchObject({ kind: 'patch', patchId: 'edit-1', unblocks: 1 });
     expect(now.needsYou.items[1]?.kind).toBe('taskInReview');
