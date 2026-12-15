@@ -217,7 +217,14 @@ fn installed_manifests_join_unbound_and_a_bad_one_is_refused() {
     );
     assert_eq!(
         registry.ids(PluginKind::Analysis),
-        ["model", "structure", "tags", "ai-review", "lint"]
+        [
+            "model",
+            "structure",
+            "refactorings",
+            "tags",
+            "ai-review",
+            "lint"
+        ]
     );
     assert!(!registry.is_bound("lint"));
     assert_eq!(refused.len(), 1);

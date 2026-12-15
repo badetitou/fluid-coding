@@ -38,6 +38,7 @@ mod process_path;
 mod process_plugin;
 mod process_spawn;
 mod projects;
+mod refactorings_plugin;
 mod review;
 mod routes;
 mod security;

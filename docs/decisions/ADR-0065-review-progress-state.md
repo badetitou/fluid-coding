@@ -78,6 +78,13 @@ since viewed" as `git diff <headAtMark>..HEAD -- <path>` without storing file co
 - **A mark is never deleted silently.** A hash change does not touch the stored mark; it reads as `changed`
   until the reviewer re-marks it (which writes a fresh hash) or clears it with an explicit `clear` op. A mark
   whose path left the change set (rebase, revert) is kept and listed under `orphans`. The server never prunes.
+  *Amended by ADR-0086:* a mark whose path left the change set is not an orphan when an `exact` `move-file`
+  step of the refactoring detection (ADR-0086) moved it to a path that is in the change set and the new
+  file's content hash equals the mark's `hash`. The status read then follows the mark to the new path (the
+  same `kind`, `markedAt` and `headAtMark`), and the response says so (`movedFrom`). The stored mark is not
+  rewritten by a read; the next `PUT` for the new path writes it there. A step of lower confidence, an
+  unequal hash (moved and edited: the file reads `unviewed`/`changed` as before) or a missing detection
+  leaves the mark an orphan.
 - A state file that cannot be read (invalid JSON, key mismatch) is renamed to
   `<key>.json.corrupt-<unix-seconds>` and a warning is logged; state then starts empty and the response carries
   `"recovered": true` so the UI says so. A file with a newer `version` is left untouched and the server answers

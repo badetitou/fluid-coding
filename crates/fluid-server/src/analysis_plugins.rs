@@ -167,6 +167,9 @@ pub(crate) fn builtin_analyses(
     vec![
         Arc::new(ModelPlugin::new(model.clone())),
         Arc::new(StructurePlugin::new(model.clone(), structure.clone())),
+        Arc::new(crate::refactorings_plugin::RefactoringsPlugin::new(
+            model.clone(),
+        )),
         Arc::new(crate::tags_map_service::TagsMapPlugin::new(model.clone())),
         Arc::new(crate::ai_review::AiReviewPlugin::new(ai_review.clone())),
     ]

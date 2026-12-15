@@ -22,6 +22,8 @@ pub mod analysis_result {
     pub const STRUCTURE_IMPACT: &str = "structure.impact";
     pub const TAGS_MAP: &str = "tags.map";
     pub const AI_REVIEW_FINDINGS: &str = "ai-review.findings";
+    /// Refactoring-aware review annotations (ADR-0086), the `annotations` shape.
+    pub const REFACTORINGS_ANNOTATIONS: &str = "refactorings.annotations";
 }
 
 /// Where a result stands. Every analysis reports the first four; `idle` and `running` are only

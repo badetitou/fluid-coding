@@ -257,6 +257,20 @@ impl ModelIndex {
         self.live.model()
     }
 
+    /// The Model of a base side that has no checkout: the head's fragments with `overrides` (changed
+    /// files at their base content, `None` for a file absent there) swapped in. Only those files are
+    /// parsed; this index is untouched and no indexer runs (ADR-0086 §1).
+    pub fn base_model(
+        &self,
+        overrides: &[crate::refactor_base::Override],
+    ) -> Result<model_factory::Overridden, ModelError> {
+        self.live
+            .model_with_overrides(overrides, &|_| {})
+            .map_err(|error| ModelError::AnalysisFailed {
+                message: format!("base model: {error:#}"),
+            })
+    }
+
     /// The ready status for `generation`; `update_ms` is the last rebuilding update, if any.
     pub fn status(&self, generation: &str, update_ms: Option<u32>) -> ModelStatus {
         let model = self.model();
@@ -303,6 +317,9 @@ fn build_options(root: &Path, options: ModelOptions) -> BuildOptions {
             ..IndexOptions::default()
         },
         cache: None,
+        // Body fingerprints tell a pure move or rename from an edit; refactoring detection folds no
+        // span without them (ADR-0086).
+        fingerprints: true,
         fragment_cache_dir: Some(fragment_cache_dir(root)),
         ..BuildOptions::default()
     }

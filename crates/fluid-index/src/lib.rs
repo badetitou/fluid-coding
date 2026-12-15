@@ -50,6 +50,12 @@ mod model_index;
 mod model_index_tests;
 mod model_snapshot;
 mod plugin_store;
+mod refactor_annotations;
+mod refactor_base;
+mod refactor_report;
+mod refactor_run;
+#[cfg(test)]
+mod refactor_tests;
 mod structure_analysis;
 mod structure_change;
 #[cfg(test)]
@@ -86,6 +92,14 @@ pub use test_path::is_test_path;
 pub use model_analysis::{MAX_CYCLE_MEMBERS, MAX_CYCLES, MAX_UNUSED, TOP_DEGREES};
 pub use model_index::{ModelError, ModelIndex, ModelOptions, ModelUpdate};
 pub use model_snapshot::ModelSnapshotFile;
+pub use refactor_annotations::{
+    MAX_ANNOTATIONS as MAX_REFACTOR_ANNOTATIONS, SOURCE as REFACTORINGS_SOURCE,
+    annotate as annotate_refactorings,
+};
+pub use refactor_report::{
+    RefactorError, Refactorings, SCHEMA as REFACTOR_SCHEMA, detect as detect_refactorings,
+};
+pub use refactor_run::{RefactorRunError, exact_file_moves, refactoring_annotations};
 mod review_tab_plugins;
 mod tags_facts;
 mod tags_store;
