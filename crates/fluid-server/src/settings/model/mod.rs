@@ -3,6 +3,7 @@
 //! The default agent is an id from the plugin registry (ADR-0064). Resolving it stays pure: the
 //! agent adapter owns the process boundary.
 
+mod capture;
 mod error;
 mod executable;
 mod forge_plugins;
@@ -11,6 +12,7 @@ mod providers;
 
 pub const GENERAL_SETTINGS_FILE: &str = "general-settings.json";
 
+pub use capture::{CaptureLevel, CaptureLevels};
 pub use error::SettingsError;
 pub use executable::find_executable;
 pub use forge_plugins::{FORGE_PROVIDERS, builtin_forge_plugin, forge_provider};

@@ -1,13 +1,39 @@
-import { Panel } from '../components/Panel';
-import { SettingRows, SwitchRow } from './parts';
-import type { TracingDraft } from './model';
+import { Panel } from "../components/Panel";
+import { SettingRows, SwitchRow } from "./parts";
+import { toggleLevel, type TracingDraft } from "./model";
+import type { CaptureLevel } from "@fluid-coding/contracts";
+
+const LEVEL_ROWS: {
+  level: CaptureLevel;
+  label: string;
+  description: string;
+}[] = [
+  {
+    level: "messages",
+    label: "Capture prompts and replies",
+    description: "Messages and system instructions. Off unless you opt in.",
+  },
+  {
+    level: "tool-args",
+    label: "Capture tool arguments",
+    description: "What the agent passes to a tool. Off unless you opt in.",
+  },
+  {
+    level: "results",
+    label: "Capture tool results",
+    description: "What a tool returns. Off unless you opt in.",
+  },
+];
 
 interface SessionAnalysisPanelProps {
   tracing: TracingDraft;
   onTracing(patch: Partial<TracingDraft>): void;
 }
 
-export function SessionAnalysisPanel({ tracing, onTracing }: SessionAnalysisPanelProps) {
+export function SessionAnalysisPanel({
+  tracing,
+  onTracing,
+}: SessionAnalysisPanelProps) {
   return (
     <Panel title="Session analysis">
       <SettingRows>
@@ -18,13 +44,24 @@ export function SessionAnalysisPanel({ tracing, onTracing }: SessionAnalysisPane
           checked={tracing.sessionTracing}
           onChange={(checked) => onTracing({ sessionTracing: checked })}
         />
-        <SwitchRow
-          id="trace-content"
-          label="Capture prompts and tool content"
-          description="Off unless you opt in."
-          checked={tracing.captureGenAiContent}
-          onChange={(checked) => onTracing({ captureGenAiContent: checked })}
-        />
+        {LEVEL_ROWS.map((row) => (
+          <SwitchRow
+            key={row.level}
+            id={`trace-content-${row.level}`}
+            label={row.label}
+            description={row.description}
+            checked={tracing.captureContent.includes(row.level)}
+            onChange={(checked) =>
+              onTracing({
+                captureContent: toggleLevel(
+                  tracing.captureContent,
+                  row.level,
+                  checked,
+                ),
+              })
+            }
+          />
+        ))}
       </SettingRows>
     </Panel>
   );

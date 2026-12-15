@@ -14,7 +14,7 @@ fn one_span(attributes: Vec<Value>) -> fluid_core::session_graph::TraceSpan {
         "attributes": attributes,
     }] }] }] });
     let request = parse(&serde_json::to_vec(&body).expect("encode")).expect("parse");
-    spans(&request, false).remove(0)
+    spans(&request, &Default::default()).remove(0)
 }
 
 #[test]

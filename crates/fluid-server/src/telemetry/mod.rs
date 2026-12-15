@@ -8,6 +8,8 @@ mod opencode;
 mod otlp;
 
 #[cfg(test)]
+mod capture_tests;
+#[cfg(test)]
 mod claude_tests;
 #[cfg(test)]
 mod env_tests;
@@ -45,7 +47,7 @@ pub(crate) async fn ingest(
     let request = parse(&body)
         .map_err(|error| ApiError::bad_request(format!("invalid OTLP JSON: {error}")))?;
     let config = settings::read(&state.inner.settings_path);
-    let spans: Vec<_> = spans(&request, config.capture_gen_ai_content)
+    let spans: Vec<_> = spans(&request, &config.capture_content)
         .into_iter()
         .filter_map(normalize)
         .collect();

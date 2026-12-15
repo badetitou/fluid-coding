@@ -36,10 +36,10 @@ describe('general settings autosave', () => {
 
     const traced = changeGeneralSettings(command.state, {
       kind: 'tracing',
-      patch: { captureGenAiContent: true },
+      patch: { captureContent: ['results'] },
     });
-    expect(traced.view.captureGenAiContent).toBe(true);
-    expect(traced.patch.captureGenAiContent).toBe(true);
+    expect(traced.view.captureContent).toEqual(['results']);
+    expect(traced.patch.captureContent).toEqual(['results']);
     expect(pendingView(traced.state).selected).toBe('claude');
   });
 

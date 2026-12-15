@@ -1,4 +1,5 @@
 import type {
+  CaptureLevel,
   ChangesViewMode,
   GeneralSettingsPatch,
   GeneralSettingsView,
@@ -27,7 +28,27 @@ export type CommandDrafts = Partial<Record<LlmProviderId, string>>;
 /** Draft of the local trace settings; both values are always present in the controller. */
 export interface TracingDraft {
   sessionTracing: boolean;
-  captureGenAiContent: boolean;
+  captureContent: CaptureLevel[];
+}
+
+/** Every capture level, in the order the settings page lists them. */
+export const CAPTURE_LEVELS: readonly CaptureLevel[] = ['messages', 'tool-args', 'results'];
+
+/** Whether two level lists hold the same levels, whatever their order. */
+export function sameLevels(a: readonly CaptureLevel[], b: readonly CaptureLevel[]): boolean {
+  return a.length === b.length && a.every((level) => b.includes(level));
+}
+
+/** The levels with `level` switched on or off; each level appears once, in a stable order. */
+export function toggleLevel(
+  levels: readonly CaptureLevel[],
+  level: CaptureLevel,
+  enabled: boolean,
+): CaptureLevel[] {
+  const next = new Set(levels);
+  if (enabled) next.add(level);
+  else next.delete(level);
+  return CAPTURE_LEVELS.filter((candidate) => next.has(candidate));
 }
 
 /** The selector option that keeps the provider's own command: no model is named. */
@@ -78,11 +99,8 @@ export function buildGeneralPatch(
   if (tracing?.sessionTracing !== undefined && tracing.sessionTracing !== view.sessionTracing) {
     patch.sessionTracing = tracing.sessionTracing;
   }
-  if (
-    tracing?.captureGenAiContent !== undefined &&
-    tracing.captureGenAiContent !== view.captureGenAiContent
-  ) {
-    patch.captureGenAiContent = tracing.captureGenAiContent;
+  if (tracing?.captureContent !== undefined && !sameLevels(tracing.captureContent, view.captureContent)) {
+    patch.captureContent = tracing.captureContent;
   }
   if (confirmBranchDelete !== undefined && confirmBranchDelete !== view.confirmBranchDelete) {
     patch.confirmBranchDelete = confirmBranchDelete;
@@ -143,7 +161,7 @@ export function applyPatchToView(
     theme: patch.theme ?? view.theme,
     railPosition: patch.railPosition ?? view.railPosition,
     sessionTracing: patch.sessionTracing ?? view.sessionTracing,
-    captureGenAiContent: patch.captureGenAiContent ?? view.captureGenAiContent,
+    captureContent: patch.captureContent ?? view.captureContent,
     confirmBranchDelete: patch.confirmBranchDelete ?? view.confirmBranchDelete,
     changesViewMode: patch.changesViewMode ?? view.changesViewMode,
     cleanupClosedIssueBranches: patch.cleanupClosedIssueBranches ?? view.cleanupClosedIssueBranches,

@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 
 use fluid_core::session_graph::{SpanAttribute, TokenUsage};
+
+use crate::settings::{CaptureLevel, CaptureLevels};
 use serde_json::Value;
 
 use super::{
@@ -51,22 +53,24 @@ const MAPPED_KEYS: [&str; 35] = [
     "fluid.conversation.id",
 ];
 
-const CONTENT_MARKERS: [&str; 9] = [
+const MESSAGE_MARKERS: [&str; 7] = [
     "prompt",
     "completion",
-    "messages",
     "message",
-    "arguments",
-    "tool.result",
-    "tool.call.result",
+    "instructions",
     "input.value",
     "output.value",
+    "messages",
 ];
+const ARGUMENT_MARKERS: [&str; 1] = ["arguments"];
+const RESULT_MARKERS: [&str; 2] = ["tool.result", "tool.call.result"];
+/// Appended to a value a cap cut, so a reader never mistakes it for the whole text.
+const TRUNCATED_MARK: &str = "…[truncated]";
 
 pub(super) fn collect_attributes(
     raw: &OtlpSpan,
     resource: &[OtlpAttribute],
-    capture_content: bool,
+    capture: &CaptureLevels,
 ) -> (Vec<SpanAttribute>, bool) {
     let mut values: BTreeMap<String, String> = BTreeMap::new();
     let mut has_content = false;
@@ -75,27 +79,27 @@ pub(super) fn collect_attributes(
         if key.is_empty() || MAPPED_KEYS.contains(&key.as_str()) {
             return;
         }
-        let content = is_content_key(&key);
-        if content && !capture_content {
+        let level = content_level(&key);
+        if level.is_some_and(|level| !capture.contains(&level)) {
             return;
         }
-        has_content |= content;
+        has_content |= level.is_some();
         values.entry(key).or_insert(value);
     };
     for attribute in resource {
         insert(
             format!("resource.{}", attribute.key),
-            attribute_value(&attribute.value),
+            marked_value(&attribute.value),
         );
     }
     for attribute in &raw.attributes {
-        insert(attribute.key.clone(), attribute_value(&attribute.value));
+        insert(attribute.key.clone(), marked_value(&attribute.value));
     }
     for event in &raw.events {
         for attribute in &event.attributes {
             insert(
                 format!("event.{}", attribute.key),
-                attribute_value(&attribute.value),
+                marked_value(&attribute.value),
             );
         }
     }
@@ -201,6 +205,10 @@ pub(super) fn lookup(attributes: &[OtlpAttribute], names: &[&str]) -> Option<Str
 }
 
 pub(super) fn attribute_value(value: &Value) -> Option<String> {
+    full_text(value).map(|text| text.chars().take(MAX_VALUE_CHARS).collect())
+}
+
+fn full_text(value: &Value) -> Option<String> {
     let object = value.as_object()?;
     for (key, raw) in object {
         let text = match key.as_str() {
@@ -217,18 +225,40 @@ pub(super) fn attribute_value(value: &Value) -> Option<String> {
             "boolValue" => raw.as_bool().map(|flag| flag.to_string()),
             _ => None,
         };
-        if let Some(text) = text {
-            return Some(text.chars().take(MAX_VALUE_CHARS).collect());
+        if text.is_some() {
+            return text;
         }
     }
     None
 }
 
-fn is_content_key(key: &str) -> bool {
+/// The capture level a key belongs to, or `None` for metadata. Results and arguments are checked
+/// before messages so `gen_ai.tool.call.result` is never read as a message.
+fn content_level(key: &str) -> Option<CaptureLevel> {
     let lowered = key.to_ascii_lowercase();
-    CONTENT_MARKERS
-        .iter()
-        .any(|marker| lowered.contains(marker))
+    let has = |markers: &[&str]| markers.iter().any(|marker| lowered.contains(marker));
+    if has(&RESULT_MARKERS) {
+        Some(CaptureLevel::Results)
+    } else if has(&ARGUMENT_MARKERS) {
+        Some(CaptureLevel::ToolArgs)
+    } else if has(&MESSAGE_MARKERS) {
+        Some(CaptureLevel::Messages)
+    } else {
+        None
+    }
+}
+
+/// `attribute_value`, but a value cut at the character cap ends with a visible mark.
+fn marked_value(value: &Value) -> Option<String> {
+    let full = full_text(value)?;
+    if full.chars().count() > MAX_VALUE_CHARS {
+        let keep = MAX_VALUE_CHARS - TRUNCATED_MARK.chars().count();
+        let mut cut: String = full.chars().take(keep).collect();
+        cut.push_str(TRUNCATED_MARK);
+        Some(cut)
+    } else {
+        Some(full)
+    }
 }
 
 pub(super) fn normalize_id(raw: &str) -> Option<String> {

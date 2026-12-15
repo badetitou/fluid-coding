@@ -10,6 +10,7 @@ import {
   railTab,
   selectedModel,
   settingsRail,
+  toggleLevel,
 } from './model';
 
 describe('settings workspace model', () => {
@@ -49,22 +50,25 @@ describe('settings workspace model', () => {
     expect(
       buildGeneralPatch(view, view.defaultAgent, {}, view.theme, view.railPosition, {
         sessionTracing: view.sessionTracing,
-        captureGenAiContent: view.captureGenAiContent,
+        captureContent: [...view.captureContent],
       }),
     ).toEqual({});
     expect(
       buildGeneralPatch(view, view.defaultAgent, {}, view.theme, view.railPosition, {
         sessionTracing: false,
-        captureGenAiContent: true,
+        captureContent: ['results', 'messages'],
       }),
-    ).toEqual({ sessionTracing: false, captureGenAiContent: true });
+    ).toEqual({ sessionTracing: false, captureContent: ['results', 'messages'] });
     const next = generalSettingsViewSchema.parse(
-      applyPatchToView(view, { sessionTracing: false, captureGenAiContent: true }),
+      applyPatchToView(view, { sessionTracing: false, captureContent: ['messages'] }),
     );
     expect(next.sessionTracing).toBe(false);
-    expect(next.captureGenAiContent).toBe(true);
+    expect(next.captureContent).toEqual(['messages']);
     expect(view.sessionTracing).toBe(true);
-    expect(view.captureGenAiContent).toBe(false);
+    expect(view.captureContent).toEqual([]);
+    expect(toggleLevel([], 'results', true)).toEqual(['results']);
+    expect(toggleLevel(['results', 'messages'], 'messages', false)).toEqual(['results']);
+    expect(toggleLevel(['results'], 'messages', true)).toEqual(['messages', 'results']);
   });
 
   it('lists each provider with its ACP command and no Ollama', () => {

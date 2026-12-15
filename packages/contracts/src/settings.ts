@@ -63,6 +63,9 @@ export const forgeProviderViewSchema = z.object({
 });
 export type ForgeProviderView = z.infer<typeof forgeProviderViewSchema>;
 
+export const captureLevelSchema = z.enum(['tool-args', 'messages', 'results']);
+export type CaptureLevel = z.infer<typeof captureLevelSchema>;
+
 export const generalSettingsViewSchema = z.object({
   version: z.literal(1),
   providers: z.array(llmProviderSchema),
@@ -79,7 +82,8 @@ export const generalSettingsViewSchema = z.object({
   railPosition: railPositionSchema.default('left'),
   // Local session traces are on by default; capturing payloads stays opt-in.
   sessionTracing: z.boolean().default(true),
-  captureGenAiContent: z.boolean().default(false),
+  // Opt-in content levels kept in local traces (ADR-0085); empty records no content.
+  captureContent: z.array(captureLevelSchema).default([]),
   // Asks before the branch selector deletes a branch and its worktree; on unless the user opts out.
   confirmBranchDelete: z.boolean().default(true),
   // Removes an issue's worktree and merged branch when its forge issue closes; on by default (#391).
@@ -102,7 +106,7 @@ export const generalSettingsPatchSchema = z.object({
   theme: themeIdSchema.optional(),
   railPosition: railPositionSchema.optional(),
   sessionTracing: z.boolean().optional(),
-  captureGenAiContent: z.boolean().optional(),
+  captureContent: z.array(captureLevelSchema).optional(),
   confirmBranchDelete: z.boolean().optional(),
   cleanupClosedIssueBranches: z.boolean().optional(),
   changesViewMode: changesViewModeSchema.optional(),

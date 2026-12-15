@@ -49,7 +49,7 @@ export function initialGeneralState(view: GeneralSettingsView): GeneralSettingsS
     railPosition: view.railPosition,
     tracing: {
       sessionTracing: view.sessionTracing,
-      captureGenAiContent: view.captureGenAiContent,
+      captureContent: view.captureContent,
     },
     confirmBranchDelete: view.confirmBranchDelete,
     cleanupClosedIssueBranches: view.cleanupClosedIssueBranches,
