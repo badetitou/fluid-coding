@@ -235,7 +235,9 @@ async fn show_progress(
         while let Ok(event) = receiver.try_recv() {
             progress.apply(event);
         }
-        progress.stamp_new_tools(&crate::time::now_iso());
+        let observed_at = crate::time::now_iso();
+        progress.stamp_new_tools(&observed_at);
+        progress.stamp_settled_tools(&observed_at);
         let written = state.inner.chat_sessions.lock().await.update_pending(
             &conversation_id,
             progress.messages(),

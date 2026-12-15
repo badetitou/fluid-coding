@@ -45,16 +45,19 @@ no timing on transcript-only runs, no cost on a span, no metrics, and one all-or
    separately must add it into `input` and carry a per-provider fixture; none does today. Adapters that
    do not split cache traffic leave the new fields at zero, never guess.
 
-3. **Timing for tool calls.** `ToolActivity.at` is the call's start (first seen). An optional `ended_at`
-   records the end when a provider gives one. A transcript tool span takes its start from `at` and its
+3. **Timing for tool calls.** `ToolActivity.at` is the call's start (first seen). `ended_at` records the end
+   (see below). A transcript tool span takes its start from `at` and its
    duration from `ended_at`, and is tagged `fluid.timing`: `recorded` when both times parse, `no-end` when
    only the start exists (zero duration). Starts never go backwards: they are clamped to the latest real
    start. A call with no `at`, or an unparsable one, keeps the synthetic order and the "no timing" state
    (ADR-0046 stands: never invent a duration).
 
-   No code path writes `ended_at` today. ACP gives no per-call end time, and stamping the end when fluid
-   sees the finish event would be inferred, not provider-given. Real durations therefore appear only once a
-   provider reports an end.
+   `ended_at` is the moment fluid observed the call settle (`ToolFinished` with done or failed). The server
+   stamps it after each batch of progress events, with the same clock and granularity as `at`, and a call
+   keeps its first end. It is observed, not provider-given: ACP gives no per-call end time. Its error is the
+   delay between the provider finishing a call and fluid reading the update, so a short call can read
+   slightly long. Sub-agent calls are not stamped, as they have no `at` either. Where a provider reports its
+   own timing in telemetry, that timing stays the source (point 7; telemetry spans win in assembly).
 
 4. **Content opt-in per attribute.** The boolean `captureGenAiContent` becomes a set of opt-in levels
    stored as `captureContent`, following the convention's sensitive opt-ins:
@@ -104,7 +107,7 @@ no timing on transcript-only runs, no cost on a span, no metrics, and one all-or
 | --- | --- | --- |
 | 1 span fields | #403 (closes #396) | done |
 | 2 token usage | #406 (closes #397) | fields done; no provider normalises cache traffic yet |
-| 3 tool timing | #407 (closes #398) | start from `at` done; `ended_at` read but never written |
+| 3 tool timing | #407 (closes #398), end stamp #411 | done; `ended_at` stamped when fluid observes the call settle |
 | 4 capture levels | #408 (closes #399) | done |
 | 5 span cost | #409 (closes #400) | done, as the typed `cost` field |
 | 7 adapter docs | #410 (closes #401) | Claude Code and opencode done; no Codex adapter |

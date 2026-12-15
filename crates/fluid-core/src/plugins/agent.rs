@@ -140,6 +140,19 @@ impl RunProgress {
         }
     }
 
+    /// Stamps the calls that have settled (done or failed) and have no end yet with `now` (RFC 3339),
+    /// the moment the server saw them finish. Observed, not provider-given (ADR-0085 point 3).
+    pub fn stamp_settled_tools(&mut self, now: &str) {
+        for tool in self
+            .root
+            .tools
+            .iter_mut()
+            .filter(|tool| tool.ended_at.is_none() && tool.status != ToolStatus::Running)
+        {
+            tool.ended_at = Some(now.to_string());
+        }
+    }
+
     /// The agent's own session id, once it has reported one.
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
@@ -285,6 +298,40 @@ mod progress_tests {
         assert_eq!(progress.messages(), ["Let me look first.", "It works."]);
         assert_eq!(progress.tools()[0].status, ToolStatus::Done);
         assert_eq!(progress.tools()[0].output.as_deref(), Some("fn main"));
+    }
+
+    #[test]
+    fn a_settled_call_is_stamped_with_its_end_once() {
+        let mut progress = RunProgress::default();
+        progress.apply(AgentEvent::ToolStarted(tool("t1")));
+        progress.apply(AgentEvent::ToolStarted(tool("t2")));
+        progress.apply(AgentEvent::ToolStarted(tool("t3")));
+        progress.apply(AgentEvent::ToolFinished {
+            id: "t1".into(),
+            status: ToolStatus::Done,
+            output: None,
+        });
+        progress.apply(AgentEvent::ToolFinished {
+            id: "t3".into(),
+            status: ToolStatus::Failed,
+            output: None,
+        });
+        progress.stamp_settled_tools("2026-12-15T10:00:02Z");
+        progress.stamp_settled_tools("2026-12-15T10:00:09Z");
+        let ends: Vec<Option<&str>> = progress
+            .tools()
+            .iter()
+            .map(|tool| tool.ended_at.as_deref())
+            .collect();
+        assert_eq!(
+            ends,
+            [
+                Some("2026-12-15T10:00:02Z"),
+                None,
+                Some("2026-12-15T10:00:02Z")
+            ],
+            "a done and a failed call keep their first end; the running one has none"
+        );
     }
 
     #[test]
