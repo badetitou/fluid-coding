@@ -22,8 +22,10 @@ export class TooManyTimelineIdsError extends Error {
 
 /** `GET /api/session-analysis/timeline`: the selection as coding-agent-timeline data. */
 export async function fetchTimelineDataset(ids: string[]): Promise<CatDataset> {
-  if (ids.length > MAX_TIMELINE_IDS) throw new TooManyTimelineIdsError(ids.length);
-  const params = new URLSearchParams({ ids: ids.join(',') });
+  // The server trims, skips blanks and de-duplicates before it counts; so does the client.
+  const unique = [...new Set(ids.map((id) => id.trim()).filter((id) => id !== ''))];
+  if (unique.length > MAX_TIMELINE_IDS) throw new TooManyTimelineIdsError(unique.length);
+  const params = new URLSearchParams({ ids: unique.join(',') });
   try {
     const value = await getJson<unknown>(`/session-analysis/timeline?${params.toString()}`);
     return catDatasetSchema.parse(value);

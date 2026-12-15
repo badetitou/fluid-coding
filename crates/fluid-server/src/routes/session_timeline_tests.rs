@@ -47,6 +47,14 @@ fn seeded_as(label: &str, name: &str, trace: &SessionTrace) -> (AppState, PathBu
         chat.agent = session.agent.clone();
         fs::write(&path, serde_json::to_string(&chat).expect("json")).expect("rewrite");
     }
+    fs::create_dir_all(root.join(".fluid")).expect("fluid dir");
+    fs::write(
+        root.join(".fluid/prices.json"),
+        r#"{"currency":"USD","models":[
+            {"name":"claude-opus-4-5","rates":{"input":5,"output":25,"cacheRead":0.5}},
+            {"name":"claude-haiku-4-5","rates":{"input":1,"output":5,"cacheRead":0.1}}]}"#,
+    )
+    .expect("prices");
     (AppState::try_new_in(root.clone()).expect("state"), root)
 }
 
@@ -137,6 +145,29 @@ fn normalised(mut dataset: Value, reference: &Value) -> Value {
 
 /// The route's dataset equals the fixture's `expected` as a whole, once session order and prices
 /// (which the route derives from the app's table and never reads from a trace) are normalised.
+/// The costs the route derives from the price table, which `seeded_as` pins to a known override
+/// (opus 5/25/0.5 and haiku 1/5/0.1 per million tokens; input counts cached tokens): a wrong table, a dropped or a zeroed cost
+/// fails here, before `normalised` blanks them to compare the rest against the fixture.
+fn assert_served_costs(body: &Value) {
+    let close = |got: &Value, want: f64| {
+        let got = got.as_f64().unwrap_or(f64::NAN);
+        assert!((got - want).abs() < 1e-9, "cost {got}, want {want}");
+    };
+    let requests = body["requests"].as_array().expect("requests");
+    // [t, session, tool, input, output, cacheRead, cacheWrite, cost]
+    close(&requests[0][7], 0.0345);
+    close(&requests[1][7], 0.0095);
+    // Codex's turn names no model, so it is unpriced (null), never zero.
+    assert!(requests[2][7].is_null(), "{}", requests[2]);
+    close(&requests[3][7], 0.00015);
+    let sessions = body["sessions"].as_array().expect("sessions");
+    let claude = sessions.iter().find(|s| s["entry"] == "claude-code");
+    let claude = claude.expect("claude session");
+    assert!(claude["cost"].as_f64().is_some_and(|c| c > 0.0), "{claude}");
+    // The sub-agent's model (sonnet) is not in the pinned table.
+    assert!(body["agentRequests"][0][7].is_null());
+}
+
 #[tokio::test]
 async fn serves_the_dataset_the_fixture_trace_maps_to() {
     let (trace, expected) = fixture();
@@ -154,10 +185,23 @@ async fn serves_the_dataset_the_fixture_trace_maps_to() {
     }
     append(&state, &stored).await;
     let uri = format!("/api/session-analysis/timeline?ids={}", ids_of(&trace));
+    let before = crate::time::iso_at(crate::time::now_unix());
     let (status, mut body) = get_json(&router(state), &uri).await;
+    let after = crate::time::iso_at(crate::time::now_unix());
     assert_eq!(status, StatusCode::OK, "{body}");
     let built = body["built"].take();
-    assert!(built.as_str().is_some_and(|v| v.ends_with('Z')), "{built}");
+    let built = built.as_str().expect("built is a string");
+    // `YYYY-MM-DDTHH:MM:SSZ`: fixed width, so it compares as text, and the server clock is in range.
+    assert_eq!(built.len(), 20, "{built}");
+    assert!(
+        built.ends_with('Z') && built.as_bytes()[10] == b'T',
+        "{built}"
+    );
+    assert!(
+        before.as_str() <= built && built <= after.as_str(),
+        "{before} {built} {after}"
+    );
+    assert_served_costs(&body);
 
     assert_eq!(
         normalised(body, &expected),
@@ -239,8 +283,23 @@ async fn bad_and_too_many_ids_are_refused() {
         "/api/session-analysis/timeline?ids=a/b".to_string(),
         format!("/api/session-analysis/timeline?ids={}", many.join(",")),
     ] {
-        error_code(&router, &uri, StatusCode::BAD_REQUEST).await;
+        let body = error_code(&router, &uri, StatusCode::BAD_REQUEST).await;
+        assert!(body["error"].is_string(), "{uri}: {body}");
+        assert!(body.get("code").is_none_or(Value::is_null), "{uri}: {body}");
     }
+    // No `ids` key at all is axum's query rejection: a 400 whose body names the missing field.
+    let body = error_code(
+        &router,
+        "/api/session-analysis/timeline",
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    assert!(body.to_string().contains("ids"), "{body}");
+    // The upper boundary: 20 ids pass validation and reach the analysis (no spans, not a 400).
+    let twenty: Vec<String> = (0..20).map(|n| format!("s{n}")).collect();
+    let uri = format!("/api/session-analysis/timeline?ids={}", twenty.join(","));
+    let body = error_code(&router, &uri, StatusCode::UNPROCESSABLE_ENTITY).await;
+    assert_eq!(body["code"], "no_spans");
     let _ = fs::remove_dir_all(root);
 }
 

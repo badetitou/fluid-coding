@@ -50,6 +50,7 @@ project's name and `built` from the server clock (ISO 8601). Sessions come back 
 ids, as for the siblings, not in the order of the query.
 
 - 200: the dataset, JSON as in `fixtures/contracts/cat-timeline.json` (`expected`).
+- 404 with an error body and no `code`: no project is active (the name comes from the active project).
 - 422 with `{ "error": "...", "code": "no_spans" | "no_timing" | "out_of_range" }`: a valid request whose
   selection cannot be drawn (the siblings answer 200 with an empty graph, so there is no sibling status to
   copy; 422, not 404, because the sessions exist or the ids are well formed). Never a 500 for these.

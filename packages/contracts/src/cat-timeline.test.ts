@@ -28,6 +28,16 @@ describe('CAT timeline dataset', () => {
     expect(() => catDatasetSchema.parse(without)).toThrow();
   });
 
+  it('requires every root key, each of its own kind', () => {
+    for (const key of Object.keys(expected)) {
+      if (key === 'built') continue;
+      const { [key]: _omitted, ...without } = expected;
+      expect(() => catDatasetSchema.parse(without), `omit ${key}`).toThrow();
+      const wrong = typeof expected[key] === 'string' ? 1 : 'x';
+      expect(() => catDatasetSchema.parse({ ...expected, [key]: wrong }), `wrong ${key}`).toThrow();
+    }
+  });
+
   it('names the three refusal codes', () => {
     expect(catTimelineErrorCodeSchema.options).toEqual(['no_spans', 'no_timing', 'out_of_range']);
   });
