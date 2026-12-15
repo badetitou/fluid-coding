@@ -1,13 +1,10 @@
 import type { SessionGraph } from '@fluid-coding/contracts';
 import type { TraceFlowNode } from './flowTypes';
+import { ERROR_RETRY_MS, MAX_IDLE_POLLS, nextIdleWhen, pollDelay } from './livePolling';
 
 /** Pure helpers for the live analysis view: diff, position-preserving merge, polling policy. */
 
-const POLL_INTERVAL_MS = 1000;
-/** The graph carries no "running" signal, so polling slows down after this many unchanged polls. */
-export const MAX_IDLE_POLLS = 10;
-const IDLE_POLL_INTERVAL_MS = 3000;
-export const ERROR_RETRY_MS = 3000;
+export { ERROR_RETRY_MS, MAX_IDLE_POLLS, pollDelay };
 /** At most this many nodes carry a CSS animation at once. */
 export const MAX_ANIMATED = 30;
 export const FOLLOW_DURATION_MS = 400;
@@ -44,12 +41,7 @@ export function graphSignature(graph: SessionGraph): string {
 }
 
 export function nextIdleCount(idle: number, prev: SessionGraph | null, next: SessionGraph): number {
-  return prev && graphSignature(prev) === graphSignature(next) ? idle + 1 : 0;
-}
-
-/** 1 s while the graph changes, 3 s once it has been unchanged for MAX_IDLE_POLLS polls. */
-export function pollDelay(idle: number): number {
-  return idle >= MAX_IDLE_POLLS ? IDLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+  return nextIdleWhen(idle, !!prev && graphSignature(prev) === graphSignature(next));
 }
 
 /**
