@@ -13,4 +13,8 @@ kind: MarkKind | null,
 /**
  * The file's current hash; `null` if deleted. The stored mark hash is not exposed.
  */
-hash: string | null, markedAt: string | null, headAtMark: string | null, };
+hash: string | null, markedAt: string | null, headAtMark: string | null, 
+/**
+ * The path the mark was made on, when it followed an `exact` file move (ADR-0065, ADR-0086).
+ */
+movedFrom?: string, };

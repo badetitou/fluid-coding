@@ -121,6 +121,10 @@ pub struct ReviewFile {
     pub hash: Option<String>,
     pub marked_at: Option<String>,
     pub head_at_mark: Option<String>,
+    /// The path the mark was made on, when it followed an `exact` file move (ADR-0065, ADR-0086).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub moved_from: Option<String>,
 }
 
 /// A mark whose path left the change set. Kept until cleared.

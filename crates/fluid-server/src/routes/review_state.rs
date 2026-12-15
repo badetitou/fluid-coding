@@ -16,8 +16,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use fluid_core::{
-    CurrentHashes, ReviewKey, ReviewStateRequest, ReviewStateResponse, apply_review_ops,
-    build_review_response,
+    CurrentHashes, FileMove, ReviewKey, ReviewStateRequest, ReviewStateResponse, apply_review_ops,
+    build_review_response, build_review_response_following,
 };
 use fluid_index::{LoadedReviewState, ReviewStateError};
 use serde_json::json;
@@ -117,12 +117,43 @@ async fn respond(
         .structure
         .changed_entities(&state.inner.model, Some(target.key.base.clone()))
         .await;
-    build_review_response(
+    let moves = file_moves(state, target, loaded, current).await;
+    build_review_response_following(
         &loaded.state,
         loaded.recovered,
         current,
         entities.as_deref(),
+        &moves,
     )
+}
+
+/// The `exact` file moves of the change, asked only when a mark's file is gone (ADR-0065 amendment):
+/// no mark, no detection. Any failure is logged and means "no move": the mark stays an orphan.
+async fn file_moves(
+    state: &AppState,
+    target: &Target,
+    loaded: &LoadedReviewState,
+    current: &CurrentHashes,
+) -> Vec<FileMove> {
+    let gone = |path: &String| current.get(path).is_none_or(Option::is_none);
+    if !loaded.state.marks.keys().any(gone) {
+        return Vec::new();
+    }
+    let crate::model_service::Snapshot::Ready { index, .. } = state.inner.model.snapshot().await
+    else {
+        return Vec::new();
+    };
+    let base = target.key.base.clone();
+    let moves = tokio::task::spawn_blocking(move || {
+        let index = index.lock().ok()?;
+        fluid_index::exact_file_moves(&index, &base)
+            .inspect_err(
+                |error| tracing::warn!(code = error.code(), %error, "review marks: no file moves"),
+            )
+            .ok()
+    })
+    .await;
+    moves.ok().flatten().unwrap_or_default()
 }
 
 pub(crate) async fn get(

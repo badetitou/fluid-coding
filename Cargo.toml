@@ -29,10 +29,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 model-detect = "0.12.0"
 # One call builds and incrementally updates the project Model (detection, tree-sitter, SCIP, language
 # frontends for TS/JS, Java, Pharo, Rust, Python) and re-exports model-core and model-analysis.
-model-factory = "0.12.0"
+model-factory = "0.14.0"
+model-refactor = "0.14.0"
 # Structure as a library over the same Model (classify, matrix, graph, impact). Not on crates.io (the
 # name there is an unrelated crate): pinned by git tag.
-structure-model = { git = "https://github.com/badetitou/Structure", tag = "v0.6.0" }
+structure-model = { git = "https://github.com/badetitou/Structure", tag = "v0.7.0" }
 # WASM engine for marketplace Analysis plugins (ADR-0064 R4h). fluid-server only, never fluid-core. Pinned
 # exactly: a new release is a deliberate upgrade (its security fixes are why). Cranelift JIT, no WASI, no
 # component model, no async, no cache, no pooling allocator: the ABI is one core module and plain calls.

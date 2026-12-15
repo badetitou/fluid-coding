@@ -216,3 +216,84 @@ fn requests_reject_unknown_fields_and_a_client_hash() {
         Some(7)
     );
 }
+
+fn moved_state() -> StoredState {
+    let mut state = StoredState::empty(key());
+    state
+        .marks
+        .insert("src/a/s.ts".into(), mark(MarkKind::Viewed, Some("h1")));
+    state
+}
+
+fn mv() -> Vec<FileMove> {
+    vec![FileMove {
+        from: "src/a/s.ts".into(),
+        to: "src/b/s.ts".into(),
+    }]
+}
+
+#[test]
+fn a_mark_follows_an_exact_move_when_the_content_hash_is_equal() {
+    let state = moved_state();
+    let now = current(&[("src/b/s.ts", Some("h1"))]);
+    let response = build_review_response_following(&state, false, &now, None, &mv());
+    assert_eq!(response.files[0].status, ReviewStatus::Viewed);
+    assert_eq!(response.files[0].moved_from.as_deref(), Some("src/a/s.ts"));
+    assert_eq!(
+        response.files[0].marked_at.as_deref(),
+        Some("2026-12-07T09:00:00Z")
+    );
+    assert!(response.orphans.is_empty());
+    assert!(
+        state.marks.contains_key("src/a/s.ts"),
+        "nothing is stored by a read"
+    );
+}
+
+#[test]
+fn a_moved_and_edited_file_does_not_inherit_the_mark() {
+    let state = moved_state();
+    let now = current(&[("src/b/s.ts", Some("h2"))]);
+    let response = build_review_response_following(&state, false, &now, None, &mv());
+    assert_eq!(response.files[0].status, ReviewStatus::Unviewed);
+    assert_eq!(response.files[0].moved_from, None);
+    assert_eq!(response.orphans.len(), 1);
+}
+
+#[test]
+fn without_a_move_or_with_a_mark_on_the_new_path_nothing_is_carried() {
+    let state = moved_state();
+    let now = current(&[("src/b/s.ts", Some("h1"))]);
+    let none = build_review_response_following(&state, false, &now, None, &[]);
+    assert_eq!(none.files[0].status, ReviewStatus::Unviewed);
+    assert_eq!(none.orphans.len(), 1);
+
+    let mut own = moved_state();
+    own.marks
+        .insert("src/b/s.ts".into(), mark(MarkKind::Skimmed, Some("h1")));
+    let kept = build_review_response_following(&own, false, &now, None, &mv());
+    assert_eq!(kept.files[0].kind, Some(MarkKind::Skimmed));
+    assert_eq!(kept.files[0].moved_from, None);
+}
+
+#[test]
+fn a_deleted_old_path_is_the_shape_of_a_real_move_and_a_surviving_one_is_not() {
+    let state = moved_state();
+    let deleted = current(&[("src/a/s.ts", None), ("src/b/s.ts", Some("h1"))]);
+    let moved = build_review_response_following(&state, false, &deleted, None, &mv());
+    let new = moved
+        .files
+        .iter()
+        .find(|f| f.path == "src/b/s.ts")
+        .expect("new");
+    assert_eq!(new.status, ReviewStatus::Viewed);
+
+    let kept = current(&[("src/a/s.ts", Some("h3")), ("src/b/s.ts", Some("h1"))]);
+    let copied = build_review_response_following(&state, false, &kept, None, &mv());
+    let new = copied
+        .files
+        .iter()
+        .find(|f| f.path == "src/b/s.ts")
+        .expect("new");
+    assert_eq!(new.status, ReviewStatus::Unviewed, "a copy is not a move");
+}

@@ -116,6 +116,7 @@ pub fn build_review_response(
                 hash: hash.clone(),
                 marked_at: mark.map(|mark| mark.at.clone()),
                 head_at_mark: mark.and_then(|mark| mark.head_at_mark.clone()),
+                moved_from: None,
             }
         })
         .collect();
@@ -139,6 +140,52 @@ pub fn build_review_response(
         orphans,
         rollups: entities.map(|entities| review_rollup(entities, &statuses)),
     }
+}
+
+/// A file `exact`ly moved by the change: Model's `move-file` step, confidence `exact`, not approximate
+/// (ADR-0086). The only evidence a mark may follow.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileMove {
+    pub from: String,
+    pub to: String,
+}
+
+/// Like [`build_review_response`], with marks that follow `exact` file moves (ADR-0065 amendment).
+///
+/// A mark on `from` is read as the mark of `to` when `from` is gone (left the change set or deleted), `to` is in it without a
+/// mark of its own, and the mark's hash equals `to`'s current hash (moved, not edited). Nothing is
+/// stored: the mark stays on `from` until the next `PUT` for `to`; a lower-confidence step, an edited
+/// file or no detection leaves it an orphan, as before.
+pub fn build_review_response_following(
+    state: &StoredState,
+    recovered: bool,
+    current: &CurrentHashes,
+    entities: Option<&[ReviewedEntity]>,
+    moves: &[FileMove],
+) -> ReviewStateResponse {
+    let mut view = state.clone();
+    let mut moved_from = BTreeMap::new();
+    for FileMove { from, to } in moves {
+        let Some(mark) = state.marks.get(from) else {
+            continue;
+        };
+        // `from` is gone: out of the change set, or deleted by it (`None` hash, what a move looks like).
+        let carried = current.get(from).is_none_or(Option::is_none)
+            && !state.marks.contains_key(to)
+            && !view.marks.contains_key(to)
+            && mark.hash.is_some()
+            && current.get(to).is_some_and(|hash| *hash == mark.hash);
+        if carried {
+            view.marks.remove(from);
+            view.marks.insert(to.clone(), mark.clone());
+            moved_from.insert(to.clone(), from.clone());
+        }
+    }
+    let mut response = build_review_response(&view, recovered, current, entities);
+    for file in &mut response.files {
+        file.moved_from = moved_from.remove(&file.path);
+    }
+    response
 }
 
 fn count(counts: &mut ReviewCounts, status: ReviewStatus) {
