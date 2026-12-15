@@ -132,6 +132,7 @@ impl Mapper {
             position: 0,
             question: None,
             at: None,
+            ended_at: None,
         };
         let mut events = vec![AgentEvent::ToolStarted(activity)];
         if let Some(status) = settled(call.status) {

@@ -77,6 +77,7 @@ impl AgentPort for StreamingIntake {
                 position: 1,
                 question: None,
                 at: None,
+                ended_at: None,
             }));
             tokio::time::sleep(Duration::from_millis(90)).await;
             progress.emit(AgentEvent::ToolFinished {

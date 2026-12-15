@@ -103,6 +103,10 @@ pub struct ToolActivity {
     /// for a call stored before it was recorded, and for a sub-agent's calls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
+    /// RFC 3339 time the call ended, stored only when the provider reports one (#398). The server
+    /// never infers it, so it is absent for every call today and the span keeps a zero duration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
 }
 
 /// A question an agent asks the user during a run (opencode's `question` tool). The dock shows it
@@ -485,6 +489,11 @@ mod tests {
         assert_eq!(turn.model.as_deref(), Some("claude-sonnet-5-5"));
         assert_eq!(turn.usage.as_ref().map(|usage| usage.cache_read), Some(800));
         assert_eq!(turn.ended_at.as_deref(), Some("2026-11-25T10:05:00Z"));
+        assert_eq!(
+            turn.tools[0].ended_at.as_deref(),
+            Some("2026-11-25T10:02:09Z")
+        );
+        assert_eq!(turn.tools[1].ended_at, None);
 
         let before = serde_json::to_value(&sessions[0]).expect("json");
         let priced = sessions[0].with_costs(&PriceTable::builtin());

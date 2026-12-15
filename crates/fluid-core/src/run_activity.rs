@@ -122,6 +122,7 @@ mod tests {
             position: 0,
             question: None,
             at: at.map(Into::into),
+            ended_at: None,
         }
     }
 

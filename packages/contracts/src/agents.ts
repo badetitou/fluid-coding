@@ -201,6 +201,8 @@ export interface ToolActivity {
   question?: AgentQuestion | null;
   /** When the server first saw the call (RFC 3339); absent for older records. */
   at?: string | null;
+  /** When the provider reported the call ended (RFC 3339); absent unless it gave one. */
+  endedAt?: string | null;
 }
 
 /** Mirrors fluid_core::AgentTranscript: the text and tool calls of one run, or of one sub-agent. */
@@ -219,6 +221,7 @@ export const toolActivitySchema: z.ZodType<ToolActivity> = z.object({
   position: z.number().int().nonnegative().default(0),
   question: agentQuestionSchema.nullable().optional(),
   at: z.string().nullable().optional(),
+  endedAt: z.string().nullable().optional(),
 });
 
 export const agentTranscriptSchema: z.ZodType<AgentTranscript> = z.lazy(() => z.object({

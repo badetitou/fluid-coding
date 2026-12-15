@@ -86,6 +86,8 @@ describe('activity model', () => {
       span('t3', { parentSpanId: 't2', ...transcript }),
     ]));
     expect(hasTiming(span('x', transcript))).toBe(false);
+    const stamped = { ...transcript, startMs: 1_700_000_000_000, attributes: [...transcript.attributes, { key: 'fluid.timing', value: 'no-end' }] };
+    expect(hasTiming(span('y', stamped))).toBe(true);
     expect(groups[0]?.startMs).toBeNull();
     expect(groups[0]?.rows.map((r) => r.startMs)).toEqual([null, null, null]);
     expect(groups[0]?.rows[2]?.agent).toBe('coder');

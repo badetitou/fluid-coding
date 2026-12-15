@@ -14,6 +14,7 @@ mod model;
 mod place;
 mod resolve;
 mod transcript;
+mod transcript_timing;
 
 #[cfg(test)]
 mod assemble_tests;
@@ -30,3 +31,4 @@ pub use assemble::assemble_spans;
 pub use layout::build_session_graph;
 pub use model::*;
 pub use transcript::{TRANSCRIPT_SOURCE, transcript_spans};
+pub use transcript_timing::{TIMING_ATTRIBUTE, parse_rfc3339_ms};

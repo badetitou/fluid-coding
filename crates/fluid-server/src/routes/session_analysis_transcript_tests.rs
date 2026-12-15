@@ -21,6 +21,7 @@ fn tool(id: &str, name: &str) -> ToolActivity {
         position: 0,
         question: None,
         at: None,
+        ended_at: None,
     }
 }
 
