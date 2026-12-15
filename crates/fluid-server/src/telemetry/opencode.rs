@@ -6,6 +6,17 @@
 //! started, is matched with the latest earlier `subagent`/`task` call of the run not matched yet.
 //! That call becomes the sub-agent (`invoke_agent`, spanning the child's work) and the child's
 //! roots move under it. A child with no call before it stays where it was.
+//!
+//! # Mapping (ADR-0085 point 7)
+//!
+//! The renames and drops of opencode's own spans are in `normalize.rs`; this adds one more:
+//!
+//! | opencode                                            | Graph (GenAI convention)                        |
+//! |-----------------------------------------------------|-------------------------------------------------|
+//! | `subagent` / `task` tool call matched with a child session | `invoke_agent`, ending when the child ends |
+//! | child session's root spans                          | children of that `invoke_agent`                 |
+//!
+//! Dropped: nothing. An unmatched child session stays as roots.
 
 use std::collections::{BTreeMap, BTreeSet};
 
