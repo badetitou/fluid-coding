@@ -1,7 +1,8 @@
 //! More rule tests: sessions, ids, prompts, requests, flags, agents and failures.
 
 use super::super::model::{SessionTrace, TraceSpan};
-use super::tests::{BASE, attr, map, session, span, tokens, trace, usd};
+use super::tests::{BASE, attr, map, opts, session, span, tokens, trace, usd};
+use super::{CatError, cat_dataset};
 
 fn call(id: &str, parent: Option<&str>, start: i64) -> TraceSpan {
     span(id, parent, "execute_tool", start, 100)
@@ -293,4 +294,106 @@ fn cycles_and_self_parents_do_not_loop() {
     let prompts: Vec<i64> = out.calls.chunks(8).map(|c| c[7]).collect();
     assert_eq!(prompts, vec![0, 1]);
     assert_eq!(out.prompts[0].tk, [1, 1, 0, 0, 1, 0]);
+}
+
+#[test]
+fn t0_floors_and_starts_count_from_it() {
+    let data = trace(vec![
+        span("a", None, "execute_tool", 500, 10),
+        span("b", None, "execute_tool", 1_499, 10),
+        span("c", None, "execute_tool", 1_500, 10),
+    ]);
+    let out = map(&data);
+    assert_eq!(out.t0, BASE / 1000);
+    let starts: Vec<i64> = out.calls.chunks(8).map(|c| c[0]).collect();
+    // t0 floors to a whole second (BASE), so the starts count from it, not from the earliest ms.
+    assert_eq!(starts, vec![0, 1, 1]);
+}
+
+#[test]
+fn boundary_times_map_and_one_past_fails() {
+    let limit: i64 = 2_147_483_647;
+    let edge = trace(vec![
+        span("a", None, "execute_tool", 0, 10),
+        span("b", None, "execute_tool", limit * 1000, 10),
+    ]);
+    let out = map(&edge);
+    assert_eq!(out.calls[8], limit);
+    let past = trace(vec![
+        span("a", None, "execute_tool", 0, 10),
+        span("b", None, "execute_tool", (limit + 1) * 1000, 10),
+    ]);
+    assert!(matches!(
+        cat_dataset(&past, &opts()),
+        Err(CatError::OutOfRange { .. })
+    ));
+    let t0_edge = 4_294_967_296_i64;
+    let mut at_edge = trace(vec![span("a", None, "execute_tool", 0, 10)]);
+    at_edge.spans[0].start_ms = t0_edge * 1000;
+    at_edge.spans[0].end_ms = t0_edge * 1000 + 10;
+    assert_eq!(map(&at_edge).t0, t0_edge);
+    at_edge.spans[0].start_ms += 1000;
+    at_edge.spans[0].end_ms += 1000;
+    assert!(matches!(
+        cat_dataset(&at_edge, &opts()),
+        Err(CatError::OutOfRange { .. })
+    ));
+}
+
+#[test]
+fn an_empty_error_type_is_not_a_failure() {
+    let mut empty = call("e", None, 0);
+    empty.error_type = Some(String::new());
+    let out = map(&trace(vec![empty]));
+    assert_eq!(out.calls[4] & 2, 0);
+    assert!(out.fails.is_empty());
+}
+
+#[test]
+fn the_tool_name_falls_back_to_the_span_name() {
+    let mut none = call("none", None, 0);
+    none.tool_name = None;
+    none.name = "Span None".into();
+    let mut empty = call("empty", None, 100);
+    empty.tool_name = Some(String::new());
+    empty.name = "Span Empty".into();
+    let out = map(&trace(vec![none, empty]));
+    assert_eq!(out.tools, vec!["Span None", "Span Empty"]);
+}
+
+#[test]
+fn a_codex_session_id_is_its_last_eight_characters() {
+    let mut data = trace(vec![call("c", None, 0)]);
+    let mut codex = session("019a0000-0000-7000-8000-0000000005ab", "conv");
+    codex.provider = "codex".into();
+    data.sessions = vec![codex];
+    let out = map(&data);
+    assert_eq!(out.sessions[0].id, "000005ab");
+    assert_eq!(out.sessions[0].uid, "019a0000-0000-7000-8000-0000000005ab");
+}
+
+#[test]
+fn shell_file_and_agent_tools_follow_cats_table() {
+    let named = |name: &str| {
+        let mut tool = call(name, None, 0);
+        tool.tool_name = Some(name.into());
+        tool
+    };
+    let names = [
+        "write_stdin",
+        "Monitor",
+        "view_image",
+        "Workflow",
+        "SendMessage",
+        "TaskStop",
+        "TaskOutput",
+        "list_agents",
+        "send_input",
+        "resume_agent",
+        "wait_agent",
+        "close_agent",
+    ];
+    let out = map(&trace(names.iter().map(|n| named(n)).collect()));
+    let kinds: Vec<i64> = out.calls.chunks(8).map(|c| c[2]).collect();
+    assert_eq!(kinds, vec![0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
 }

@@ -2,7 +2,7 @@
 //! runs in, and whether a chat span sits below it. Cycles are cut, never followed.
 
 use super::super::model::TraceSpan;
-use super::super::resolve::first_ids;
+use super::super::resolve::{parents, resolve_roots};
 
 pub(super) fn at<T: Copy>(values: &[T], index: usize, default: T) -> T {
     values.get(index).copied().unwrap_or(default)
@@ -25,23 +25,8 @@ pub(super) struct Tree {
 
 impl Tree {
     pub(super) fn build(spans: &[TraceSpan]) -> Self {
-        let by_id = first_ids(
-            spans
-                .iter()
-                .enumerate()
-                .map(|(index, span)| (span.span_id.as_str(), index)),
-        );
-        let mut parent: Vec<Option<usize>> = spans
-            .iter()
-            .enumerate()
-            .map(|(index, span)| {
-                span.parent_span_id
-                    .as_deref()
-                    .and_then(|id| by_id.get(id).copied())
-                    .filter(|&found| found != index)
-            })
-            .collect();
-        cut_cycles(&mut parent);
+        let mut parent = parents(spans);
+        resolve_roots(&mut parent);
         let (root, agent) = roots_and_agents(spans, &parent);
         let chat_below = chat_below(spans, &parent);
         Self {
@@ -54,37 +39,6 @@ impl Tree {
 
     pub(super) fn is_root(&self, index: usize) -> bool {
         at(&self.parent, index, None).is_none()
-    }
-}
-
-fn cut_cycles(parent: &mut [Option<usize>]) {
-    let mut state = vec![0u8; parent.len()];
-    for start in 0..parent.len() {
-        if at(&state, start, 2) != 0 {
-            continue;
-        }
-        let mut path = Vec::new();
-        let mut current = start;
-        loop {
-            match at(&state, current, 2) {
-                0 => {
-                    put(&mut state, current, 1);
-                    path.push(current);
-                    match at(parent, current, None) {
-                        Some(next) => current = next,
-                        None => break,
-                    }
-                }
-                1 => {
-                    put(parent, current, None);
-                    break;
-                }
-                _ => break,
-            }
-        }
-        for visited in path {
-            put(&mut state, visited, 2);
-        }
     }
 }
 

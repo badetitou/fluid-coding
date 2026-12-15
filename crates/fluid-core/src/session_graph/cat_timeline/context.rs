@@ -104,18 +104,22 @@ pub(super) fn tenths(duration_ms: u64) -> Result<i64, CatError> {
         .ok_or_else(|| CatError::range(format!("a duration of {duration_ms} ms is too long")))
 }
 
-/// Money rounded to six decimals, never negative or non-finite.
+/// The largest cost written, in US dollars: as many whole micro-dollars as a JavaScript number
+/// holds exactly. A larger sum is clamped to it, never collapsed to 0.
+const MAX_COST: f64 = MAX_SAFE as f64 / 1_000_000.0;
+
+/// Money rounded to six decimals: a non-finite or negative amount counts as 0, and one above
+/// `MAX_COST` is clamped to it.
 pub(super) fn money(amount: f64) -> f64 {
     if !amount.is_finite() || amount <= 0.0 {
         return 0.0;
     }
-    // A finite amount can still overflow once scaled; per-span and summed costs both count as 0.
-    let scaled = (amount * 1_000_000.0).round();
-    if scaled.is_finite() {
-        scaled / 1_000_000.0
-    } else {
-        0.0
-    }
+    (amount.min(MAX_COST) * 1_000_000.0).round() / 1_000_000.0
+}
+
+/// A token figure CAT's JavaScript reads exactly: clamped at 2^53 - 1.
+pub(super) fn figure(tokens: u64) -> u64 {
+    tokens.min(MAX_SAFE.unsigned_abs())
 }
 
 /// An index as CAT's integer; a failure is a typed error, never a wrong default.

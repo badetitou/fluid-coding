@@ -50,16 +50,16 @@ pub(super) fn kind_of(span: &TraceSpan, tool: &str) -> i64 {
         .collect();
     match name.as_str() {
         "bash" | "bashoutput" | "killshell" | "killbash" | "shell" | "localshell" | "exec"
-        | "execcommand" | "commandexecution" | "runshellcommand" | "terminal" | "powershell" => {
-            SHELL
-        }
+        | "execcommand" | "commandexecution" | "runshellcommand" | "terminal" | "powershell"
+        | "writestdin" | "monitor" => SHELL,
         "read" | "write" | "edit" | "multiedit" | "notebookedit" | "notebookread" | "glob"
         | "grep" | "ls" | "list" | "applypatch" | "patch" | "view" | "create" | "readfile"
-        | "writefile" | "editfile" | "findfiles" | "searchfiles" | "listdir" | "codesearch" => {
-            FILES
-        }
+        | "writefile" | "editfile" | "findfiles" | "searchfiles" | "listdir" | "codesearch"
+        | "viewimage" => FILES,
         "webfetch" | "websearch" | "fetch" | "browse" => WEB,
-        "task" | "agent" | "subagent" | "spawnagent" => AGENTS,
+        "task" | "agent" | "subagent" | "spawnagent" | "workflow" | "sendmessage" | "taskstop"
+        | "taskoutput" | "listagents" | "sendinput" | "resumeagent" | "waitagent"
+        | "closeagent" => AGENTS,
         _ => OTHER,
     }
 }

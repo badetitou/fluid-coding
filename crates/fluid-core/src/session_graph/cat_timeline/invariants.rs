@@ -48,6 +48,17 @@ fn within(value: &Value, len: usize, allow_none: bool, what: &str) -> Result<(),
     Ok(())
 }
 
+/// A request row has `width` items, the cost (index 7) being null or a number.
+fn row_shape(row: &Value, width: usize, what: &str) -> Result<(), String> {
+    if row.as_array().map(Vec::len) != Some(width) {
+        return Err(format!("a {what} row does not hold {width} items"));
+    }
+    if !(row[7].is_null() || row[7].is_number()) {
+        return Err(format!("a {what} cost is neither null nor a number"));
+    }
+    Ok(())
+}
+
 pub(super) fn check(data: &Value) -> Result<(), String> {
     for key in REQUIRED {
         if data.get(key).is_none() {
@@ -100,12 +111,28 @@ pub(super) fn check(data: &Value) -> Result<(), String> {
     let msgs = list(data, "failMsgs")?.len();
     for group in fails.chunks(4) {
         within(&group[0], count, false, "fail call")?;
+        let failed = int(&group[0], "fail call")?;
+        let flags = usize::try_from(failed)
+            .ok()
+            .and_then(|call| calls.get(call * 8 + 4))
+            .map(|flags| int(flags, "flags"))
+            .transpose()?
+            .unwrap_or(0);
+        if flags & 2 == 0 {
+            return Err(format!("fail call {failed} does not carry flag 2"));
+        }
         within(&group[1], classes, false, "fail class")?;
         within(&group[2], pats, false, "fail pattern")?;
         within(&group[3], msgs, false, "fail message")?;
     }
     for prompt in list(data, "prompts")? {
         within(&prompt["s"], sessions, false, "prompt session")?;
+        if prompt["tk"].as_array().map(Vec::len) != Some(6) {
+            return Err("prompt tk does not hold 6 figures".into());
+        }
+        if int(&prompt["e"], "prompt end")? < int(&prompt["t"], "prompt start")? {
+            return Err("a prompt ends before it starts".into());
+        }
     }
     for session in list(data, "sessions")? {
         within(
@@ -116,14 +143,19 @@ pub(super) fn check(data: &Value) -> Result<(), String> {
         )?;
     }
     for agent in list(data, "agents")? {
+        if agent.as_array().map(Vec::len) != Some(3) {
+            return Err("an agent row does not hold 3 items".into());
+        }
         within(&agent[0], sessions, false, "agent session")?;
         within(&agent[1], count, true, "agent call")?;
     }
     for row in list(data, "requests")? {
+        row_shape(row, 8, "request")?;
         within(&row[1], sessions, false, "request session")?;
         within(&row[2], prompts, true, "request prompt")?;
     }
     for row in list(data, "agentRequests")? {
+        row_shape(row, 9, "agent request")?;
         within(&row[1], agents, false, "agent request agent")?;
         within(&row[8], prompts, true, "agent request turn")?;
     }

@@ -130,7 +130,15 @@ pub(super) fn build(
 }
 
 fn short_id(session: &TraceSession, index: usize, used: &mut BTreeSet<String>) -> String {
-    let base: String = word(&session.id).chars().take(8).collect();
+    let whole = word(&session.id);
+    // CAT's schema: the first 8 characters of the UUID; of a Codex thread's (which start with
+    // its time) the last 8.
+    let base: String = if session.provider == "codex" {
+        let count = whole.chars().count();
+        whole.chars().skip(count.saturating_sub(8)).collect()
+    } else {
+        whole.chars().take(8).collect()
+    };
     let base = if base.is_empty() {
         index.to_string()
     } else {

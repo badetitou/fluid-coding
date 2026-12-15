@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::super::model::TraceSpan;
-use super::context::{Ctx, prompt_i64, usd};
+use super::context::{Ctx, figure, prompt_i64, usd};
 use super::error::CatError;
 use super::prompts::{Prompts, plain_input};
 use super::types::{CatAgentRequest, CatRequest};
@@ -46,10 +46,10 @@ pub(super) fn build(
             .copied();
         let prompt = prompt_i64(prompt)?;
         let figures = (
-            plain_input(tokens),
-            tokens.output,
-            tokens.cache_read,
-            tokens.cache_write,
+            figure(plain_input(tokens)),
+            figure(tokens.output),
+            figure(tokens.cache_read),
+            figure(tokens.cache_write),
         );
         let cost = cost_of(span);
         let subagent = ctx

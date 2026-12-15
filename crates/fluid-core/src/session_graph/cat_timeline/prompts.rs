@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::super::model::{TokenUsage, TraceSpan};
-use super::context::{Ctx, money, usd};
+use super::context::{Ctx, figure, money, usd};
 use super::error::CatError;
 use super::types::CatPrompt;
 
@@ -63,10 +63,10 @@ pub(super) fn build(ctx: &Ctx, sessions: usize) -> Result<Prompts, CatError> {
                 tokens.reasoning_output,
             ];
             for (total, add) in turn.tk.iter_mut().zip(figures) {
-                *total = total.saturating_add(add);
+                *total = figure(total.saturating_add(add));
             }
             if span.operation == "chat" {
-                turn.tk[4] = turn.tk[4].saturating_add(1);
+                turn.tk[4] = figure(turn.tk[4].saturating_add(1));
             }
         }
         let cost = usd(span);
