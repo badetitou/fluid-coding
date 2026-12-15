@@ -13,6 +13,27 @@
 //! move up to their parent). A `tool.execution` with children is a sub-agent: it becomes a nested
 //! `invoke_agent` in place of its tool call; a childless one is dropped. Unlike the per-span
 //! `normalize`, this needs the whole set, since a span's role depends on its children.
+//!
+//! # Mapping (ADR-0085 point 7)
+//!
+//! Claude Code already exports GenAI attribute names, so values are read as is (see `otlp`); this
+//! adapter only reshapes the tree and renames spans.
+//!
+//! | Claude Code                                      | Graph (GenAI convention)                          |
+//! |--------------------------------------------------|---------------------------------------------------|
+//! | `claude_code.interaction`                        | dropped; children move up to its parent           |
+//! | `claude_code.llm_request` (`chat`)               | kept; named `LLM · <gen_ai.request.model>`        |
+//! | `claude_code.tool` (`execute_tool`)              | kept; `gen_ai.tool.name`, `gen_ai.tool.call.id`   |
+//! | `claude_code.tool.blocked_on_user`               | dropped; children move up                         |
+//! | `claude_code.tool.execution`, with children      | `invoke_agent` replacing its parent tool call, named by the tool (`Agent` if unnamed) |
+//! | `claude_code.tool.execution`, childless          | dropped                                           |
+//! | `mcp__<server>__<tool>` tool name                | `mcp.server` / `mcp.tool` attributes (`normalize`) |
+//!
+//! Dropped: the interaction, permission-wait and childless execution spans, and a sub-agent's
+//! original tool-call span (its id and call id move onto the `invoke_agent`). Token counts, models,
+//! finish reasons and the like are not touched here. `TraceSpan.cost` stays `None`: it is derived
+//! when a trace is served (ADR-0085 point 5 names a `fluid.cost.usd` attribute; the code uses the
+//! typed field).
 
 use std::collections::{BTreeMap, BTreeSet};
 

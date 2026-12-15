@@ -4,6 +4,20 @@
 //! `SessionStep.attempt`, plus hundreds of internal ones such as `FileSystem.isFile`). Only the two
 //! that mean something to a reader are kept and renamed; the rest never reach the store. MCP tool
 //! calls are tagged with their server so the graph can show one node per server.
+//!
+//! # Mapping (ADR-0085 point 7)
+//!
+//! | opencode (Effect span)                 | Graph (GenAI convention)                              |
+//! |----------------------------------------|-------------------------------------------------------|
+//! | `Tool.execute`                         | operation `execute_tool`                              |
+//! | `SessionStep.attempt`                  | operation `chat`, named `LLM · <gen_ai.request.model>` (`LLM step` if none) |
+//! | tool `<server>_<tool>` (not built-in)  | `mcp.server` / `mcp.tool` attributes                  |
+//! | everything else (`FileSystem.*`, `sql.*`, `MCP.tools`, `LLM.stream`…) | dropped            |
+//!
+//! Attribute names (`gen_ai.*`, `session.id`, token usage) are read by `otlp` as for any provider.
+//! Sub-agent nesting is in `opencode.rs`. The same MCP tagging also handles Claude Code's
+//! `mcp__<server>__<tool>` names, for any provider. Spans of other providers pass through
+//! unchanged. Only the opencode service (`resource.service.name = opencode`) is renamed or dropped.
 
 use fluid_core::session_graph::{SpanAttribute, TraceSpan};
 

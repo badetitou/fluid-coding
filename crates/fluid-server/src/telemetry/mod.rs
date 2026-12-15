@@ -1,5 +1,14 @@
 //! Loopback-only OTLP/HTTP JSON receiver. It never forwards a batch: spans are normalized and
 //! appended to the active project's local trace store.
+//!
+//! # Adapters and the GenAI mapping (ADR-0085 point 7)
+//!
+//! Each adapter documents its mapping table: `claude.rs` (Claude Code), `normalize.rs` and
+//! `opencode.rs` (opencode). Attribute names shared by all providers are read in `otlp`.
+//!
+//! Codex has no adapter and no table: it exports no GenAI spans in this repo today, so nothing is
+//! mapped. A Codex run is still recorded through the run span fluid writes for every background run
+//! (`agents/run_span.rs`, provider `codex`) and through its transcript spans.
 
 mod claude;
 mod env;
