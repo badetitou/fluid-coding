@@ -16,7 +16,8 @@ mod store_tests;
 
 pub(crate) use forge_view::{check_forge_choices, forge_views};
 pub(crate) use model::{
-    GeneralSettings, GeneralSettingsPatch, ModelCatalog, apply_patch, claude_models,
+    CaptureLevel, CaptureLevels, GeneralSettings, GeneralSettingsPatch, ModelCatalog, apply_patch,
+    claude_models,
 };
 pub(crate) use store::{read, write};
 #[cfg(test)]

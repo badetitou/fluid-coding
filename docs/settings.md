@@ -47,12 +47,14 @@ named, if any, becomes the chat's model choice for that provider.
   the choice can be changed on the page or here and persists with the other General values
   ([ADR-0049](./decisions/ADR-0049-changes-tree-view.md)).
 - **Tracing**: `sessionTracing` decides whether local agent runs emit OTLP traces and
-  `captureGenAiContent` opts in to recording prompts and tool payloads. Both are General toggles,
-  defaulting to prompts and payloads off; they apply immediately to the next agent run
+  `captureContent` is a set of opt-in levels: `messages` (prompts, replies, system instructions),
+  `tool-args` and `results`. The default is the empty set: no content. A stored legacy
+  `captureGenAiContent: true` reads as all three levels, `false` as none. Both are General settings
+  and apply immediately to the next agent run
   ([ADR-0027](./decisions/ADR-0027-genai-trace-model.md)).
 - **Storage**: `<home>/.fluid-coding/general-settings.json`, version `1`, with `selected`,
   `commands`, `theme`, `railPosition`, `changesViewMode`, `sessionTracing` and
-  `captureGenAiContent`. `<home>` is
+  `captureContent`. `<home>` is
   `FLUID_CODING_HOME`, otherwise `HOME`, with `<FLUID_WORKSPACE>/.fluid-home` and `./.fluid-home` as
   last-resort fallbacks ([ADR-0022](./decisions/ADR-0022-general-settings-home.md)). This keeps
   machine-level settings out of checkouts and out of the process working directory, which is

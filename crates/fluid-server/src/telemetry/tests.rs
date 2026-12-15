@@ -11,7 +11,20 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::{MAX_OTLP_BYTES, RunTelemetry, ingest, otlp, otlp::MAX_VALUE_CHARS, parse, spans};
-use crate::{AppState, settings::GeneralSettings};
+use crate::{
+    AppState,
+    settings::{CaptureLevel, CaptureLevels, GeneralSettings},
+};
+
+pub(super) fn all_levels() -> CaptureLevels {
+    [
+        CaptureLevel::Messages,
+        CaptureLevel::ToolArgs,
+        CaptureLevel::Results,
+    ]
+    .into_iter()
+    .collect()
+}
 
 pub(super) fn batch() -> Value {
     json!({
@@ -47,7 +60,7 @@ pub(super) fn batch() -> Value {
 #[test]
 fn maps_the_pinned_genai_subset_and_sorts_raw_attributes() {
     let request = parse(&serde_json::to_vec(&batch()).expect("encode")).expect("parse");
-    let spans = spans(&request, false);
+    let spans = spans(&request, &CaptureLevels::new());
     assert_eq!(spans.len(), 1);
     let span = &spans[0];
     assert_eq!(span.span_id, "b7ad6b7169203331");
@@ -80,7 +93,7 @@ fn maps_the_pinned_genai_subset_and_sorts_raw_attributes() {
 #[test]
 fn content_opt_in_caps_values_and_missing_fields_are_tolerated() {
     let request = parse(&serde_json::to_vec(&batch()).expect("encode")).expect("parse");
-    let mapped = spans(&request, true);
+    let mapped = spans(&request, &all_levels());
     assert!(mapped[0].content_ref.is_some());
     assert!(
         mapped[0]
@@ -90,7 +103,7 @@ fn content_opt_in_caps_values_and_missing_fields_are_tolerated() {
     );
 
     let empty = parse(br#"{"resourceSpans":[{"scopeSpans":[{"spans":[{}]}]}]}"#).expect("minimal");
-    let span = &spans(&empty, false)[0];
+    let span = &spans(&empty, &CaptureLevels::new())[0];
     assert_eq!(span.operation, "unknown");
     assert_eq!(span.span_id, "span-1");
     assert!(span.tokens.is_none());
@@ -104,12 +117,19 @@ fn content_opt_in_caps_values_and_missing_fields_are_tolerated() {
     )
     .expect("encode");
     let capped_request = parse(&encoded).expect("parse");
-    let capped_span = &spans(&capped_request, true)[0];
+    let capped_span = &spans(&capped_request, &all_levels())[0];
     assert!(
         capped_span
             .attributes
             .iter()
             .all(|attribute| attribute.value.chars().count() <= MAX_VALUE_CHARS)
+    );
+    assert!(
+        capped_span
+            .attributes
+            .iter()
+            .any(|attribute| attribute.value.ends_with("[truncated]")),
+        "a cut value is marked"
     );
 }
 
@@ -158,7 +178,7 @@ fn spawn_env_defaults_to_metadata_only() {
 
     let content = RunTelemetry::new(
         &GeneralSettings {
-            capture_gen_ai_content: true,
+            capture_content: all_levels(),
             ..GeneralSettings::default()
         },
         4310,
@@ -258,5 +278,5 @@ async fn receiver_appends_to_the_project_trace_store_and_rejects_huge_bodies() {
 fn malformed_otlp_json_is_a_typed_bad_request() {
     let request = parse(b"not json").expect_err("invalid");
     assert!(!request.to_string().is_empty());
-    assert!(otlp::spans(&parse(b"{}").expect("empty request"), false).is_empty());
+    assert!(otlp::spans(&parse(b"{}").expect("empty request"), &CaptureLevels::new()).is_empty());
 }

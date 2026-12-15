@@ -8,7 +8,7 @@ import { contentNotice } from './contentNotice';
 
 interface TraceInspectorProps {
   selectedId: string | null;
-  /** The General setting `captureGenAiContent`; `null` while it is loading. */
+  /** The General setting `captureContent`, true when any level is on; `null` while it is loading. */
   captureContent: boolean | null;
 }
 
@@ -17,8 +17,8 @@ function ContentMissing({ captureContent }: { captureContent: boolean | null }) 
   if (notice.kind === 'off') {
     return (
       <p className="trace-content-off">
-        Content capture is off, so prompts and tool payloads are not recorded. Turn on{' '}
-        <strong>Capture prompts and tool content</strong> in{' '}
+        Content capture is off, so prompts and tool payloads are not recorded. Turn on a{' '}
+        <strong>Capture</strong> option in{' '}
         <Link to="/settings">Settings → General</Link> to record them on future runs.
       </p>
     );

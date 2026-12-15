@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use super::forge_view::ForgeProviderView;
 use super::model::{
-    ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DetectionSource, GENERAL_SETTINGS_FILE,
-    GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable, selected_command,
-    selected_provider, upgrade_saved_command,
+    CaptureLevels, ChangesViewMode, DEFAULT_EFFECTIVE_COMMAND, DetectionSource,
+    GENERAL_SETTINGS_FILE, GeneralSettings, ModelCatalog, PROVIDERS, RailPosition, find_executable,
+    selected_command, selected_provider, upgrade_saved_command,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,7 +60,8 @@ pub struct GeneralSettingsView {
     pub theme: String,
     pub rail_position: RailPosition,
     pub session_tracing: bool,
-    pub capture_gen_ai_content: bool,
+    /// Opt-in content levels; empty means no content is recorded.
+    pub capture_content: CaptureLevels,
     pub confirm_branch_delete: bool,
     pub cleanup_closed_issue_branches: bool,
     pub changes_view_mode: ChangesViewMode,
@@ -117,7 +118,7 @@ pub fn view(
         theme: settings.theme.clone(),
         rail_position: settings.rail_position,
         session_tracing: settings.session_tracing,
-        capture_gen_ai_content: settings.capture_gen_ai_content,
+        capture_content: settings.capture_content.clone(),
         confirm_branch_delete: settings.confirm_branch_delete,
         cleanup_closed_issue_branches: settings.cleanup_closed_issue_branches,
         changes_view_mode: settings.changes_view_mode,

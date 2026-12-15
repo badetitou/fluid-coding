@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::capture::{CaptureLevels, from_legacy};
 use super::error::{SettingsError, validate_command};
 use super::forge_plugins::{apply_forge_choices, sanitize_forge_plugins, validate_forge_choices};
 use super::providers::{
@@ -61,9 +62,13 @@ pub struct GeneralSettings {
     /// Instrument local agent runs with the loopback OTLP receiver. Metadata only by default.
     #[serde(default = "default_true")]
     pub session_tracing: bool,
-    /// Opt in to prompt and tool content in captured spans. Off by default.
+    /// Opt-in content levels kept in captured spans (ADR-0085). Empty by default: no content.
     #[serde(default)]
-    pub capture_gen_ai_content: bool,
+    pub capture_content: CaptureLevels,
+    /// The boolean files written before capture levels stored. Read-only: `sanitize` maps it to
+    /// `capture_content` unless that is set, and it is never written back.
+    #[serde(default, rename = "captureGenAiContent", skip_serializing)]
+    pub legacy_capture_content: Option<bool>,
     /// Ask before deleting a branch and its worktree from the branch selector. On by default.
     #[serde(default = "default_true")]
     pub confirm_branch_delete: bool,
@@ -109,7 +114,8 @@ impl Default for GeneralSettings {
             theme: default_theme(),
             rail_position: RailPosition::default(),
             session_tracing: true,
-            capture_gen_ai_content: false,
+            capture_content: CaptureLevels::new(),
+            legacy_capture_content: None,
             confirm_branch_delete: true,
             cleanup_closed_issue_branches: true,
             changes_view_mode: ChangesViewMode::List,
@@ -162,7 +168,14 @@ pub fn sanitize(value: GeneralSettings) -> Option<GeneralSettings> {
     settings.theme = value.theme;
     settings.rail_position = value.rail_position;
     settings.session_tracing = value.session_tracing;
-    settings.capture_gen_ai_content = value.capture_gen_ai_content;
+    // An explicit set wins over the legacy boolean of the same file.
+    settings.capture_content = match (
+        value.capture_content.is_empty(),
+        value.legacy_capture_content,
+    ) {
+        (true, Some(legacy)) => from_legacy(legacy),
+        _ => value.capture_content,
+    };
     settings.confirm_branch_delete = value.confirm_branch_delete;
     settings.cleanup_closed_issue_branches = value.cleanup_closed_issue_branches;
     settings.changes_view_mode = value.changes_view_mode;
@@ -198,9 +211,9 @@ pub struct GeneralSettingsPatch {
     /// An absent field leaves session tracing at its current value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_tracing: Option<bool>,
-    /// An absent field leaves content capture at its current value.
+    /// An absent field leaves the capture levels untouched; a set replaces them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub capture_gen_ai_content: Option<bool>,
+    pub capture_content: Option<CaptureLevels>,
     /// An absent field leaves the branch-delete confirmation at its current value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm_branch_delete: Option<bool>,
@@ -277,8 +290,8 @@ pub fn apply_patch(
     if let Some(enabled) = patch.session_tracing {
         settings.session_tracing = enabled;
     }
-    if let Some(enabled) = patch.capture_gen_ai_content {
-        settings.capture_gen_ai_content = enabled;
+    if let Some(levels) = &patch.capture_content {
+        settings.capture_content = levels.clone();
     }
     if let Some(enabled) = patch.confirm_branch_delete {
         settings.confirm_branch_delete = enabled;

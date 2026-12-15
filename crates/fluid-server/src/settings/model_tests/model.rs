@@ -1,5 +1,15 @@
 use super::*;
-use crate::settings::model::{claude_models, is_valid_model_name};
+use crate::settings::model::{CaptureLevel, CaptureLevels, claude_models, is_valid_model_name};
+
+fn all_levels() -> CaptureLevels {
+    [
+        CaptureLevel::ToolArgs,
+        CaptureLevel::Messages,
+        CaptureLevel::Results,
+    ]
+    .into_iter()
+    .collect()
+}
 
 #[test]
 fn defaults_have_five_known_providers_and_no_selection() {
@@ -80,7 +90,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         theme: Some("badetitou-dark".into()),
         rail_position: Some(RailPosition::Right),
         session_tracing: Some(false),
-        capture_gen_ai_content: Some(true),
+        capture_content: Some(all_levels()),
         confirm_branch_delete: None,
         cleanup_closed_issue_branches: None,
         changes_view_mode: None,
@@ -92,7 +102,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     assert_eq!(settings.rail_position, RailPosition::Right);
     assert!(!settings.session_tracing, "tracing can be disabled");
     assert!(
-        settings.capture_gen_ai_content,
+        settings.capture_content == all_levels(),
         "content capture is explicit opt-in"
     );
     assert_eq!(
@@ -101,6 +111,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     );
 
     let unknown = GeneralSettingsPatch {
+        capture_content: None,
         default_agent: Some(Some("not an id!".into())),
         commands: BTreeMap::new(),
         clear_commands: Vec::new(),
@@ -108,7 +119,6 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         theme: None,
         rail_position: None,
         session_tracing: None,
-        capture_gen_ai_content: None,
         confirm_branch_delete: None,
         cleanup_closed_issue_branches: None,
         changes_view_mode: None,
@@ -118,6 +128,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     assert_eq!(settings.default_agent.as_deref(), Some("opencode"));
 
     let unknown_theme = GeneralSettingsPatch {
+        capture_content: None,
         default_agent: None,
         commands: BTreeMap::new(),
         clear_commands: Vec::new(),
@@ -125,7 +136,6 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         theme: Some("neon".into()),
         rail_position: None,
         session_tracing: None,
-        capture_gen_ai_content: None,
         confirm_branch_delete: None,
         cleanup_closed_issue_branches: None,
         changes_view_mode: None,
@@ -135,6 +145,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     assert_eq!(settings.theme, "badetitou-dark");
 
     let unknown_command_id = GeneralSettingsPatch {
+        capture_content: None,
         default_agent: None,
         commands: BTreeMap::from([("gemini".into(), "gemini".into())]),
         clear_commands: Vec::new(),
@@ -142,7 +153,6 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         theme: None,
         rail_position: None,
         session_tracing: None,
-        capture_gen_ai_content: None,
         confirm_branch_delete: None,
         cleanup_closed_issue_branches: None,
         changes_view_mode: None,
@@ -160,6 +170,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         "claude \"x\"",
     ] {
         let patch = GeneralSettingsPatch {
+            capture_content: None,
             default_agent: None,
             commands: BTreeMap::from([("claude".into(), command.into())]),
             clear_commands: Vec::new(),
@@ -167,7 +178,6 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
             theme: None,
             rail_position: None,
             session_tracing: None,
-            capture_gen_ai_content: None,
             confirm_branch_delete: None,
             cleanup_closed_issue_branches: None,
             changes_view_mode: None,
@@ -178,6 +188,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
     assert!(!settings.commands.contains_key("claude"));
 
     let clear = GeneralSettingsPatch {
+        capture_content: None,
         default_agent: Some(None),
         commands: BTreeMap::new(),
         clear_commands: Vec::new(),
@@ -185,7 +196,6 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         theme: None,
         rail_position: None,
         session_tracing: None,
-        capture_gen_ai_content: None,
         confirm_branch_delete: None,
         cleanup_closed_issue_branches: None,
         changes_view_mode: None,
@@ -224,13 +234,13 @@ fn session_tracing_defaults_on_but_content_capture_defaults_off() {
     let legacy: GeneralSettings =
         serde_json::from_str(r#"{"version":1,"theme":"fluid-dark"}"#).expect("legacy settings");
     assert!(legacy.session_tracing);
-    assert!(!legacy.capture_gen_ai_content);
+    assert!(legacy.capture_content.is_empty());
     assert_eq!(sanitize(legacy.clone()), Some(legacy.clone()));
 
     let mut settings = legacy;
     let patch = GeneralSettingsPatch {
         session_tracing: Some(false),
-        capture_gen_ai_content: Some(true),
+        capture_content: Some(all_levels()),
         confirm_branch_delete: None,
         cleanup_closed_issue_branches: None,
         changes_view_mode: None,
@@ -239,7 +249,7 @@ fn session_tracing_defaults_on_but_content_capture_defaults_off() {
     };
     apply_patch(&mut settings, &patch).expect("valid patch");
     assert!(!settings.session_tracing);
-    assert!(settings.capture_gen_ai_content);
+    assert!(settings.capture_content == all_levels());
     let round_trip: GeneralSettings =
         serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
             .expect("deserialize");
@@ -248,7 +258,7 @@ fn session_tracing_defaults_on_but_content_capture_defaults_off() {
     let unchanged = GeneralSettingsPatch::default();
     apply_patch(&mut settings, &unchanged).expect("empty patch");
     assert!(!settings.session_tracing);
-    assert!(settings.capture_gen_ai_content);
+    assert!(settings.capture_content == all_levels());
 }
 
 #[test]

@@ -20,7 +20,7 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setTheme = () => undefined,
     railPosition = 'left',
     setRailPosition = () => undefined,
-    tracing = { sessionTracing: true, captureGenAiContent: false },
+    tracing = { sessionTracing: true, captureContent: [] },
     setTracing = () => undefined,
     confirmBranchDelete = true,
     setConfirmBranchDelete = () => undefined,

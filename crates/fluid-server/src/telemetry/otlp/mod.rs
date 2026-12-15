@@ -6,6 +6,8 @@ mod wire;
 
 use fluid_core::session_graph::TraceSpan;
 
+use crate::settings::CaptureLevels;
+
 use attributes::{
     collect_attributes, event_error, finish_reasons, lookup, normalize_id, parse_nanos,
     token_usage, trimmed,
@@ -19,7 +21,10 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<ExportTraceServiceRequest, serde_jso
     serde_json::from_slice(bytes)
 }
 
-pub(crate) fn spans(request: &ExportTraceServiceRequest, capture_content: bool) -> Vec<TraceSpan> {
+pub(crate) fn spans(
+    request: &ExportTraceServiceRequest,
+    capture_content: &CaptureLevels,
+) -> Vec<TraceSpan> {
     let mut mapped = Vec::new();
     let mut ordinal = 0usize;
     for resource_span in &request.resource_spans {
@@ -42,7 +47,7 @@ fn map_span(
     raw: &OtlpSpan,
     resource: &[OtlpAttribute],
     ordinal: usize,
-    capture_content: bool,
+    capture_content: &CaptureLevels,
 ) -> TraceSpan {
     let span_id = normalize_id(&raw.span_id).unwrap_or_else(|| format!("span-{ordinal}"));
     let trace_id = normalize_id(&raw.trace_id).unwrap_or_else(|| format!("trace-{ordinal}"));
@@ -80,7 +85,7 @@ fn map_span(
             (raw.status.as_ref().is_some_and(|status| status.code == 2)).then(|| "error".into())
         });
     let (attributes, has_content) = collect_attributes(raw, resource, capture_content);
-    let content_ref = if capture_content && has_content {
+    let content_ref = if has_content {
         Some(format!("otlp:{span_id}"))
     } else {
         None

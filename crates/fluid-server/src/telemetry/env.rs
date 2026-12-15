@@ -6,7 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::settings::GeneralSettings;
+use crate::settings::{CaptureLevel, CaptureLevels, GeneralSettings};
 
 pub(crate) const DEFAULT_PORT: u16 = 4200;
 /// Resource attribute every exported span carries, so the receiver files it under the chat that
@@ -33,7 +33,7 @@ pub(crate) fn endpoint_port() -> u16 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunTelemetry {
     pub(crate) enabled: bool,
-    pub(crate) capture_content: bool,
+    pub(crate) capture_content: CaptureLevels,
     pub(crate) port: u16,
     pub(crate) traceparent: String,
     /// The chat this run belongs to; set per run, since one agent serves many conversations.
@@ -44,7 +44,7 @@ impl RunTelemetry {
     pub(crate) fn new(settings: &GeneralSettings, port: u16, seed: &str) -> Self {
         Self {
             enabled: settings.session_tracing,
-            capture_content: settings.capture_gen_ai_content,
+            capture_content: settings.capture_content.clone(),
             port,
             traceparent: traceparent(seed),
             conversation: None,
@@ -54,7 +54,7 @@ impl RunTelemetry {
     pub(crate) fn disabled() -> Self {
         Self {
             enabled: false,
-            capture_content: false,
+            capture_content: CaptureLevels::new(),
             port: DEFAULT_PORT,
             traceparent: traceparent("disabled"),
             conversation: None,
@@ -92,10 +92,14 @@ impl RunTelemetry {
             env.insert("OPENCODE_TRACEPARENT".into(), self.traceparent.clone());
         }
         // Content flags are absent, not false: a provider must not capture prompts unless asked.
-        if self.capture_content {
-            env.insert("OTEL_LOG_USER_PROMPTS".into(), "1".into());
-            env.insert("OTEL_LOG_TOOL_DETAILS".into(), "1".into());
-            env.insert("OTEL_LOG_TOOL_CONTENT".into(), "1".into());
+        for (level, flag) in [
+            (CaptureLevel::Messages, "OTEL_LOG_USER_PROMPTS"),
+            (CaptureLevel::ToolArgs, "OTEL_LOG_TOOL_DETAILS"),
+            (CaptureLevel::Results, "OTEL_LOG_TOOL_CONTENT"),
+        ] {
+            if self.capture_content.contains(&level) {
+                env.insert(flag.into(), "1".into());
+            }
         }
         env
     }

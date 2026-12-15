@@ -63,15 +63,15 @@ describe('settings wire contract', () => {
       'left',
     );
     expect(generalSettingsViewSchema.parse(general).sessionTracing).toBe(true);
-    expect(generalSettingsViewSchema.parse(general).captureGenAiContent).toBe(false);
+    expect(generalSettingsViewSchema.parse(general).captureContent).toEqual([]);
     expect(generalSettingsViewSchema.parse(general).changesViewMode).toBe('list');
     expect(generalSettingsViewSchema.parse(general).cleanupClosedIssueBranches).toBe(true);
     expect(
       generalSettingsViewSchema.parse({ ...general, changesViewMode: 'tree' }).changesViewMode,
     ).toBe('tree');
     expect(
-      generalSettingsViewSchema.parse({ ...general, sessionTracing: false, captureGenAiContent: true }),
-    ).toMatchObject({ sessionTracing: false, captureGenAiContent: true });
+      generalSettingsViewSchema.parse({ ...general, sessionTracing: false, captureContent: ['results'] }),
+    ).toMatchObject({ sessionTracing: false, captureContent: ['results'] });
     expect(llmProviderSchema.parse(provider).detected).toBe(true);
     const parsed = projectSettingsViewSchema.parse(project);
     expect(parsed.repos[0]?.key).toBe('web');
@@ -176,8 +176,9 @@ describe('settings wire contract', () => {
       generalSettingsPatchSchema.parse({ cleanupClosedIssueBranches: false }).cleanupClosedIssueBranches,
     ).toBe(false);
     expect(
-      generalSettingsPatchSchema.parse({ captureGenAiContent: true }).captureGenAiContent,
-    ).toBe(true);
+      generalSettingsPatchSchema.parse({ captureContent: ['tool-args'] }).captureContent,
+    ).toEqual(['tool-args']);
+    expect(generalSettingsPatchSchema.safeParse({ captureContent: ['all'] }).success).toBe(false);
     expect(generalSettingsPatchSchema.parse({}).sessionTracing).toBeUndefined();
     expect(generalSettingsPatchSchema.safeParse({ railPosition: 'top' }).success).toBe(false);
     expect(generalSettingsPatchSchema.safeParse({ theme: 'unknown' }).success).toBe(false);

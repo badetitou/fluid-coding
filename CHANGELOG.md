@@ -5,6 +5,11 @@ All notable changes to fluid-coding are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Content capture is a set of opt-in levels (`messages`, `tool-args`, `results`) instead of one switch;
+  a stored `captureGenAiContent: true` keeps all three, and a value cut at the cap is marked.
+
 ## [0.1.0-alpha.6] - 2026-12-14
 
 ### Added
