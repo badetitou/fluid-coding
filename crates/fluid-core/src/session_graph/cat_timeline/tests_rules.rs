@@ -2,7 +2,6 @@
 
 use super::super::model::{SessionTrace, TraceSpan};
 use super::tests::{BASE, attr, map, session, span, tokens, trace, usd};
-use super::{CatOptions, cat_dataset};
 
 fn call(id: &str, parent: Option<&str>, start: i64) -> TraceSpan {
     span(id, parent, "execute_tool", start, 100)
@@ -287,6 +286,11 @@ fn cycles_and_self_parents_do_not_loop() {
     a.tokens = tokens(1, 1, 0, 0);
     let b = span("b", Some("a"), "execute_tool", 10, 10);
     let c = span("c", Some("c"), "execute_tool", 20, 10);
-    let out = cat_dataset(&trace(vec![a, b, c]), &CatOptions::default()).expect("maps");
-    assert!(!out.prompts.is_empty());
+    let out = map(&trace(vec![a, b, c]));
+    // The a-b cycle is cut at one root (its chat tokens count once); the self-parent is its own root.
+    assert_eq!(out.prompts.len(), 2);
+    assert_eq!(out.calls.len(), 16, "two calls of 8");
+    let prompts: Vec<i64> = out.calls.chunks(8).map(|c| c[7]).collect();
+    assert_eq!(prompts, vec![0, 1]);
+    assert_eq!(out.prompts[0].tk, [1, 1, 0, 0, 1, 0]);
 }

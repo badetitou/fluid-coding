@@ -106,11 +106,26 @@ pub(super) fn tenths(duration_ms: u64) -> Result<i64, CatError> {
 
 /// Money rounded to six decimals, never negative or non-finite.
 pub(super) fn money(amount: f64) -> f64 {
-    if amount.is_finite() && amount > 0.0 {
-        (amount * 1_000_000.0).round() / 1_000_000.0
+    if !amount.is_finite() || amount <= 0.0 {
+        return 0.0;
+    }
+    // A finite amount can still overflow once scaled; per-span and summed costs both count as 0.
+    let scaled = (amount * 1_000_000.0).round();
+    if scaled.is_finite() {
+        scaled / 1_000_000.0
     } else {
         0.0
     }
+}
+
+/// An index as CAT's integer; a failure is a typed error, never a wrong default.
+pub(super) fn index_i64(value: usize, what: &str) -> Result<i64, CatError> {
+    i64::try_from(value).map_err(|_| CatError::range(format!("{what} {value} does not fit")))
+}
+
+/// A prompt index as CAT's integer, or -1 when the span has no prompt.
+pub(super) fn prompt_i64(found: Option<usize>) -> Result<i64, CatError> {
+    found.map_or(Ok(-1), |value| index_i64(value, "prompt"))
 }
 
 /// The span's cost in US dollars; any other currency or no cost counts as 0.

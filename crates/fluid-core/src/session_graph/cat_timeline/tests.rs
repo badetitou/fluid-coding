@@ -79,11 +79,16 @@ pub(super) fn opts() -> CatOptions {
     }
 }
 
+/// Checks the invariants of a mapped dataset.
+pub(super) fn check(data: &CatDataset) {
+    let json = serde_json::to_value(data).expect("serialises");
+    invariants::check(&json).expect("invariants hold");
+}
+
 /// Maps and checks the invariants on the way, so every test also checks them.
 pub(super) fn map(trace: &SessionTrace) -> CatDataset {
     let data = cat_dataset(trace, &opts()).expect("maps");
-    let json = serde_json::to_value(&data).expect("serialises");
-    invariants::check(&json).expect("invariants hold");
+    check(&data);
     data
 }
 
@@ -118,6 +123,7 @@ fn built_is_passed_through() {
         built: Some("2026-12-15T10:00:00Z".into()),
     };
     let out = cat_dataset(&one_call(0, 10), &options).expect("maps");
+    check(&out);
     assert_eq!(out.built.as_deref(), Some("2026-12-15T10:00:00Z"));
     let json = serde_json::to_value(&out).expect("json");
     assert_eq!(json["built"], "2026-12-15T10:00:00Z");
@@ -154,7 +160,7 @@ fn only_real_call_times_count() {
         cat_dataset(&synthetic(Some("no-end")), &opts()),
         Err(CatError::NoTiming)
     );
-    assert!(cat_dataset(&synthetic(Some("recorded")), &opts()).is_ok());
+    check(&cat_dataset(&synthetic(Some("recorded")), &opts()).expect("maps"));
 }
 
 #[test]

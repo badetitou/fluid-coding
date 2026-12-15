@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::super::model::TraceSpan;
 use super::super::transcript::TRANSCRIPT_SOURCE;
 use super::super::transcript_timing::{TIMING_ATTRIBUTE, TIMING_NO_END, TIMING_RECORDED};
-use super::context::{Ctx, tenths};
+use super::context::{Ctx, index_i64, prompt_i64, tenths};
 use super::error::CatError;
 use super::kind::{attribute, kind_of};
 use super::prompts::Prompts;
@@ -140,14 +140,15 @@ pub(super) fn build(ctx: &Ctx, prompts: &Prompts) -> Result<Calls, CatError> {
             .root
             .get(index)
             .and_then(|root| prompts.of_root.get(root))
-            .map_or(-1, |&found| i64::try_from(found).unwrap_or(-1));
+            .copied();
+        let prompt = prompt_i64(prompt)?;
         out.flat.extend([
             ctx.call_start(span.start_ms)?,
             tenths(span.duration_ms)?,
             kind_of(span, name),
-            i64::try_from(ctx.session_of(index)).unwrap_or(0),
+            index_i64(ctx.session_of(index), "session")?,
             flags,
-            i64::try_from(tools.intern(name)).unwrap_or(0),
+            index_i64(tools.intern(name), "tool")?,
             0,
             prompt,
         ]);

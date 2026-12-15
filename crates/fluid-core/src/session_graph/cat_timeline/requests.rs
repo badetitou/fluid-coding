@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::super::model::TraceSpan;
-use super::context::{Ctx, usd};
+use super::context::{Ctx, prompt_i64, usd};
 use super::error::CatError;
 use super::prompts::{Prompts, plain_input};
 use super::types::{CatAgentRequest, CatRequest};
@@ -43,7 +43,8 @@ pub(super) fn build(
             .root
             .get(index)
             .and_then(|root| prompts.of_root.get(root))
-            .map_or(-1, |&found| i64::try_from(found).unwrap_or(-1));
+            .copied();
+        let prompt = prompt_i64(prompt)?;
         let figures = (
             plain_input(tokens),
             tokens.output,

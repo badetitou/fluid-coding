@@ -110,9 +110,9 @@ pub(super) fn build(
     let mut uids = BTreeSet::new();
     let mut sessions = Vec::with_capacity(lanes.kept.len());
     for (out, &original) in lanes.kept.iter().enumerate() {
-        let Some(session) = trace.sessions.get(original) else {
-            continue;
-        };
+        let session = trace.sessions.get(original).ok_or_else(|| {
+            CatError::range(format!("session {original} is missing from the trace"))
+        })?;
         let (a, b) = at(&range, out, None).unwrap_or((0, 0));
         sessions.push(CatSession {
             id: short_id(session, original, &mut ids),

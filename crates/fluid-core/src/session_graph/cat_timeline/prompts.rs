@@ -19,7 +19,8 @@ pub(super) struct Prompts {
 struct Turn {
     tk: [u64; 6],
     cost: f64,
-    models: BTreeMap<String, u64>,
+    response_models: BTreeMap<String, u64>,
+    request_models: BTreeMap<String, u64>,
 }
 
 /// CAT's input excludes the cache traffic that ADR-0085 says `input` includes; never below 0.
@@ -39,15 +40,8 @@ fn counted(ctx: &Ctx, index: usize, span: &TraceSpan) -> bool {
                 && ctx.tree.chat_below.get(index).copied().unwrap_or(false)))
 }
 
-fn model_of(span: &TraceSpan) -> Option<&str> {
-    span.response_model
-        .as_deref()
-        .filter(|model| !model.is_empty())
-        .or_else(|| {
-            span.request_model
-                .as_deref()
-                .filter(|model| !model.is_empty())
-        })
+fn named(model: &Option<String>) -> Option<&str> {
+    model.as_deref().filter(|model| !model.is_empty())
 }
 
 pub(super) fn build(ctx: &Ctx, sessions: usize) -> Result<Prompts, CatError> {
@@ -80,8 +74,11 @@ pub(super) fn build(ctx: &Ctx, sessions: usize) -> Result<Prompts, CatError> {
         if let Some(total) = session_costs.get_mut(ctx.session_of(index)) {
             *total += cost;
         }
-        if let Some(model) = model_of(span) {
-            *turn.models.entry(model.to_string()).or_default() += 1;
+        if let Some(model) = named(&span.response_model) {
+            *turn.response_models.entry(model.to_string()).or_default() += 1;
+        }
+        if let Some(model) = named(&span.request_model) {
+            *turn.request_models.entry(model.to_string()).or_default() += 1;
         }
     }
     let mut list = Vec::new();
@@ -103,7 +100,11 @@ pub(super) fn build(ctx: &Ctx, sessions: usize) -> Result<Prompts, CatError> {
             x: String::new(),
             br: String::new(),
             tk: turn.tk,
-            m: most_used(&turn.models),
+            m: most_used(if turn.response_models.is_empty() {
+                &turn.request_models
+            } else {
+                &turn.response_models
+            }),
             c: money(turn.cost),
         });
     }

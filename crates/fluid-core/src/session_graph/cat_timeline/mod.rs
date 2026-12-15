@@ -19,6 +19,8 @@ mod tests;
 #[cfg(test)]
 mod tests_fixture;
 #[cfg(test)]
+mod tests_review;
+#[cfg(test)]
 mod tests_rules;
 
 pub use error::CatError;
