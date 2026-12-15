@@ -2,3 +2,5 @@ packages:
   - "apps/*"
   - "packages/*"
   - "site"
+minimumReleaseAgeExclude:
+  - '@evref-bl/coding-agent-timeline@0.9.0'

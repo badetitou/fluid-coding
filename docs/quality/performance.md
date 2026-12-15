@@ -27,6 +27,10 @@ budget; its gzip size is still recorded in the PR when the chunk lands.
 The `cytoscape` 3.35 chunk of the lazy `architectural-map` review tab (ADR-0081) is excluded from the same budget: 441.7 kB, 139.7 kB
 gzip, loaded only when the map opens (its page chunk is 9.1 kB gzip). Initial JS after the change: 146.8 KiB gzip.
 
+The `@evref-bl/coding-agent-timeline` 0.9.0 `/viewer` chunk of the lazy Run timeline tab (ADR-0086, #417) is excluded from the
+same budget: 738.4 kB, 304.7 kB gzip (Apache-2.0; 2.2 MB unpacked on disk, only `/viewer` is bundled), loaded by a dynamic
+`import()` when the tab shows a dataset (its page chunk is 2.1 kB gzip). Initial JS stays under budget (202.6 KiB gzip).
+
 WASM plugins (ADR-0064 R4h) run in the server under fuel, memory, wall-clock and size limits; the Model
 snapshot is copied once per call. wasmtime adds 5.9 MB (+31%) to the release server binary.
 
