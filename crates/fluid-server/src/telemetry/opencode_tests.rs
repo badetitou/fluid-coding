@@ -34,6 +34,7 @@ fn span(
             key: "resource.service.name".into(),
             value: "opencode".into(),
         }],
+        ..Default::default()
     }
 }
 

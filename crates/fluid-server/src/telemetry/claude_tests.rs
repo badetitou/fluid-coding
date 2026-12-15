@@ -34,6 +34,7 @@ fn span(id: &str, parent: Option<&str>, name: &str, operation: &str) -> TraceSpa
                 value: "claude-code".into(),
             },
         ],
+        ..Default::default()
     }
 }
 

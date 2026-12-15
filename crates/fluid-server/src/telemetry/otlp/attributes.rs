@@ -11,8 +11,9 @@ use super::{
 };
 
 const MAX_ATTRIBUTES: usize = 64;
+const MAX_FINISH_REASONS: usize = 8;
 
-const MAPPED_KEYS: [&str; 21] = [
+const MAPPED_KEYS: [&str; 31] = [
     "operation.name",
     "gen_ai.operation.name",
     "provider.name",
@@ -34,6 +35,16 @@ const MAPPED_KEYS: [&str; 21] = [
     "usage.cache_read.input_tokens",
     "gen_ai.usage.cache_read.input_tokens",
     "error.type",
+    "gen_ai.agent.id",
+    "gen_ai.agent.version",
+    "gen_ai.agent.description",
+    "gen_ai.request.model",
+    "gen_ai.response.model",
+    "gen_ai.response.finish_reasons",
+    "gen_ai.tool.type",
+    "gen_ai.skill.name",
+    "gen_ai.skill.source.uri",
+    "fluid.conversation.id",
 ];
 
 const CONTENT_MARKERS: [&str; 9] = [
@@ -126,6 +137,33 @@ pub(super) fn token_usage(attributes: &[OtlpAttribute]) -> Option<TokenUsage> {
         output: parse_u64(output.as_deref()),
         cache_read: parse_u64(cache.as_deref()),
     })
+}
+
+/// `gen_ai.response.finish_reasons` is a string array in OTLP; a lone string is accepted too.
+pub(super) fn finish_reasons(attributes: &[OtlpAttribute]) -> Vec<String> {
+    let Some(attribute) = attributes
+        .iter()
+        .find(|attribute| attribute.key == "gen_ai.response.finish_reasons")
+    else {
+        return Vec::new();
+    };
+    let list = attribute
+        .value
+        .get("arrayValue")
+        .and_then(|array| array.get("values"))
+        .and_then(Value::as_array);
+    match list {
+        Some(values) => values
+            .iter()
+            .filter_map(attribute_value)
+            .filter(|reason| !reason.is_empty())
+            .take(MAX_FINISH_REASONS)
+            .collect(),
+        None => attribute_value(&attribute.value)
+            .filter(|reason| !reason.is_empty())
+            .into_iter()
+            .collect(),
+    }
 }
 
 pub(super) fn lookup(attributes: &[OtlpAttribute], names: &[&str]) -> Option<String> {

@@ -36,6 +36,7 @@ fn span(id: &str, conversation: &str, start_ms: i64) -> TraceSpan {
         tool_call_id: None,
         content_ref: None,
         attributes: Vec::new(),
+        ..Default::default()
     }
 }
 

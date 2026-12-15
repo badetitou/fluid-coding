@@ -38,6 +38,7 @@ fn span(id: &str, parent: Option<&str>, operation: &str, start_ms: i64) -> Trace
         tool_call_id: None,
         content_ref: None,
         attributes: Vec::new(),
+        ..Default::default()
     }
 }
 

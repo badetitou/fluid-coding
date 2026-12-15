@@ -18,6 +18,8 @@ mod transcript;
 #[cfg(test)]
 mod assemble_tests;
 #[cfg(test)]
+mod genai_tests;
+#[cfg(test)]
 mod mcp_tests;
 #[cfg(test)]
 mod tests;

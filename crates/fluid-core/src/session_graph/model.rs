@@ -18,7 +18,9 @@ pub struct SpanAttribute {
     pub value: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+/// One span. The `gen_ai.*` fields after `attributes` are optional and default when absent, so a
+/// trace stored before they existed still reads (ADR-0085).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct TraceSpan {
     pub span_id: String,
@@ -39,6 +41,33 @@ pub struct TraceSpan {
     pub tool_call_id: Option<String>,
     pub content_ref: Option<String>,
     pub attributes: Vec<SpanAttribute>,
+    /// `gen_ai.agent.id`.
+    #[serde(default)]
+    pub agent_id: Option<String>,
+    /// `gen_ai.agent.version`.
+    #[serde(default)]
+    pub agent_version: Option<String>,
+    /// `gen_ai.agent.description`.
+    #[serde(default)]
+    pub agent_description: Option<String>,
+    /// `gen_ai.request.model`.
+    #[serde(default)]
+    pub request_model: Option<String>,
+    /// `gen_ai.response.model`.
+    #[serde(default)]
+    pub response_model: Option<String>,
+    /// `gen_ai.response.finish_reasons`.
+    #[serde(default)]
+    pub finish_reasons: Vec<String>,
+    /// `gen_ai.tool.type`.
+    #[serde(default)]
+    pub tool_type: Option<String>,
+    /// `gen_ai.skill.name`.
+    #[serde(default)]
+    pub skill_name: Option<String>,
+    /// `gen_ai.skill.source.uri`.
+    #[serde(default)]
+    pub skill_source_uri: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
