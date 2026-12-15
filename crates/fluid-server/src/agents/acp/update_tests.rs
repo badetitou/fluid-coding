@@ -221,7 +221,8 @@ fn end_of_turn_usage_maps_to_token_usage() {
         Some(AgentEvent::Usage(fluid_core::TokenUsage {
             input: 20,
             output: 10,
-            cache_read: 5
+            cache_read: 5,
+            ..Default::default()
         }))
     );
 }

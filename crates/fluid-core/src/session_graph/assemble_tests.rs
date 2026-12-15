@@ -32,6 +32,7 @@ fn run(id: &str, start_ms: i64, end_ms: i64) -> TraceSpan {
         input: 16,
         output: 960,
         cache_read: 0,
+        ..Default::default()
     });
     run
 }

@@ -16,7 +16,7 @@
         "narrative": null,
         "createdAt": "2026-11-25T10:05:00Z",
         "model": "claude-sonnet-5-5",
-        "usage": { "input": 1200, "output": 340, "cacheRead": 800 },
+        "usage": { "input": 1200, "output": 340, "cacheRead": 800, "cacheWrite": 0, "reasoningOutput": 0 },
         "startedAt": "2026-11-25T10:01:00Z",
         "endedAt": "2026-11-25T10:05:00Z",
         "cost": { "currency": "USD", "amount": 0.00894 },

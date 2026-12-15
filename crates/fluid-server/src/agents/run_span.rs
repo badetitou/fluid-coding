@@ -116,6 +116,7 @@ mod tests {
             input: 16,
             output: 960,
             cache_read: 0,
+            ..Default::default()
         };
         let span = run_span(&RunRecord {
             conversation: "chat-1",

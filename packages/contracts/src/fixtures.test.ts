@@ -14,6 +14,7 @@ import {
   chatSessionSchema,
   nowSchema,
   sessionTraceSchema,
+  tokenUsageSchema,
   taskDropRequestSchema,
   taskDropResponseSchema,
   taskIntakeReplySchema,
@@ -152,7 +153,13 @@ describe('chat sessions fixture', () => {
   it('carries usage, times and model on a settled turn, and omits them on an old one', () => {
     const [session] = chatSessionSchema.array().parse(loadFixture('chat-sessions.json'));
     const turn = session?.turns[0];
-    expect(turn?.usage).toEqual({ input: 1200, output: 340, cacheRead: 800 });
+    expect(turn?.usage).toEqual({
+      input: 1200,
+      output: 340,
+      cacheRead: 800,
+      cacheWrite: 0,
+      reasoningOutput: 0,
+    });
     expect(turn?.startedAt).toBe('2026-11-25T10:01:00Z');
     expect(turn?.endedAt).toBe('2026-11-25T10:05:00Z');
     expect(turn?.model).toBe('claude-sonnet-5-5');
@@ -198,6 +205,12 @@ describe('session graph fixture', () => {
     expect(trace.spans.every((span) => span.contentRef === null)).toBe(true);
     // The root span carries the gen_ai fields; the other spans predate them and default.
     expect(trace.spans[0]?.requestModel).toBe('claude-sonnet');
+    expect(trace.spans[0]?.tokens).toMatchObject({ cacheWrite: 6, reasoningOutput: 12 });
+    // Tokens stored before ADR-0085 omit the two counts and read as zero.
+    expect(tokenUsageSchema.parse({ input: 1, output: 2, cacheRead: 3 })).toMatchObject({
+      cacheWrite: 0,
+      reasoningOutput: 0,
+    });
     expect(trace.spans[0]?.finishReasons).toEqual(['stop']);
     expect(trace.spans[1]?.agentId).toBeNull();
     expect(trace.spans[1]?.finishReasons).toEqual([]);

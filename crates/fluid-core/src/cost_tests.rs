@@ -6,6 +6,7 @@ fn usage(input: u64, output: u64, cache_read: u64) -> TokenUsage {
         input,
         output,
         cache_read,
+        ..Default::default()
     }
 }
 

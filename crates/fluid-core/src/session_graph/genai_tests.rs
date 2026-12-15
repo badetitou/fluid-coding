@@ -41,3 +41,25 @@ fn the_shared_fixture_carries_genai_fields_on_its_root_span() {
     assert_eq!(root.finish_reasons, ["stop"]);
     assert!(trace.spans.iter().any(|s| s.agent_id.is_none()));
 }
+
+#[test]
+fn old_token_json_reads_with_zero_cache_write_and_reasoning() {
+    let tokens: TokenUsage =
+        serde_json::from_str(r#"{"input":10,"output":4,"cacheRead":2}"#).expect("old tokens");
+    assert_eq!((tokens.cache_write, tokens.reasoning_output), (0, 0));
+    assert_eq!((tokens.input, tokens.output, tokens.cache_read), (10, 4, 2));
+}
+
+#[test]
+fn the_shared_fixture_carries_cache_write_and_reasoning_tokens() {
+    let json = include_str!("../../../../fixtures/contracts/session-graph.json");
+    let trace: SessionTrace = serde_json::from_str(json).expect("fixture");
+    let tokens = trace
+        .spans
+        .iter()
+        .find_map(|s| s.tokens.as_ref().filter(|t| t.cache_write > 0))
+        .expect("tokens with cache write");
+    assert_eq!((tokens.cache_write, tokens.reasoning_output), (6, 12));
+    // `input` already includes the cached input: it is never smaller than the cache traffic it holds.
+    assert!(tokens.input >= tokens.cache_read + tokens.cache_write);
+}

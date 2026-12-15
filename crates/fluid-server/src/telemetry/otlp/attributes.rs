@@ -13,7 +13,7 @@ use super::{
 const MAX_ATTRIBUTES: usize = 64;
 const MAX_FINISH_REASONS: usize = 8;
 
-const MAPPED_KEYS: [&str; 31] = [
+const MAPPED_KEYS: [&str; 35] = [
     "operation.name",
     "gen_ai.operation.name",
     "provider.name",
@@ -34,6 +34,10 @@ const MAPPED_KEYS: [&str; 31] = [
     "gen_ai.usage.output_tokens",
     "usage.cache_read.input_tokens",
     "gen_ai.usage.cache_read.input_tokens",
+    "usage.cache_creation.input_tokens",
+    "gen_ai.usage.cache_creation.input_tokens",
+    "usage.reasoning.output_tokens",
+    "gen_ai.usage.reasoning.output_tokens",
     "error.type",
     "gen_ai.agent.id",
     "gen_ai.agent.version",
@@ -129,13 +133,34 @@ pub(super) fn token_usage(attributes: &[OtlpAttribute]) -> Option<TokenUsage> {
             "gen_ai.usage.cache_read.input_tokens",
         ],
     );
-    if input.is_none() && output.is_none() && cache.is_none() {
+    let cache_write = lookup(
+        attributes,
+        &[
+            "usage.cache_creation.input_tokens",
+            "gen_ai.usage.cache_creation.input_tokens",
+        ],
+    );
+    let reasoning = lookup(
+        attributes,
+        &[
+            "usage.reasoning.output_tokens",
+            "gen_ai.usage.reasoning.output_tokens",
+        ],
+    );
+    if [&input, &output, &cache, &cache_write, &reasoning]
+        .iter()
+        .all(|value| value.is_none())
+    {
         return None;
     }
+    // `input` is the reported `gen_ai.usage.input_tokens` as is: the convention defines it as
+    // including cached input, so no cache count is added here (ADR-0085).
     Some(TokenUsage {
         input: parse_u64(input.as_deref()),
         output: parse_u64(output.as_deref()),
         cache_read: parse_u64(cache.as_deref()),
+        cache_write: parse_u64(cache_write.as_deref()),
+        reasoning_output: parse_u64(reasoning.as_deref()),
     })
 }
 

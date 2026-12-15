@@ -183,6 +183,7 @@ pub(super) fn usage_event(usage: &Usage) -> Option<AgentEvent> {
         input: usage.input_tokens,
         output: usage.output_tokens,
         cache_read: usage.cached_read_tokens.unwrap_or(0),
+        ..Default::default()
     };
     (tokens != fluid_core::TokenUsage::default()).then_some(AgentEvent::Usage(tokens))
 }

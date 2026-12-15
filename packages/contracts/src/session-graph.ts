@@ -7,6 +7,9 @@ export const tokenUsageSchema = z.object({
   input: z.number().int().nonnegative(),
   output: z.number().int().nonnegative(),
   cacheRead: z.number().int().nonnegative(),
+  // ADR-0085. A trace stored before they existed omits them.
+  cacheWrite: z.number().int().nonnegative().default(0),
+  reasoningOutput: z.number().int().nonnegative().default(0),
 });
 export type TokenUsage = z.infer<typeof tokenUsageSchema>;
 
