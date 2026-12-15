@@ -16,8 +16,13 @@ function nowWith(states: ('idle' | 'running')[], items: NeedsYouItem[]): Now {
 
 describe('rail model', () => {
   it('counts running agents and takes the first item', () => {
-    expect(railFacts(nowWith(['running', 'idle', 'running'], [question, patch]))).toEqual({ running: 2, waiting: 2, first: question });
-    expect(railFacts(null)).toEqual({ running: 0, waiting: 0, first: null });
+    expect(railFacts(nowWith(['running', 'idle', 'running'], [question, patch]))).toEqual({ running: 2, waiting: 2, asking: true, first: question });
+    expect(railFacts(null)).toEqual({ running: 0, waiting: 0, asking: false, first: null });
+  });
+  it('flags a waiting question only, not a patch or a task in review', () => {
+    expect(railFacts(nowWith([], [patch, review])).asking).toBe(false);
+    expect(railFacts(nowWith([], [patch, question])).asking).toBe(true);
+    expect(railFacts(nowWith([], [])).asking).toBe(false);
   });
   it('caps counts', () => {
     expect(capCount(99)).toBe('99');

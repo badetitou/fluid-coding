@@ -1,7 +1,7 @@
 import type { NeedsYouItem, Now } from '@fluid-coding/contracts';
 import { cn } from '@/lib/utils';
 import {
-  actionFor, itemText, railFacts, railStatus, runningLabel, truncate, waitingLabel, type RailAction,
+  actionFor, itemText, NEEDS_YOU_LABEL, railFacts, railStatus, runningLabel, truncate, waitingLabel, type RailAction,
 } from './railModel';
 
 interface AmbientRailViewProps {
@@ -18,7 +18,7 @@ const control =
 /** Ambient agent rail inside the status bar: counts, the first decision waiting, one inline action. */
 export function AmbientRailView({ now, loading, error, onAction, onRetry }: AmbientRailViewProps) {
   const status = railStatus(now, loading, error);
-  const { running, waiting, first } = railFacts(now);
+  const { running, waiting, asking, first } = railFacts(now);
   const text = first ? itemText(first) : '';
   const act = first ? actionFor(first) : null;
   return (
@@ -41,6 +41,7 @@ export function AmbientRailView({ now, loading, error, onAction, onRetry }: Ambi
                 {runningLabel(running)}
               </span>
             ) : null}
+            {asking ? <span className="font-medium text-warning" data-testid="rail-asking">{NEEDS_YOU_LABEL}</span> : null}
             {waiting > 0 ? <span className="text-foreground">{waitingLabel(waiting)}</span> : null}
           </>
         )}

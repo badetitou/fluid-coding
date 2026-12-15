@@ -32,6 +32,14 @@ describe('ambient rail', () => {
     expect(out).toContain('motion-safe:animate-pulse');
     expect(out.match(/<button/g)).toHaveLength(1);
   });
+  it('says an agent needs you while a question waits, and clears when none does', () => {
+    expect(html(nowOf(1, [q]))).toContain('an agent needs you');
+    const patchOnly: NeedsYouItem = { kind: 'patch', patchId: 'p', taskKey: 't', summary: 'Edit 2 files', fileCount: 2, unblocks: 0, since: null };
+    const out = html(nowOf(0, [patchOnly]));
+    expect(out).not.toContain('an agent needs you');
+    expect(out).toContain('1 waiting on you');
+    expect(html(nowOf(0, []))).not.toContain('an agent needs you');
+  });
   it('caps big counts', () => {
     expect(html(nowOf(150, []))).toContain('99+ agents running');
   });
