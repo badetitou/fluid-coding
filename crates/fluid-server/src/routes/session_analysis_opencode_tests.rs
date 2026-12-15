@@ -31,6 +31,7 @@ fn oc_span(id: &str, operation: &str, session: &str, trace: &str, start_ms: i64)
             key: "resource.service.name".into(),
             value: "opencode".into(),
         }],
+        ..Default::default()
     }
 }
 

@@ -35,6 +35,16 @@ export const traceSpanSchema = z.object({
   toolCallId: z.string().nullable(),
   contentRef: z.string().nullable(),
   attributes: z.array(spanAttributeSchema),
+  // gen_ai.* fields (ADR-0085). A trace stored before they existed omits them.
+  agentId: z.string().nullable().default(null),
+  agentVersion: z.string().nullable().default(null),
+  agentDescription: z.string().nullable().default(null),
+  requestModel: z.string().nullable().default(null),
+  responseModel: z.string().nullable().default(null),
+  finishReasons: z.array(z.string()).default([]),
+  toolType: z.string().nullable().default(null),
+  skillName: z.string().nullable().default(null),
+  skillSourceUri: z.string().nullable().default(null),
 });
 export type TraceSpan = z.infer<typeof traceSpanSchema>;
 

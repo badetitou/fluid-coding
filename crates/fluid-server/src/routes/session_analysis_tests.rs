@@ -55,6 +55,7 @@ fn span(span_id: &str, conversation: &str, session: &str, start_ms: i64) -> Trac
         tool_call_id: None,
         content_ref: None,
         attributes: Vec::new(),
+        ..Default::default()
     }
 }
 

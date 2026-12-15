@@ -196,6 +196,11 @@ describe('session graph fixture', () => {
       'exception',
     );
     expect(trace.spans.every((span) => span.contentRef === null)).toBe(true);
+    // The root span carries the gen_ai fields; the other spans predate them and default.
+    expect(trace.spans[0]?.requestModel).toBe('claude-sonnet');
+    expect(trace.spans[0]?.finishReasons).toEqual(['stop']);
+    expect(trace.spans[1]?.agentId).toBeNull();
+    expect(trace.spans[1]?.finishReasons).toEqual([]);
   });
 });
 

@@ -149,6 +149,7 @@ mod tests {
                     }]
                 })
                 .unwrap_or_default(),
+            ..Default::default()
         }
     }
 

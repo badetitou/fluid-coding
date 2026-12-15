@@ -16,7 +16,8 @@ const span = (id: string, over: Partial<TraceSpan> = {}): TraceSpan => ({
   spanId: id, parentSpanId: null, traceId: 't', conversationId: 'c', sessionId: 'c', operation: 'execute_tool',
   name: 'Read', agentName: 'Builder', providerName: 'p', startMs: 1_700_000_000_000, endMs: 1_700_000_000_500,
   durationMs: 500, tokens: null, errorType: null, toolName: 'Read', toolCallId: null, contentRef: 'a.ts',
-  attributes: [], ...over,
+  attributes: [], agentId: null, agentVersion: null, agentDescription: null, requestModel: null, responseModel: null,
+  finishReasons: [], toolType: null, skillName: null, skillSourceUri: null, ...over,
 });
 const transcript = { attributes: [{ key: 'fluid.source', value: 'transcript' }], startMs: 1, endMs: 1, durationMs: 0 };
 const trace = (spans: TraceSpan[]): SessionTrace => ({

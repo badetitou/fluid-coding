@@ -89,6 +89,7 @@ async fn recorded_telemetry_wins_over_the_transcript() {
             key: "k".into(),
             value: "v".into(),
         }],
+        ..Default::default()
     };
     state
         .inner

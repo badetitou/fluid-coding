@@ -7,7 +7,8 @@ mod wire;
 use fluid_core::session_graph::TraceSpan;
 
 use attributes::{
-    collect_attributes, event_error, lookup, normalize_id, parse_nanos, token_usage, trimmed,
+    collect_attributes, event_error, finish_reasons, lookup, normalize_id, parse_nanos,
+    token_usage, trimmed,
 };
 pub(crate) use wire::ExportTraceServiceRequest;
 use wire::{OtlpAttribute, OtlpSpan};
@@ -60,7 +61,11 @@ fn map_span(
         .or_else(|| {
             lookup(
                 &raw.attributes,
-                &["conversation.id", "gen_ai.conversation.id"],
+                &[
+                    "conversation.id",
+                    "gen_ai.conversation.id",
+                    crate::telemetry::CONVERSATION_ATTRIBUTE,
+                ],
             )
         })
         .map(|value| crate::session_traces::safe_id(&value))
@@ -99,5 +104,14 @@ fn map_span(
         tool_call_id: lookup(&raw.attributes, &["tool.call.id", "gen_ai.tool.call.id"]),
         content_ref,
         attributes,
+        agent_id: lookup(&raw.attributes, &["gen_ai.agent.id"]),
+        agent_version: lookup(&raw.attributes, &["gen_ai.agent.version"]),
+        agent_description: lookup(&raw.attributes, &["gen_ai.agent.description"]),
+        request_model: lookup(&raw.attributes, &["gen_ai.request.model"]),
+        response_model: lookup(&raw.attributes, &["gen_ai.response.model"]),
+        finish_reasons: finish_reasons(&raw.attributes),
+        tool_type: lookup(&raw.attributes, &["gen_ai.tool.type"]),
+        skill_name: lookup(&raw.attributes, &["gen_ai.skill.name"]),
+        skill_source_uri: lookup(&raw.attributes, &["gen_ai.skill.source.uri"]),
     }
 }

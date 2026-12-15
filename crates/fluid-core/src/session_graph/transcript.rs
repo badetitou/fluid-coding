@@ -113,6 +113,7 @@ impl SpanBuilder<'_> {
                 key: TRANSCRIPT_SOURCE.into(),
                 value: "transcript".into(),
             }],
+            ..Default::default()
         });
         id
     }

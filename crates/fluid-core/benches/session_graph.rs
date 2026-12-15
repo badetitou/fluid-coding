@@ -39,6 +39,7 @@ fn span(index: usize) -> TraceSpan {
         tool_call_id: None,
         content_ref: None,
         attributes: Vec::new(),
+        ..Default::default()
     }
 }
 

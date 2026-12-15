@@ -94,6 +94,7 @@ pub(crate) fn run_span(record: &RunRecord<'_>) -> TraceSpan {
         tool_call_id: None,
         content_ref: None,
         attributes,
+        ..Default::default()
     }
 }
 

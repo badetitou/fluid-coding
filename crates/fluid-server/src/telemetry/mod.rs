@@ -12,6 +12,8 @@ mod claude_tests;
 #[cfg(test)]
 mod env_tests;
 #[cfg(test)]
+mod genai_tests;
+#[cfg(test)]
 mod opencode_tests;
 #[cfg(test)]
 mod tests;

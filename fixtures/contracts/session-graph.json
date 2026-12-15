@@ -41,7 +41,16 @@
       "attributes": [
         { "key": "gen_ai.agent.name", "value": "fluid" },
         { "key": "gen_ai.model", "value": "claude-sonnet" }
-      ]
+      ],
+      "agentId": "agent-fluid",
+      "agentVersion": "1.2.0",
+      "agentDescription": "Reviews a change",
+      "requestModel": "claude-sonnet",
+      "responseModel": "claude-sonnet-20260101",
+      "finishReasons": ["stop"],
+      "toolType": null,
+      "skillName": null,
+      "skillSourceUri": null
     },
     {
       "spanId": "span-turn",
