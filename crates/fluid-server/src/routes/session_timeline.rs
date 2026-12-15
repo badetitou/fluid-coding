@@ -22,15 +22,11 @@ pub(crate) async fn timeline(
     Query(query): Query<TimelineQuery>,
 ) -> Result<Json<CatDataset>, ApiError> {
     let ids = parse_ids(&query.ids, 20, "ids")?;
+    let Some(project) = state.inner.projects.read().await.active() else {
+        return Err(ApiError::not_found("no active project"));
+    };
+    let project = project.name;
     let trace = super::session_trace::resolve_trace(&state, ids).await?;
-    let project = state
-        .inner
-        .projects
-        .read()
-        .await
-        .active()
-        .map(|project| project.name)
-        .unwrap_or_default();
     let options = CatOptions {
         project,
         built: Some(crate::time::now_iso()),

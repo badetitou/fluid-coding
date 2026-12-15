@@ -5,7 +5,7 @@ use std::{fs, path::PathBuf};
 use axum::{Router, http::StatusCode};
 use fluid_core::{
     ChatSession,
-    session_graph::{CatOptions, SessionTrace, TraceSpan, cat_dataset},
+    session_graph::{SessionTrace, TraceSpan},
 };
 use serde_json::Value;
 
@@ -22,11 +22,17 @@ fn fixture() -> (SessionTrace, Value) {
 
 /// A workspace named like the fixture's project, with one stored chat per fixture session.
 fn seeded(label: &str, trace: &SessionTrace) -> (AppState, PathBuf) {
+    seeded_as(label, "fluid-coding", trace)
+}
+
+fn seeded_as(label: &str, name: &str, trace: &SessionTrace) -> (AppState, PathBuf) {
     let root = workspace(label);
     fs::create_dir_all(root.join(".fluid-coding")).expect("config dir");
     fs::write(
         root.join(".fluid-coding/project.json"),
-        r#"{"version":1,"id":"fluid-coding","name":"fluid-coding","repos":[{"key":"app","path":"."}]}"#,
+        format!(
+            r#"{{"version":1,"id":"fluid-coding","name":"{name}","repos":[{{"key":"app","path":"."}}]}}"#
+        ),
     )
     .expect("manifest");
     for session in &trace.sessions {
@@ -69,13 +75,71 @@ async fn error_code(router: &Router, uri: &str, status: StatusCode) -> Value {
     body
 }
 
-/// The route answers in the order `parse_ids` gives (sorted), which is not the fixture's order, so
-/// the exact comparison is made on the fixture trace put in that order and priced by the app's table
-/// (the route derives costs and never reads a stored one). The fixture's own `expected` is held to
-/// the order-free facts.
+/// Puts a dataset's sessions in the order of `reference` (matched on `uid`), rewriting every
+/// session index (`prompts[].s`, `calls` column 3, `requests` column 1, `agents` column 0), and
+/// blanks the cost fields: the route sorts ids (`parse_ids`) and prices from the app's table, the
+/// fixture lists sessions in trace order with its own prices. Everything else is left untouched.
+fn normalised(mut dataset: Value, reference: &Value) -> Value {
+    let uids = |v: &Value| -> Vec<Value> {
+        v["sessions"]
+            .as_array()
+            .expect("sessions")
+            .iter()
+            .map(|s| s["uid"].clone())
+            .collect()
+    };
+    let (have, want) = (uids(&dataset), uids(reference));
+    let map: Vec<u64> = have
+        .iter()
+        .map(|uid| want.iter().position(|w| w == uid).expect("same sessions") as u64)
+        .collect();
+    let remap = |v: &mut Value| *v = Value::from(map[v.as_u64().expect("index") as usize]);
+    let old = dataset["sessions"].take();
+    let mut sessions = vec![Value::Null; map.len()];
+    for (i, mut session) in old
+        .as_array()
+        .expect("sessions")
+        .iter()
+        .cloned()
+        .enumerate()
+    {
+        session["cost"] = Value::Null;
+        sessions[map[i] as usize] = session;
+    }
+    dataset["sessions"] = Value::Array(sessions);
+    for prompt in dataset["prompts"].as_array_mut().expect("prompts") {
+        remap(&mut prompt["s"]);
+        prompt["c"] = Value::Null;
+    }
+    for call in dataset["calls"]
+        .as_array_mut()
+        .expect("calls")
+        .chunks_mut(8)
+    {
+        remap(&mut call[3]);
+    }
+    for request in dataset["requests"].as_array_mut().expect("requests") {
+        remap(&mut request[1]);
+        request[7] = Value::Null;
+    }
+    for agent in dataset["agents"].as_array_mut().expect("agents") {
+        remap(&mut agent[0]);
+    }
+    for request in dataset["agentRequests"]
+        .as_array_mut()
+        .expect("agent requests")
+    {
+        request[7] = Value::Null;
+    }
+    dataset["built"] = Value::Null;
+    dataset
+}
+
+/// The route's dataset equals the fixture's `expected` as a whole, once session order and prices
+/// (which the route derives from the app's table and never reads from a trace) are normalised.
 #[tokio::test]
 async fn serves_the_dataset_the_fixture_trace_maps_to() {
-    let (mut trace, expected) = fixture();
+    let (trace, expected) = fixture();
     let (state, root) = seeded("timeline-fixture", &trace);
     // A stored span names its chat as `conversation_id`; the fixture's names the agent's own id.
     let mut stored = trace.spans.clone();
@@ -90,34 +154,15 @@ async fn serves_the_dataset_the_fixture_trace_maps_to() {
     }
     append(&state, &stored).await;
     let uri = format!("/api/session-analysis/timeline?ids={}", ids_of(&trace));
-    let prices = state.inner.prices.clone();
     let (status, mut body) = get_json(&router(state), &uri).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let built = body["built"].take();
     assert!(built.as_str().is_some_and(|v| v.ends_with('Z')), "{built}");
 
-    trace.sessions.sort_by(|a, b| a.id.cmp(&b.id));
-    let opts = CatOptions {
-        project: "fluid-coding".into(),
-        built: None,
-    };
-    let priced = trace.with_costs(&prices);
-    let mut want = serde_json::to_value(cat_dataset(&priced, &opts).expect("maps")).expect("json");
-    want["built"] = Value::Null;
-    body["built"] = Value::Null;
-    assert_eq!(body, want);
-    for key in [
-        "v",
-        "t0",
-        "projects",
-        "kinds",
-        "tools",
-        "failClasses",
-        "failMsgs",
-    ] {
-        assert_eq!(body[key], expected[key], "{key}");
-    }
-    assert_eq!(body["sessions"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        normalised(body, &expected),
+        normalised(expected.clone(), &expected)
+    );
     let _ = fs::remove_dir_all(root);
 }
 
@@ -196,5 +241,38 @@ async fn bad_and_too_many_ids_are_refused() {
     ] {
         error_code(&router, &uri, StatusCode::BAD_REQUEST).await;
     }
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn the_project_name_comes_from_the_active_project() {
+    let (trace, _) = fixture();
+    let (state, root) = seeded_as("timeline-name", "Other Project", &trace);
+    let spans = [tool_span("a", "conv-claude-1", 1_000)];
+    append(&state, &spans).await;
+    let uri = format!(
+        "/api/session-analysis/timeline?ids={}",
+        trace.sessions[0].id
+    );
+    let (status, body) = get_json(&router(state), &uri).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["projects"], serde_json::json!(["Other Project"]));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn no_active_project_is_refused_not_served_with_an_empty_name() {
+    let root = workspace("timeline-no-project");
+    fs::create_dir_all(&root).expect("root");
+    let state = AppState::try_new_in(root.clone()).expect("state");
+    state.inner.projects.write().await.clear_active();
+    let (status, body) = get_json(&router(state), "/api/session-analysis/timeline?ids=a").await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    assert!(
+        body["error"]
+            .as_str()
+            .is_some_and(|m| m.contains("no active project")),
+        "{body}"
+    );
     let _ = fs::remove_dir_all(root);
 }

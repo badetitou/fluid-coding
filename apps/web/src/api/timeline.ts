@@ -11,9 +11,19 @@ export class TimelineUnavailableError extends Error {
   }
 }
 
+/** The server refuses more than this many sessions; the client says so instead of drawing a subset. */
+export const MAX_TIMELINE_IDS = 20;
+
+export class TooManyTimelineIdsError extends Error {
+  constructor(readonly count: number) {
+    super(`The timeline shows at most ${MAX_TIMELINE_IDS} sessions; ${count} were selected.`);
+  }
+}
+
 /** `GET /api/session-analysis/timeline`: the selection as coding-agent-timeline data. */
 export async function fetchTimelineDataset(ids: string[]): Promise<CatDataset> {
-  const params = new URLSearchParams({ ids: ids.slice(0, 20).join(',') });
+  if (ids.length > MAX_TIMELINE_IDS) throw new TooManyTimelineIdsError(ids.length);
+  const params = new URLSearchParams({ ids: ids.join(',') });
   try {
     const value = await getJson<unknown>(`/session-analysis/timeline?${params.toString()}`);
     return catDatasetSchema.parse(value);

@@ -10,7 +10,7 @@ vi.mock('./client', async (importOriginal) => ({
 }));
 
 import { ApiRequestError } from './client';
-import { fetchTimelineDataset, TimelineUnavailableError } from './timeline';
+import { fetchTimelineDataset, TimelineUnavailableError, TooManyTimelineIdsError } from './timeline';
 
 const path = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../fixtures/contracts/cat-timeline.json');
 const expected = (JSON.parse(readFileSync(path, 'utf8')) as { expected: unknown }).expected;
@@ -24,6 +24,15 @@ describe('fetchTimelineDataset', () => {
     transport.getJson.mockResolvedValue(expected);
     await expect(fetchTimelineDataset(['a', 'b'])).resolves.toMatchObject({ v: 2 });
     expect(transport.getJson).toHaveBeenCalledWith('/session-analysis/timeline?ids=a%2Cb');
+  });
+
+  it('refuses more than 20 ids instead of dropping the rest', async () => {
+    const ids = Array.from({ length: 21 }, (_, n) => `s${n}`);
+    await expect(fetchTimelineDataset(ids)).rejects.toBeInstanceOf(TooManyTimelineIdsError);
+    expect(transport.getJson).not.toHaveBeenCalled();
+    transport.getJson.mockResolvedValue(expected);
+    await fetchTimelineDataset(ids.slice(0, 20));
+    expect(String(transport.getJson.mock.calls[0]?.[0]).split('%2C')).toHaveLength(20);
   });
 
   it.each(['no_spans', 'no_timing', 'out_of_range'] as const)('types the %s refusal', async (code) => {
