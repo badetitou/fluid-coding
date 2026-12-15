@@ -66,6 +66,7 @@ An ADR is immutable once accepted. A changed decision gets a new ADR that supers
 | [0027](./ADR-0027-genai-trace-model.md) | Local GenAI trace model from loopback OTLP spans | accepted |
 | [0028](./ADR-0028-session-analysis-rendering.md) | Session analysis uses a lazy React Flow canvas | accepted |
 | [0046](./ADR-0046-analysis-from-transcript.md) | Session analysis falls back to the chat transcript | proposed |
+| [0085](./ADR-0085-genai-telemetry-conventions.md) | GenAI telemetry follows the OpenTelemetry GenAI conventions (amends 0027, 0046) | proposed |
 | [0048](./ADR-0048-analysis-tree-layout.md) | The analysis canvas is a linked tree, down or right | proposed |
 | [0030](./ADR-0030-local-api-origin-policy.md) | Local API origin allow-list and Host validation | accepted |
 | [0020](./ADR-0020-native-shell-external-links.md) | The native shell hands external links to the OS | accepted |
