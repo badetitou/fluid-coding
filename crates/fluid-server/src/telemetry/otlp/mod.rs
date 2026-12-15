@@ -118,5 +118,6 @@ fn map_span(
         tool_type: lookup(&raw.attributes, &["gen_ai.tool.type"]),
         skill_name: lookup(&raw.attributes, &["gen_ai.skill.name"]),
         skill_source_uri: lookup(&raw.attributes, &["gen_ai.skill.source.uri"]),
+        cost: None,
     }
 }

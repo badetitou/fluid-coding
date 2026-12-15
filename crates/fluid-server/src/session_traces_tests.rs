@@ -157,3 +157,20 @@ fn a_missing_store_reads_as_empty_without_creating_files() {
     assert!(store.load_all().expect("empty").is_empty());
     assert!(!Path::new(&root).exists());
 }
+
+#[test]
+fn stored_trace_lines_carry_no_cost() {
+    let root = workspace();
+    let store = SessionTraceStore::new(&root);
+    let mut priced = span("a", "chat-1", 10);
+    priced.response_model = Some("claude-sonnet-5-5".into());
+    priced.tokens = Some(fluid_core::session_graph::TokenUsage {
+        input: 1000,
+        output: 1000,
+        ..Default::default()
+    });
+    store.append("chat-1", &[priced]).expect("append");
+    let stored = fs::read_to_string(root.join(".fluid-coding/traces/chat-1.jsonl")).expect("read");
+    assert!(!stored.contains("cost"), "{stored}");
+    fs::remove_dir_all(root).expect("cleanup");
+}

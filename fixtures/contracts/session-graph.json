@@ -50,7 +50,8 @@
       "finishReasons": ["stop"],
       "toolType": null,
       "skillName": null,
-      "skillSourceUri": null
+      "skillSourceUri": null,
+      "cost": { "currency": "USD", "amount": 0.001842 }
     },
     {
       "spanId": "span-turn",

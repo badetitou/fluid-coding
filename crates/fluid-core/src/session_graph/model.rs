@@ -27,7 +27,7 @@ pub struct SpanAttribute {
 
 /// One span. The `gen_ai.*` fields after `attributes` are optional and default when absent, so a
 /// trace stored before they existed still reads (ADR-0085).
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TraceSpan {
     pub span_id: String,
@@ -75,6 +75,11 @@ pub struct TraceSpan {
     /// `gen_ai.skill.source.uri`.
     #[serde(default)]
     pub skill_source_uri: Option<String>,
+    /// `fluid.cost.usd`, kept as a typed field (the currency comes from the price table). Derived
+    /// when a trace is served, never stored: ingestion leaves it empty (ADR-0085). Absent means no
+    /// price or no usage, never zero. See [`TraceSpan::with_cost`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<crate::Cost>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -89,7 +94,7 @@ pub struct TraceSession {
     pub end_ms: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionTrace {
     pub sessions: Vec<TraceSession>,
