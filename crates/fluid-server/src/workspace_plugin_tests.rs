@@ -10,9 +10,9 @@ use std::{
 use axum::http::{Method, StatusCode};
 use fluid_core::{
     BranchDeleteError, BranchDeleted, BranchListError, BranchStart, BranchStartError,
-    CheckoutState, CurrentBranch, DeletePreview, DiffStatus, FileDiff, GitError, MergeError,
-    PluginManifest, Project, PushError, TaskWorktree, WorkspacePort, WorktreeEntry,
-    WorktreeListError, WorktreeStartError,
+    CheckoutState, CurrentBranch, DeletePreview, DiffStatus, FileDiff, GitError,
+    IssueBranchCleanup, IssueCleanupError, MergeError, PluginManifest, Project, PushError,
+    TaskWorktree, WorkspacePort, WorktreeEntry, WorktreeListError, WorktreeStartError,
 };
 use serde_json::json;
 
@@ -159,6 +159,16 @@ impl WorkspacePort for FakeWorkspace {
     ) -> Result<BranchDeleted, BranchDeleteError> {
         self.note("delete_branch");
         Err(BranchDeleteError::BranchKept(gone()))
+    }
+
+    fn cleanup_issue_branch(
+        &self,
+        _: &Project,
+        _: &str,
+        _: &str,
+    ) -> Result<IssueBranchCleanup, IssueCleanupError> {
+        self.note("cleanup_issue_branch");
+        Err(IssueCleanupError::NoActiveRepo)
     }
 
     fn merge_branch(&self, _: &Project, _: &str) -> Result<(), MergeError> {

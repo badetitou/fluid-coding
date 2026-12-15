@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Task } from '@fluid-coding/contracts';
 import { api } from '../api/tasks';
-import { resolveDelete } from '../lib/taskDelete';
+import { archiveNotice, resolveDelete } from '../lib/taskDelete';
 
 interface ArchiveOptions {
   tasks: Task[];
@@ -41,9 +41,7 @@ export function useTaskArchive({ tasks, refresh, onError, onNotice }: ArchiveOpt
       onError(null);
       try {
         const done = await api.archiveTask(key);
-        onNotice(
-          done.source === 'local' ? `Archived ${done.key}.` : `Closed ${done.key} on ${done.source}.`,
-        );
+        onNotice(archiveNotice(done));
       } catch (cause) {
         // The server leaves the task untouched on a forge failure: say so instead of failing quietly.
         onError(cause instanceof Error ? cause.message : 'failed to delete task');
@@ -59,9 +57,7 @@ export function useTaskArchive({ tasks, refresh, onError, onNotice }: ArchiveOpt
       onError(null);
       try {
         const done = await api.archiveTask(key);
-        onNotice(
-          done.source === 'local' ? `Archived ${done.key}.` : `Closed ${done.key} on ${done.source}.`,
-        );
+        onNotice(archiveNotice(done));
       } catch (cause) {
         onError(cause instanceof Error ? cause.message : 'failed to archive task');
       }

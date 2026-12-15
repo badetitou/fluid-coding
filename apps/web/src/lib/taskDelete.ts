@@ -1,4 +1,4 @@
-import type { Task } from '@fluid-coding/contracts';
+import type { ArchiveTaskResponse, Task } from '@fluid-coding/contracts';
 
 export interface DeleteConfirmation {
   title: string;
@@ -21,6 +21,21 @@ export function deleteConfirmation(task: Task): DeleteConfirmation {
     message: `"${task.title}" will be closed on ${forge}.`,
     confirmLabel: `Close on ${forge}`,
   };
+}
+
+/** The notice after a delete or close: what happened, and why a branch was kept or could not be cleaned up (#391). */
+export function archiveNotice({ task, branchCleanup }: ArchiveTaskResponse): string {
+  const base =
+    task.source === 'local' ? `Archived ${task.key}.` : `Closed ${task.key} on ${task.source}.`;
+  if (!branchCleanup) return base;
+  switch (branchCleanup.kind) {
+    case 'removed':
+      return `${base} Removed the worktree and branch ${branchCleanup.branch}.`;
+    case 'kept':
+      return `${base} Kept the branch ${branchCleanup.branch}: ${branchCleanup.reasons.join('; ')}.`;
+    case 'failed':
+      return `${base} Could not clean up the branch ${branchCleanup.branch}: ${branchCleanup.message}`;
+  }
 }
 
 /** Cancelling never asks for an archive: only an explicit confirmation names a task to delete. */

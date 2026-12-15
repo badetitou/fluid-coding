@@ -24,6 +24,8 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
     setTracing = () => undefined,
     confirmBranchDelete = true,
     setConfirmBranchDelete = () => undefined,
+    cleanupClosedIssueBranches = true,
+    setCleanupClosedIssueBranches = () => undefined,
     changesViewMode = 'list',
     setChangesViewMode = () => undefined,
     setForgePlugin = () => undefined,
@@ -44,7 +46,12 @@ export function GeneralSettingsPanel({ controller }: GeneralSettingsPanelProps) 
       />
       <ChangesPanel mode={changesViewMode} onMode={setChangesViewMode} />
       <SessionAnalysisPanel tracing={tracing} onTracing={setTracing} />
-      <BranchesPanel confirm={confirmBranchDelete} onConfirm={setConfirmBranchDelete} />
+      <BranchesPanel
+        confirm={confirmBranchDelete}
+        onConfirm={setConfirmBranchDelete}
+        cleanupOnClose={cleanupClosedIssueBranches}
+        onCleanupOnClose={setCleanupClosedIssueBranches}
+      />
       <AgentsProvidersPanel
         agents={view.agents}
         defaultAgent={defaultAgent}

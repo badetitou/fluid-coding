@@ -28,6 +28,9 @@ export interface GeneralSettingsController {
   /** Optional for embedders that do not surface the branch-delete confirmation. */
   confirmBranchDelete?: boolean;
   setConfirmBranchDelete?(enabled: boolean): void;
+  /** Optional for embedders that do not surface the issue-close branch cleanup (#391). */
+  cleanupClosedIssueBranches?: boolean;
+  setCleanupClosedIssueBranches?(enabled: boolean): void;
   /** Optional for embedders that do not surface the Changes view mode. */
   changesViewMode?: ChangesViewMode;
   setChangesViewMode?(mode: ChangesViewMode): void;
@@ -46,6 +49,7 @@ type ReadFields = Pick<
   | 'railPosition'
   | 'tracing'
   | 'confirmBranchDelete'
+  | 'cleanupClosedIssueBranches'
   | 'changesViewMode'
 >;
 
@@ -59,6 +63,7 @@ export function controllerFields(state: GeneralSettingsState | null): ReadFields
     railPosition: state?.railPosition,
     tracing: state?.tracing,
     confirmBranchDelete: state?.confirmBranchDelete,
+    cleanupClosedIssueBranches: state?.cleanupClosedIssueBranches,
     changesViewMode: state?.changesViewMode,
   };
 }

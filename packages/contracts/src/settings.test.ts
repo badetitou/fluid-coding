@@ -65,6 +65,7 @@ describe('settings wire contract', () => {
     expect(generalSettingsViewSchema.parse(general).sessionTracing).toBe(true);
     expect(generalSettingsViewSchema.parse(general).captureGenAiContent).toBe(false);
     expect(generalSettingsViewSchema.parse(general).changesViewMode).toBe('list');
+    expect(generalSettingsViewSchema.parse(general).cleanupClosedIssueBranches).toBe(true);
     expect(
       generalSettingsViewSchema.parse({ ...general, changesViewMode: 'tree' }).changesViewMode,
     ).toBe('tree');
@@ -171,6 +172,9 @@ describe('settings wire contract', () => {
     );
     expect(generalSettingsPatchSchema.safeParse({ changesViewMode: 'grid' }).success).toBe(false);
     expect(generalSettingsPatchSchema.parse({ sessionTracing: false }).sessionTracing).toBe(false);
+    expect(
+      generalSettingsPatchSchema.parse({ cleanupClosedIssueBranches: false }).cleanupClosedIssueBranches,
+    ).toBe(false);
     expect(
       generalSettingsPatchSchema.parse({ captureGenAiContent: true }).captureGenAiContent,
     ).toBe(true);

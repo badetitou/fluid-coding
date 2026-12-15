@@ -1,6 +1,6 @@
 use super::*;
 use crate::worktree::start_task_worktree;
-use fluid_core::DeleteRefusal;
+use fluid_core::{DeleteRefusal, IssueBranchCleanup, KeepReason};
 use serde_json::json;
 use std::{fs, path::Path, process::Command, time::SystemTime};
 
@@ -192,5 +192,109 @@ fn a_locked_worktree_fails_and_keeps_both_the_worktree_and_the_branch() {
     assert!(matches!(error, BranchDeleteError::Git(_)), "{error:?}");
     assert!(worktree.exists(), "locked worktree kept");
     assert!(branch_exists(&dir, "7-work"), "branch kept");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+/// Marks the task branch merged: `main` fast-forwards onto it, so its commit is in the base.
+fn merge_task_branch(dir: &Path, branch: &str) {
+    git(dir, &["merge", "-q", "--ff-only", branch]);
+}
+
+#[test]
+fn cleanup_removes_a_merged_clean_worktree_and_its_branch() {
+    let (dir, project) = temp_repo("issue-merged");
+    let worktree = task_worktree(&project);
+    merge_task_branch(&dir, "7-work");
+
+    let outcome = cleanup_issue_branch(&project, "main", "7-work").expect("cleanup");
+    assert_eq!(
+        outcome,
+        IssueBranchCleanup::Removed {
+            branch: "7-work".into()
+        }
+    );
+    assert!(!worktree.exists(), "worktree directory removed");
+    assert!(!branch_exists(&dir, "7-work"), "local branch removed");
+    assert!(dir.join("a.txt").exists(), "main checkout untouched");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
+fn cleanup_keeps_an_unmerged_branch_and_its_worktree() {
+    let (dir, project) = temp_repo("issue-unmerged");
+    let worktree = task_worktree(&project);
+
+    let outcome = cleanup_issue_branch(&project, "main", "7-work").expect("cleanup");
+    assert_eq!(
+        outcome,
+        IssueBranchCleanup::Kept {
+            branch: "7-work".into(),
+            reasons: vec![KeepReason::NotMerged],
+        }
+    );
+    assert!(worktree.exists(), "unmerged worktree kept");
+    assert!(branch_exists(&dir, "7-work"), "unmerged branch kept");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
+fn cleanup_keeps_a_dirty_worktree_even_when_its_branch_is_merged() {
+    let (dir, project) = temp_repo("issue-dirty");
+    let worktree = task_worktree(&project);
+    merge_task_branch(&dir, "7-work");
+    fs::write(worktree.join("b.txt"), "unsaved\n").expect("write");
+
+    let outcome = cleanup_issue_branch(&project, "main", "7-work").expect("cleanup");
+    assert_eq!(
+        outcome,
+        IssueBranchCleanup::Kept {
+            branch: "7-work".into(),
+            reasons: vec![KeepReason::Uncommitted(1)],
+        }
+    );
+    assert!(worktree.join("b.txt").exists(), "unsaved file kept");
+    assert!(branch_exists(&dir, "7-work"), "branch kept");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
+fn cleanup_reports_every_reason_when_unmerged_and_dirty() {
+    let (dir, project) = temp_repo("issue-both");
+    let worktree = task_worktree(&project);
+    fs::write(worktree.join("b.txt"), "unsaved\n").expect("write");
+
+    let outcome = cleanup_issue_branch(&project, "main", "7-work").expect("cleanup");
+    assert_eq!(
+        outcome,
+        IssueBranchCleanup::Kept {
+            branch: "7-work".into(),
+            reasons: vec![KeepReason::NotMerged, KeepReason::Uncommitted(1)],
+        }
+    );
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
+fn cleanup_leaves_a_branch_without_a_worktree_alone() {
+    let (dir, project) = temp_repo("issue-plain");
+    git(&dir, &["branch", "spike"]);
+
+    let outcome = cleanup_issue_branch(&project, "main", "spike").expect("cleanup");
+    assert_eq!(outcome, IssueBranchCleanup::Nothing);
+    assert!(branch_exists(&dir, "spike"), "branch without worktree kept");
+    fs::remove_dir_all(dir).expect("cleanup");
+}
+
+#[test]
+fn cleanup_refuses_a_missing_base_rather_than_calling_the_branch_unmerged() {
+    let (dir, project) = temp_repo("issue-base");
+    let worktree = task_worktree(&project);
+
+    let error = cleanup_issue_branch(&project, "develop", "7-work").expect_err("missing base");
+    assert!(
+        matches!(error, IssueCleanupError::MissingBase(ref base) if base == "develop"),
+        "{error:?}"
+    );
+    assert!(worktree.exists(), "nothing removed");
     fs::remove_dir_all(dir).expect("cleanup");
 }

@@ -82,6 +82,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: Some(false),
         capture_gen_ai_content: Some(true),
         confirm_branch_delete: None,
+        cleanup_closed_issue_branches: None,
         changes_view_mode: None,
         forge_plugins: Default::default(),
     };
@@ -109,6 +110,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        cleanup_closed_issue_branches: None,
         changes_view_mode: None,
         forge_plugins: Default::default(),
     };
@@ -125,6 +127,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        cleanup_closed_issue_branches: None,
         changes_view_mode: None,
         forge_plugins: Default::default(),
     };
@@ -141,6 +144,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        cleanup_closed_issue_branches: None,
         changes_view_mode: None,
         forge_plugins: Default::default(),
     };
@@ -165,6 +169,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
             session_tracing: None,
             capture_gen_ai_content: None,
             confirm_branch_delete: None,
+            cleanup_closed_issue_branches: None,
             changes_view_mode: None,
             forge_plugins: Default::default(),
         };
@@ -182,6 +187,7 @@ fn patch_rejects_unknown_ids_and_shell_metacharacters() {
         session_tracing: None,
         capture_gen_ai_content: None,
         confirm_branch_delete: None,
+        cleanup_closed_issue_branches: None,
         changes_view_mode: None,
         forge_plugins: Default::default(),
     };
@@ -226,6 +232,7 @@ fn session_tracing_defaults_on_but_content_capture_defaults_off() {
         session_tracing: Some(false),
         capture_gen_ai_content: Some(true),
         confirm_branch_delete: None,
+        cleanup_closed_issue_branches: None,
         changes_view_mode: None,
         forge_plugins: Default::default(),
         ..Default::default()
@@ -497,4 +504,33 @@ fn model_choices_are_patched_validated_and_cleared() {
         serde_json::from_str(r#"{"modelChoices":{"claude":null}}"#).expect("patch");
     apply_patch(&mut settings, &clear).expect("null clears");
     assert!(settings.model_choices.is_empty());
+}
+
+#[test]
+fn issue_close_cleanup_defaults_on_and_survives_a_round_trip() {
+    let legacy: GeneralSettings =
+        serde_json::from_str(r#"{"version":1,"theme":"fluid-dark"}"#).expect("legacy settings");
+    assert!(
+        legacy.cleanup_closed_issue_branches,
+        "cleanup on close is on unless the user opts out"
+    );
+
+    let mut settings = legacy;
+    apply_patch(
+        &mut settings,
+        &GeneralSettingsPatch {
+            cleanup_closed_issue_branches: Some(false),
+            ..Default::default()
+        },
+    )
+    .expect("valid patch");
+    assert!(!settings.cleanup_closed_issue_branches);
+    assert!(
+        settings.confirm_branch_delete,
+        "other settings are untouched"
+    );
+    let round_trip: GeneralSettings =
+        serde_json::from_str(&serde_json::to_string(&settings).expect("serialize"))
+            .expect("deserialize");
+    assert!(!round_trip.cleanup_closed_issue_branches);
 }

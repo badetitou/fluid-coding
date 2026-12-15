@@ -12,7 +12,7 @@ use std::{
 
 pub use error::*;
 
-use crate::{FileDiff, PluginManifest, Project};
+use crate::{FileDiff, IssueBranchCleanup, PluginManifest, Project};
 
 /// How many paths and commits a branch-delete preview lists; the counts stay exact.
 pub const PREVIEW_LIST_LIMIT: usize = 20;
@@ -170,6 +170,16 @@ pub trait WorkspacePort: Send + Sync {
         base: &str,
         branch: &str,
     ) -> Result<BranchDeleted, BranchDeleteError>;
+
+    /// Removes the worktree and the local branch of a closed issue, only when the branch is merged
+    /// into `base`, the worktree has no uncommitted files and the rules allow it. Anything else is
+    /// kept and reported with its reasons. Never deletes a remote branch.
+    fn cleanup_issue_branch(
+        &self,
+        project: &Project,
+        base: &str,
+        branch: &str,
+    ) -> Result<IssueBranchCleanup, IssueCleanupError>;
 
     /// Merges `branch` into the main checkout with a merge commit; a conflicted merge is aborted.
     fn merge_branch(&self, project: &Project, branch: &str) -> Result<(), MergeError>;

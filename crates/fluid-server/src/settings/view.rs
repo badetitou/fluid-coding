@@ -62,6 +62,7 @@ pub struct GeneralSettingsView {
     pub session_tracing: bool,
     pub capture_gen_ai_content: bool,
     pub confirm_branch_delete: bool,
+    pub cleanup_closed_issue_branches: bool,
     pub changes_view_mode: ChangesViewMode,
     /// The forge plugin choice per provider. `view` leaves it empty; the route fills it from the
     /// registry.
@@ -118,6 +119,7 @@ pub fn view(
         session_tracing: settings.session_tracing,
         capture_gen_ai_content: settings.capture_gen_ai_content,
         confirm_branch_delete: settings.confirm_branch_delete,
+        cleanup_closed_issue_branches: settings.cleanup_closed_issue_branches,
         changes_view_mode: settings.changes_view_mode,
         forge_plugins: Vec::new(),
     }

@@ -7,6 +7,7 @@ use axum::{
     Router,
     http::{Method, StatusCode},
 };
+use fluid_core::{IssueBranchCleanup, KeepReason};
 use serde_json::json;
 use std::{
     fs,
@@ -33,7 +34,7 @@ async fn a_local_task_is_archived_hidden_and_restorable() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(archived["status"], "archived");
+    assert_eq!(archived["task"]["status"], "archived");
 
     let (_, board) = get_on(&app, "/api/tasks").await;
     assert!(!keys(&board).contains(&"local:12".to_string()));
@@ -129,7 +130,7 @@ async fn a_forge_task_is_closed_on_the_forge() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{closed}");
-    assert_eq!(closed["status"], "done");
+    assert_eq!(closed["task"]["status"], "done");
     let writes = mock.writes();
     assert_eq!(
         writes.last().expect("close").0,
@@ -186,4 +187,89 @@ fn forge_slug_is_read_from_the_task_key() {
         Some("group/sub/proj")
     );
     assert_eq!(forge_slug("local:1"), None);
+}
+
+#[test]
+fn cleanup_considers_the_branch_only_when_the_setting_is_on() {
+    let mut task = Task::local(7, "Fix it", "2026-12-01T00:00:00Z");
+    task.branch = Some("7-fix".into());
+    assert_eq!(cleanup_branch(false, &task), None, "setting off: untouched");
+    assert_eq!(cleanup_branch(true, &task), Some("7-fix".into()));
+}
+
+#[test]
+fn cleanup_falls_back_to_the_derived_branch_name() {
+    let task = Task::local(7, "Fix it", "2026-12-01T00:00:00Z");
+    assert_eq!(
+        cleanup_branch(true, &task),
+        Some(fluid_core::branch_name(&task))
+    );
+}
+
+#[test]
+fn a_kept_branch_is_reported_with_each_reason() {
+    let kept = report(
+        "7-fix",
+        Ok(IssueBranchCleanup::Kept {
+            branch: "7-fix".into(),
+            reasons: vec![KeepReason::NotMerged, KeepReason::Uncommitted(2)],
+        }),
+    );
+    assert_eq!(
+        kept,
+        Some(BranchCleanupReport::Kept {
+            branch: "7-fix".into(),
+            reasons: vec![
+                "the branch is not merged into the base branch".into(),
+                "its worktree has 2 uncommitted change(s)".into(),
+            ],
+        })
+    );
+}
+
+#[test]
+fn a_removed_branch_and_a_nothing_to_clean_up_map_to_their_reports() {
+    assert_eq!(
+        report(
+            "7-fix",
+            Ok(IssueBranchCleanup::Removed {
+                branch: "7-fix".into()
+            })
+        ),
+        Some(BranchCleanupReport::Removed {
+            branch: "7-fix".into()
+        })
+    );
+    assert_eq!(report("7-fix", Ok(IssueBranchCleanup::Nothing)), None);
+}
+
+#[test]
+fn a_cleanup_failure_is_reported_with_its_typed_message() {
+    let failed = report("7-fix", Err(IssueCleanupError::WorkspaceUnbound));
+    assert_eq!(
+        failed,
+        Some(BranchCleanupReport::Failed {
+            branch: "7-fix".into(),
+            message: "no Workspace plugin is bound".into(),
+        })
+    );
+}
+
+#[test]
+fn the_cleanup_report_uses_the_wire_tags_the_client_expects() {
+    let kept = report(
+        "7-fix",
+        Ok(IssueBranchCleanup::Kept {
+            branch: "7-fix".into(),
+            reasons: vec![KeepReason::Uncommitted(1)],
+        }),
+    );
+    assert_eq!(
+        serde_json::to_value(kept).expect("json"),
+        json!({
+            "kind": "kept",
+            "branch": "7-fix",
+            "reasons": ["its worktree has 1 uncommitted change(s)"],
+        })
+    );
 }

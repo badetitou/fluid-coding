@@ -31,6 +31,9 @@ refused.
   for Pharo projects.
 - **Task workflow**: chat intake, Board (local, GitHub, GitLab), sub-task nesting, Start Work in a per-task
   worktree, autowork, Changes review with Merge, Pull request and Discard, drag-to-column actions.
+- **Closed-issue cleanup** (#391): closing a forge issue removes its worktree and merged local branch when the
+  General setting `cleanupClosedIssueBranches` is on (default). An unmerged branch, a dirty worktree or a refused
+  branch is kept and the reason is shown; remote branches are never touched.
 - **Review progress** (ADR-0065, #286): `GET` and `PUT /api/review/state` keep the reviewer's `viewed` and
   `skimmed` marks per (project, repo, base, branch) in `.fluid-coding/reviews/<key>.json`, tied to a sha256
   of each file; an edited file reads `changed`. Roll-ups per Structure cell and layer. No UI yet.

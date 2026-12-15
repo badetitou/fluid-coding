@@ -77,6 +77,21 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
+/** What closing a forge issue did to its worktree and branch (#391). `null` when there was nothing to clean up. */
+export const branchCleanupSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('removed'), branch: z.string() }),
+  z.object({ kind: z.literal('kept'), branch: z.string(), reasons: z.array(z.string()) }),
+  z.object({ kind: z.literal('failed'), branch: z.string(), message: z.string() }),
+]);
+export type BranchCleanup = z.infer<typeof branchCleanupSchema>;
+
+/** `POST /api/tasks/{key}/archive`: the task, and what the forge close did to its branch. */
+export const archiveTaskResponseSchema = z.object({
+  task: taskSchema,
+  branchCleanup: branchCleanupSchema.nullable(),
+});
+export type ArchiveTaskResponse = z.infer<typeof archiveTaskResponseSchema>;
+
 /** A problem found reading local issue files; served by `GET /api/tasks/warnings`. */
 export const taskWarningSchema = z.object({
   /** Repo-relative path of the offending file. */
