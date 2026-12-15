@@ -6,6 +6,7 @@
 
 mod assemble;
 mod batch;
+mod cost;
 mod edges;
 mod groups;
 mod layout;
@@ -18,6 +19,8 @@ mod transcript_timing;
 
 #[cfg(test)]
 mod assemble_tests;
+#[cfg(test)]
+mod cost_tests;
 #[cfg(test)]
 mod genai_tests;
 #[cfg(test)]

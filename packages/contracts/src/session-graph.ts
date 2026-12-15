@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { costSchema } from './cost';
+
 // Mirrors fluid_core::session_graph. Rust structs own the wire shape; zod validates the analysis
 // response and shared fixture. Fields are camelCase and Option<T> is always present as null.
 
@@ -48,6 +50,8 @@ export const traceSpanSchema = z.object({
   toolType: z.string().nullable().default(null),
   skillName: z.string().nullable().default(null),
   skillSourceUri: z.string().nullable().default(null),
+  // fluid.cost.usd: derived when the trace is served, never stored; absent means unpriced.
+  cost: costSchema.nullable().default(null),
 });
 export type TraceSpan = z.infer<typeof traceSpanSchema>;
 

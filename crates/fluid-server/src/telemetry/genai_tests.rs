@@ -108,3 +108,13 @@ fn a_span_with_only_the_new_counts_still_has_tokens_and_absent_ones_are_zero() {
     );
     assert!(one_span(vec![string("custom.key", "x")]).tokens.is_none());
 }
+
+#[test]
+fn ingestion_never_sets_a_cost_even_for_a_priced_model() {
+    let span = one_span(vec![
+        string("gen_ai.response.model", "claude-sonnet-5-5"),
+        json!({ "key": "gen_ai.usage.input_tokens", "value": { "intValue": "1000" } }),
+        string("fluid.cost.usd", "1.0"),
+    ]);
+    assert!(span.cost.is_none());
+}

@@ -216,6 +216,8 @@ describe('session graph fixture', () => {
     });
     expect(trace.spans[0]?.finishReasons).toEqual(['stop']);
     expect(trace.spans[1]?.agentId).toBeNull();
+    expect(trace.spans[0]?.cost).toEqual({ currency: 'USD', amount: 0.001842 });
+    expect(trace.spans[1]?.cost).toBeNull();
     expect(trace.spans[1]?.finishReasons).toEqual([]);
   });
 });

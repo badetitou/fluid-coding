@@ -154,10 +154,12 @@ pub(super) async fn resolve_trace(
     }
     selected.sort_by_key(|span| span.start_ms);
 
+    // Cost is derived here, when the trace is served, and never stored (ADR-0085).
     Ok(SessionTrace {
         sessions,
         spans: selected,
-    })
+    }
+    .with_costs(&state.inner.prices))
 }
 
 /// Conversation and agent ids recorded by the runs of one task, used as the review scope.
