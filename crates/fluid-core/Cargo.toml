@@ -24,6 +24,8 @@ ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 criterion = "0.5"
+# Validates the CAT fixture against CAT's vendored JSON Schema. Tests only: never built for wasm32.
+jsonschema = { version = "0.30", default-features = false }
 
 [[bench]]
 name = "session_graph"

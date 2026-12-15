@@ -6,13 +6,21 @@ use std::collections::BTreeMap;
 
 use super::batch::{BatchPlan, summarize_batch};
 use super::layout::Builder;
-use super::model::GraphNode;
+use super::model::{GraphNode, TraceSpan};
 use super::resolve::{lane_u32, session_for_span};
 
 /// Span attribute set by the server's provider adapter.
 const MCP_SERVER: &str = "mcp.server";
 const MCP_WIDTH: f64 = 200.0;
 const MCP_HEIGHT: f64 = 72.0;
+
+/// The server a span's `mcp.server` attribute names, when it is set and not empty.
+pub(super) fn mcp_server_of(span: &TraceSpan) -> Option<&str> {
+    span.attributes
+        .iter()
+        .find(|attribute| attribute.key == MCP_SERVER && !attribute.value.is_empty())
+        .map(|attribute| attribute.value.as_str())
+}
 
 impl<'a> Builder<'a> {
     /// Splits pending tool spans into MCP calls (by server, in call order) and the others.
@@ -29,12 +37,11 @@ impl<'a> Builder<'a> {
     }
 
     fn mcp_server(&self, index: usize) -> Option<String> {
-        self.trace.spans.get(index).and_then(|span| {
-            span.attributes
-                .iter()
-                .find(|attribute| attribute.key == MCP_SERVER && !attribute.value.is_empty())
-                .map(|attribute| attribute.value.clone())
-        })
+        self.trace
+            .spans
+            .get(index)
+            .and_then(mcp_server_of)
+            .map(str::to_string)
     }
 
     pub(super) fn flush_mcp(
