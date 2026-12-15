@@ -104,6 +104,7 @@ export {
   sessionGraphSchema,
   type SessionGraph,
 } from './session-graph';
+export * from './cat-timeline';
 export * from './worktrees';
 export * from './verify';
 export * from './review';

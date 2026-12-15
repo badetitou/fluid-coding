@@ -2,7 +2,7 @@
 
 Decided in [ADR-0086](../decisions/ADR-0086-run-timeline-coding-agent-timeline.md). Target: CAT data
 **version 2** (`@evref-bl/coding-agent-timeline` 0.9.0, `docs/data.md` and `docs/data.schema.json` in
-that repository). The mapper lives in `fluid-core` (pure, wasm32-clean), is served by the API (#416) and is
+that repository). The mapper lives in `fluid-core` (pure, wasm32-clean), is served by the API (`GET /api/session-analysis/timeline`, below) and is
 drawn by the viewer (#417). Source model: `fluid-core/src/session_graph/model.rs` (`SessionTrace`,
 `TraceSession`, `TraceSpan`, `TokenUsage`) and `fluid-core/src/cost.rs` (`Cost`), with the conventions of
 [ADR-0085](../decisions/ADR-0085-genai-telemetry-conventions.md).
@@ -39,6 +39,25 @@ drawn by the viewer (#417). Source model: `fluid-core/src/session_graph/model.rs
 | `commitUrls` | not mapped | `{}` (CAT requires it; an object keyed by repo name) |
 | `plugins` | not mapped | `{}` |
 | `prices` | not mapped | absent |
+
+## Route
+
+`GET /api/session-analysis/timeline?ids=a,b` (`routes/session_timeline.rs`). `ids` follows the sibling
+`/session-analysis` route: comma-separated, at most 20, each a valid session id, required; a bad or missing
+list is 400. The trace is resolved by the same code as `/session-analysis` and `/session-analysis/trace`
+(`resolve_trace`), costs are derived from the price table, and `cat_dataset` maps it with the active
+project's name and `built` from the server clock (ISO 8601). Sessions come back in the order of the sorted
+ids, as for the siblings, not in the order of the query.
+
+- 200: the dataset, JSON as in `fixtures/contracts/cat-timeline.json` (`expected`).
+- 422 with `{ "error": "...", "code": "no_spans" | "no_timing" | "out_of_range" }`: a valid request whose
+  selection cannot be drawn (the siblings answer 200 with an empty graph, so there is no sibling status to
+  copy; 422, not 404, because the sessions exist or the ids are well formed). Never a 500 for these.
+- TypeScript: `catDatasetSchema` in `packages/contracts/src/cat-timeline.ts` is hand-written (ADR-0034's
+  generation cannot describe the positional rows without weighing `fluid-core` down): it checks `v === 2`
+  and the kind of each required root key, and passes the rest through to CAT's own reader (#417). The web
+  client is `fetchTimelineDataset(ids)` in `apps/web/src/api/timeline.ts`; it throws
+  `TimelineUnavailableError` with the `code` for the three refusals.
 
 ## Errors
 

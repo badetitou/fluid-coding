@@ -1,6 +1,6 @@
 //! SessionTrace to the coding-agent-timeline (CAT) data, version 2, as `docs/contracts/cat-timeline.md`
 //! specifies (ADR-0086). Pure: no I/O, no async, no clock (`built` comes in through [`CatOptions`]),
-//! no panic, and the same trace always gives the same dataset. Not served yet (#416).
+//! no panic, and the same trace always gives the same dataset.
 
 mod calls;
 mod context;
