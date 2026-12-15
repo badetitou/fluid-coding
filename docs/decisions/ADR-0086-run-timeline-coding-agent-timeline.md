@@ -8,7 +8,7 @@
 
 ## Context
 
-The Run timeline (`apps/web/src/pages/aiReview/runTimeline/`, about 750 lines) draws the agents of the
+The Run timeline (`apps/web/src/pages/aiReview/runTimeline/`, about 700 lines) draws the agents of the
 selected sessions as bars on a shared time axis. Telemetry now carries real timing (#398, #407, #412), so
 the page no longer has to be a thin native view.
 
@@ -48,7 +48,7 @@ viewer entry nor the data entry reads files or runs a server.
 5. **What we do not map is empty, not invented.** CAT's git, pull request, release and repository lanes
    (`repos`, `commits`, `prs`, `releases`) are empty arrays: fluid has the Model and the forge port for
    those and they are out of scope here. `plugins` is `{}`. A run whose spans have no recorded timing (a
-   transcript rebuilt without start and end times, ADR-0046) is not mapped: the route answers a typed
+   transcript rebuilt without start and end times, ADR-0046 and ADR-0085 point 3; "no recorded timing" is defined in the contract) is not mapped: the route answers a typed
    `no_timing` error and the page keeps today's "No timing recorded for this run" state. Never a made-up
    duration.
 
