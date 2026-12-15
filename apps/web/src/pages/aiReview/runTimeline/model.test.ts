@@ -20,7 +20,7 @@ function graph(nodes: GraphNode[], endMs = 0): SessionGraph {
   };
 }
 
-const usage = (input: number) => ({ input, output: 0, cacheRead: 0 });
+const usage = (input: number) => ({ input, output: 0, cacheRead: 0, cacheWrite: 0, reasoningOutput: 0 });
 
 const run = graph(
   [

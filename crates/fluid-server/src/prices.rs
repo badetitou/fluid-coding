@@ -98,7 +98,7 @@ mod tests {
         assert!(matches!(
             fluid_core::estimate_turn_cost(
                 Some("sonnet"),
-                Some(&fluid_core::TokenUsage { input: 1_000_000, output: 0, cache_read: 0 }),
+                Some(&fluid_core::TokenUsage { input: 1_000_000, output: 0, cache_read: 0, ..Default::default() }),
                 &table,
             ),
             Some(Cost { amount, .. }) if (amount - 3.0).abs() < 1e-9
@@ -122,6 +122,7 @@ mod tests {
                 input: 1_000_000,
                 output: 0,
                 cache_read: 0,
+                ..Default::default()
             }),
             &table,
         )

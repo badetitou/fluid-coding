@@ -52,6 +52,7 @@ fn a_settled_turn_carries_usage_times_and_model() {
         input: 10,
         output: 4,
         cache_read: 2,
+        ..Default::default()
     };
     store
         .set_turn_measure(
@@ -140,6 +141,7 @@ fn a_turn_started_after_settling_leaves_its_predecessor_measures() {
         input: 1,
         output: 1,
         cache_read: 0,
+        ..Default::default()
     };
     store
         .set_turn_measure(

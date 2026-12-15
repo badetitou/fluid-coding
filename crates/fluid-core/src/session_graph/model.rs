@@ -6,9 +6,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenUsage {
+    /// `gen_ai.usage.input_tokens`: includes cached input (ADR-0085).
     pub input: u64,
     pub output: u64,
     pub cache_read: u64,
+    /// `gen_ai.usage.cache_creation.input_tokens`; zero when the provider does not report it.
+    #[serde(default)]
+    pub cache_write: u64,
+    /// `gen_ai.usage.reasoning.output_tokens`; zero when the provider does not report it.
+    #[serde(default)]
+    pub reasoning_output: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

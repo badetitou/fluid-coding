@@ -67,3 +67,44 @@ fn conversation_id_is_always_set() {
     let none = one_span(vec![]);
     assert!(none.conversation_id.is_some());
 }
+
+fn int(key: &str, value: u64) -> Value {
+    json!({ "key": key, "value": { "intValue": value } })
+}
+
+#[test]
+fn maps_cache_write_and_reasoning_tokens_and_keeps_input_as_reported() {
+    // Claude Code and OpenCode export OTel `gen_ai.usage.input_tokens`, which already includes the
+    // cached input, so the adapter keeps `input` as reported and never adds cache counts to it.
+    let span = one_span(vec![
+        int("gen_ai.usage.input_tokens", 100),
+        int("gen_ai.usage.output_tokens", 20),
+        int("gen_ai.usage.cache_read.input_tokens", 60),
+        int("gen_ai.usage.cache_creation.input_tokens", 30),
+        int("gen_ai.usage.reasoning.output_tokens", 8),
+    ]);
+    let tokens = span.tokens.expect("tokens");
+    assert_eq!(
+        (tokens.input, tokens.output, tokens.cache_read),
+        (100, 20, 60)
+    );
+    assert_eq!((tokens.cache_write, tokens.reasoning_output), (30, 8));
+    assert!(tokens.input >= tokens.cache_read + tokens.cache_write);
+    assert!(
+        span.attributes
+            .iter()
+            .all(|attribute| !attribute.key.contains("usage.")),
+        "mapped usage keys are not duplicated in attributes"
+    );
+}
+
+#[test]
+fn a_span_with_only_the_new_counts_still_has_tokens_and_absent_ones_are_zero() {
+    let only_write = one_span(vec![int("gen_ai.usage.cache_creation.input_tokens", 5)]);
+    let tokens = only_write.tokens.expect("tokens");
+    assert_eq!(
+        (tokens.input, tokens.cache_write, tokens.reasoning_output),
+        (0, 5, 0)
+    );
+    assert!(one_span(vec![string("custom.key", "x")]).tokens.is_none());
+}

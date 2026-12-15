@@ -228,6 +228,10 @@ pub(super) fn add_tokens(target: &mut Option<TokenUsage>, source: Option<&TokenU
         tokens.input = tokens.input.saturating_add(source.input);
         tokens.output = tokens.output.saturating_add(source.output);
         tokens.cache_read = tokens.cache_read.saturating_add(source.cache_read);
+        tokens.cache_write = tokens.cache_write.saturating_add(source.cache_write);
+        tokens.reasoning_output = tokens
+            .reasoning_output
+            .saturating_add(source.reasoning_output);
     }
 }
 

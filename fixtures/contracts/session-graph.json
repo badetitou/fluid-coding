@@ -33,7 +33,7 @@
       "startMs": 1000,
       "endMs": 9000,
       "durationMs": 8000,
-      "tokens": { "input": 120, "output": 80, "cacheRead": 20 },
+      "tokens": { "input": 120, "output": 80, "cacheRead": 20, "cacheWrite": 6, "reasoningOutput": 12 },
       "errorType": null,
       "toolName": null,
       "toolCallId": null,
