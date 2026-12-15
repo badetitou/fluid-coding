@@ -76,7 +76,7 @@ refused.
 - **Session analysis** from loopback OTLP traces or the chat transcript; device pairing by QR code; the
   macOS shell (WKWebView) and the web shell with six themes.
 - **Run timeline mapper** (#415, ADR-0086): `fluid-core` maps a `SessionTrace` to the coding-agent-timeline data v2
-  (`session_graph::cat_dataset`, `docs/contracts/cat-timeline.md`). Not served yet: the route is #416, the viewer #417.
+  (`session_graph::cat_dataset`, `docs/contracts/cat-timeline.md`). Served by `GET /api/session-analysis/timeline?ids=` (#416; `no_spans`, `no_timing`, `out_of_range` as 422) with `fetchTimelineDataset`; the viewer is #417.
 
 ## Removed by the reset
 

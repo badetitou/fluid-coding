@@ -144,6 +144,12 @@ impl ProjectRegistry {
         &self.active_id
     }
 
+    /// Leaves no project active, the state `active()` answers `None` for.
+    #[cfg(test)]
+    pub(crate) fn clear_active(&mut self) {
+        self.active_id.clear();
+    }
+
     pub(crate) fn repos(&self, id: &str) -> Option<Vec<Repo>> {
         self.get(id).map(|project| project.repos)
     }
