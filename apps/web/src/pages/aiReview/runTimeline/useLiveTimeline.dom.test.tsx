@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatDataset } from '@fluid-coding/contracts';
 import { TimelineUnavailableError } from '../../../api/timeline';
+import { MAX_IDLE_POLLS } from '../../../lib/livePolling';
 import { useLiveTimeline } from './useLiveTimeline';
 
 const api = vi.hoisted(() => ({ fetch: vi.fn() }));
@@ -60,6 +61,50 @@ describe('useLiveTimeline', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
     expect(result.current.error).toBeNull();
     expect(result.current.dataset).not.toBeNull();
+  });
+
+  it('slows to 3 s after MAX_IDLE_POLLS unchanged polls', async () => {
+    api.fetch.mockResolvedValue(ds([1]));
+    renderHook(() => useLiveTimeline('s'));
+    await act(async () => {});
+    for (let i = 0; i < MAX_IDLE_POLLS; i += 1) await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    const calls = api.fetch.mock.calls.length;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2999)));
+    expect(api.fetch).toHaveBeenCalledTimes(calls);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+    expect(api.fetch).toHaveBeenCalledTimes(calls + 1);
+  });
+
+  it('keeps the last dataset after an error and retries after 3 s', async () => {
+    const first = ds([1]);
+    api.fetch.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('down')).mockResolvedValue(first);
+    const { result } = renderHook(() => useLiveTimeline('s'));
+    await act(async () => {});
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(result.current.error).toBe('down');
+    expect(result.current.dataset).toBe(first);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2999)));
+    expect(api.fetch).toHaveBeenCalledTimes(2);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+    expect(api.fetch).toHaveBeenCalledTimes(3);
+    expect(result.current.error).toBeNull();
+  });
+
+  it('lets a refusal replace the data, and a later dataset recover from it', async () => {
+    const next = ds([1, 2]);
+    api.fetch
+      .mockResolvedValueOnce(ds([1]))
+      .mockRejectedValueOnce(new TimelineUnavailableError('no timing', 'no_timing'))
+      .mockRejectedValueOnce(new TimelineUnavailableError('too far', 'out_of_range'))
+      .mockResolvedValue(next);
+    const { result } = renderHook(() => useLiveTimeline('s'));
+    await act(async () => {});
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(result.current).toMatchObject({ dataset: null, unavailable: 'no_timing', error: null });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(result.current).toMatchObject({ unavailable: 'out_of_range', error: 'too far' });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(result.current).toMatchObject({ dataset: next, unavailable: null, error: null });
   });
 
   it('drops the old data when the selection changes and never overlaps requests', async () => {

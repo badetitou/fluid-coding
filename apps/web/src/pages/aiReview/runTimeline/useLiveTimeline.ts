@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CatDataset, CatTimelineErrorCode } from '@fluid-coding/contracts';
 import { fetchTimelineDataset, TimelineUnavailableError } from '../../../api/timeline';
-import { ERROR_POLL_MS, nextIdle, pollDelay } from './model';
+import { ERROR_RETRY_MS, nextIdleWhen, pollDelay } from '../../../lib/livePolling';
+import { datasetKey } from './model';
 
 export interface LiveTimeline {
   dataset: CatDataset | null;
@@ -28,14 +29,15 @@ interface Held {
 export function useLiveTimeline(idsKey: string): LiveTimeline {
   const [held, setHeld] = useState<Held | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef<CatDataset | null>(null);
+  /** The key of the dataset held, stringified once when it arrived. */
+  const latestKey = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let idle = 0;
     let lastCode: CatTimelineErrorCode | null = null;
-    latest.current = null;
+    latestKey.current = null;
     setError(null);
     setHeld(null);
     if (!idsKey) return undefined;
@@ -46,9 +48,10 @@ export function useLiveTimeline(idsKey: string): LiveTimeline {
         (value) => {
           if (!active) return;
           lastCode = null;
-          idle = nextIdle(idle, latest.current, value);
-          if (latest.current === null || idle === 0) {
-            latest.current = value;
+          const key = datasetKey(value);
+          idle = nextIdleWhen(idle, latestKey.current === key);
+          if (latestKey.current === null || idle === 0) {
+            latestKey.current = key;
             setHeld({ key: idsKey, dataset: value, unavailable: null });
           }
           setError(null);
@@ -58,7 +61,7 @@ export function useLiveTimeline(idsKey: string): LiveTimeline {
           if (!active) return;
           if (reason instanceof TimelineUnavailableError) {
             // A refusal is an answer: it replaces the old data, and the run may start to have timing.
-            latest.current = null;
+            latestKey.current = null;
             idle = lastCode === reason.code ? idle + 1 : 0;
             lastCode = reason.code;
             setHeld({ key: idsKey, dataset: null, unavailable: reason.code });
@@ -67,7 +70,7 @@ export function useLiveTimeline(idsKey: string): LiveTimeline {
             return;
           }
           setError(reason instanceof Error ? reason.message : 'timeline request failed');
-          timer = setTimeout(poll, ERROR_POLL_MS);
+          timer = setTimeout(poll, ERROR_RETRY_MS);
         },
       );
     };

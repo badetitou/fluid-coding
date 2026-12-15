@@ -29,7 +29,8 @@ gzip, loaded only when the map opens (its page chunk is 9.1 kB gzip). Initial JS
 
 The `@evref-bl/coding-agent-timeline` 0.9.0 `/viewer` chunk of the lazy Run timeline tab (ADR-0086, #417) is excluded from the
 same budget: 738.4 kB, 304.7 kB gzip (Apache-2.0; 2.2 MB unpacked on disk, only `/viewer` is bundled), loaded by a dynamic
-`import()` when the tab shows a dataset (its page chunk is 2.1 kB gzip). Initial JS stays under budget (202.6 KiB gzip).
+`import()` when the tab shows a dataset (its page chunk is 2.1 kB gzip). Initial JS stays under budget (202.6 KiB gzip). `pnpm-workspace.yaml` lists 0.9.0 in `minimumReleaseAgeExclude`: it was published on
+2026-12-14, younger than pnpm's minimum release age, so this is a deliberate, reviewed relaxation of that gate for this one package version.
 
 WASM plugins (ADR-0064 R4h) run in the server under fuel, memory, wall-clock and size limits; the Model
 snapshot is copied once per call. wasmtime adds 5.9 MB (+31%) to the release server binary.

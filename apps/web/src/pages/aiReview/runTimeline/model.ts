@@ -1,18 +1,6 @@
 import type { CatDataset } from '@fluid-coding/contracts';
 
-/** Pure helpers of the live timeline: the polling cadence and the change check. */
-
-/** The dataset changes (or has just loaded): look again soon. */
-export const CHANGING_POLL_MS = 1000;
-/** Unchanged for MAX_IDLE_POLLS polls: slow down. */
-export const IDLE_POLL_MS = 3000;
-export const ERROR_POLL_MS = 3000;
-export const MAX_IDLE_POLLS = 10;
-
-/** 1 s while the dataset changes, 3 s once it has been unchanged for MAX_IDLE_POLLS polls. */
-export function pollDelay(idle: number): number {
-  return idle >= MAX_IDLE_POLLS ? IDLE_POLL_MS : CHANGING_POLL_MS;
-}
+/** Pure helpers of the live timeline: the change check (the cadence lives in lib/livePolling). */
 
 /** The server stamps `built` from its clock on every answer; it says nothing about the run. */
 function withoutBuilt(dataset: CatDataset): Omit<CatDataset, 'built'> {
@@ -20,12 +8,12 @@ function withoutBuilt(dataset: CatDataset): Omit<CatDataset, 'built'> {
   return rest;
 }
 
-/** Same run content, whatever `built` says. */
-export function sameDataset(a: CatDataset, b: CatDataset): boolean {
-  return JSON.stringify(withoutBuilt(a)) === JSON.stringify(withoutBuilt(b));
+/** The run's content as a string, whatever `built` says. Computed once per poll and kept for the next. */
+export function datasetKey(dataset: CatDataset): string {
+  return JSON.stringify(withoutBuilt(dataset));
 }
 
-/** Idle count after a poll: one more when nothing changed, else back to zero. */
-export function nextIdle(idle: number, prev: CatDataset | null, next: CatDataset): number {
-  return prev && sameDataset(prev, next) ? idle + 1 : 0;
+/** Same run content, whatever `built` says. */
+export function sameDataset(a: CatDataset, b: CatDataset): boolean {
+  return datasetKey(a) === datasetKey(b);
 }

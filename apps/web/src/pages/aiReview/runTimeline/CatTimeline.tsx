@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CatDataset } from '@fluid-coding/contracts';
+import type { Timeline } from '@evref-bl/coding-agent-timeline/viewer';
 import { useThemeMode } from './useThemeMode';
-
-/** The slice of coding-agent-timeline's `Timeline` this page uses. */
-interface Viewer {
-  replaceData(data: unknown): unknown;
-  setTheme(theme: 'light' | 'dark'): void;
-  destroy(): void;
-}
 
 /**
  * CAT's timeline in three parts: header on top, timeline main, panel at the side (under the timeline on
@@ -18,15 +12,19 @@ export function CatTimeline({ dataset }: { dataset: CatDataset }) {
   const header = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
-  const viewer = useRef<Viewer | null>(null);
+  const viewer = useRef<Timeline | null>(null);
   const shown = useRef(dataset);
   const mode = useThemeMode();
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [problem, setProblem] = useState<string | null>(null);
+  /** Bumped to start the viewer again after a failed start, when a new dataset arrives. */
+  const [attempt, setAttempt] = useState(0);
+  const startFailed = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    startFailed.current = false;
     import('@evref-bl/coding-agent-timeline/viewer').then(
       ({ createTimeline }) => {
         if (cancelled) return;
@@ -36,12 +34,16 @@ export function CatTimeline({ dataset }: { dataset: CatDataset }) {
             theme: modeRef.current,
             surfaces: { header: header.current, timeline: main.current, panel: side.current },
           });
+          setProblem(null);
         } catch (reason) {
+          startFailed.current = true;
           setProblem(`The timeline could not start: ${String(reason)}`);
         }
       },
       (reason: unknown) => {
-        if (!cancelled) setProblem(`The timeline viewer could not be loaded: ${String(reason)}`);
+        if (cancelled) return;
+        startFailed.current = true;
+        setProblem(`The timeline viewer could not be loaded: ${String(reason)}`);
       },
     );
     return () => {
@@ -49,12 +51,15 @@ export function CatTimeline({ dataset }: { dataset: CatDataset }) {
       viewer.current?.destroy();
       viewer.current = null;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (dataset === shown.current) return;
     shown.current = dataset;
-    if (!viewer.current) return;
+    if (!viewer.current) {
+      if (startFailed.current) setAttempt((n) => n + 1);
+      return;
+    }
     try {
       viewer.current.replaceData(dataset);
       setProblem(null);
