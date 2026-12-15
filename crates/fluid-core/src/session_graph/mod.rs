@@ -6,6 +6,7 @@
 
 mod assemble;
 mod batch;
+mod cat_timeline;
 mod cost;
 mod edges;
 mod groups;
@@ -31,6 +32,10 @@ mod tests;
 mod transcript_tests;
 
 pub use assemble::assemble_spans;
+pub use cat_timeline::{
+    CAT_VERSION, CatAgent, CatAgentRequest, CatDataset, CatError, CatKind, CatOptions, CatPrompt,
+    CatRequest, CatSession, cat_dataset,
+};
 pub use layout::build_session_graph;
 pub use model::*;
 pub use transcript::{TRANSCRIPT_SOURCE, transcript_spans};

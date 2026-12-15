@@ -1,0 +1,750 @@
+{
+ "trace": {
+  "sessions": [
+   {
+    "id": "c1a2b3d4-1111-4222-8333-444455556666",
+    "title": "Add price list",
+    "agent": "claude-code",
+    "provider": "claude-code",
+    "conversationId": "conv-claude-1",
+    "startMs": 1796205600000,
+    "endMs": 1796205672000
+   },
+   {
+    "id": "019a0000-0000-7000-8000-0000000005ab",
+    "title": "Fix parser",
+    "agent": "codex",
+    "provider": "codex",
+    "conversationId": "conv-codex-1",
+    "startMs": 1796205630000,
+    "endMs": 1796205650000
+   },
+   {
+    "id": "no-spans-yet",
+    "title": "Waiting",
+    "agent": "claude-code",
+    "provider": "claude-code",
+    "conversationId": null,
+    "startMs": 0,
+    "endMs": 0
+   }
+  ],
+  "spans": [
+   {
+    "spanId": "run-1",
+    "parentSpanId": null,
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "invoke_agent",
+    "name": "Run",
+    "agentName": "claude-code",
+    "providerName": "claude-code",
+    "startMs": 1796205600000,
+    "endMs": 1796205660000,
+    "durationMs": 60000,
+    "tokens": {
+     "input": 9999,
+     "output": 999,
+     "cacheRead": 0,
+     "cacheWrite": 0,
+     "reasoningOutput": 0
+    },
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": []
+   },
+   {
+    "spanId": "chat-1",
+    "parentSpanId": "run-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "chat",
+    "name": "chat-1",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205601000,
+    "endMs": 1796205605000,
+    "durationMs": 4000,
+    "tokens": {
+     "input": 5000,
+     "output": 300,
+     "cacheRead": 4000,
+     "cacheWrite": 600,
+     "reasoningOutput": 40
+    },
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [],
+    "cost": {
+     "currency": "USD",
+     "amount": 0.0192
+    },
+    "responseModel": "claude-opus-4-5"
+   },
+   {
+    "spanId": "tool-bash",
+    "parentSpanId": "chat-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "execute_tool",
+    "name": "tool-bash",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205605200,
+    "endMs": 1796205606540,
+    "durationMs": 1340,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "Bash",
+    "toolCallId": "tu_1",
+    "contentRef": null,
+    "attributes": []
+   },
+   {
+    "spanId": "tool-read",
+    "parentSpanId": "chat-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "execute_tool",
+    "name": "tool-read",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205605900,
+    "endMs": 1796205605980,
+    "durationMs": 80,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "Read",
+    "toolCallId": "tu_2",
+    "contentRef": null,
+    "attributes": []
+   },
+   {
+    "spanId": "tool-mcp",
+    "parentSpanId": "chat-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "execute_tool",
+    "name": "tool-mcp",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205607000,
+    "endMs": 1796205609500,
+    "durationMs": 2500,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "mcp__pharo__image_list",
+    "toolCallId": "tu_3",
+    "contentRef": null,
+    "attributes": [
+     {
+      "key": "mcp.server",
+      "value": "pharo"
+     }
+    ]
+   },
+   {
+    "spanId": "tool-fail",
+    "parentSpanId": "chat-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "execute_tool",
+    "name": "tool-fail",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205609500,
+    "endMs": 1796205609800,
+    "durationMs": 300,
+    "tokens": null,
+    "errorType": "InputValidationError",
+    "toolName": "Edit",
+    "toolCallId": "tu_4",
+    "contentRef": null,
+    "attributes": [
+     {
+      "key": "error.message",
+      "value": "old_string not found"
+     }
+    ]
+   },
+   {
+    "spanId": "agent-a1b2c3",
+    "parentSpanId": "chat-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "invoke_agent",
+    "name": "Agent",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205610000,
+    "endMs": 1796205620000,
+    "durationMs": 10000,
+    "tokens": null,
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": "tu_5",
+    "contentRef": null,
+    "attributes": []
+   },
+   {
+    "spanId": "chat-sub",
+    "parentSpanId": "agent-a1b2c3",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "chat",
+    "name": "chat-sub",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205611000,
+    "endMs": 1796205611800,
+    "durationMs": 800,
+    "tokens": {
+     "input": 2000,
+     "output": 50,
+     "cacheRead": 0,
+     "cacheWrite": 0,
+     "reasoningOutput": 0
+    },
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [],
+    "cost": {
+     "currency": "USD",
+     "amount": 0.0022
+    },
+    "requestModel": "claude-sonnet-4-5"
+   },
+   {
+    "spanId": "tool-sub-grep",
+    "parentSpanId": "agent-a1b2c3",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "execute_tool",
+    "name": "tool-sub-grep",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205612000,
+    "endMs": 1796205612400,
+    "durationMs": 400,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "Grep",
+    "toolCallId": "tu_6",
+    "contentRef": null,
+    "attributes": []
+   },
+   {
+    "spanId": "chat-2",
+    "parentSpanId": "run-1",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "chat",
+    "name": "chat-2",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205621000,
+    "endMs": 1796205624000,
+    "durationMs": 3000,
+    "tokens": {
+     "input": 900,
+     "output": 120,
+     "cacheRead": 4000,
+     "cacheWrite": 0,
+     "reasoningOutput": 0
+    },
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [],
+    "cost": {
+     "currency": "USD",
+     "amount": 0.0132
+    },
+    "responseModel": "claude-opus-4-5"
+   },
+   {
+    "spanId": "tool-web",
+    "parentSpanId": "chat-2",
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "execute_tool",
+    "name": "tool-web",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205622000,
+    "endMs": 1796205623950,
+    "durationMs": 1950,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "WebFetch",
+    "toolCallId": "tu_7",
+    "contentRef": null,
+    "attributes": []
+   },
+   {
+    "spanId": "cx-t1",
+    "parentSpanId": null,
+    "traceId": "trace-conv-codex-1",
+    "conversationId": "conv-codex-1",
+    "sessionId": "conv-codex-1",
+    "operation": "chat",
+    "name": "Fix parser",
+    "agentName": "codex",
+    "providerName": "codex",
+    "startMs": 1796205630000,
+    "endMs": 1796205650000,
+    "durationMs": 20000,
+    "tokens": {
+     "input": 3000,
+     "output": 200,
+     "cacheRead": 1000,
+     "cacheWrite": 0,
+     "reasoningOutput": 0
+    },
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [
+     {
+      "key": "fluid.source",
+      "value": "transcript"
+     }
+    ]
+   },
+   {
+    "spanId": "cx-t4",
+    "parentSpanId": "cx-t1",
+    "traceId": "trace-conv-codex-1",
+    "conversationId": "conv-codex-1",
+    "sessionId": "conv-codex-1",
+    "operation": "execute_tool",
+    "name": "cx-t4",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205630003,
+    "endMs": 1796205630003,
+    "durationMs": 0,
+    "tokens": null,
+    "errorType": "tool_error",
+    "toolName": "shell",
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [
+     {
+      "key": "fluid.source",
+      "value": "transcript"
+     }
+    ]
+   },
+   {
+    "spanId": "cx-t2",
+    "parentSpanId": "cx-t1",
+    "traceId": "trace-conv-codex-1",
+    "conversationId": "conv-codex-1",
+    "sessionId": "conv-codex-1",
+    "operation": "execute_tool",
+    "name": "cx-t2",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205631000,
+    "endMs": 1796205633000,
+    "durationMs": 2000,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "exec_command",
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [
+     {
+      "key": "fluid.source",
+      "value": "transcript"
+     },
+     {
+      "key": "fluid.timing",
+      "value": "recorded"
+     }
+    ]
+   },
+   {
+    "spanId": "cx-t3",
+    "parentSpanId": "cx-t1",
+    "traceId": "trace-conv-codex-1",
+    "conversationId": "conv-codex-1",
+    "sessionId": "conv-codex-1",
+    "operation": "execute_tool",
+    "name": "cx-t3",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205634000,
+    "endMs": 1796205634000,
+    "durationMs": 0,
+    "tokens": null,
+    "errorType": null,
+    "toolName": "apply_patch",
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [
+     {
+      "key": "fluid.source",
+      "value": "transcript"
+     },
+     {
+      "key": "fluid.timing",
+      "value": "no-end"
+     }
+    ]
+   },
+   {
+    "spanId": "chat-orphan",
+    "parentSpanId": null,
+    "traceId": "trace-conv-claude-1",
+    "conversationId": "conv-claude-1",
+    "sessionId": "conv-claude-1",
+    "operation": "chat",
+    "name": "chat-orphan",
+    "agentName": null,
+    "providerName": null,
+    "startMs": 1796205670000,
+    "endMs": 1796205672000,
+    "durationMs": 2000,
+    "tokens": {
+     "input": 100,
+     "output": 10,
+     "cacheRead": 0,
+     "cacheWrite": 0,
+     "reasoningOutput": 0
+    },
+    "errorType": null,
+    "toolName": null,
+    "toolCallId": null,
+    "contentRef": null,
+    "attributes": [],
+    "requestModel": "claude-haiku-4-5"
+   }
+  ]
+ },
+ "options": {
+  "project": "fluid-coding",
+  "built": "2026-12-15T10:00:00Z"
+ },
+ "expected": {
+  "v": 2,
+  "t0": 1796205600,
+  "built": "2026-12-15T10:00:00Z",
+  "kinds": [
+   {
+    "n": "Shell",
+    "c": "k1"
+   },
+   {
+    "n": "Files",
+    "c": "k2"
+   },
+   {
+    "n": "Agents",
+    "c": "k3"
+   },
+   {
+    "n": "Web",
+    "c": "k4"
+   },
+   {
+    "n": "Other",
+    "c": "k5"
+   }
+  ],
+  "projects": [
+   "fluid-coding"
+  ],
+  "sessions": [
+   {
+    "id": "c1a2b3d4",
+    "uid": "c1a2b3d4-1111-4222-8333-444455556666",
+    "title": "Add price list",
+    "p": 0,
+    "entry": "claude-code",
+    "a": 0,
+    "b": 72,
+    "cost": 0.0346
+   },
+   {
+    "id": "019a0000",
+    "uid": "019a0000-0000-7000-8000-0000000005ab",
+    "host": "codex",
+    "title": "Fix parser",
+    "p": 0,
+    "entry": "codex",
+    "a": 30,
+    "b": 50,
+    "cost": 0.0
+   }
+  ],
+  "prompts": [
+   {
+    "s": 0,
+    "t": 0,
+    "e": 60,
+    "k": 0,
+    "x": "",
+    "br": "",
+    "tk": [
+     2400,
+     470,
+     8000,
+     600,
+     3,
+     40
+    ],
+    "m": "claude-opus-4-5",
+    "c": 0.0346
+   },
+   {
+    "s": 1,
+    "t": 30,
+    "e": 50,
+    "k": 0,
+    "x": "",
+    "br": "",
+    "tk": [
+     2000,
+     200,
+     1000,
+     0,
+     1,
+     0
+    ],
+    "m": "",
+    "c": 0.0
+   },
+   {
+    "s": 0,
+    "t": 70,
+    "e": 72,
+    "k": 0,
+    "x": "",
+    "br": "",
+    "tk": [
+     100,
+     10,
+     0,
+     0,
+     1,
+     0
+    ],
+    "m": "claude-haiku-4-5",
+    "c": 0.0
+   }
+  ],
+  "tools": [
+   "Bash",
+   "Read",
+   "mcp__pharo__image_list",
+   "Edit",
+   "Grep",
+   "WebFetch",
+   "shell",
+   "exec_command",
+   "apply_patch"
+  ],
+  "details": [
+   ""
+  ],
+  "calls": [
+   5,
+   13,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   5,
+   1,
+   1,
+   0,
+   0,
+   1,
+   0,
+   0,
+   7,
+   25,
+   4,
+   0,
+   0,
+   2,
+   0,
+   0,
+   9,
+   3,
+   1,
+   0,
+   2,
+   3,
+   0,
+   0,
+   12,
+   4,
+   1,
+   0,
+   1,
+   4,
+   0,
+   0,
+   22,
+   20,
+   3,
+   0,
+   0,
+   5,
+   0,
+   0,
+   30,
+   0,
+   0,
+   1,
+   2,
+   6,
+   0,
+   1,
+   31,
+   20,
+   0,
+   1,
+   0,
+   7,
+   0,
+   1,
+   34,
+   0,
+   1,
+   1,
+   4,
+   8,
+   0,
+   1
+  ],
+  "agents": [
+   [
+    0,
+    -1,
+    "agent-a1b2c3"
+   ]
+  ],
+  "callAgents": [
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   0,
+   0,
+   0
+  ],
+  "requests": [
+   [
+    1,
+    0,
+    0,
+    400,
+    300,
+    4000,
+    600,
+    0.0192
+   ],
+   [
+    21,
+    0,
+    0,
+    0,
+    120,
+    4000,
+    0,
+    0.0132
+   ],
+   [
+    30,
+    1,
+    1,
+    2000,
+    200,
+    1000,
+    0,
+    null
+   ],
+   [
+    70,
+    0,
+    2,
+    100,
+    10,
+    0,
+    0,
+    null
+   ]
+  ],
+  "agentRequests": [
+   [
+    11,
+    0,
+    -1,
+    2000,
+    50,
+    0,
+    0,
+    0.0022,
+    0
+   ]
+  ],
+  "failClasses": [
+   "InputValidationError",
+   "tool_error"
+  ],
+  "fails": [
+   3,
+   0,
+   0,
+   0,
+   6,
+   1,
+   1,
+   1
+  ],
+  "failPats": [
+   "InputValidationError",
+   "tool_error"
+  ],
+  "failMsgs": [
+   "old_string not found",
+   "tool_error"
+  ],
+  "compactions": [],
+  "apiErrors": [],
+  "repos": [],
+  "repoProjects": [],
+  "commitUrls": {},
+  "commits": [],
+  "prs": [],
+  "releases": [],
+  "plugins": {}
+ }
+}

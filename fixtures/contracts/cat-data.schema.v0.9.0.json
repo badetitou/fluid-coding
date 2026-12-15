@@ -1,0 +1,1868 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coding-agent-timeline's data, v2",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 2,
+      "description": "the version of the data"
+    },
+    "t0": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967296,
+      "description": "the time every other time counts from, in seconds since 1970"
+    },
+    "built": {
+      "type": "string",
+      "description": "when the build ran, ISO 8601; an export has none"
+    },
+    "kinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "string",
+            "description": "its name, in the legend"
+          },
+          "c": {
+            "type": "string",
+            "pattern": "^[\\w-]+$",
+            "description": "its colour: the name of one of the page's colours, such as k1"
+          }
+        },
+        "required": [
+          "n",
+          "c"
+        ],
+        "description": "a kind of call"
+      },
+      "description": "the base's kinds of call"
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "the projects, by name"
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]+$",
+            "description": "its short id: the first 8 characters of its UUID; of a Codex thread's, which start with its time, the last 8"
+          },
+          "uid": {
+            "type": "string",
+            "pattern": "^[\\w-]+$",
+            "description": "its whole id: the UUID its host gave it, which its references spell"
+          },
+          "host": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex"
+            ],
+            "description": "the host it ran in, whose name its references start with: codex for Codex; claude where absent"
+          },
+          "title": {
+            "type": "string",
+            "description": "its title, as its host names it, or empty"
+          },
+          "p": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its project: an index into projects"
+          },
+          "entry": {
+            "type": "string",
+            "description": "what it was started from: Claude Code's entrypoint, such as cli, or Codex's client"
+          },
+          "a": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it started"
+          },
+          "b": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it ended: its last record"
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "what its model requests would cost at API list prices, in US dollars"
+          },
+          "f": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the session it was forked from: an index into sessions"
+          },
+          "ft": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was forked"
+          },
+          "d": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "how many forks it is from a session that was not forked"
+          },
+          "np": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "how many prompts a person sent in it, in its whole transcript: those its prompts' n count"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "p",
+          "entry",
+          "a",
+          "b",
+          "cost"
+        ],
+        "description": "a session of Claude Code, or a thread of Codex"
+      },
+      "description": "the sessions, a fork after the session it came from"
+    },
+    "prompts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w.-]{1,200}$",
+            "description": "its record's id in the transcript, which its references spell"
+          },
+          "s": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its session: an index into sessions"
+          },
+          "t": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was sent"
+          },
+          "e": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when its turn ended: the agent's last message before the next prompt"
+          },
+          "k": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "its kind: 0 typed by a person, 1 a command, 2 a shell command, 3 another session's, 4 a notification"
+          },
+          "x": {
+            "type": "string",
+            "description": "its text"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "its number among the prompts a person sent in its session, kinds 0 to 2, from 1, in the session's whole transcript"
+          },
+          "br": {
+            "type": "string",
+            "description": "the git branch it was sent on"
+          },
+          "tk": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "input"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "output"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "read from the cache"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "written to it"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "requests"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "of the output, the reasoning, where the host says"
+              }
+            ],
+            "items": false,
+            "minItems": 5,
+            "maxItems": 6,
+            "description": "its turn's tokens, and its model requests"
+          },
+          "m": {
+            "type": "string",
+            "description": "the model its turn used most"
+          },
+          "c": {
+            "type": "number",
+            "minimum": 0,
+            "description": "what its turn would cost at API list prices, in US dollars"
+          },
+          "ck": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "input"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "written to the cache"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "read from the cache"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "output"
+              }
+            ],
+            "items": false,
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "what its turn's tokens of each kind would cost of it, in US dollars"
+          },
+          "sc": {
+            "type": "number",
+            "minimum": 0,
+            "description": "what its subagents' requests would cost of it, in US dollars"
+          },
+          "mr": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "its turn's model requests, by model"
+          },
+          "es": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "requests"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "what they would cost of it, in US dollars"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "its turn's requests the timeline estimated: compactions', which their transcripts do not count"
+          },
+          "cx": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the largest context its turn sent, in tokens"
+          },
+          "a": {
+            "type": "string",
+            "description": "the agent's answer: what it wrote after its last call in the turn"
+          },
+          "am": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -100000000000,
+              "maximum": 100000000000,
+              "description": "seconds after t"
+            },
+            "description": "when the agent wrote its messages before the answer"
+          },
+          "aa": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -100000000000,
+              "maximum": 100000000000,
+              "description": "seconds after t"
+            },
+            "description": "when it wrote its answer's messages"
+          },
+          "mx": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": -100000000000,
+                  "maximum": 100000000000,
+                  "description": "seconds after t"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "the agent's messages before the answer: [seconds after t, text]"
+          }
+        },
+        "required": [
+          "s",
+          "t",
+          "e",
+          "k",
+          "x",
+          "br",
+          "tk",
+          "m",
+          "c"
+        ],
+        "description": "a prompt, and its turn: what the agent did until the next"
+      },
+      "description": "the prompts, by session and time"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "the tools' names, which calls name by index"
+    },
+    "details": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "what calls acted on, which calls name by index; the first is empty"
+    },
+    "calls": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "the tool calls in time order, 8 integers each: start (within 2147483647 seconds of t0), duration in tenths of a second, base kind (into kinds), session, flags (1 a subagent's, 2 failed, 4 no result, 8 waits for the user's answer), tool, detail, prompt (or -1)"
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its session: an index into sessions"
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the call that started it: an index into calls, or -1 for none"
+          },
+          {
+            "type": "string",
+            "pattern": "^[\\w.-]{1,200}$",
+            "description": "its id in its session: its transcript's name, such as agent-a1b2c3"
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 3
+      },
+      "description": "the subagents"
+    },
+    "callAgents": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "by call, the agent that made it: 0 the main agent, k + 1 the k-th of agents"
+    },
+    "agentPrompts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w.-]{1,200}$",
+            "description": "its record's id in the subagent's transcript, which its references spell"
+          },
+          "g": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the subagent it was sent to: an index into agents"
+          },
+          "t": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was sent"
+          },
+          "x": {
+            "type": "string",
+            "description": "its text"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "its number among its subagent's prompts, from 1"
+          },
+          "cx": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the largest context its subagent sent until its next prompt, in tokens"
+          },
+          "a": {
+            "type": "string",
+            "description": "the agent's answer: what it wrote after its last call in the turn"
+          },
+          "am": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -100000000000,
+              "maximum": 100000000000,
+              "description": "seconds after t"
+            },
+            "description": "when the agent wrote its messages before the answer"
+          },
+          "aa": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -100000000000,
+              "maximum": 100000000000,
+              "description": "seconds after t"
+            },
+            "description": "when it wrote its answer's messages"
+          },
+          "mx": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": -100000000000,
+                  "maximum": 100000000000,
+                  "description": "seconds after t"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "the agent's messages before the answer: [seconds after t, text]"
+          }
+        },
+        "required": [
+          "g",
+          "t",
+          "x"
+        ],
+        "description": "a prompt to a subagent: the one that started it, or one sent to it after"
+      },
+      "description": "the prompts to subagents, in time order"
+    },
+    "requests": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was made"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its session: an index into sessions"
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "description": "its turn: an index into prompts, or -1 for none"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of input, neither read from the cache nor written to it"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of output, its reasoning included"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of input read from the cache"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of input written to it"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what it would cost at API list prices, in US dollars; null when its model has no known price"
+          },
+          {
+            "type": "number",
+            "const": 1,
+            "description": "1 when the timeline estimated it: a compaction's request, which its transcript does not count"
+          }
+        ],
+        "items": false,
+        "minItems": 8,
+        "maxItems": 9
+      },
+      "description": "the main agents' model requests, in time order"
+    },
+    "agentRequests": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was made"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its subagent: an index into agents"
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the prompt it worked for: an index into agentPrompts, or -1 for none"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of input, neither read from the cache nor written to it"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of output, its reasoning included"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of input read from the cache"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens of input written to it"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what it would cost at API list prices, in US dollars; null when its model has no known price"
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the turn whose figures hold it: an index into prompts, or -1 for none"
+          },
+          {
+            "type": "number",
+            "const": 1,
+            "description": "1 when the timeline estimated it: a compaction's request, which its transcript does not count"
+          }
+        ],
+        "items": false,
+        "minItems": 9,
+        "maxItems": 10
+      },
+      "description": "the subagents' model requests, in time order"
+    },
+    "failClasses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "the classes of failure, which fails name by index"
+    },
+    "fails": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "the failed calls, 4 integers each: call, class, pattern (into failPats), message (into failMsgs)"
+    },
+    "failPats": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "failure messages as patterns, which several messages share"
+    },
+    "failMsgs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "failure messages"
+    },
+    "compactions": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its session: an index into sessions"
+          },
+          {
+            "type": "number",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "1 when it was asked for"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "tokens before it"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what the request that made its summary would cost at API list prices, in US dollars; null when its model has no known price"
+          },
+          {
+            "type": "number",
+            "const": 1,
+            "description": "1 when the timeline estimated it: a compaction's request, which its transcript does not count"
+          }
+        ],
+        "items": false,
+        "minItems": 4,
+        "maxItems": 6
+      },
+      "description": "the main agent's context compactions, in time order"
+    },
+    "apiErrors": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its session: an index into sessions"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the attempt"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "retries allowed"
+          },
+          {
+            "type": "string",
+            "description": "why: an HTTP status, a connection's error code, or error"
+          }
+        ],
+        "items": false,
+        "minItems": 5,
+        "maxItems": 5
+      },
+      "description": "the API's errors, in time order"
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "the repositories, by name"
+    },
+    "repoProjects": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "an index into projects"
+        }
+      },
+      "description": "by repository, the projects that worked in it"
+    },
+    "commitUrls": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^https?:\\/\\/\\S+$",
+        "description": "where its commits are, before the hash"
+      },
+      "description": "by repository name"
+    },
+    "commits": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was written"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its repository: an index into repos"
+          },
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]+$",
+            "description": "its hash: the first 10 hex digits"
+          },
+          {
+            "type": "string",
+            "description": "its subject"
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the session that made it: an index into sessions, or -1 for none"
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the turn that made it: an index into prompts, or -1 for none"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -100000000000,
+                "maximum": 100000000000,
+                "description": "when it was committed, when that is more than a minute from when it was written"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "hash",
+              "time"
+            ],
+            "description": "what ties it to its session: hash, its hash in the answer of the git command that made it; time, a git command of the session ran when it was committed"
+          }
+        ],
+        "items": false,
+        "minItems": 6,
+        "maxItems": 8,
+        "description": "a commit"
+      },
+      "description": "the commits"
+    },
+    "prs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "r": {
+            "type": "string",
+            "description": "its repository, owner/name"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "its number"
+          },
+          "x": {
+            "type": "string",
+            "description": "its title"
+          },
+          "u": {
+            "type": "string",
+            "pattern": "^https?:\\/\\/\\S+$",
+            "description": "its page on its forge"
+          },
+          "a": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was opened"
+          },
+          "m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -100000000000,
+                "maximum": 100000000000,
+                "description": "when it was merged"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "c": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -100000000000,
+                "maximum": 100000000000,
+                "description": "when it was closed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "st": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "MERGED",
+              "CLOSED"
+            ],
+            "description": "its state"
+          },
+          "dr": {
+            "type": "boolean",
+            "description": "whether it is a draft"
+          },
+          "s": {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the session that opened it: an index into sessions, or -1 for none"
+          },
+          "k": {
+            "type": "integer",
+            "minimum": -1,
+            "description": "the turn that opened it: an index into prompts, or -1 for none"
+          },
+          "ad": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "lines it adds"
+          },
+          "de": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "lines it deletes"
+          },
+          "gl": {
+            "type": "number",
+            "const": 1,
+            "description": "1 for a GitLab merge request"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "address",
+              "host",
+              "time"
+            ],
+            "description": "what ties it to its session: address, its address in the answer of the call that opened it; host, the host's own record of its address, which names no turn; time, a call that opens one ran when it was opened"
+          },
+          "rq": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the model requests placed on it, its subagents' included, as prs places them"
+          },
+          "co": {
+            "type": "number",
+            "minimum": 0,
+            "description": "what those requests would cost at API list prices, in US dollars"
+          },
+          "ck": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "input"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "written to the cache"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "read from the cache"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "output"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "web searches"
+              }
+            ],
+            "items": false,
+            "minItems": 4,
+            "maxItems": 5,
+            "description": "what their tokens of each kind, and their web searches, would cost of it, in US dollars"
+          },
+          "aw": {
+            "type": "number",
+            "minimum": 0,
+            "description": "the agent's time on it, in seconds, as prs gives it"
+          },
+          "pw": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "waits: the calls on it that waited for the person's answer"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "replies: from the agent's answer to the person's next prompt on it"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "the person's time on it, in seconds"
+          },
+          "nf": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "how many files it changes"
+          },
+          "lt": {
+            "type": "number",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "after its merge: 1 when it lasted, neither reverted nor followed up within 14 days; 0 when either came; absent while the 14 days run"
+          },
+          "rv": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the pull request of its repository that reverted it, by its number"
+          },
+          "fu": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "a pull request of its repository, by its number"
+            },
+            "description": "the pull requests that followed it up within 14 days of its merge"
+          },
+          "ws": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "an index into sessions"
+            },
+            "description": "the sessions whose calls ran on it or opened it"
+          },
+          "w": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": -100000000000,
+                "maximum": 100000000000,
+                "description": "start"
+              },
+              {
+                "type": "integer",
+                "minimum": -100000000000,
+                "maximum": 100000000000,
+                "description": "end"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "when the first call on it started and the last ended"
+          }
+        },
+        "required": [
+          "r",
+          "n",
+          "x",
+          "u",
+          "a",
+          "m",
+          "c",
+          "st",
+          "dr",
+          "s",
+          "k",
+          "ad",
+          "de"
+        ],
+        "description": "a pull request, or a GitLab merge request"
+      },
+      "description": "the pull and merge requests"
+    },
+    "prSpend": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "description": "on the pull requests the page does not hold"
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "description": "on none"
+        },
+        {
+          "type": "integer",
+          "minimum": -100000000000,
+          "maximum": 100000000000,
+          "description": "from when: the requests before it were not read"
+        }
+      ],
+      "items": false,
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "what the requests prs read for the page's pull requests would cost at API list prices, in US dollars, and from when"
+    },
+    "releases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "r": {
+            "type": "string",
+            "description": "its repository, owner/name"
+          },
+          "g": {
+            "type": "string",
+            "description": "its tag"
+          },
+          "t": {
+            "type": "integer",
+            "minimum": -100000000000,
+            "maximum": 100000000000,
+            "description": "when it was published"
+          },
+          "u": {
+            "type": "string",
+            "pattern": "^https?:\\/\\/\\S+$",
+            "description": "its page on its forge"
+          },
+          "by": {
+            "type": "string",
+            "description": "who published it, or empty"
+          }
+        },
+        "required": [
+          "r",
+          "g",
+          "t",
+          "u",
+          "by"
+        ],
+        "description": "a release"
+      },
+      "description": "the releases"
+    },
+    "plugins": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "how the page names it"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "string",
+                  "description": "its name, in the legend"
+                },
+                "c": {
+                  "type": "string",
+                  "pattern": "^[\\w-]+$",
+                  "description": "its colour: the name of one of the page's colours, such as k1"
+                },
+                "calls": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": "the calls of this kind, by index"
+                }
+              },
+              "required": [
+                "n",
+                "c",
+                "calls"
+              ]
+            },
+            "description": "its kinds of call, which come before the base's in the legend"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][\\w-]*$",
+                  "description": "its key, unique: a word of its own, none of repos, sessions, groups, sort, prompts, commits, prs, rels, calls, kinds, tools"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "its name, such as Pharo images"
+                },
+                "one": {
+                  "type": "string",
+                  "description": "what one item is called, such as image"
+                },
+                "many": {
+                  "type": "string",
+                  "description": "what several are called, such as images"
+                },
+                "how": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "how a call is tied to an item, by index: the first is the plain way, and empty"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "n": {
+                        "type": "string",
+                        "description": "its name"
+                      },
+                      "p": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "its project: an index into projects"
+                      },
+                      "c": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -100000000000,
+                            "maximum": 100000000000,
+                            "description": "when it was created, or first seen"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "d": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -100000000000,
+                            "maximum": 100000000000,
+                            "description": "when it was deleted"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "l": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -100000000000,
+                            "maximum": 100000000000,
+                            "description": "when it was last seen"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "r": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": -100000000000,
+                              "maximum": 100000000000,
+                              "description": "start"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -100000000000,
+                              "maximum": 100000000000,
+                              "description": "end"
+                            },
+                            {
+                              "type": "number",
+                              "const": 1
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 3,
+                          "description": "a run: [start, end], and 1 when it still ran when the data ends"
+                        },
+                        "description": "when it ran"
+                      }
+                    },
+                    "required": [
+                      "n",
+                      "p",
+                      "c",
+                      "d",
+                      "l",
+                      "r"
+                    ],
+                    "description": "an item of a resource type: a lane of its own, keyed by its project and name"
+                  },
+                  "description": "its items"
+                },
+                "calls": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": "the calls tied to its items, 3 integers each: call, item (into items), how (into how)"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "one",
+                "many",
+                "how",
+                "items",
+                "calls"
+              ],
+              "description": "a plugin's kind of resource, such as Pharo images"
+            },
+            "description": "its kinds of resource"
+          }
+        },
+        "required": [
+          "label",
+          "kinds",
+          "resources"
+        ],
+        "description": "what a plugin adds"
+      },
+      "description": "what each plugin adds, by its name"
+    },
+    "prices": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https?:\\/\\/\\S+$",
+              "description": "the page they come from"
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "a page they come from"
+              }
+            }
+          ],
+          "description": "where the prices come from: one page, or one for each provider"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string",
+                "description": "a model name's prefix"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "input"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "output"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "cache read"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "description": "past how many tokens of prompt a long prompt's rate applies"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "of every rate"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "of input"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "of output"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "of cache read"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                ],
+                "description": "how many times the rates it is"
+              }
+            ],
+            "items": false,
+            "minItems": 4,
+            "maxItems": 6
+          },
+          "description": "list prices of the models used, in US dollars per million tokens"
+        }
+      },
+      "required": [
+        "ref",
+        "rows"
+      ],
+      "description": "what costs are estimated from"
+    },
+    "report": {
+      "type": "number",
+      "const": 1,
+      "description": "1 for a session's report"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "the tool that gives it"
+          },
+          "title": {
+            "type": "string",
+            "description": "its title"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "its facts: [label, value]"
+          },
+          "text": {
+            "type": "string",
+            "description": "a log's text"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "description": "a section of evidence: a title with facts, or a log's text"
+      },
+      "description": "a report's evidence: its own facts, then what tools say"
+    },
+    "id": {
+      "type": "string",
+      "description": "what an export's or report's stored view and markers are kept under: an export's at random, a report's its session's, so that a report built again keeps them"
+    },
+    "span": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": -100000000000,
+          "maximum": 100000000000,
+          "description": "start"
+        },
+        {
+          "type": "integer",
+          "minimum": -100000000000,
+          "maximum": 100000000000,
+          "description": "end"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "an export's or report's range"
+    },
+    "callIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[\\w.-]{0,200}$"
+      },
+      "description": "a report's calls' ids, by call: Claude Code's tool_use id, or empty where it gave none"
+    },
+    "depth": {
+      "type": "object",
+      "properties": {
+        "args": {
+          "type": "array",
+          "items": {},
+          "description": "by call, its arguments"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "by call, its answer"
+        }
+      },
+      "required": [
+        "args",
+        "answers"
+      ],
+      "description": "a report's calls in depth"
+    },
+    "left": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "prompts",
+          "answers",
+          "titles",
+          "branches",
+          "subjects",
+          "details",
+          "fails",
+          "search",
+          "depth",
+          "logs"
+        ]
+      },
+      "description": "what an export or report left out"
+    },
+    "init": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "type": "boolean",
+          "description": "false hides subagents' calls, as marks holding \"subagent\" does: read, no longer written"
+        },
+        "notes": {
+          "type": "boolean",
+          "description": "true shows the notifications, as marks holding \"+notification\" does: read, no longer written"
+        },
+        "q": {
+          "type": "string",
+          "description": "the search"
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "what the search looks in"
+        },
+        "order": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "description": "lanes moved by hand, by group, and each group's sort under sort"
+        },
+        "sel": {
+          "type": "integer",
+          "minimum": -1,
+          "description": "the turn selected: an index into prompts, or -1 for none"
+        },
+        "pick": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "k": {
+                  "type": "string",
+                  "enum": [
+                    "session",
+                    "call",
+                    "aprompt",
+                    "commit",
+                    "pr",
+                    "release",
+                    "item"
+                  ],
+                  "description": "what it is"
+                },
+                "i": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "its index: into sessions, calls, agentPrompts, commits, prs, releases or items"
+                },
+                "rt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "for an item, its resource type: an index into all plugins' resources"
+                }
+              },
+              "required": [
+                "k",
+                "i"
+              ],
+              "description": "what the view has picked"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "the groups open, by key"
+        },
+        "shut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the groups shut"
+        },
+        "subs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[\\w-]+$",
+            "description": "a session's id"
+          },
+          "description": "the sessions whose subagents have rows of their own, by id"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the marks the legend hides"
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "number",
+                "minimum": -100000000000,
+                "maximum": 100000000000,
+                "description": "its time, in seconds since 1970"
+              },
+              "n": {
+                "type": "string",
+                "description": "its name"
+              },
+              "c": {
+                "type": "string",
+                "description": "its comment: the reader's own words"
+              },
+              "at": {
+                "type": "object",
+                "properties": {
+                  "s": {
+                    "type": "string",
+                    "pattern": "^[\\w-]+$",
+                    "description": "a session, by its whole id, or the start of it"
+                  },
+                  "host": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex"
+                    ],
+                    "description": "the session's host: codex for Codex; claude where absent"
+                  },
+                  "g": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]{1,200}$",
+                    "description": "a subagent of the session, by its id"
+                  },
+                  "p": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]{1,200}$",
+                    "description": "a turn, or a subagent's prompt, by its prompt's id"
+                  },
+                  "c": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "a call of the session: its id, or @TIME/TOOL as its reference spells it"
+                  },
+                  "r": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a repository: owner/name, or its name"
+                  },
+                  "h": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]+$",
+                    "description": "a commit of the repository, by its hash"
+                  },
+                  "pr": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "a pull request of the repository, by its number"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a release of the repository, by its tag"
+                  },
+                  "i": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a resource's item: its kind's key, project and name, joined by /"
+                  }
+                },
+                "description": "what a marker is about, by the ids its source gives it, never by a place in the data"
+              }
+            },
+            "required": [
+              "t",
+              "n"
+            ],
+            "description": "a marker"
+          },
+          "description": "the markers in the view"
+        },
+        "heights": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "lanes' row heights, as factors, by lane"
+        },
+        "colors": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "lanes' colours, by lane"
+        },
+        "soloSafe": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the lanes solo safe"
+        },
+        "markRefs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "a reference, as the agent commands and the panel give it"
+          },
+          "description": "what the page marks as it opens, where no marker is on it yet"
+        }
+      },
+      "description": "an export's view: what its page opens on"
+    }
+  },
+  "required": [
+    "v",
+    "t0",
+    "kinds",
+    "projects",
+    "sessions",
+    "prompts",
+    "tools",
+    "details",
+    "calls",
+    "failClasses",
+    "fails",
+    "failPats",
+    "failMsgs",
+    "repos",
+    "repoProjects",
+    "commitUrls",
+    "commits",
+    "prs",
+    "releases",
+    "plugins"
+  ],
+  "description": "what a page of the timeline holds: its sessions, calls, commits, pull requests, releases and what plugins add"
+}
