@@ -4,12 +4,17 @@
 //! runs have no trace. Every chat turn still records the tool calls the agent made, sub-agents
 //! included, in the order they happened. This turns that record into the same span tree the graph
 //! reads: one `chat` span per turn, one `execute_tool` span per call, and a nested `invoke_agent`
-//! span per sub-agent with its own calls under it. The transcript holds no timing, so spans get
-//! increasing synthetic start times and a zero duration: order is real, durations are not invented.
+//! span per sub-agent with its own calls under it. A call takes its start from `at` and its duration
+//! from `ended_at` when both parse (#398); with a start only it keeps a zero duration and carries
+//! `fluid.timing = no-end`. Anything without a time gets a synthetic start (or its predecessor's)
+//! and a zero duration: order is real, durations are never invented. Starts never go backwards.
 
 use crate::sessions::{ChatSession, ToolActivity, ToolStatus};
 
 use super::model::{SpanAttribute, TraceSpan};
+use super::transcript_timing::{
+    TIMING_ATTRIBUTE, TIMING_NO_END, TIMING_RECORDED, parse_rfc3339_ms,
+};
 
 /// Marks a span rebuilt from the transcript, so a reader can tell it from recorded telemetry.
 pub const TRANSCRIPT_SOURCE: &str = "fluid.source";
@@ -22,6 +27,7 @@ pub fn transcript_spans(chat: &ChatSession) -> Vec<TraceSpan> {
         chat,
         prefix: id_prefix(&chat.id),
         clock: 0,
+        last_start: None,
         spans: Vec::new(),
     };
     for (index, turn) in chat.turns.iter().enumerate() {
@@ -43,6 +49,8 @@ struct SpanBuilder<'a> {
     /// polls, and it passes the analysis route's id check when a batch is expanded.
     prefix: String,
     clock: i64,
+    /// Latest real start so far: later spans without a time sit at it, so order holds.
+    last_start: Option<i64>,
     spans: Vec<TraceSpan>,
 }
 
@@ -68,6 +76,7 @@ impl SpanBuilder<'_> {
                     span.tool_call_id = Some(call.clone());
                 }
                 self.mark_failed(tool);
+                self.time_last(tool);
                 if let Some(run) = &tool.run {
                     self.tools(&id, &run.tools);
                 }
@@ -79,7 +88,39 @@ impl SpanBuilder<'_> {
                 span.tool_call_id = Some(call);
             }
             self.mark_failed(tool);
+            self.time_last(tool);
         }
+    }
+
+    /// Gives the span just pushed the call's recorded time, or the latest known start.
+    fn time_last(&mut self, tool: &ToolActivity) {
+        let start = tool.at.as_deref().and_then(parse_rfc3339_ms);
+        let Some(span) = self.spans.last_mut() else {
+            return;
+        };
+        let Some(start) = start else {
+            if let Some(last) = self.last_start {
+                span.start_ms = last;
+                span.end_ms = last;
+            }
+            return;
+        };
+        let end = tool.ended_at.as_deref().and_then(parse_rfc3339_ms);
+        let duration = end.map_or(0, |end| end.saturating_sub(start).max(0));
+        let begin = start.max(self.last_start.unwrap_or(start));
+        span.start_ms = begin;
+        span.end_ms = begin.saturating_add(duration);
+        span.duration_ms = u64::try_from(duration).unwrap_or(0);
+        let timing = if end.is_some() {
+            TIMING_RECORDED
+        } else {
+            TIMING_NO_END
+        };
+        span.attributes.push(SpanAttribute {
+            key: TIMING_ATTRIBUTE.into(),
+            value: timing.into(),
+        });
+        self.last_start = Some(begin);
     }
 
     fn push(
@@ -90,6 +131,7 @@ impl SpanBuilder<'_> {
         content: Option<String>,
     ) -> String {
         self.clock = self.clock.saturating_add(1);
+        let start = self.last_start.unwrap_or(self.clock);
         let id = format!("{}-t{}", self.prefix, self.clock);
         self.spans.push(TraceSpan {
             span_id: id.clone(),
@@ -101,8 +143,8 @@ impl SpanBuilder<'_> {
             name,
             agent_name: Some(self.chat.agent.clone()),
             provider_name: Some(self.chat.agent.clone()),
-            start_ms: self.clock,
-            end_ms: self.clock,
+            start_ms: start,
+            end_ms: start,
             duration_ms: 0,
             tokens: None,
             error_type: None,

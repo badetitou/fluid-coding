@@ -100,6 +100,7 @@ mod tests {
                 items: Vec::new(),
             }),
             at: None,
+            ended_at: None,
         }
     }
 

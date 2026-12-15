@@ -26,6 +26,8 @@
             "name": "Bash",
             "summary": "cargo test -p fluid-core",
             "status": "done",
+            "at": "2026-11-25T10:02:00Z",
+            "endedAt": "2026-11-25T10:02:09Z",
             "output": "test result: ok",
             "position": 1
           },

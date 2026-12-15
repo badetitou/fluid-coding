@@ -12,6 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::model::TraceSpan;
+use super::transcript_timing::TIMING_ATTRIBUTE;
 
 /// How far before a run a provider span may start and still belong to it: the CLI's clock and the
 /// server's are the same machine's, but its first span can be stamped before the spawn returns.
@@ -126,6 +127,10 @@ fn retime_descendants(spans: &mut [TraceSpan], root: &str, start_ms: i64) {
             continue;
         }
         inside.insert(span.span_id.clone());
+        // A call with its own recorded time keeps it.
+        if span.attributes.iter().any(|a| a.key == TIMING_ATTRIBUTE) {
+            continue;
+        }
         step = step.saturating_add(1);
         span.start_ms = start_ms.saturating_add(step);
         span.end_ms = span.start_ms;

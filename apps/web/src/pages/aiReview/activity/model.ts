@@ -34,6 +34,7 @@ export interface ActivityGroup {
 
 /** Written by the server on a span rebuilt from the transcript; those spans carry order only. */
 const TRANSCRIPT_SOURCE = 'fluid.source';
+const TIMING = 'fluid.timing';
 const OTHER_GROUP = 'Other activity';
 
 const VERBS: Record<string, string> = {
@@ -68,9 +69,12 @@ export function subAgentName(tool: { summary: string }): string {
   return member ?? 'Sub-agent';
 }
 
-/** True when the span comes from recorded telemetry: a transcript span has a synthetic clock. */
+/** True when the span has a real clock: recorded telemetry, or a transcript call with a stored time. */
 export function hasTiming(span: TraceSpan): boolean {
-  return span.startMs > 0 && !span.attributes.some((attribute) => attribute.key === TRANSCRIPT_SOURCE);
+  if (span.startMs <= 0) return false;
+  const rebuilt = span.attributes.some((attribute) => attribute.key === TRANSCRIPT_SOURCE);
+  // A rebuilt span has a real clock only when it carries the timing marker (#398).
+  return !rebuilt || span.attributes.some((attribute) => attribute.key === TIMING);
 }
 
 /** A span the run has not closed yet: recorded timing with no usable end. */

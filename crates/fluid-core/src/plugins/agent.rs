@@ -266,6 +266,7 @@ mod progress_tests {
             position: 0,
             question: None,
             at: None,
+            ended_at: None,
         }
     }
 

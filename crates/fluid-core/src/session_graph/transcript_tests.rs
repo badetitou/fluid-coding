@@ -15,6 +15,7 @@ fn tool(id: &str, name: &str, status: ToolStatus) -> ToolActivity {
         position: 0,
         question: None,
         at: None,
+        ended_at: None,
     }
 }
 
@@ -213,4 +214,84 @@ fn span_ids_are_short_safe_and_unique() {
     ids.sort_unstable();
     ids.dedup();
     assert_eq!(ids.len(), spans.len());
+}
+
+fn timed(id: &str, at: Option<&str>, ended: Option<&str>) -> ToolActivity {
+    let mut call = tool(id, "Bash", ToolStatus::Done);
+    call.at = at.map(Into::into);
+    call.ended_at = ended.map(Into::into);
+    call
+}
+
+fn timing_of(span: &TraceSpan) -> Option<&str> {
+    span.attributes
+        .iter()
+        .find(|attribute| attribute.key == "fluid.timing")
+        .map(|attribute| attribute.value.as_str())
+}
+
+#[test]
+fn a_call_with_both_times_gets_a_real_start_and_duration() {
+    let call = timed(
+        "a",
+        Some("2026-12-02T10:00:00Z"),
+        Some("2026-12-02T10:00:03Z"),
+    );
+    let spans = transcript_spans(&chat(vec![turn("go", vec![call])]));
+    assert_eq!(spans[1].start_ms, 1_796_205_600_000);
+    assert_eq!(spans[1].duration_ms, 3_000);
+    assert_eq!(spans[1].end_ms, 1_796_205_603_000);
+    assert_eq!(timing_of(&spans[1]), Some("recorded"));
+}
+
+#[test]
+fn a_call_with_a_start_only_keeps_a_zero_duration_and_says_so() {
+    let call = timed("a", Some("2026-12-02T10:00:00Z"), None);
+    let spans = transcript_spans(&chat(vec![turn("go", vec![call])]));
+    assert_eq!(spans[1].start_ms, 1_796_205_600_000);
+    assert_eq!(spans[1].duration_ms, 0);
+    assert_eq!(timing_of(&spans[1]), Some("no-end"));
+}
+
+#[test]
+fn an_unparsable_time_falls_back_to_no_timing() {
+    let call = timed("a", Some("yesterday"), Some("later"));
+    let spans = transcript_spans(&chat(vec![turn("go", vec![call])]));
+    assert_eq!(spans[1].duration_ms, 0);
+    assert_eq!(timing_of(&spans[1]), None);
+}
+
+#[test]
+fn real_times_keep_transcript_order_across_calls_without_a_time() {
+    let late = timed("a", Some("2026-12-02T10:00:09Z"), None);
+    let early = timed("b", Some("2026-12-02T10:00:01Z"), None);
+    let none = timed("c", None, None);
+    let spans = transcript_spans(&chat(vec![
+        turn("one", vec![late, early, none]),
+        turn("two", vec![tool("d", "Read", ToolStatus::Done)]),
+    ]));
+    assert!(
+        spans
+            .windows(2)
+            .all(|pair| pair[0].start_ms <= pair[1].start_ms)
+    );
+    assert_eq!(spans[3].start_ms, spans[1].start_ms);
+}
+
+#[test]
+fn a_chat_stored_before_timing_still_builds_with_no_timing() {
+    let old = r#"{"id":"c","title":"t","createdAt":"x","updatedAt":"x","taskKey":"","agent":"claude","trust":"auto",
+        "turns":[{"prompt":"p","agentSession":"","messages":[],"patches":[],"pending":false,"createdAt":"x","tools":[{"id":"a","name":"Bash","status":"done"}]}]}"#;
+    let chat: ChatSession = serde_json::from_str(old).expect("old chat");
+    assert!(chat.turns[0].tools[0].ended_at.is_none());
+    let spans = transcript_spans(&chat);
+    assert_eq!(spans.len(), 2);
+    assert!(
+        spans
+            .iter()
+            .all(|s| s.duration_ms == 0 && timing_of(s).is_none())
+    );
+    assert!(spans[0].start_ms < spans[1].start_ms);
+    let graph = build_session_graph(&trace(&chat), &GraphOptions::default());
+    assert_eq!(graph.stats.tool_call_count, 1);
 }

@@ -162,6 +162,9 @@ describe('chat sessions fixture', () => {
     });
     expect(turn?.startedAt).toBe('2026-11-25T10:01:00Z');
     expect(turn?.endedAt).toBe('2026-11-25T10:05:00Z');
+    expect(turn?.tools[0]?.at).toBe('2026-11-25T10:02:00Z');
+    expect(turn?.tools[0]?.endedAt).toBe('2026-11-25T10:02:09Z');
+    expect(turn?.tools[1]?.endedAt).toBeUndefined();
     expect(turn?.model).toBe('claude-sonnet-5-5');
     expect(turn?.cost).toEqual({ currency: 'USD', amount: 0.00894 });
     const old = chatSessionSchema.parse({

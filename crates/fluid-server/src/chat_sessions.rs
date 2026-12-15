@@ -767,6 +767,7 @@ mod tests {
             position,
             question: None,
             at: None,
+            ended_at: None,
         };
         store
             .update_pending(
